@@ -16,7 +16,7 @@ import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { useDepth } from '../lib/depth';
 import { haptic } from '../lib/haptics';
-import { fonts, TYPE } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts, TYPE } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
 
 import { AppTextInput, fieldLabel, fieldStyle } from './Input';
@@ -197,52 +197,52 @@ export function EmptyState({ icon, title, sub }: { icon: IconName; title: string
 }
 
 const ui = StyleSheet.create({
-  scrollContent: { padding: 16, gap: 14, paddingBottom: 48 },
-  card: { borderWidth: 1, borderRadius: 14, padding: 14 },
+  scrollContent: { padding: SPACE.lg, gap: SPACE.lg, paddingBottom: 48 },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg },
   sectionLabel: { ...TYPE.kicker },
-  fieldLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1, fontFamily: fonts.bold },
+  fieldLabel: { fontSize: SIZE.xs, fontWeight: '700', letterSpacing: 1, fontFamily: fonts.bold },
   // paddingVertical matches the onboarding form fields (14 ≈ 48pt) so auth
   // screens don't feel more cramped than the rest of the first-run flow.
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 14, fontSize: 14, fontFamily: fonts.regular },
+  input: { borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: 14, fontSize: 14, fontFamily: fonts.regular }, // unused; left as it was
   primaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    borderRadius: 12,
-    paddingVertical: 16,
+    gap: SPACE.sm,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACE.lg,
     minHeight: 52,
   },
-  primaryBtnText: { fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold },
+  primaryBtnText: { fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold },
   ghostBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: SPACE.sm,
     borderWidth: 1,
-    borderRadius: 11,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACE.md,
+    paddingHorizontal: SPACE.lg,
     minHeight: 44,
   },
-  ghostBtnText: { fontSize: 14, fontWeight: '700', fontFamily: fonts.bold },
-  segGroup: { flexDirection: 'row', gap: 3, borderWidth: 1, borderRadius: 11, padding: 3 },
+  ghostBtnText: { fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold },
+  segGroup: { flexDirection: 'row', gap: 3, borderWidth: 1, borderRadius: RADIUS.md, padding: 3 }, // own geometry: 3 px inset
   segPill: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: 'transparent',
-    borderRadius: 8,
-    paddingVertical: 12,
+    borderRadius: RADIUS.sm,
+    paddingVertical: SPACE.md,
     minHeight: 44,
   },
-  segText: { fontSize: 14, fontWeight: '700', fontFamily: fonts.bold },
-  statTile: { flex: 1, borderWidth: 1, borderRadius: 12, padding: 12 },
+  segText: { fontSize: 14, fontWeight: '700', fontFamily: fonts.bold }, // own geometry: multi-up segment pills
+  statTile: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.md },
   statLabel: { ...TYPE.kicker },
-  statValue: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, marginTop: 4, fontFamily: fonts.mono },
-  empty: { alignItems: 'center', gap: 10, paddingVertical: 40 },
-  emptyIcon: { width: 64, height: 64, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { fontSize: 15, fontWeight: '700', fontFamily: fonts.bold },
-  emptySub: { fontSize: 13, textAlign: 'center', maxWidth: 260, lineHeight: 19, fontFamily: fonts.regular },
+  statValue: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, marginTop: SPACE.xs, fontFamily: fonts.mono }, // own geometry: number in a multi-up tile
+  empty: { alignItems: 'center', gap: SPACE.md, paddingVertical: 40 },
+  emptyIcon: { width: 64, height: 64, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  emptyTitle: { fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold },
+  emptySub: { fontSize: SIZE.sm, textAlign: 'center', maxWidth: 260, lineHeight: 19, fontFamily: fonts.regular },
 });

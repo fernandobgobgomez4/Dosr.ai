@@ -12,6 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { DosrLogo, DosrWordmark } from './Brand';
+import { C } from '../lib/theme';
 
 export function Splash({ onDone }: { onDone: () => void }) {
   const scale = useSharedValue(0.6);
@@ -46,6 +47,6 @@ export function Splash({ onDone }: { onDone: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  root: { ...StyleSheet.absoluteFillObject, backgroundColor: '#070709', alignItems: 'center', justifyContent: 'center', zIndex: 999 },
+  root: { ...StyleSheet.absoluteFillObject, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', zIndex: 999 },
   center: { alignItems: 'center' },
 });

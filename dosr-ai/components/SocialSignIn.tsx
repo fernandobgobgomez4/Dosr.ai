@@ -19,11 +19,11 @@ import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { usePersistentState } from '../lib/storage';
 import { haptic } from '../lib/haptics';
-import { fonts } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts } from '../lib/theme';
 import { appleModule, signInWithApple, signInWithGoogle, socialAvailable, type SocialResult } from '../lib/socialAuth';
 
 const BUTTON_HEIGHT = 52;
-const RADIUS = 13;
+const BTN_RADIUS = RADIUS.md;
 
 // Google's four-colour "G" (Google sign-in branding requires the mark as-is).
 function GoogleG({ size = 18 }: { size?: number }) {
@@ -106,7 +106,7 @@ export function SocialSignIn({
   const AppleAuth = avail.apple ? appleModule() : null;
 
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: SPACE.md }}>
       {AppleAuth && Platform.OS === 'ios' && (
         <View pointerEvents={busy ? 'none' : 'auto'} style={{ opacity: busy && busy !== 'apple' ? 0.5 : 1 }}>
           <AppleAuth.AppleAuthenticationButton
@@ -116,7 +116,7 @@ export function SocialSignIn({
                 : AppleAuth.AppleAuthenticationButtonType.CONTINUE
             }
             buttonStyle={AppleAuth.AppleAuthenticationButtonStyle.WHITE}
-            cornerRadius={RADIUS}
+            cornerRadius={BTN_RADIUS}
             style={{ width: '100%', height: BUTTON_HEIGHT }}
             onPress={() => run('apple')}
           />
@@ -134,19 +134,19 @@ export function SocialSignIn({
           style={{
             width: '100%',
             minHeight: BUTTON_HEIGHT,
-            borderRadius: RADIUS,
+            borderRadius: BTN_RADIUS,
             borderWidth: 1,
             borderColor: colors.border,
             backgroundColor: colors.sub,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 10,
+            gap: SPACE.md,
             opacity: busy && busy !== 'google' ? 0.5 : 1,
           }}
         >
           <GoogleG />
-          <Text style={{ fontSize: 15, fontWeight: '700', fontFamily: fonts.bold, color: colors.white, letterSpacing: -0.14 }}>
+          <Text style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: colors.white, letterSpacing: -0.14 }}>
             {busy === 'google' ? 'One sec…' : `${label} Google`}
           </Text>
         </Pressable>
@@ -154,8 +154,8 @@ export function SocialSignIn({
       {!!error && (
         <Text
           style={{
-            color: '#ef4444',
-            fontSize: 12.5,
+            color: colors.red,
+            fontSize: SIZE.sm,
             fontWeight: '600',
             textAlign: 'center',
             lineHeight: 17,
@@ -166,9 +166,9 @@ export function SocialSignIn({
         </Text>
       )}
       {/* "or" rule between the providers and the email form */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginTop: SPACE.sm }}>
         <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
-        <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.semibold, fontWeight: '600', letterSpacing: 1.1, textTransform: 'uppercase' }}>
+        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.semibold, fontWeight: '600', letterSpacing: 1.1, textTransform: 'uppercase' }}>
           or with email
         </Text>
         <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />

@@ -17,7 +17,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts } from '../lib/theme';
+import { SPACE, fonts } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
 import {
   computeWheelLayout,
@@ -277,12 +277,12 @@ export function TabBar() {
     <Pressable
       key={name}
       onPress={onPress}
-      style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', gap: 4, paddingTop: 8 }}
+      style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', gap: SPACE.xs, paddingTop: SPACE.sm }}
     >
       <Icon name={icon} size={23} color={active ? colors.em : colors.muted} filled={active} />
       <Text
         style={{
-          fontSize: 10.5,
+          fontSize: 10.5, // own geometry: tab label, fixed bar
           fontWeight: active ? '700' : '600',
           fontFamily: active ? fonts.bold : fonts.semibold,
           color: active ? colors.em : colors.muted,
@@ -378,7 +378,7 @@ export function TabBar() {
               flex: 1,
               alignItems: 'center',
               justifyContent: 'flex-start',
-              gap: 4,
+              gap: SPACE.xs,
               paddingTop: 2,
             }}
           >
@@ -412,7 +412,7 @@ export function TabBar() {
             </View>
             <Text
               style={{
-                fontSize: 10.5,
+                fontSize: 10.5, // own geometry: tab label, fixed bar
                 fontWeight: '800',
                 fontFamily: fonts.extrabold,
                 color: colors.em,

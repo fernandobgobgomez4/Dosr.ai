@@ -14,7 +14,7 @@ import { Bounce } from './Bounce';
 import { Icon } from './Icon';
 import { LogoMark } from './ProUnlock';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts } from '../lib/theme';
+import { C, RADIUS, SIZE, SPACE, fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
 import type { Dose } from '../lib/streak';
@@ -108,8 +108,8 @@ export default function ShareCard({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingLeft: 22, paddingRight: 16, paddingTop: 8 }}>
-          <Text style={{ fontSize: 10.5, fontFamily: fonts.mono, letterSpacing: 1.4, color: colors.mutedHi }}>SHARE · ENTRY #1</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingLeft: 22, paddingRight: SPACE.lg, paddingTop: SPACE.sm }}>
+          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, letterSpacing: 1.4, color: colors.mutedHi }}>SHARE · ENTRY #1</Text>
           <Pressable
             onPress={onClose}
             hitSlop={10}
@@ -119,7 +119,7 @@ export default function ShareCard({
           </Pressable>
         </View>
 
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 22 }}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACE.lg, paddingHorizontal: 22 }}>
           {/* The card. Fixed dark ground whatever the Look: it is an image. */}
           <View
             ref={cardRef}
@@ -129,7 +129,7 @@ export default function ShareCard({
               height: cardH,
               borderRadius: 22 * k,
               overflow: 'hidden',
-              backgroundColor: '#070709',
+              backgroundColor: C.bg,
               borderWidth: 1,
               borderColor: 'rgba(255,255,255,0.1)',
               padding: 24 * k,
@@ -193,7 +193,7 @@ export default function ShareCard({
                 style={{
                   width: 36,
                   height: 22,
-                  borderRadius: 11,
+                  borderRadius: RADIUS.md,
                   padding: 2,
                   backgroundColor: withName ? colors.em : colors.sub,
                   alignItems: withName ? 'flex-end' : 'flex-start',
@@ -201,21 +201,21 @@ export default function ShareCard({
               >
                 <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: withName ? '#04110b' : colors.mutedHi }} />
               </View>
-              <Text style={{ fontSize: 13, fontFamily: fonts.regular, color: colors.text }}>Include my name on the card</Text>
+              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.text }}>Include my name on the card</Text>
             </Pressable>
           )}
         </View>
 
-        <View style={{ paddingHorizontal: 22, paddingBottom: 12, gap: 6 }}>
+        <View style={{ paddingHorizontal: 22, paddingBottom: SPACE.md, gap: 6 }}>
           <Bounce
             onPress={share}
             disabled={busy}
             haptic={null}
-            style={{ width: '100%', backgroundColor: colors.em, minHeight: 50, borderRadius: 13, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.7 : 1 }}
+            style={{ width: '100%', backgroundColor: colors.em, minHeight: 50, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.7 : 1 }}
           >
-            <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2, color: '#04110b' }}>{busy ? 'Sharing…' : 'Share'}</Text>
+            <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2, color: '#04110b' }}>{busy ? 'Sharing…' : 'Share'}</Text>
           </Bounce>
-          <Text style={{ fontSize: 10.5, lineHeight: 15, fontFamily: fonts.regular, color: colors.muted, textAlign: 'center' }}>
+          <Text style={{ fontSize: SIZE.xs, lineHeight: 15, fontFamily: fonts.regular, color: colors.muted, textAlign: 'center' }}>
             {captureRef ? 'Instagram story, Reddit, or save to Photos.' : 'Shares the card as text in this build; the image comes with the next app update.'}
           </Text>
         </View>

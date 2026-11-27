@@ -28,20 +28,20 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mascot, type MascotPose } from './Mascot';
-import { fonts, TYPE } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts, TYPE } from '../lib/theme';
 import { useTheme } from '../lib/ThemeContext';
 import { MOTION } from '../lib/motion';
 
 // ── Fine-tune knobs (pt) ─────────────────────────────────────────────────────
 const SIDE_MARGIN = 0; //   0 = plate runs full-bleed into the side edges
-const FREE_CORNER_RADIUS = 16;
-const PAD_H = 16;
+const FREE_CORNER_RADIUS = RADIUS.lg;
+const PAD_H = SPACE.lg;
 const MASCOT_SIZE = 52;
-const BODY_SIZE = 17; //    spec §1.3 floor — do not go below
+const BODY_SIZE = SIZE.lg; // spec §1.3 floor is 17 — do not go below
 const BODY_LINE = 24;
 const NEXT_HEIGHT = 46;
 const CHIP_MIN_HEIGHT = 44;
-const SKIP_SIZE = 13;
+const SKIP_SIZE = SIZE.sm;
 
 export type TourCardProps = {
   dock: 'top' | 'bottom';
@@ -197,7 +197,7 @@ export default function TourCard({
             "ghost" buttons floating over the card on device. */}
         <View>
           {/* ── Header: step kicker + thin accent progress bar ── */}
-          <View style={{ paddingHorizontal: PAD_H, paddingTop: 12, gap: 8 }}>
+          <View style={{ paddingHorizontal: PAD_H, paddingTop: SPACE.md, gap: SPACE.sm }}>
             <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>
               Step {stepIndex + 1} of {stepCount}
             </Text>
@@ -225,9 +225,9 @@ export default function TourCard({
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 10,
+              gap: SPACE.md,
               paddingHorizontal: PAD_H,
-              paddingVertical: 12,
+              paddingVertical: SPACE.md,
             }}
           >
             {hideMascot ? (
@@ -241,9 +241,9 @@ export default function TourCard({
                 backgroundColor: colors.cardHi,
                 borderWidth: 1,
                 borderColor: colors.emLine,
-                borderRadius: 13,
-                paddingHorizontal: 12,
-                paddingTop: 9,
+                borderRadius: RADIUS.md,
+                paddingHorizontal: SPACE.md,
+                paddingTop: 9, // own geometry: optical centring of the bubble text
                 paddingBottom: 10,
               }}
             >
@@ -272,23 +272,23 @@ export default function TourCard({
             <View
               style={{
                 marginHorizontal: PAD_H,
-                marginBottom: 10,
+                marginBottom: SPACE.md,
                 minHeight: CHIP_MIN_HEIGHT,
                 backgroundColor: colors.emDim,
                 borderWidth: 1,
                 borderColor: colors.emLine,
-                borderRadius: 11,
+                borderRadius: RADIUS.md,
                 alignItems: 'center',
                 justifyContent: 'center',
-                paddingHorizontal: 12,
-                paddingVertical: 10,
+                paddingHorizontal: SPACE.md,
+                paddingVertical: SPACE.md,
               }}
             >
               <Text
                 style={{
                   fontFamily: fonts.bold,
                   fontWeight: '700',
-                  fontSize: 13,
+                  fontSize: SIZE.sm,
                   color: colors.emHi,
                   textAlign: 'center',
                 }}
@@ -299,11 +299,11 @@ export default function TourCard({
           ) : null}
 
           {stamp ? (
-            <View style={{ marginHorizontal: PAD_H, marginBottom: 8, alignItems: 'center' }}>
+            <View style={{ marginHorizontal: PAD_H, marginBottom: SPACE.sm, alignItems: 'center' }}>
               <Text
                 style={{
                   fontFamily: fonts.mono,
-                  fontSize: 11,
+                  fontSize: SIZE.xs,
                   letterSpacing: 1.2,
                   textTransform: 'uppercase',
                   color: colors.emHi,
@@ -323,10 +323,10 @@ export default function TourCard({
               onPress={onNext}
               style={{
                 marginHorizontal: PAD_H,
-                marginBottom: 10,
+                marginBottom: SPACE.md,
                 height: NEXT_HEIGHT,
                 backgroundColor: colors.em,
-                borderRadius: 12,
+                borderRadius: RADIUS.md,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
@@ -335,7 +335,7 @@ export default function TourCard({
                 style={{
                   fontFamily: fonts.bold,
                   fontWeight: '700',
-                  fontSize: 14,
+                  fontSize: 14, // own geometry: label in a fixed-height (46) button
                   color: '#000',
                   letterSpacing: -0.2,
                 }}
@@ -350,9 +350,9 @@ export default function TourCard({
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 10,
+                gap: SPACE.md,
                 marginHorizontal: PAD_H,
-                marginBottom: 10,
+                marginBottom: SPACE.md,
               }}
             >
               <Pressable
@@ -361,7 +361,7 @@ export default function TourCard({
                   flex: 1,
                   height: NEXT_HEIGHT,
                   backgroundColor: colors.em,
-                  borderRadius: 12,
+                  borderRadius: RADIUS.md,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -370,7 +370,7 @@ export default function TourCard({
                   style={{
                     fontFamily: fonts.bold,
                     fontWeight: '700',
-                    fontSize: 14,
+                    fontSize: 14, // own geometry: label in a fixed-height (46) button
                     color: '#000',
                     letterSpacing: -0.2,
                   }}
@@ -386,7 +386,7 @@ export default function TourCard({
                   backgroundColor: colors.cardHi,
                   borderWidth: 1,
                   borderColor: colors.borderHi,
-                  borderRadius: 12,
+                  borderRadius: RADIUS.md,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -395,7 +395,7 @@ export default function TourCard({
                   style={{
                     fontFamily: fonts.bold,
                     fontWeight: '700',
-                    fontSize: 14,
+                    fontSize: 14, // own geometry: label in a fixed-height (46) button
                     color: colors.text,
                     letterSpacing: -0.2,
                   }}

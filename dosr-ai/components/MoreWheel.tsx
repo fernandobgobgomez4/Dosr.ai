@@ -39,7 +39,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts } from '../lib/theme';
+import { ACCENTS, C, SIZE, SPACE, fonts } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
 
 export type WheelItem = { route: string; l: string; c: string; ic: IconName };
@@ -52,14 +52,14 @@ export type WheelItem = { route: string; l: string; c: string; ic: IconName };
 // Cycle holds slot 6 for Social when it launches (Cycle then moves into Stacks).
 // 11-08: Cycle folded into Stacks; the wedge now opens Stacks in the same slot.
 export const WHEEL_ITEMS: WheelItem[] = [
-  { route: 'profile',  l: 'You',      c: '#a78bfa', ic: 'user' },
-  { route: 'calc',     l: 'Calc',     c: '#10b981', ic: 'calc' },
-  { route: 'history',  l: 'History',  c: '#f59e0b', ic: 'check' },
-  { route: 'sites',    l: 'Sites',    c: '#c4b5fd', ic: 'body' },
-  { route: 'training', l: 'Lifts',    c: '#22d3ee', ic: 'activity' },
-  { route: 'stacks',   l: 'Stacks',   c: '#34d399', ic: 'rotate' },
-  { route: 'labs',     l: 'Labs',     c: '#dc2626', ic: 'droplet' },
-  { route: 'food',     l: 'Nutrition', c: '#fbbf24', ic: 'flame' },
+  { route: 'profile',  l: 'You',      c: C.violet, ic: 'user' },
+  { route: 'calc',     l: 'Calc',     c: C.em, ic: 'calc' },
+  { route: 'history',  l: 'History',  c: C.amber, ic: 'check' },
+  { route: 'sites',    l: 'Sites',    c: ACCENTS.violet.hi, ic: 'body' },
+  { route: 'training', l: 'Lifts',    c: C.cyan, ic: 'activity' },
+  { route: 'stacks',   l: 'Stacks',   c: C.emHi, ic: 'rotate' },
+  { route: 'labs',     l: 'Labs',     c: ACCENTS.rose.hi, ic: 'droplet' },
+  { route: 'food',     l: 'Nutrition', c: ACCENTS.amber.hi, ic: 'flame' },
 ];
 
 // ── Dial geometry ──────────────────────────────────────────────────────────
@@ -381,7 +381,7 @@ export function MoreWheelOverlay() {
         >
           <Text
             style={{
-              fontSize: 22,
+              fontSize: SIZE.xl,
               fontWeight: '800',
               color: hotItem.c,
               fontFamily: fonts.extrabold,
@@ -461,14 +461,14 @@ export function MoreWheelOverlay() {
                 height: 50,
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 4,
+                gap: SPACE.xs,
               }}
             >
               <Icon name={s.item.ic} size={26} color={s.item.c} strokeWidth={1.9} />
               <Text
                 numberOfLines={1}
                 style={{
-                  fontSize: 11.5,
+                  fontSize: 11.5, // own geometry: label in a fixed 76x50 wheel tile
                   fontWeight: '800',
                   fontFamily: fonts.extrabold,
                   letterSpacing: -0.1,
@@ -507,14 +507,14 @@ export function MoreWheelOverlay() {
                 height: 50,
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 4,
+                gap: SPACE.xs,
               }}
             >
               <Icon name={hotItem.ic} size={28} color={hotItem.c} strokeWidth={2.4} filled />
               <Text
                 numberOfLines={1}
                 style={{
-                  fontSize: 12,
+                  fontSize: 12, // own geometry: label in a fixed 76x50 wheel tile
                   fontWeight: '800',
                   fontFamily: fonts.extrabold,
                   letterSpacing: -0.1,
@@ -545,7 +545,7 @@ export function MoreWheelOverlay() {
         >
           <Text
             style={{
-              fontSize: 11,
+              fontSize: SIZE.xs,
               color: 'rgba(255,255,255,0.92)',
               fontWeight: '800',
               fontFamily: fonts.extrabold,

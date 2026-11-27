@@ -308,7 +308,7 @@ const FILLED: Record<string, Builder> = {
   cal: (c) => (
     <>
       <Rect x={3} y={4} width={18} height={18} rx={2.5} fill={c} stroke="none" />
-      <Line x1={3} y1={10} x2={21} y2={10} stroke="#0e0e11" />
+      <Line x1={3} y1={10} x2={21} y2={10} stroke={C.surface} />
       <Line x1={8} y1={2} x2={8} y2={6} stroke={c} strokeWidth={2.5} />
       <Line x1={16} y1={2} x2={16} y2={6} stroke={c} strokeWidth={2.5} />
     </>
@@ -409,7 +409,7 @@ const FILLED: Record<string, Builder> = {
   bell: (c) => (
     <>
       <Path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" fill={c} stroke="none" />
-      <Path d="M13.73 21a2 2 0 01-3.46 0" stroke="#0e0e11" strokeWidth={1.5} />
+      <Path d="M13.73 21a2 2 0 01-3.46 0" stroke={C.surface} strokeWidth={1.5} />
     </>
   ),
   flame: (c) => (
@@ -432,15 +432,15 @@ const FILLED: Record<string, Builder> = {
   check: (c) => (
     <>
       <Circle cx={12} cy={12} r={10} fill={c} stroke="none" />
-      <Polyline points="17 9 11 15 7 12" stroke="#0e0e11" strokeWidth={2.5} />
+      <Polyline points="17 9 11 15 7 12" stroke={C.surface} strokeWidth={2.5} />
     </>
   ),
   face: (c) => (
     <>
       <Circle cx={12} cy={12} r={10} fill={c} stroke="none" />
-      <Circle cx={9} cy={10.5} r={1.2} fill="#0e0e11" stroke="none" />
-      <Circle cx={15} cy={10.5} r={1.2} fill="#0e0e11" stroke="none" />
-      <Path d="M9 14.5 Q12 16.8 15 14.5" stroke="#0e0e11" strokeWidth={1.6} strokeLinecap="round" />
+      <Circle cx={9} cy={10.5} r={1.2} fill={C.surface} stroke="none" />
+      <Circle cx={15} cy={10.5} r={1.2} fill={C.surface} stroke="none" />
+      <Path d="M9 14.5 Q12 16.8 15 14.5" stroke={C.surface} strokeWidth={1.6} strokeLinecap="round" />
     </>
   ),
 };

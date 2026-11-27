@@ -19,7 +19,7 @@ import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts } from '../lib/theme';
+import { RADIUS, SCRIM, SIZE, SPACE, fonts } from '../lib/theme';
 
 export const GLOSSARY: Record<string, string> = {
   // Hormones
@@ -159,7 +159,7 @@ export function GlossaryText({ children }: { children: React.ReactNode }) {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: SCRIM,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 32,
@@ -168,28 +168,28 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 320,
     borderWidth: 1,
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: RADIUS.lg,
+    padding: SPACE.lg,
   },
   term: {
-    fontSize: 13,
+    fontSize: SIZE.sm,
     fontWeight: '800',
     letterSpacing: 0.4,
     textTransform: 'uppercase',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
     fontFamily: fonts.extrabold,
   },
   note: {
-    fontSize: 14,
+    fontSize: SIZE.md,
     lineHeight: 21,
     fontWeight: '500',
     fontFamily: fonts.medium,
   },
   hint: {
-    fontSize: 10,
+    fontSize: SIZE.xs,
     fontWeight: '600',
     letterSpacing: 0.5,
-    marginTop: 10,
+    marginTop: SPACE.md,
     textAlign: 'center',
     opacity: 0.6,
     fontFamily: fonts.semibold,

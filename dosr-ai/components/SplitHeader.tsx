@@ -19,7 +19,7 @@ import { Pressable } from './Pressable';
 import { Icon, type IconName } from './Icon';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts, TEXT_SCALE_CAP, TYPE } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts, TEXT_SCALE_CAP, TYPE } from '../lib/theme';
 import { CARD_DEPTH } from '../lib/depth';
 
 export type SplitOption<T extends string> = { id: T; label: string; icon: IconName };
@@ -80,7 +80,7 @@ export function SplitSwitch<T extends string>({
         ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 13,
+        borderRadius: RADIUS.md,
         padding: PAD,
       }}
     >
@@ -94,7 +94,7 @@ export function SplitSwitch<T extends string>({
               bottom: PAD,
               left: PAD,
               width: half,
-              borderRadius: 9,
+              borderRadius: RADIUS.sm,
               backgroundColor: colors.em,
               borderBottomWidth: 3,
               borderBottomColor: shade(colors.em),
@@ -118,13 +118,13 @@ export function SplitSwitch<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             accessibilityLabel={o.label}
-            style={{ flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }}
+            style={{ flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm }}
           >
             <Icon name={o.icon} size={16} color={tint} strokeWidth={2} />
             <Text
               maxFontSizeMultiplier={TEXT_SCALE_CAP}
               numberOfLines={1}
-              style={{ fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold, color: tint }}
+              style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: tint }}
             >
               {o.label}
             </Text>
@@ -154,8 +154,8 @@ export function SplitHeader<T extends string>({
   const { colors } = useTheme();
   const slot = <View style={{ width: 36, height: 36 }} />;
   return (
-    <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    <View style={{ gap: SPACE.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
         {onBack ? (
           <Pressable
             onPress={onBack}
@@ -165,7 +165,7 @@ export function SplitHeader<T extends string>({
             style={{
               width: 36,
               height: 36,
-              borderRadius: 10,
+              borderRadius: RADIUS.md,
               backgroundColor: colors.sub,
               borderWidth: 1,
               borderColor: colors.border,
@@ -189,7 +189,7 @@ export function SplitHeader<T extends string>({
           <Text
             maxFontSizeMultiplier={TEXT_SCALE_CAP}
             numberOfLines={1}
-            style={{ fontSize: 28, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, lineHeight: 30.8, letterSpacing: -0.84 }}
+            style={{ fontSize: SIZE.xxl, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, lineHeight: 30.8, letterSpacing: -0.84 }}
           >
             {title}
           </Text>

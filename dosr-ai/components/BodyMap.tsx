@@ -11,7 +11,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { updatePersistentValue, usePersistentState } from '../lib/storage';
 import { useLocalUserId, scopedKey } from '../lib/localUserId';
 import { haptic } from '../lib/haptics';
-import { fonts } from '../lib/theme';
+import { SIZE, fonts } from '../lib/theme';
 import { INJECTION_SITES, SITE_STATE_COLOR, type InjectionSite, type SiteStatus } from '../lib/sites';
 import { MALE_FRONT_PATHS, MALE_BACK_PATHS } from '../lib/maleBody';
 import {
@@ -233,7 +233,7 @@ export function BodyMap({
         >
           <Text
             style={{
-              fontSize: 12,
+              fontSize: SIZE.sm,
               color: colors.mutedHi,
               fontFamily: fonts.regular,
               lineHeight: 18,

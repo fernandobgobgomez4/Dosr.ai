@@ -10,12 +10,13 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
+import { RADIUS, SPACE } from '../lib/theme';
 import { stopLoop, useCalmMotion } from '../lib/useCalmMotion';
 
 export function Skeleton({
   width = '100%',
   height,
-  radius = 8,
+  radius = RADIUS.sm,
   style,
 }: {
   width?: DimensionValue;
@@ -49,13 +50,13 @@ export function Skeleton({
 // Generic data-screen skeleton — two stat tiles plus a list of card rows.
 export function ListSkeleton({ rows = 5 }: { rows?: number }) {
   return (
-    <View style={{ padding: 16, gap: 12 }}>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Skeleton height={62} radius={12} style={{ flex: 1 }} />
-        <Skeleton height={62} radius={12} style={{ flex: 1 }} />
+    <View style={{ padding: SPACE.lg, gap: SPACE.md }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.md }}>
+        <Skeleton height={62} radius={RADIUS.md} style={{ flex: 1 }} />
+        <Skeleton height={62} radius={RADIUS.md} style={{ flex: 1 }} />
       </View>
       {Array.from({ length: rows }).map((_, i) => (
-        <Skeleton key={i} height={60} radius={12} />
+        <Skeleton key={i} height={60} radius={RADIUS.md} />
       ))}
     </View>
   );

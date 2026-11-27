@@ -13,6 +13,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useCalmMotion } from '../lib/useCalmMotion';
+import { ACCENTS, C } from '../lib/theme';
 
 type ParticleData = {
   id: number;
@@ -71,7 +72,7 @@ type SparklesProps = {
 export function Sparkles({
   count = 20,
   duration = 1500,
-  colors = ['#fbbf24', '#10b981', '#a78bfa', '#ffffff'],
+  colors = [ACCENTS.amber.hi, C.em, C.violet, '#ffffff'],
 }: SparklesProps) {
   // Low Power Mode / Reduce Motion: the burst still plays, with a third of the dots.
   const calm = useCalmMotion();

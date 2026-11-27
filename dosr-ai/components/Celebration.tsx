@@ -42,7 +42,7 @@ import { Sparkles } from './Sparkles';
 import { SuccessCheck } from './SuccessCheck';
 import { Icon, type IconName } from './Icon';
 import { ShutterToast, SHUTTER_LIFETIME } from './ShutterToast';
-import { fonts } from '../lib/theme';
+import { ACCENTS, C, RADIUS, SCRIM, SIZE, SPACE, fonts } from '../lib/theme';
 
 export type CelebrationLevel = 'inline' | 'shutter' | 'ring' | 'toast' | 'modal';
 
@@ -206,7 +206,7 @@ function CelebrationToast({
                   style={{
                     width: 34,
                     height: 34,
-                    borderRadius: 10,
+                    borderRadius: RADIUS.md,
                     backgroundColor: colors.emDim,
                     borderWidth: 1,
                     borderColor: colors.emLine,
@@ -241,7 +241,7 @@ function CelebrationToast({
                 <Sparkles
                   count={32}
                   duration={1800}
-                  colors={['#fbbf24', '#f59e0b', colors.em, '#a78bfa', '#ffffff']}
+                  colors={[ACCENTS.amber.hi, C.amber, colors.em, C.violet, '#ffffff']}
                 />
               </View>
             )}
@@ -294,9 +294,9 @@ function BigMoment({ item, onDone }: { item: QueuedEvent; onDone: () => void }) 
     opacity: ring.value > 0 && ring.value < 1 ? 0.6 * (1 - ring.value) : 0,
     transform: [{ scale: 0.6 + ring.value }],
   }));
-  const confetti = ['#fbbf24', '#f59e0b', colors.em, '#a78bfa', '#ffffff', '#dc2626'];
+  const confetti = [ACCENTS.amber.hi, C.amber, colors.em, C.violet, '#ffffff', ACCENTS.rose.hi];
   return (
-    <Animated.View entering={FadeIn} style={[styles.modalBackdrop, { backgroundColor: 'rgba(0,0,0,0.88)' }]}>
+    <Animated.View entering={FadeIn} style={[styles.modalBackdrop, { backgroundColor: SCRIM }]}>
       <Animated.View
         entering={reduced ? FadeIn : sprung(ZoomIn.springify(), MOTION.spring.pop)}
         style={[styles.bigCard, { backgroundColor: colors.surface, borderColor: colors.emLine }]}
@@ -336,55 +336,55 @@ const styles = StyleSheet.create({
     width: '88%',
     maxWidth: 340,
     borderWidth: 1.5,
-    borderRadius: 22,
-    paddingHorizontal: 22,
-    paddingTop: 22,
-    paddingBottom: 22,
+    borderRadius: RADIUS.lg,
+    paddingHorizontal: SPACE.xl,
+    paddingTop: SPACE.xl,
+    paddingBottom: SPACE.xl,
     alignItems: 'center',
   },
-  kicker: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 4, marginBottom: 6 },
-  kickerText: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.3, textTransform: 'uppercase' },
-  bigArt: { width: 150, height: 136, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  kicker: { borderWidth: 1, borderRadius: RADIUS.pill, paddingHorizontal: 11, paddingVertical: SPACE.xs, marginBottom: SPACE.sm },
+  kickerText: { fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1.3, textTransform: 'uppercase' },
+  bigArt: { width: 150, height: 136, alignItems: 'center', justifyContent: 'center', marginBottom: SPACE.sm },
   ring: { position: 'absolute', width: 120, height: 120, borderRadius: 60, borderWidth: 2 },
-  bigTitle: { fontSize: 30, lineHeight: 34, letterSpacing: -0.8, textAlign: 'center', fontFamily: fonts.extrabold, fontWeight: '800', marginBottom: 10 },
-  stat: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 10 },
-  statText: { fontSize: 15, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.2, textAlign: 'center' },
-  bigBody: { fontSize: 14, lineHeight: 20, textAlign: 'center', marginBottom: 18, fontFamily: fonts.regular },
-  bigButton: { alignSelf: 'stretch', borderRadius: 14, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
+  bigTitle: { fontSize: SIZE.xxl, lineHeight: 34, letterSpacing: -0.8, textAlign: 'center', fontFamily: fonts.extrabold, fontWeight: '800', marginBottom: SPACE.md },
+  stat: { borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, marginBottom: SPACE.md },
+  statText: { fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.2, textAlign: 'center' },
+  bigBody: { fontSize: SIZE.md, lineHeight: 21, textAlign: 'center', marginBottom: SPACE.lg, fontFamily: fonts.regular },
+  bigButton: { alignSelf: 'stretch', borderRadius: RADIUS.lg, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
   root: { flex: 1 },
   inline: {
     position: 'absolute',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 999,
+    borderRadius: RADIUS.pill,
     borderWidth: 1,
   },
-  inlineText: { fontSize: 16, fontWeight: '800', letterSpacing: -0.3, fontFamily: fonts.extrabold },
+  inlineText: { fontSize: 16, fontWeight: '800', letterSpacing: -0.3, fontFamily: fonts.extrabold }, // own geometry: the floating +1 pill
   toastStack: {
     position: 'absolute',
     top: 56,
     left: 0,
     right: 0,
     alignItems: 'center',
-    gap: 8,
+    gap: SPACE.sm,
   },
   toast: {
     minWidth: 200,
     maxWidth: 340,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: SPACE.md,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.md,
   },
   toastBody: { flex: 1, minWidth: 0 },
-  toastTitle: { fontSize: 13, fontWeight: '800', letterSpacing: -0.2, fontFamily: fonts.extrabold },
-  toastSub: { fontSize: 11, marginTop: 2, fontFamily: fonts.regular },
+  toastTitle: { fontSize: SIZE.sm, fontWeight: '800', letterSpacing: -0.2, fontFamily: fonts.extrabold },
+  toastSub: { fontSize: SIZE.xs, marginTop: 2, fontFamily: fonts.regular },
   modalBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.85)',
+    backgroundColor: SCRIM,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -392,30 +392,30 @@ const styles = StyleSheet.create({
     width: '82%',
     maxWidth: 320,
     borderWidth: 1,
-    borderRadius: 18,
-    paddingHorizontal: 24,
+    borderRadius: RADIUS.lg,
+    paddingHorizontal: SPACE.xl,
     paddingTop: 28,
-    paddingBottom: 22,
+    paddingBottom: SPACE.xl,
     alignItems: 'center',
   },
   confettiAnchor: { position: 'absolute', left: '50%', top: 50, width: 0, height: 0 },
-  modalMascot: { marginBottom: 12 },
+  modalMascot: { marginBottom: SPACE.md },
   modalTitle: {
-    fontSize: 22,
+    fontSize: SIZE.xl,
     fontWeight: '800',
     letterSpacing: -0.4,
     textAlign: 'center',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
     fontFamily: fonts.extrabold,
   },
-  modalBody: { fontSize: 13, lineHeight: 18, textAlign: 'center', marginBottom: 16, fontFamily: fonts.regular },
+  modalBody: { fontSize: SIZE.sm, lineHeight: 18, textAlign: 'center', marginBottom: SPACE.lg, fontFamily: fonts.regular },
   modalButton: {
-    borderRadius: 11,
+    borderRadius: RADIUS.md,
     paddingHorizontal: 28,
-    paddingVertical: 16,
+    paddingVertical: SPACE.lg,
     minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalButtonText: { color: '#000', fontSize: 15, fontWeight: '800', letterSpacing: -0.1, fontFamily: fonts.extrabold },
+  modalButtonText: { color: '#000', fontSize: SIZE.md, fontWeight: '800', letterSpacing: -0.1, fontFamily: fonts.extrabold },
 });

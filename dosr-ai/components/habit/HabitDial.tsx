@@ -32,7 +32,7 @@ import Animated, {
 import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 import Svg, { Line } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, TEXT_SCALE_CAP } from '../../lib/theme';
+import { ACCENTS, fonts, TEXT_SCALE_CAP } from '../../lib/theme';
 import { GUIDE_LAST_DAY, dialIntensity } from '../../lib/habit';
 
 const AnimatedLine = Animated.createAnimatedComponent(Line);
@@ -42,7 +42,7 @@ const VB = 104; // drawing box
 const C = 52;
 const R1 = 38;
 const R2 = 48;
-const EM = '#10b981';
+const EM = ACCENTS.emerald.base;
 const BLUE = '#60a5fa';
 const WHITE = '#e0f2fe';
 const MINT = '#6ee7b7';

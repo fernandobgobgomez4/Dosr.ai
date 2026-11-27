@@ -8,7 +8,7 @@ import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts } from '../lib/theme';
+import { SIZE, SPACE, fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 
 const SECTIONS = [
@@ -20,7 +20,7 @@ export function HistorySwitch({ active }: { active: 'doses' | 'safety' }) {
   const { colors } = useTheme();
   const router = useRouter();
   return (
-    <View style={{ flexDirection: 'row', gap: 22, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+    <View style={{ flexDirection: 'row', gap: SPACE.xl, borderBottomWidth: 1, borderBottomColor: colors.border }}>
       {SECTIONS.map((s) => {
         const on = s.id === active;
         return (
@@ -36,7 +36,7 @@ export function HistorySwitch({ active }: { active: 'doses' | 'safety' }) {
             }}
             style={{ paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: on ? colors.em : 'transparent', marginBottom: -1 }}
           >
-            <Text style={{ fontSize: 15, fontFamily: fonts.semibold, fontWeight: '600', color: on ? colors.white : colors.mutedHi }}>{s.l}</Text>
+            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, fontWeight: '600', color: on ? colors.white : colors.mutedHi }}>{s.l}</Text>
           </Pressable>
         );
       })}

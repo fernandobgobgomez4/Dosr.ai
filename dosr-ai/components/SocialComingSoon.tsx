@@ -7,7 +7,7 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts } from '../lib/theme';
+import { SIZE, SPACE, fonts } from '../lib/theme';
 
 export function SocialComingSoon() {
   const { colors } = useTheme();
@@ -16,19 +16,19 @@ export function SocialComingSoon() {
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 }}>
         <Text
           style={{
-            fontSize: 18,
+            fontSize: SIZE.lg,
             fontWeight: '800',
             color: colors.white,
             fontFamily: fonts.extrabold,
             letterSpacing: -0.3,
-            marginBottom: 8,
+            marginBottom: SPACE.sm,
           }}
         >
           Community
         </Text>
         <Text
           style={{
-            fontSize: 13,
+            fontSize: SIZE.sm,
             color: colors.mutedHi,
             fontFamily: fonts.regular,
             lineHeight: 19,

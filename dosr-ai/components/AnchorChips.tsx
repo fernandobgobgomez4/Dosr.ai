@@ -5,7 +5,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts, TEXT_SCALE_CAP } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { ANCHORS, type AnchorKey } from '../lib/habit';
 
@@ -35,8 +35,8 @@ export function AnchorChips({
             accessibilityLabel={`Tie the reminder to ${a.label}`}
             style={{
               height: 34,
-              paddingHorizontal: 12,
-              borderRadius: 10,
+              paddingHorizontal: SPACE.md,
+              borderRadius: RADIUS.md,
               borderWidth: 1,
               justifyContent: 'center',
               backgroundColor: on ? colors.emDim : colors.surface,
@@ -45,7 +45,7 @@ export function AnchorChips({
           >
             <Text
               maxFontSizeMultiplier={TEXT_SCALE_CAP}
-              style={{ fontSize: 13, fontFamily: fonts.semibold, fontWeight: '600', color: on ? colors.em : colors.text }}
+              style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: on ? colors.em : colors.text }}
             >
               {a.label}
             </Text>

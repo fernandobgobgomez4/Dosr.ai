@@ -24,7 +24,7 @@ import {
 } from 'react-native';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts, readableAccent, TEXT_SCALE_CAP, TYPE, type Palette } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts, readableAccent, TEXT_SCALE_CAP, TYPE, type Palette } from '../lib/theme';
 import { Pressable } from './Pressable';
 import { Icon } from './Icon';
 
@@ -42,11 +42,11 @@ export function fieldStyle(colors: Palette, kind: 'text' | 'number' = 'text') {
     backgroundColor: colors.bg,
     borderWidth: 1,
     borderColor: colors.borderHi,
-    borderRadius: 11,
-    paddingVertical: 12,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACE.md,
     paddingHorizontal: 13,
     color: colors.white,
-    fontSize: 15,
+    fontSize: SIZE.md,
     letterSpacing: kind === 'number' ? 0 : -0.1,
     fontFamily: kind === 'number' ? fonts.mono : fonts.medium,
     fontWeight: (kind === 'number' ? '400' : '500') as '400' | '500',
@@ -236,9 +236,9 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
 
 const s = StyleSheet.create({
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 },
-  count: { fontFamily: fonts.mono, fontSize: 10.5 },
-  box: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 11, paddingHorizontal: 13, minHeight: 48 },
+  count: { fontFamily: fonts.mono, fontSize: 10.5 }, // own geometry: counter inside the field row
+  box: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: 13, minHeight: 48 },
   inner: { flex: 1, borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 0, borderRadius: 0 },
-  unit: { fontFamily: fonts.mono, fontSize: 12 },
+  unit: { fontFamily: fonts.mono, fontSize: 12 }, // own geometry: unit inside the field box
   clear: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

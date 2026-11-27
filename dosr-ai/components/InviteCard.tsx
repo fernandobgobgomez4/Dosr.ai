@@ -19,7 +19,7 @@ import { Pressable } from './Pressable';
 import { Icon, type IconName } from './Icon';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH } from '../lib/depth';
-import { fonts, TYPE } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useSession } from '../lib/SessionContext';
 import {
@@ -138,38 +138,38 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
         ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 14,
-        paddingVertical: 14,
-        paddingHorizontal: 16,
+        borderRadius: RADIUS.lg,
+        paddingVertical: SPACE.lg,
+        paddingHorizontal: SPACE.lg,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.sm }}>
         <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
         <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Invite friends</Text>
       </View>
       <Text style={{ ...TYPE.rowTitle, color: colors.white }}>{title}</Text>
       <Text style={{ ...TYPE.body, color: colors.mutedHi, marginTop: 3 }}>{body}</Text>
 
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.md }}>
         {tiles.map((t) => (
           <View
             key={t.l}
             style={{
               flex: 1,
-              borderRadius: 11,
+              borderRadius: RADIUS.md,
               borderWidth: 1,
               borderStyle: t.on || t.wait ? 'solid' : 'dashed',
               borderColor: t.on ? colors.emLine : colors.border,
               backgroundColor: t.on ? colors.emDim : colors.surface,
-              paddingTop: 10,
+              paddingTop: 10, // own geometry: three-up tile
               paddingBottom: 9,
               alignItems: 'center',
-              gap: 4,
+              gap: SPACE.xs,
             }}
           >
             <Icon name={t.ic} size={16} color={t.on ? colors.em : t.wait ? colors.mutedHi : colors.muted} strokeWidth={2} />
-            <Text style={{ fontFamily: fonts.mono, fontSize: 15, color: t.on ? colors.white : colors.text }}>{t.v}</Text>
-            <Text style={{ fontSize: 10.5, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 0.3, color: t.on ? colors.em : colors.muted }}>
+            <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.md, color: t.on ? colors.white : colors.text }}>{t.v}</Text>
+            <Text style={{ fontSize: 10.5 /* own geometry: three-up tile label */, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 0.3, color: t.on ? colors.em : colors.muted }}>
               {t.l}
             </Text>
           </View>
@@ -181,19 +181,19 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 10,
-            marginTop: 12,
+            gap: SPACE.md,
+            marginTop: SPACE.md,
             borderWidth: 1,
             borderColor: colors.emLine,
             backgroundColor: colors.emDim,
-            borderRadius: 11,
-            paddingVertical: 10,
-            paddingHorizontal: 12,
+            borderRadius: RADIUS.md,
+            paddingVertical: SPACE.md,
+            paddingHorizontal: SPACE.md,
           }}
         >
           <Icon name="star" size={18} color={colors.em} strokeWidth={1.6} filled />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ ...TYPE.rowTitle, fontSize: 13, color: colors.white }}>Pro until {shortDate(proUntil)}</Text>
+            <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white }}>Pro until {shortDate(proUntil)}</Text>
             <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
               {maxed ? 'That is the most invites can earn.' : 'Each new friend adds 2 more weeks.'}
             </Text>
@@ -201,7 +201,7 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
         </View>
       )}
 
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.md }}>
         <Pressable
           onPress={copy}
           accessibilityRole="button"
@@ -213,15 +213,15 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
             borderWidth: 1,
             borderColor: colors.border,
             backgroundColor: colors.surface,
-            borderRadius: 10,
-            paddingHorizontal: 12,
+            borderRadius: RADIUS.md,
+            paddingHorizontal: SPACE.md,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
           }}
         >
-          <Text style={{ fontFamily: fonts.mono, fontSize: 15, color: colors.white, letterSpacing: 1.5 }}>{status.code}</Text>
-          <Text style={{ fontSize: 10.5, fontFamily: fonts.semibold, fontWeight: '600', color: copied ? colors.em : colors.mutedHi }}>
+          <Text style={{ flexShrink: 1, fontFamily: fonts.mono, fontSize: SIZE.md, color: colors.white, letterSpacing: 1.5 }}>{status.code}</Text>
+          <Text style={{ fontSize: 10.5 /* own geometry: status word */, fontFamily: fonts.semibold, fontWeight: '600', color: copied ? colors.em : colors.mutedHi }}>
             {copied ? 'Copied' : 'Copy'}
           </Text>
         </Pressable>
@@ -235,26 +235,26 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 6,
+            gap: SPACE.sm,
             minHeight: 44,
-            paddingHorizontal: 14,
-            borderRadius: 10,
+            paddingHorizontal: SPACE.md,
+            borderRadius: RADIUS.md,
             backgroundColor: proUntil ? colors.emDim : colors.em,
             borderWidth: proUntil ? 1 : 0,
             borderColor: colors.emLine,
           }}
         >
           <Icon name="share" size={14} color={proUntil ? colors.em : '#000'} strokeWidth={2.2} />
-          <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: proUntil ? colors.em : '#000' }}>Share</Text>
+          <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: proUntil ? colors.em : '#000' }}>Share</Text>
         </Pressable>
       </View>
 
       {/* A new account's first 3 days: enter the code of the friend who invited you. */}
       {status.canRedeem && (
-        <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.sub, gap: 8 }}>
+        <View style={{ marginTop: SPACE.md, paddingTop: SPACE.md, borderTopWidth: 1, borderTopColor: colors.sub, gap: SPACE.sm }}>
           {!entryOpen ? (
             <Pressable onPress={() => setEntryOpen(true)} accessibilityRole="button" feel="dim" hitSlop={8}>
-              <Text style={{ fontSize: 12.5, fontFamily: fonts.semibold, fontWeight: '600', color: colors.em }}>
+              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.em }}>
                 Have a friend&apos;s code?
                 {status.redeemUntil ? (
                   <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontWeight: '400' }}>
@@ -264,7 +264,7 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
               </Text>
             </Pressable>
           ) : (
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
               <AppTextInput
                 value={entry}
                 onChangeText={(t) => {
@@ -286,11 +286,11 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
                   borderWidth: 1,
                   borderColor: colors.border,
                   backgroundColor: colors.bg,
-                  borderRadius: 10,
-                  paddingHorizontal: 12,
+                  borderRadius: RADIUS.md,
+                  paddingHorizontal: SPACE.md,
                   color: colors.white,
                   fontFamily: fonts.mono,
-                  fontSize: 15,
+                  fontSize: SIZE.md,
                   letterSpacing: 1.5,
                 }}
               />
@@ -301,8 +301,8 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
                 accessibilityLabel="Add friend's code"
                 style={{
                   minHeight: 44,
-                  paddingHorizontal: 16,
-                  borderRadius: 10,
+                  paddingHorizontal: SPACE.lg,
+                  borderRadius: RADIUS.md,
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: colors.emDim,
@@ -311,14 +311,14 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
                   opacity: busy ? 0.5 : 1,
                 }}
               >
-                <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}>Add</Text>
+                <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}>Add</Text>
               </Pressable>
             </View>
           )}
         </View>
       )}
       {msg && (
-        <Text style={{ ...TYPE.caption, color: msg.ok ? colors.em : colors.amber, marginTop: 8 }}>{msg.text}</Text>
+        <Text style={{ ...TYPE.caption, color: msg.ok ? colors.em : colors.amber, marginTop: SPACE.sm }}>{msg.text}</Text>
       )}
     </Animated.View>
   );

@@ -6,18 +6,19 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import * as Sentry from '@sentry/react-native';
-import { fonts } from '../lib/theme';
+import { C, RADIUS, SIZE, SPACE, fonts } from '../lib/theme';
 
 type Props = { children: React.ReactNode };
 type State = { hasError: boolean; message: string };
 
-const C = {
-  bg: '#070709',
-  card: '#15151a',
+// Fixed palette values (lib/theme C is a plain constant, not the theme provider).
+const FB = {
+  bg: C.bg,
+  card: C.card,
   border: '#22222a',
-  text: '#dcdce0',
-  muted: '#71717a',
-  em: '#10b981',
+  text: C.text,
+  muted: C.mutedHi,
+  em: C.em,
 };
 
 export class ErrorBoundary extends React.Component<Props, State> {
@@ -57,11 +58,11 @@ export class ErrorBoundary extends React.Component<Props, State> {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 28 },
-  card: { width: '100%', maxWidth: 360, backgroundColor: C.card, borderColor: C.border, borderWidth: 1, borderRadius: 16, padding: 20, gap: 10 },
-  title: { color: C.text, fontSize: 18, fontWeight: '800', fontFamily: fonts.extrabold },
-  body: { color: C.muted, fontSize: 13, lineHeight: 19, fontFamily: fonts.regular },
-  detail: { color: C.muted, fontSize: 11, fontStyle: 'italic', marginTop: 2, fontFamily: fonts.regular },
-  button: { backgroundColor: C.em, borderRadius: 12, paddingVertical: 13, alignItems: 'center', marginTop: 6 },
-  buttonText: { color: '#000', fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold },
+  root: { flex: 1, backgroundColor: FB.bg, alignItems: 'center', justifyContent: 'center', padding: 28 },
+  card: { width: '100%', maxWidth: 360, backgroundColor: FB.card, borderColor: FB.border, borderWidth: 1, borderRadius: RADIUS.lg, padding: 20, gap: SPACE.md },
+  title: { color: FB.text, fontSize: SIZE.lg, fontWeight: '800', fontFamily: fonts.extrabold },
+  body: { color: FB.muted, fontSize: SIZE.sm, lineHeight: 19, fontFamily: fonts.regular },
+  detail: { color: FB.muted, fontSize: SIZE.xs, fontStyle: 'italic', marginTop: 2, fontFamily: fonts.regular },
+  button: { backgroundColor: FB.em, borderRadius: RADIUS.md, paddingVertical: 13, alignItems: 'center', marginTop: SPACE.sm },
+  buttonText: { color: '#000', fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold },
 });

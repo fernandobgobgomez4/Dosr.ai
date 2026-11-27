@@ -26,7 +26,7 @@ import { Pressable } from './Pressable';
 import { Image } from 'expo-image';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts } from '../lib/theme';
 
 export const LIFT_PLAYER_URL: string =
   process.env.EXPO_PUBLIC_LIFT_PLAYER_URL || 'https://jkyqoatqlfdmfvhnebfj.supabase.co/storage/v1/object/public/lift-player/';
@@ -201,7 +201,7 @@ export function LiftPlayer({
       )}
       {covered && failed && (
         <Pressable onPress={retry} accessibilityRole="button" accessibilityLabel="Couldn't load the 3D view. Try again" style={[styles.retry, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.retryText, { color: colors.text }]}>Couldn&apos;t load the 3D view</Text>
+          <Text style={[styles.retryText, { color: colors.text, flexShrink: 1 }]}>Couldn&apos;t load the 3D view</Text>
           <Text style={[styles.retryText, { color: colors.em }]}>Try again</Text>
         </Pressable>
       )}
@@ -210,10 +210,10 @@ export function LiftPlayer({
 }
 
 const styles = StyleSheet.create({
-  wrap: { overflow: 'hidden', borderRadius: 18 },
+  wrap: { overflow: 'hidden', borderRadius: RADIUS.lg },
   cover: { alignItems: 'center', justifyContent: 'center' },
   poster: { width: '100%', height: '100%' },
   spinner: { position: 'absolute', bottom: 14, right: 14 },
-  retry: { position: 'absolute', left: 12, right: 12, bottom: 12, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  retryText: { fontSize: 13, fontWeight: '700', fontFamily: fonts.bold },
+  retry: { position: 'absolute', left: SPACE.md, right: SPACE.md, bottom: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  retryText: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
 });

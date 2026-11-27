@@ -15,7 +15,7 @@ import { Pressable } from './Pressable';
 import { Icon } from './Icon';
 import { SheetGrip, SheetRoot, useSheetDrag } from './SheetDrag';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts, TEXT_SCALE_CAP, TYPE } from '../lib/theme';
+import { RADIUS, SCRIM, SIZE, SPACE, fonts, TEXT_SCALE_CAP, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { closeDialog, finishUndo, UNDO_MS, useDialog, useUndo, type ConfirmOpts, type NoticeOpts } from '../lib/dialogs';
 
@@ -49,13 +49,13 @@ function DialogSheet({ kind, opts }: { kind: 'confirm' | 'notice'; opts: Confirm
       if (run) setTimeout(run, 350);
     }
   };
-  const btn = { minHeight: 52, borderRadius: 14, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 16 };
-  const btnText = { fontSize: 15, fontFamily: fonts.extrabold, fontWeight: '800' as const };
+  const btn = { minHeight: 52, borderRadius: RADIUS.lg, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: SPACE.lg };
+  const btnText = { fontSize: SIZE.md, fontFamily: fonts.extrabold, fontWeight: '800' as const };
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={closeDialog} statusBarTranslucent>
       <SheetRoot>
-        <Pressable feel="none" onPress={closeDialog} accessibilityLabel="Close" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }}>
+        <Pressable feel="none" onPress={closeDialog} accessibilityLabel="Close" style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
           <Animated.View entering={SlideInDown.duration(MOTION.duration.base).easing(EASE)} style={drag.style}>
             <Pressable
               feel="none"
@@ -66,16 +66,16 @@ function DialogSheet({ kind, opts }: { kind: 'confirm' | 'notice'; opts: Confirm
                 borderColor: colors.border,
                 borderWidth: 1,
                 borderBottomWidth: 0,
-                borderTopLeftRadius: 22,
-                borderTopRightRadius: 22,
-                paddingHorizontal: 18,
-                paddingBottom: Math.max(insets.bottom, 12) + 16,
+                borderTopLeftRadius: RADIUS.sheet,
+                borderTopRightRadius: RADIUS.sheet,
+                paddingHorizontal: SPACE.lg,
+                paddingBottom: Math.max(insets.bottom, SPACE.md) + SPACE.lg,
               }}
             >
               <SheetGrip drag={drag} color={colors.borderHi}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingTop: SPACE.sm }}>
                   {!isConfirm && (
-                    <View style={{ width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: n.warn ? colors.redDim : colors.sub }}>
+                    <View style={{ width: 34, height: 34, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', backgroundColor: n.warn ? colors.redDim : colors.sub }}>
                       <Icon name={n.icon ?? 'info'} size={17} color={n.warn ? colors.red : colors.mutedHi} strokeWidth={2} />
                     </View>
                   )}
@@ -88,8 +88,8 @@ function DialogSheet({ kind, opts }: { kind: 'confirm' | 'notice'; opts: Confirm
               {isConfirm ? (
                 <>
                   {c.object && (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
-                      <View style={{ width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.redDim }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginTop: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
+                      <View style={{ width: 38, height: 38, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.redDim }}>
                         <Icon name={c.icon ?? 'x'} size={18} color={colors.red} strokeWidth={2} />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
@@ -98,26 +98,26 @@ function DialogSheet({ kind, opts }: { kind: 'confirm' | 'notice'; opts: Confirm
                       </View>
                     </View>
                   )}
-                  <View style={{ gap: 6, marginTop: 12 }}>
+                  <View style={{ gap: SPACE.sm, marginTop: SPACE.md }}>
                     {(c.keep ?? []).map((t) => (
-                      <View key={`k${t}`} style={{ flexDirection: 'row', gap: 8 }}>
+                      <View key={`k${t}`} style={{ flexDirection: 'row', gap: SPACE.sm }}>
                         <Icon name="check" size={14} color={colors.em} strokeWidth={2.6} />
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: 13, lineHeight: 18, fontFamily: fonts.regular, color: colors.mutedHi }}>{t}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: colors.mutedHi }}>{t}</Text>
                       </View>
                     ))}
                     {(c.lose ?? []).map((t) => (
-                      <View key={`l${t}`} style={{ flexDirection: 'row', gap: 8 }}>
+                      <View key={`l${t}`} style={{ flexDirection: 'row', gap: SPACE.sm }}>
                         <Icon name="x" size={14} color={colors.red} strokeWidth={2.6} />
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: 13, lineHeight: 18, fontFamily: fonts.regular, color: colors.mutedHi }}>{t}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: colors.mutedHi }}>{t}</Text>
                       </View>
                     ))}
                   </View>
                 </>
               ) : (
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ marginTop: 10, fontSize: 14, lineHeight: 20, fontFamily: fonts.regular, color: colors.mutedHi }}>{n.body}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ marginTop: SPACE.md, fontSize: SIZE.md, lineHeight: 21, fontFamily: fonts.regular, color: colors.mutedHi }}>{n.body}</Text>
               )}
 
-              <View style={{ gap: 10, marginTop: 18 }}>
+              <View style={{ gap: SPACE.md, marginTop: SPACE.lg }}>
                 {(isConfirm || n.action) && (
                   <Pressable onPress={primary} accessibilityRole="button" style={[btn, { backgroundColor: isConfirm ? colors.red : colors.em }]}>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[btnText, { color: isConfirm ? colors.white : '#04110b' }]}>
@@ -164,7 +164,7 @@ function UndoToast({ label }: { label: string }) {
         entering={FadeInDown.duration(MOTION.duration.nav).easing(EASE)}
         exiting={FadeOutDown.duration(MOTION.duration.fast)}
         accessibilityLiveRegion="polite"
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7, paddingLeft: 10, paddingRight: 7, borderRadius: 999, backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: 7, paddingLeft: 10, paddingRight: 7, borderRadius: RADIUS.pill, backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi }}
       >
         <View style={{ width: 22, height: 22, alignItems: 'center', justifyContent: 'center' }}>
           <Svg width={22} height={22} viewBox="0 0 22 22" style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
@@ -173,7 +173,7 @@ function UndoToast({ label }: { label: string }) {
           </Svg>
           <Icon name="rotate" size={11} color={colors.mutedHi} strokeWidth={2.4} />
         </View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13.5, fontFamily: fonts.semibold, fontWeight: '600', color: colors.white }}>{label}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.white }}>{label}</Text>
         <Pressable
           onPress={() => {
             haptic('light');
@@ -182,9 +182,9 @@ function UndoToast({ label }: { label: string }) {
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`Undo: ${label}`}
-          style={{ minHeight: 32, paddingHorizontal: 13, borderRadius: 999, backgroundColor: colors.emDim, alignItems: 'center', justifyContent: 'center' }}
+          style={{ minHeight: 32, paddingHorizontal: 13, borderRadius: RADIUS.pill, backgroundColor: colors.emDim, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}>Undo</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}>Undo</Text>
         </Pressable>
       </Animated.View>
     </View>

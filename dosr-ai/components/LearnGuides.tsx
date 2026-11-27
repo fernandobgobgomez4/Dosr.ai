@@ -14,7 +14,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH } from '../lib/depth';
 import { haptic } from '../lib/haptics';
-import { fonts, TYPE, type Palette } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts, TYPE, type Palette } from '../lib/theme';
 import { EDUCATIONAL_DISCLAIMER } from '../lib/disclaimers';
 import {
   LEARN_CATEGORIES,
@@ -48,14 +48,14 @@ function DisclaimerNote() {
       style={{
         flexDirection: 'row',
         alignItems: 'flex-start',
-        gap: 8,
+        gap: SPACE.sm,
         backgroundColor: colors.card,
         ...CARD_DEPTH,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 12,
-        paddingVertical: 11,
-        paddingHorizontal: 12,
+        borderRadius: RADIUS.md,
+        paddingVertical: SPACE.md,
+        paddingHorizontal: SPACE.md,
       }}
     >
       <View style={{ marginTop: 1 }}>
@@ -71,9 +71,9 @@ function DisclaimerNote() {
 // Renders a guide body: "•" lines become bullets, everything else a paragraph.
 function GuideBody({ body, accent }: { body: string[]; accent: string }) {
   const { colors } = useTheme();
-  const text = { ...TYPE.body, fontSize: 13.5, lineHeight: 21, color: colors.text };
+  const text = { ...TYPE.body, lineHeight: 21, color: colors.text };
   return (
-    <View style={{ gap: 11 }}>
+    <View style={{ gap: SPACE.md }}>
       {body.map((line, i) => {
         if (!line.startsWith('•')) {
           return (
@@ -83,14 +83,14 @@ function GuideBody({ body, accent }: { body: string[]; accent: string }) {
           );
         }
         return (
-          <View key={i} style={{ flexDirection: 'row', gap: 9, paddingRight: 2 }}>
+          <View key={i} style={{ flexDirection: 'row', gap: SPACE.sm, paddingRight: 2 }}>
             <View
               style={{
                 width: 5,
                 height: 5,
                 borderRadius: 2.5,
                 backgroundColor: accent,
-                marginTop: 8,
+                marginTop: SPACE.sm,
               }}
             />
             <Text style={{ ...text, flex: 1 }}>{line.replace(/^•\s*/, '')}</Text>
@@ -126,15 +126,15 @@ function LearnChip({
         backgroundColor: active ? activeBg : colors.card,
         borderWidth: 1,
         borderColor: active ? 'transparent' : colors.border,
-        borderRadius: 9,
-        paddingVertical: 9,
-        paddingHorizontal: 12,
+        borderRadius: RADIUS.md,
+        paddingVertical: 9, // own geometry: chip height (with hitSlop) stays at 44
+        paddingHorizontal: SPACE.md,
       }}
     >
       <Animated.View style={[popStyle, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
         <Text
           style={{
-            fontSize: 11,
+            fontSize: SIZE.xs,
             fontWeight: '700',
             fontFamily: fonts.bold,
             letterSpacing: -0.11,
@@ -145,7 +145,7 @@ function LearnChip({
         </Text>
         <Text
           style={{
-            fontSize: 9.5,
+            fontSize: 9.5, // own geometry: count inside a filter chip
             fontWeight: '700',
             fontFamily: fonts.bold,
             opacity: 0.7,
@@ -166,7 +166,7 @@ export function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () =
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 120 }}
+        contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 120 }}
         showsVerticalScrollIndicator={false}
       >
         <Pressable
@@ -178,8 +178,8 @@ export function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () =
             ...CARD_DEPTH,
             borderWidth: 1,
             borderColor: colors.border,
-            borderRadius: 10,
-            paddingVertical: 12,
+            borderRadius: RADIUS.md,
+            paddingVertical: SPACE.md,
             paddingLeft: 10,
             paddingRight: 14,
             minHeight: 44,
@@ -191,7 +191,7 @@ export function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () =
           <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
           <Text
             style={{
-              fontSize: 13,
+              fontSize: SIZE.sm,
               fontWeight: '700',
               fontFamily: fonts.bold,
               color: colors.text,
@@ -208,19 +208,19 @@ export function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () =
             backgroundColor: colors.cardHi,
             borderWidth: 1,
             borderColor: `${meta.c}66`,
-            borderRadius: 14,
-            paddingTop: 15,
-            paddingHorizontal: 16,
-            paddingBottom: 15,
+            borderRadius: RADIUS.lg,
+            paddingTop: SPACE.lg,
+            paddingHorizontal: SPACE.lg,
+            paddingBottom: SPACE.lg,
           }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.sm }}>
             <Icon name={meta.icon} size={11} color={meta.c} strokeWidth={2.2} />
             <Text style={{ ...TYPE.kicker, color: meta.c, marginTop: 1 }}>{guide.category}</Text>
           </View>
           <Text
             style={{
-              fontSize: 21,
+              fontSize: SIZE.xl,
               fontWeight: '800',
               color: colors.white,
               fontFamily: fonts.extrabold,
@@ -234,7 +234,7 @@ export function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () =
             style={{
               ...TYPE.body,
               color: colors.mutedHi,
-              marginTop: 6,
+              marginTop: SPACE.sm,
             }}
           >
             {guide.summary}
@@ -248,8 +248,8 @@ export function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () =
             ...CARD_DEPTH,
             borderWidth: 1,
             borderColor: colors.border,
-            borderRadius: 14,
-            padding: 16,
+            borderRadius: RADIUS.lg,
+            padding: SPACE.lg,
           }}
         >
           <GuideBody body={guide.body} accent={meta.c} />
@@ -280,14 +280,14 @@ export function LearnGuides() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 11 }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 120, gap: SPACE.md }}
         showsVerticalScrollIndicator={false}
       >
         {/* Title */}
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base)}>
           <Text
             style={{
-              fontSize: 11,
+              fontSize: SIZE.xs,
               color: colors.mutedHi,
               fontWeight: '600',
               fontFamily: fonts.semibold,
@@ -299,7 +299,7 @@ export function LearnGuides() {
           </Text>
           <Text
             style={{
-              fontSize: 28,
+              fontSize: SIZE.xxl,
               fontWeight: '800',
               color: colors.white,
               fontFamily: fonts.extrabold,
@@ -320,12 +320,12 @@ export function LearnGuides() {
         {/* Category filter strip */}
         <Animated.View
           entering={FadeInDown.duration(MOTION.duration.base).delay(110)}
-          style={{ marginHorizontal: -16 }}
+          style={{ marginHorizontal: -SPACE.lg }}
         >
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 5, paddingHorizontal: 16 }}
+            contentContainerStyle={{ gap: 5, paddingHorizontal: SPACE.lg }}
           >
             <LearnChip
               label="All"
@@ -368,9 +368,9 @@ export function LearnGuides() {
                   ...CARD_DEPTH,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 13,
-                  paddingVertical: 13,
-                  paddingHorizontal: 14,
+                  borderRadius: RADIUS.md,
+                  paddingVertical: SPACE.md,
+                  paddingHorizontal: SPACE.md,
                   overflow: 'hidden',
                 }}
               >
@@ -388,20 +388,19 @@ export function LearnGuides() {
                     opacity: 0.85,
                   }}
                 />
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 7 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingLeft: 7 }}>
                   <View style={{ flex: 1 }}>
                     <View
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 5 }}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: SPACE.xs }}
                     >
                       <Icon name={meta.icon} size={10} color={meta.c} strokeWidth={2.2} />
-                      <Text style={{ ...TYPE.kicker, fontSize: 9.5, color: meta.c, marginTop: 1 }}>
+                      <Text style={{ ...TYPE.kicker, fontSize: 9.5 /* own geometry: category tag */, color: meta.c, marginTop: 1 }}>
                         {g.category}
                       </Text>
                     </View>
                     <Text
                       style={{
                         ...TYPE.rowTitle,
-                        fontSize: 14.5,
                         color: colors.white,
                         lineHeight: 19,
                       }}

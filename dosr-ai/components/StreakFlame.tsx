@@ -33,7 +33,7 @@ import { MAX_FREEZES, streakTier, type StreakDetail } from '../lib/streak';
 import { parseLocalDate } from '../lib/dates';
 import { Sparkles } from './Sparkles';
 import { AnimatedNumber } from './AnimatedNumber';
-import { fonts } from '../lib/theme';
+import { ACCENTS, C, RADIUS, SCRIM, SIZE, SPACE, fonts } from '../lib/theme';
 
 // The signature, in a 100×100 box. It starts at the dot (50,86) and ends at
 // (51.2,82.2), inside the flame's heart. SIG_LEN is its measured length (279).
@@ -256,7 +256,7 @@ export function StreakDetailModal({
           <View style={[styles.grabber, { backgroundColor: colors.border }]} />
           {milestone && (
             <View style={styles.sheetConfetti} pointerEvents="none">
-              <Sparkles count={24} duration={1800} colors={['#fbbf24', '#f97316', colors.em, '#fff']} />
+              <Sparkles count={24} duration={1800} colors={[ACCENTS.amber.hi, '#f97316', colors.em, '#fff']} />
             </View>
           )}
           <View style={styles.flameWrap}>
@@ -307,7 +307,7 @@ export function StreakDetailModal({
                 <Text style={[styles.statLabel, { color: colors.mutedHi }]}>FREEZES</Text>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   {Array.from({ length: MAX_FREEZES }, (_, i) => (
-                    <View key={i} style={{ width: 14, height: 14, borderRadius: 4, borderWidth: 1.5, borderColor: '#22d3ee', backgroundColor: i < detail.freezes ? '#22d3ee' : 'transparent' }} />
+                    <View key={i} style={{ width: 14, height: 14, borderRadius: 4, borderWidth: 1.5, borderColor: C.cyan, backgroundColor: i < detail.freezes ? C.cyan : 'transparent' }} />
                   ))}
                 </View>
               </View>
@@ -317,7 +317,7 @@ export function StreakDetailModal({
                   : ''}
                 Every 7 days you keep earns one. A missed day spends it instead of ending your streak.
               </Text>
-              <Text style={[styles.nextNote, { color: colors.muted, marginTop: 6 }]}>
+              <Text style={[styles.nextNote, { color: colors.muted, marginTop: SPACE.sm }]}>
                 Missed one? Log it with its real day (Log Dose → When) and the streak repairs itself.
               </Text>
             </View>
@@ -344,25 +344,25 @@ const styles = StyleSheet.create({
   zeroPill: { borderWidth: 1, borderRadius: 7, paddingVertical: 4, paddingHorizontal: 10, marginTop: 3 },
   zeroLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', textAlign: 'center', fontFamily: fonts.bold },
   countRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 3, marginTop: 2 },
-  countNum: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.extrabold },
+  countNum: { fontSize: SIZE.lg, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.extrabold },
   countUnit: { fontSize: 10, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', fontFamily: fonts.semibold },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 28 },
-  grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 16 },
+  backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
+  sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: 20, paddingTop: SPACE.xl, paddingBottom: 28 },
+  grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: SPACE.lg },
   sheetConfetti: { position: 'absolute', left: '50%', top: 80, width: 0, height: 0 },
-  flameWrap: { alignItems: 'center', marginBottom: 18 },
-  statRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
-  statCard: { flex: 1, borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 12 },
-  statLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1, fontFamily: fonts.bold, },
-  statValue: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4, marginTop: 4, fontFamily: fonts.extrabold },
-  nextCard: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 12, marginBottom: 12 },
-  nextHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 },
-  nextCount: { fontSize: 12, fontWeight: '700', fontFamily: fonts.bold },
+  flameWrap: { alignItems: 'center', marginBottom: SPACE.lg },
+  statRow: { flexDirection: 'row', gap: SPACE.md, marginBottom: SPACE.md },
+  statCard: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.md },
+  statLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 1, fontFamily: fonts.bold, }, // own geometry: label in the two-up stat tiles
+  statValue: { fontSize: SIZE.xl, fontWeight: '800', letterSpacing: -0.4, marginTop: SPACE.xs, fontFamily: fonts.extrabold },
+  nextCard: { borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.md, marginBottom: SPACE.md },
+  nextHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: SPACE.sm },
+  nextCount: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
   track: { width: '100%', height: 6, borderRadius: 3, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 3 },
-  nextNote: { fontSize: 11, marginTop: 6, fontFamily: fonts.regular },
-  maxTitle: { fontSize: 13, fontWeight: '700', fontFamily: fonts.bold },
-  started: { fontSize: 11, textAlign: 'center', marginBottom: 14, fontFamily: fonts.regular },
-  closeBtn: { borderWidth: 1, borderRadius: 11, paddingVertical: 12, alignItems: 'center' },
-  closeText: { fontSize: 13, fontWeight: '700', fontFamily: fonts.bold },
+  nextNote: { fontSize: SIZE.xs, marginTop: SPACE.sm, fontFamily: fonts.regular },
+  maxTitle: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
+  started: { fontSize: SIZE.xs, textAlign: 'center', marginBottom: SPACE.md, fontFamily: fonts.regular },
+  closeBtn: { borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.md, alignItems: 'center' },
+  closeText: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
 });

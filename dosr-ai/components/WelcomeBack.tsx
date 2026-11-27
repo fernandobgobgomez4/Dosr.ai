@@ -17,7 +17,7 @@ import { useRouter } from 'expo-router';
 import { Pressable } from './Pressable';
 import { Bounce } from './Bounce';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts } from '../lib/theme';
+import { RADIUS, SCRIM, SIZE, SPACE, fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
@@ -112,38 +112,38 @@ export function WelcomeBack() {
   const span = best.start && best.end ? (best.start === best.end ? fmt(best.start, true) : `${fmt(best.start, true)} – ${fmt(best.end, !sameMonth)}`) : '';
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }} onPress={close} feel="none">
+      <Pressable style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }} onPress={close} feel="none">
         <Pressable
           onPress={(e) => e.stopPropagation()}
           feel="none"
           style={{
             backgroundColor: light ? colors.surface : '#101014',
-            borderTopLeftRadius: 26,
-            borderTopRightRadius: 26,
+            borderTopLeftRadius: RADIUS.sheet,
+            borderTopRightRadius: RADIUS.sheet,
             borderWidth: 1,
             borderColor: colors.sub,
-            paddingHorizontal: 24,
-            paddingTop: 10,
+            paddingHorizontal: SPACE.xl,
+            paddingTop: SPACE.sm,
             paddingBottom: 34,
             alignItems: 'center',
           }}
         >
-          <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.sub, marginBottom: 10 }} />
+          <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.sub, marginBottom: SPACE.md }} />
           <Image source={require('../assets/mascot/peek-look.png')} style={{ width: 96, height: 96 }} resizeMode="contain" />
-          <Text style={{ fontSize: 22, lineHeight: 27, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.6, color: title, textAlign: 'center', marginTop: 4 }}>
+          <Text style={{ fontSize: SIZE.xl, lineHeight: 27, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.6, color: title, textAlign: 'center', marginTop: SPACE.xs }}>
             Welcome back.
           </Text>
-          <Text style={{ fontSize: 14.5, lineHeight: 21, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: 8, maxWidth: 320 }}>
+          <Text style={{ fontSize: SIZE.md, lineHeight: 21, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.sm, maxWidth: 320 }}>
             {monday ? 'New week, clean start.' : 'Today is a clean start.'} Your best run and your habit days are all still here.
           </Text>
-          <View style={{ flexDirection: 'row', alignSelf: 'stretch', marginTop: 16, borderWidth: 1, borderColor: colors.border, borderRadius: 14, backgroundColor: colors.surface, overflow: 'hidden' }}>
-            <View style={{ flex: 1, paddingHorizontal: 14, paddingVertical: 12 }}>
+          <View style={{ flexDirection: 'row', alignSelf: 'stretch', marginTop: SPACE.lg, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, backgroundColor: colors.surface, overflow: 'hidden' }}>
+            <View style={{ flex: 1, paddingHorizontal: SPACE.md, paddingVertical: SPACE.md }}>
               <FlameMark />
               <Text style={[sb.lab, { color: colors.mutedHi }]}>THIS RUN</Text>
               <Text style={[sb.big, { color: title }]}>{streak}</Text>
               <Text style={[sb.tier, { color: colors.muted }]}>Starts with one log</Text>
             </View>
-            <View style={{ flex: 1, paddingHorizontal: 14, paddingVertical: 12, borderLeftWidth: 1, borderLeftColor: colors.border }}>
+            <View style={{ flex: 1, paddingHorizontal: SPACE.md, paddingVertical: SPACE.md, borderLeftWidth: 1, borderLeftColor: colors.border }}>
               <FlameMark ink={ink?.line} heart={ink?.heart} />
               <Text style={[sb.lab, { color: colors.mutedHi }]}>BEST</Text>
               <Text style={[sb.big, { color: title }]}>{best.len}</Text>
@@ -151,12 +151,12 @@ export function WelcomeBack() {
               {!!span && <Text style={[sb.when, { color: colors.muted }]}>{span}</Text>}
             </View>
           </View>
-          <Text style={{ fontSize: 12.5, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: 10 }}>
+          <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.md }}>
             <Text style={{ fontFamily: fonts.mono, color: title }}>{Math.max(0, best.len - streak)}</Text> days to catch it ·{' '}
             <Text style={{ fontFamily: fonts.mono, color: title }}>{info.days}</Text> habit days kept
           </Text>
           {hasDoses && (
-            <Text style={{ fontSize: 12, lineHeight: 18, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: 10 }}>
+            <Text style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.md }}>
               Took doses while away? Log them with their real day (Log Dose → When).
             </Text>
           )}
@@ -164,12 +164,12 @@ export function WelcomeBack() {
             onPress={logToday}
             haptic={null}
             scaleTo={0.98}
-            style={{ alignSelf: 'stretch', height: 56, borderRadius: 16, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center', marginTop: 18 }}
+            style={{ alignSelf: 'stretch', height: 56, borderRadius: RADIUS.lg, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center', marginTop: SPACE.lg }}
           >
-            <Text style={{ fontSize: 16, fontFamily: fonts.bold, fontWeight: '700', color: '#04110b', letterSpacing: -0.2 }}>Log today</Text>
+            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: '#04110b', letterSpacing: -0.2 }}>Log today</Text>
           </Bounce>
           <Pressable onPress={close} hitSlop={10} style={{ paddingVertical: 14 }}>
-            <Text style={{ fontSize: 14.5, fontFamily: fonts.medium, fontWeight: '500', color: body }}>Just looking</Text>
+            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.medium, fontWeight: '500', color: body }}>Just looking</Text>
           </Pressable>
         </Pressable>
       </Pressable>
@@ -190,6 +190,7 @@ function FlameMark({ ink, heart }: { ink?: string; heart?: string }) {
 }
 
 const sb = StyleSheet.create({
+  // own geometry: the two-up scoreboard tiles keep their label and number sizes.
   lab: { fontSize: 10, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1.3, marginTop: 6 },
   big: { fontSize: 38, lineHeight: 42, fontFamily: fonts.mono, letterSpacing: -2 },
   tier: { fontSize: 11.5, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 1 },

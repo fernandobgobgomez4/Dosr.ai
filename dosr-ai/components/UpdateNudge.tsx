@@ -23,7 +23,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH } from '../lib/depth';
-import { fonts, TYPE } from '../lib/theme';
+import { RADIUS, SCRIM, SIZE, SPACE, fonts, TYPE } from '../lib/theme';
 import { MOTION } from '../lib/motion';
 import { haptic } from '../lib/haptics';
 import { usePersistentState } from '../lib/storage';
@@ -138,7 +138,7 @@ export function UpdateCard({
     haptic('light');
   }, [scrim, rise, fade, turn]);
 
-  const scrimStyle = useAnimatedStyle(() => ({ opacity: scrim.value * 0.72 }));
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: scrim.value }));
   const cardStyle = useAnimatedStyle(() => ({
     opacity: fade.value,
     transform: [{ translateY: rise.value }],
@@ -152,7 +152,7 @@ export function UpdateCard({
       <View style={{ flex: 1, justifyContent: block ? 'center' : 'flex-end' }}>
         <Animated.View
           style={[
-            { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: block ? colors.bg : '#000' },
+            { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: block ? colors.bg : SCRIM },
             block ? null : scrimStyle,
           ]}
         >
@@ -162,12 +162,12 @@ export function UpdateCard({
         <Animated.View
           style={[
             {
-              marginHorizontal: 12,
-              marginBottom: block ? 0 : Math.max(insets.bottom, 12),
-              paddingHorizontal: 22,
-              paddingTop: 26,
-              paddingBottom: 18,
-              borderRadius: 26,
+              marginHorizontal: SPACE.md,
+              marginBottom: block ? 0 : Math.max(insets.bottom, SPACE.md),
+              paddingHorizontal: SPACE.xl,
+              paddingTop: SPACE.xl,
+              paddingBottom: SPACE.lg,
+              borderRadius: RADIUS.lg,
               backgroundColor: colors.card,
               ...CARD_DEPTH,
               borderWidth: 1,
@@ -194,30 +194,30 @@ export function UpdateCard({
             </Animated.View>
           </View>
 
-          <Text style={{ ...TYPE.kicker, color: colors.em, marginTop: 18 }}>
+          <Text style={{ ...TYPE.kicker, color: colors.em, marginTop: SPACE.lg }}>
             {block ? 'Update required' : `Version ${release.latestVersion}`}
           </Text>
           <Text
             style={{
-              fontSize: 23,
+              fontSize: SIZE.xl,
               fontWeight: '800',
               fontFamily: fonts.extrabold,
               color: colors.white,
               letterSpacing: -0.6,
               textAlign: 'center',
-              marginTop: 6,
+              marginTop: SPACE.sm,
             }}
           >
             {block ? 'Time to update' : 'A fresh DOSR-AI is ready'}
           </Text>
           <Text
             style={{
-              fontSize: 14,
+              fontSize: SIZE.md,
               fontFamily: fonts.regular,
               color: colors.mutedHi,
               lineHeight: 21,
               textAlign: 'center',
-              marginTop: 8,
+              marginTop: SPACE.sm,
               maxWidth: 310,
             }}
           >
@@ -230,28 +230,28 @@ export function UpdateCard({
               openStore();
             }}
             style={({ pressed }) => ({
-              marginTop: 22,
+              marginTop: SPACE.xl,
               alignSelf: 'stretch',
               height: 52,
-              borderRadius: 16,
+              borderRadius: RADIUS.lg,
               backgroundColor: colors.em,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 8,
+              gap: SPACE.sm,
               opacity: pressed ? 0.85 : 1,
               transform: [{ scale: pressed ? 0.98 : 1 }],
             })}
           >
-            <Text style={{ fontSize: 15.5, fontWeight: '700', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.2 }}>
+            <Text style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: '#000', letterSpacing: -0.2 }}>
               Update now
             </Text>
             <Icon name="arrowR" size={16} color="#000" strokeWidth={2.6} />
           </Pressable>
 
           {onLater ? (
-            <Pressable onPress={onLater} hitSlop={8} style={{ paddingVertical: 14, paddingHorizontal: 24 }}>
-              <Text style={{ fontSize: 14, fontFamily: fonts.semibold, fontWeight: '600', color: colors.mutedHi }}>
+            <Pressable onPress={onLater} hitSlop={8} style={{ paddingVertical: 14, paddingHorizontal: SPACE.xl }}>
+              <Text style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, fontWeight: '600', color: colors.mutedHi }}>
                 Not now
               </Text>
             </Pressable>

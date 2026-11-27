@@ -33,7 +33,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 
 export type ShutterVariant = 'shutter' | 'ring';
@@ -309,18 +309,18 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 9,
+    gap: SPACE.md,
+    paddingVertical: 9, // own geometry: toast pill insets around the 9 px-inset mark
     paddingLeft: 9,
     paddingRight: 18,
-    borderRadius: 999,
+    borderRadius: RADIUS.pill,
     borderWidth: 1,
     maxWidth: 340,
   },
   mark: { width: MARK, height: MARK },
   text: { flexShrink: 1 },
-  title: { fontSize: 14.5, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.2 },
-  body: { fontSize: 11.5, fontFamily: fonts.mono, marginTop: 1 },
+  title: { fontSize: 14.5, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.2 }, // own geometry: one-line title in the toast pill
+  body: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: 1 },
   spark: {
     position: 'absolute',
     left: MARK / 2 - 1.4,

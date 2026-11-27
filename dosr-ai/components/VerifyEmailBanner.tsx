@@ -22,13 +22,13 @@ import { Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts } from '../lib/theme';
+import { ACCENTS, RADIUS, SIZE, SPACE, fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useSession } from '../lib/SessionContext';
 import { usePendingEmail, useResendConfirmation } from '../lib/pendingEmail';
 import { Icon } from './Icon';
 
-const AMBER = '#fbbf24';
+const AMBER = ACCENTS.amber.hi;
 
 export function VerifyEmailBanner() {
   const { colors } = useTheme();
@@ -85,7 +85,7 @@ export function VerifyEmailBanner() {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
           style={{
-            fontSize: 12.5,
+            fontSize: SIZE.sm,
             fontWeight: '700',
             color: colors.white,
             fontFamily: fonts.bold,
@@ -96,7 +96,7 @@ export function VerifyEmailBanner() {
         </Text>
         <Text
           style={{
-            fontSize: 11,
+            fontSize: SIZE.xs,
             color: colors.mutedHi,
             fontFamily: fonts.regular,
             marginTop: 2,
@@ -109,10 +109,10 @@ export function VerifyEmailBanner() {
         {knowsAddress && !session && (
           <Text
             style={{
-              fontSize: 11,
+              fontSize: SIZE.xs,
               color: colors.muted,
               fontFamily: fonts.mono,
-              marginTop: 4,
+              marginTop: SPACE.xs,
             }}
             numberOfLines={1}
           >
@@ -121,16 +121,16 @@ export function VerifyEmailBanner() {
         )}
 
         {knowsAddress && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.lg }}>
             <Pressable
               onPress={() => resender.resend(address)}
               disabled={!resender.canResend}
               hitSlop={12}
-              style={{ marginTop: 6, paddingVertical: 8 }}
+              style={{ marginTop: 6, paddingVertical: SPACE.sm }}
             >
               <Text
                 style={{
-                  fontSize: 11,
+                  fontSize: SIZE.xs,
                   fontWeight: '700',
                   fontFamily: fonts.bold,
                   color:
@@ -154,11 +154,11 @@ export function VerifyEmailBanner() {
               <Pressable
                 onPress={goSignIn}
                 hitSlop={12}
-                style={{ marginTop: 6, paddingVertical: 8 }}
+                style={{ marginTop: 6, paddingVertical: SPACE.sm }}
               >
                 <Text
                   style={{
-                    fontSize: 11,
+                    fontSize: SIZE.xs,
                     fontWeight: '700',
                     fontFamily: fonts.bold,
                     color: colors.mutedHi,
@@ -196,12 +196,12 @@ export function VerifyEmailBanner() {
     backgroundColor: 'rgba(251,191,36,0.10)',
     borderWidth: 1,
     borderColor: 'rgba(251,191,36,0.32)',
-    borderRadius: 12,
-    paddingVertical: 11,
-    paddingHorizontal: 12,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACE.md,
+    paddingHorizontal: SPACE.md,
     flexDirection: 'row' as const,
     alignItems: 'flex-start' as const,
-    gap: 10,
+    gap: SPACE.md,
   };
 
   if (!knowsAddress) {
