@@ -11,7 +11,8 @@ import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-
 import { Pressable } from '../../components/Pressable';
 import { A, BOLD, Card, Chev, Footer, HeaderB, Hint, IconBtn, SCREEN_PAD, useKit } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
-import { RADIUS, fonts } from '../../lib/theme';
+import { RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, fonts } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 import { useAppData } from '../../lib/AppDataContext';
 import { PHASES, ZERO, addTotals, mealTargets, mealsForDay, toMinutes, totalsOf, useNutrition, type Totals } from '../../lib/nutritionPlan';
 import { useKitchen } from '../../lib/kitchen';
@@ -70,7 +71,7 @@ function FootBtn({ label, onPress, primary, left, flex, accessibilityLabel }: { 
       style={{
         flex,
         height: 50,
-        borderRadius: 16,
+        borderRadius: RADIUS.lg,
         backgroundColor: primary ? k.accent : k.card,
         borderWidth: primary ? 0 : 2,
         borderColor: k.line,
@@ -83,6 +84,7 @@ function FootBtn({ label, onPress, primary, left, flex, accessibilityLabel }: { 
       }}
     >
       {left}
+      {/* own geometry: label inside the fixed 50 px two-up footer buttons */}
       <Text style={{ fontSize: 14, ...BOLD, color: primary ? k.onAccent : k.white }}>{label}</Text>
     </Pressable>
   );
@@ -193,8 +195,11 @@ export default function WeekScreen() {
   })();
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: 10, paddingBottom: 130, gap: 16 }} showsVerticalScrollIndicator={false}>
+    // k.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView. The kit Footer stays opaque (k.bg).
+    <View style={{ flex: 1, backgroundColor: k.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.sm, paddingBottom: 130, gap: SPACE.lg }} showsVerticalScrollIndicator={false}>
         <HeaderB
           title="This week"
           sub={sub}
@@ -210,17 +215,18 @@ export default function WeekScreen() {
         />
 
         {/* SKYLINE */}
-        <Card pad={18} style={{ paddingBottom: 14, gap: 12 }}>
+        <Card pad={18} style={{ paddingBottom: 14, gap: SPACE.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ gap: 2 }}>
-              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>Average so far</Text>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Average so far</Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+                {/* own geometry: the hero numeral, tuned with its 32 lineHeight */}
                 <Text style={{ fontSize: 30, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 32 }}>{avg === null ? '—' : avg.toLocaleString()}</Text>
-                {n.hasTargets && <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>/ {Math.round(targets.cal).toLocaleString()}</Text>}
+                {n.hasTargets && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>/ {Math.round(targets.cal).toLocaleString()}</Text>}
               </View>
             </View>
             {!!pill && <View style={{ paddingVertical: 9, paddingHorizontal: 13, borderRadius: RADIUS.md, backgroundColor: k.accent }}>
-              <Text style={{ fontSize: 13, ...BOLD, color: k.onAccent }}>{pill}</Text>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.onAccent }}>{pill}</Text>
             </View>}
           </View>
 
@@ -229,6 +235,7 @@ export default function WeekScreen() {
             {T && (
               <>
                 <Line x1={0} y1={TARGET_Y} x2={CW} y2={TARGET_Y} stroke={k.white} strokeWidth={2} strokeDasharray="4 5" opacity={0.5} />
+                {/* own geometry: SVG chart text in the 318 × 190 viewBox, here and below */}
                 <Rect x={258} y={48} width={60} height={18} rx={9} fill={k.tile} stroke={k.line} strokeWidth={2} />
                 <SvgText x={288} y={60.5} textAnchor="middle" fontFamily={fonts.bold} fontSize={9.5} fontWeight="800" fill={k.white}>
                   target
@@ -318,14 +325,14 @@ export default function WeekScreen() {
         </Card>
 
         {/* SELECTED DAY */}
-        <Card border={k.white} pad={20} style={{ paddingVertical: 18, borderBottomWidth: 5, gap: 12 }} onPress={openDay} accessibilityLabel={`${dayName}, open`}>
+        <Card border={k.white} pad={20} style={{ paddingVertical: 18, borderBottomWidth: 5, gap: SPACE.md }} onPress={openDay} accessibilityLabel={`${dayName}, open`}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ gap: 2 }}>
-              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>
+            <View style={{ gap: 2, flexShrink: 1 }}>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
                 {dayName} · {rel}
               </Text>
-              <Text style={{ fontSize: 20, ...BOLD, color: k.white, letterSpacing: -0.5 }}>
-                {Math.round(shown).toLocaleString()} {n.hasTargets && <Text style={{ color: A.muted, fontSize: 14, fontFamily: fonts.regular }}>/ {Math.round(targets.cal).toLocaleString()}</Text>}
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.5 }}>
+                {Math.round(shown).toLocaleString()} {n.hasTargets && <Text style={{ color: A.muted, fontSize: SIZE.sm, fontFamily: fonts.regular }}>/ {Math.round(targets.cal).toLocaleString()}</Text>}
               </Text>
             </View>
             <Pressable
@@ -335,9 +342,9 @@ export default function WeekScreen() {
               }}
               accessibilityRole="button"
               accessibilityLabel={selected.when === 'future' ? 'Plan this day' : 'Open this day'}
-              style={{ height: 42, paddingLeft: 16, paddingRight: 12, borderRadius: 14, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              style={{ height: 42, paddingLeft: SPACE.lg, paddingRight: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, flexDirection: 'row', alignItems: 'center', gap: 6 }}
             >
-              <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>Open</Text>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>Open</Text>
               <Chev size={14} />
             </Pressable>
           </View>
@@ -351,8 +358,9 @@ export default function WeekScreen() {
               return (
                 <View
                   key={m.id}
-                  style={{ flex: 1, height: 34, borderRadius: 10, backgroundColor: done ? k.accent : k.tile, borderWidth: done ? 0 : 2, borderColor: lit ? k.white : k.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}
+                  style={{ flex: 1, height: 34, borderRadius: RADIUS.md, backgroundColor: done ? k.accent : k.tile, borderWidth: done ? 0 : 2, borderColor: lit ? k.white : k.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}
                 >
+                  {/* own geometry: label in the fixed 34 px meal chips */}
                   {/* The lit border already says "now"; the tick stays visible by shrinking the text, never cutting it. */}
                   <Text style={{ fontSize: 11.5, ...BOLD, color: done ? k.onAccent : lit ? k.white : A.muted }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                     {done ? `${shortMeal(m.label)} ✓` : shortMeal(m.label)}
@@ -364,10 +372,11 @@ export default function WeekScreen() {
         </Card>
       </ScrollView>
 
-      <Footer style={{ flexDirection: 'row', gap: 8 }}>
+      <Footer style={{ flexDirection: 'row', gap: SPACE.sm }}>
         <FootBtn label={`Grocery · ${kitchen.grocery.length}`} onPress={() => router.push('/more/grocery')} flex={1} left={<CartIcon size={15} color={k.white} />} accessibilityLabel={`Grocery list, ${kitchen.grocery.length} items`} />
         <FootBtn label={planLabel} onPress={() => router.push('/more/plan-week')} primary flex={1.2} left={<SparkFill size={14} color={k.onAccent} />} />
       </Footer>
     </SafeAreaView>
+    </View>
   );
 }

@@ -9,7 +9,8 @@ import { useRouter } from 'expo-router';
 import Svg, { Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { Pressable } from '../../components/Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 import { haptic } from '../../lib/haptics';
 import { useProgress, dayOffset } from '../../lib/progress/useProgress';
 import { trendSeries, type ScoreInput } from '../../lib/progress/score';
@@ -81,17 +82,20 @@ export default function StackTimeline() {
   ];
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }} showsVerticalScrollIndicator={false}>
-        <Pressable onPress={() => router.back()} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: 4 }} accessibilityRole="button" accessibilityLabel="Back">
-          <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: 14 }}>‹ Progress</Text>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 120, gap: SPACE.md }} showsVerticalScrollIndicator={false}>
+        <Pressable onPress={() => router.back()} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: SPACE.xs }} accessibilityRole="button" accessibilityLabel="Back">
+          <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
         </Pressable>
-        <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: 26, letterSpacing: -0.5 }}>Stack timeline</Text>
+        <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>Stack timeline</Text>
         <Text style={[st.body, { color: colors.mutedHi }]}>Every start and dose change, with the four weeks before and after it side by side.</Text>
 
         {lanes.length === 0 ? (
           <View style={[st.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 14 }}>No doses in the last 6 months</Text>
+            <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.md }}>No doses in the last 6 months</Text>
             <Text style={[st.body, { color: colors.mutedHi }]}>Log doses and each compound gets its own lane here.</Text>
           </View>
         ) : (
@@ -104,6 +108,7 @@ export default function StackTimeline() {
                   const y = top + k * laneH;
                   return (
                     <React.Fragment key={ln.name}>
+                      {/* own geometry: SVG lane label */}
                       <SvgText x={0} y={y + 9} fontFamily={fonts.semibold} fontSize={10.5} fill={lit ? colors.white : colors.mutedHi}>{ln.name}</SvgText>
                       <Rect x={0} y={y + 15} width={W} height={8} rx={4} fill={colors.sub} />
                       {ln.days.map((d) => <Rect key={d} x={x(d) - 1} y={y + 15} width={2.2} height={8} fill={lit ? colors.em : colors.borderHi} />)}
@@ -113,6 +118,7 @@ export default function StackTimeline() {
                     </React.Fragment>
                   );
                 })}
+                {/* own geometry: SVG axis labels */}
                 <SvgText x={0} y={H - 3} fontFamily={fonts.mono} fontSize={9.5} fill={colors.muted}>{short(from)}</SvgText>
                 <SvgText x={W} y={H - 3} textAnchor="end" fontFamily={fonts.mono} fontSize={9.5} fill={colors.mutedHi}>TODAY</SvgText>
               </Svg>
@@ -121,14 +127,16 @@ export default function StackTimeline() {
             {events.length > 0 && ev && (
               <View style={[st.scrub, { backgroundColor: colors.card, borderColor: colors.amberLine }]}>
                 <Pressable onPress={() => { haptic('tick'); setSel((s) => Math.max(0, s - 1)); }} disabled={sel === 0} hitSlop={8} style={[st.arrow, { opacity: sel === 0 ? 0.3 : 1 }]} accessibilityLabel="Previous change">
+                  {/* own geometry: glyph in the fixed 40 px arrow */}
                   <Text style={{ color: colors.text, fontSize: 20 }}>‹</Text>
                 </Pressable>
                 <View style={{ flex: 1, alignItems: 'center' }}>
-                  <Text style={{ color: colors.amber, fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: 0.8 }}>{ev.kind.toUpperCase()} · {short(ev.date).toUpperCase()}</Text>
-                  <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: 14.5, marginTop: 2 }} numberOfLines={1}>{ev.compound}</Text>
-                  {ev.label ? <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 11.5 }} numberOfLines={1}>{ev.label}</Text> : null}
+                  <Text style={{ color: colors.amber, fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.8 }}>{ev.kind.toUpperCase()} · {short(ev.date).toUpperCase()}</Text>
+                  <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, marginTop: 2 }} numberOfLines={1}>{ev.compound}</Text>
+                  {ev.label ? <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 11.5 /* own geometry: dose label, never shrinks, one line */ }} numberOfLines={1}>{ev.label}</Text> : null}
                 </View>
                 <Pressable onPress={() => { haptic('tick'); setSel((s) => Math.min(events.length - 1, s + 1)); }} disabled={sel === events.length - 1} hitSlop={8} style={[st.arrow, { opacity: sel === events.length - 1 ? 0.3 : 1 }]} accessibilityLabel="Next change">
+                  {/* own geometry: glyph in the fixed 40 px arrow */}
                   <Text style={{ color: colors.text, fontSize: 20 }}>›</Text>
                 </Pressable>
               </View>
@@ -145,13 +153,13 @@ export default function StackTimeline() {
                   const bv = r.f(before), av = after ? r.f(after) : null;
                   return (
                     <View key={r.l} style={[st.tr, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
-                      <Text style={{ flex: 1.3, color: colors.text, fontFamily: fonts.semibold, fontSize: 12.5 }}>{r.l}</Text>
+                      <Text style={{ flex: 1.3, color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{r.l}</Text>
                       <Text style={[st.td, { color: bv ? colors.mutedHi : colors.muted }]}>{bv ?? '—'}</Text>
                       <Text style={[st.td, { color: av ? colors.white : colors.muted }]}>{av ?? '—'}</Text>
                     </View>
                   );
                 })}
-                <Text style={[st.body, { color: colors.muted, fontSize: 11.5, marginTop: 10 }]}>
+                <Text style={[st.body, { color: colors.muted, fontSize: SIZE.xs, marginTop: 10 }]}>
                   {after ? (after.days < 28 ? `After = the ${after.days} days since. ` : '') : 'After fills in a week past the change. '}
                   This shows what happened around a change, not what caused it. Many things move at once.
                 </Text>
@@ -161,15 +169,16 @@ export default function StackTimeline() {
         )}
       </ScrollView>
     </SafeAreaView>
+    </View>
   );
 }
 
 const st = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
-  body: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 19 },
-  scrub: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 6 },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: 14 },
+  body: { fontFamily: fonts.regular, fontSize: SIZE.sm, lineHeight: 19 },
+  scrub: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: RADIUS.lg, paddingVertical: 10, paddingHorizontal: 6 },
   arrow: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   tr: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9 },
-  th: { flex: 1, fontFamily: fonts.mono, fontSize: 10, letterSpacing: 0.8, textAlign: 'right' },
-  td: { flex: 1, fontFamily: fonts.mono, fontSize: 12, textAlign: 'right' },
+  th: { flex: 1, fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.8, textAlign: 'right' },
+  td: { flex: 1, fontFamily: fonts.mono, fontSize: SIZE.xs, textAlign: 'right' },
 });

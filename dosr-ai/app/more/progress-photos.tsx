@@ -9,7 +9,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Pressable } from '../../components/Pressable';
 import { SignedImage } from '../../components/SignedImage';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { C, fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { localDateStr } from '../../lib/dates';
@@ -87,19 +88,22 @@ export default function ProgressPhotos() {
   const wdelta = cur?.weightKg != null && first?.weightKg != null ? cur.weightKg - first.weightKg : null;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 4 }}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the carousel.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <View style={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, gap: SPACE.xs }}>
         <Pressable onPress={() => router.back()} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: 4 }} accessibilityRole="button" accessibilityLabel="Back">
-          <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: 14 }}>‹ Progress</Text>
+          <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
         </Pressable>
-        <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: 26, letterSpacing: -0.5 }}>Photos</Text>
-        <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: 13 }}>Same spot, same light, once a week. Private: only you can see them.</Text>
+        <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>Photos</Text>
+        <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.sm }}>Same spot, same light, once a week. Private: only you can see them.</Text>
       </View>
 
       {photos.length === 0 ? (
         <View style={[st.empty, { borderColor: colors.border, backgroundColor: colors.card, width: W, height: H * 0.6 }]}>
-          <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 15 }}>No photos yet</Text>
-          <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: 12.5, textAlign: 'center', marginTop: 6, paddingHorizontal: 30 }}>Your first one starts the time-lapse. In 4 weeks you will be glad you took it.</Text>
+          <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.md }}>No photos yet</Text>
+          <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.sm, textAlign: 'center', marginTop: 6, paddingHorizontal: 30 }}>Your first one starts the time-lapse. In 4 weeks you will be glad you took it.</Text>
         </View>
       ) : (
         <>
@@ -116,14 +120,14 @@ export default function ProgressPhotos() {
             style={{ flexGrow: 0, marginTop: 14 }}
             renderItem={({ item, index }) => (
               <Pressable onPress={() => setFull(index)} feel="none" style={{ width, paddingHorizontal: 16 }}>
-                <SignedImage path={item.dataUrl} style={{ width: W, height: H, borderRadius: 18, backgroundColor: colors.card }} contentFit="cover" />
+                <SignedImage path={item.dataUrl} style={{ width: W, height: H, borderRadius: RADIUS.lg, backgroundColor: colors.card }} contentFit="cover" />
               </Pressable>
             )}
           />
           <View style={st.meta}>
-            <View>
-              <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: 14 }}>{cur ? fmt(cur.date) : ''}</Text>
-              <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 11 }}>
+            <View style={{ flexShrink: 1 }}>
+              <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md }}>{cur ? fmt(cur.date) : ''}</Text>
+              <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>
                 {idx + 1} of {photos.length}
                 {cur?.weightKg != null ? ` · ${(imp ? cur.weightKg * LB : cur.weightKg).toFixed(1)} ${imp ? 'lb' : 'kg'}` : ''}
                 {wdelta != null && idx > 0 ? ` · ${wdelta <= 0 ? '−' : '+'}${Math.abs(imp ? wdelta * LB : wdelta).toFixed(1)} since first` : ''}
@@ -131,7 +135,7 @@ export default function ProgressPhotos() {
             </View>
             {photos.length > 1 && (
               <Pressable onPress={() => { haptic('light'); if (!playing && idx === photos.length - 1) go(0, false); setPlaying((p) => !p); }} style={[st.play, { backgroundColor: playing ? colors.cardHi : colors.em }]} accessibilityLabel={playing ? 'Pause time-lapse' : 'Play time-lapse'}>
-                <Text style={{ color: playing ? colors.text : '#000', fontFamily: fonts.bold, fontSize: 13 }}>{playing ? 'Pause' : 'Play'}</Text>
+                <Text style={{ color: playing ? colors.text : '#000', fontFamily: fonts.bold, fontSize: SIZE.sm }}>{playing ? 'Pause' : 'Play'}</Text>
               </Pressable>
             )}
           </View>
@@ -148,7 +152,7 @@ export default function ProgressPhotos() {
       <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginTop: 18 }}>
         {(['camera', 'library'] as const).map((src) => (
           <Pressable key={src} onPress={() => add(src)} style={[st.btn, { borderColor: colors.border, backgroundColor: colors.card }]}>
-            <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 13.5 }}>{src === 'camera' ? 'Take photo' : 'From library'}</Text>
+            <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{src === 'camera' ? 'Take photo' : 'From library'}</Text>
           </Pressable>
         ))}
       </View>
@@ -176,16 +180,17 @@ export default function ProgressPhotos() {
       </Modal>
       )}
     </SafeAreaView>
+    </View>
   );
 }
 
 const st = StyleSheet.create({
-  empty: { alignSelf: 'center', marginTop: 16, borderWidth: 1, borderStyle: 'dashed', borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 12 },
-  play: { borderRadius: 999, paddingHorizontal: 18, paddingVertical: 9 },
-  strip: { flexDirection: 'row', gap: 3, paddingHorizontal: 16, marginTop: 12 },
-  btn: { flex: 1, height: 46, borderWidth: 1, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  fullBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8 },
-  fullBtn: { backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  fullTxt: { color: '#fff', fontFamily: fonts.semibold, fontSize: 13.5 },
+  empty: { alignSelf: 'center', marginTop: SPACE.lg, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
+  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, marginTop: SPACE.md },
+  play: { borderRadius: RADIUS.pill, paddingHorizontal: 18, paddingVertical: 9 },
+  strip: { flexDirection: 'row', gap: 3, paddingHorizontal: SPACE.lg, marginTop: SPACE.md },
+  btn: { flex: 1, height: 46, borderWidth: 1, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
+  fullBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm },
+  fullBtn: { backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: RADIUS.pill, paddingHorizontal: 14, paddingVertical: SPACE.sm },
+  fullTxt: { color: C.white, fontFamily: fonts.semibold, fontSize: SIZE.sm },
 });

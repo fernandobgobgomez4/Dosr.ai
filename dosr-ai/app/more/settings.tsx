@@ -23,7 +23,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { ACCENTS, fonts, TYPE, type AccentKey, type Palette } from '../../lib/theme';
+import { ACCENTS, fonts, RADIUS, SIZE, SPACE, TYPE, type AccentKey, type Palette } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 import { useAppData } from '../../lib/AppDataContext';
 import { haptic, setHapticsEnabled, useHapticsEnabled } from '../../lib/haptics';
 import { notice } from '../../lib/dialogs';
@@ -47,7 +48,7 @@ import {
 // Small uppercase section title with the short accent rule to its left.
 function SectionTitle({ text, colors }: { text: string; colors: Palette }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 10 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: 6, marginBottom: 10 }}>
       <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
       <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>{text}</Text>
     </View>
@@ -133,8 +134,11 @@ export default function SettingsScreen() {
   const handleTimeChange = (newTime: string) => setReminderTime(newTime);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <View style={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 4 }}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <View style={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: SPACE.xs }}>
         <Pressable
           onPress={() => router.back()}
           hitSlop={6}
@@ -143,7 +147,7 @@ export default function SettingsScreen() {
           style={{
             width: 36,
             height: 36,
-            borderRadius: 10,
+            borderRadius: RADIUS.md,
             backgroundColor: colors.sub,
             borderWidth: 1,
             borderColor: colors.border,
@@ -154,12 +158,12 @@ export default function SettingsScreen() {
           <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 138, gap: 13 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 138, gap: SPACE.md }}>
         {/* Header — centered per request (the web original is left-aligned) */}
         <View style={{ marginBottom: 2, alignItems: 'center' }}>
           <Text
             style={{
-              fontSize: 11,
+              fontSize: SIZE.xs,
               fontFamily: fonts.semibold,
               color: colors.mutedHi,
               fontWeight: '600',
@@ -171,7 +175,7 @@ export default function SettingsScreen() {
           </Text>
           <Text
             style={{
-              fontSize: 28,
+              fontSize: SIZE.xxl,
               fontFamily: fonts.extrabold,
               fontWeight: '800',
               color: colors.white,
@@ -206,7 +210,7 @@ export default function SettingsScreen() {
                 backgroundColor: colors.emDim,
                 borderWidth: 1,
                 borderColor: colors.emLine,
-                borderRadius: 14,
+                borderRadius: RADIUS.lg,
                 paddingVertical: 14,
                 paddingHorizontal: 14,
                 minHeight: 44,
@@ -219,13 +223,13 @@ export default function SettingsScreen() {
                 <Icon name="spark" size={15} color={colors.em} strokeWidth={2} />
                 <View style={{ flex: 1 }}>
                   <Text
-                    style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}
+                    style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}
                   >
                     Upgrade to Pro
                   </Text>
                   <Text
                     style={{
-                      fontSize: 10.5,
+                      fontSize: SIZE.xs,
                       fontFamily: fonts.regular,
                       color: colors.mutedHi,
                       marginTop: 2,
@@ -244,7 +248,7 @@ export default function SettingsScreen() {
         {/* Developer — QA entry points, dev builds only (the 10-12 TestFlight
             review switch is gone: no user sees these). */}
         {__DEV__ && (
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: SPACE.sm }}>
             <SectionTitle text="Developer" colors={colors} />
             {([
               ['Preview Paywall (shipped)', () => presentPaywall('default', { preview: true })],
@@ -262,7 +266,7 @@ export default function SettingsScreen() {
                 ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
-                borderRadius: 14,
+                borderRadius: RADIUS.lg,
                 paddingVertical: 14,
                 paddingHorizontal: 14,
                 flexDirection: 'row',
@@ -273,7 +277,7 @@ export default function SettingsScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
                 <Icon name="flask" size={15} color={colors.em} strokeWidth={2} />
                 <Text
-                  style={{ fontSize: 14, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}
+                  style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}
                 >
                   {label}
                 </Text>
@@ -293,10 +297,10 @@ export default function SettingsScreen() {
               ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 14,
-              padding: 4,
+              borderRadius: RADIUS.lg,
+              padding: SPACE.xs,
               flexDirection: 'row',
-              gap: 4,
+              gap: SPACE.xs,
             }}
           >
             {UNITS.map((u) => {
@@ -314,8 +318,8 @@ export default function SettingsScreen() {
                   style={{
                     flex: 1,
                     backgroundColor: sel ? colors.em : 'transparent',
-                    borderRadius: 11,
-                    paddingVertical: 12,
+                    borderRadius: RADIUS.md,
+                    paddingVertical: SPACE.md,
                     paddingHorizontal: 6,
                     minHeight: 44,
                     alignItems: 'center',
@@ -324,7 +328,7 @@ export default function SettingsScreen() {
                 >
                   <Text
                     style={{
-                      fontSize: 13,
+                      fontSize: SIZE.sm,
                       fontFamily: fonts.extrabold,
                       fontWeight: '800',
                       letterSpacing: -0.2,
@@ -335,7 +339,7 @@ export default function SettingsScreen() {
                   </Text>
                   <Text
                     style={{
-                      fontSize: 10,
+                      fontSize: SIZE.xs,
                       fontFamily: fonts.mono,
                       fontWeight: '600',
                       marginTop: 2,
@@ -352,10 +356,10 @@ export default function SettingsScreen() {
           </View>
           <Text
             style={{
-              fontSize: 10.5,
+              fontSize: SIZE.xs,
               fontFamily: fonts.regular,
               color: colors.mutedHi,
-              marginTop: 7,
+              marginTop: SPACE.sm,
               lineHeight: 16,
             }}
           >
@@ -373,7 +377,7 @@ export default function SettingsScreen() {
               ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 14,
+              borderRadius: RADIUS.lg,
               padding: 14,
             }}
           >
@@ -394,18 +398,18 @@ export default function SettingsScreen() {
               ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 14,
-              paddingVertical: 12,
-              paddingHorizontal: 13,
+              borderRadius: RADIUS.lg,
+              paddingVertical: SPACE.md,
+              paddingHorizontal: SPACE.md,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 12,
+              gap: SPACE.md,
             }}
           >
             <View style={{ flex: 1 }}>
               <Text
                 style={{
-                  fontSize: 13,
+                  fontSize: SIZE.sm,
                   fontFamily: fonts.bold,
                   fontWeight: '700',
                   color: colors.white,
@@ -416,7 +420,7 @@ export default function SettingsScreen() {
               </Text>
               <Text
                 style={{
-                  fontSize: 11,
+                  fontSize: SIZE.xs,
                   fontFamily: fonts.regular,
                   color: colors.mutedHi,
                   marginTop: 2,
@@ -436,18 +440,18 @@ export default function SettingsScreen() {
                 ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
-                borderRadius: 14,
-                paddingVertical: 12,
-                paddingHorizontal: 13,
-                marginTop: 8,
+                borderRadius: RADIUS.lg,
+                paddingVertical: SPACE.md,
+                paddingHorizontal: SPACE.md,
+                marginTop: SPACE.sm,
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 12,
+                gap: SPACE.md,
               }}
             >
               <Text
                 style={{
-                  fontSize: 13,
+                  fontSize: SIZE.sm,
                   fontFamily: fonts.bold,
                   fontWeight: '700',
                   color: colors.white,
@@ -469,14 +473,14 @@ export default function SettingsScreen() {
                 ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
-                borderRadius: 14,
-                paddingVertical: 12,
-                paddingHorizontal: 13,
-                marginTop: 8,
-                gap: 8,
+                borderRadius: RADIUS.lg,
+                paddingVertical: SPACE.md,
+                paddingHorizontal: SPACE.md,
+                marginTop: SPACE.sm,
+                gap: SPACE.sm,
               }}
             >
-              <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
                 Tie it to
               </Text>
               <AnchorChips
@@ -499,20 +503,20 @@ export default function SettingsScreen() {
                 ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
-                borderRadius: 14,
-                paddingVertical: 12,
-                paddingHorizontal: 13,
-                marginTop: 8,
+                borderRadius: RADIUS.lg,
+                paddingVertical: SPACE.md,
+                paddingHorizontal: SPACE.md,
+                marginTop: SPACE.sm,
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 12,
+                gap: SPACE.md,
               }}
             >
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+                <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
                   Discreet
                 </Text>
-                <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+                <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
                   Keeps compound names off your lock screen
                 </Text>
               </View>
@@ -526,18 +530,18 @@ export default function SettingsScreen() {
               ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 14,
-              paddingVertical: 12,
-              paddingHorizontal: 13,
-              marginTop: 8,
+              borderRadius: RADIUS.lg,
+              paddingVertical: SPACE.md,
+              paddingHorizontal: SPACE.md,
+              marginTop: SPACE.sm,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 12,
+              gap: SPACE.md,
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>Blood pressure check</Text>
-              <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>Blood pressure check</Text>
+              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
                 A weekly nudge on Sundays. Tap it to log a reading.
               </Text>
             </View>
@@ -554,18 +558,18 @@ export default function SettingsScreen() {
               ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 14,
-              paddingVertical: 12,
-              paddingHorizontal: 13,
+              borderRadius: RADIUS.lg,
+              paddingVertical: SPACE.md,
+              paddingHorizontal: SPACE.md,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 12,
+              gap: SPACE.md,
             }}
           >
             <View style={{ flex: 1 }}>
               <Text
                 style={{
-                  fontSize: 13,
+                  fontSize: SIZE.sm,
                   fontFamily: fonts.bold,
                   fontWeight: '700',
                   color: colors.white,
@@ -576,7 +580,7 @@ export default function SettingsScreen() {
               </Text>
               <Text
                 style={{
-                  fontSize: 11,
+                  fontSize: SIZE.xs,
                   fontFamily: fonts.regular,
                   color: colors.mutedHi,
                   marginTop: 2,
@@ -595,20 +599,20 @@ export default function SettingsScreen() {
               ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 14,
-              paddingVertical: 12,
-              paddingHorizontal: 13,
+              borderRadius: RADIUS.lg,
+              paddingVertical: SPACE.md,
+              paddingHorizontal: SPACE.md,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 12,
-              marginTop: 8,
+              gap: SPACE.md,
+              marginTop: SPACE.sm,
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
                 Calm mascot
               </Text>
-              <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
                 He stays put as your coach button, but stops reacting and moving around.
               </Text>
             </View>
@@ -620,20 +624,20 @@ export default function SettingsScreen() {
               ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 14,
-              paddingVertical: 12,
-              paddingHorizontal: 13,
+              borderRadius: RADIUS.lg,
+              paddingVertical: SPACE.md,
+              paddingHorizontal: SPACE.md,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 12,
-              marginTop: 8,
+              gap: SPACE.md,
+              marginTop: SPACE.sm,
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
                 Sounds
               </Text>
-              <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
                 Soft sounds when you log something and when the mascot reacts. Follows your silent switch.
               </Text>
             </View>
@@ -645,20 +649,20 @@ export default function SettingsScreen() {
               ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 14,
-              paddingVertical: 12,
-              paddingHorizontal: 13,
+              borderRadius: RADIUS.lg,
+              paddingVertical: SPACE.md,
+              paddingHorizontal: SPACE.md,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 12,
-              marginTop: 8,
+              gap: SPACE.md,
+              marginTop: SPACE.sm,
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
                 Vibration
               </Text>
-              <Text style={{ fontSize: 11, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
                 A light tap in your hand when you press buttons, log something or hit a PR.
               </Text>
             </View>
@@ -673,10 +677,10 @@ export default function SettingsScreen() {
           </View>
           <Text
             style={{
-              fontSize: 10.5,
+              fontSize: SIZE.xs,
               fontFamily: fonts.regular,
               color: colors.mutedHi,
-              marginTop: 7,
+              marginTop: SPACE.sm,
               lineHeight: 16,
             }}
           >
@@ -686,5 +690,6 @@ export default function SettingsScreen() {
 
       </ScrollView>
     </SafeAreaView>
+    </View>
   );
 }

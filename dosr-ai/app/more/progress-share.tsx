@@ -7,7 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { C, fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useProgress, dayOffset } from '../../lib/progress/useProgress';
@@ -75,20 +76,23 @@ export default function ProgressShare() {
   const Toggle = ({ l, sub, v, set, disabled }: { l: string; sub: string; v: boolean; set: (b: boolean) => void; disabled?: boolean }) => (
     <View style={[st.toggle, { borderColor: colors.border, opacity: disabled ? 0.45 : 1 }]}>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: 14 }}>{l}</Text>
-        <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: 12 }}>{sub}</Text>
+        <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md }}>{l}</Text>
+        <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.sm }}>{sub}</Text>
       </View>
       <Switch value={v} disabled={disabled} onValueChange={(b) => { haptic('tick'); set(b); }} trackColor={{ true: colors.em, false: colors.sub }} thumbColor="#fff" />
     </View>
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }} showsVerticalScrollIndicator={false}>
-        <Pressable onPress={() => router.back()} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: 4 }} accessibilityRole="button" accessibilityLabel="Back">
-          <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: 14 }}>‹ Progress</Text>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 120, gap: SPACE.md }} showsVerticalScrollIndicator={false}>
+        <Pressable onPress={() => router.back()} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: SPACE.xs }} accessibilityRole="button" accessibilityLabel="Back">
+          <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
         </Pressable>
-        <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: 26, letterSpacing: -0.5 }}>Share my week</Text>
+        <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>Share my week</Text>
 
         {/* the card: always dark, so it looks the same wherever it's posted */}
         <View ref={card} collapsable={false} style={[st.card, { width: cw }]}>
@@ -130,26 +134,29 @@ export default function ProgressShare() {
         <Toggle l="Overall score" sub="The number in the middle" v={showScore} set={setShowScore} disabled={P.now.overall == null} />
         <Toggle l="The six parts" sub="Each part’s score under the dial" v={showParts} set={setShowParts} />
         <Toggle l="Weight change" sub={wChange == null ? 'Needs 4 weigh-ins this month' : 'Off by default. Your call.'} v={showWeight} set={setShowWeight} disabled={wChange == null} />
-        <Text style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: 11.5 }}>Compounds and doses are never on the card.</Text>
+        <Text style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: SIZE.xs }}>Compounds and doses are never on the card.</Text>
 
         <Pressable onPress={busy ? undefined : share} style={[st.btn, { backgroundColor: colors.em, opacity: busy ? 0.6 : 1 }]}>
-          <Text style={{ color: '#000', fontFamily: fonts.extrabold, fontWeight: '800', fontSize: 15 }}>{busy ? 'Preparing…' : 'Share'}</Text>
+          <Text style={{ color: '#000', fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>{busy ? 'Preparing…' : 'Share'}</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
+    </View>
   );
 }
 
 const st = StyleSheet.create({
-  card: { alignSelf: 'center', backgroundColor: '#0b0b0e', borderRadius: 22, borderWidth: 1, borderColor: '#1d1d24', padding: 14 },
+  // The captured share card is a fixed canvas (own geometry): its sizes and spacing stay as drawn.
+  // It is always dark, so it reads the static palette C (never the theme); only exact matches moved.
+  card: { alignSelf: 'center', backgroundColor: '#0b0b0e', borderRadius: 22, borderWidth: 1, borderColor: C.border, padding: 14 }, // own geometry: the share card's corner
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  kicker: { color: '#71717a', fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: 1 },
+  kicker: { color: C.mutedHi, fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: 1 }, // own geometry: share-card kicker
   parts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 4 },
-  part: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#15151a', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 },
-  partTxt: { color: '#dcdce0', fontFamily: fonts.semibold, fontSize: 11 },
-  partNum: { color: '#fff', fontFamily: fonts.mono, fontSize: 11, fontWeight: '700' },
-  weight: { color: '#dcdce0', fontFamily: fonts.mono, fontSize: 12, textAlign: 'center', marginTop: 10 },
-  brand: { color: '#fff', fontFamily: fonts.black, fontSize: 13, letterSpacing: 1.5 },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
-  btn: { marginTop: 8, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  part: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.card, borderRadius: RADIUS.pill, paddingHorizontal: 9, paddingVertical: 5 },
+  partTxt: { color: C.text, fontFamily: fonts.semibold, fontSize: SIZE.xs },
+  partNum: { color: C.white, fontFamily: fonts.mono, fontSize: SIZE.xs, fontWeight: '700' },
+  weight: { color: C.text, fontFamily: fonts.mono, fontSize: 12, textAlign: 'center', marginTop: 10 }, // own geometry: share-card line
+  brand: { color: C.white, fontFamily: fonts.black, fontSize: SIZE.sm, letterSpacing: 1.5 },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
+  btn: { marginTop: SPACE.sm, height: 52, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
 });

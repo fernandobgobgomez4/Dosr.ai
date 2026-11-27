@@ -7,7 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 import { haptic } from '../../lib/haptics';
 import { localDateStr } from '../../lib/dates';
 import { useAppData } from '../../lib/AppDataContext';
@@ -76,36 +77,40 @@ export default function BladePage() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }} showsVerticalScrollIndicator={false}>
-        <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
-          <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: 14 }}>‹ Progress</Text>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 120, gap: SPACE.md }} showsVerticalScrollIndicator={false}>
+        <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" style={{ alignSelf: 'flex-start', paddingVertical: SPACE.xs }}>
+          <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
         </Pressable>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
           <BladeGlyph id={id} score={on ? b.score : null} size={44} />
           <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: 26, letterSpacing: -0.5 }}>{BLADE_NAME[id]}</Text>
-            <Text style={{ color: !on ? colors.muted : isFocus || b.state === 'stale' ? colors.amber : c, fontFamily: fonts.mono, fontSize: 11, letterSpacing: 0.8 }}>
+            <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>{BLADE_NAME[id]}</Text>
+            <Text style={{ color: !on ? colors.muted : isFocus || b.state === 'stale' ? colors.amber : c, fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.8 }}>
               {isFocus && on ? 'THIS WEEK’S FOCUS · ' : ''}{word.toUpperCase()}
             </Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
+            {/* own geometry: the part's hero score numeral */}
             <Text style={{ color: on ? colors.white : colors.muted, fontFamily: fonts.mono, fontSize: 32, fontWeight: '700' }}>{on ? Math.round(b.score!) : '—'}</Text>
-            {on && delta != null && delta !== 0 && <Text style={{ color: delta > 0 ? colors.em : colors.mutedHi, fontFamily: fonts.mono, fontSize: 11 }}>{delta > 0 ? '+' : '−'}{Math.abs(Math.round(delta))} this week</Text>}
+            {on && delta != null && delta !== 0 && <Text style={{ color: delta > 0 ? colors.em : colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{delta > 0 ? '+' : '−'}{Math.abs(Math.round(delta))} this week</Text>}
           </View>
         </View>
         <Text style={[s.body, { color: colors.mutedHi }]}>{BLADE_BLURB[id]}</Text>
 
         {b.cap && (
           <View style={[s.card, { backgroundColor: colors.amberDim, borderColor: colors.amberLine }]}>
-            <Text style={{ color: colors.amber, fontFamily: fonts.semibold, fontSize: 13 }}>{b.cap.why}</Text>
+            <Text style={{ color: colors.amber, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{b.cap.why}</Text>
             <Text style={[s.body, { color: colors.text }]}>The score is held at {b.cap.at} until this is back in range. This is not a diagnosis.</Text>
           </View>
         )}
         {(b.note || (!on && b.invite)) && (
           <View style={[s.card, { backgroundColor: colors.card, borderColor: b.state === 'stale' ? colors.amberLine : colors.border }]}>
-            <Text style={{ color: b.state === 'stale' ? colors.amber : colors.text, fontFamily: fonts.semibold, fontSize: 13 }}>{b.note ?? b.invite}</Text>
+            <Text style={{ color: b.state === 'stale' ? colors.amber : colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{b.note ?? b.invite}</Text>
             {!on && <Text style={[s.body, { color: colors.mutedHi }]}>Until then this part is left out of your overall score.</Text>}
           </View>
         )}
@@ -123,25 +128,25 @@ export default function BladePage() {
           <View style={[s.card, { backgroundColor: colors.card, borderColor: neckOld ? colors.amberLine : colors.border }]}>
             <View style={s.rowBetween}>
               <Text style={[s.kicker, { color: colors.mutedHi }]}>BODY-FAT ESTIMATE</Text>
-              {bf.value && <Text style={{ color: colors.white, fontFamily: fonts.mono, fontSize: 22, fontWeight: '700' }}>{bf.value}</Text>}
+              {bf.value && <Text style={{ color: colors.white, fontFamily: fonts.mono, fontSize: SIZE.xl, fontWeight: '700' }}>{bf.value}</Text>}
             </View>
             <Text style={[s.body, { color: neckOld ? colors.amber : colors.mutedHi }]}>{bf.line}</Text>
             {bf.action && (
-              <Pressable onPress={() => { haptic('light'); setFix(bf.go); }} hitSlop={6} style={{ alignSelf: 'flex-start', marginTop: 8 }}>
-                <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: 13.5 }}>{bf.action} ›</Text>
+              <Pressable onPress={() => { haptic('light'); setFix(bf.go); }} hitSlop={6} style={{ alignSelf: 'flex-start', marginTop: SPACE.sm }}>
+                <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{bf.action} ›</Text>
               </Pressable>
             )}
           </View>
         )}
 
         {on && b.parts.length > 0 && (
-          <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border, gap: 12 }]}>
+          <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border, gap: SPACE.md }]}>
             <Text style={[s.kicker, { color: colors.mutedHi }]}>WHAT THE SCORE IS MADE OF</Text>
             {b.parts.map((p) => (
               <View key={p.label}>
                 <View style={s.rowBetween}>
-                  <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 13 }}>{p.label}</Text>
-                  <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 11.5 }}>{Math.round(p.score)} · {p.weight}%</Text>
+                  <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm, flexShrink: 1 }}>{p.label}</Text>
+                  <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{Math.round(p.score)} · {p.weight}%</Text>
                 </View>
                 <View style={[s.bar, { backgroundColor: colors.sub }]}>
                   <View style={{ width: `${Math.max(2, p.score)}%`, height: '100%', borderRadius: 2, backgroundColor: p.score >= 70 ? c : colors.amber }} />
@@ -161,17 +166,17 @@ export default function BladePage() {
         <Text style={[s.kicker, { color: colors.mutedHi, marginTop: 6 }]}>MISSING SOMETHING?</Text>
         {fixes.map((f) => (
           <Pressable key={f.label} onPress={() => { haptic('light'); setFix(f.go); }} style={[s.card, s.rowBetween, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: 14 }}>{f.label}</Text>
-            <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: 18 }}>+</Text>
+            <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>{f.label}</Text>
+            <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: SIZE.lg }}>+</Text>
           </Pressable>
         ))}
         {id === 'health' && (
           <Pressable onPress={() => router.push('/more/labs')} style={[s.card, s.rowBetween, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: 14 }}>Add bloodwork</Text>
-            <Text style={{ color: colors.mutedHi, fontSize: 18 }}>›</Text>
+            <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>Add bloodwork</Text>
+            <Text style={{ color: colors.mutedHi, fontSize: SIZE.lg }}>›</Text>
           </Pressable>
         )}
-        <Text style={[s.body, { color: colors.muted, fontSize: 11.5 }]}>Back-dated entries count on their real day. Fixing or deleting an old entry anywhere in the app updates this score.</Text>
+        <Text style={[s.body, { color: colors.muted, fontSize: SIZE.xs }]}>Back-dated entries count on their real day. Fixing or deleting an old entry anywhere in the app updates this score.</Text>
       </ScrollView>
 
       {fix === 'weigh' && <PastWeighInSheet onClose={() => setFix(null)} />}
@@ -203,19 +208,20 @@ export default function BladePage() {
             <DatePickerField value={mealDate} onChange={setMealDate} />
           </View>
           <Pressable onPress={() => { setFix(null); router.push({ pathname: '/more/quick-log', params: { date: mealDate } }); }} style={[s.btn, { backgroundColor: colors.em }]}>
-            <Text style={{ color: '#000', fontFamily: fonts.extrabold, fontWeight: '800', fontSize: 15 }}>Continue</Text>
+            <Text style={{ color: '#000', fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>Continue</Text>
           </Pressable>
         </PSheet>
       )}
     </SafeAreaView>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: 14 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  kicker: { fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: 1.1 },
-  body: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 19, marginTop: 4 },
+  kicker: { fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1.1 },
+  body: { fontFamily: fonts.regular, fontSize: SIZE.sm, lineHeight: 19, marginTop: SPACE.xs },
   bar: { height: 4, borderRadius: 2, marginTop: 6, overflow: 'hidden' },
-  btn: { marginTop: 18, height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  btn: { marginTop: 18, height: 50, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
 });

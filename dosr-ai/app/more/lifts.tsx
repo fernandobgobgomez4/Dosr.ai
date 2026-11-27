@@ -7,9 +7,10 @@ import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { Icon } from '../../components/Icon';
+import { Backdrop } from '../../components/Backdrop';
 import { Sparkline } from '../../components/lifts/Sparkline';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES } from '../../lib/lifts';
@@ -46,28 +47,32 @@ export default function TrackedLiftsScreen() {
   );
 
   const tile = (label: string, value: string | number, accent = false) => (
-    <View style={{ flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 9, paddingVertical: 9, paddingHorizontal: 8, alignItems: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: 9, paddingHorizontal: SPACE.sm, alignItems: 'center' }}>
+      {/* own geometry: kicker inside the three-up stat tiles; 'PRS · 30D' at 11 crowds a 375pt phone */}
       <Text style={{ fontSize: 9, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.72, textTransform: 'uppercase' }}>{label}</Text>
-      <Text style={{ fontSize: 15, color: accent ? colors.em : colors.white, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 }}>{value}</Text>
+      <Text style={{ fontSize: SIZE.md, color: accent ? colors.em : colors.white, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 }}>{value}</Text>
     </View>
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 11, paddingBottom: 120 }}>
+    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 120 }}>
         <Pressable
           onPress={() => router.back()}
           hitSlop={6}
           accessibilityRole="button"
-          style={{ alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 12, paddingLeft: 10, paddingRight: 14, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5 }}
+          style={{ alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingLeft: 10, paddingRight: 14, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}
         >
           <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
-          <Text style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Progress</Text>
+          <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Progress</Text>
         </Pressable>
 
         <View style={{ alignItems: 'center', marginTop: 2 }}>
-          <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1.1, textTransform: 'uppercase' }}>Your lifts</Text>
-          <Text style={{ fontSize: 28, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.84, lineHeight: 31, marginTop: 3 }}>Tracked lifts</Text>
+          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1.1, textTransform: 'uppercase' }}>Your lifts</Text>
+          <Text style={{ fontSize: SIZE.xxl, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.84, lineHeight: 31, marginTop: 3 }}>Tracked lifts</Text>
         </View>
 
         {/* Gym Mode: split, settings and the week (11-17). Tracked lifts below are unchanged. */}
@@ -97,17 +102,17 @@ export default function TrackedLiftsScreen() {
                 }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: sel }}
-                style={{ minHeight: 34, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center', backgroundColor: sel ? colors.emDim : colors.card, borderWidth: 1, borderColor: sel ? colors.emLine : colors.border }}
+                style={{ minHeight: 34, paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, justifyContent: 'center', backgroundColor: sel ? colors.emDim : colors.card, borderWidth: 1, borderColor: sel ? colors.emLine : colors.border }}
               >
-                <Text style={{ fontSize: 10.5, fontWeight: '700', fontFamily: fonts.bold, color: sel ? colors.em : colors.mutedHi }}>{label}</Text>
+                <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: sel ? colors.em : colors.mutedHi }}>{label}</Text>
               </Pressable>
             );
           })}
         </View>
 
         {sorted.length === 0 ? (
-          <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', borderRadius: 12, paddingVertical: 18, paddingHorizontal: 16, alignItems: 'center' }}>
-            <Text style={{ fontSize: 12, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold, textAlign: 'center' }}>
+          <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: 18, paddingHorizontal: SPACE.lg, alignItems: 'center' }}>
+            <Text style={{ fontSize: SIZE.sm, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold, textAlign: 'center' }}>
               Log a lift and it shows up here with its trend.
             </Text>
           </View>
@@ -124,11 +129,11 @@ export default function TrackedLiftsScreen() {
                   onPress={() => router.push({ pathname: '/more/lift', params: { id: s.exerciseId } })}
                   accessibilityRole="button"
                   accessibilityLabel={`${e?.l ?? s.exerciseId}, best ${v(s.best)}${vUnit === unit ? ` ${unit}` : vUnit}${s.stalling ? ', stalling' : ''}`}
-                  style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 }}
+                  style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: 11, paddingHorizontal: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 64 }}
                 >
                   <View style={{ flex: 1, gap: 3, minWidth: 0 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 13.5, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.2 }}>
+                      <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.2 }}>
                         {e?.l ?? s.exerciseId}
                       </Text>
                       {s.stalling && (
@@ -137,21 +142,22 @@ export default function TrackedLiftsScreen() {
                             <View style={{ width: 2, height: 6, borderRadius: 0.5, backgroundColor: '#d4d4d8' }} />
                             <View style={{ width: 2, height: 6, borderRadius: 0.5, backgroundColor: '#d4d4d8' }} />
                           </View>
+                          {/* own geometry: the STALLING badge beside the lift name */}
                           <Text style={{ fontSize: 8.5, color: '#d4d4d8', fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: 0.5 }}>STALLING</Text>
                         </View>
                       )}
                     </View>
-                    <Text numberOfLines={1} style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
+                    <Text numberOfLines={1} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
                       {e?.muscle ?? 'Custom'} · {s.points.length} {s.points.length === 1 ? 'session' : 'sessions'} · {agoLabel(s.lastDate)}
                     </Text>
                   </View>
                   <Sparkline values={s.points.map((p) => p.best)} width={64} height={26} stalling={s.stalling} />
                   <View style={{ alignItems: 'flex-end', minWidth: 58 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, letterSpacing: -0.4 }}>
+                    <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, letterSpacing: -0.4 }}>
                       {v(s.best)}
-                      <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>{vUnit}</Text>
+                      <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>{vUnit}</Text>
                     </Text>
-                    <Text style={{ fontSize: 10, fontWeight: '700', fontFamily: fonts.mono, color: s.stalling ? colors.mutedHi : colors.emHi }}>
+                    <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.mono, color: s.stalling ? colors.mutedHi : colors.emHi }}>
                       {s.delta >= 0 ? '+' : '−'}
                       {Math.abs(Math.round((v(s.last) - v(s.first)) * 10) / 10)}
                     </Text>
@@ -162,10 +168,11 @@ export default function TrackedLiftsScreen() {
           </View>
         )}
 
-        <Text style={{ fontSize: 10.5, color: colors.mutedHi, textAlign: 'center', lineHeight: 16, marginTop: 2, fontFamily: fonts.regular }}>
+        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, textAlign: 'center', lineHeight: 16, marginTop: 2, fontFamily: fonts.regular }}>
           Each lift tracks the heaviest weight you moved each session. Tap a lift for the full story.
         </Text>
       </ScrollView>
     </SafeAreaView>
+    </View>
   );
 }

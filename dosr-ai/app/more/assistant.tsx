@@ -45,7 +45,8 @@ import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePersistentState } from '../../lib/storage';
 import { scopedKey } from '../../lib/localUserId';
 import { useStreak } from '../../lib/useStreak';
-import { fonts } from '../../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
+import { Backdrop } from '../../components/Backdrop';
 import { haptic } from '../../lib/haptics';
 import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
 import {
@@ -524,7 +525,10 @@ export default function AssistantScreen() {
 
   return (
     <PandaTakeoff active={from === 'panda'}>
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    {/* colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the thread. The input bar stays opaque (colors.bg). */}
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -534,10 +538,10 @@ export default function AssistantScreen() {
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 12,
-            paddingHorizontal: 16,
+            gap: SPACE.md,
+            paddingHorizontal: SPACE.lg,
             paddingTop: 14,
-            paddingBottom: 12,
+            paddingBottom: SPACE.md,
           }}
         >
           <Pressable
@@ -548,7 +552,7 @@ export default function AssistantScreen() {
             style={{
               width: 36,
               height: 36,
-              borderRadius: 10,
+              borderRadius: RADIUS.md,
               backgroundColor: colors.sub,
               borderWidth: 1,
               borderColor: colors.border,
@@ -562,7 +566,7 @@ export default function AssistantScreen() {
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text
               style={{
-                fontSize: 10.5,
+                fontSize: SIZE.xs,
                 color: colors.mutedHi,
                 fontWeight: '700',
                 fontFamily: fonts.bold,
@@ -572,10 +576,10 @@ export default function AssistantScreen() {
             >
               Your AI coach
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: 3 }}>
               <Text
                 style={{
-                  fontSize: 24,
+                  fontSize: SIZE.xl,
                   fontWeight: '800',
                   color: colors.white,
                   fontFamily: fonts.extrabold,
@@ -595,7 +599,7 @@ export default function AssistantScreen() {
               />
               <Text
                 style={{
-                  fontSize: 10,
+                  fontSize: SIZE.xs,
                   color: colors.em,
                   fontFamily: fonts.mono,
                   fontWeight: '700',
@@ -613,10 +617,10 @@ export default function AssistantScreen() {
           ref={scrollRef}
           style={{ flex: 1 }}
           contentContainerStyle={{
-            paddingHorizontal: 16,
+            paddingHorizontal: SPACE.lg,
             paddingTop: 6,
-            paddingBottom: 8,
-            gap: 8,
+            paddingBottom: SPACE.sm,
+            gap: SPACE.sm,
           }}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -639,18 +643,18 @@ export default function AssistantScreen() {
                     backgroundColor: isUser ? colors.em : colors.card,
                     borderWidth: isUser ? 0 : 1,
                     borderColor: colors.border,
-                    borderTopLeftRadius: 14,
-                    borderTopRightRadius: 14,
-                    borderBottomLeftRadius: isUser ? 14 : 4,
-                    borderBottomRightRadius: isUser ? 4 : 14,
+                    borderTopLeftRadius: RADIUS.lg,
+                    borderTopRightRadius: RADIUS.lg,
+                    borderBottomLeftRadius: isUser ? RADIUS.lg : 4, // 4 = the bubble's tail corner
+                    borderBottomRightRadius: isUser ? 4 : RADIUS.lg,
                     paddingVertical: 10,
-                    paddingHorizontal: 13,
+                    paddingHorizontal: SPACE.md,
                     maxWidth: '86%',
                   }}
                 >
                   <Text
                     style={{
-                      fontSize: 14.5,
+                      fontSize: SIZE.md,
                       color: isUser ? '#000' : colors.text,
                       fontFamily: isUser ? fonts.semibold : fonts.medium,
                       lineHeight: 21,
@@ -661,12 +665,12 @@ export default function AssistantScreen() {
                     {m.text}
                   </Text>
                   {!isUser && !!m.basis && (
-                    <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 6 }}>{m.basis}</Text>
+                    <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 6 }}>{m.basis}</Text>
                   )}
                   {!isUser && m.local && (
                     <Text
                       style={{
-                        fontSize: 10.5,
+                        fontSize: SIZE.xs,
                         color: colors.muted,
                         fontFamily: fonts.regular,
                         marginTop: 5,
@@ -690,15 +694,15 @@ export default function AssistantScreen() {
                   backgroundColor: colors.card,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderTopLeftRadius: 14,
-                  borderTopRightRadius: 14,
-                  borderBottomLeftRadius: 4,
-                  borderBottomRightRadius: 14,
+                  borderTopLeftRadius: RADIUS.lg,
+                  borderTopRightRadius: RADIUS.lg,
+                  borderBottomLeftRadius: 4, // the bubble's tail corner
+                  borderBottomRightRadius: RADIUS.lg,
                   paddingVertical: 11,
                   paddingHorizontal: 14,
                   flexDirection: 'row',
                   alignItems: 'center',
-                  gap: 4,
+                  gap: SPACE.xs,
                 }}
               >
                 <ThinkingDot delayMs={0} />
@@ -713,9 +717,9 @@ export default function AssistantScreen() {
         {messages.length <= 1 && (
           <View
             style={{
-              paddingHorizontal: 16,
-              paddingTop: 4,
-              paddingBottom: 8,
+              paddingHorizontal: SPACE.lg,
+              paddingTop: SPACE.xs,
+              paddingBottom: SPACE.sm,
             }}
           >
             <ScrollView
@@ -738,9 +742,9 @@ export default function AssistantScreen() {
                       backgroundColor: colors.surface,
                       borderWidth: 1,
                       borderColor: colors.border,
-                      borderRadius: 14,
+                      borderRadius: RADIUS.lg,
                       paddingVertical: 9,
-                      paddingHorizontal: 12,
+                      paddingHorizontal: SPACE.md,
                       flexDirection: 'row',
                       alignItems: 'center',
                       gap: 5,
@@ -750,7 +754,7 @@ export default function AssistantScreen() {
                     <Icon name={s.icon as IconName} size={11} color={colors.mutedHi} />
                     <Text
                       style={{
-                        fontSize: 12.5,
+                        fontSize: SIZE.sm,
                         color: colors.text,
                         fontWeight: '600',
                         fontFamily: fonts.semibold,
@@ -769,11 +773,11 @@ export default function AssistantScreen() {
         {/* Persistent disclaimer — visible the whole session, not just at the start */}
         <Text
           style={{
-            fontSize: 9.5,
+            fontSize: SIZE.xs,
             color: colors.muted,
             textAlign: 'center',
             fontFamily: fonts.regular,
-            paddingHorizontal: 24,
+            paddingHorizontal: SPACE.xl,
             paddingTop: 2,
             paddingBottom: 6,
           }}
@@ -787,7 +791,7 @@ export default function AssistantScreen() {
             flexDirection: 'row',
             alignItems: 'flex-end',
             gap: 7,
-            paddingHorizontal: 16,
+            paddingHorizontal: SPACE.lg,
             paddingTop: 6,
             paddingBottom: kbVisible ? 10 : 12,
             borderTopWidth: 1,
@@ -809,11 +813,11 @@ export default function AssistantScreen() {
               backgroundColor: colors.bg,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 14,
+              borderRadius: RADIUS.lg,
               paddingVertical: 10,
-              paddingHorizontal: 13,
+              paddingHorizontal: SPACE.md,
               color: colors.white,
-              fontSize: 12.5,
+              fontSize: SIZE.sm,
               fontFamily: fonts.medium,
               fontWeight: '500',
               maxHeight: 80,
@@ -826,7 +830,7 @@ export default function AssistantScreen() {
             style={{
               width: 38,
               height: 38,
-              borderRadius: 19,
+              borderRadius: RADIUS.pill,
               backgroundColor: canSend ? colors.em : colors.card,
               borderWidth: canSend ? 0 : 1,
               borderColor: colors.border,
@@ -851,14 +855,14 @@ export default function AssistantScreen() {
           aiCoachConsent. */}
       {showConsentModal && (
         <Modal visible transparent animationType="slide" onRequestClose={dismissConsent}>
-          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+          <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
             {/* Backdrop tap = dismiss (NOT consent) */}
             <Pressable style={{ flex: 1 }} onPress={dismissConsent} />
             <View
               style={{
                 backgroundColor: colors.surface,
-                borderTopLeftRadius: 24,
-                borderTopRightRadius: 24,
+                borderTopLeftRadius: RADIUS.sheet,
+                borderTopRightRadius: RADIUS.sheet,
                 borderWidth: 1,
                 borderColor: colors.border,
                 paddingTop: 22,
@@ -876,11 +880,11 @@ export default function AssistantScreen() {
                   marginBottom: 18,
                 }}
               />
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: SPACE.md }}>
                 <Icon name={'spark' as IconName} size={18} color={colors.em} strokeWidth={2} />
                 <Text
                   style={{
-                    fontSize: 17,
+                    fontSize: SIZE.lg,
                     fontWeight: '800',
                     color: colors.white,
                     fontFamily: fonts.extrabold,
@@ -892,7 +896,7 @@ export default function AssistantScreen() {
               </View>
               <Text
                 style={{
-                  fontSize: 13,
+                  fontSize: SIZE.sm,
                   color: colors.text,
                   fontFamily: fonts.regular,
                   lineHeight: 20,
@@ -907,7 +911,7 @@ export default function AssistantScreen() {
               </Text>
               <Text
                 style={{
-                  fontSize: 11.5,
+                  fontSize: SIZE.xs,
                   color: colors.mutedHi,
                   fontFamily: fonts.regular,
                   lineHeight: 17,
@@ -921,7 +925,7 @@ export default function AssistantScreen() {
                 onPress={acceptConsent}
                 style={{
                   backgroundColor: colors.em,
-                  borderRadius: 12,
+                  borderRadius: RADIUS.md,
                   paddingVertical: 15,
                   minHeight: 50,
                   alignItems: 'center',
@@ -930,7 +934,7 @@ export default function AssistantScreen() {
               >
                 <Text
                   style={{
-                    fontSize: 14.5,
+                    fontSize: SIZE.md,
                     fontWeight: '800',
                     color: '#000',
                     fontFamily: fonts.extrabold,
@@ -951,7 +955,7 @@ export default function AssistantScreen() {
                 }}
               >
                 <Text
-                  style={{ fontSize: 13, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}
+                  style={{ fontSize: SIZE.sm, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}
                 >
                   Not now
                 </Text>
@@ -961,6 +965,7 @@ export default function AssistantScreen() {
         </Modal>
       )}
     </SafeAreaView>
+    </View>
     </PandaTakeoff>
   );
 }
