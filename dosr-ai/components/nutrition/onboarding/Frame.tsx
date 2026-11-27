@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-na
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { A, BOLD, Btn, IconBtn, StepBars, useKit } from '../kit';
+import { SIZE, SPACE } from '../../../lib/theme';
 import type { Answers } from './state';
 
 export type StepProps = {
@@ -44,24 +45,25 @@ export function Frame({
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 24, gap: 18 }} keyboardShouldPersistTaps="handled">
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: SPACE.xl, gap: SPACE.lg }} keyboardShouldPersistTaps="handled">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
             <IconBtn name="chevL" label="Back" onPress={onBack} iconSize={16} />
             <StepBars step={step} total={TOTAL} />
+            {/* own geometry: the fixed 34 px step count */}
             <Text style={{ width: 34, textAlign: 'right', fontSize: 12, ...BOLD, color: A.muted }}>
               {step}/{TOTAL}
             </Text>
             <IconBtn name="x" label="Leave setup" onPress={() => router.back()} iconSize={14} />
           </View>
-          <View style={{ gap: 6 }}>
-            <Text style={{ fontSize: 28, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 32 }}>{title}</Text>
-            <Text style={{ fontSize: 14, ...BOLD, color: A.muted, lineHeight: 20 }}>{sub}</Text>
+          <View style={{ gap: SPACE.sm }}>
+            <Text style={{ fontSize: SIZE.xxl, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 32 }}>{title}</Text>
+            <Text style={{ fontSize: SIZE.md, ...BOLD, color: A.muted, lineHeight: 20 }}>{sub}</Text>
           </View>
           {children}
         </ScrollView>
-        <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 30, gap: 8, backgroundColor: k.bg }}>
+        <View style={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 30, gap: SPACE.sm, backgroundColor: k.bg }}>
           <Btn label={cta} onPress={onNext} kind="primary" size="xl" disabled={ctaDisabled} style={{ height: 52 }} />
-          {below ? <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>{below}</Text> : null}
+          {below ? <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>{below}</Text> : null}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -70,5 +72,5 @@ export function Frame({
 
 /** The 12 px grey section label the onboarding uses ("By when?", "Steps, roughly"). */
 export function Q({ text }: { text: string }) {
-  return <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{text}</Text>;
+  return <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{text}</Text>;
 }

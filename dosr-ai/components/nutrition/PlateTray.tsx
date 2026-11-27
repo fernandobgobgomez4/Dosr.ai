@@ -13,7 +13,7 @@ import Animated, { measure, runOnJS, useAnimatedRef, useAnimatedStyle, useShared
 // The gesture library's ScrollView, so a drag that's started wins over scrolling.
 import { Gesture, GestureDetector, ScrollView } from 'react-native-gesture-handler';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts } from '../../lib/theme';
+import { C, fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { dominantMacro, macroOf } from '../../lib/nutritionPlan';
 import type { Food } from '../../lib/foods';
@@ -131,12 +131,12 @@ function Ghost({ item, x, y, over, root }: { item: TrayItem; x: Num; y: Num; ove
     <Animated.View
       pointerEvents="none"
       style={[
-        { position: 'absolute', width: GHOST_W, height: GHOST_H, borderRadius: 16, backgroundColor: '#15151a', borderWidth: 2, borderColor: m.color, paddingHorizontal: 12, justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 10 },
+        { position: 'absolute', width: GHOST_W, height: GHOST_H, borderRadius: RADIUS.lg, backgroundColor: C.card, borderWidth: 2, borderColor: m.color, paddingHorizontal: SPACE.md, justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 10 },
         style,
       ]}
     >
-      <Text style={{ fontSize: 13, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }} numberOfLines={1}>{item.food.name.replace(/\s*\(.*?\)/g, '')}</Text>
-      <Text style={{ fontSize: 11, fontFamily: fonts.mono, color: m.color }} numberOfLines={1}>{amountLabel(item.food, item.servings)}</Text>
+      <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.white }} numberOfLines={1}>{item.food.name.replace(/\s*\(.*?\)/g, '')}</Text>
+      <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: m.color }} numberOfLines={1}>{amountLabel(item.food, item.servings)}</Text>
     </Animated.View>
   );
 }
@@ -146,9 +146,9 @@ export function PlateTray({ items, drop, scrollEnabled }: { items: TrayItem[]; d
   const { colors } = useTheme();
   if (!items.length) return null;
   return (
-    <View style={{ gap: 6 }}>
-      <Text style={{ fontSize: 12, fontFamily: fonts.bold, fontWeight: '700', color: '#71717a' }}>Hold and drag onto the plate, or tap</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEnabled={scrollEnabled} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
+    <View style={{ gap: SPACE.sm }}>
+      <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.mutedHi }}>Hold and drag onto the plate, or tap</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEnabled={scrollEnabled} contentContainerStyle={{ gap: SPACE.sm, paddingRight: SPACE.sm }}>
         {items.map((item) => {
           const m = macroOf(dominantMacro(item.food));
           return (
@@ -158,16 +158,16 @@ export function PlateTray({ items, drop, scrollEnabled }: { items: TrayItem[]; d
                 accessibilityRole="button"
                 accessibilityLabel={`Add ${amountLabel(item.food, item.servings)} ${item.food.name}`}
                 onAccessibilityTap={() => drop.tapAdd(item.key)}
-                style={{ width: 140, minHeight: 62, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 16, backgroundColor: '#0b0b0e', borderWidth: 2, borderColor: item.fills ? m.color : '#2d2d36', gap: 2, justifyContent: 'center' }}
+                style={{ width: 140, minHeight: 62, paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, borderRadius: RADIUS.lg, backgroundColor: '#0b0b0e', borderWidth: 2, borderColor: item.fills ? m.color : C.borderHi, gap: 2, justifyContent: 'center' }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: m.color }} />
-                  <Text style={{ flex: 1, fontSize: 12.5, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }} numberOfLines={1}>{item.food.name.replace(/\s*\(.*?\)/g, '')}</Text>
+                  <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.white }} numberOfLines={1}>{item.food.name.replace(/\s*\(.*?\)/g, '')}</Text>
                 </View>
-                <Text style={{ fontSize: 10.5, fontFamily: fonts.mono, color: colors.mutedHi }} numberOfLines={1}>
+                <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }} numberOfLines={1}>
                   {amountLabel(item.food, item.servings, true)} · {Math.round(item.food.cal * item.servings)} cal
                 </Text>
-                {item.fills && <Text style={{ fontSize: 10, fontFamily: fonts.bold, fontWeight: '700', color: m.color }}>fills it</Text>}
+                {item.fills && <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: m.color }}>fills it</Text>}
               </View>
             </GestureDetector>
           );

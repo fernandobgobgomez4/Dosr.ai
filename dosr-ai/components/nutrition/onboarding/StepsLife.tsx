@@ -14,6 +14,7 @@ import { Toggle } from '../../Toggle';
 import { TimePickerField } from '../../TimePickerField';
 import { Vessel } from '../../water/parts';
 import { A, BOLD, Btn, Chip, Chips, CornerBtn, MONO, NoteBox, Seg, SparkIcon, Stepper, Tag, useKit } from '../kit';
+import { RADIUS, SIZE, SPACE } from '../../../lib/theme';
 import { haptic } from '../../../lib/haptics';
 import { useAppData } from '../../../lib/AppDataContext';
 import { MACROS, dayTargets, mealTargets } from '../../../lib/nutritionPlan';
@@ -43,53 +44,54 @@ export function TrainingStep({ a, set, next, back }: StepProps) {
 
   return (
     <Frame step={3} title="How you train" sub="Every day is yours to set: what, when, how long. Two sessions a day is fine. Tap anything to change it." onBack={back} onNext={next}>
-      <View style={{ gap: 12 }}>
-        <View style={{ gap: 8 }}>
+      <View style={{ gap: SPACE.md }}>
+        <View style={{ gap: SPACE.sm }}>
           <Chips>
             <Chip label="Same every week" on={a.sameWeek} onPress={() => set((x) => ({ ...x, sameWeek: true }))} />
             <Chip label="Changes week to week" on={!a.sameWeek} onPress={() => set((x) => ({ ...x, sameWeek: false }))} />
           </Chips>
-          <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>Changes? This becomes your usual week; every Sunday we ask &quot;same as usual?&quot; and you fix only what moved.</Text>
+          <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>Changes? This becomes your usual week; every Sunday we ask &quot;same as usual?&quot; and you fix only what moved.</Text>
         </View>
 
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: SPACE.sm }}>
           {a.week.map((sessions, i) =>
             sessions.length === 0 ? (
-              <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, backgroundColor: k.tile }}>
-                <Text style={{ width: 32, fontSize: 13, ...BOLD, color: A.muted }}>{DAYS[i]}</Text>
-                <Text style={{ flex: 1, fontSize: 12, ...BOLD, color: A.dim }}>rest day</Text>
+              <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 48, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
+                <Text style={{ width: 32, fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{DAYS[i]}</Text>
+                <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: A.dim }}>rest day</Text>
                 <AddSession onPress={() => setDay(i, (d) => [...d, { id: sid(), type: 'Lift', time: '17:00', mins: 60 }])} />
               </View>
             ) : (
-              <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
-                <Text style={{ width: 32, fontSize: 13, ...BOLD, color: k.white, lineHeight: 40 }}>{DAYS[i]}</Text>
-                <View style={{ flex: 1, gap: 6 }}>
+              <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+                <Text style={{ width: 32, fontSize: SIZE.sm, ...BOLD, color: k.white, lineHeight: 40 }}>{DAYS[i]}</Text>
+                <View style={{ flex: 1, gap: SPACE.sm }}>
                   {sessions.map((s) => {
                     const look = typeLook(s.type);
                     return (
-                      <View key={s.id} style={{ gap: 6 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 40, paddingLeft: 5, paddingRight: 8, borderRadius: 12, backgroundColor: k.card, borderWidth: 2, borderColor: editing === s.id ? k.accent : k.line }}>
+                      <View key={s.id} style={{ gap: SPACE.sm }}>
+                        {/* own geometry: a fixed 40 px row of four controls, gaps and sizes kept */}
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 40, paddingLeft: 5, paddingRight: 8, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: editing === s.id ? k.accent : k.line }}>
                           <Pressable
                             onPress={() => setSession(i, s.id, (x) => ({ ...x, type: SESSION_TYPES[(SESSION_TYPES.indexOf(x.type) + 1) % SESSION_TYPES.length] }))}
                             accessibilityRole="button"
                             accessibilityLabel={`${s.type}. Change type`}
-                            style={{ height: 26, paddingHorizontal: 9, borderRadius: 12, backgroundColor: look.bg, borderBottomWidth: 3, borderBottomColor: look.edge, justifyContent: 'center' }}
+                            style={{ height: 26, paddingHorizontal: 9, borderRadius: RADIUS.md, backgroundColor: look.bg, borderBottomWidth: 3, borderBottomColor: look.edge, justifyContent: 'center' }}
                           >
-                            <Text style={{ fontSize: 11.5, ...BOLD, color: A.ink }}>{s.type} ▾</Text>
+                            <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.ink }}>{s.type} ▾</Text>
                           </Pressable>
                           <Pressable onPress={() => setEditing(editing === s.id ? null : s.id)} accessibilityRole="button" accessibilityLabel="Change time" hitSlop={4}>
-                            <Text style={{ fontSize: 11.5, ...MONO, color: s.time ? k.white : A.muted }}>{s.time ? clock(s.time) : 'varies'} ▾</Text>
+                            <Text style={{ fontSize: SIZE.xs, ...MONO, color: s.time ? k.white : A.muted }}>{s.time ? clock(s.time) : 'varies'} ▾</Text>
                           </Pressable>
                           <Pressable onPress={() => setSession(i, s.id, (x) => ({ ...x, mins: MINS[(MINS.indexOf(x.mins) + 1) % MINS.length] ?? 60 }))} accessibilityRole="button" accessibilityLabel="Change length" hitSlop={4}>
-                            <Text style={{ fontSize: 11.5, ...MONO, color: k.white }}>{s.mins}m ▾</Text>
+                            <Text style={{ fontSize: SIZE.xs, ...MONO, color: k.white }}>{s.mins}m ▾</Text>
                           </Pressable>
                           <View style={{ flex: 1 }} />
-                          <Pressable onPress={() => setDay(i, (d) => d.filter((x) => x.id !== s.id))} accessibilityRole="button" accessibilityLabel="Remove session" hitSlop={6} style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+                          <Pressable onPress={() => setDay(i, (d) => d.filter((x) => x.id !== s.id))} accessibilityRole="button" accessibilityLabel="Remove session" hitSlop={6} style={{ width: 18, height: 18, borderRadius: RADIUS.pill, backgroundColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
                             <Icon name="x" size={10} color={k.white} strokeWidth={3} />
                           </Pressable>
                         </View>
                         {editing === s.id && (
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                             <View style={{ flex: 1 }}>
                               <TimePickerField value={s.time ?? '17:00'} onChange={(v) => setSession(i, s.id, (x) => ({ ...x, time: v }))} />
                             </View>
@@ -106,14 +108,14 @@ export function TrainingStep({ a, set, next, back }: StepProps) {
           )}
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
           <View style={{ flex: 1, gap: 1 }}>
-            <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>&quot;Varies&quot; days</Text>
-            <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>We ask that morning, then move pre/post meals to match</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>&quot;Varies&quot; days</Text>
+            <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>We ask that morning, then move pre/post meals to match</Text>
           </View>
           <Toggle on={a.variesAsk} onToggle={() => set((x) => ({ ...x, variesAsk: !x.variesAsk }))} />
         </View>
-        <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>Types: Lift · Cardio · Sport · Mobility · Other. Length is a guess, fix it anytime.</Text>
+        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>Types: Lift · Cardio · Sport · Mobility · Other. Length is a guess, fix it anytime.</Text>
       </View>
     </Frame>
   );
@@ -122,8 +124,8 @@ export function TrainingStep({ a, set, next, back }: StepProps) {
 function AddSession({ onPress }: { onPress: () => void }) {
   const k = useKit();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={{ height: 40, paddingHorizontal: 12, borderRadius: 12, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line, justifyContent: 'center', alignSelf: 'flex-start' }}>
-      <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>+ session</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" style={{ height: 40, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line, justifyContent: 'center', alignSelf: 'flex-start' }}>
+      <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>+ session</Text>
     </Pressable>
   );
 }
@@ -153,18 +155,18 @@ export function MealsStep({ a, set, next, back }: StepProps) {
 
   return (
     <Frame step={4} title="A normal day of eating" sub="Turn on the meals you actually have and set when. Nothing here is fixed; the plan adapts to what you choose." onBack={back} onNext={next}>
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: SPACE.sm }}>
         {a.meals
           .filter((m) => trains || (m.kind !== 'pre' && m.kind !== 'post'))
           .map((m) => (
-            <View key={m.id} style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 16, backgroundColor: k.card, borderWidth: 2, borderColor: m.on ? k.accent : k.line, opacity: m.on ? 1 : 0.6, gap: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: color(m), alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 13, ...BOLD, color: A.ink }}>{m.label[0]}</Text>
+            <View key={m.id} style={{ paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: m.on ? k.accent : k.line, opacity: m.on ? 1 : 0.6, gap: SPACE.sm }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+                <View style={{ width: 34, height: 34, borderRadius: RADIUS.pill, backgroundColor: color(m), alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.ink }}>{m.label[0]}</Text>
                 </View>
                 <Pressable onPress={() => !m.on && setMeal(m.id, (x) => ({ ...x, on: true }))} feel="none" style={{ flex: 1, gap: 1 }}>
-                  <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>{m.label}</Text>
-                  {sub(m) ? <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>{sub(m)}</Text> : null}
+                  <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>{m.label}</Text>
+                  {sub(m) ? <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>{sub(m)}</Text> : null}
                 </Pressable>
                 {m.on && (
                   <Pressable
@@ -176,9 +178,9 @@ export function MealsStep({ a, set, next, back }: StepProps) {
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={`${m.label} time, ${timeText(m)}`}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingHorizontal: 10, borderRadius: 9, backgroundColor: k.tile, borderWidth: 2, borderColor: editing === m.id ? k.accent : k.line }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, height: 30, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: editing === m.id ? k.accent : k.line }}
                   >
-                    <Text style={{ fontSize: 12, ...MONO, color: k.white }}>{timeText(m)}</Text>
+                    <Text style={{ fontSize: SIZE.xs, ...MONO, color: k.white }}>{timeText(m)}</Text>
                     {m.kind !== 'snack' && <Icon name="chevD" size={10} color={A.muted} strokeWidth={3} />}
                   </Pressable>
                 )}
@@ -187,29 +189,29 @@ export function MealsStep({ a, set, next, back }: StepProps) {
               {editing === m.id && m.on && <TimePickerField value={m.time ?? '12:00'} onChange={(v) => setMeal(m.id, (x) => ({ ...x, time: v }))} />}
               {a.sizing === 'each' && m.on && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Size</Text>
+                  <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Size</Text>
                   <Stepper value={'●'.repeat(m.share)} onMinus={() => setMeal(m.id, (x) => ({ ...x, share: Math.max(1, x.share - 1) }))} onPlus={() => setMeal(m.id, (x) => ({ ...x, share: Math.min(5, x.share + 1) }))} size={30} minWidth={64} />
                 </View>
               )}
               {m.kind === 'pre' && m.on && (m.offset ?? -60) < -60 && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: k.tile, marginTop: 2 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.tile, marginTop: 2 }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: k.accent }} />
-                  <Text style={{ flex: 1, fontSize: 11.5, ...BOLD, color: A.muted, lineHeight: 16 }}>
+                  <Text style={{ flex: 1, fontSize: SIZE.xs, ...BOLD, color: A.muted, lineHeight: 16 }}>
                     <Text style={{ color: k.white }}>We recommend ~1 h before</Text> so it&apos;s digesting by the time you start. Further out, slower foods hold up better. Your call.
                   </Text>
                   <Pressable onPress={() => setMeal(m.id, (x) => ({ ...x, offset: -60 }))} accessibilityRole="button">
-                    <Tag text="Use 1 h" style={{ paddingVertical: 5, paddingHorizontal: 8, borderRadius: 8 }} />
+                    <Tag text="Use 1 h" style={{ paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }} />
                   </Pressable>
                 </View>
               )}
             </View>
           ))}
-        {!trains && <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>Add a session on the training step and pre / post-workout meals show up here.</Text>}
+        {!trains && <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>Add a session on the training step and pre / post-workout meals show up here.</Text>}
         <View style={{ alignItems: 'center', marginTop: 2 }}>
           <Chip label="+ add a meal" onPress={() => set((x) => ({ ...x, meals: [...x.meals, { id: `m${Date.now()}`, label: 'Meal', kind: 'regular', on: true, time: '15:00', share: 2 }] }))} />
         </View>
 
-        <View style={{ gap: 8, marginTop: 4 }}>
+        <View style={{ gap: SPACE.sm, marginTop: SPACE.xs }}>
           <Q text="How big is each, roughly?" />
           <Chips>
             {SIZINGS.map((s) => (
@@ -217,7 +219,7 @@ export function MealsStep({ a, set, next, back }: StepProps) {
             ))}
           </Chips>
         </View>
-        <View style={{ gap: 8, marginTop: 2 }}>
+        <View style={{ gap: SPACE.sm, marginTop: 2 }}>
           <Q text="Anything you don't eat?" />
           <Chips>
             <Chip label="Nothing" color="white" on={!a.avoid.length} onPress={() => set((x) => ({ ...x, avoid: [] }))} />
@@ -240,11 +242,11 @@ export function MealsStep({ a, set, next, back }: StepProps) {
                 if (v) set((x) => ({ ...x, avoid: [...x.avoid, v] }));
                 setOtherAvoid(null);
               }}
-              style={{ height: 44, borderRadius: 12, backgroundColor: k.tile, borderWidth: 2, borderColor: k.accent, color: k.white, fontSize: 14, paddingHorizontal: 12, ...BOLD }}
+              style={{ height: 44, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.accent, color: k.white, fontSize: SIZE.md, paddingHorizontal: SPACE.md, ...BOLD }}
             />
           )}
         </View>
-        <View style={{ gap: 8, marginTop: 2 }}>
+        <View style={{ gap: SPACE.sm, marginTop: 2 }}>
           <Q text="Cooking" />
           <Chips>
             {(
@@ -311,27 +313,27 @@ export function PantryStep({ a, set, next, back }: StepProps) {
 
   return (
     <Frame step={5} title="What do you usually have at home?" sub="Tap what is true. Plans and fill-ins only use foods you actually keep." onBack={back} onNext={next}>
-      <View style={{ gap: 14 }}>
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+      <View style={{ gap: SPACE.lg }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.sm }}>
           {[
             { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ShutterLoader size={16} /> : <Icon name="camera" size={16} color={k.white} strokeWidth={2.4} />, on: snapKitchen },
             ...(voiceReady() ? [{ l: voice.listening ? 'Stop' : 'Say it', icon: <MicIcon color={k.white} />, on: () => (voice.listening ? voice.stop() : void voice.start('')) }] : []),
           ].map((b) => (
             <View key={b.l} style={{ flex: 1 }}>
               <Btn label={b.l} onPress={b.on} size="xl" left={b.icon} style={{ height: 52 }} />
-              <Tag text="Pro" style={{ position: 'absolute', top: -9, right: 10, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 7 }} />
+              <Tag text="Pro" style={{ position: 'absolute', top: -9, right: 10, paddingVertical: 3, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }} />
             </View>
           ))}
         </View>
         <VoiceStatus listening={voice.listening} error={voice.error} />
-        {voice.listening && !!heard && <Text style={{ fontSize: 12, ...BOLD, color: A.gray, textAlign: 'center' }}>&ldquo;{heard}&rdquo;</Text>}
-        {typeof snap === 'string' && snap !== 'idle' && snap !== 'busy' && <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>{snap}</Text>}
+        {voice.listening && !!heard && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.gray, textAlign: 'center' }}>&ldquo;{heard}&rdquo;</Text>}
+        {typeof snap === 'string' && snap !== 'idle' && snap !== 'busy' && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>{snap}</Text>}
 
         {PANTRY.map((g, gi) => {
           const extra = gi === PANTRY.length - 1 ? a.pantry.filter((p) => !known.includes(p) && !PANTRY.some((pg) => pg.l === p)) : [];
           return (
-            <View key={g.l} style={{ gap: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View key={g.l} style={{ gap: SPACE.sm }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                 <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: g.color }} />
                 <Q text={g.l} />
               </View>
@@ -355,13 +357,13 @@ export function PantryStep({ a, set, next, back }: StepProps) {
                     if (v) set((x) => ({ ...x, pantry: [...new Set([...x.pantry, v])] }));
                     setAdding(null);
                   }}
-                  style={{ height: 44, borderRadius: 12, backgroundColor: k.tile, borderWidth: 2, borderColor: k.accent, color: k.white, fontSize: 14, paddingHorizontal: 12, ...BOLD }}
+                  style={{ height: 44, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.accent, color: k.white, fontSize: SIZE.md, paddingHorizontal: SPACE.md, ...BOLD }}
                 />
               )}
             </View>
           );
         })}
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <Q text="Grocery run" />
           <Chips>
             {(
@@ -392,20 +394,21 @@ export function WaterStep({ a, set, next, back }: StepProps) {
     if (b) setW({ buttons: [b, ...w.buttons.filter((x) => x.id !== id)] });
   };
   const timeTile = (label: string, text: string, which: typeof edit) => (
-    <Pressable onPress={() => setEdit(edit === which ? null : which)} accessibilityRole="button" style={{ flex: 1, height: 54, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: edit === which ? k.accent : k.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 }}>
+    // own geometry: two of these share a row, so the label, padding and gaps stay as they are
+    <Pressable onPress={() => setEdit(edit === which ? null : which)} accessibilityRole="button" style={{ flex: 1, height: 54, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: edit === which ? k.accent : k.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 }}>
       <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{label}</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingHorizontal: 10, borderRadius: 9, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
-        <Text style={{ fontSize: 12, ...MONO, color: k.white }}>{text}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+        <Text style={{ fontSize: SIZE.xs, ...MONO, color: k.white }}>{text}</Text>
         <Icon name="chevD" size={10} color={A.muted} strokeWidth={3} />
       </View>
     </Pressable>
   );
   const range = (from: string, to: string | undefined, onFrom: (v: string) => void, onTo: (v: string) => void) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
       <View style={{ flex: 1 }}>
         <TimePickerField value={from} onChange={onFrom} />
       </View>
-      <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>to</Text>
+      <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>to</Text>
       <View style={{ flex: 1 }}>
         <TimePickerField value={to ?? from} onChange={onTo} />
       </View>
@@ -415,26 +418,26 @@ export function WaterStep({ a, set, next, back }: StepProps) {
 
   return (
     <Frame step={6} title="Water" sub="We set a daily goal from your weight and training. Tell us how you drink. Sizes here become your log buttons." onBack={back} onNext={next}>
-      <View style={{ gap: 14 }}>
-        <View style={{ gap: 8 }}>
+      <View style={{ gap: SPACE.lg }}>
+        <View style={{ gap: SPACE.sm }}>
           {w.buttons.map((b, i) => (
-            <Pressable key={b.id} onPress={() => makeMain(b.id)} accessibilityRole="button" accessibilityLabel={`${b.label}. Make it your main one`} feel="dim" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 16, backgroundColor: i === 0 ? k.tile : k.card, borderWidth: 2, borderColor: i === 0 ? A.water : k.line }}>
+            <Pressable key={b.id} onPress={() => makeMain(b.id)} accessibilityRole="button" accessibilityLabel={`${b.label}. Make it your main one`} feel="dim" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: i === 0 ? k.tile : k.card, borderWidth: 2, borderColor: i === 0 ? A.water : k.line }}>
               <View style={{ width: 34, alignItems: 'center' }}>
                 <Vessel kind={b.kind} size={26} />
               </View>
               <View style={{ flex: 1, gap: 1 }}>
-                <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>{b.label}</Text>
-                <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>{i === 0 ? 'your main one · one-tap log' : 'quick button'}</Text>
+                <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>{b.label}</Text>
+                <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>{i === 0 ? 'your main one · one-tap log' : 'quick button'}</Text>
               </View>
               <Stepper value={fmt(b.oz, w.units)} color={A.water} size={26} minWidth={44} onMinus={() => setButton(b.id, (x) => ({ ...x, oz: Math.max(2, x.oz - 2) }))} onPlus={() => setButton(b.id, (x) => ({ ...x, oz: Math.min(64, x.oz + 2) }))} />
             </Pressable>
           ))}
           <Pressable onPress={() => w.buttons.length < 4 && setW({ buttons: [...w.buttons, { id: `c${Date.now()}`, label: 'Custom', kind: 'custom', oz: 16 }] })} accessibilityRole="button">
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Tap a row to make it your main one · + add another size</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Tap a row to make it your main one · + add another size</Text>
           </Pressable>
         </View>
 
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <Q text="Roughly when are you up?" />
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {timeTile('wake ~', short(rangeLabel(w.wake, w.wakeTo, '07:00')), 'wake')}
@@ -442,7 +445,7 @@ export function WaterStep({ a, set, next, back }: StepProps) {
           </View>
           {edit === 'wake' && range(w.wake, w.wakeTo, (v) => setW({ wake: v }), (v) => setW({ wakeTo: v }))}
           {edit === 'bed' && range(w.bed, w.bedTo, (v) => setW({ bed: v }), (v) => setW({ bedTo: v }))}
-          <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>
+          <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>
             Tap to change · pick a range or an exact time ·{' '}
             <Text onPress={() => setW({ weekend: w.weekend ? undefined : { wake: w.wake, wakeTo: w.wakeTo, bed: w.bed, bedTo: w.bedTo } })} style={{ color: k.white }}>
               {w.weekend ? 'weekends same' : 'weekends separately'}
@@ -461,11 +464,11 @@ export function WaterStep({ a, set, next, back }: StepProps) {
         </View>
 
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: SPACE.sm }}>
             <Q text="Units" />
             <Seg options={[{ id: 'oz', label: 'oz' }, { id: 'ml', label: 'ml' }]} value={w.units} color="white" onChange={(u) => setW({ units: u })} style={{ width: 150 }} />
           </View>
-          <View style={{ flex: 1, gap: 8 }}>
+          <View style={{ flex: 1, gap: SPACE.sm }}>
             <Q text="Coffee / tea counts?" />
             <View style={{ flexDirection: 'row', gap: 6 }}>
               {(['half', 'no', 'full'] as CoffeeCount[]).map((c) => (
@@ -475,13 +478,13 @@ export function WaterStep({ a, set, next, back }: StepProps) {
           </View>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 18, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
-          <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: A.water, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+          <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: A.water, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="bell" size={18} color={A.ink} strokeWidth={2.6} />
           </View>
           <View style={{ flex: 1, gap: 1 }}>
-            <Text style={{ fontSize: 14, ...BOLD, color: k.white }}>Nudge me when I fall behind</Text>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Never more than every 90 min · quiet at night</Text>
+            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Nudge me when I fall behind</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Never more than every 90 min · quiet at night</Text>
           </View>
           <Toggle on={w.nudge} onToggle={() => setW({ nudge: !w.nudge })} />
         </View>
@@ -498,7 +501,7 @@ export function AnythingStep({ a, set, next, back }: StepProps) {
   const voice = useDictation((t) => set((x) => ({ ...x, notes: t.slice(0, 1000) })));
   return (
     <Frame step={7} title="Anything else we should know?" sub={`The stuff a template would miss. ${voiceReady() ? 'Type it or say it.' : 'Type it in your own words.'} We read it before building the plan.`} onBack={back} cta="Build my plan" onNext={next}>
-      <View style={{ gap: 14 }}>
+      <View style={{ gap: SPACE.lg }}>
         <NoteBox minHeight={170} corner={voiceReady() ? <CornerBtn label={voice.listening ? 'Stop listening' : 'Say it'} onPress={() => (voice.listening ? voice.stop() : void voice.start(a.notes))}><MicIcon color={voice.listening ? k.accent : k.white} /></CornerBtn> : undefined}>
           <AppTextInput
             maxLength={1000}
@@ -507,11 +510,11 @@ export function AnythingStep({ a, set, next, back }: StepProps) {
             multiline
             placeholder="I travel for work most Thursdays so I eat out that day. I hate oats. I get hungry late at night. I want to keep my deadlift going up during the cut."
             placeholderTextColor={A.dim}
-            style={{ fontSize: 14, ...BOLD, color: k.white, lineHeight: 20, minHeight: 140, textAlignVertical: 'top', padding: 0 }}
+            style={{ fontSize: SIZE.md, ...BOLD, color: k.white, lineHeight: 20, minHeight: 140, textAlignVertical: 'top', padding: 0 }}
           />
         </NoteBox>
         <VoiceStatus listening={voice.listening} error={voice.error} />
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <Q text="Common ones · tap to add" />
           <Chips>
             {COMMON.map((c) => (
@@ -519,11 +522,11 @@ export function AnythingStep({ a, set, next, back }: StepProps) {
             ))}
           </Chips>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 18, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
-          <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+          <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
             <SparkIcon color={k.onAccent} size={18} />
           </View>
-          <Text style={{ flex: 1, fontSize: 12.5, ...BOLD, color: A.muted, lineHeight: 17 }}>
+          <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: A.muted, lineHeight: 17 }}>
             Your notes are saved with your plan and go to the fill-ins and week plans, so they can work around them.
           </Text>
         </View>
@@ -561,7 +564,7 @@ export function YourPlan({ a, back, onStart, onAdjust }: StepProps & { onStart: 
   const lunchOff = plan.meals.some((m) => m.id === 'lunch' && !m.on);
   const auto = autoGoal(demo?.weightKg ?? now, true);
   const main = a.water.buttons[0];
-  const card = (children: React.ReactNode, style?: object) => <View style={[{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: 22, paddingVertical: 14, paddingHorizontal: 18, gap: 10 }, style]}>{children}</View>;
+  const card = (children: React.ReactNode, style?: object) => <View style={[{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: RADIUS.lg, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, gap: SPACE.md }, style]}>{children}</View>;
   const tags = [...a.tags.map((x) => x.toLowerCase()), a.notes.trim() ? 'your notes' : null].filter(Boolean) as string[];
 
   return (
@@ -573,48 +576,48 @@ export function YourPlan({ a, back, onStart, onAdjust }: StepProps & { onStart: 
       cta="Looks right. Start"
       onNext={onStart}
     >
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: SPACE.md }}>
         {card(
           <>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACE.sm }}>
               <View style={{ gap: 2, flex: 1 }}>
-                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Recommended phase</Text>
-                <Text style={{ fontSize: 22, ...BOLD, color: k.white, letterSpacing: -0.5 }}>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Recommended phase</Text>
+                <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.5 }}>
                   {phaseName}
                   {weeks && plan.phase !== 'maintain' ? ` · ${weeks} weeks` : ''}
                 </Text>
               </View>
               {goal && end && plan.phase !== 'maintain' && (
-                <View style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: k.accent }}>
-                  <Text style={{ fontSize: 12, ...BOLD, color: k.onAccent }}>
+                <View style={{ paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.accent }}>
+                  <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.onAccent }}>
                     {r0(metric ? goal : goal * 2.20462)} by {new Date(end + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                   </Text>
                 </View>
               )}
             </View>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
               {[
                 [t.cal.toLocaleString(), 'cal / day'],
                 [t.maintenance ? `${t.delta > 0 ? '+' : t.delta < 0 ? '−' : ''}${Math.abs(r0(t.delta))}` : '—', t.maintenance ? `${t.delta < 0 ? 'under' : 'over'} ${t.maintenance.toLocaleString()} maint.` : 'maintenance'],
                 [`~${rate.toFixed(rate >= 0.95 || rate === 0 ? 0 : 1)}`, `${unit} per week`],
               ].map(([v, l]) => (
-                <View key={l} style={{ flex: 1, gap: 2, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: k.tile }}>
-                  <Text style={{ fontSize: 18, ...MONO, color: k.white }}>{v}</Text>
-                  <Text style={{ fontSize: 10.5, ...BOLD, color: A.muted }}>{l}</Text>
+                <View key={l} style={{ flex: 1, gap: 2, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
+                  <Text style={{ fontSize: SIZE.lg, ...MONO, color: k.white }}>{v}</Text>
+                  <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>{l}</Text>
                 </View>
               ))}
             </View>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted, lineHeight: 17 }}>{why}</Text>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, lineHeight: 17 }}>{why}</Text>
           </>,
-          { paddingVertical: 16, gap: 12 },
+          { paddingVertical: SPACE.lg, gap: SPACE.md },
         )}
         {card(
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Text style={{ width: 60, fontSize: 13, ...BOLD, color: k.white }}>Macros</Text>
-            <View style={{ flex: 1, height: 18, borderRadius: 9, overflow: 'hidden', flexDirection: 'row', gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+            <Text style={{ width: 60, fontSize: SIZE.sm, ...BOLD, color: k.white }}>Macros</Text>
+            <View style={{ flex: 1, height: 18, borderRadius: RADIUS.pill, overflow: 'hidden', flexDirection: 'row', gap: 2 }}>
               {MACROS.map((m, i) => (kcal[i] > 0 ? <View key={m.k} style={{ flex: kcal[i], backgroundColor: m.color }} /> : null))}
             </View>
-            <Text style={{ fontSize: 12, ...MONO }}>
+            <Text style={{ fontSize: SIZE.xs, ...MONO }}>
               {MACROS.map((m) => (
                 <Text key={m.k} style={{ color: m.color }}>
                   {r0(t[m.k])}{' '}
@@ -626,31 +629,31 @@ export function YourPlan({ a, back, onStart, onAdjust }: StepProps & { onStart: 
         {card(
           <>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 13, ...BOLD, color: k.white }}>Your {meals.length} meals</Text>
-              {lunchOff && <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>no lunch, as you said</Text>}
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>Your {meals.length} meals</Text>
+              {lunchOff && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>no lunch, as you said</Text>}
             </View>
-            <View style={{ flexDirection: 'row', height: 22, borderRadius: 11, overflow: 'hidden', gap: 2 }}>
+            <View style={{ flexDirection: 'row', height: 22, borderRadius: RADIUS.pill, overflow: 'hidden', gap: 2 }}>
               {meals.map((m, i) => (
                 <View key={m.id} style={{ flex: Math.max(1, perMeal[m.id]?.cal ?? 1), backgroundColor: mealColor(m, i) }} />
               ))}
             </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 4 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: SPACE.xs }}>
               {meals.map((m) => (
-                <Text key={m.id} style={{ fontSize: 11, ...BOLD, color: A.muted }}>
+                <Text key={m.id} style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>
                   {m.kind === 'pre' ? 'Pre' : m.kind === 'post' ? 'Post' : m.kind === 'snack' ? 'Snack' : m.label} {r0(perMeal[m.id]?.cal ?? 0)}
                 </Text>
               ))}
             </View>
             {meals.some((m) => m.kind === 'pre' || m.kind === 'post') && (
-              <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Pre-workout is carb-heavy, post-workout protein-heavy. Each plate is shaped to its job.</Text>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Pre-workout is carb-heavy, post-workout protein-heavy. Each plate is shaped to its job.</Text>
             )}
           </>,
         )}
         {card(
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Text style={{ width: 60, fontSize: 13, ...BOLD, color: k.white }}>Water</Text>
-            <Text style={{ flex: 1, fontSize: 12, ...BOLD, color: A.muted }}>
-              <Text style={{ fontSize: 16, ...MONO, color: A.water }}>{fmt(auto.total, a.water.units)}</Text> on training days · {toUnit(auto.base, a.water.units)} on rest days
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+            <Text style={{ width: 60, fontSize: SIZE.sm, ...BOLD, color: k.white }}>Water</Text>
+            <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
+              <Text style={{ fontSize: SIZE.md, ...MONO, color: A.water }}>{fmt(auto.total, a.water.units)}</Text> on training days · {toUnit(auto.base, a.water.units)} on rest days
               {main ? ` · ${Math.max(1, r0(auto.total / main.oz))} ${main.label.toLowerCase()}s` : ''}
             </Text>
           </View>,

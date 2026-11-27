@@ -59,7 +59,7 @@ export function WaterLite({ onClose, above }: { onClose: () => void; above?: Rea
         </Pressable>
       }
     >
-      <View style={{ backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, borderRadius: RADIUS.sheet, padding: SPACE.lg, gap: SPACE.lg }}>
+      <View style={{ backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, borderRadius: RADIUS.lg, padding: SPACE.lg, gap: SPACE.lg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ gap: 2 }}>
             <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Today</Text>

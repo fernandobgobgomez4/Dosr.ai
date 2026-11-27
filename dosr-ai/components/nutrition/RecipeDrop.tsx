@@ -8,6 +8,7 @@ import { AppTextInput } from '../Input';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { A, BOLD, Btn, Sheet, SheetTitle, useKit } from './kit';
+import { RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { Icon } from '../Icon';
 import { haptic } from '../../lib/haptics';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
@@ -74,22 +75,22 @@ export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (
             multiline
             placeholder={'Paste a link, or the ingredients\ne.g. 1.5 lb ground beef, 1 egg, 1 cup milk…'}
             placeholderTextColor={A.dim}
-            style={{ minHeight: 120, maxHeight: 220, borderRadius: 16, backgroundColor: k.tile, borderWidth: 2, borderColor: input ? k.accent : k.line, borderBottomWidth: 4, color: k.white, fontSize: 14, padding: 14, textAlignVertical: 'top', ...BOLD }}
+            style={{ minHeight: 120, maxHeight: 220, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: input ? k.accent : k.line, borderBottomWidth: 4, color: k.white, fontSize: SIZE.md, padding: SPACE.lg, textAlignVertical: 'top', ...BOLD }}
           />
           {busy ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, justifyContent: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, justifyContent: 'center' }}>
               <ShutterLoader size={20} label="Reading the recipe" />
-              <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>Reading the recipe…</Text>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Reading the recipe…</Text>
             </View>
           ) : (
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
               <Btn label="Screenshot" onPress={() => void screenshot()} kind="secondary" size="lg" flex={1} left={<Icon name="camera" size={16} color={k.white} />} />
               <Btn label={isLink(input) ? 'Read the link' : 'Read it'} onPress={read} kind="primary" size="lg" flex={1.3} disabled={!input.trim()} />
             </View>
           )}
           {err && (
-            <View style={{ gap: 8 }}>
-              <Text style={{ fontSize: 13, ...BOLD, color: A.amber }}>{err.text}</Text>
+            <View style={{ gap: SPACE.sm }}>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.amber }}>{err.text}</Text>
               {err.paywall && <Btn label="See Pro" onPress={() => presentPaywall()} kind="primary" size="md" />}
             </View>
           )}
@@ -98,21 +99,21 @@ export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (
 
       {got && (
         <>
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: SPACE.sm }}>
             {matched.map((l, i) => (
-              <View key={`m${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, borderRadius: 14, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+              <View key={`m${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 44, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
                 <Icon name="check" size={13} color={k.accent} strokeWidth={3} />
-                <Text style={{ flex: 1, fontSize: 13.5, ...BOLD, color: k.white }} numberOfLines={1}>{l.food!.name}</Text>
-                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{l.grams > 0 ? `${l.grams} g` : ''}</Text>
+                <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: k.white }} numberOfLines={1}>{l.food!.name}</Text>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{l.grams > 0 ? `${l.grams} g` : ''}</Text>
               </View>
             ))}
             {missed.length > 0 && (
-              <Text style={{ fontSize: 12, ...BOLD, color: A.muted, marginTop: 4 }}>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, marginTop: SPACE.xs }}>
                 No match yet for {missed.map((l) => l.name).join(', ')}. They go in the notes so you can add them from the food list.
               </Text>
             )}
           </View>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.xs }}>
             <Btn label="Try another" onPress={() => { setGot(null); setInput(''); }} kind="secondary" size="lg" flex={1} />
             <Btn label="Save recipe" onPress={() => onSave(got)} kind="primary" size="lg" flex={1.3} disabled={!matched.length} />
           </View>

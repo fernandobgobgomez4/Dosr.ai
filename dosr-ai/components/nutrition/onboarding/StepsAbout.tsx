@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Pressable } from '../../Pressable';
 import { DatePickerField } from '../../DatePickerField';
 import { A, BOLD, Btn, Chip, Chips, CornerBtn, IconBtn, MONO, NoteBox, OptionCard, Seg, Tag, useKit } from '../kit';
+import { RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../../lib/theme';
 import { STICKERS } from '../plate';
 import { haptic } from '../../../lib/haptics';
 import { MACROS } from '../../../lib/nutritionPlan';
@@ -31,7 +32,7 @@ export function Start({ onTalk, onQuestions, onClose }: { onTalk: () => void; on
   const k = useKit();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top', 'bottom']}>
-      <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 18, gap: 18 }}>
+      <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: SPACE.lg, gap: SPACE.lg }}>
         <IconBtn name="x" label="Not now" onPress={onClose} iconSize={14} style={{ alignSelf: 'flex-end' }} />
         <View style={{ flex: 1, justifyContent: 'center', gap: 28 }}>
           <View style={{ alignItems: 'center' }}>
@@ -55,12 +56,12 @@ export function Start({ onTalk, onQuestions, onClose }: { onTalk: () => void; on
               </G>
             </Svg>
           </View>
-          <View style={{ gap: 8 }}>
-            <Text style={{ fontSize: 30, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 34, textAlign: 'center' }}>Let&apos;s build your plan</Text>
-            <Text style={{ fontSize: 14, ...BOLD, color: A.muted, lineHeight: 20, textAlign: 'center' }}>A few minutes now. Calories, macros, meals, water. All sized to you, not a template.</Text>
+          <View style={{ gap: SPACE.sm }}>
+            <Text style={{ fontSize: SIZE.xxl, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 34, textAlign: 'center' }}>Let&apos;s build your plan</Text>
+            <Text style={{ fontSize: SIZE.md, ...BOLD, color: A.muted, lineHeight: 20, textAlign: 'center' }}>A few minutes now. Calories, macros, meals, water. All sized to you, not a template.</Text>
           </View>
         </View>
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: SPACE.md }}>
           {voiceReady() && (
             <Pressable
               onPress={() => {
@@ -69,14 +70,14 @@ export function Start({ onTalk, onQuestions, onClose }: { onTalk: () => void; on
               }}
               accessibilityRole="button"
               feel="dim"
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 20, backgroundColor: k.card, borderWidth: 2, borderColor: k.accent, borderBottomWidth: 5 }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.lg, padding: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.accent, borderBottomWidth: 5 }}
             >
-              <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 48, height: 48, borderRadius: RADIUS.lg, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
                 <MicIcon color={k.onAccent} size={22} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ fontSize: 16, ...BOLD, color: k.white }}>Just talk it through</Text>
-                <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Say it in your own words. It stays with your plan.</Text>
+                <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Just talk it through</Text>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Say it in your own words. It stays with your plan.</Text>
               </View>
               <Tag text="Pro" />
             </Pressable>
@@ -111,28 +112,28 @@ export function Voice({ a, set, next, back }: StepProps) {
   ];
   return (
     <Frame step={1} title="Tell us about you" sub="Say it or type it. What you tell us stays with your plan and goes along with every fill-in and week plan." onBack={back} cta="On to the questions" onNext={next} below="The questions come next, pre-filled from what the app knows. Nothing is final until you say so.">
-      <View style={{ gap: 14 }}>
-        <View style={{ gap: 8, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+      <View style={{ gap: SPACE.lg }}>
+        <View style={{ gap: SPACE.sm, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Things worth mentioning</Text>
-            <Pressable onPress={() => set((x) => ({ ...x, notes: x.notes || EXAMPLE }))} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 10, borderRadius: 10, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, flexShrink: 1 }}>Things worth mentioning</Text>
+            <Pressable onPress={() => set((x) => ({ ...x, notes: x.notes || EXAMPLE }))} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
               <Svg width={12} height={12} viewBox="0 0 24 24" fill={k.white}>
                 <Path d="M7 4l12 8-12 8z" />
               </Svg>
-              <Text style={{ fontSize: 11.5, ...BOLD, color: k.white }}>Hear an example</Text>
+              <Text style={{ fontSize: SIZE.xs, ...BOLD, color: k.white }}>Hear an example</Text>
             </Pressable>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {topics.map(([c, l]) => (
-              <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 10, borderRadius: 10, backgroundColor: k.card }}>
+              <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: k.card }}>
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c }} />
-                <Text style={{ fontSize: 12, ...BOLD, color: k.white }}>{l}</Text>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>{l}</Text>
               </View>
             ))}
           </View>
         </View>
 
-        <View style={{ minHeight: 150, padding: 16, borderRadius: 20, backgroundColor: k.card, borderWidth: 2, borderColor: typing ? k.accent : k.line, gap: 10 }}>
+        <View style={{ minHeight: 150, padding: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: typing ? k.accent : k.line, gap: SPACE.md }}>
           {typing ? (
             <AppTextInput
               maxLength={1000}
@@ -142,11 +143,11 @@ export function Voice({ a, set, next, back }: StepProps) {
               autoFocus
               placeholder={EXAMPLE}
               placeholderTextColor={A.dim}
-              style={{ fontSize: 14, ...BOLD, color: k.white, lineHeight: 21, minHeight: 110, textAlignVertical: 'top', padding: 0 }}
+              style={{ fontSize: SIZE.md, ...BOLD, color: k.white, lineHeight: 21, minHeight: 110, textAlignVertical: 'top', padding: 0 }}
             />
           ) : (
             <>
-              <Text style={{ fontSize: 14, ...BOLD, color: A.gray, lineHeight: 21 }}>&ldquo;{a.notes || EXAMPLE}&rdquo;</Text>
+              <Text style={{ fontSize: SIZE.md, ...BOLD, color: A.gray, lineHeight: 21 }}>&ldquo;{a.notes || EXAMPLE}&rdquo;</Text>
               <View style={{ flexDirection: 'row', gap: 4 }}>
                 {[1, 0.6, 0.3].map((o) => (
                   <View key={o} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: k.accent, opacity: o }} />
@@ -156,10 +157,10 @@ export function Voice({ a, set, next, back }: StepProps) {
           )}
         </View>
 
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Picked up so far · tap any to fix</Text>
-            <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Picked up so far · tap any to fix</Text>
+            <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>
               {picked.length} of {picked.length + open.length} things
             </Text>
           </View>
@@ -173,9 +174,9 @@ export function Voice({ a, set, next, back }: StepProps) {
           </Chips>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24 }}>
-          <Pressable onPress={() => { voice.stop(); setTyping(true); }} accessibilityRole="button" style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 12.5, ...BOLD, color: k.white }}>Type</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.xl }}>
+          <Pressable onPress={() => { voice.stop(); setTyping(true); }} accessibilityRole="button" style={{ width: 54, height: 54, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>Type</Text>
           </Pressable>
           <Pressable
             onPress={() => {
@@ -187,12 +188,12 @@ export function Voice({ a, set, next, back }: StepProps) {
             accessibilityRole="button"
             accessibilityLabel={voice.listening ? 'Stop listening' : 'Record'}
             accessibilityState={{ busy: voice.listening }}
-            style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: A.red, borderBottomWidth: 6, borderBottomColor: '#9f1239', alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: 84, height: 84, borderRadius: RADIUS.pill, backgroundColor: A.red, borderBottomWidth: 6, borderBottomColor: '#9f1239', alignItems: 'center', justifyContent: 'center' }}
           >
-            {voice.listening ? <View style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: '#ffffff' }} /> : <MicIcon color="#ffffff" size={30} />}
+            {voice.listening ? <View style={{ width: 26, height: 26, borderRadius: RADIUS.sm, backgroundColor: '#ffffff' }} /> : <MicIcon color="#ffffff" size={30} />}
           </Pressable>
-          <Pressable onPress={() => set((x) => ({ ...x, notes: '' }))} accessibilityRole="button" style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 12.5, ...BOLD, color: k.white }}>Redo</Text>
+          <Pressable onPress={() => set((x) => ({ ...x, notes: '' }))} accessibilityRole="button" style={{ width: 54, height: 54, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>Redo</Text>
           </Pressable>
         </View>
         <VoiceStatus listening={voice.listening} error={voice.error} />
@@ -216,18 +217,18 @@ export function GoalStep({ a, set, next, back }: StepProps) {
   const [picking, setPicking] = useState(false);
   const unit = a.units === 'metric' ? 'kg' : 'lb';
   const weightBox = (label: string, value: string, onChange: (v: string) => void) => (
-    <View style={{ flex: 1, gap: 6 }}>
+    <View style={{ flex: 1, gap: SPACE.sm }}>
       <Q text={label} />
-      <View style={{ height: 54, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 }}>
-        <AppTextInput maxLength={8} value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={A.dim} accessibilityLabel={`${label} weight`} style={{ flex: 1, fontSize: 18, ...MONO, color: k.white, padding: 0 }} />
-        <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{unit}</Text>
+      <View style={{ height: 54, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACE.lg }}>
+        <AppTextInput maxLength={8} value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={A.dim} accessibilityLabel={`${label} weight`} style={{ flex: 1, fontSize: SIZE.lg, ...MONO, color: k.white, padding: 0 }} />
+        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{unit}</Text>
       </View>
     </View>
   );
   const dateLabel = a.targetDate ? `${new Date(a.targetDate + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ▾` : 'Pick a date ▾';
   return (
     <Frame step={1} title="What are you after?" sub="Pick one, or tell us in your own words and we pull the plan from that." onBack={back} onNext={next} ctaDisabled={!a.goal}>
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: SPACE.md }}>
         {GOALS.map((g) => (
           <OptionCard key={g.id} title={g.l} sub={g.sub} on={a.goal === g.id} onPress={() => set((x) => ({ ...x, goal: g.id }))}>
             {g.id === 'other' && a.goal === 'other' && (
@@ -239,17 +240,17 @@ export function GoalStep({ a, set, next, back }: StepProps) {
                   multiline
                   placeholder={'e.g. "I want to stay at 182 but look leaner for my wedding in May, and keep my deadlift going up."'}
                   placeholderTextColor={A.dim}
-                  style={{ fontSize: 14, ...BOLD, color: k.white, lineHeight: 20, minHeight: 56, textAlignVertical: 'top', padding: 0 }}
+                  style={{ fontSize: SIZE.md, ...BOLD, color: k.white, lineHeight: 20, minHeight: 56, textAlignVertical: 'top', padding: 0 }}
                 />
               </NoteBox>
             )}
           </OptionCard>
         ))}
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.xs }}>
           {weightBox('Now', a.weightNow, (v) => set((x) => ({ ...x, weightNow: v })))}
           {weightBox('Goal', a.weightGoal, (v) => set((x) => ({ ...x, weightGoal: v })))}
         </View>
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <Q text="By when?" />
           <Chips>
             <Chip label={a.by === 'date' ? dateLabel : 'Pick a date ▾'} on={a.by === 'date'} onPress={() => { set((x) => ({ ...x, by: 'date' })); setPicking(true); }} />
@@ -267,7 +268,7 @@ export function GoalStep({ a, set, next, back }: StepProps) {
             />
           )}
         </View>
-        <Text style={{ fontSize: 12, ...BOLD, color: A.muted, textAlign: 'center' }}>A date sets the pace. The others let the plan pick one that keeps your muscle.</Text>
+        <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>A date sets the pace. The others let the plan pick one that keeps your muscle.</Text>
       </View>
     </Frame>
   );
@@ -300,17 +301,17 @@ export function BodyStep({ a, set, next, back }: StepProps) {
   const setFtIn = (f: number | null, i: number | null) => set((x) => ({ ...x, heightCm: f ? Math.round(((f * 12 + (i ?? 0)) * 2.54) * 10) / 10 : null }));
 
   const field = (label: string, color: string, icon: React.ReactNode, input: React.ReactNode, unit?: string) => (
-    <View style={{ flex: 1, gap: 6 }}>
+    <View style={{ flex: 1, gap: SPACE.sm }}>
       <Q text={label} />
-      <View style={{ height: 56, borderRadius: 14, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 }}>
-        <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
+      <View style={{ height: 56, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: SPACE.md }}>
+        <View style={{ width: 30, height: 30, borderRadius: RADIUS.pill, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
         <View style={{ flex: 1 }}>{input}</View>
-        {unit ? <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{unit}</Text> : null}
+        {unit ? <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{unit}</Text> : null}
       </View>
     </View>
   );
   const num = (value: string, onChange: (v: string) => void, label: string, width?: number) => (
-    <AppTextInput maxLength={8} value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={A.dim} accessibilityLabel={label} style={{ fontSize: 18, ...MONO, color: k.white, padding: 0, width }} />
+    <AppTextInput maxLength={8} value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={A.dim} accessibilityLabel={label} style={{ fontSize: SIZE.lg, ...MONO, color: k.white, padding: 0, width }} />
   );
   const icon = (d: string) => (
     <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={A.ink} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round">
@@ -320,7 +321,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
 
   return (
     <Frame step={2} title="Your body" sub="This sets your maintenance. Already in your profile? We pulled it in. Estimates are fine." onBack={back} onNext={next} ctaDisabled={!a.heightCm || !a.age || !a.weightNow || !a.gender}>
-      <View style={{ gap: 16 }}>
+      <View style={{ gap: SPACE.lg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Q text="Units · also in Settings" />
           <Seg
@@ -339,7 +340,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
             }
           />
         </View>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.md }}>
           {field(
             'Height',
             FAT,
@@ -349,16 +350,16 @@ export function BodyStep({ a, set, next, back }: StepProps) {
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 2 }}>
                 {num(ft ? String(ft) : '', (v) => setFtIn(parseInt(v, 10) || null, inch), 'Feet', 18)}
-                <Text style={{ fontSize: 18, ...MONO, color: k.white }}>′</Text>
+                <Text style={{ fontSize: SIZE.lg, ...MONO, color: k.white }}>′</Text>
                 {num(inch !== null ? String(inch) : '', (v) => setFtIn(ft, parseInt(v, 10) || 0), 'Inches', 26)}
-                <Text style={{ fontSize: 18, ...MONO, color: k.white }}>″</Text>
+                <Text style={{ fontSize: SIZE.lg, ...MONO, color: k.white }}>″</Text>
               </View>
             ),
             metric ? 'cm' : undefined,
           )}
           {field('Weight', PROTEIN, icon('M5 20h14l-1.5-13h-11zM9 7a3 3 0 016 0'), num(a.weightNow, (v) => set((x) => ({ ...x, weightNow: v })), 'Weight'), metric ? 'kg' : 'lb')}
         </View>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.md }}>
           {field('Age', CARBS, icon('M3 5h18v16H3zM3 10h18M8 3v4M16 3v4'), num(a.age ? String(a.age) : '', (v) => set((x) => ({ ...x, age: parseInt(v, 10) || null })), 'Age'))}
           {field(
             'Gender',
@@ -370,53 +371,53 @@ export function BodyStep({ a, set, next, back }: StepProps) {
             <View style={{ flexDirection: 'row', gap: 6 }}>
               {(['male', 'female'] as const).map((g) => (
                 <Pressable key={g} onPress={() => set((x) => ({ ...x, gender: g }))} accessibilityRole="button" accessibilityState={{ selected: a.gender === g }} hitSlop={4}>
-                  <Text style={{ fontSize: 18, ...MONO, color: a.gender === g ? k.white : A.dim }}>{g === 'male' ? 'M' : 'F'}</Text>
+                  <Text style={{ fontSize: SIZE.lg, ...MONO, color: a.gender === g ? k.white : A.dim }}>{g === 'male' ? 'M' : 'F'}</Text>
                 </Pressable>
               ))}
             </View>,
           )}
         </View>
 
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <Q text="Body fat, if you know it" />
-          <View style={{ gap: 10, padding: 14, borderRadius: 16, backgroundColor: k.tile }}>
+          <View style={{ gap: SPACE.md, padding: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
               {typingBf ? (
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                  <AppTextInput maxLength={8} autoFocus value={a.bodyFat ? String(a.bodyFat) : ''} onChangeText={(v) => set((x) => ({ ...x, bodyFat: Math.min(BF_MAX, parseNum(v) || 0) || null }))} keyboardType="decimal-pad" style={{ fontSize: 26, ...MONO, color: k.white, padding: 0, minWidth: 40 }} />
-                  <Text style={{ fontSize: 13, ...BOLD, color: A.muted }}>%</Text>
+                  <AppTextInput maxLength={8} autoFocus value={a.bodyFat ? String(a.bodyFat) : ''} onChangeText={(v) => set((x) => ({ ...x, bodyFat: Math.min(BF_MAX, parseNum(v) || 0) || null }))} keyboardType="decimal-pad" maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, ...MONO, color: k.white, padding: 0, minWidth: 40 }} />
+                  <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>%</Text>
                 </View>
               ) : (
-                <Text style={{ fontSize: 26, ...MONO, color: a.bodyFat ? k.white : A.dim, letterSpacing: -0.8 }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, ...MONO, color: a.bodyFat ? k.white : A.dim, letterSpacing: -0.8 }}>
                   {a.bodyFat ?? '—'}
-                  <Text style={{ fontSize: 13, color: A.muted, ...BOLD }}> %</Text>
+                  <Text style={{ fontSize: SIZE.sm, color: A.muted, ...BOLD }}> %</Text>
                 </Text>
               )}
-              <Text style={{ fontSize: 12, ...BOLD, color: k.accent }}>{a.bodyFat ? bfLabel(a.bodyFat) : 'skipped'}</Text>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.accent }}>{a.bodyFat ? bfLabel(a.bodyFat) : 'skipped'}</Text>
             </View>
             <BodyFatSlider value={a.bodyFat} onChange={(v) => set((x) => ({ ...x, bodyFat: v }))} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 11, ...BOLD, color: A.muted }}>5%</Text>
-              <Text style={{ fontSize: 11, ...BOLD, color: A.muted }}>very lean · lean · average · higher</Text>
-              <Text style={{ fontSize: 11, ...BOLD, color: A.muted }}>40%</Text>
+              <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>5%</Text>
+              <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>very lean · lean · average · higher</Text>
+              <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>40%</Text>
             </View>
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <Chip label="Not sure, skip" height={34} on={!a.bodyFat} color="white" onPress={() => { setTypingBf(false); set((x) => ({ ...x, bodyFat: null })); }} />
               <Chip label="Type a %" height={34} on={typingBf} color="white" onPress={() => setTypingBf(true)} />
             </View>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: k.tile }}>
-            <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Measured by</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.tile }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Measured by</Text>
             <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {(['scale', 'dexa', 'calipers', 'eyeballed'] as const).map((m) => (
                 <Chip key={m} label={m === 'dexa' ? 'DEXA' : m[0].toUpperCase() + m.slice(1)} height={34} on={a.bfMethod === m} onPress={() => set((x) => ({ ...x, bfMethod: m }))} />
               ))}
             </View>
           </View>
-          <Text style={{ fontSize: 11.5, ...BOLD, color: A.muted }}>Scales read a few points high or low. We treat each method differently.</Text>
+          <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>Scales read a few points high or low. We treat each method differently.</Text>
         </View>
 
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <Q text="Day to day, outside training" />
           <Chips>
             {DAY_TYPES.map((d) => (
@@ -435,7 +436,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
             ))}
           </Chips>
         </View>
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: SPACE.sm }}>
           <Q text="Steps, roughly" />
           <Chips>
             {STEPS.map((s) => (
@@ -477,13 +478,13 @@ function BodyFatSlider({ value, onChange }: { value: number | null; onChange: (v
   const pct = value ? (value - BF_MIN) / (BF_MAX - BF_MIN) : null;
   return (
     <View {...pan.panHandlers} onLayout={(e: LayoutChangeEvent) => (width.current = e.nativeEvent.layout.width || 1)} accessibilityRole="adjustable" accessibilityLabel={`Body fat ${value ?? 'not set'} percent`} style={{ height: 26, justifyContent: 'center' }}>
-      <View style={{ height: 18, borderRadius: 9, overflow: 'hidden', flexDirection: 'row', gap: 2 }}>
+      <View style={{ height: 18, borderRadius: RADIUS.pill, overflow: 'hidden', flexDirection: 'row', gap: 2 }}>
         <View style={{ flex: 8, backgroundColor: A.water }} />
         <View style={{ flex: 7, backgroundColor: k.accent }} />
         <View style={{ flex: 8, backgroundColor: CARBS }} />
         <View style={{ flex: 12, backgroundColor: A.amber }} />
       </View>
-      {pct !== null && <View pointerEvents="none" style={{ position: 'absolute', left: `${pct * 100}%`, marginLeft: -13, top: 0, width: 26, height: 26, borderRadius: 13, backgroundColor: A.white, borderWidth: 3, borderColor: A.ink }} />}
+      {pct !== null && <View pointerEvents="none" style={{ position: 'absolute', left: `${pct * 100}%`, marginLeft: -13, top: 0, width: 26, height: 26, borderRadius: RADIUS.pill, backgroundColor: A.white, borderWidth: 3, borderColor: A.ink }} />}
     </View>
   );
 }
