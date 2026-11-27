@@ -9,7 +9,58 @@
 //   bio                 → bio
 //   profilePic (URL)    → avatar_url
 //   usernameLastChanged → username_last_changed  (bigint epoch-ms)
+import { useEffect, useSyncExternalStore } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
+
+// The handle the database last refused as taken, per account (C9 #7). A taken handle used to fail
+// the whole upsert, so nickname, bio and photo never synced and the push retried forever. Now the
+// rest is saved without it and Edit profile shows the error on the handle field only. Persisted,
+// so after a restart the refused handle still isn't shown as theirs or held by the 14-day lock.
+type Taken = { userId: string; handle: string };
+const TAKEN_KEY = 'dosr_profileTakenHandle';
+let taken: Taken = { userId: '', handle: '' };
+let takenLoaded = false;
+const takenListeners = new Set<() => void>();
+const notifyTaken = () => takenListeners.forEach((l) => l());
+async function loadTaken() {
+  if (takenLoaded) return;
+  takenLoaded = true;
+  try {
+    const raw = await AsyncStorage.getItem(TAKEN_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Taken) : null;
+    // A value set this session wins over the one on disk.
+    if (parsed?.userId && parsed.handle && !taken.userId) {
+      taken = parsed;
+      notifyTaken();
+    }
+  } catch {
+    // nothing stored
+  }
+}
+const setTaken = (userId: string, handle: string) => {
+  if (taken.userId === userId && taken.handle === handle) return;
+  // Clearing only clears this account's flag.
+  if (!handle && taken.userId && taken.userId !== userId) return;
+  taken = { userId, handle };
+  takenLoaded = true;
+  notifyTaken();
+  (handle ? AsyncStorage.setItem(TAKEN_KEY, JSON.stringify(taken)) : AsyncStorage.removeItem(TAKEN_KEY)).catch(() => undefined);
+};
+/** The handle the cloud refused as already taken for this account, or '' if none. */
+export function useTakenHandle(userId: string) {
+  useEffect(() => {
+    void loadTaken();
+  }, []);
+  const t = useSyncExternalStore(
+    (l) => {
+      takenListeners.add(l);
+      return () => takenListeners.delete(l);
+    },
+    () => taken,
+  );
+  return userId && t.userId === userId ? t.handle : '';
+}
 
 export type CloudProfile = {
   username: string;
@@ -60,29 +111,28 @@ export async function pullProfile(userId: string): Promise<CloudProfile | null> 
 // whether to advance its echo-guard snapshot — a failed push stays "dirty"
 // and is retried on the next render.
 export async function pushProfile(userId: string, p: CloudProfile): Promise<boolean> {
+  const rest = {
+    id: userId,
+    full_name: p.fullName || null,
+    nickname: p.nickname || null,
+    bio: p.bio || null,
+    avatar_url: p.avatarUrl || null,
+  };
   const { error } = await supabase.from('profiles').upsert(
-    {
-      id: userId,
-      username: p.username || null,
-      full_name: p.fullName || null,
-      nickname: p.nickname || null,
-      bio: p.bio || null,
-      avatar_url: p.avatarUrl || null,
-      username_last_changed: p.usernameLastChanged || null,
-    },
+    { ...rest, username: p.username || null, username_last_changed: p.usernameLastChanged || null },
     { onConflict: 'id' },
   );
+  if (!error) setTaken(userId, '');
   if (error) {
     if (error.code === '23505') {
-      // Unique-violation: the lower(username) unique index (migration 0020)
-      // rejected this handle — someone already has it. This is a PERMANENT
-      // rejection, not a transient network/RLS error. Layer 2 (the EditProfile
-      // pre-save check) should catch most collisions first; this is the
-      // race-condition backstop. Logged distinctly so it isn't mistaken for a
-      // retryable failure. (Returns false like any failed write; the local edit
-      // stays unsynced until the user picks a free handle.)
-      console.warn('[profileSync] username already taken (23505) — change rejected by DB');
-      return false;
+      // Unique-violation: the lower(username) unique index (migration 0020) rejected this handle,
+      // someone already has it. Permanent, not transient. Save everything else, leaving the cloud's
+      // handle as it was, and flag the handle alone for Edit profile (C9 #7). Returning true lets
+      // the caller stop retrying; picking a new handle is a new edit and pushes again.
+      console.warn('[profileSync] username already taken (23505) — handle left out, rest saved');
+      setTaken(userId, p.username || '');
+      const { error: restErr } = await supabase.from('profiles').upsert(rest, { onConflict: 'id' });
+      return !restErr;
     }
     console.warn('[profileSync] push failed:', error.message);
     return false;

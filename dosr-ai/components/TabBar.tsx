@@ -9,7 +9,7 @@
 // releasing on the button itself (no real drag) just closes. The visuals live
 // in the overlay (MoreWheel.tsx), which is non-interactive.
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { Text, useWindowDimensions, View, type AccessibilityActionEvent } from 'react-native';
 import { Pressable } from './Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, usePathname } from 'expo-router';
@@ -216,6 +216,25 @@ export function TabBar() {
   // again on every wedge change, forcing RNGH to swap its UI-thread callbacks
   // mid-gesture. Route them through a ref instead so the Gesture object below
   // is built exactly once and is never churned while a finger is down.
+  // Screen readers (C9 #6). VoiceOver / TalkBack can't hold-drag-release, so the More button
+  // carries the wheel as accessibility actions: double-tap opens You (profile, Settings, sign out,
+  // delete account) and swipe up / down lists every other wedge. Sighted taps are unchanged.
+  const moreA11yActions = useMemo(
+    () => [{ name: 'activate', label: 'Open You' }, ...WHEEL_ITEMS.map((it) => ({ name: it.route, label: it.l }))],
+    [],
+  );
+  const onMoreA11yAction = useCallback(
+    (e: AccessibilityActionEvent) => {
+      const route = e.nativeEvent.actionName === 'activate' ? 'profile' : e.nativeEvent.actionName;
+      if (!WHEEL_ITEMS.some((it) => it.route === route)) return;
+      const target = `/more/${route}`;
+      if (pathname === target) return;
+      if (pathname.startsWith('/more/')) router.replace(target as never);
+      else router.push(target as never);
+    },
+    [router, pathname],
+  );
+
   const handlersRef = useRef({ beginWheel, trackWheel, endWheel });
   handlersRef.current = { beginWheel, trackWheel, endWheel };
 
@@ -277,6 +296,9 @@ export function TabBar() {
     <Pressable
       key={name}
       onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
       style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', gap: SPACE.xs, paddingTop: SPACE.sm }}
     >
       <Icon name={icon} size={23} color={active ? colors.em : colors.muted} filled={active} />
@@ -313,6 +335,7 @@ export function TabBar() {
         }}
       />
       <View
+        accessibilityRole="tablist"
         style={{
           position: 'absolute',
           left: 0,
@@ -374,6 +397,12 @@ export function TabBar() {
         >
         <GestureDetector gesture={morePan}>
           <View
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel="More tools"
+            accessibilityHint="Opens You. Swipe up or down for the other tools."
+            accessibilityActions={moreA11yActions}
+            onAccessibilityAction={onMoreA11yAction}
             style={{
               flex: 1,
               alignItems: 'center',

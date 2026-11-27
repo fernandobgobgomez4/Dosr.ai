@@ -14,18 +14,23 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
+import { useOnAccent } from './nutrition/kit';
 import { haptic } from '../lib/haptics';
 
 export function Toggle({
   on,
   onToggle,
   dim,
+  label,
 }: {
   on: boolean;
   onToggle: () => void;
   dim?: boolean;
+  /** What it switches, for screen readers (the row's title). */
+  label?: string;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // knob on the accent track: white on Crimson (C9 #20)
   const progress = useSharedValue(on ? 1 : 0);
 
   useEffect(() => {
@@ -37,7 +42,7 @@ export function Toggle({
   }));
   const knobStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: progress.value * 16 }],
-    backgroundColor: interpolateColor(progress.value, [0, 1], [colors.mutedHi, '#000']),
+    backgroundColor: interpolateColor(progress.value, [0, 1], [colors.mutedHi, onAccent]),
   }));
 
   return (
@@ -47,6 +52,10 @@ export function Toggle({
         onToggle();
       }}
       hitSlop={11}
+      // VoiceOver / TalkBack read it as a switch with its on/off state (C9 #30).
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={label}
     >
       <Animated.View
         style={[{ width: 38, height: 22, borderRadius: 11, opacity: dim ? 0.6 : 1 }, trackStyle]}

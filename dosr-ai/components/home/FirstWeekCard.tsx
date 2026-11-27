@@ -31,6 +31,7 @@ import { useStreak } from '../../lib/useStreak';
 import { trackHabit } from '../../lib/habitEvents';
 import { STREAK_TIERS, streakTier } from '../../lib/streak';
 import { localDateStr } from '../../lib/dates';
+import { useReminderSetting } from '../../lib/reminderSettings';
 
 export function FirstWeekCard({ onShow, onLog }: { onShow: (key: StepKey) => void; onLog: () => void }) {
   const { colors } = useTheme();
@@ -206,7 +207,7 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
   const { userId } = useLocalUserId();
   const [hidden, setHidden] = usePersistentState<boolean>(scopedKey('habitCardHidden', userId), false);
   const [sealedFor, setSealedFor, sealHydrated] = usePersistentState<string | null>(scopedKey('habitSealedFor', userId), null);
-  const [anchor] = usePersistentState<string | null>('reminderAnchor', null);
+  const [anchor] = useReminderSetting('reminderAnchor', userId);
   const today = localDateStr();
   const since = localDateStr(new Date(openedAt));
 

@@ -19,7 +19,7 @@ import React, {
 } from 'react';
 import { MOTION } from '../lib/motion';
 import { sprung } from '../lib/motionAnims';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Image, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import Animated, {
   Easing,
@@ -42,6 +42,8 @@ import { Sparkles } from './Sparkles';
 import { SuccessCheck } from './SuccessCheck';
 import { Icon, type IconName } from './Icon';
 import { ShutterToast, SHUTTER_LIFETIME } from './ShutterToast';
+import { useOnAccent } from './nutrition/kit';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACCENTS, C, RADIUS, SCRIM, SIZE, SPACE, fonts } from '../lib/theme';
 
 export type CelebrationLevel = 'inline' | 'shutter' | 'ring' | 'toast' | 'modal';
@@ -90,6 +92,9 @@ function useCelebrationQueue() {
     const id = `cel_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const lifetime = event.duration || CELEBRATION_LIFETIME[event.level] || 2000;
     setQueue((prev) => [...prev, { ...event, id, lifetime }]);
+    // A modal card waits for its button (C9 #21): it used to vanish after 4.5 s while showing
+    // "Onward", so a slow reader lost it mid-sentence. Everything else times out as before.
+    if (event.level === 'modal' && !event.duration) return;
     setTimeout(() => {
       setQueue((prev) => prev.filter((e) => e.id !== id));
     }, lifetime);
@@ -171,10 +176,24 @@ function CelebrationToast({
   dismiss: (id: string) => void;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on the accent button: white on Crimson (C9 #20)
+  // Below the status bar / Dynamic Island, like ShutterToast (C9 #22; it was a fixed top: 56).
+  const insets = useSafeAreaInsets();
   const inlineItems = queue.filter((e) => e.level === 'inline');
   const toastItems = queue.filter((e) => e.level === 'toast');
   const modalItem = queue.find((e) => e.level === 'modal');
   const shutterItem = [...queue].reverse().find((e) => e.level === 'shutter' || e.level === 'ring');
+
+  // Android back closes the card instead of navigating the screen underneath it (C9 #21).
+  const modalId = modalItem?.id;
+  useEffect(() => {
+    if (!modalId) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      dismiss(modalId);
+      return true;
+    });
+    return () => sub.remove();
+  }, [modalId, dismiss]);
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -194,7 +213,7 @@ function CelebrationToast({
       )}
 
       {/* Top toast stack */}
-      <View style={styles.toastStack} pointerEvents="box-none">
+      <View style={[styles.toastStack, { top: insets.top + SPACE.sm }]} pointerEvents="box-none">
         {toastItems.map((e) => (
           <Animated.View key={e.id} entering={FadeInUp} exiting={FadeOut}>
             <Pressable
@@ -257,7 +276,7 @@ function CelebrationToast({
               onPress={() => dismiss(modalItem.id)}
               style={[styles.modalButton, { backgroundColor: colors.em }]}
             >
-              <Text style={styles.modalButtonText}>{modalItem.dismissLabel || 'Nice'}</Text>
+              <Text style={[styles.modalButtonText, { color: onAccent }]}>{modalItem.dismissLabel || 'Nice'}</Text>
             </Pressable>
           </Animated.View>
         </Animated.View>
@@ -272,6 +291,7 @@ function CelebrationToast({
 // across the whole screen on top of the burst.
 function BigMoment({ item, onDone }: { item: QueuedEvent; onDone: () => void }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on the accent button: white on Crimson (C9 #20)
   const reduced = useReducedMotion();
   const rise = useSharedValue(reduced ? 1 : 0);
   const title = useSharedValue(reduced ? 1 : 0);
@@ -323,7 +343,7 @@ function BigMoment({ item, onDone }: { item: QueuedEvent; onDone: () => void }) 
         )}
         {item.body ? <Text style={[styles.bigBody, { color: colors.mutedHi }]}>{item.body}</Text> : null}
         <Pressable onPress={onDone} style={[styles.bigButton, { backgroundColor: colors.em }]}>
-          <Text style={styles.modalButtonText}>{item.dismissLabel || "Let's go"}</Text>
+          <Text style={[styles.modalButtonText, { color: onAccent }]}>{item.dismissLabel || "Let's go"}</Text>
         </Pressable>
       </Animated.View>
       <ConfettiCannons colors={confetti} />

@@ -15,6 +15,7 @@ import { Stack } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';
 import { useTheme } from '../../lib/ThemeContext';
 import { MascotCorner } from '../../components/Mascot';
+import { RouteErrorFallback } from '../../components/ErrorBoundary';
 import { fonts } from '../../lib/theme';
 
 export default function MoreLayout() {
@@ -75,4 +76,9 @@ export default function MoreLayout() {
       {focused && <MascotCorner />}
     </View>
   );
+}
+
+// A crash in one screen here replaces this section only; the tab bar at the root stays (C9 #28).
+export function ErrorBoundary(props: { error: Error; retry: () => Promise<void> }) {
+  return <RouteErrorFallback {...props} />;
 }

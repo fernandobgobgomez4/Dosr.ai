@@ -17,6 +17,7 @@ import { useRouter } from 'expo-router';
 import { Pressable } from './Pressable';
 import { Bounce } from './Bounce';
 import { useTheme } from '../lib/ThemeContext';
+import { useOnAccent } from './nutrition/kit';
 import { RADIUS, SCRIM, SIZE, SPACE, fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
@@ -35,12 +36,14 @@ import { streakTier } from '../lib/streak';
 import { INKS, SIG } from './StreakFlame';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useUpdateCardUp } from './UpdateNudge';
+import { useGymBusy } from '../lib/gymSession';
 
 // Let the app settle (splash, update nudge) before anything slides up.
 const AFTER_OPEN_MS = 1500;
 
 export function WelcomeBack() {
   const { colors, themeKey } = useTheme();
+  const onAccent = useOnAccent(); // ink on the accent button: white on Crimson (C9 #20)
   const light = themeKey === 'light';
   const router = useRouter();
   const { doses, nutritionLogs, liftSessions, hydrated } = useAppData();
@@ -65,7 +68,9 @@ export function WelcomeBack() {
   }, [doses, nutritionLogs, liftSessions]);
 
   const updateUp = useUpdateCardUp();
-  const covered = paywallVisible || welcomeVisible || updateUp;
+  // Rule 12: never over a live Gym workout (C9 #29).
+  const gymBusy = useGymBusy();
+  const covered = paywallVisible || welcomeVisible || updateUp || gymBusy;
   const ready = hydrated && userHydrated && seenHydrated && paywall.ready;
   // Past the first week: by onboarding date, or by their first log for older accounts.
   const accountDay = guideDay(profile.openedAt?.slice(0, 10) ?? info?.first ?? null) ?? 0;
@@ -166,7 +171,7 @@ export function WelcomeBack() {
             scaleTo={0.98}
             style={{ alignSelf: 'stretch', height: 56, borderRadius: RADIUS.lg, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center', marginTop: SPACE.lg }}
           >
-            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: '#04110b', letterSpacing: -0.2 }}>Log today</Text>
+            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: onAccent, letterSpacing: -0.2 }}>Log today</Text>
           </Bounce>
           <Pressable onPress={close} hitSlop={10} style={{ paddingVertical: 14 }}>
             <Text style={{ fontSize: SIZE.md, fontFamily: fonts.medium, fontWeight: '500', color: body }}>Just looking</Text>

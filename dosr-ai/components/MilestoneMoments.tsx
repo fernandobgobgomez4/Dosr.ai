@@ -105,6 +105,8 @@ export function MilestoneMoments() {
       readyAt.current = Date.now();
       return;
     }
+    // Rule 12: a meal logged mid-workout (Home quick food) waits; this re-runs when the workout ends.
+    if (inGym) return;
     // First ever = every meal on the account was made here, after launch.
     const allNew = nutritionLogs.length > 0 && nutritionLogs.every((l) => madeAt(l.id) >= readyAt.current);
     if (base.current.meals === 0 && allNew && nutritionLogs.length <= 6) {
@@ -116,7 +118,7 @@ export function MilestoneMoments() {
     base.current.meals = nutritionLogs.length;
     // fire reads the latest state; only the count change matters here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, nutritionLogs.length]);
+  }, [ready, nutritionLogs.length, inGym]);
 
   // Lifts: the first workout ever, or the first PR ever.
   useEffect(() => {
@@ -153,16 +155,23 @@ export function MilestoneMoments() {
 
   // Protein: the first day the goal is reached (not one already met at launch).
   const wasHit = useRef<boolean | null>(null);
+  // Crossed mid-workout: held until the workout ends (rule 12, C9 #42).
+  const heldProtein = useRef(false);
   useEffect(() => {
     if (!ready) return;
     const hit = hasTargets && targets.p > 0 && eaten.p >= targets.p;
     // Crossing the line has to come from a meal logged just now, not a sync.
     const last = nutritionLogs.reduce((m, l) => Math.max(m, madeAt(l.id)), 0);
     const byUser = last >= readyAt.current && Date.now() - last < 15_000;
-    if (wasHit.current === false && hit && byUser) fire('protein', `Protein · ${Math.round(eaten.p)} / ${Math.round(targets.p)} g`);
+    if (wasHit.current === false && hit && byUser) heldProtein.current = true;
+    if (!hit) heldProtein.current = false;
+    if (heldProtein.current && !inGym) {
+      heldProtein.current = false;
+      fire('protein', `Protein · ${Math.round(eaten.p)} / ${Math.round(targets.p)} g`);
+    }
     wasHit.current = hit;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, eaten.p, targets.p, hasTargets]);
+  }, [ready, eaten.p, targets.p, hasTargets, inGym]);
 
   return null;
 }

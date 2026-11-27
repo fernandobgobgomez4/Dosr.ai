@@ -13,6 +13,7 @@ import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';
 import { MascotCorner } from '../../components/Mascot';
+import { RouteErrorFallback } from '../../components/ErrorBoundary';
 import { LEARN_TAB, SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../../lib/featureFlags';
 import { useTheme } from '../../lib/ThemeContext';
 
@@ -66,4 +67,9 @@ export default function TabsLayout() {
       {focused && <MascotCorner />}
     </View>
   );
+}
+
+// A crash in one screen here replaces this section only; the tab bar at the root stays (C9 #28).
+export function ErrorBoundary(props: { error: Error; retry: () => Promise<void> }) {
+  return <RouteErrorFallback {...props} />;
 }

@@ -201,7 +201,7 @@ export const TOUR_STEPS: TourStep[] = [
   },
   // 13 — GATE: open a compound from the Library.
   {
-    body: 'The **Library** holds every compound’s full profile — mechanisms, dosing, interactions.',
+    body: 'The **Library** holds every compound’s full profile — mechanisms and interactions.',
     pose: 'encouraging',
     route: '/library',
     target: 'library:firstRow',
@@ -217,7 +217,7 @@ export const TOUR_STEPS: TourStep[] = [
   // route: the detail view is in-file state on Library; resuming here lands
   // on the Library list and the 2s fallback degrades gracefully.
   {
-    body: '**Add to Stack** drops a compound into any protocol — dose and timing come along.',
+    body: '**Add to Stack** puts a compound in one of your stacks; you set the dose.',
     pose: 'explaining',
     target: 'compound:addToStack',
     label: 'ADD TO STACK',

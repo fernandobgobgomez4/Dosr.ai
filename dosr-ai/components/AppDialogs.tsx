@@ -15,6 +15,9 @@ import { Pressable } from './Pressable';
 import { Icon } from './Icon';
 import { SheetGrip, SheetRoot, useSheetDrag } from './SheetDrag';
 import { useTheme } from '../lib/ThemeContext';
+import { useOnAccent } from './nutrition/kit';
+import { useRest } from '../lib/restTimer';
+import { useGymLive } from '../lib/gymSession';
 import { RADIUS, SCRIM, SIZE, SPACE, fonts, TEXT_SCALE_CAP, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { closeDialog, finishUndo, UNDO_MS, useDialog, useUndo, type ConfirmOpts, type NoticeOpts } from '../lib/dialogs';
@@ -30,6 +33,7 @@ export function DialogHost() {
 
 function DialogSheet({ kind, opts }: { kind: 'confirm' | 'notice'; opts: ConfirmOpts | NoticeOpts }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on the accent button: white on Crimson (C9 #20)
   const insets = useSafeAreaInsets();
   const drag = useSheetDrag(closeDialog);
   const isConfirm = kind === 'confirm';
@@ -120,7 +124,7 @@ function DialogSheet({ kind, opts }: { kind: 'confirm' | 'notice'; opts: Confirm
               <View style={{ gap: SPACE.md, marginTop: SPACE.lg }}>
                 {(isConfirm || n.action) && (
                   <Pressable onPress={primary} accessibilityRole="button" style={[btn, { backgroundColor: isConfirm ? colors.red : colors.em }]}>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[btnText, { color: isConfirm ? colors.white : '#04110b' }]}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[btnText, { color: isConfirm ? colors.white : onAccent }]}>
                       {isConfirm ? c.action : n.action?.label}
                     </Text>
                   </Pressable>
@@ -152,6 +156,11 @@ export function UndoHost() {
 function UndoToast({ label }: { label: string }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  // A rest timer or the Gym pill floats in the same band above the tab bar (bottom 10, 60 high):
+  // while either can be showing, the toast sits above it instead of on it (C9 #25).
+  const rest = useRest();
+  const gymLive = useGymLive();
+  const lift = rest || gymLive ? 64 : 0;
   const left = useSharedValue(1);
   useEffect(() => {
     left.value = withTiming(0, { duration: UNDO_MS, easing: Easing.linear });
@@ -159,7 +168,7 @@ function UndoToast({ label }: { label: string }) {
   }, [left, label]);
   const ring = useAnimatedProps(() => ({ strokeDashoffset: LEN * (1 - left.value) }));
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 84, alignItems: 'center' }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 84 + lift, alignItems: 'center' }}>
       <Animated.View
         entering={FadeInDown.duration(MOTION.duration.nav).easing(EASE)}
         exiting={FadeOutDown.duration(MOTION.duration.fast)}

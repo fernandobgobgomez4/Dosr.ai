@@ -13,6 +13,7 @@
 // even inside quiet hours (they chose it); anything extra the app adds (follow-
 // ups, nudges) stays out of quiet hours and inside the budget.
 import * as Notifications from 'expo-notifications';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Every notification wears the user's accent (11-10). Android tints the small icon and the app name
 // with `color`; iOS always shows the app icon, which already follows the accent (lib/appIcon.ts).
@@ -64,6 +65,58 @@ const dayOfId = (id: string) => /\d{4}-\d{2}-\d{2}/.exec(id)?.[0] ?? null;
 // One at a time: two features planning at once must not both see a free slot.
 let queue: Promise<unknown> = Promise.resolve();
 
+// ── The ledger (C9 #4) ─────────────────────────────────────────────────────────
+// The phone's scheduled list only shows extras still PENDING. Two water nudges that already fired
+// were invisible to it, so the next water log re-planned two more (4-5 extras in a day). The
+// ledger remembers every extra scheduled for a day, with its fire time. A day's count is the ones
+// already fired (fire time passed) plus the ones still pending. An entry whose time hasn't come
+// and is no longer pending was cancelled by a re-plan, so it is dropped and frees its slot.
+// (One cancelled after its time passed would still count: that errs toward fewer, never more.)
+type LedgerEntry = { id: string; at: number };
+type Ledger = Record<string, LedgerEntry[]>;
+const LEDGER_KEY = 'dosr_extrasLedger';
+let ledger: Ledger | null = null;
+
+async function loadLedger(): Promise<Ledger> {
+  if (ledger) return ledger;
+  try {
+    const raw = await AsyncStorage.getItem(LEDGER_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    ledger = parsed && typeof parsed === 'object' ? (parsed as Ledger) : {};
+  } catch {
+    ledger = {};
+  }
+  return ledger;
+}
+
+async function saveLedger(l: Ledger) {
+  // Keep only today onward and a day back (enough for every date the planners use).
+  const cutoff = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+  for (const day of Object.keys(l)) if (day < cutoff) delete l[day];
+  try {
+    await AsyncStorage.setItem(LEDGER_KEY, JSON.stringify(l));
+  } catch {
+    // in memory still counts for this session
+  }
+}
+
+const fireTime = (request: Notifications.NotificationRequestInput): number | null => {
+  const t = request.trigger as { date?: Date | number } | null;
+  if (!t || t.date == null) return null;
+  const ms = t.date instanceof Date ? t.date.getTime() : Number(t.date);
+  return Number.isFinite(ms) ? ms : null;
+};
+
+/** Sign-out / delete account: everything was cancelled, so the ledger starts over. */
+export async function clearExtrasLedger() {
+  ledger = {};
+  try {
+    await AsyncStorage.removeItem(LEDGER_KEY);
+  } catch {
+    // fail-soft
+  }
+}
+
 /**
  * Schedule an extra if its day has room (or it outranks one already there,
  * which is then cancelled). `day` is the local date it fires (YYYY-MM-DD) and
@@ -76,14 +129,36 @@ export function scheduleExtra(day: string, request: Notifications.NotificationRe
       const id = request.identifier ?? '';
       const mine = extraPrefix(id);
       if (!mine || dayOfId(id) !== day) return false;
+      const at = fireTime(request);
+      const now = Date.now();
       const all = await Notifications.getAllScheduledNotificationsAsync();
-      const sameDay = all.filter((n) => n.identifier !== id && extraPrefix(n.identifier) && dayOfId(n.identifier) === day);
-      if (sameDay.length >= EXTRAS_PER_DAY) {
-        const weakest = [...sameDay].sort((a, b) => EXTRA_RANK[extraPrefix(a.identifier)!] - EXTRA_RANK[extraPrefix(b.identifier)!])[0];
-        if (EXTRA_RANK[extraPrefix(weakest.identifier)!] >= EXTRA_RANK[mine]) return false;
-        await Notifications.cancelScheduledNotificationAsync(weakest.identifier);
+      const pendingIds = new Set(all.map((n) => n.identifier));
+      const l = await loadLedger();
+      // Fired (time passed) or still pending; a future one that's gone was cancelled.
+      const kept = (l[day] ?? []).filter((e) => e.at <= now || pendingIds.has(e.id));
+      // Pending extras for this day the ledger never saw (scheduled by an older build): count them too.
+      for (const n of all) {
+        if (extraPrefix(n.identifier) && dayOfId(n.identifier) === day && !kept.some((e) => e.id === n.identifier)) {
+          kept.push({ id: n.identifier, at: Number.MAX_SAFE_INTEGER });
+        }
+      }
+      // Ids repeat across re-plans (water-<day>-0), so one that already fired still counts.
+      const others = kept.filter((e) => e.id !== id || e.at <= now);
+      if (others.length >= EXTRAS_PER_DAY) {
+        // Only a still-pending extra can be bumped; one that already fired has been seen.
+        const bumpable = others.filter((e) => e.at > now && pendingIds.has(e.id));
+        const weakest = bumpable.sort((a, b) => EXTRA_RANK[extraPrefix(a.id)!] - EXTRA_RANK[extraPrefix(b.id)!])[0];
+        if (!weakest || others.length - 1 >= EXTRAS_PER_DAY || EXTRA_RANK[extraPrefix(weakest.id)!] >= EXTRA_RANK[mine]) {
+          l[day] = kept;
+          await saveLedger(l);
+          return false;
+        }
+        await Notifications.cancelScheduledNotificationAsync(weakest.id);
+        others.splice(others.indexOf(weakest), 1);
       }
       await Notifications.scheduleNotificationAsync({ ...request, content: look(request.content) });
+      l[day] = [...others, { id, at: at ?? Number.MAX_SAFE_INTEGER }];
+      await saveLedger(l);
       return true;
     } catch {
       return false;

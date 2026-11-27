@@ -48,15 +48,16 @@ import { useTheme } from '../lib/ThemeContext';
 import { A, useOnAccent } from './nutrition/kit';
 import { useOpenMount } from '../lib/useOpenMount';
 import { CARD_DEPTH, heroGlow } from '../lib/depth';
-import { ACCENTS, SIZE, THEMES, fonts, type AccentKey, type ThemeKey } from '../lib/theme';
+import { ACCENTS, PICKABLE_THEMES, SIZE, THEMES, fonts, type AccentKey } from '../lib/theme';
 import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
-import { usePersistentState } from '../lib/storage';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { DEFAULT_REST, INJECTION_SITES, SITE_STATE_COLOR, allSiteStatuses, nextSite } from '../lib/sites';
 import { defaultRotation, rotationNext, rotationPlan, rotationSites, useSiteRotation } from '../lib/siteRotation';
 import { PLATES, plateUnit, type PlateUnit } from '../lib/plates';
+import { useReminderSetting } from '../lib/reminderSettings';
+import { useLocalUserId } from '../lib/localUserId';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 type Screen = 'pro' | 'accent' | 'done' | 'rotation';
@@ -117,7 +118,8 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
   const { customerInfo, offerings } = useRevenueCat();
   const reduced = useReducedMotion();
   const k = useLabScale();
-  const [reminderTime] = usePersistentState<string>('reminderTime', '09:00');
+  const { userId: rid } = useLocalUserId();
+  const [reminderTime] = useReminderSetting('reminderTime', rid);
   // Their syringe, drawn to their last calculated draw (the calculator's memory).
   // Held stable so the preview (memoised) doesn't redraw its SVG on every pick.
   const lastDraw = useLastDraw();
@@ -368,7 +370,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 * k }}>
                     <Dash text="Look" colors={colors} k={k} />
                     <View style={{ flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderHi, borderRadius: 9 * k, padding: 2 * k }}>
-                      {(Object.keys(THEMES) as ThemeKey[]).map((key) => {
+                      {PICKABLE_THEMES.map((key) => {
                         const on = key === themeKey;
                         return (
                           <Pressable

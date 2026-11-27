@@ -20,10 +20,11 @@ import { Linking, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { AccentDot } from '../../components/AccentDot';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { ACCENTS, fonts, RADIUS, SIZE, SPACE, TYPE, type AccentKey, type Palette } from '../../lib/theme';
+import { ACCENTS, PICKABLE_THEMES, THEMES, fonts, RADIUS, SIZE, SPACE, TYPE, type AccentKey, type Palette, type ThemeKey } from '../../lib/theme';
+import { useOnAccent } from '../../components/nutrition/kit';
 import { Backdrop } from '../../components/Backdrop';
 import { useAppData } from '../../lib/AppDataContext';
 import { haptic, setHapticsEnabled, useHapticsEnabled } from '../../lib/haptics';
@@ -34,14 +35,16 @@ import { usePanda } from '../../components/Panda';
 import { Toggle } from '../../components/Toggle';
 import { TimePickerField } from '../../components/TimePickerField';
 import { AnchorChips } from '../../components/AnchorChips';
-import { usePersistentState } from '../../lib/storage';
 import { useWater } from '../../lib/water';
 import {
   requestNotificationPermission,
+  hasNotificationPermission,
   cancelDailyReminder,
   scheduleBpReminder,
   cancelBpReminder,
 } from '../../lib/notifications';
+import { useReminderSetting } from '../../lib/reminderSettings';
+import { useLocalUserId } from '../../lib/localUserId';
 
 // The accent options are the app icon in each accent: components/AccentDot.tsx.
 
@@ -64,7 +67,8 @@ export default function SettingsScreen() {
   const panda = usePanda();
   const router = useRouter();
   const hapticsOn = useHapticsEnabled();
-  const { colors, accentKey, setAccentKey } = useTheme();
+  const { colors, accentKey, setAccentKey, themeKey, setThemeKey } = useTheme();
+  const onAccent = useOnAccent();
   const {
     unitSystem,
     setUnitSystem,
@@ -88,16 +92,47 @@ export default function SettingsScreen() {
     },
     [isPaid, presentPaywall, setAccentKey],
   );
+  // Pro feature, like the accent: the look (Dark Premium / Midnight). The Pro welcome promised
+  // "change either any time in Settings" (C9 #2). Light is held back (PICKABLE_THEMES).
+  const pickTheme = useCallback(
+    (k: ThemeKey) => {
+      haptic('tick');
+      if (!isPaid) {
+        presentPaywall();
+        return;
+      }
+      setThemeKey(k);
+    },
+    [isPaid, presentPaywall, setThemeKey],
+  );
 
   // Daily reminder (local notification). Persisted under dosr_; the keys are
   // auto-cleaned on account deletion via the dosr_ filter, so no extra cleanup.
-  const [reminderEnabled, setReminderEnabled] = usePersistentState<boolean>('reminderEnabled', false);
-  const [reminderTime, setReminderTime] = usePersistentState<string>('reminderTime', '09:00');
+  const { userId: rid, hydrated: ridReady } = useLocalUserId();
+  const [reminderEnabled, setReminderEnabled] = useReminderSetting('reminderEnabled', rid, ridReady);
+  const [reminderTime, setReminderTime] = useReminderSetting('reminderTime', rid, ridReady);
   // Habit layer: what the reminder is tied to ("after breakfast"); ReminderRearm re-plans on change.
-  const [reminderAnchor, setReminderAnchor] = usePersistentState<string | null>('reminderAnchor', null);
+  const [reminderAnchor, setReminderAnchor] = useReminderSetting('reminderAnchor', rid, ridReady);
   const { setPlan: setWaterPlan } = useWater();
   // Weekly blood-pressure reminder: anyone can turn it on (his call 11-03); Sundays 9:00.
-  const [bpReminder, setBpReminder] = usePersistentState<boolean>('bpReminder', false);
+  const [bpReminder, setBpReminder] = useReminderSetting('bpReminder', rid, ridReady);
+  // No lying toggle (C9 #38): notifications turned off in the phone's Settings flip this off on
+  // the way back in, the way the daily reminder already does (ReminderRearm).
+  useFocusEffect(
+    useCallback(() => {
+      if (!bpReminder) return;
+      let live = true;
+      void hasNotificationPermission().then((ok) => {
+        if (live && !ok) {
+          setBpReminder(false);
+          void cancelBpReminder();
+        }
+      });
+      return () => {
+        live = false;
+      };
+    }, [bpReminder, setBpReminder]),
+  );
   const toggleBpReminder = async () => {
     if (bpReminder) {
       setBpReminder(false);
@@ -111,7 +146,7 @@ export default function SettingsScreen() {
     setBpReminder(true);
     await scheduleBpReminder(9, 0);
   };
-  const [reminderDiscreet, setReminderDiscreet] = usePersistentState<boolean>('reminderDiscreet', false);
+  const [reminderDiscreet, setReminderDiscreet] = useReminderSetting('reminderDiscreet', rid, ridReady);
 
   // Turning ON asks for permission FIRST and only enables if granted — the
   // toggle never claims a reminder is on when it can't actually fire. Turning
@@ -332,7 +367,7 @@ export default function SettingsScreen() {
                       fontFamily: fonts.extrabold,
                       fontWeight: '800',
                       letterSpacing: -0.2,
-                      color: sel ? '#000' : colors.mutedHi,
+                      color: sel ? onAccent : colors.mutedHi,
                     }}
                   >
                     {u.l}
@@ -345,7 +380,7 @@ export default function SettingsScreen() {
                       marginTop: 2,
                       opacity: 0.85,
                       letterSpacing: 0.2,
-                      color: sel ? '#000' : colors.mutedHi,
+                      color: sel ? onAccent : colors.mutedHi,
                     }}
                   >
                     {u.sub}
@@ -370,7 +405,7 @@ export default function SettingsScreen() {
 
         {/* Accent Color */}
         <View>
-          <SectionTitle text="Accent Color" colors={colors} />
+          <SectionTitle text="Accent and look" colors={colors} />
           <View
             style={{
               backgroundColor: colors.card,
@@ -385,6 +420,30 @@ export default function SettingsScreen() {
               {(Object.keys(ACCENTS) as AccentKey[]).map((k) => (
                 <AccentDot key={k} accentKey={k} sel={accentKey === k} onPick={pickAccent} />
               ))}
+            </View>
+            {/* Look: the same segmented control as the Pro welcome's. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md, marginTop: SPACE.md, paddingTop: SPACE.md, borderTopWidth: 1, borderTopColor: colors.sub }}>
+              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>Look</Text>
+              <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderHi, borderRadius: RADIUS.md, padding: SPACE.xs }}>
+                {PICKABLE_THEMES.map((key) => {
+                  const on = key === themeKey;
+                  return (
+                    <Pressable
+                      key={key}
+                      onPress={() => pickTheme(key)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: on }}
+                      accessibilityLabel={THEMES[key].name}
+                      // 44 pt target (C9 verifier)
+                      style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, backgroundColor: on ? colors.em : 'transparent' }}
+                    >
+                      <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: on ? onAccent : colors.mutedHi }}>
+                        {key === 'dark' ? 'Dark' : THEMES[key].name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
           </View>
         </View>
@@ -430,7 +489,7 @@ export default function SettingsScreen() {
                 {"Names what's due, at the time you pick"}
               </Text>
             </View>
-            <Toggle on={reminderEnabled} onToggle={handleToggleReminder} />
+            <Toggle on={reminderEnabled} onToggle={handleToggleReminder} label="Daily reminder" />
           </View>
 
           {reminderEnabled && (
@@ -520,7 +579,7 @@ export default function SettingsScreen() {
                   Keeps compound names off your lock screen
                 </Text>
               </View>
-              <Toggle on={reminderDiscreet} onToggle={() => setReminderDiscreet(!reminderDiscreet)} />
+              <Toggle on={reminderDiscreet} onToggle={() => setReminderDiscreet(!reminderDiscreet)} label="Discreet" />
             </View>
           )}
 
@@ -545,7 +604,7 @@ export default function SettingsScreen() {
                 A weekly nudge on Sundays. Tap it to log a reading.
               </Text>
             </View>
-            <Toggle on={bpReminder} onToggle={toggleBpReminder} />
+            <Toggle on={bpReminder} onToggle={toggleBpReminder} label="Blood pressure check" />
           </View>
         </View>
 
@@ -591,7 +650,7 @@ export default function SettingsScreen() {
                 callouts always show.
               </Text>
             </View>
-            <Toggle on={mascotChatter} onToggle={() => setMascotChatter(!mascotChatter)} />
+            <Toggle on={mascotChatter} onToggle={() => setMascotChatter(!mascotChatter)} label="Tips and remarks" />
           </View>
           <View
             style={{
@@ -616,7 +675,7 @@ export default function SettingsScreen() {
                 He stays put as your coach button, but stops reacting and moving around.
               </Text>
             </View>
-            <Toggle on={!!panda?.calm} onToggle={() => panda?.setCalm(!panda.calm)} />
+            <Toggle on={!!panda?.calm} onToggle={() => panda?.setCalm(!panda.calm)} label="Calm mascot" />
           </View>
           <View
             style={{
@@ -641,7 +700,7 @@ export default function SettingsScreen() {
                 Soft sounds when you log something and when the mascot reacts. Follows your silent switch.
               </Text>
             </View>
-            <Toggle on={panda?.sounds ?? true} onToggle={() => panda?.setSounds(!panda.sounds)} />
+            <Toggle on={panda?.sounds ?? true} onToggle={() => panda?.setSounds(!panda.sounds)} label="Sounds" />
           </View>
           <View
             style={{
@@ -667,6 +726,7 @@ export default function SettingsScreen() {
               </Text>
             </View>
             <Toggle
+              label="Vibration"
               on={hapticsOn}
               onToggle={() => {
                 const next = !hapticsOn;

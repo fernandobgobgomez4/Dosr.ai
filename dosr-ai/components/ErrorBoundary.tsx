@@ -6,6 +6,8 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import * as Sentry from '@sentry/react-native';
+import * as Updates from 'expo-updates';
+import { router } from 'expo-router';
 import { C, RADIUS, SIZE, SPACE, fonts } from '../lib/theme';
 
 type Props = { children: React.ReactNode };
@@ -36,6 +38,12 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   reset = () => this.setState({ hasError: false, message: '' });
 
+  // "Try again" re-renders the same tree, so a crash caused by data loops straight back here.
+  // Restart reloads the app from scratch (C9 #28). In development there is no update to reload.
+  restart = () => {
+    Updates.reloadAsync().catch(() => this.reset());
+  };
+
   render() {
     if (!this.state.hasError) return this.props.children;
     return (
@@ -48,13 +56,51 @@ export class ErrorBoundary extends React.Component<Props, State> {
           <Text style={styles.detail} numberOfLines={3}>
             {this.state.message}
           </Text>
-          <Pressable style={styles.button} onPress={this.reset}>
-            <Text style={styles.buttonText}>Try again</Text>
+          <Pressable style={styles.button} onPress={this.restart}>
+            <Text style={styles.buttonText}>Restart the app</Text>
+          </Pressable>
+          <Pressable style={styles.quiet} onPress={this.reset}>
+            <Text style={styles.quietText}>Try again</Text>
           </Pressable>
         </View>
       </View>
     );
   }
+}
+
+/**
+ * Per-route fallback (C9 #28): exported as `ErrorBoundary` from app/more/_layout and
+ * app/(tabs)/_layout, so a crash in one tool replaces that tool only and the tab bar (rendered
+ * at the root) stays. Sentry still hears about it.
+ */
+export function RouteErrorFallback({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  React.useEffect(() => {
+    Sentry.captureException(error);
+  }, [error]);
+  return (
+    <View style={styles.root}>
+      <View style={styles.card}>
+        <Text style={styles.title}>This screen hit a problem</Text>
+        <Text style={styles.body}>Your logged data is safe. Go back to Home, or try this screen again.</Text>
+        <Text style={styles.detail} numberOfLines={2}>
+          {error?.message ?? ''}
+        </Text>
+        <Pressable
+          style={styles.button}
+          onPress={() => {
+            // expo-router's boundary only resets on retry(); without it Home stays on this card.
+            router.replace('/');
+            void retry();
+          }}
+        >
+          <Text style={styles.buttonText}>Go to Home</Text>
+        </Pressable>
+        <Pressable style={styles.quiet} onPress={() => void retry()}>
+          <Text style={styles.quietText}>Try again</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -65,4 +111,6 @@ const styles = StyleSheet.create({
   detail: { color: FB.muted, fontSize: SIZE.xs, fontStyle: 'italic', marginTop: 2, fontFamily: fonts.regular },
   button: { backgroundColor: FB.em, borderRadius: RADIUS.md, paddingVertical: 13, alignItems: 'center', marginTop: SPACE.sm },
   buttonText: { color: '#000', fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold },
+  quiet: { paddingVertical: SPACE.md, alignItems: 'center' },
+  quietText: { color: FB.muted, fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
 });

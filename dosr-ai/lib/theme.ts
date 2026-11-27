@@ -259,6 +259,10 @@ export const waterTint = (alpha: number) => `rgba(${(ACCENTS[waterAccent] ?? ACC
 /** Water's darker edge (vessel buttons). */
 export const waterEdge = () => (waterAccent === 'violet' ? '#6d28d9' : '#0e7490');
 export type ThemeKey = keyof typeof THEMES;
+/** The looks a user can pick. Light is held back until the palette fix (C9 #9: `colors.white` is
+ *  used as "strongest text" in ~476 places and stays #ffffff on Light, so titles vanish). Anyone
+ *  already on Light is moved to Dark Premium by ThemeProvider. Put 'light' back here once fixed. */
+export const PICKABLE_THEMES: ThemeKey[] = ['dark', 'midnight'];
 export type Palette = typeof C;
 
 // Dynamic Type cap (large-text pass, 11-06). 1.35 = iOS's largest standard text

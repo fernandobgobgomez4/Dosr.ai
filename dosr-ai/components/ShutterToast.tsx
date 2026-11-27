@@ -101,7 +101,10 @@ export function ShutterToast({
 
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility?.(body ? `${title}. ${body}` : title);
-    const beat = () => haptic('success');
+    // The haptic marks the tap, not the end of the animation (C9 #24: it used to land on the blade
+    // snap, 1.2-1.7 s after the log, and felt like a notification). This toast mounts in the same
+    // tick as the log, so this is the tap.
+    haptic('success');
     const t = (to: number, ms: number, easing = EASE.out, cb?: () => void) =>
       withTiming(to, { duration: ms, easing }, (done?: boolean) => {
         'worklet';
@@ -109,13 +112,12 @@ export function ShutterToast({
       });
 
     if (reduced) {
-      // Final frame, faded in and out. The haptic still marks the log.
+      // Final frame, faded in and out.
       [dot, disc, text, rig, ...blades].forEach((v) => (v.value = 1));
       ringFill.value = 1;
       ringOut.value = 1;
       pill.value = withTiming(1, { duration: 200 });
       leave.value = withDelay(1800, withTiming(1, { duration: 200 }));
-      beat();
       return;
     }
 
@@ -131,7 +133,7 @@ export function ShutterToast({
         blades[k].value = withDelay(780 + i * 85, t(1, 380, EASE.spring));
       });
       // …and the accent blade snaps in last, harder than the rest.
-      b0.value = withDelay(1325, t(1, 340, EASE.snap, beat));
+      b0.value = withDelay(1325, t(1, 340, EASE.snap));
       const at = 1665;
       sparks.value = withDelay(at, t(1, 520));
       pulse.value = withDelay(at, withSequence(t(1, 180), t(0, 180)));
@@ -139,7 +141,7 @@ export function ShutterToast({
       leave.value = withDelay(at + 1300, t(1, 320, EASE.in));
     } else {
       text.value = withDelay(60, t(1, 300));
-      ringFill.value = withDelay(460, t(1, 720, EASE.inOut, beat));
+      ringFill.value = withDelay(460, t(1, 720, EASE.inOut));
       const at = 1180; // the ring closes: it breaks open into the blades
       ringOut.value = withDelay(at, t(1, 360));
       disc.value = withDelay(at, t(1, 300, EASE.spring));

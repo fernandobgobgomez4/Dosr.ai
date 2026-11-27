@@ -18,6 +18,7 @@ import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { PREFIX, isQuietHour, scheduleExtra } from '../lib/notifyBudget';
 import { ANDROID_CHANNEL_ID, ensureAndroidChannel, hasNotificationPermission } from '../lib/notifications';
 import { useCelebrate } from './Celebration';
+import { useReminderSetting } from '../lib/reminderSettings';
 
 const NUDGE_HOUR = 20;
 const AHEAD_DAYS = 3;
@@ -37,9 +38,9 @@ async function cancelStreakNudges() {
 export function StreakGuard() {
   const { doses, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water, waterDate, hydrated } = useAppData();
   const { streak, detail } = useStreak();
-  const [enabled, , enabledHydrated] = usePersistentState<boolean>('reminderEnabled', false);
-  const celebrate = useCelebrate();
   const { userId, hydrated: userHydrated } = useLocalUserId();
+  const [enabled, , enabledHydrated] = useReminderSetting('reminderEnabled', userId, userHydrated);
+  const celebrate = useCelebrate();
   const [freezeSeen, setFreezeSeen, freezeSeenHydrated] = usePersistentState<string>(scopedKey('freezeSeen', userId), '');
 
   const today = localDateStr();

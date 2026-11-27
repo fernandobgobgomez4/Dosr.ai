@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Stack, useNavigationContainerRef, useRouter, usePathname } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../lib/ThemeContext';
@@ -17,10 +17,12 @@ import { usePersistentState } from '../lib/storage';
 import { usePendingFirstStep } from '../lib/pendingEmail';
 import { useOnboarded, usePendingSignupUserId } from '../lib/onboardingFlag';
 import { useLegacyDataMigration } from '../lib/dataMigration';
+import { useGymBusy } from '../lib/gymSession';
 import {
   hasNotificationPermission,
   scheduleReminderPlan,
   cancelDailyReminder,
+  cancelBpReminder,
   cancelSnooze,
 } from '../lib/notifications';
 import { openOn, planReminders } from '../lib/reminderPlan';
@@ -48,6 +50,8 @@ import * as Sentry from '@sentry/react-native';
 import { scrubBreadcrumb, scrubEvent } from '../lib/sentryScrub';
 import { RestPill } from '../components/lifts/RestPill';
 import { GymHost, GymPill } from '../components/gym/GymMode';
+import { useClaimFlatReminderKeys, useReminderSetting } from '../lib/reminderSettings';
+import { useLocalUserId } from '../lib/localUserId';
 
 // Crash + performance reporting. DSN is safe to embed in the client (it is sent
 // with every event); the secret SENTRY_AUTH_TOKEN used for source-map uploads
@@ -253,16 +257,42 @@ function LegacyDataMigration() {
 // (lib/reminderPlan.ts), so a logged dose silences its own reminder and
 // follow-up. settings.tsx only flips the persisted keys and asks for
 // permission; scheduling lives here. Renders nothing.
+const currentZoneDay = () => {
+  const d = new Date();
+  return `${Intl.DateTimeFormat().resolvedOptions().timeZone}|${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+};
+
 function ReminderRearm() {
   const { doses, protocols, hydrated } = useAppData();
-  const [reminderEnabled, setReminderEnabled, reminderEnabledHydrated] = usePersistentState<boolean>(
-    'reminderEnabled',
-    false,
-  );
-  const [reminderTime, , reminderTimeHydrated] = usePersistentState<string>('reminderTime', '09:00');
-  const [discreet, , discreetHydrated] = usePersistentState<boolean>('reminderDiscreet', false);
-  const [anchorKey, , anchorHydrated] = usePersistentState<string | null>('reminderAnchor', null);
+  const { userId: rid, hydrated: ridReady } = useLocalUserId();
+  const [reminderEnabled, setReminderEnabled, reminderEnabledHydrated] = useReminderSetting('reminderEnabled', rid, ridReady);
+  const [reminderTime, , reminderTimeHydrated] = useReminderSetting('reminderTime', rid, ridReady);
+  const [discreet, , discreetHydrated] = useReminderSetting('reminderDiscreet', rid, ridReady);
+  const [anchorKey, , anchorHydrated] = useReminderSetting('reminderAnchor', rid, ridReady);
+  const [bpReminder, , bpHydrated] = useReminderSetting('bpReminder', rid, ridReady);
   const ready = hydrated && reminderEnabledHydrated && reminderTimeHydrated && discreetHydrated && anchorHydrated;
+  // The old device-level reminder keys move into the signed-in account's own, once (C9 #3).
+  useClaimFlatReminderKeys(rid, ridReady);
+
+  // The plan is built as clock times in the phone's timezone on the day it's made. Coming back to
+  // the app in another timezone (a trip), or on a later day, re-plans it (C9 #15). A plain
+  // foreground in the same zone on the same day does nothing.
+  const [zoneDay, setZoneDay] = useState(currentZoneDay);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') setZoneDay(currentZoneDay());
+    });
+    return () => sub.remove();
+  }, []);
+
+  // Off means nothing is scheduled: a phone whose account signed out or was deleted used to return
+  // early here and keep a stale daily check-in forever (C9 #3).
+  useEffect(() => {
+    if (bpHydrated && !bpReminder) void cancelBpReminder();
+  }, [bpHydrated, bpReminder]);
+  useEffect(() => {
+    if (ready && !reminderEnabled) void cancelDailyReminder(true);
+  }, [ready, reminderEnabled]);
 
   useEffect(() => {
     if (!ready || !reminderEnabled) return;
@@ -287,7 +317,7 @@ function ReminderRearm() {
     return () => clearTimeout(t);
     // setReminderEnabled is stable; everything that changes the plan is listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, reminderEnabled, reminderTime, discreet, anchorKey, doses, protocols]);
+  }, [ready, reminderEnabled, reminderTime, discreet, anchorKey, doses, protocols, zoneDay]);
 
   return null;
 }
@@ -322,6 +352,8 @@ function OnboardingVerifyOffer() {
   const pathname = usePathname();
   const { verifyPending, offer, defer } = useOnboardingPaywall();
   const router = useRouter();
+  // Rule 12: the Pro sheet waits while a Gym workout is live (C9 #29).
+  const gymBusy = useGymBusy();
   const [firstStep, setFirstStep, firstStepHydrated] = usePendingFirstStep();
   const onHome = pathname === '/';
   // After a first step opens, the Pro sheet waits until they LEAVE Home and come back:
@@ -349,8 +381,8 @@ function OnboardingVerifyOffer() {
   }, [firstStepHydrated, firstStep, session, profileReady, onHome, setFirstStep, router, defer]);
   useEffect(() => {
     if (!firstStepHydrated || firstStep || hold.current) return;
-    if (verifyPending && session && entitlementsKnown && onHome) offer(2500);
-  }, [firstStepHydrated, firstStep, verifyPending, session, entitlementsKnown, onHome, offer]);
+    if (verifyPending && session && entitlementsKnown && onHome && !gymBusy) offer(2500);
+  }, [firstStepHydrated, firstStep, verifyPending, session, entitlementsKnown, onHome, gymBusy, offer]);
   return null;
 }
 

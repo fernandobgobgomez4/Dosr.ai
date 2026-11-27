@@ -13,6 +13,7 @@ import { ensureAndroidChannel, hasNotificationPermission, ANDROID_CHANNEL_ID } f
 import type { Protocol } from './AppDataContext';
 import type { Dose } from './streak';
 import { RESTOCK_DAYS, newVialId, returnDose, returnLoggedDose, runway, shelfCompounds, takeDose, type Vial } from './vials';
+import { useReminderSetting } from './reminderSettings';
 
 /** Every restock reminder id starts with this, so the dose reminder's cancel leaves them alone. */
 export const VIAL_ID_PREFIX = PREFIX.vial;
@@ -64,7 +65,7 @@ export function useVials() {
   const { userId } = useLocalUserId();
   const { protocols, doses } = useAppData();
   const [all, setAll] = usePersistentState<Vial[]>(scopedKey('vials', userId), []);
-  const [discreet] = usePersistentState<boolean>('reminderDiscreet', false);
+  const [discreet] = useReminderSetting('reminderDiscreet', userId);
 
   const commit = useCallback(
     (fn: (v: Vial[]) => Vial[]) => {

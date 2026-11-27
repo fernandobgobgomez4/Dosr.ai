@@ -23,6 +23,7 @@ import { requestNotificationPermission } from '../lib/notifications';
 import { useCelebrate } from './Celebration';
 import { AnchorChips } from './AnchorChips';
 import { anchorLead, type AnchorKey } from '../lib/habit';
+import { useReminderSetting } from '../lib/reminderSettings';
 
 // Long enough for the log toast and a first-dose paywall to have started.
 const AFTER_LOG_MS = 4200;
@@ -45,10 +46,10 @@ export function ReminderAsk() {
   const celebrate = useCelebrate();
   const { userId, hydrated: userHydrated } = useLocalUserId();
   const [asked, setAsked, askedHydrated] = usePersistentState<boolean>(scopedKey('reminderAsked', userId), false);
-  const [enabled, setEnabled, enabledHydrated] = usePersistentState<boolean>('reminderEnabled', false);
-  const [, setTime] = usePersistentState<string>('reminderTime', '09:00');
+  const [enabled, setEnabled, enabledHydrated] = useReminderSetting('reminderEnabled', userId, userHydrated);
+  const [, setTime] = useReminderSetting('reminderTime', userId, userHydrated);
   // "Tie it to…" (habit layer): optional; the reminder then says their own plan back.
-  const [, setAnchorSaved] = usePersistentState<string | null>('reminderAnchor', null);
+  const [, setAnchorSaved] = useReminderSetting('reminderAnchor', userId, userHydrated);
   const [anchor, setAnchor] = useState<AnchorKey | null>(null);
   const ready = hydrated && userHydrated && askedHydrated && enabledHydrated;
 

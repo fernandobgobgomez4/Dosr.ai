@@ -13,12 +13,13 @@
 //   - Header is left-aligned, per the web original.
 //   - Export buttons are visual only — wired to // TODO (no file APIs added).
 //   - Edit + Retake-tutorial buttons are wired to // TODO (modals built later).
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { usePendingEmail } from '../../lib/pendingEmail';
 import { usePendingSignupUserId } from '../../lib/onboardingFlag';
 import { MOTION } from '../../lib/motion';
 import {
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -31,7 +32,7 @@ import { Pressable } from '../../components/Pressable';
 import { PRIVACY_URL } from '../../components/Paywall';
 import { SignedImage } from '../../components/SignedImage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { clearPersistentCache } from '../../lib/storage';
+import { clearPersistentCache, usePersistentState } from '../../lib/storage';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -60,10 +61,24 @@ import { Icon, type IconName } from '../../components/Icon';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { useTour } from '../../components/TourOverlay';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
-import { Toggle } from '../../components/Toggle';
 import { SOCIAL_ENABLED } from '../../lib/featureFlags';
 import { InviteCard } from '../../components/InviteCard';
 import { signOutSocial } from '../../lib/socialAuth';
+import { stopNotificationsForSignOut } from '../../lib/reminderSettings';
+import { useTakenHandle } from '../../lib/profileSync';
+import { scopedKey, useLocalUserId } from '../../lib/localUserId';
+import { EMPTY_WATER_DAY, WATER_KEYS, type WaterDay, type WaterHistory, type WaterPlan } from '../../lib/water';
+import { useBloodPressure } from '../../lib/bloodPressure';
+import { useBodyMeasures, useCheckIns } from '../../lib/progress/checkins';
+import { useVials } from '../../lib/useVials';
+import { bestRun } from '../../lib/habit';
+import { DEFAULT_PLAN, NUTRITION_PLAN_KEY, dayTargets, type NutritionPlan } from '../../lib/nutritionPlan';
+import { EMPTY_PROFILE, type Profile as OnboardingProfile } from '../../lib/profile';
+import { EMPTY_KITCHEN, KITCHEN_KEY, type Kitchen } from '../../lib/kitchen';
+import { type SiteRotation } from '../../lib/siteRotation';
+import { useOnAccent } from '../../components/nutrition/kit';
+import { currentAppVersion } from '../../lib/appRelease';
+import * as Updates from 'expo-updates';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 // Uppercase card-section label with the short accent rule — the web `label()`
@@ -79,13 +94,47 @@ function SectionLabel({ text, colors }: { text: string; colors: Palette }) {
   );
 }
 
-const NOTIF: { k: 'dose' | 'weekly' | 'safety'; l: string; s: string }[] = [
-  { k: 'dose', l: 'Dose Reminders', s: 'Alert when doses are due' },
-  { k: 'weekly', l: 'Weekly Report', s: 'Adherence summary each Monday' },
-  { k: 'safety', l: 'Safety Alerts', s: 'Critical warnings & interactions' },
-];
-
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
+
+// The real version for the footer (C9 #18; it said "v1.0"), plus the OTA update id, short, so
+// support can tell which bundle a phone is on.
+const APP_VERSION_LABEL = [
+  `v${currentAppVersion() ?? '?'}`,
+  Updates.updateId ? Updates.updateId.slice(0, 8) : null,
+]
+  .filter(Boolean)
+  .join(' · ');
+
+// Delete account: remove this account's own files from the documents folder (avatar, progress and
+// lab photo copies). A file goes only when its exact name is a file URI in this account's own
+// records, so another account's files on a shared phone are never touched (C9 #11).
+function fileNamesIn(value: unknown, dir: string, out = new Set<string>()): Set<string> {
+  if (typeof value === 'string') {
+    if (value.startsWith(dir)) {
+      const name = value.slice(dir.length).split('?')[0];
+      if (name && !name.includes('/')) out.add(name);
+    }
+  } else if (Array.isArray(value)) {
+    for (const v of value) fileNamesIn(v, dir, out);
+  } else if (value && typeof value === 'object') {
+    for (const v of Object.values(value)) fileNamesIn(v, dir, out);
+  }
+  return out;
+}
+async function removeOwnFiles(records: unknown) {
+  const dir = FileSystem.documentDirectory;
+  if (!dir) return;
+  try {
+    const own = fileNamesIn(records, dir);
+    if (!own.size) return;
+    const names = await FileSystem.readDirectoryAsync(dir);
+    await Promise.all(
+      names.filter((n) => own.has(n)).map((n) => FileSystem.deleteAsync(dir + n, { idempotent: true }).catch(() => undefined)),
+    );
+  } catch {
+    // nothing to remove
+  }
+}
 
 // ── Edit profile bottom sheet ───────────────────────────────────────────────
 // Tap-to-change photo, free-text nickname / bio, and username with a 14-day
@@ -99,8 +148,10 @@ function EditProfileModal({
   initialBio,
   initialProfilePic,
   usernameLastChanged,
+  userId,
   onSave,
 }: {
+  userId: string;
   visible: boolean;
   onClose: () => void;
   initialUsername: string;
@@ -117,6 +168,7 @@ function EditProfileModal({
   }) => void;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C9 #20)
   const [usernameVal, setUsernameVal] = useState(initialUsername);
   const [nicknameVal, setNicknameVal] = useState(initialNickname);
   const [bioVal, setBioVal] = useState(initialBio);
@@ -133,8 +185,12 @@ function EditProfileModal({
     }
   }, [visible, initialUsername, initialNickname, initialBio, initialProfilePic]);
 
+  // The cloud refused this handle as taken (lib/profileSync): the rest of the profile saved, and
+  // the handle never took, so it must not sit behind the 14-day lock (C9 #7).
+  const takenHandle = useTakenHandle(userId);
+  const handleRefused = !!takenHandle && takenHandle === initialUsername;
   const elapsed = Date.now() - usernameLastChanged;
-  const usernameLocked = usernameLastChanged > 0 && elapsed < FOURTEEN_DAYS_MS;
+  const usernameLocked = !handleRefused && usernameLastChanged > 0 && elapsed < FOURTEEN_DAYS_MS;
   const daysRemaining = Math.max(
     1,
     Math.ceil((FOURTEEN_DAYS_MS - elapsed) / (24 * 60 * 60 * 1000)),
@@ -174,11 +230,8 @@ function EditProfileModal({
   };
 
   const trySave = () => {
+    // Optional (C9 #7): Social is off, so nobody sees the handle; a nickname or photo saves without one.
     const cleanedUsername = usernameVal.trim().replace(/^@/, '');
-    if (!cleanedUsername) {
-      Alert.alert('Username required', 'Pick a handle that other people will see.');
-      return;
-    }
     const usernameChanged = cleanedUsername !== initialUsername && !usernameLocked;
     haptic('success');
     onSave({
@@ -317,7 +370,7 @@ function EditProfileModal({
                           fontSize: 32, // own geometry: initials in the fixed 104pt avatar
                           fontFamily: fonts.extrabold,
                           fontWeight: '800',
-                          color: '#000',
+                          color: onAccent,
                           letterSpacing: -0.6,
                         }}
                       >
@@ -340,7 +393,7 @@ function EditProfileModal({
                       borderColor: colors.surface,
                     }}
                   >
-                    <Icon name="camera" size={14} color="#000" strokeWidth={2.4} />
+                    <Icon name="camera" size={14} color={onAccent} strokeWidth={2.4} />
                   </View>
                 </Pressable>
                 <Text
@@ -357,7 +410,7 @@ function EditProfileModal({
 
               {/* Username */}
               <View style={{ marginBottom: 18 }}>
-                <Text style={labelStyle}>Username</Text>
+                <Text style={labelStyle}>Username (optional)</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <View
                     style={{
@@ -398,7 +451,13 @@ function EditProfileModal({
                     ]}
                   />
                 </View>
-                {usernameLocked ? (
+                {handleRefused && usernameVal.trim().replace(/^@/, '') === takenHandle ? (
+                  <Text
+                    style={{ fontSize: SIZE.xs, color: colors.red, marginTop: SPACE.sm, fontFamily: fonts.regular, lineHeight: 15 }}
+                  >
+                    @{takenHandle} is taken. Pick another, or leave it blank. The rest of your profile saved.
+                  </Text>
+                ) : usernameLocked ? (
                   <View
                     style={{
                       flexDirection: 'row',
@@ -469,13 +528,13 @@ function EditProfileModal({
                   gap: SPACE.sm,
                 }}
               >
-                <Icon name="check" size={15} color="#000" strokeWidth={2.5} />
+                <Icon name="check" size={15} color={onAccent} strokeWidth={2.5} />
                 <Text
                   style={{
                     fontSize: SIZE.md,
                     fontWeight: '800',
                     fontFamily: fonts.extrabold,
-                    color: '#000',
+                    color: onAccent,
                     letterSpacing: -0.14,
                   }}
                 >
@@ -494,6 +553,7 @@ export default function ProfileScreen() {
   const router = useRouter();
   const tutorial = useTour();
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C9 #20)
   const {
     userName,
     nickname,
@@ -510,18 +570,45 @@ export default function ProfileScreen() {
     liftSessions,
     bloodworkDraws,
     siteLogs,
+    customCompounds,
+    customSymptoms,
+    customExercises,
+    nutritionLogs,
+    nutritionGoals,
+    nutritionCustomFoods,
+    foodFavorites,
+    demographics,
+    progressPhotos,
+    gymPlan,
+    machineSetups,
+    restPeriods,
     setUsername,
     setNickname,
     setBio,
     setProfilePic,
     setUsernameLastChanged,
   } = useAppData();
+  // The export reads the same per-account stores the app's own screens read (C9 #8).
+  const { userId: exportUserId } = useLocalUserId();
+  const [waterPlan] = usePersistentState<WaterPlan | null>(scopedKey(WATER_KEYS.plan, exportUserId), null);
+  const [waterDay] = usePersistentState<WaterDay>(scopedKey(WATER_KEYS.day, exportUserId), EMPTY_WATER_DAY);
+  const [waterHistory] = usePersistentState<WaterHistory>(scopedKey(WATER_KEYS.history, exportUserId), {});
+  // Same keys as lib/aasMode, lib/nutritionPlan, lib/profile, lib/kitchen and lib/siteRotation, read
+  // directly (their hooks carry effects, and each adds its own auth listener).
+  const [aasPhase] = usePersistentState<unknown>(scopedKey('aasPhase', exportUserId), null);
+  const [nutritionPlan] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, exportUserId), DEFAULT_PLAN);
+  const [onboardingProfile] = usePersistentState<OnboardingProfile>(scopedKey('profile', exportUserId), EMPTY_PROFILE);
+  const [kitchen] = usePersistentState<Kitchen>(scopedKey(KITCHEN_KEY, exportUserId), EMPTY_KITCHEN);
+  const [siteRotation] = usePersistentState<SiteRotation | null>(scopedKey('siteRotation', exportUserId), null);
+  const { entries: bpEntries } = useBloodPressure();
+  const { checkins } = useCheckIns();
+  const { measures: bodyMeasures } = useBodyMeasures();
+  const { all: vials } = useVials();
 
   const { isPaid, presentPaywall } = useRevenueCat();
   const [, setPendingSignupUserId] = usePendingSignupUserId();
   const [, setPendingEmail] = usePendingEmail();
 
-  const [n, setN] = useState({ dose: true, weekly: true, safety: true });
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [authProvider, setAuthProvider] = useState<string | null>(null);
   const [showEdit, setShowEdit] = useState(false);
@@ -534,17 +621,23 @@ export default function ProfileScreen() {
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
 
+  // The export is the whole health log in plain text: write it to the cache (not backed up) and
+  // remove it once the share sheet is done with it (C9 #11).
   const shareFile = async (filename: string, body: string, mime: string) => {
-    const uri = `${FileSystem.documentDirectory}${filename}`;
+    const uri = `${FileSystem.cacheDirectory}${filename}`;
     await FileSystem.writeAsStringAsync(uri, body, {
       encoding: FileSystem.EncodingType.UTF8,
     });
-    const available = await Sharing.isAvailableAsync();
-    if (!available) {
-      notice({ title: "Couldn't share the export", body: "Sharing isn't available on this device, so the file couldn't be sent anywhere. Nothing in the app changed.", icon: 'share' });
-      return;
+    try {
+      const available = await Sharing.isAvailableAsync();
+      if (!available) {
+        notice({ title: "Couldn't share the export", body: "Sharing isn't available on this device, so the file couldn't be sent anywhere. Nothing in the app changed.", icon: 'share' });
+        return;
+      }
+      await Sharing.shareAsync(uri, { mimeType: mime, dialogTitle: filename });
+    } finally {
+      await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
     }
-    await Sharing.shareAsync(uri, { mimeType: mime, dialogTitle: filename });
   };
 
   const exportProtocolsCsv = async () => {
@@ -600,14 +693,43 @@ export default function ProfileScreen() {
     try {
       haptic('medium');
       const payload = {
+        // v2 (C9 #8): every pillar, not just doses and lifts.
+        exportVersion: 2,
         exportedAt: new Date().toISOString(),
         user: { username, nickname, userName },
+        demographics: demographics ?? null,
         doses: doses ?? [],
-        symptomEntries: symptomEntries ?? [],
-        weights: weights ?? [],
-        liftSessions: liftSessions ?? [],
-        bloodworkDraws: bloodworkDraws ?? [],
+        stacks: protocols ?? [],
+        customCompounds: customCompounds ?? [],
+        vials: vials ?? [],
         siteLogs: siteLogs ?? [],
+        symptomEntries: symptomEntries ?? [],
+        customSymptoms: customSymptoms ?? [],
+        weights: weights ?? [],
+        checkIns: checkins ?? [],
+        bodyMeasures: bodyMeasures ?? {},
+        progressPhotos: progressPhotos ?? [],
+        // Onboarding answers: focus, training days, goal direction, goal weight.
+        profile: onboardingProfile,
+        bloodPressure: bpEntries ?? [],
+        labs: bloodworkDraws ?? [],
+        liftSessions: liftSessions ?? [],
+        customExercises: customExercises ?? [],
+        gymPlan: gymPlan ?? null,
+        machineSetups: machineSetups ?? {},
+        aasPhase: aasPhase ?? null,
+        siteRestPeriods: restPeriods ?? {},
+        siteRotation: siteRotation ?? null,
+        food: {
+          logs: nutritionLogs ?? [],
+          goals: nutritionGoals ?? null,
+          customFoods: nutritionCustomFoods ?? [],
+          favorites: foodFavorites ?? [],
+          plan: nutritionPlan,
+          targets: dayTargets(nutritionPlan, demographics, nutritionGoals),
+        },
+        kitchen,
+        water: { plan: waterPlan, today: waterDay, history: waterHistory ?? {} },
       };
       const stamp = localDateStr();
       await shareFile(
@@ -637,6 +759,19 @@ export default function ProfileScreen() {
   }, []);
 
   const { streak } = useStreak();
+  // Badges are earned for good (C9 #17): the best run ever, not today's streak, so a 30-day badge
+  // doesn't go dark the day a streak breaks (WelcomeBack does the same). The streak's own sources.
+  const bestEver = useMemo(() => {
+    const dates = [
+      ...(doses || []).map((d) => d.date),
+      ...(nutritionLogs || []).map((l) => l.date),
+      ...(liftSessions || []).map((l) => l.date),
+      ...(weights || []).map((l) => l.date),
+      ...(symptomEntries || []).map((l) => l.date),
+      ...(siteLogs || []).map((l) => l.date),
+    ].map((d) => (d || '').slice(0, 10)).filter(Boolean);
+    return Math.max(streak, bestRun(dates).len);
+  }, [doses, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, streak]);
   const displayName = nickname || userName || 'Friend';
   const initials = displayName
     .split(' ')
@@ -644,7 +779,9 @@ export default function ProfileScreen() {
     .join('')
     .substring(0, 2)
     .toUpperCase();
-  const handleAt = username ? `@${username}` : '@set_your_handle';
+  // A handle the cloud refused isn't theirs: don't show it as if it were (C9 #7).
+  const refusedHandle = useTakenHandle(exportUserId);
+  const handleAt = username && username !== refusedHandle ? `@${username}` : '@set_your_handle';
   const providerLabel =
     authProvider === 'google'
       ? 'Google'
@@ -652,29 +789,28 @@ export default function ProfileScreen() {
         ? 'Apple'
         : authProvider === 'phone'
           ? 'Phone'
-          : 'Account';
+          : 'DOSR-AI';
 
   // Achievement badges — six streak tiers, 3x2 grid. Outline icon, fills +
   // tints when unlocked.
   const badges: { ic: IconName; l: string; unlocked: boolean; c: string }[] = [
-    { ic: 'spark', l: '1 Day', unlocked: streak >= 1, c: colors.em },
-    { ic: 'flame', l: '3 Days', unlocked: streak >= 3, c: colors.amber },
-    { ic: 'star', l: '1 Week', unlocked: streak >= 7, c: colors.cyan },
-    { ic: 'badge', l: '2 Weeks', unlocked: streak >= 14, c: colors.violet },
-    { ic: 'flame', l: '1 Month', unlocked: streak >= 30, c: colors.red },
-    { ic: 'shield', l: '2 Months', unlocked: streak >= 60, c: colors.em },
+    { ic: 'spark', l: '1 Day', unlocked: bestEver >= 1, c: colors.em },
+    { ic: 'flame', l: '3 Days', unlocked: bestEver >= 3, c: colors.amber },
+    { ic: 'star', l: '1 Week', unlocked: bestEver >= 7, c: colors.cyan },
+    { ic: 'badge', l: '2 Weeks', unlocked: bestEver >= 14, c: colors.violet },
+    { ic: 'flame', l: '1 Month', unlocked: bestEver >= 30, c: colors.red },
+    { ic: 'shield', l: '2 Months', unlocked: bestEver >= 60, c: colors.em },
   ];
 
   const doSignOut = async () => {
     haptic('medium');
     setShowSignOutConfirm(false);
-    // Web onSignOut cleared the profile (username/nickname/bio/photo).
-    setUsername('');
-    setNickname('');
-    setBio('');
-    setProfilePic('');
-    setUsernameLastChanged(0);
+    // The profile is NOT cleared here any more (C9 #13): its keys are per account already, and
+    // blanking them before signOut let a slow sign-out's debounced push write nulls over the
+    // cloud profile.
     await supabase.auth.signOut();
+    // Nothing this phone scheduled may keep firing for a signed-out account (C9 #3).
+    await stopNotificationsForSignOut();
     // An email sign-up that was never confirmed lives on this id; without clearing it, the next
     // launch lets a signed-out phone into Home (audit 11-18 #16).
     setPendingSignupUserId('');
@@ -720,10 +856,15 @@ export default function ProfileScreen() {
         body: {},
       });
       if (fnErr) {
-        Alert.alert(
-          'Deletion failed',
-          `We couldn't delete your account (${fnErr.message}). You have not been signed out — please try again.`,
-        );
+        // Plain lines, not the SDK's text ("Edge Function returned a non-2xx status code") (C9 #36).
+        const status = (fnErr as { context?: { status?: number } }).context?.status;
+        const why =
+          fnErr.name === 'FunctionsFetchError'
+            ? "You're offline, so nothing was deleted. Connect to the internet and try again."
+            : status === 401
+              ? 'Your sign-in has expired, so nothing was deleted. Sign out, sign back in, then try again.'
+              : "Our server couldn't finish it, so nothing was deleted. Try again in a minute.";
+        Alert.alert('Account not deleted', `${why} You're still signed in.`);
         return; // do NOT proceed to local wipe / sign out
       }
 
@@ -759,6 +900,9 @@ export default function ProfileScreen() {
       } catch {
         // Best-effort: a failed local wipe shouldn't block sign-out.
       }
+      // This account's own files: avatar, progress and lab photo copies, matched by exact name
+      // in its records (C9 #11). Best-effort, like the wipe above.
+      await removeOwnFiles([profilePic, progressPhotos, bloodworkDraws, checkins]);
 
       // 3) Clear identity context + sign out (same pattern as doSignOut).
       setPendingSignupUserId('');
@@ -776,6 +920,9 @@ export default function ProfileScreen() {
       } catch {
         // already signed out / session gone — nothing to do
       }
+      // The account is gone: cancel everything it had scheduled (daily check-in, water, streak,
+      // restock, BP). After the server delete, so a failed delete leaves reminders alone (C9 #3).
+      await stopNotificationsForSignOut();
       signOutSocial();
 
       setDeleteAccountVisible(false);
@@ -922,7 +1069,7 @@ export default function ProfileScreen() {
                     fontSize: 20, // own geometry: initials in the fixed 64pt avatar
                     fontFamily: fonts.extrabold,
                     fontWeight: '800',
-                    color: '#000',
+                    color: onAccent,
                     letterSpacing: -0.4,
                   }}
                 >
@@ -1081,35 +1228,26 @@ export default function ProfileScreen() {
           </View>
         </Animated.View>
 
-        {/* Notifications */}
+        {/* Notifications. The real controls live in Settings › Reminders; this card used to
+            hold three local toggles that controlled nothing (C9 #1), so it is now one row there. */}
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(110)} style={card}>
           <SectionLabel text="Notifications" colors={colors} />
-          {NOTIF.map((x, i) => (
-            <View
-              key={x.k}
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                paddingBottom: i < 2 ? SPACE.md : 0,
-                marginBottom: i < 2 ? SPACE.md : 0,
-                borderBottomWidth: i < 2 ? 1 : 0,
-                borderBottomColor: colors.sub,
-              }}
-            >
-              <View>
-                <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>
-                  {x.l}
-                </Text>
-                <Text
-                  style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 1 }}
-                >
-                  {x.s}
-                </Text>
-              </View>
-              <Toggle on={n[x.k]} onToggle={() => setN((p) => ({ ...p, [x.k]: !p[x.k] }))} />
+          <Pressable
+            onPress={() => router.push('/more/settings' as never)}
+            accessibilityRole="button"
+            accessibilityLabel="Reminders, in Settings"
+            style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>
+                Reminders
+              </Text>
+              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 1 }}>
+                Daily reminder, discreet mode and the weekly BP check live in Settings
+              </Text>
             </View>
-          ))}
+            <Icon name="chevR" size={14} color={colors.muted} strokeWidth={2} />
+          </Pressable>
         </Animated.View>
 
         {/* Data — both export buttons write a file and open the share sheet
@@ -1140,7 +1278,7 @@ export default function ProfileScreen() {
             {(
               [
                 { kind: 'csv', icon: 'file', label: 'Export stacks (CSV)', onPress: exportProtocolsCsv },
-                { kind: 'json', icon: 'upload', label: 'Export logs (JSON)', onPress: exportLogsJson },
+                { kind: 'json', icon: 'upload', label: 'Export all my data (JSON)', onPress: exportLogsJson },
               ] as { kind: 'csv' | 'json'; icon: IconName; label: string; onPress: () => void }[]
             ).map((b) => {
               const busy = exportBusy === b.kind;
@@ -1272,7 +1410,7 @@ export default function ProfileScreen() {
                 fontWeight: '700',
               }}
             >
-              · v1.0
+              · {APP_VERSION_LABEL}
             </Text>
           </View>
         </View>
@@ -1288,9 +1426,16 @@ export default function ProfileScreen() {
           if (!deleting) setDeleteAccountVisible(false);
         }}
       >
+        {/* The typed DELETE field sits at the bottom: keep it and the button above the keyboard,
+            and let a scrim tap put the keyboard away before it closes the sheet (C9 #10). */}
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable
           style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}
           onPress={() => {
+            if (Keyboard.isVisible()) {
+              Keyboard.dismiss();
+              return;
+            }
             if (!deleting) setDeleteAccountVisible(false);
           }}
         >
@@ -1342,7 +1487,7 @@ export default function ProfileScreen() {
                   textAlign: 'center',
                 }}
               >
-                Delete Account
+                Delete account
               </Text>
               <Text
                 style={{
@@ -1354,9 +1499,10 @@ export default function ProfileScreen() {
                   maxWidth: 320,
                 }}
               >
-                This permanently deletes your account and all of your data — logs, stacks,
-                bloodwork, nutrition, progress, social posts, and messages. This cannot be undone,
-                and you will be signed out immediately.
+                This permanently deletes your account and all of your data: logs, stacks,
+                bloodwork, nutrition, photos and progress. This can&apos;t be undone, and you&apos;ll be
+                signed out right away. If you subscribe, cancel in your App Store or Google Play
+                subscriptions too: deleting your account doesn&apos;t stop billing.
               </Text>
             </View>
 
@@ -1443,6 +1589,7 @@ export default function ProfileScreen() {
             </View>
           </Pressable>
         </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Edit profile sheet */}
@@ -1454,6 +1601,7 @@ export default function ProfileScreen() {
         initialBio={bio}
         initialProfilePic={profilePic}
         usernameLastChanged={usernameLastChanged}
+        userId={exportUserId}
         onSave={(data) => {
           if (data.usernameChanged) {
             setUsername(data.username);
@@ -1537,9 +1685,8 @@ export default function ProfileScreen() {
                   maxWidth: 300,
                 }}
               >
-                Your stack, logs, and protocols stay on this device. Your profile (username,
-                nickname, bio, photo) will be cleared and you&apos;ll pick a fresh handle when you
-                sign back in.
+                Your data stays in your account and on this phone. Sign back in any time to pick
+                up where you left off.
               </Text>
             </View>
             <View style={{ gap: SPACE.sm }}>

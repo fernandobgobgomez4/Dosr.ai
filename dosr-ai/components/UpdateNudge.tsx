@@ -28,6 +28,7 @@ import { RADIUS, SCRIM, SIZE, SPACE, fonts, TYPE } from '../lib/theme';
 import { MOTION } from '../lib/motion';
 import { haptic } from '../lib/haptics';
 import { usePersistentState } from '../lib/storage';
+import { useGymBusy } from '../lib/gymSession';
 import { fetchPendingRelease, storeUrls, type PendingRelease } from '../lib/appRelease';
 import { DosrLogo } from './Brand';
 import { Icon } from './Icon';
@@ -73,6 +74,8 @@ export const useUpdateCardUp = () =>
 export function UpdateNudge({ ready }: { ready: boolean }) {
   const [release, setRelease] = useState<PendingRelease | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  // Rule 12: a live Gym workout (restored from storage at launch, too) holds the card until it ends.
+  const gymBusy = useGymBusy();
   const [snooze, setSnooze, snoozeHydrated] = usePersistentState<Snooze | null>(
     'updateNudgeSnooze',
     null,
@@ -89,7 +92,7 @@ export function UpdateNudge({ ready }: { ready: boolean }) {
     };
   }, []);
 
-  if (!ready || !release || !snoozeHydrated || dismissed) return null;
+  if (!ready || gymBusy || !release || !snoozeHydrated || dismissed) return null;
   const snoozed =
     release.mode === 'nudge' &&
     snooze?.version === release.latestVersion &&

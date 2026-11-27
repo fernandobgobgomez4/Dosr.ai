@@ -5,7 +5,7 @@
 // A pick just changes the colours. The whole-screen opacity "wash" that used
 // to dip the app to 70% on every accent or theme change is gone (Fernando
 // 10-13: it read as the screen darkening, not as a transition).
-import React, { createContext, useCallback, useContext, useMemo } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
 import { usePersistentState } from './storage';
 import { setAppIconForAccent } from './appIcon';
@@ -14,6 +14,7 @@ import {
   C,
   ACCENTS,
   THEMES,
+  PICKABLE_THEMES,
   setPartAccent,
   type Accent,
   type AccentKey,
@@ -42,15 +43,32 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   );
   const [themeKey, setThemeKeyRaw, themeHydrated] = usePersistentState<ThemeKey>('theme', 'dark');
 
+  // The accent the app is on now, read by setAccentKey without re-creating it.
+  const accentNow = useRef(accentKey);
+  accentNow.current = accentKey;
   const setAccentKey = useCallback(
     (k: AccentKey) => {
+      // Same accent = nothing to do. The sign-in settings pull sets the accent it finds (every
+      // cloud row carries 'emerald'), and changing the icon there swapped the store icon for the
+      // Emerald one and raised iOS's "You have changed the icon" alert on first sign-in (C9 #14).
+      if (k === accentNow.current) return;
       setAccentKeyRaw(k);
       // The home-screen icon follows (a no-op in a build without the native module).
       void setAppIconForAccent(k);
     },
     [setAccentKeyRaw],
   );
-  const setThemeKey = useCallback((k: ThemeKey) => setThemeKeyRaw(k), [setThemeKeyRaw]);
+  // Light is held until the palette fix (C9 #9; see PICKABLE_THEMES in lib/theme). Any request for a
+  // look that isn't pickable (an old cloud settings row, an older build) lands on Dark Premium.
+  const setThemeKey = useCallback(
+    (k: ThemeKey) => setThemeKeyRaw(PICKABLE_THEMES.includes(k) ? k : 'dark'),
+    [setThemeKeyRaw],
+  );
+  // A user already on Light is moved to Dark Premium once, after the stored value loads. Light is
+  // held until the palette fix, so this can't recur until PICKABLE_THEMES offers it again.
+  useEffect(() => {
+    if (themeHydrated && !PICKABLE_THEMES.includes(themeKey)) setThemeKeyRaw('dark');
+  }, [themeHydrated, themeKey, setThemeKeyRaw]);
 
   const value = useMemo<ThemeContextValue>(() => {
     const accent = ACCENTS[accentKey] ?? ACCENTS.emerald;
