@@ -122,7 +122,7 @@ export function Shutter({
         <Circle cx={CX} cy={CY} r={R0 - 1} fill={card ? '#0b0b0e' : colors.bg} stroke={colors.border} />
         <Circle cx={CX} cy={CY} r={rr} fill="none" stroke={colors.sub} strokeWidth={3} />
         {ov > 0.5 && <Path d={`M${CX},${CY - rr} A${rr},${rr} 0 ${ov > 50 ? 1 : 0} 1 ${ringEnd[0].toFixed(2)},${ringEnd[1].toFixed(2)}`} fill="none" stroke={colors.em} strokeWidth={3} strokeLinecap="round" />}
-        {Array.from({ length: 48 }, (_, i) => {
+        {Array.from({ length: 48 }, (_, i) => { // index key: static list (ticks)
           const t = (i * 7.5 * Math.PI) / 180, r1 = rr - 5, r2 = rr - (i % 4 === 0 ? 9 : 7);
           return <Line key={i} x1={CX + r1 * Math.sin(t)} y1={CY - r1 * Math.cos(t)} x2={CX + r2 * Math.sin(t)} y2={CY - r2 * Math.cos(t)} stroke={ink} strokeOpacity={i % 4 === 0 ? 0.22 : 0.09} strokeWidth={1} />;
         })}

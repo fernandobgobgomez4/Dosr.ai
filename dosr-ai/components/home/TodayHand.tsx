@@ -93,7 +93,7 @@ function Pip({ k, size, filled, color }: { k: HandKey; size: number; filled: boo
 function Burst({ k, color, count }: { k: HandKey; color: string; count: number }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {Array.from({ length: count }, (_, i) => (
+      {Array.from({ length: count }, (_, i) => ( // index key: static list (particles)
         <Spark key={i} k={k} color={color} angle={(i / count) * Math.PI * 2 + ((i * 37) % 10) / 20} dist={46 + ((i * 53) % 40)} />
       ))}
     </View>
@@ -315,7 +315,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
               <DropFace width={Math.round(w * 0.69)} height={Math.round(h * 0.5)} frac={part.drop} color={color} />
             ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: cols * pipSize + (cols - 1) * Math.round(pipSize * 0.45), columnGap: Math.round(pipSize * 0.45), rowGap: Math.max(2, Math.round(pipSize * 0.22)), justifyContent: 'center' }}>
-              {Array.from({ length: part.pips }, (_, i) => {
+              {Array.from({ length: part.pips }, (_, i) => { // index key: static list (pips); the f/e suffix replays the pop on fill, on purpose
                 const on = i < shownFilled;
                 const pop = on && popFrom != null && i >= popFrom;
                 return (
@@ -525,7 +525,7 @@ export function PlayedCard({ part, rect }: { part: HandPart; rect: CardRect }) {
               <DropFace width={Math.round(w * 0.69)} height={Math.round(h * 0.5)} frac={part.drop} color={color} />
             ) : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: cols * pipSize + (cols - 1) * Math.round(pipSize * 0.45), columnGap: Math.round(pipSize * 0.45), rowGap: Math.max(2, Math.round(pipSize * 0.22)), justifyContent: 'center' }}>
-                {Array.from({ length: part.pips }, (_, i) => <Pip key={i} k={part.key} size={pipSize} filled={i < part.filled} color={color} />)}
+                {/* index key: static list (pips) */ Array.from({ length: part.pips }, (_, i) => <Pip key={i} k={part.key} size={pipSize} filled={i < part.filled} color={color} />)}
               </View>
             )}
           </View>

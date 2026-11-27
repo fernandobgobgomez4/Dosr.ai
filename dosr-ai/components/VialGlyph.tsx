@@ -81,7 +81,7 @@ export function VialGlyph({ vial, height = 96, short }: { vial: Vial; height?: n
         )}
         {!powder && frac > 0 && <Line x1={BX} y1={liquidTop} x2={BX + BW} y2={liquidTop} stroke={colors.emHi ?? colors.em} strokeWidth={1} />}
         {/* one hairline per dose left */}
-        {lines.map((y, i) => (
+        {lines.map((y, i) => ( // index key: static list (ticks)
           <Line key={i} x1={BX + BW - 7} y1={y} x2={BX + BW - 2} y2={y} stroke="rgba(0,0,0,0.45)" strokeWidth={0.6} />
         ))}
         {/* label band */}

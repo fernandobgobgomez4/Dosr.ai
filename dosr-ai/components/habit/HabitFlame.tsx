@@ -177,7 +177,7 @@ export function HabitFlame({
             [55, 6, 1900, 500, 1.5],
             [50, 2, 1400, 900, 2],
             [47, -4, 2100, 1300, 1.3],
-          ].map(([x, dx, dur, delay, r], i) => (
+          ].map(([x, dx, dur, delay, r], i) => ( // index key: static list (particles)
             <Ember key={i} size={size} x={x} dx={dx} dur={seal ? dur * 0.55 : dur} delay={delay + growMs} color={i % 2 ? mid : heart} r={r} dim={dim} />
           ))}
       </Animated.View>
@@ -193,7 +193,7 @@ export function HabitFlame({
             [28, -24],
             [-30, -6],
             [30, -4],
-          ].map(([x, y], i) => (
+          ].map(([x, y], i) => ( // index key: static list (particles)
             <Spark key={i} size={size} x={x} y={y} delay={200 + (i % 2) * 80} seal={seal} color={i % 2 ? outer : heart} />
           ))}
         </>

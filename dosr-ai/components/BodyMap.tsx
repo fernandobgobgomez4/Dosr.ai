@@ -249,7 +249,7 @@ export function BodyMap({
         {/* Line-art body figure — recoloured for the dark theme */}
         {gender === 'female' && !femalePlaceholder ? (
           <>
-            {figure.map((d, i) => (
+            {figure.map((d, i) => ( // index key: static list (body paths)
               <Path key={`o${i}`} d={d} fill="none" stroke={FIGURE_FILL} strokeWidth={0.55} strokeLinejoin="round" />
             ))}
             {view === 'front' && (
@@ -266,15 +266,15 @@ export function BodyMap({
                 </G>
               </>
             )}
-            {FEMALE_DETAIL[view].lines.map((d, i) => (
+            {FEMALE_DETAIL[view].lines.map((d, i) => ( // index key: static list (body paths)
               <Path key={`l${i}`} d={d} fill="none" stroke={FIGURE_FILL} strokeWidth={0.38} strokeLinecap="round" />
             ))}
-            {FEMALE_DETAIL[view].fills.map((d, i) => (
+            {FEMALE_DETAIL[view].fills.map((d, i) => ( // index key: static list (body paths)
               <Path key={`f${i}`} d={d} fill={FIGURE_FILL} fillRule="evenodd" />
             ))}
           </>
         ) : (
-          figure.map((d, i) => <Path key={i} d={d} fill={FIGURE_FILL} fillRule="evenodd" />)
+          /* index key: static list (body paths) */ figure.map((d, i) => <Path key={i} d={d} fill={FIGURE_FILL} fillRule="evenodd" />)
         )}
 
         {!editing &&

@@ -347,7 +347,7 @@ function TickNumber({ x, y, values, size = 14, period }: {
   const t = useLoop(period, 0, false);
   return (
     <>
-      {values.map((v, i) => (
+      {values.map((v, i) => ( // index key: static list (animation labels)
         <TickText key={i} t={t} index={i} total={values.length} x={x} y={y} text={v.text} color={v.color} size={size} />
       ))}
     </>

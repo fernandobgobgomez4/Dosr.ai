@@ -145,7 +145,7 @@ export function GlossaryText({ children }: { children: React.ReactNode }) {
   const parts = children.split(GLOSSARY_REGEX);
   return (
     <>
-      {parts.map((part, i) => {
+      {parts.map((part, i) => { // index key: items have no identity (text segments)
         // The capturing group puts matched terms at odd indices.
         if (i % 2 === 1 && GLOSSARY[part]) {
           return <Glossary key={i} term={part} />;

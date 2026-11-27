@@ -67,7 +67,7 @@ export function LearnText({ children, style, max = 2 }: { children: string; styl
   return (
     <>
       <Text style={style}>
-        {parts.map((p, i) =>
+        {parts.map((p, i) => // index key: items have no identity (text segments)
           p.term ? (
             <Text
               key={i}

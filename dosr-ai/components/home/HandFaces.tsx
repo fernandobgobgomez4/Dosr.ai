@@ -60,7 +60,7 @@ export function PlateFace({ size, plate, behind }: { size: number; plate: Plate;
     <Svg width={size} height={size} viewBox="0 0 64 64">
       <Circle cx={32} cy={32} r={29.5} fill={colors.surface} stroke={colors.borderHi} strokeWidth={1} />
       <Circle cx={32} cy={32} r={19} fill={colors.bg} stroke={colors.border} strokeWidth={1} />
-      {arcs.map((a, i) => {
+      {arcs.map((a, i) => { // index key: static list (arcs)
         const a0 = i * (SEG + GAP) + GAP / 2;
         return (
           <G key={i}>

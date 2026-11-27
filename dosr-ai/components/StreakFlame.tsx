@@ -306,7 +306,7 @@ export function StreakDetailModal({
               <View style={styles.nextHeader}>
                 <Text style={[styles.statLabel, { color: colors.mutedHi }]}>FREEZES</Text>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
-                  {Array.from({ length: MAX_FREEZES }, (_, i) => (
+                  {Array.from({ length: MAX_FREEZES }, (_, i) => ( // index key: static list (freeze slots)
                     <View key={i} style={{ width: 14, height: 14, borderRadius: 4, borderWidth: 1.5, borderColor: C.cyan, backgroundColor: i < detail.freezes ? C.cyan : 'transparent' }} />
                   ))}
                 </View>

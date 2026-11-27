@@ -333,7 +333,7 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
           </View>
           {span <= 16 ? (
             <View style={styles.pips}>
-              {Array.from({ length: span }, (_, i) => (
+              {Array.from({ length: span }, (_, i) => ( // index key: static list (day pips)
                 <View
                   key={i}
                   style={[

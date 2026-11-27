@@ -45,7 +45,7 @@ export default function DisclaimerScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} style={{ flex: 1 }}>
-        {POINTS.map((p, i) => (
+        {POINTS.map((p, i) => ( // index key: static list
           <View key={i} style={[styles.point, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Icon name="warn" size={15} color={colors.amber} strokeWidth={2} />
             <Text style={[styles.pointText, { color: colors.text }]}>{p}</Text>

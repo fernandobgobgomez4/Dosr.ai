@@ -370,7 +370,7 @@ function PaceChart({ entries, goalOz, start, end, now, units }: { entries: { t: 
   return (
     <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
       <Path d={stairs} fill="none" stroke={k.line} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-      {buckets.map((oz, i) =>
+      {buckets.map((oz, i) => // index key: chart marks, read-only
         oz > 0 ? <Rect key={i} x={((i + 0.5) / n) * W - barW / 2} y={yAt(oz)} width={barW} height={base - yAt(oz)} rx={4} fill={A.water} /> : null,
       )}
       {pts.length > 1 && <Path d={`M${pts.join(' L')}`} fill="none" stroke={A.white} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />}

@@ -288,14 +288,14 @@ export function CalendarView() {
 
       {/* Day headers + cells (one wrapping grid, 7 cols) */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.xs }}>
-        {DOW.map((d, i) => (
+        {DOW.map((d, i) => ( // index key: static list (weekday header)
           <View key={`h${i}`} style={{ width: '13.3%', alignItems: 'center', paddingBottom: SPACE.xs }}>
             <Text style={{ fontSize: 10, /* own geometry: weekday header in a 13.3% cell */ color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.6 }}>
               {d}
             </Text>
           </View>
         ))}
-        {cells.map((d, i) => {
+        {cells.map((d, i) => { // index key: static list (month grid cells)
           if (d == null) {
             return <View key={`e${i}`} style={{ width: '13.3%', aspectRatio: 1 }} />;
           }
@@ -357,7 +357,7 @@ export function CalendarView() {
               </Text>
               {cnt > 0 && (
                 <View style={{ flexDirection: 'row', gap: 1.5, marginTop: 2 }}>
-                  {Array.from({ length: Math.min(cnt, 3) }).map((_, j) => (
+                  {Array.from({ length: Math.min(cnt, 3) }).map((_, j) => ( // index key: static list (dots)
                     <View
                       key={j}
                       style={{
@@ -500,7 +500,7 @@ export function CalendarView() {
         <Text style={{ fontSize: 9.5, /* own geometry: legend label beside 14px swatches */ color: colors.mutedHi, fontWeight: '600', letterSpacing: 0.5, fontFamily: fonts.semibold }}>
           Less
         </Text>
-        {LEGEND_PCTS.map((alpha, i) => {
+        {LEGEND_PCTS.map((alpha, i) => { // index key: static list (legend)
           const aByte = Math.round(alpha * 255)
             .toString(16)
             .padStart(2, '0');

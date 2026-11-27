@@ -251,7 +251,7 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
 
       {sets.length > 0 && (
         <View style={{ gap: SPACE.sm }}>
-          {sets.map((s, i) => {
+          {sets.map((s, i) => { // index key: items have no identity (sets; editing tracks the position)
             const e = estimate1RM(toKg(s.weight), s.reps);
             const on = editing === i;
             return (

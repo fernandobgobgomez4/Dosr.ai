@@ -64,7 +64,7 @@ export function ConfettiCannons({ colors, count = 70 }: { colors: string[]; coun
   if (reduced) return null;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {pieces.map((p, i) => (
+      {pieces.map((p, i) => ( // index key: static list (particles)
         <Paper key={i} p={p} x0={p.left ? 10 : width - 20} y0={height - 30} />
       ))}
     </View>

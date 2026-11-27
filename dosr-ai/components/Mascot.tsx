@@ -439,7 +439,7 @@ function SparkleBurst({ trigger, tint, size }: { trigger: boolean; tint: string;
   }, [trigger, progress]);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {SPARKLE_PARTICLES.map((cfg, i) => (
+      {SPARKLE_PARTICLES.map((cfg, i) => ( // index key: static list (particles)
         <SparkleParticle key={i} progress={progress} cfg={cfg} tint={tint} size={size} />
       ))}
     </View>

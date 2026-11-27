@@ -66,7 +66,7 @@ function Sparkline({ values, color }: { values: number[]; color: string }) {
   const step = innerW / Math.max(1, values.length - 1);
   return (
     <Svg viewBox={`0 0 ${W} ${H}`} width={W} height={H}>
-      {values.map((v, i) => {
+      {values.map((v, i) => { // index key: chart marks, read-only
         if (v === 0) return null;
         const x = padX + i * step;
         const h = (v / 10) * (H - 6);
@@ -974,7 +974,7 @@ function SymptomDetailSheet({
                       </React.Fragment>
                     ))}
                     <Polyline points={linePts} fill="none" stroke={colors.em} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-                    {data.map((d, i) => (
+                    {data.map((d, i) => ( // index key: chart marks, read-only
                       <Circle
                         key={i}
                         cx={xFor(i)}

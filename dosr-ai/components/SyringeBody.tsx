@@ -96,7 +96,7 @@ export function SyringeBody({ spec, frac, over, fill }: { spec: SyringeSpec; fra
       <Line x1={fx} y1={SY.top + 2} x2={fx} y2={SY.bot - 2} stroke="#ffffff" strokeWidth={2.4} />
       <Path d={wingsPath} fill="#a1a1aa" stroke={INK} strokeWidth={OUTLINE} />
       {/* Printed scale, last: it's on the outside of the barrel */}
-      {Array.from({ length: steps + 1 }, (_, i) => {
+      {Array.from({ length: steps + 1 }, (_, i) => { // index key: static list (ticks)
         const x = SY.L + (i / steps) * (SY.R - SY.L);
         const big = i % spec.label === 0;
         const mid = !big && spec.mid !== undefined && i % spec.mid === 0;

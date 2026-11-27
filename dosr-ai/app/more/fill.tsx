@@ -208,7 +208,7 @@ export default function FillScreen() {
                   </View>
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  {xs.map((x, i) => (
+                  {xs.map((x, i) => ( // index key: items have no identity (proposal chips, a food can repeat)
                     <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 10 /* own geometry: 30 px food chip */, borderRadius: RADIUS.md, backgroundColor: k.tile }}>
                       <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: x.food ? MACROS.find((mm) => mm.k === dominantMacro(x.food!))!.color : k.accent }} />
                       <Text style={{ fontSize: 12 /* own geometry: 30 px food chip */, ...BOLD, color: k.white }}>{sizedLabel(x)}</Text>

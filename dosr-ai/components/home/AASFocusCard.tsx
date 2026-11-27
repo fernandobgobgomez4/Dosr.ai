@@ -259,7 +259,7 @@ function BPPhaseChart({ entries, history, cur }: { entries: BPEntry[]; history: 
   return (
     <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ marginTop: SPACE.sm }}>
       <Rect x={0} y={0} width={W} height={H} rx={8} fill={C.surface} />
-      {bands.map((b, i) => (
+      {bands.map((b, i) => ( // index key: chart marks, read-only
         <React.Fragment key={i}>
           <Rect x={x(b.from)} y={0} width={Math.max(1, x(b.to) - x(b.from))} height={H} fill={PHASE_COLOR[b.phase]} opacity={0.1} />
           <SvgText x={x(b.from) + 4} y={10} fontSize={8} fill={PHASE_COLOR[b.phase]}>

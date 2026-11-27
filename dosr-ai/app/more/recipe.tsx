@@ -338,7 +338,7 @@ export default function RecipeScreen() {
         {r.steps.length > 0 && (
           <View style={{ gap: SPACE.md }}>
             <Label text="Steps" />
-            {r.steps.map((s, i) => (
+            {r.steps.map((s, i) => ( // index key: items have no identity (recipe steps, read-only)
               <View key={i} style={{ flexDirection: 'row', gap: SPACE.md }}>
                 <View style={{ width: 26, height: 26, borderRadius: RADIUS.pill, backgroundColor: A.white, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ fontSize: 12 /* own geometry: 26 px step circle */, ...BOLD, color: A.ink }}>{i + 1}</Text>

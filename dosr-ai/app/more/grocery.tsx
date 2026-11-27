@@ -146,7 +146,7 @@ export default function GroceryScreen() {
                     {got === 0 ? `${g.items.length} to grab` : got === g.items.length ? 'all in' : `${got} of ${g.items.length} in`}
                   </Text>
                 </View>
-                {shelves.map((shelf, si) => (
+                {shelves.map((shelf, si) => ( // index key: items have no identity (shelf rows)
                   <View key={si} style={{ flexDirection: 'row', gap: 6, paddingHorizontal: SPACE.sm }}>
                     <View style={{ position: 'absolute', left: 10, right: 10, top: 44, height: 8, borderRadius: 4, backgroundColor: k.line }} />
                     <View style={{ position: 'absolute', left: 10, right: 10, top: 44, height: 3, borderRadius: 2, backgroundColor: A.hair }} />
@@ -297,7 +297,7 @@ function Basket({ items }: { items: (keyof typeof STICKERS)[] }) {
   return (
     <Svg width={120} height={96} viewBox="0 0 120 96">
       <Ellipse cx={60} cy={90} rx={46} ry={6} fill="#000" opacity={0.5} />
-      {items.map((id, i) => {
+      {items.map((id, i) => { // index key: static list (two sticker slots, ids can repeat)
         const Glyph = STICKERS[id];
         return (
           <G key={i} transform={`translate(${i ? 74 : 46} ${i ? 32 : 34}) scale(0.55)`}>

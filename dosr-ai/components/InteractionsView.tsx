@@ -310,7 +310,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                 {/* Benefits */}
                 <ScanSection title="What this should do" icon="trend" iconColor={C.em}>
                   <View style={{ gap: SPACE.xs }}>
-                    {analysis.benefits.map((b, i) => (
+                    {analysis.benefits.map((b, i) => ( // index key: items have no identity (scan result text, read-only)
                       <View key={i} style={{ flexDirection: 'row', gap: SPACE.sm }}>
                         <Text style={{ color: C.em, fontSize: SIZE.xs, fontFamily: fonts.regular }}>✓</Text>
                         <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.medium, lineHeight: 17 }}>
@@ -324,7 +324,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                 {/* Side effects */}
                 <ScanSection title="Side effects to watch" icon="warn" iconColor={colors.red}>
                   <View style={{ gap: SPACE.xs }}>
-                    {analysis.sideEffects.map((s, i) => (
+                    {analysis.sideEffects.map((s, i) => ( // index key: items have no identity (scan result text, read-only)
                       <View key={i} style={{ flexDirection: 'row', gap: SPACE.sm }}>
                         <Text style={{ color: colors.red, fontSize: SIZE.xs, fontFamily: fonts.regular }}>•</Text>
                         <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.medium, lineHeight: 17 }}>
@@ -355,7 +355,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                 {analysis.concerns.length > 0 && (
                   <ScanSection title="Specific concerns" icon="warn" iconColor={colors.red}>
                     <View style={{ gap: SPACE.sm }}>
-                      {analysis.concerns.map((c, i) => (
+                      {analysis.concerns.map((c, i) => ( // index key: items have no identity (scan result text, read-only)
                         <View
                           key={i}
                           style={{
@@ -751,7 +751,7 @@ export function InteractionsView() {
             </View>
             {/* own geometry: gap 6 between the stacked pairing rows */}
             <View style={{ gap: 6 }}>
-              {counters.map((r, i) => (
+              {counters.map((r, i) => ( // index key: items have no identity (derived suggestions, read-only)
                 <View
                   key={i}
                   style={{

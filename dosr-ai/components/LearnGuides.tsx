@@ -74,7 +74,7 @@ function GuideBody({ body, accent }: { body: string[]; accent: string }) {
   const text = { ...TYPE.body, lineHeight: 21, color: colors.text };
   return (
     <View style={{ gap: SPACE.md }}>
-      {body.map((line, i) => {
+      {body.map((line, i) => { // index key: static list (lesson text)
         if (!line.startsWith('•')) {
           return (
             <Text key={i} style={text}>

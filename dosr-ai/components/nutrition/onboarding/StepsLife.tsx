@@ -54,7 +54,7 @@ export function TrainingStep({ a, set, next, back }: StepProps) {
         </View>
 
         <View style={{ gap: SPACE.sm }}>
-          {a.week.map((sessions, i) =>
+          {a.week.map((sessions, i) => // index key: static list (seven weekdays)
             sessions.length === 0 ? (
               <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 48, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
                 <Text style={{ width: 32, fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{DAYS[i]}</Text>

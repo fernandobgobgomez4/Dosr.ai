@@ -236,7 +236,7 @@ export function HabitDial({
   return (
     <Animated.View style={[{ width: size, height: size }, wrapStyle]} accessible accessibilityLabel={`${days} of ${N} habit days`}>
       <Svg width={size} height={size} viewBox={`0 0 ${VB} ${VB}`}>
-        {Array.from({ length: N }, (_, i) => {
+        {Array.from({ length: N }, (_, i) => { // index key: static list (dial ticks)
           const a = pol(i, R1 - ((i + 1) % 7 === 0 ? 4 : 0));
           const b = pol(i, R2);
           return <Line key={`b${i}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={colors.border} strokeWidth={2.2} strokeLinecap="round" />;
@@ -244,7 +244,7 @@ export function HabitDial({
         {todayMark && evening && (
           <AnimatedLine x1={todayMark.a.x} y1={todayMark.a.y} x2={todayMark.b.x} y2={todayMark.b.y} stroke={EMBER} strokeWidth={2.4} strokeLinecap="round" animatedProps={todayProps} />
         )}
-        {Array.from({ length: Math.min(N, k.peak + 1) }, (_, i) => (
+        {Array.from({ length: Math.min(N, k.peak + 1) }, (_, i) => ( // index key: static list (dial ticks)
           <Tick key={`t${i}`} i={i} ang={ang} color={chargeColor(i, days, k.p)} w={2.4} />
         ))}
       </Svg>
@@ -263,7 +263,7 @@ export function HabitDial({
         </Animated.View>
       )}
       {days > 1 &&
-        charges.map((c, j) => (
+        charges.map((c, j) => ( // index key: static list (dial charges)
           <Charge
             key={j}
             size={size}

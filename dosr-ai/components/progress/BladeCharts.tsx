@@ -272,7 +272,7 @@ export function ConsistencyChart({ input }: { input: ScoreInput }) {
   const em = colors.em;
   return (
     <View>
-      {weeks.map((wk, wi) => (
+      {weeks.map((wk, wi) => ( // index key: static list (week rows)
         <View key={wi} style={{ flexDirection: 'row', gap: 5, marginBottom: 5 }}>{/* own geometry: seven day pills per row, gaps kept */}
           {wk.map((d) => {
             const dose = doseDays.has(d), any = anyDays.has(d), ck = ckDays.has(d);

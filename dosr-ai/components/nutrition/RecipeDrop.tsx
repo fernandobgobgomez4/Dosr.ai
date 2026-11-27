@@ -100,7 +100,7 @@ export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (
       {got && (
         <>
           <View style={{ gap: SPACE.sm }}>
-            {matched.map((l, i) => (
+            {matched.map((l, i) => ( // index key: items have no identity (matched lines, read-only)
               <View key={`m${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 44, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
                 <Icon name="check" size={13} color={k.accent} strokeWidth={3} />
                 <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: k.white }} numberOfLines={1}>{l.food!.name}</Text>

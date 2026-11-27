@@ -37,6 +37,7 @@ import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useVials } from '../../lib/useVials';
 import type { Dose } from '../../lib/streak';
 import { lowVials, nextDue } from '../../lib/stackStats';
+import { occurrenceKey } from '../../lib/listKeys';
 import { RestockLine, SectionRow, StackCard, StacksSummary, TemplateList, stackColor } from '../../components/stacks/StackViews';
 import { RouteNote } from '../../components/stacks/RouteNote';
 import { CycleSheet, NewStackSheet, StackMenuSheet } from '../../components/stacks/StackSheets';
@@ -539,7 +540,7 @@ function TemplatePreviewSheet({
               Compounds
             </Text>
             <View style={{ gap: 6, marginBottom: 18 }}>
-              {template.items.map((it, i) => (
+              {template.items.map((it, i) => ( // index key: static list (template items)
                 <View
                   key={i}
                   style={{
@@ -778,7 +779,7 @@ function CreateProtocolSheet({
                   ) : (
                     items.map((it, i) => (
                       <View
-                        key={i}
+                        key={occurrenceKey(items, i, (x) => x.compound)}
                         style={{
                           backgroundColor: colors.card,
                           ...CARD_DEPTH,
@@ -1248,7 +1249,7 @@ function EditStackSheet({
                   ) : (
                     stack.items.map((it, i) => (
                       <CompoundEditRow
-                        key={i}
+                        key={occurrenceKey(stack.items, i, (x) => x.compound)}
                         item={it}
                         onRemove={() => removeItem(i)}
                         onUpdate={(k, v) => updateItemField(i, k, v)}

@@ -727,7 +727,7 @@ export function StepBars({ step, total }: { step: number; total: number }) {
   const k = useKit();
   return (
     <View style={{ flex: 1, flexDirection: 'row', gap: 5 }}>
-      {Array.from({ length: total }, (_, i) => (
+      {Array.from({ length: total }, (_, i) => ( // index key: static list (step dots)
         <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: i < step ? k.accent : k.card }} />
       ))}
     </View>

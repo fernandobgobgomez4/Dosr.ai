@@ -205,7 +205,7 @@ function WeekHeader() {
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: PAD, paddingTop: SPACE.md, paddingBottom: SPACE.sm }}>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.muted, flex: 1 }}>This week</Text>
       <View style={{ flexDirection: 'row', gap: CELL_GAP }}>
-        {DAY_LETTERS.map((l, i) => (
+        {DAY_LETTERS.map((l, i) => ( // index key: static list (weekday letters)
           <Text
             key={i}
             maxFontSizeMultiplier={1}
@@ -306,7 +306,7 @@ export function StackCard({
             <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.cardHi, overflow: 'hidden' }}>
               <View style={{ width: `${cyc.progress * 100}%`, height: '100%', backgroundColor: color, borderRadius: 2 }} />
             </View>
-            {Array.from({ length: Math.max(0, cyc.weeks - 1) }, (_, i) => (
+            {Array.from({ length: Math.max(0, cyc.weeks - 1) }, (_, i) => ( // index key: static list (week ticks)
               <View key={i} style={{ position: 'absolute', left: `${((i + 1) / cyc.weeks) * 100}%`, top: 3, width: 1, height: 8, backgroundColor: colors.borderHi }} />
             ))}
             {!cyc.done && (
@@ -371,7 +371,7 @@ export function StackCard({
                   </Text>
                 </View>
                 <View style={{ flexDirection: 'row', gap: CELL_GAP }}>
-                  {states.map((s, i) => (
+                  {states.map((s, i) => ( // index key: static list (seven day cells)
                     <DayCell key={i} state={s} color={color} today={i === todayIdx} />
                   ))}
                 </View>

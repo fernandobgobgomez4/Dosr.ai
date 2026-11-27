@@ -94,7 +94,7 @@ export default function LessonScreen() {
           <Icon name="x" size={18} color={colors.mutedHi} strokeWidth={2.2} />
         </Pressable>
         <View style={{ flex: 1, flexDirection: 'row', gap: 5 }}>
-          {Array.from({ length: total }).map((_, k) => (
+          {Array.from({ length: total }).map((_, k) => ( // index key: static list (pager dots)
             <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k <= i ? colors.em : colors.sub }} />
           ))}
         </View>

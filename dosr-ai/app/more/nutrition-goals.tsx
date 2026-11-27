@@ -406,7 +406,7 @@ export default function NutritionGoalsScreen() {
             {draft.training && (
               <>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
-                  {WEEKDAYS.map((l, day) => {
+                  {WEEKDAYS.map((l, day) => { // index key: static list (weekdays)
                     const on = draft.training!.days.includes(day);
                     return (
                       <Chip

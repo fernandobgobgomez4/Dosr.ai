@@ -32,6 +32,7 @@ import { SaveVialSheet, type VialDraft } from '../../components/SaveVialSheet';
 import { useVials } from '../../lib/useVials';
 import { wholeDoses } from '../../lib/vials';
 import { parseNum } from '../../lib/numericField';
+import { occurrenceKey } from '../../lib/listKeys';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 // Stagger helper for top-level calculator sections. Small delays so the whole
@@ -705,7 +706,7 @@ function ReconCalc({
                 <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingRight: SPACE.md }}>
                   {presets.map((p, i) => (
                     <Pressable
-                      key={i}
+                      key={occurrenceKey(presets, i, (x) => x.name)}
                       onPress={() => {
                         haptic('light');
                         setR({ vialSize: p.vialSize, vialUnit: p.vialUnit, bac: p.bac, dose: p.dose, doseUnit: p.doseUnit });
@@ -944,7 +945,7 @@ function BlendCalc() {
       <View>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Compounds in vial · up to 4</Text>
         <View style={{ gap: 7 }}>
-          {comps.map((c, i) => {
+          {comps.map((c, i) => { // index key: static list (four fixed slots)
             const mgN = parseNum(c.mg);
             const dosePerInjMcg = mgN > 0 && valid ? ((mgN * 1000) / bacN) * drawN : 0;
             const isPrimary = i === 0;
@@ -1062,7 +1063,7 @@ function BlendCalc() {
             Single Injection Delivers
           </Text>
           <View style={{ gap: 6 }}>
-            {filled.map((c, i) => {
+            {filled.map((c, i) => { // index key: items have no identity (filled slots, names can repeat)
               const mgN = parseNum(c.mg);
               const mcg = ((mgN * 1000) / bacN) * drawN;
               const inMg = mcg >= 1000;

@@ -204,7 +204,7 @@ export function ShutterToast({
     >
       <View style={styles.mark}>
         <Animated.View style={[StyleSheet.absoluteFill, rigStyle]}>
-          {blades.map((p, k) => (
+          {blades.map((p, k) => ( // index key: static list (blades)
             <Blade
               key={k}
               index={k}

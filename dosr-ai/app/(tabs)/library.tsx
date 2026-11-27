@@ -789,7 +789,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(200)}>
           {sectionHeader('Benefits', C.em, 'check')}
           <View style={{ gap: SPACE.xs }}>
-            {detail.benefits.map((b, i) => (
+            {detail.benefits.map((b, i) => ( // index key: static list (compound reference text)
               <View
                 key={i}
                 style={{
@@ -836,7 +836,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(270)}>
           {sectionHeader('Side Effects', C.red, 'warn')}
           <View style={{ gap: SPACE.xs }}>
-            {detail.sideEffects.map((s, i) => (
+            {detail.sideEffects.map((s, i) => ( // index key: static list (compound reference text)
               <View
                 key={i}
                 style={{
@@ -883,7 +883,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(340)}>
             {sectionHeader('Research', cmcol, 'book')}
             <View style={{ gap: SPACE.sm }}>
-              {detail.studies.map((s, i) => (
+              {detail.studies.map((s, i) => ( // index key: static list (compound reference text)
                 <View
                   key={i}
                   style={{

@@ -1427,7 +1427,7 @@ export function ProgressScreen({ mode }: { mode: ProgressMode }) {
                                 </Text>
                               </View>
                               <View style={{ flexDirection: 'row', gap: SPACE.xs, flexWrap: 'wrap' }}>
-                                {s.sets.map((set, i) => (
+                                {s.sets.map((set, i) => ( // index key: items have no identity (sets, read-only)
                                   <View
                                     key={i}
                                     style={{

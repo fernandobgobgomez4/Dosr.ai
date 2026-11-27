@@ -86,7 +86,7 @@ function BodyText({ body }: { body: string }) {
         color: colors.text,
       }}
     >
-      {parts.map((part, i) =>
+      {parts.map((part, i) => // index key: items have no identity (text segments)
         i % 2 === 1 ? (
           <Text
             key={i}

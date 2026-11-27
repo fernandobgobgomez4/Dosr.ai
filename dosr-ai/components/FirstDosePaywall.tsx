@@ -915,7 +915,7 @@ function OnboardingHero({ colors, p }: { colors: Colors; p: ReturnType<typeof us
             {!!p.chip && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.text }}>{p.chip}</Text>}
           </View>
           <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2, marginTop: SPACE.md }}>
-            {kcal.map((k, i) => (k > 0 ? <View key={i} style={{ flex: k, backgroundColor: [MACRO.p, MACRO.c, MACRO.f][i] }} /> : null))}
+            {/* index key: static list (three macros) */ kcal.map((k, i) => (k > 0 ? <View key={i} style={{ flex: k, backgroundColor: [MACRO.p, MACRO.c, MACRO.f][i] }} /> : null))}
           </View>
           <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.sm }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: ink }}>{Math.round(t.cal).toLocaleString()} cal</Text>
@@ -1692,7 +1692,7 @@ function TileArt({ tile, colors, accentKey }: { tile: TileKey; colors: Colors; a
     case 'history':
       body = (
         <>
-          {Array.from({ length: 40 }, (_, i) => (
+          {Array.from({ length: 40 }, (_, i) => ( // index key: static list (preview tiles)
             <Rect
               key={i}
               x={(i % 10) * 9.6}

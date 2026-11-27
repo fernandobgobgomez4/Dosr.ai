@@ -220,7 +220,7 @@ export default function TourScrim({
       // button on wheel-gate steps.
       pointerEvents={suppressed || !blockTouches ? 'none' : 'box-none'}
     >
-      {blockerRects.map((r, i) => (
+      {blockerRects.map((r, i) => ( // index key: items have no identity (cut-out rects)
         <View
           key={i}
           pointerEvents="auto"

@@ -228,14 +228,14 @@ export function DatePickerField({
 
               {/* Day grid (7 columns) */}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-                {DOW.map((d, i) => (
+                {DOW.map((d, i) => ( // index key: static list (weekday header)
                   <View key={`h${i}`} style={{ width: `${100 / 7}%`, alignItems: 'center', paddingBottom: 6 }}>
                     <Text style={{ fontSize: 10, /* own geometry: weekday header in a 1/7 cell */ color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
                       {d}
                     </Text>
                   </View>
                 ))}
-                {cells.map((d, i) => {
+                {cells.map((d, i) => { // index key: static list (month grid cells)
                   if (d == null) {
                     return <View key={`e${i}`} style={{ width: `${100 / 7}%`, aspectRatio: 1 }} />;
                   }

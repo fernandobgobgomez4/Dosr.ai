@@ -281,7 +281,7 @@ export default function LiftDetailScreen() {
                 <Rect x={10} y={26} width={310} height={4} rx={2} fill={colors.border} />
                 <Rect x={60} y={22} width={6} height={12} rx={1.5} fill={colors.muted} />
                 <Rect x={264} y={22} width={6} height={12} rx={1.5} fill={colors.muted} />
-                {[...plates.earned.map((w) => ({ w, earned: true })), ...plates.toEarn.map((w) => ({ w, earned: false }))].map((p, i, arr) => {
+                {[...plates.earned.map((w) => ({ w, earned: true })), ...plates.toEarn.map((w) => ({ w, earned: false }))].map((p, i, arr) => { // index key: items have no identity (plates, weights repeat)
                   const left = 68 + arr.slice(0, i).reduce((s, q) => s + plateW(q.w) + 2, 0);
                   const right = 262 - arr.slice(0, i).reduce((s, q) => s + plateW(q.w) + 2, 0) - plateW(p.w);
                   const h = plateH(p.w);
@@ -363,7 +363,7 @@ export default function LiftDetailScreen() {
                   <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono }}>{agoLabel(p.session.date)}</Text>
                 </View>
                 <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-                  {p.session.sets.map((s, i) => (
+                  {p.session.sets.map((s, i) => ( // index key: items have no identity (sets, read-only)
                     <View key={i} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 4, paddingVertical: 2, paddingHorizontal: 5 }}>
                       {/* own geometry: set chips in a tight wrap row */}
                       <Text style={{ fontSize: 10, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>

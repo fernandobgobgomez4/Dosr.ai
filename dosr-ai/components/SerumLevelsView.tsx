@@ -518,7 +518,7 @@ export function SerumLevelsView() {
                   NOW
                 </SvgText>
                 {/* Day markers */}
-                {[-windowDays, -Math.floor(windowDays / 2), 0, Math.ceil(windowDays / 2), windowDays].map(
+                {[-windowDays, -Math.floor(windowDays / 2), 0, Math.ceil(windowDays / 2), windowDays].map( // index key: static list (day markers, values can repeat)
                   (d, i) => {
                     if (d === 0) return null;
                     const x = xFor(d * 24);

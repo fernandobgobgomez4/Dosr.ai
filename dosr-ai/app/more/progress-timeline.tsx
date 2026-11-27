@@ -112,7 +112,7 @@ export default function StackTimeline() {
                       <SvgText x={0} y={y + 9} fontFamily={fonts.semibold} fontSize={10.5} fill={lit ? colors.white : colors.mutedHi}>{ln.name}</SvgText>
                       <Rect x={0} y={y + 15} width={W} height={8} rx={4} fill={colors.sub} />
                       {ln.days.map((d) => <Rect key={d} x={x(d) - 1} y={y + 15} width={2.2} height={8} fill={lit ? colors.em : colors.borderHi} />)}
-                      {events.map((e, j) => e.compound === ln.name && (
+                      {events.map((e, j) => e.compound === ln.name && ( // index key: chart marks, read-only; the index is also the selection id
                         <Path key={j} d={`M${x(e.date)},${y + 12} l5,7 l-5,7 l-5,-7 Z`} fill={j === sel ? colors.amber : lit ? colors.em : colors.mutedHi} stroke={colors.card} strokeWidth={1.5} onPress={() => { haptic('tick'); setSel(j); }} />
                       ))}
                     </React.Fragment>

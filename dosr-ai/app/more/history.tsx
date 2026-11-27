@@ -610,7 +610,7 @@ function CSVImportSheet({
                 </View>
 
                 <View style={{ gap: SPACE.xs, marginBottom: 14 }}>
-                  {rows.slice(0, 50).map((r, i) => (
+                  {rows.slice(0, 50).map((r, i) => ( // index key: items have no identity (CSV preview rows)
                     <View
                       key={i}
                       style={{
