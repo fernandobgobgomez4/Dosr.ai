@@ -155,7 +155,7 @@ export function FirstWeekCard({ onShow, onLog }: { onShow: (key: StepKey) => voi
             <Pressable
               onPress={() => {
                 haptic('light');
-                router.push({ pathname: '/learn/[id]', params: { id: lesson.id } } as never);
+                router.push({ pathname: '/learn/[id]', params: { id: lesson.id } });
               }}
               style={[styles.lesson, { borderColor: colors.borderHi }]}
               accessibilityRole="button"

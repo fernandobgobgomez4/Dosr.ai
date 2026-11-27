@@ -144,25 +144,36 @@ export const TERMS = termsJson as Record<string, Term>;
 
 const byOrder = (a: Lesson, b: Lesson) => a.path.localeCompare(b.path) || a.order - b.order;
 
-// One fetch per launch, however many screens read lessons.
+// One successful fetch per launch, however many screens read lessons. Marked only
+// once it lands (C5 #23): opening Learn offline no longer blocks new lessons for the
+// rest of the launch, the next screen that reads lessons tries again.
 let fetchedThisLaunch = false;
+let fetching = false;
 
 // Remote rows are cached on the phone, so the newest lessons are there on the
 // next cold start even with no signal.
 export function useLessons(): Lesson[] {
-  const [remote, setRemote] = usePersistentState<Lesson[]>('learnLessonsCache', []);
+  return useLessonsCache().lessons;
+}
+
+/** The lessons plus whether the phone's cache has loaded (C5 #22): a remote-only lesson isn't "not found" before then. */
+export function useLessonsCache(): { lessons: Lesson[]; hydrated: boolean } {
+  const [remote, setRemote, hydrated] = usePersistentState<Lesson[]>('learnLessonsCache', []);
 
   useEffect(() => {
-    if (fetchedThisLaunch) return;
-    fetchedThisLaunch = true;
+    if (fetchedThisLaunch || fetching) return;
+    fetching = true;
     let active = true;
     (async () => {
       try {
         const { data, error } = await supabase.from('lessons').select('body').eq('published', true);
         if (!active || error || !data) return;
+        fetchedThisLaunch = true;
         setRemote(data.map((r: { body: unknown }) => r.body).filter(isLesson));
       } catch {
         // Offline or no table yet: keep the cache.
+      } finally {
+        fetching = false;
       }
     })();
     return () => {
@@ -170,12 +181,13 @@ export function useLessons(): Lesson[] {
     };
   }, [setRemote]);
 
-  return useMemo(() => {
+  const lessons = useMemo(() => {
     const merged = new Map<string, Lesson>();
     for (const l of BUNDLED_LESSONS) merged.set(l.id, l);
     for (const l of remote) if (isLesson(l)) merged.set(l.id, l);
     return [...merged.values()].sort(byOrder);
   }, [remote]);
+  return useMemo(() => ({ lessons, hydrated }), [lessons, hydrated]);
 }
 
 export function lessonsInPath(lessons: Lesson[], pathId: string): Lesson[] {

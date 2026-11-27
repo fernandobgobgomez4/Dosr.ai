@@ -11,14 +11,20 @@ import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/them
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { ROUTE_DIFF, routeInfo } from '../../lib/routeInfo';
+import { useLessons } from '../../lib/learn/content';
 
-const LESSON_TITLE = { 'how-to-pin': 'How to pin under the skin', 'how-to-pin-im': 'How to pin into the muscle' } as const;
-
-export function RouteNote({ compound }: { compound: string }) {
+/**
+ * `onLeave` runs before a lesson link pushes: RouteNote sits inside an RN
+ * Modal sheet, and a pushed screen opens *behind* a Modal, so the sheet has to
+ * get out of the way first.
+ */
+export function RouteNote({ compound, onLeave }: { compound: string; onLeave?: () => void }) {
   const { colors } = useTheme();
   const router = useRouter();
   const { customCompounds } = useAppData();
   const [open, setOpen] = useState(false);
+  // Titles from the lesson data (C5 #19), so a remote lesson edit shows here too.
+  const lessons = useLessons();
   const info = routeInfo(compound, (customCompounds || []) as { name: string; route?: string }[]);
   if (!info) return null;
 
@@ -58,17 +64,18 @@ export function RouteNote({ compound }: { compound: string }) {
               </View>
             ))}
           </View>
-          {info.lessons.map((id) => (
+          {info.lessons.map((id) => lessons.find((l) => l.id === id)).filter((l) => l !== undefined).map((l) => (
             <Pressable
-              key={id}
+              key={l.id}
               onPress={() => {
                 haptic('light');
-                router.push({ pathname: '/learn/[id]', params: { id } } as never);
+                onLeave?.();
+                router.push({ pathname: '/learn/[id]', params: { id: l.id } });
               }}
               accessibilityRole="button"
-              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 44 }}
             >
-              <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>{LESSON_TITLE[id]}</Text>
+              <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>{l.title}</Text>
               <Icon name="chevR" size={12} color={colors.em} />
             </Pressable>
           ))}

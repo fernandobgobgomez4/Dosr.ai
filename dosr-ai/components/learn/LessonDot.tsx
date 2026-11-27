@@ -5,16 +5,18 @@ import { Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
+import { useOnAccent } from '../nutrition/kit';
 import { fonts, SIZE } from '../../lib/theme';
 import type { LessonState } from '../../lib/learn/progress';
 
 export function LessonDot({ state, n, next, size = 30 }: { state: LessonState; n: number; next?: boolean; size?: number }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C5 #3)
   const r = size / 2;
   if (state === 'done') {
     return (
       <View style={{ width: size, height: size, borderRadius: r, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="check" size={13} color="#000" strokeWidth={3} />
+        <Icon name="check" size={13} color={onAccent} strokeWidth={3} />
       </View>
     );
   }

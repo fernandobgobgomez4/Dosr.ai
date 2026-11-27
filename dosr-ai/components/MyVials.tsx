@@ -15,6 +15,7 @@ import { VialGlyph } from './VialGlyph';
 import { LogModal } from './LogModal';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
+import { useLessons } from '../lib/learn/content';
 import { haptic } from '../lib/haptics';
 import { undoable } from '../lib/dialogs';
 import { useAppData } from '../lib/AppDataContext';
@@ -290,16 +291,18 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
 // The compound path is still held in Learn, so its lessons open from here.
 // Only the lessons the shelf needs (Alex 1.0.5): no "how to reconstitute" for a testosterone
 // vial (it comes as a liquid), and the pin lesson matches the route: into the muscle for IM.
-type Lesson = { id: string; title: string; icon: 'flask' | 'droplet'; meta: string };
-const MIX: Lesson = { id: 'how-to-reconstitute', title: 'New to mixing? How to reconstitute', icon: 'flask', meta: 'Learn · 4 min · 8 steps' };
-const PIN_SUBQ: Lesson = { id: 'how-to-pin', title: 'How to pin under the skin', icon: 'droplet', meta: 'Learn · 4 min · 8 steps' };
-const PIN_IM: Lesson = { id: 'how-to-pin-im', title: 'How to pin into the muscle', icon: 'droplet', meta: 'Learn · 5 min · 9 steps' };
+// Title, minutes and step count come from the lesson data (C5 #19), so a remote lesson edit shows here too.
+type Lesson = { id: string; lead?: string; icon: 'flask' | 'droplet' };
+const MIX: Lesson = { id: 'how-to-reconstitute', lead: 'New to mixing? ', icon: 'flask' };
+const PIN_SUBQ: Lesson = { id: 'how-to-pin', icon: 'droplet' };
+const PIN_IM: Lesson = { id: 'how-to-pin-im', icon: 'droplet' };
 
 function LessonLink({ vials = [] }: { vials?: Vial[] }) {
   const { colors } = useTheme();
   const router = useRouter();
   const { customCompounds } = useAppData();
-  const lessons = useMemo(() => {
+  const all = useLessons();
+  const picks = useMemo(() => {
     if (!vials.length) return [MIX, PIN_SUBQ];
     const routes = new Set(vials.map((v) => routeOf(v.compound, customCompounds || [])));
     const out: Lesson[] = [];
@@ -308,6 +311,12 @@ function LessonLink({ vials = [] }: { vials?: Vial[] }) {
     if (routes.has('IM')) out.push(PIN_IM);
     return out;
   }, [vials, customCompounds]);
+  const lessons = picks.flatMap((pick) => {
+    const l = all.find((x) => x.id === pick.id);
+    if (!l) return [];
+    const steps = l.cards.filter((c) => c.type === 'text' || c.type === 'slider' || c.type === 'scale').length;
+    return [{ id: l.id, icon: pick.icon, title: `${pick.lead ?? ''}${l.title}`, meta: `Learn · ${l.minutes} min · ${steps} steps` }];
+  });
   if (!lessons.length) return null;
   return (
     <View style={{ backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: RADIUS.lg }}>
@@ -316,7 +325,7 @@ function LessonLink({ vials = [] }: { vials?: Vial[] }) {
           key={l.id}
           onPress={() => {
             haptic('light');
-            router.push({ pathname: '/learn/[id]', params: { id: l.id } } as never);
+            router.push({ pathname: '/learn/[id]', params: { id: l.id } });
           }}
           accessibilityLabel={l.title}
           style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}

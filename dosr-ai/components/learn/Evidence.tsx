@@ -5,12 +5,14 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { useTheme } from '../../lib/ThemeContext';
+import { useOnAccent } from '../nutrition/kit';
 import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
 import type { Evidence } from '../../lib/learn/types';
 
 export function EvidenceBadge({ evidence }: { evidence: Evidence }) {
   const { colors } = useTheme();
   const strong = evidence === 'Strong';
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C5 #3)
   const early = evidence === 'Early';
   return (
     <View
@@ -25,7 +27,7 @@ export function EvidenceBadge({ evidence }: { evidence: Evidence }) {
         borderColor: early ? colors.mutedHi : colors.em,
       }}
     >
-      <Text style={{ ...TYPE.kicker, letterSpacing: 0.9, color: strong ? '#000' : early ? colors.mutedHi : colors.em }}>
+      <Text style={{ ...TYPE.kicker, letterSpacing: 0.9, color: strong ? onAccent : early ? colors.mutedHi : colors.em }}>
         {evidence} evidence
       </Text>
     </View>

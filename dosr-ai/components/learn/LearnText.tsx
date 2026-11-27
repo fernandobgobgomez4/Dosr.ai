@@ -13,12 +13,16 @@ import React, { createContext, useContext, useMemo, useState } from 'react';
 import { Modal, Platform, Text, View, type TextStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated from 'react-native-reanimated';
+import { GestureDetector } from 'react-native-gesture-handler';
 import { Pressable } from '../Pressable';
+import { SheetGrip, SheetRoot, useSheetDrag } from '../SheetDrag';
 import { useTheme } from '../../lib/ThemeContext';
+import { useOnAccent } from '../nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../../lib/theme';
 import { BUNDLED_LESSONS, TERMS } from '../../lib/learn/content';
-import { useLearnProgress } from '../../lib/learn/progress';
+import { LearnProgressContext } from '../../lib/learn/progress';
 
 const TERM_RE = /\[\[([^\]]+)\]\]/g;
 
@@ -47,7 +51,8 @@ export function plain(s: string): string {
 
 export function LearnText({ children, style, max = 2 }: { children: string; style?: TextStyle; max?: number }) {
   const { colors } = useTheme();
-  const { progress } = useLearnProgress();
+  // Read from the player's one copy. Outside a lesson there's no provider: terms read as plain text.
+  const progress = useContext(LearnProgressContext)?.progress;
   const [open, setOpen] = useState<string | null>(null);
 
   const parts = useMemo(() => {
@@ -56,13 +61,13 @@ export function LearnText({ children, style, max = 2 }: { children: string; styl
     return split(children).map((p) => {
       if (!p.term) return p;
       const key = p.term;
-      const ok = !progress.termsOff && TERMS[key] && !progress.known[key] && !seen.has(key) && lit < max;
+      const ok = !!progress && !progress.termsOff && TERMS[key] && !progress.known[key] && !seen.has(key) && lit < max;
       seen.add(key);
       if (!ok) return { text: p.text };
       lit += 1;
       return p;
     });
-  }, [children, progress.termsOff, progress.known, max]);
+  }, [children, progress, max]);
 
   return (
     <>
@@ -89,43 +94,47 @@ export function LearnText({ children, style, max = 2 }: { children: string; styl
           ),
         )}
       </Text>
-      <TermSheet term={open} onClose={() => setOpen(null)} />
+      {/* Mounted only while open, so the drag starts fresh each time (C5 #14). */}
+      {open ? <TermSheet term={open} onClose={() => setOpen(null)} /> : null}
     </>
   );
 }
 
-function TermSheet({ term, onClose }: { term: string | null; onClose: () => void }) {
+// The app's sheet (components/SheetDrag.tsx): slides in, and the grip and body
+// drag down to close, instead of a grabber picture that didn't move (C5 #14).
+function TermSheet({ term, onClose }: { term: string; onClose: () => void }) {
   const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { learnTerm } = useLearnProgress();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C5 #3)
+  const learnTerm = useContext(LearnProgressContext)?.learnTerm;
   const current = useContext(CurrentLesson);
-  const t = term ? TERMS[term] : null;
+  const drag = useSheetDrag(onClose);
+  const t = TERMS[term];
   const lesson = t?.lesson && t.lesson !== current ? BUNDLED_LESSONS.find((l) => l.id === t.lesson) : undefined;
 
   return (
-    <Modal visible={!!t} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable feel="none" onPress={onClose} style={{ flex: 1, backgroundColor: SCRIM }} />
-      <View
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 0,
+    <Modal visible={!!t} transparent animationType="slide" onRequestClose={onClose}>
+      <SheetRoot>
+      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+      <Pressable feel="none" onPress={onClose} accessibilityLabel="Close" style={{ flex: 1 }} />
+      <Animated.View
+        style={[{
           backgroundColor: colors.surface,
           borderTopWidth: 1,
           borderColor: colors.borderHi,
           borderTopLeftRadius: RADIUS.sheet,
           borderTopRightRadius: RADIUS.sheet,
           paddingHorizontal: SPACE.lg,
-          paddingTop: SPACE.md,
           paddingBottom: SPACE.lg + insets.bottom,
-          gap: SPACE.md,
-        }}
+        }, drag.style]}
       >
-        <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: colors.borderHi, alignSelf: 'center' }} />
-        <Text style={{ ...TYPE.kicker, color: colors.em }}>Glossary</Text>
-        <Text style={{ ...TYPE.sheetTitle, color: colors.white, marginTop: -4 }}>{term}</Text>
+        <SheetGrip drag={drag} color={colors.borderHi} style={{ gap: SPACE.xs, paddingBottom: SPACE.md }}>
+          <Text style={{ ...TYPE.kicker, color: colors.em }}>Glossary</Text>
+          <Text style={{ ...TYPE.sheetTitle, color: colors.white }}>{term}</Text>
+        </SheetGrip>
+        <GestureDetector gesture={drag.grip}>
+        <View collapsable={false} style={{ gap: SPACE.md }}>
         <Text style={{ ...TYPE.body, color: colors.text }}>{t?.meaning}</Text>
         {lesson ? (
           <Pressable
@@ -154,7 +163,7 @@ function TermSheet({ term, onClose }: { term: string | null; onClose: () => void
         <Pressable
           onPress={() => {
             haptic('light');
-            if (term) learnTerm(term);
+            if (term) learnTerm?.(term);
             onClose();
           }}
           style={{
@@ -165,9 +174,13 @@ function TermSheet({ term, onClose }: { term: string | null; onClose: () => void
             justifyContent: 'center',
           }}
         >
-          <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, color: '#000' }}>Got it</Text>
+          <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, color: onAccent }}>Got it</Text>
         </Pressable>
+        </View>
+        </GestureDetector>
+      </Animated.View>
       </View>
+      </SheetRoot>
     </Modal>
   );
 }

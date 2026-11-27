@@ -13,14 +13,16 @@ import { Icon } from '../../../components/Icon';
 import { Pressable } from '../../../components/Pressable';
 import { LessonDot } from '../../../components/learn/LessonDot';
 import { useTheme } from '../../../lib/ThemeContext';
+import { useOnAccent } from '../../../components/nutrition/kit';
 import { haptic } from '../../../lib/haptics';
-import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../../lib/theme';
 import { Backdrop } from '../../../components/Backdrop';
 import { lessonsInPath, PATHS, useLessons } from '../../../lib/learn/content';
 import { pathScore, useLearnProgress } from '../../../lib/learn/progress';
 
 export default function PathScreen() {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C5 #3)
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const path = PATHS.find((p) => p.id === id);
@@ -28,6 +30,24 @@ export default function PathScreen() {
   const { stateOf } = useLearnProgress();
   const score = pathScore(lessons, stateOf);
   const nextIdx = lessons.findIndex((l) => stateOf(l) !== 'done');
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/social'));
+
+  // An unknown id (a stale or deep link) or a held path: say so instead of an empty
+  // "Path" page with a 0/0 ring (C5 #25). Same shape as the player's "Lesson not found".
+  if (!path || path.held) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Backdrop />
+      <SafeAreaView style={{ flex: 1, padding: SPACE.lg, gap: SPACE.md }}>
+        <Text style={{ ...TYPE.sheetTitle, color: colors.white }}>{path ? path.title : 'Path not found'}</Text>
+        {path?.held ? <Text style={{ ...TYPE.body, color: colors.mutedHi }}>{path.held}</Text> : null}
+        <Pressable onPress={close} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ ...TYPE.body, color: colors.em }}>Back to Learn</Text>
+        </Pressable>
+      </SafeAreaView>
+      </View>
+    );
+  }
 
   return (
     // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
@@ -35,14 +55,14 @@ export default function PathScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 60, gap: SPACE.lg }}>
+      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xl * 2, gap: SPACE.lg }}>
         <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/social'))}
+          onPress={close}
           hitSlop={8}
           style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, alignSelf: 'flex-start', minHeight: 36 }}
         >
           <Icon name="chevL" size={15} color={colors.em} strokeWidth={2.4} />
-          <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.text }}>Learn</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.text }}>Learn</Text>
         </Pressable>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
@@ -52,7 +72,7 @@ export default function PathScreen() {
             </Text>
           </AnimatedRing>
           <View style={{ flex: 1, gap: SPACE.xs }}>
-            <Text style={{ ...TYPE.kicker, color: colors.em }}>Path</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Path</Text>
             <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, letterSpacing: -0.5, color: colors.white }}>{path?.title ?? 'Path'}</Text>
             <Text style={{ ...TYPE.caption, fontSize: SIZE.sm, lineHeight: 18, color: colors.mutedHi }}>{path?.blurb}</Text>
           </View>
@@ -86,7 +106,7 @@ export default function PathScreen() {
                     />
                   ) : null}
                   <LessonDot state={st} n={k + 1} next={isNext && st === 'new'} />
-                  <View style={{ flex: 1, paddingTop: SPACE.xs, gap: 2 }}>
+                  <View style={{ flex: 1, paddingTop: SPACE.xs, gap: SPACE.xs }}>
                     <Text style={{ ...TYPE.rowTitle, color: st === 'new' && !isNext ? colors.text : colors.white }}>{l.title}</Text>
                     <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
                       {st === 'half' ? 'Read · do it to finish' : `${l.minutes} min`}
@@ -98,17 +118,17 @@ export default function PathScreen() {
                           alignSelf: 'flex-start',
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 6,
+                          gap: SPACE.sm,
                           backgroundColor: colors.em,
                           borderRadius: RADIUS.md,
                           paddingHorizontal: SPACE.md,
                           minHeight: 36,
                         }}
                       >
-                        <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: '#000' }}>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: onAccent }}>
                           {st === 'half' ? 'Finish it' : 'Start'}
                         </Text>
-                        <Icon name="chevR" size={12} color="#000" strokeWidth={2.6} />
+                        <Icon name="chevR" size={12} color={onAccent} strokeWidth={2.6} />
                       </View>
                     ) : null}
                   </View>

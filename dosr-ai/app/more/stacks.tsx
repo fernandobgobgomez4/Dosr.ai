@@ -2,7 +2,7 @@
 // compounds inside them; plus 6 pre-built templates. Rebuilt fresh from the
 // web build's ProtocolsScreen + CreateProtocolModal + EditStackModal +
 // TemplatePreviewModal (App.jsx.txt:13841, 14042, 14003, 4680).
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { listLayout } from '../../lib/motionAnims';
 import {
   KeyboardAvoidingView,
@@ -15,7 +15,7 @@ import {
 import { Pressable } from '../../components/Pressable';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { useSelectPop } from '../../components/SelectPop';
@@ -601,6 +601,10 @@ function CreateProtocolSheet({
   const [cycleOff, setCycleOff] = useState('');
   const [items, setItems] = useState<DraftItem[]>([]);
   const [picker, setPicker] = useState(false);
+  // A pin-lesson link hides the sheet (a pushed screen opens behind a Modal)
+  // instead of closing it, so the draft is still here on the way back.
+  const [away, setAway] = useState(false);
+  useFocusEffect(useCallback(() => setAway(false), []));
 
   const addItem = (cmp: Compound | CustomCompound) => {
     const unit = (cmp as any).unit || 'mcg';
@@ -630,7 +634,7 @@ function CreateProtocolSheet({
   const LS = fieldLabel(colors);
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={!away} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
@@ -801,7 +805,7 @@ function CreateProtocolSheet({
                             <Icon name="x" size={12} color={colors.muted} />
                           </Pressable>
                         </View>
-                        <RouteNote compound={it.compound} />
+                        <RouteNote compound={it.compound} onLeave={() => setAway(true)} />
                         <AppTextInput
                           maxLength={80}
                           value={it.dose}
@@ -852,9 +856,11 @@ function CompoundEditRow({
   item,
   onRemove,
   onUpdate,
+  onLeave,
 }: {
   item: ProtocolItem;
   onRemove: () => void;
+  onLeave: () => void;
   onUpdate: (k: 'dose' | 'freq' | 'startDate' | 'endDate' | 'titration', v: string | null) => void;
 }) {
   const { colors } = useTheme();
@@ -906,7 +912,7 @@ function CompoundEditRow({
           <Icon name="x" size={13} color={colors.muted} />
         </Pressable>
       </View>
-      <RouteNote compound={item.compound} />
+      <RouteNote compound={item.compound} onLeave={onLeave} />
 
       <View>
         <Text style={subLabel}>Dose</Text>
@@ -1253,6 +1259,8 @@ function EditStackSheet({
                         item={it}
                         onRemove={() => removeItem(i)}
                         onUpdate={(k, v) => updateItemField(i, k, v)}
+                        // Edits auto-save, so a pin-lesson link just closes the sheet first.
+                        onLeave={onClose}
                       />
                     ))
                   )}

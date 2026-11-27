@@ -12,7 +12,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { AnimatedRing } from '../AnimatedRing';
 import { Icon, type IconName } from '../Icon';
-import { GuideDetail } from '../LearnGuides';
 import { Pressable } from '../Pressable';
 import { Toggle } from '../Toggle';
 import { useTheme } from '../../lib/ThemeContext';
@@ -21,8 +20,9 @@ import { CARD_DEPTH } from '../../lib/depth';
 import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
 import { haptic } from '../../lib/haptics';
 import { LEARN_GUIDES } from '../../lib/learnGuides';
-import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../Backdrop';
+import { useOnAccent } from '../nutrition/kit';
 import { lessonsInPath, PATHS, useLessons } from '../../lib/learn/content';
 import { pathScore, useLearnProgress } from '../../lib/learn/progress';
 import { foundYou } from '../../lib/learn/triggers';
@@ -30,23 +30,29 @@ import type { Lesson } from '../../lib/learn/types';
 
 const OPEN_PATHS = PATHS.filter((p) => !p.held);
 
+/** The on-accent ink at an alpha, for the Today's-minute card's faint text and lines. */
+function inkAt(hex: string, a: number): string {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
 function Kicker({ children }: { children: string }) {
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.sm }}>
       <View style={{ width: 10, height: 3, borderRadius: 2, backgroundColor: colors.em }} />
-      <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>{children}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>{children}</Text>
     </View>
   );
 }
 
 export function LearnHome() {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C5 #3)
   const router = useRouter();
   const lessons = useLessons();
   const { liftSessions } = useAppData();
   const { progress, stateOf, setTermsOff, resetTerms } = useLearnProgress();
-  const [guideId, setGuideId] = useState<string | null>(null);
 
   const openLessons = useMemo(() => lessons.filter((l) => OPEN_PATHS.some((p) => p.id === l.path)), [lessons]);
 
@@ -76,9 +82,6 @@ export function LearnHome() {
   const doneCount = openLessons.filter((l) => stateOf(l) === 'done').length;
   const knownCount = Object.keys(progress.known).length;
 
-  const guide = LEARN_GUIDES.find((g) => g.id === guideId);
-  if (guide) return <GuideDetail guide={guide} onBack={() => setGuideId(null)} />;
-
   const open = (l: Lesson) => {
     haptic('light');
     router.push({ pathname: '/learn/[id]', params: { id: l.id } });
@@ -96,17 +99,17 @@ export function LearnHome() {
       >
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ ...TYPE.kicker, color: colors.em }}>Educational</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Educational</Text>
             <Text style={{ fontSize: SIZE.xxl, fontFamily: fonts.bold, color: colors.white, lineHeight: 31, marginTop: SPACE.xs, letterSpacing: -0.84 }}>
               Learn
             </Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, lineHeight: 26, letterSpacing: -0.6, color: colors.em, fontVariant: ['tabular-nums'] }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, lineHeight: 26, letterSpacing: -0.6, color: colors.em, fontVariant: ['tabular-nums'] }}>
               {doneCount}
               <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular }}>/{openLessons.length}</Text>
             </Text>
-            <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.caption, color: colors.mutedHi }}>
               {knownCount ? `lessons · ${knownCount} words` : 'lessons'}
             </Text>
           </View>
@@ -129,29 +132,29 @@ export function LearnHome() {
                   fontSize: 120,
                   lineHeight: 130,
                   letterSpacing: -6,
-                  color: 'rgba(0,0,0,0.09)',
+                  color: inkAt(onAccent, 0.09),
                 }}
               >
                 {String(minute.order).padStart(2, '0')}
               </Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ ...TYPE.kicker, color: 'rgba(0,0,0,0.62)' }}>Today&apos;s minute</Text>
-                <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: 'rgba(0,0,0,0.62)' }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: inkAt(onAccent, 0.62) }}>Today&apos;s minute</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: inkAt(onAccent, 0.62) }}>
                   {PATHS.find((p) => p.id === minute.path)?.title}
                 </Text>
               </View>
               <Animated.View key={minute.id} entering={FadeIn.duration(MOTION.duration.fast)} style={{ minHeight: 48, gap: SPACE.xs }}>
-                <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, lineHeight: 26, letterSpacing: -0.5, color: '#000' }}>
+                <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, lineHeight: 26, letterSpacing: -0.5, color: onAccent }}>
                   {minute.title}
                 </Text>
-                <Text style={{ ...TYPE.caption, fontSize: SIZE.sm, lineHeight: 18, color: 'rgba(0,0,0,0.7)' }}>{minute.summary}</Text>
+                <Text style={{ ...TYPE.caption, fontSize: SIZE.sm, lineHeight: 18, color: inkAt(onAccent, 0.7) }}>{minute.summary}</Text>
               </Animated.View>
               <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                 <Pressable
                   onPress={() => open(minute)}
-                  style={{ flex: 1, backgroundColor: '#000', borderRadius: RADIUS.md, minHeight: 46, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ flex: 1, backgroundColor: onAccent, borderRadius: RADIUS.md, minHeight: 46, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.em }}>Start · {minute.minutes} min</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.em }}>Start · {minute.minutes} min</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => {
@@ -164,14 +167,14 @@ export function LearnHome() {
                     alignItems: 'center',
                     gap: SPACE.sm,
                     borderWidth: 1.5,
-                    borderColor: 'rgba(0,0,0,0.28)',
+                    borderColor: inkAt(onAccent, 0.28),
                     borderRadius: RADIUS.md,
                     paddingHorizontal: SPACE.md,
                     minHeight: 46,
                   }}
                 >
-                  <Icon name="rotate" size={14} color="#000" strokeWidth={2.2} />
-                  <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: '#000' }}>Surprise me</Text>
+                  <Icon name="rotate" size={14} color={onAccent} strokeWidth={2.2} />
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: onAccent }}>Surprise me</Text>
                 </Pressable>
               </View>
             </View>
@@ -204,7 +207,7 @@ export function LearnHome() {
               >
                 <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, backgroundColor: colors.em }} />
                 <View style={{ flex: 1, gap: SPACE.xs }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                     <Icon name="spark" size={11} color={colors.em} strokeWidth={2.2} />
                     <Text style={{ ...TYPE.caption, color: colors.em }}>{l.trigger?.why}</Text>
                   </View>
@@ -268,12 +271,12 @@ export function LearnHome() {
                       </View>
                     </AnimatedRing>
                   )}
-                  <View style={{ gap: 2 }}>
+                  <View style={{ gap: SPACE.xs }}>
                     <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: held ? colors.mutedHi : colors.white }}>{p.title}</Text>
                     {held ? (
-                      <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: colors.mutedHi }}>{p.held}</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: colors.mutedHi }}>{p.held}</Text>
                     ) : (
-                      <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: colors.mutedHi }}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: colors.mutedHi }}>
                         <Text style={{ color: colors.em }}>{Math.floor(score)}</Text> of {ls.length} lessons
                       </Text>
                     )}
@@ -294,7 +297,7 @@ export function LearnHome() {
                 feel="dim"
                 onPress={() => {
                   haptic('light');
-                  setGuideId(g.id);
+                  router.push({ pathname: '/learn/guide/[id]', params: { id: g.id } });
                 }}
                 style={{
                   flexDirection: 'row',
@@ -327,7 +330,7 @@ export function LearnHome() {
             marginTop: SPACE.sm,
           }}
         >
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, gap: SPACE.xs }}>
             <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white }}>Underline new words</Text>
             <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
               {Object.keys(progress.known).length} learned. Tap an underlined word for its meaning.
@@ -336,7 +339,7 @@ export function LearnHome() {
           <Toggle on={!progress.termsOff} onToggle={() => setTermsOff(!progress.termsOff)} />
         </View>
         {Object.keys(progress.known).length ? (
-          <Pressable onPress={resetTerms} style={{ alignSelf: 'center', paddingVertical: SPACE.sm }}>
+          <Pressable onPress={resetTerms} hitSlop={{ left: 16, right: 16 }} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingVertical: SPACE.sm }}>
             <Text style={{ ...TYPE.caption, color: colors.mutedHi, textDecorationLine: 'underline' }}>Show learned words again</Text>
           </Pressable>
         ) : null}

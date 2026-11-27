@@ -4,12 +4,13 @@
 //
 // The slider is drawn here with PanResponder rather than a slider package:
 // a new native dependency would change the fingerprint and need a store build.
-import React, { useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { PanResponder, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
+import { useOnAccent } from '../nutrition/kit';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
@@ -39,7 +40,7 @@ function Explain({ title, body }: { title: string; body: string }) {
         borderColor: colors.border,
         borderRadius: RADIUS.lg,
         padding: SPACE.lg,
-        gap: 6,
+        gap: SPACE.sm,
       }}
     >
       <Text style={{ ...TYPE.rowTitle, color: colors.white }}>{title}</Text>
@@ -57,9 +58,9 @@ export function TextCard({ card }: { card: TextCardT }) {
       {/* The lesson's main reading text: TYPE.body's face, one ladder step up so long prose stays easy to read. */}
       <LearnText style={{ ...TYPE.body, fontSize: SIZE.md, lineHeight: 24, color: colors.text }}>{card.body}</LearnText>
       {card.panda ? (
-        <Animated.View entering={FadeIn.duration(MOTION.duration.nav).delay(200)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md, marginTop: 6 }}>
+        <Animated.View entering={FadeIn.duration(MOTION.duration.nav).delay(200)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md, marginTop: SPACE.sm }}>
           <Mascot pose="happy" size={58} />
-          <View style={{ flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.lg, borderBottomLeftRadius: 4, padding: SPACE.md }}>
+          <View style={{ flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.lg, borderBottomLeftRadius: RADIUS.sm, padding: SPACE.md }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, lineHeight: 21, color: colors.white }}>{card.panda}</Text>
           </View>
         </Animated.View>
@@ -71,18 +72,42 @@ export function TextCard({ card }: { card: TextCardT }) {
 // ─── SLIDER ──────────────────────────────────────────────────────────────────
 const THUMB = 28;
 
+/**
+ * The lesson player's scroll lock (C5 #17): the player is a ScrollView, so a
+ * slightly vertical drag on the slider could scroll the page mid-drag on iOS.
+ * The slider turns the page's scrolling off while a finger is on it.
+ */
+export const LessonScrollLock = createContext<(locked: boolean) => void>(() => {});
+
+/** Decimal places in a step (0.1 -> 1, 0.25 -> 2, 5 -> 0). */
+export function decimalsOf(step: number): number {
+  const s = String(step);
+  const dot = s.indexOf('.');
+  return dot < 0 ? 0 : s.length - dot - 1;
+}
+
+/** A slider value on the step grid, with float noise cut (0.6, never 0.6000000000000001). */
+export function onStep(v: number, step: number, min: number, max: number): number {
+  const snapped = Number((Math.round(v / step) * step).toFixed(decimalsOf(step)));
+  return Math.min(max, Math.max(min, snapped));
+}
+
 export function SliderCard({ card }: { card: SliderCardT }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C5 #3)
   const step = card.step ?? 1;
   const [value, setValue] = useState(card.start);
   const width = useRef(0);
   const last = useRef(card.start);
+  const lockScroll = useContext(LessonScrollLock);
+  // A slider unmounted mid-touch (Android back while dragging) must never leave the page locked.
+  useEffect(() => () => lockScroll(false), [lockScroll]);
 
   const snap = (x: number) => {
     const w = Math.max(1, width.current - THUMB);
     const t = Math.min(1, Math.max(0, (x - THUMB / 2) / w));
     const raw = card.min + t * (card.max - card.min);
-    return Math.min(card.max, Math.max(card.min, Math.round(raw / step) * step));
+    return onStep(raw, step, card.min, card.max);
   };
   const move = (x: number) => {
     const v = snap(x);
@@ -98,14 +123,19 @@ export function SliderCard({ card }: { card: SliderCardT }) {
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
-        // Keep the drag when the finger drifts vertically: the lesson screen
-        // isn't a scroll view, so nothing else needs the gesture.
+        // Keep the drag when the finger drifts vertically, and stop the lesson's
+        // ScrollView from taking it while the finger is down.
         onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: (e) => move(e.nativeEvent.locationX),
+        onPanResponderGrant: (e) => {
+          lockScroll(true);
+          move(e.nativeEvent.locationX);
+        },
         onPanResponderMove: (e) => move(e.nativeEvent.locationX),
+        onPanResponderRelease: () => lockScroll(false),
+        onPanResponderTerminate: () => lockScroll(false),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [card],
+    [card, lockScroll],
   );
 
   const zone = card.zones.find((z) => value <= z.upTo) ?? card.zones[card.zones.length - 1];
@@ -143,7 +173,7 @@ export function SliderCard({ card }: { card: SliderCardT }) {
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => {
           const d = e.nativeEvent.actionName === 'increment' ? step : -step;
-          const v = Math.min(card.max, Math.max(card.min, value + d));
+          const v = onStep(value + d, step, card.min, card.max);
           last.current = v;
           setValue(v);
         }}
@@ -167,7 +197,7 @@ export function SliderCard({ card }: { card: SliderCardT }) {
         />
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 3 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
         {card.zones.map((z, i) => {
           const lo = i === 0 ? card.min : card.zones[i - 1].upTo;
           const span = Math.max(1, Math.min(card.max, z.upTo) - lo);
@@ -189,7 +219,7 @@ export function SliderCard({ card }: { card: SliderCardT }) {
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.85}
-                style={{ ...TYPE.kicker, letterSpacing: 0.4, color: on ? '#000' : colors.mutedHi }}
+                style={{ ...TYPE.kicker, letterSpacing: 0.4, color: on ? onAccent : colors.mutedHi }}
               >
                 {z.label}
               </Text>
@@ -206,6 +236,7 @@ export function SliderCard({ card }: { card: SliderCardT }) {
 // ─── TAP SCALE ───────────────────────────────────────────────────────────────
 export function ScaleCard({ card }: { card: ScaleCardT }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C5 #3)
   const [pick, setPick] = useState<number | null>(null);
   const chosen = pick == null ? null : card.options[pick];
   const anySweet = card.options.some((o) => o.sweet);
@@ -214,7 +245,7 @@ export function ScaleCard({ card }: { card: ScaleCardT }) {
   return (
     <View style={{ gap: SPACE.md }}>
       <CardTitle>{card.title}</CardTitle>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
         {card.options.map((o, i) => {
           const on = pick === i;
           return (
@@ -242,7 +273,7 @@ export function ScaleCard({ card }: { card: ScaleCardT }) {
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                style={{ fontFamily: fonts.bold, fontSize: labelSize, color: on ? '#000' : colors.white }}
+                style={{ fontFamily: fonts.bold, fontSize: labelSize, color: on ? onAccent : colors.white }}
               >
                 {o.label}
               </Text>
@@ -251,7 +282,7 @@ export function ScaleCard({ card }: { card: ScaleCardT }) {
         })}
       </View>
       {card.hint && anySweet ? (
-        <Text style={{ ...TYPE.caption, color: colors.mutedHi, textAlign: 'center', marginTop: -6 }}>{card.hint}</Text>
+        <Text style={{ ...TYPE.caption, color: colors.mutedHi, textAlign: 'center' }}>{card.hint}</Text>
       ) : null}
       {chosen ? (
         <Explain title={chosen.title} body={chosen.body} />
@@ -263,7 +294,7 @@ export function ScaleCard({ card }: { card: ScaleCardT }) {
             borderStyle: 'dashed',
             borderRadius: RADIUS.lg,
             padding: SPACE.lg,
-            gap: 6,
+            gap: SPACE.sm,
           }}
         >
           <Text style={{ ...TYPE.rowTitle, color: colors.mutedHi }}>Tap one</Text>

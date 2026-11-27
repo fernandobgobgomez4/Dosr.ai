@@ -200,7 +200,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.red, { flexShrink: 1 }]}>Something feels wrong?</Text>
         </View>
       </Pressable>
-      <Pressable onPress={() => router.push('/learn/path/anabolics' as never)} style={{ marginTop: SPACE.sm, alignSelf: 'flex-start' }}>
+      <Pressable onPress={() => router.push({ pathname: '/learn/path/[id]', params: { id: 'anabolics' } })} hitSlop={{ right: 16 }} style={{ marginTop: SPACE.sm, alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.red, { color: colors.em }]}>Learn: Health on anabolics ›</Text>
       </Pressable>
 
