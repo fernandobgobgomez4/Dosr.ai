@@ -246,7 +246,8 @@ export function useGymActions() {
               },
         );
         return { ...w, lifts };
-      });
+        // A weight/rep edit: memory now, storage within 500 ms (C2 #2). Done saves at once.
+      }, { soon: true });
     },
     [unit],
   );

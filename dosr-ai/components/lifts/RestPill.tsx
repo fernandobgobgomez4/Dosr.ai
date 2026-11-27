@@ -4,7 +4,7 @@
 // - inline: inside the log sheet, above Add set, while you're still logging.
 // Accent while counting down; red at 0 with the overtime counting up, so you know to get back
 // under the bar. Tap the red pill to clear it. Logic lives in lib/restTimer.ts.
-import React, { useEffect, useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Pressable } from '../Pressable';
@@ -13,17 +13,18 @@ import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { endRest, fmtClock, nudgeRest, secondsLeft, useRest } from '../../lib/restTimer';
-import { useGym } from '../../lib/gymSession';
+import { useGymLive } from '../../lib/gymSession';
 import { useBottomChromeHidden } from '../Mascot';
 
 const R = 13;
 const CIRC = 2 * Math.PI * R;
 
-export function RestPill({ floating = false }: { floating?: boolean }) {
+// Memoised: Gym Mode's set screen re-renders on every rep tap; the pill keeps its own 250 ms tick.
+export const RestPill = memo(function RestPill({ floating = false }: { floating?: boolean }) {
   const { colors } = useTheme();
   const rest = useRest();
   // While a Gym Mode workout is live, its own pill carries the rest outside the layer (one pill, never two).
-  const gym = useGym();
+  const gymLive = useGymLive(); // start/end only, not every edit (C2 #2)
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!rest) return;
@@ -33,7 +34,7 @@ export function RestPill({ floating = false }: { floating?: boolean }) {
   }, [rest]);
   const chromeHidden = useBottomChromeHidden();
   if (!rest) return null;
-  if (floating && (gym.workout || chromeHidden)) return null;
+  if (floating && (gymLive || chromeHidden)) return null;
 
   const left = secondsLeft(rest, now);
   const over = left <= 0;
@@ -148,4 +149,4 @@ export function RestPill({ floating = false }: { floating?: boolean }) {
       {pill}
     </View>
   );
-}
+});

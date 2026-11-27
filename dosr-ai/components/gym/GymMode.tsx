@@ -7,7 +7,7 @@
 //
 // Every component here is top-level on purpose: a component defined inside another is a new type
 // each render, which remounts it and throws away its scroll (Fernando's "it restarts" bug class).
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { AppState, Image, Keyboard, Modal, ScrollView, Text, View } from 'react-native';
 import { AppTextInput } from '../Input';
@@ -36,13 +36,18 @@ import {
   currentSet,
   doneSets,
   expired,
+  flushGym,
   gymState,
   hydrateGym,
   minimizeGym,
   nextOpenLift,
   openGym,
+  sameGymBrief,
+  selGymBrief,
   totalSets,
   useGym,
+  useGymSelector,
+  type GymState,
   type GymWorkout,
 } from '../../lib/gymSession';
 import { GymLoader, LoaderNote, goStepFor } from './GymLoader';
@@ -72,19 +77,28 @@ function useUnits() {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Host: loads the account's workout, ends it 3 h after the last set, shows the layer.
+// The host reads two slices, not the workout: a rep tap wakes only GymScreen (C2 #2).
+const selShow = (s: GymState) => s.open && (!!s.workout || !!s.ended);
+const selWorkoutId = (s: GymState) => s.workout?.id;
 export function GymHost() {
   const { userId, hydrated } = useLocalUserId();
-  const g = useGym();
+  const show = useGymSelector(selShow);
+  const wid = useGymSelector(selWorkoutId);
   const { finish } = useGymActions();
   useEffect(() => {
     if (hydrated) hydrateGym(scopedKey('dosr_gym_workout', userId));
   }, [userId, hydrated]);
+  // Edits are written up to 500 ms late; leaving the app (home button, app switcher, lock) writes
+  // them now, so a kill from the background loses nothing.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s !== 'active' && flushGym());
+    return () => sub.remove();
+  }, []);
   // 3 h after the last set the workout wraps itself up (its sets are already saved; the plan moves on),
   // quietly: on a cold start, on coming back to the app, and while it sits open.
   // Only once the saved plan has loaded: finishing writes the plan, and a write before it loads
   // would replace the user's plan with the default (verifier, 11-17).
   const { hydrated: dataReady } = useAppData();
-  const wid = g.workout?.id;
   useEffect(() => {
     if (!dataReady) return;
     const check = () => {
@@ -99,7 +113,7 @@ export function GymHost() {
       clearInterval(t);
     };
   }, [finish, wid, dataReady]);
-  if (!g.open || (!g.workout && !g.ended)) return null;
+  if (!show) return null;
   return <GymScreen />;
 }
 
@@ -111,6 +125,8 @@ function GymScreen() {
   const drag = useSheetDrag(() => (g.ended ? closeSummary() : minimizeGym()));
   const [sheet, setSheet] = useState<null | 'swap' | 'plan' | 'end' | 'pick' | 'add' | 'split'>(null);
   const w = g.workout;
+  const openPlan = useCallback(() => setSheet('plan'), []);
+  const openSwap = useCallback(() => setSheet('swap'), []);
   // Android back: an open sheet closes first; then Gym Mode minimises (never ends).
   const back = () => (sheet ? setSheet(sheet === 'pick' ? 'swap' : sheet === 'add' ? 'plan' : null) : g.ended ? closeSummary() : minimizeGym());
   return (
@@ -118,9 +134,9 @@ function GymScreen() {
       <SheetRoot>
         <Animated.View style={[{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }, drag.style]}>
           <SheetGrip drag={drag} color={colors.borderHi}>
-            {g.ended ? <SummaryTop /> : w ? <TopBar w={w} onPlan={() => setSheet('plan')} /> : null}
+            {g.ended ? <SummaryTop /> : w ? <TopBar day={w.day} startedAt={w.startedAt} onPlan={openPlan} /> : null}
           </SheetGrip>
-          {g.ended ? <Summary w={g.ended} /> : w ? <SetScreen w={w} onSwap={() => setSheet('swap')} /> : null}
+          {g.ended ? <Summary w={g.ended} /> : w ? <SetScreen w={w} onSwap={openSwap} /> : null}
           {w && sheet === 'swap' && <SwapSheet w={w} onClose={() => setSheet(null)} onPickOwn={() => setSheet('pick')} />}
           {w && sheet === 'pick' && <PickSheet w={w} mode="swap" onClose={() => setSheet(null)} onBack={() => setSheet('swap')} />}
           {w && sheet === 'add' && <PickSheet w={w} mode="add" onClose={() => setSheet('plan')} onBack={() => setSheet('plan')} />}
@@ -133,7 +149,8 @@ function GymScreen() {
   );
 }
 
-function TopBar({ w, onPlan }: { w: GymWorkout; onPlan: () => void }) {
+// Memoised on the day and start time: an edit doesn't touch it, only its own clock does.
+const TopBar = memo(function TopBar({ day, startedAt, onPlan }: { day: DayKey; startedAt: number; onPlan: () => void }) {
   const { colors } = useTheme();
   const { gymPlan } = useAppData();
   const lift = partColors(useTheme().accentKey).lift;
@@ -142,18 +159,18 @@ function TopBar({ w, onPlan }: { w: GymWorkout; onPlan: () => void }) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  const mins = Math.max(0, Math.floor((now - w.startedAt) / 1000));
+  const mins = Math.max(0, Math.floor((now - startedAt) / 1000));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md }}>
       <IconBtn name="chevD" label="Minimise Gym Mode. Your sets are saved." onPress={minimizeGym} />
       <View style={{ alignItems: 'center' }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>Gym Mode · {dayName(gymPlan, w.day)}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>Gym Mode · {dayName(gymPlan, day)}</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: colors.white, marginTop: 2, fontVariant: ['tabular-nums'] }}>{fmtClock(mins)}</Text>
       </View>
       <Btn label="Plan" size="sm" onPress={onPlan} left={<Icon name="menu" size={15} color={colors.white} strokeWidth={2.4} />} />
     </View>
   );
-}
+});
 
 // ─────────────────────────────────────────────────────────────────────────────
 function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
@@ -285,11 +302,24 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
     editSet({ display: d });
     if (!wasPr && prior > 0 && estimate1RM(isNaN(d) ? 0 : d / (unit === 'lb' ? LB : 1), s.reps) > prior) say('overhead', 'That beats your best. PR pace.');
   };
+  // GymLoader is memoised (C2 #2): it gets callbacks that never change identity and a note that only
+  // changes with what it shows, so a rep tap doesn't redraw the plates, pins or dumbbells. The
+  // callback always runs this render's setWeight (the ref is refreshed after every render).
+  const setWeightRef = useRef(setWeight);
+  useLayoutEffect(() => {
+    setWeightRef.current = setWeight;
+  });
+  const onLoaderWeight = useCallback((d: number) => setWeightRef.current(d), []);
+  const onLoaderAssist = useCallback((a: number) => editSet({ assist: a }), [editSet]);
+  const loaderNote = useMemo(
+    () => <View style={{ alignItems: 'flex-end', gap: SPACE.sm }}><LoaderNote pr={pr} est={0} unit={unit} />{!pr && <DeltaTag delta={delta} unit={unit} />}</View>,
+    [pr, unit, delta],
+  );
 
   return (
     <>
       <ScrollView ref={scrollRef} contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingBottom: SPACE.lg, gap: SPACE.md }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <LiftPips w={w} color={lift} />
+        <LiftPips pips={w.lifts.map((l, k) => (k === w.li || l.sets.every((x) => x.done) ? '1' : '0')).join('')} li={w.li} set={Math.max(0, i)} sets={L.sets.length} color={lift} />
         <Animated.View key={`${L.exerciseId}:${w.lifts.filter((x, k) => k < w.li && x.exerciseId === L.exerciseId).length}`} entering={SlideInRight.duration(MOTION.duration.nav)} style={{ gap: SPACE.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md }}>
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -313,9 +343,9 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
             weight={display}
             assist={s.assist != null ? shown(s.assist) : undefined}
             bodyWeight={bw}
-            note={<View style={{ alignItems: 'flex-end', gap: SPACE.sm }}><LoaderNote pr={pr} est={0} unit={unit} />{!pr && <DeltaTag delta={delta} unit={unit} />}</View>}
-            onWeight={setWeight}
-            onAssist={(a) => editSet({ assist: a })}
+            note={loaderNote}
+            onWeight={onLoaderWeight}
+            onAssist={onLoaderAssist}
             bwCommitRef={bwCommit}
           />
 
@@ -412,14 +442,14 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   );
 }
 
-function LiftPips({ w, color }: { w: GymWorkout; color: string }) {
+// Memoised on plain values (one '1'/'0' per lift): a rep or weight edit leaves it alone.
+const LiftPips = memo(function LiftPips({ pips, li, set, sets, color }: { pips: string; li: number; set: number; sets: number; color: string }) {
   const { colors } = useTheme();
-  const i = currentSet(w);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
       <View style={{ flexDirection: 'row', gap: 5 /* own geometry: tight pip row */ }}>
-        {w.lifts.map((l, k) => {
-          const on = k === w.li || l.sets.every((x) => x.done);
+        {pips.split('').map((p, k) => {
+          const on = p === '1';
           return (
             <View key={k} style={{ width: 18, height: 10, justifyContent: 'center' }}>
               <View style={{ height: 4, borderRadius: 2, backgroundColor: on ? color : colors.border }} />
@@ -428,11 +458,11 @@ function LiftPips({ w, color }: { w: GymWorkout; color: string }) {
         })}
       </View>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ marginLeft: 'auto', fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>
-        lift {w.li + 1} of {w.lifts.length} · set {Math.max(0, i) + 1} of {w.lifts[w.li].sets.length}
+        lift {li + 1} of {pips.length} · set {set + 1} of {sets}
       </Text>
     </View>
   );
-}
+});
 
 function SetLadder({ w, lift, fw }: { w: GymWorkout; lift: string; fw: (kg: number) => string }) {
   const { colors } = useTheme();
@@ -849,11 +879,12 @@ function Summary({ w }: { w: GymWorkout }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // The pill above the tab bar while a workout is live and you're elsewhere. It stands in for the
 // floating rest pill (one pill, never two) and reopens Gym Mode.
+// While Gym Mode is open the pill reads null, so edits inside it don't wake the pill (C2 #2).
+const selPillWorkout = (s: GymState) => (s.open ? null : s.workout);
 export function GymPill() {
-  const g = useGym();
+  const w = useGymSelector(selPillWorkout);
   const hidden = useBottomChromeHidden();
-  const w = g.workout;
-  if (!w || g.open || hidden) return null;
+  if (!w || hidden) return null;
   return <GymPillLive w={w} />;
 }
 
@@ -900,20 +931,18 @@ function GymPillLive({ w }: { w: GymWorkout }) {
 /** Today's day for the Home card: the live workout's, else the next one in order. */
 export function useGymToday() {
   const { gymPlan, liftSessions } = useAppData();
-  const g = useGym();
-  const w = g.workout;
+  const w = useGymSelector(selGymBrief, sameGymBrief);
   const ds0 = (() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; })();
   const ended = !w && gymPlan.lastWorkout?.date === ds0 ? gymPlan.lastWorkout : null;
   const day = w?.day ?? ended?.day ?? nextDay(gymPlan);
   const today = new Date();
   const ds = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  const lifts = w ? w.lifts.map((l) => l.exerciseId) : ended ? ended.lifts : day ? liftsFor(gymPlan, day).map((p) => p.exerciseId) : [];
+  const lifts = w ? w.lifts : ended ? ended.lifts : day ? liftsFor(gymPlan, day).map((p) => p.exerciseId) : [];
   const doneIds = w
-    ? w.lifts.filter((l) => l.sets.every((s) => s.done)).map((l) => l.exerciseId)
+    ? w.doneIds
     : ended
       ? ended.done
       : lifts.filter((id) => liftSessions.some((s) => s.date === ds && s.exerciseId === id));
-  const i = w ? currentSet(w) : -1;
-  return { day, live: !!w, endedToday: !!ended, lifts, doneIds, currentLift: w ? w.lifts[w.li]?.exerciseId : undefined, currentSet: i, setsOf: w?.lifts[w.li]?.sets.length ?? 0, doneSets: w ? doneSets(w) : 0, totalSets: w ? totalSets(w) : 0 };
+  return { day, live: !!w, endedToday: !!ended, lifts, doneIds, currentLift: w?.currentLift, currentSet: w ? w.currentSet : -1, setsOf: w?.setsOf ?? 0, doneSets: w?.doneSets ?? 0, totalSets: w?.totalSets ?? 0 };
 }
 

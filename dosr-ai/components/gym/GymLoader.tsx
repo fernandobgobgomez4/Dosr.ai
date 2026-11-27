@@ -6,7 +6,7 @@
 // Controlled by weight: the set screen owns the set's weight (display unit) and, for assisted
 // lifts, the counterweight. This keeps each loader's own drawing state (which plates, which pin)
 // and re-derives it when the weight changes from outside (Load, Go ↑, the next set).
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
@@ -27,7 +27,9 @@ import { Btn, useOnAccent } from '../nutrition/kit';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-export function GymLoader({
+// Memoised (C2 #2): the set screen re-renders on every rep tap; the loader only when its weight,
+// counterweight, note or lift changes. Keep its callbacks stable (useCallback) or this does nothing.
+export const GymLoader = memo(function GymLoader({
   exerciseId,
   weight,
   assist,
@@ -260,7 +262,7 @@ export function GymLoader({
       </View>
     </LoaderPanel>
   );
-}
+});
 
 /** One real step up on this lift's loader: the next pin, else the smallest pair of plates. */
 export function goStepFor(exerciseId: string, unitSystem: string, setups: ReturnType<typeof useAppData>['machineSetups'], custom: { id: string; equip: string }[]): number {

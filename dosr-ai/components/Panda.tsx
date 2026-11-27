@@ -38,7 +38,7 @@ import { playSound, setSoundsEnabled, type SoundName } from '../lib/sound';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { useCalmMotion } from '../lib/useCalmMotion';
 import { useLiteLiftOpen } from '../lib/liteLift';
-import { useGym } from '../lib/gymSession';
+import { useGymLive } from '../lib/gymSession';
 
 const IMG = {
   'peek-neutral': require('../assets/mascot/peek-neutral.png'),
@@ -248,7 +248,7 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent) => void; 
   const [settled, setSettled] = useState(false);
   const liteLift = useLiteLiftOpen();
   // A live Gym Mode workout saves each set as it goes: the reaction waits for the workout to end (Home audit 11-21).
-  const gymLive = !!useGym().workout;
+  const gymLive = useGymLive(); // start/end only, not every Gym Mode tap (C2 #2)
   // Rows saved during a held workout all land at once when it ends: judge them as one log, not a sync.
   const heldGym = useRef(false);
   const seenLifts = useRef<Set<string>>(new Set());

@@ -19,7 +19,7 @@ import { usePersistentState } from './storage';
 import { useRevenueCat } from './RevenueCatContext';
 import { SHUTTER_LIFETIME } from '../components/ShutterToast';
 import { useAutoPaywallBudget } from './autoPaywall';
-import { gymState, useGym } from './gymSession';
+import { gymState, useGymBusy } from './gymSession';
 
 // The first dose of the day gets the ring toast; the sheet slides up a beat
 // after it has left.
@@ -56,8 +56,7 @@ export function useFirstDosePaywall() {
 
   // First dose logged during a live workout: hold the sheet until the workout ends (rule 12: wait, don't drop).
   // "Ended" = no workout AND the summary closed (gym.open stays true while it's on screen).
-  const gym = useGym();
-  const inGym = !!gym.workout || gym.open;
+  const inGym = useGymBusy(); // a boolean: not woken by every Gym Mode edit (C2 #2)
   useEffect(() => {
     if (!inGym && heldOpen.current) {
       const open = heldOpen.current;

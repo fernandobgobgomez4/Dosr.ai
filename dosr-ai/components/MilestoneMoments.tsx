@@ -20,7 +20,7 @@ import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { isTourEventsActive } from '../lib/tourEvents';
 import { useCelebrate, type MomentArt } from './Celebration';
 import { useAutoPaywallBudget } from '../lib/autoPaywall';
-import { useGym } from '../lib/gymSession';
+import { useGymBusy } from '../lib/gymSession';
 import { useLiteLiftOpen } from '../lib/liteLift';
 
 type Kind = 'meal' | 'workout' | 'pr' | 'protein';
@@ -53,10 +53,10 @@ export function MilestoneMoments() {
   const budget = useAutoPaywallBudget();
   // Never mid-workout (11-17): Gym Mode writes each set to history as you go, so the first-workout /
   // PR moment (and its paywall) waits until the workout is over and you're back out.
-  const gym = useGym();
+  const gymBusy = useGymBusy(); // a boolean: wakes on start/open/end, not every edit (C2 #2)
   // The Home quick lift logger saves set by set too: wait for it to close, then judge the whole row.
   const liteLift = useLiteLiftOpen();
-  const inGym = !!gym.workout || gym.open || liteLift;
+  const inGym = gymBusy || liteLift;
   const { userId, hydrated: userHydrated } = useLocalUserId();
   const [seen, setSeen, seenHydrated] = usePersistentState<Seen>(scopedKey('milestones', userId), { done: {} });
 

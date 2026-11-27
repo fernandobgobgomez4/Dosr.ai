@@ -13,7 +13,7 @@ import { C, fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from 
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { DAY_SHORT, dayName, liftsFor, nextDay, splitName, weekStrip, type DayKey } from '../../lib/gymPlan';
-import { openGym, useGym } from '../../lib/gymSession';
+import { openGym, useGymSelector, useGymWorkout, type GymState } from '../../lib/gymSession';
 import { LiftPickerList, PlanEditor } from './GymMode';
 import { SplitSetupSheet } from './SplitSetup';
 import { useGymActions } from './useGymActions';
@@ -22,12 +22,20 @@ import { parseLocalDate } from '../../lib/dates';
 
 const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+// The card reads only the live workout's day (C2 #2): a rep tap in Gym Mode doesn't redraw the
+// Tracked lifts page under it. The day editor reads the whole workout, and only while it's open.
+const selLiveDay = (s: GymState) => s.workout?.day ?? null;
+function LivePlanEditor({ day, onAdd }: { day: DayKey; onAdd: () => void }) {
+  const w = useGymWorkout();
+  return <PlanEditor day={day} live={w?.day === day ? w : null} onAdd={onAdd} />;
+}
+
 export function GymModeCard() {
   const { colors, accentKey } = useTheme();
   const lift = partColors(accentKey).lift;
   const { gymPlan, setGymPlan } = useAppData();
   const { all, start, addLift } = useGymActions();
-  const g = useGym();
+  const liveDay = useGymSelector(selLiveDay);
   const week = weekStrip(gymPlan);
   // Re-derived when the day turns (midnight, or back to the front on a new day), so an app left
   // open overnight doesn't keep highlighting yesterday (C2 #34).
@@ -132,7 +140,7 @@ export function GymModeCard() {
             </View>
             <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
               <Btn label="Edit day" size="md" flex={1} onPress={() => setSheet('edit')} />
-              {g.workout ? (
+              {liveDay ? (
                 <Btn kind="primary" size="md" flex={1} label="Back to Gym Mode" onPress={openGym} />
               ) : (
                 <Btn kind="primary" size="md" flex={1} label={selDay === next ? 'Start Gym Mode' : `Start ${dayName(gymPlan, selDay)} instead`} onPress={() => start(selDay)} />
@@ -153,7 +161,7 @@ export function GymModeCard() {
           {sheet === 'add' ? (
             <LiftPickerList exclude={plan.map((p) => p.exerciseId)} actionLabel="Add" onPick={(e) => addDayLift(e.id)} />
           ) : (
-            <PlanEditor day={editDay} live={g.workout?.day === editDay ? g.workout : null} onAdd={() => setSheet('add')} />
+            <LivePlanEditor day={editDay} onAdd={() => setSheet('add')} />
           )}
         </LiteSheet>
       )}
@@ -163,7 +171,7 @@ export function GymModeCard() {
   // Adding from the week page edits that day's plan (not today's live workout, unless it's the same day).
   function addDayLift(id: string) {
     if (!editDay) return;
-    if (g.workout?.day === editDay) {
+    if (liveDay === editDay) {
       addLift(id);
       return;
     }

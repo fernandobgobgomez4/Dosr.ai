@@ -14,7 +14,7 @@ import { track } from '../../lib/analytics';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES } from '../../lib/lifts';
 import { BEST_FIT, DAY_NAME, DEFAULT_DAYS, SPLITS, liftsFor, type GymPlan, type SplitKey } from '../../lib/gymPlan';
-import { gymState, useGym } from '../../lib/gymSession';
+import { gymState, useGymLive } from '../../lib/gymSession';
 
 const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 type Fixed = Exclude<SplitKey, 'custom'>;
@@ -28,7 +28,7 @@ function weekOf(split: SplitKey, days: boolean[]) {
 export function SplitSetupSheet({ inline, onClose }: { inline?: boolean; onClose: () => void }) {
   const { colors } = useTheme();
   const { gymPlan, setGymPlan } = useAppData();
-  const { workout } = useGym();
+  const gymLive = useGymLive();
   const startSplit: Fixed = gymPlan.pending?.split && gymPlan.pending.split !== 'custom' ? gymPlan.pending.split : gymPlan.split === 'custom' ? 'ppl' : gymPlan.split;
   const startDays = gymPlan.pending?.days ?? gymPlan.days;
   const [step, setStep] = useState(0);
@@ -59,7 +59,7 @@ export function SplitSetupSheet({ inline, onClose }: { inline?: boolean; onClose
       </View>
       {step === 0 && <StepCount count={count} split={split} onCount={(n) => { setCount(n); setSplit(BEST_FIT[n]); setDays(DEFAULT_DAYS[n].slice()); }} onSplit={setSplit} />}
       {step === 1 && <StepDays count={count} days={days} onToggle={(k) => setDays((d) => d.map((v, j) => (j === k ? !v : v)))} />}
-      {step === 2 && <StepReview split={split} days={days} live={!!workout} />}
+      {step === 2 && <StepReview split={split} days={days} live={gymLive} />}
     </>
   );
   const footer = (
