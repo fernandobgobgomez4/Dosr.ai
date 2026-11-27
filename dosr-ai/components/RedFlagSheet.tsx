@@ -7,7 +7,7 @@ import { Linking, Modal, ScrollView, StyleSheet, Text, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts, TYPE } from '../lib/theme';
+import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
 import { localDateStr, parseLocalDate } from '../lib/dates';
@@ -51,7 +51,8 @@ export function RedFlagSheet({ onClose }: { onClose: () => void }) {
           <Pressable onPress={(e) => e.stopPropagation()} feel="none" style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[TYPE.sheetTitle, { color: colors.white }]}>Something feels wrong?</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>Tap what&apos;s happening. If any of these is happening now, don&apos;t wait.</Text>
-            <View style={{ marginTop: 10, gap: 6 }}>
+            {/* own geometry: gap 6 keeps the flag list one tight block */}
+            <View style={{ marginTop: SPACE.md, gap: 6 }}>
               {RED_FLAGS.map((f) => (
                 <Pressable
                   key={f.l}
@@ -62,11 +63,11 @@ export function RedFlagSheet({ onClose }: { onClose: () => void }) {
                   style={[styles.flag, { borderColor: colors.border }]}
                 >
                   <Text style={[styles.flagText, { color: colors.white }]}>{f.l}</Text>
-                  <Text style={{ color: '#f87171', fontSize: 16, fontFamily: fonts.bold }}>›</Text>
+                  <Text style={{ color: '#f87171', fontSize: SIZE.md, fontFamily: fonts.bold }}>›</Text>
                 </Pressable>
               ))}
             </View>
-            <Text style={[styles.sub, { color: colors.mutedHi, marginTop: 12 }]}>
+            <Text style={[styles.sub, { color: colors.mutedHi, marginTop: SPACE.md }]}>
               Something else, but not urgent? Log it in Symptoms and bring it up with your doctor.
             </Text>
           </Pressable>
@@ -91,7 +92,7 @@ export function RedFlagSheet({ onClose }: { onClose: () => void }) {
                 : "This can be serious. Call 911 or go to the nearest emergency room. Tell them what you've been taking: it changes how they treat you."}
             </Text>
             <View style={{ flex: 1 }} />
-            <Pressable onPress={() => call(stage.mind ? 'tel:988' : 'tel:911')} style={[styles.cbtn, { backgroundColor: '#ef4444' }]}>
+            <Pressable onPress={() => call(stage.mind ? 'tel:988' : 'tel:911')} style={[styles.cbtn, { backgroundColor: colors.red }]}>
               <Text style={[styles.cbtnText, { color: '#fff' }]}>{stage.mind ? 'Call 988' : 'Call 911'}</Text>
             </Pressable>
             {stage.mind && (
@@ -109,9 +110,9 @@ export function RedFlagSheet({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <Text style={styles.careKick}>SHOW THIS TO THE DOCTOR</Text>
-            <Text style={[styles.careTitle, { fontSize: 26, fontFamily: fonts.regular }]}>What I&apos;ve been taking</Text>
+            <Text style={[styles.careTitle, { fontSize: SIZE.xxl, fontFamily: fonts.regular }]}>What I&apos;ve been taking</Text>
             <Text style={styles.careBody}>From my DOSR-AI log, last 90 days.</Text>
-            <ScrollView style={{ flex: 1, marginTop: 8 }} contentContainerStyle={{ gap: 8 }}>
+            <ScrollView style={{ flex: 1, marginTop: SPACE.sm }} contentContainerStyle={{ gap: SPACE.sm }}>
               {list.length === 0 && <Text style={styles.careBody}>Nothing logged.</Text>}
               {list.map((c) => (
                 <View key={c.name} style={styles.cRow}>
@@ -133,18 +134,18 @@ export function RedFlagSheet({ onClose }: { onClose: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
-  sheet: { borderWidth: 1, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, paddingBottom: 34 },
-  sub: { fontSize: 12.5, fontFamily: fonts.regular, marginTop: 2, lineHeight: 17 },
-  flag: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1, borderRadius: 12 },
-  flagText: { flex: 1, fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold },
-  care: { flex: 1, backgroundColor: '#160606', paddingHorizontal: 22 },
-  careKick: { fontSize: 11, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: 1.3, color: '#f87171' },
-  careTitle: { fontSize: 30, lineHeight: 33, fontWeight: '800', fontFamily: fonts.extrabold, color: '#fff', letterSpacing: -0.8, marginTop: 14, marginBottom: 8 },
-  careBody: { fontSize: 14, lineHeight: 21, fontFamily: fonts.regular, color: '#fca5a5' },
-  cbtn: { height: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
-  cbtnText: { fontSize: 16, fontWeight: '900', fontFamily: fonts.black },
-  cRow: { borderWidth: 1, borderColor: 'rgba(239,68,68,0.3)', borderRadius: 12, padding: 14 },
-  cName: { fontSize: 20, fontWeight: '800', fontFamily: fonts.extrabold, color: '#fff' },
-  cMeta: { fontSize: 13, fontFamily: fonts.mono, color: '#fca5a5', marginTop: 4 },
+  backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
+  sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 }, // own geometry: bottom clears the home indicator
+  sub: { fontSize: SIZE.sm, fontFamily: fonts.regular, marginTop: 2, lineHeight: 18 },
+  flag: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, padding: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md },
+  flagText: { flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold },
+  care: { flex: 1, backgroundColor: '#160606', paddingHorizontal: SPACE.xl },
+  careKick: { fontSize: SIZE.xs, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: 1.3, color: '#f87171' },
+  careTitle: { fontSize: SIZE.xxl, lineHeight: 32, fontWeight: '800', fontFamily: fonts.extrabold, color: C.white, letterSpacing: -0.8, marginTop: SPACE.lg, marginBottom: SPACE.sm },
+  careBody: { fontSize: SIZE.md, lineHeight: 22, fontFamily: fonts.regular, color: '#fca5a5' },
+  cbtn: { height: 54, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center', marginTop: SPACE.md },
+  cbtnText: { fontSize: 16 /* own geometry: emergency call label never shrinks */, fontWeight: '900', fontFamily: fonts.black },
+  cRow: { borderWidth: 1, borderColor: 'rgba(239,68,68,0.3)', borderRadius: RADIUS.md, padding: SPACE.lg },
+  cName: { fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: C.white },
+  cMeta: { fontSize: SIZE.sm, fontFamily: fonts.mono, color: '#fca5a5', marginTop: SPACE.xs },
 });

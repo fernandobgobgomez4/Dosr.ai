@@ -31,7 +31,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH } from '../lib/depth';
 import { haptic } from '../lib/haptics';
-import { fonts } from '../lib/theme';
+import { C, fonts, RADIUS, SCRIM, SIZE, SPACE } from '../lib/theme';
 import {
   ALL_MARKERS,
   BLOODWORK_PANELS,
@@ -121,7 +121,7 @@ function ShimmerBar() {
         backgroundColor: colors.sub,
         borderRadius: 2,
         overflow: 'hidden',
-        marginTop: 6,
+        marginTop: SPACE.sm,
       }}
     >
       <Animated.View style={[{ width: BAND, height: 4 }, style]}>
@@ -408,20 +408,21 @@ export function BloodworkUploadSheet({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderTopLeftRadius: RADIUS.sheet,
+              borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
               maxHeight: '90%',
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              // own geometry: 20 side gutter and 28 bottom are the sheet's frame (4 off the scale either way)
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -431,7 +432,7 @@ export function BloodworkUploadSheet({
                   borderRadius: 2,
                   backgroundColor: colors.border,
                   alignSelf: 'center',
-                  marginBottom: 18,
+                  marginBottom: SPACE.lg,
                 }}
               />
 
@@ -440,15 +441,14 @@ export function BloodworkUploadSheet({
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
-                  marginBottom: 18,
-                  gap: 10,
+                  marginBottom: SPACE.lg,
+                  gap: SPACE.md,
                 }}
               >
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text
                     style={{
-                      fontSize: 20,
-                      fontWeight: '800',
+                      fontSize: SIZE.xl,
                       color: colors.white,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.5,
@@ -458,7 +458,7 @@ export function BloodworkUploadSheet({
                   </Text>
                   <Text
                     style={{
-                      fontSize: 12,
+                      fontSize: SIZE.xs, // one line that can carry a count: steps down, never up
                       color: colors.mutedHi,
                       marginTop: 2,
                       fontFamily: fonts.regular,
@@ -475,7 +475,7 @@ export function BloodworkUploadSheet({
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 10,
+                    borderRadius: RADIUS.md,
                     width: 40,
                     height: 40,
                     alignItems: 'center',
@@ -497,19 +497,19 @@ export function BloodworkUploadSheet({
                       borderWidth: 1,
                       borderColor: colors.emLine,
                       borderStyle: 'dashed',
-                      borderRadius: 14,
-                      paddingVertical: 30,
-                      paddingHorizontal: 18,
+                      borderRadius: RADIUS.lg,
+                      paddingVertical: 30, // own geometry: the drop zone's tall frame
+                      paddingHorizontal: SPACE.lg,
                       alignItems: 'center',
-                      gap: 10,
-                      marginBottom: 10,
+                      gap: SPACE.md,
+                      marginBottom: SPACE.md,
                     }}
                   >
                     <View
                       style={{
                         width: 54,
                         height: 54,
-                        borderRadius: 14,
+                        borderRadius: RADIUS.lg,
                         backgroundColor: colors.emDim,
                         borderWidth: 1,
                         borderColor: colors.emLine,
@@ -522,8 +522,7 @@ export function BloodworkUploadSheet({
                     <View style={{ alignItems: 'center' }}>
                       <Text
                         style={{
-                          fontSize: 14,
-                          fontWeight: '800',
+                          fontSize: SIZE.md,
                           color: colors.white,
                           fontFamily: fonts.extrabold,
                           letterSpacing: -0.21,
@@ -533,9 +532,9 @@ export function BloodworkUploadSheet({
                       </Text>
                       <Text
                         style={{
-                          fontSize: 11,
+                          fontSize: SIZE.xs,
                           color: colors.mutedHi,
-                          marginTop: 3,
+                          marginTop: SPACE.xs,
                           fontFamily: fonts.regular,
                           lineHeight: 16.5,
                           textAlign: 'center',
@@ -548,7 +547,8 @@ export function BloodworkUploadSheet({
                   </Pressable>
 
                   {/* Photo capture — snap or pick a lab report image */}
-                  <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
+                  {/* own geometry: two-up photo buttons, gap 10 and label size kept */}
+                  <View style={{ flexDirection: 'row', gap: 10, marginBottom: SPACE.md }}>
                     <Bounce
                       onPress={() => pickPhoto(true)}
                       style={{
@@ -557,17 +557,17 @@ export function BloodworkUploadSheet({
                         ...CARD_DEPTH,
                         borderWidth: 1,
                         borderColor: colors.border,
-                        borderRadius: 12,
-                        paddingVertical: 13,
+                        borderRadius: RADIUS.md,
+                        paddingVertical: SPACE.md,
                         minHeight: 48,
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 8,
+                        gap: SPACE.sm,
                       }}
                     >
                       <Icon name="camera" size={15} color={colors.em} strokeWidth={2} />
-                      <Text style={{ fontSize: 13.5, color: colors.text, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}>
+                      <Text style={{ fontSize: 13.5, color: colors.text, fontFamily: fonts.bold, letterSpacing: -0.13 }}>
                         Take a photo
                       </Text>
                     </Bounce>
@@ -579,17 +579,17 @@ export function BloodworkUploadSheet({
                         ...CARD_DEPTH,
                         borderWidth: 1,
                         borderColor: colors.border,
-                        borderRadius: 12,
-                        paddingVertical: 13,
+                        borderRadius: RADIUS.md,
+                        paddingVertical: SPACE.md,
                         minHeight: 48,
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 8,
+                        gap: SPACE.sm,
                       }}
                     >
                       <Icon name="upload" size={15} color={colors.em} strokeWidth={2} />
-                      <Text style={{ fontSize: 13.5, color: colors.text, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}>
+                      <Text style={{ fontSize: 13.5, color: colors.text, fontFamily: fonts.bold, letterSpacing: -0.13 }}>
                         Choose photo
                       </Text>
                     </Bounce>
@@ -602,23 +602,22 @@ export function BloodworkUploadSheet({
                       ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
-                      borderRadius: 12,
-                      paddingVertical: 12,
-                      paddingHorizontal: 16,
+                      borderRadius: RADIUS.md,
+                      paddingVertical: SPACE.md,
+                      paddingHorizontal: SPACE.lg,
                       minHeight: 44,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 8,
-                      marginBottom: 10,
+                      gap: SPACE.sm,
+                      marginBottom: SPACE.md,
                     }}
                   >
                     <Icon name="edit" size={14} color={colors.mutedHi} />
                     <Text
                       style={{
-                        fontSize: 14,
+                        fontSize: SIZE.md,
                         color: colors.text,
-                        fontWeight: '700',
                         fontFamily: fonts.bold,
                         letterSpacing: -0.14,
                       }}
@@ -632,25 +631,24 @@ export function BloodworkUploadSheet({
                       style={{
                         flexDirection: 'row',
                         alignItems: 'flex-start',
-                        gap: 8,
-                        paddingVertical: 10,
-                        paddingHorizontal: 12,
+                        gap: SPACE.sm,
+                        paddingVertical: SPACE.md,
+                        paddingHorizontal: SPACE.md,
                         backgroundColor: 'rgba(239,68,68,0.08)',
                         borderWidth: 1,
                         borderColor: 'rgba(239,68,68,0.3)',
-                        borderRadius: 11,
-                        marginBottom: 8,
+                        borderRadius: RADIUS.md,
+                        marginBottom: SPACE.sm,
                       }}
                     >
-                      <Icon name="warn" size={13} color="#ef4444" />
+                      <Icon name="warn" size={13} color={colors.red} />
                       <Text
                         style={{
                           flex: 1,
-                          fontSize: 11,
-                          color: '#ef4444',
+                          fontSize: SIZE.xs,
+                          color: colors.red,
                           fontFamily: fonts.semibold,
                           lineHeight: 15.4,
-                          fontWeight: '600',
                         }}
                       >
                         {scanError}
@@ -662,21 +660,21 @@ export function BloodworkUploadSheet({
                     style={{
                       flexDirection: 'row',
                       alignItems: 'flex-start',
-                      gap: 8,
-                      paddingVertical: 10,
-                      paddingHorizontal: 12,
+                      gap: SPACE.sm,
+                      paddingVertical: SPACE.md,
+                      paddingHorizontal: SPACE.md,
                       backgroundColor: colors.card,
                       ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
-                      borderRadius: 11,
+                      borderRadius: RADIUS.md,
                     }}
                   >
                     <Icon name="info" size={13} color={colors.mutedHi} />
                     <Text
                       style={{
                         flex: 1,
-                        fontSize: 11,
+                        fontSize: SIZE.xs,
                         color: colors.mutedHi,
                         fontFamily: fonts.regular,
                         lineHeight: 16,
@@ -699,11 +697,11 @@ export function BloodworkUploadSheet({
                 <>
                   <Text
                     style={{
-                      fontSize: 13,
+                      fontSize: SIZE.sm,
                       color: colors.text,
                       fontFamily: fonts.regular,
                       lineHeight: 20,
-                      marginBottom: 10,
+                      marginBottom: SPACE.md,
                     }}
                   >
                     To read your marker values, the lab photo you choose is sent to Anthropic — a
@@ -711,11 +709,11 @@ export function BloodworkUploadSheet({
                   </Text>
                   <Text
                     style={{
-                      fontSize: 13,
+                      fontSize: SIZE.sm,
                       color: colors.text,
                       fontFamily: fonts.regular,
                       lineHeight: 20,
-                      marginBottom: 10,
+                      marginBottom: SPACE.md,
                     }}
                   >
                     Only the photo is sent — nothing else about you, such as your name, demographics,
@@ -723,11 +721,11 @@ export function BloodworkUploadSheet({
                   </Text>
                   <Text
                     style={{
-                      fontSize: 11.5,
+                      fontSize: SIZE.xs,
                       color: colors.mutedHi,
                       fontFamily: fonts.regular,
                       lineHeight: 17,
-                      marginBottom: 18,
+                      marginBottom: SPACE.lg,
                     }}
                   >
                     Prefer not to? You can enter your results by hand instead.
@@ -736,8 +734,8 @@ export function BloodworkUploadSheet({
                     onPress={acceptScanConsent}
                     style={{
                       backgroundColor: colors.em,
-                      borderRadius: 12,
-                      paddingVertical: 15,
+                      borderRadius: RADIUS.md,
+                      paddingVertical: SPACE.lg,
                       minHeight: 50,
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -745,8 +743,7 @@ export function BloodworkUploadSheet({
                   >
                     <Text
                       style={{
-                        fontSize: 14.5,
-                        fontWeight: '800',
+                        fontSize: SIZE.md,
                         color: '#000',
                         fontFamily: fonts.extrabold,
                         letterSpacing: -0.13,
@@ -758,17 +755,16 @@ export function BloodworkUploadSheet({
                   <Pressable
                     onPress={dismissScanConsent}
                     style={{
-                      paddingVertical: 13,
+                      paddingVertical: SPACE.md,
                       minHeight: 44,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      marginTop: 6,
+                      marginTop: SPACE.sm,
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 13,
-                        fontWeight: '700',
+                        fontSize: SIZE.sm,
                         color: colors.mutedHi,
                         fontFamily: fonts.bold,
                       }}
@@ -781,12 +777,11 @@ export function BloodworkUploadSheet({
 
               {/* ── SCANNING stage ─────────────────────────────────────── */}
               {stage === 'scanning' && (
-                <View style={{ alignItems: 'center', paddingVertical: 18, gap: 14 }}>
+                <View style={{ alignItems: 'center', paddingVertical: SPACE.lg, gap: SPACE.md }}>
                   <Mascot pose="scanning" size={108} />
                   <Text
                     style={{
-                      fontSize: 14,
-                      fontWeight: '800',
+                      fontSize: SIZE.md,
                       color: colors.white,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.21,
@@ -794,7 +789,7 @@ export function BloodworkUploadSheet({
                   >
                     Reading marker values…
                   </Text>
-                  <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono }}>
+                  <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono }}>
                     {filename}
                   </Text>
                   <ShimmerBar />
@@ -808,24 +803,23 @@ export function BloodworkUploadSheet({
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      gap: 9,
-                      paddingVertical: 10,
-                      paddingHorizontal: 12,
+                      gap: SPACE.sm,
+                      paddingVertical: SPACE.md,
+                      paddingHorizontal: SPACE.md,
                       backgroundColor: colors.emDim,
                       borderWidth: 1,
                       borderColor: colors.emLine,
-                      borderRadius: 11,
-                      marginBottom: 14,
+                      borderRadius: RADIUS.md,
+                      marginBottom: SPACE.lg,
                     }}
                   >
                     <Icon name="check" size={14} color={colors.em} strokeWidth={2.5} />
                     <Text
                       style={{
                         flex: 1,
-                        fontSize: 11.5,
+                        fontSize: SIZE.sm,
                         color: colors.em,
                         fontFamily: fonts.bold,
-                        fontWeight: '700',
                         letterSpacing: -0.115,
                       }}
                     >
@@ -833,7 +827,7 @@ export function BloodworkUploadSheet({
                     </Text>
                   </View>
 
-                  <View style={{ gap: 10, marginBottom: 12 }}>
+                  <View style={{ gap: SPACE.md, marginBottom: SPACE.md }}>
                     <View>
                       <Text style={LS}>Draw date</Text>
                       <DatePickerField value={drawDate} onChange={setDrawDate} />
@@ -851,7 +845,7 @@ export function BloodworkUploadSheet({
                     </View>
                   </View>
 
-                  <View style={{ gap: 5, marginBottom: 14 }}>
+                  <View style={{ gap: SPACE.xs, marginBottom: SPACE.lg }}>
                     {reviewItems.map(({ id, val, m }) => {
                       const num = typeof val === 'number' ? val : parseNum(String(val));
                       const status = !isNaN(num) ? markerStatus(num, m.range) : null;
@@ -860,9 +854,9 @@ export function BloodworkUploadSheet({
                         status === 'high' ||
                         status === 'low-far' ||
                         status === 'high-far'
-                          ? '#ef4444'
+                          ? C.red
                           : status === 'ok'
-                            ? '#10b981'
+                            ? C.em
                             : '#fbbf24';
                       return (
                         <View
@@ -871,21 +865,20 @@ export function BloodworkUploadSheet({
                             flexDirection: 'row',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            paddingVertical: 9,
-                            paddingHorizontal: 12,
-                            gap: 8,
+                            paddingVertical: SPACE.sm,
+                            paddingHorizontal: SPACE.md,
+                            gap: SPACE.sm,
                             backgroundColor: colors.card,
                             borderWidth: 1,
                             borderColor: colors.border,
-                            borderRadius: 9,
+                            borderRadius: RADIUS.md,
                           }}
                         >
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text
                               style={{
-                                fontSize: 11.5,
+                                fontSize: SIZE.xs,
                                 color: colors.text,
-                                fontWeight: '600',
                                 fontFamily: fonts.semibold,
                                 letterSpacing: -0.115,
                               }}
@@ -894,7 +887,7 @@ export function BloodworkUploadSheet({
                             </Text>
                             <Text
                               style={{
-                                fontSize: 9.5,
+                                fontSize: SIZE.xs,
                                 color: colors.mutedHi,
                                 fontFamily: fonts.mono,
                                 marginTop: 1,
@@ -923,7 +916,8 @@ export function BloodworkUploadSheet({
                                 backgroundColor: colors.bg,
                                 borderWidth: 1,
                                 borderColor: `${sColor}55`,
-                                borderRadius: 6,
+                                // own geometry: the fixed-width value box; lab values never shrink
+                                borderRadius: RADIUS.sm,
                                 paddingVertical: 5,
                                 paddingHorizontal: 7,
                                 color: sColor,
@@ -934,9 +928,8 @@ export function BloodworkUploadSheet({
                             />
                             <Text
                               style={{
-                                fontSize: 9,
+                                fontSize: 9, // own geometry: unit beside the fixed-width value box (units never shrink)
                                 color: colors.mutedHi,
-                                fontWeight: '500',
                                 fontFamily: fonts.medium,
                               }}
                             >
@@ -953,17 +946,16 @@ export function BloodworkUploadSheet({
                     haptic={null}
                     style={{
                       backgroundColor: colors.em,
-                      paddingVertical: 16,
+                      paddingVertical: SPACE.lg,
                       minHeight: 52,
-                      borderRadius: 12,
+                      borderRadius: RADIUS.md,
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 15,
-                        fontWeight: '800',
+                        fontSize: SIZE.md,
                         fontFamily: fonts.extrabold,
                         color: '#000',
                         letterSpacing: -0.135,
@@ -981,36 +973,36 @@ export function BloodworkUploadSheet({
                   {/* If we got here from a photo, show it so the values are easy
                       to read off while typing. */}
                   {photoUri && (
-                    <View style={{ marginBottom: 12 }}>
+                    <View style={{ marginBottom: SPACE.md }}>
                       <Image
                         source={{ uri: photoUri }}
-                        style={{ width: '100%', height: 200, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}
+                        style={{ width: '100%', height: 200, borderRadius: RADIUS.md, borderWidth: 1, borderColor: colors.border }}
                         contentFit="contain"
                       />
                       <View
                         style={{
                           flexDirection: 'row',
                           alignItems: 'flex-start',
-                          gap: 8,
-                          paddingVertical: 9,
-                          paddingHorizontal: 11,
+                          gap: SPACE.sm,
+                          paddingVertical: SPACE.sm,
+                          paddingHorizontal: SPACE.md,
                           backgroundColor: colors.card,
                           ...CARD_DEPTH,
                           borderWidth: 1,
                           borderColor: colors.border,
-                          borderRadius: 11,
-                          marginTop: 8,
+                          borderRadius: RADIUS.md,
+                          marginTop: SPACE.sm,
                         }}
                       >
                         <Icon name="info" size={13} color={colors.mutedHi} />
-                        <Text style={{ flex: 1, fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 16 }}>
+                        <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 16 }}>
                           Auto-scan reads photos once it&apos;s enabled on the server. For now, type the
                           values off your photo below — only filled-in markers are saved.
                         </Text>
                       </View>
                     </View>
                   )}
-                  <View style={{ gap: 10, marginBottom: 12 }}>
+                  <View style={{ gap: SPACE.md, marginBottom: SPACE.md }}>
                     <View>
                       <Text style={LS}>Draw date</Text>
                       <DatePickerField value={drawDate} onChange={setDrawDate} />
@@ -1032,8 +1024,9 @@ export function BloodworkUploadSheet({
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
+                    // own geometry: the panel chips keep their size, corners and 5 gap
                     contentContainerStyle={{ gap: 5, paddingBottom: 2 }}
-                    style={{ marginBottom: 12 }}
+                    style={{ marginBottom: SPACE.md }}
                   >
                     {BLOODWORK_PANELS.map((p) => {
                       const active = panelTab === p.id;
@@ -1056,8 +1049,7 @@ export function BloodworkUploadSheet({
                         >
                           <Text
                             style={{
-                              fontSize: 12.5,
-                              fontWeight: '700',
+                              fontSize: 12.5, // own geometry: chip label
                               fontFamily: fonts.bold,
                               color: active ? p.color : colors.mutedHi,
                             }}
@@ -1071,10 +1063,10 @@ export function BloodworkUploadSheet({
 
                   <Text
                     style={{
-                      fontSize: 11,
+                      fontSize: SIZE.xs,
                       color: colors.mutedHi,
                       fontFamily: fonts.regular,
-                      marginBottom: 10,
+                      marginBottom: SPACE.md,
                       lineHeight: 16,
                     }}
                   >
@@ -1082,7 +1074,7 @@ export function BloodworkUploadSheet({
                     filled-in markers are saved.
                   </Text>
 
-                  <View style={{ gap: 5, marginBottom: 14 }}>
+                  <View style={{ gap: SPACE.xs, marginBottom: SPACE.lg }}>
                     {selectedPanel.markers.map((m) => {
                       const v = extracted[m.id];
                       const hasValue = v !== undefined && v !== null && v !== '';
@@ -1093,9 +1085,9 @@ export function BloodworkUploadSheet({
                         status === 'high' ||
                         status === 'low-far' ||
                         status === 'high-far'
-                          ? '#ef4444'
+                          ? C.red
                           : status === 'ok'
-                            ? '#10b981'
+                            ? C.em
                             : status
                               ? '#fbbf24'
                               : colors.mutedHi;
@@ -1106,21 +1098,20 @@ export function BloodworkUploadSheet({
                             flexDirection: 'row',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            paddingVertical: 8,
-                            paddingHorizontal: 12,
-                            gap: 8,
+                            paddingVertical: SPACE.sm,
+                            paddingHorizontal: SPACE.md,
+                            gap: SPACE.sm,
                             backgroundColor: hasValue ? colors.card : 'transparent',
                             borderWidth: 1,
                             borderColor: hasValue ? `${sColor}55` : colors.border,
-                            borderRadius: 9,
+                            borderRadius: RADIUS.md,
                           }}
                         >
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text
                               style={{
-                                fontSize: 11.5,
+                                fontSize: SIZE.xs,
                                 color: hasValue ? colors.text : colors.mutedHi,
-                                fontWeight: '600',
                                 fontFamily: fonts.semibold,
                                 letterSpacing: -0.115,
                               }}
@@ -1129,7 +1120,7 @@ export function BloodworkUploadSheet({
                             </Text>
                             <Text
                               style={{
-                                fontSize: 9.5,
+                                fontSize: SIZE.xs,
                                 color: colors.mutedHi,
                                 fontFamily: fonts.mono,
                                 marginTop: 1,
@@ -1159,7 +1150,8 @@ export function BloodworkUploadSheet({
                                 backgroundColor: colors.bg,
                                 borderWidth: 1,
                                 borderColor: colors.border,
-                                borderRadius: 6,
+                                // own geometry: the fixed-width value box; lab values never shrink
+                                borderRadius: RADIUS.sm,
                                 paddingVertical: 5,
                                 paddingHorizontal: 7,
                                 color: sColor,
@@ -1170,9 +1162,8 @@ export function BloodworkUploadSheet({
                             />
                             <Text
                               style={{
-                                fontSize: 9,
+                                fontSize: 9, // own geometry: unit beside the fixed-width value box (units never shrink)
                                 color: colors.mutedHi,
-                                fontWeight: '500',
                                 fontFamily: fonts.medium,
                               }}
                             >
@@ -1192,17 +1183,16 @@ export function BloodworkUploadSheet({
                       backgroundColor: Object.keys(extracted).length === 0 ? colors.card : colors.em,
                       borderWidth: Object.keys(extracted).length === 0 ? 1 : 0,
                       borderColor: colors.border,
-                      paddingVertical: 16,
+                      paddingVertical: SPACE.lg,
                       minHeight: 52,
-                      borderRadius: 12,
+                      borderRadius: RADIUS.md,
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 15,
-                        fontWeight: '800',
+                        fontSize: SIZE.md,
                         fontFamily: fonts.extrabold,
                         color: Object.keys(extracted).length === 0 ? colors.mutedHi : '#000',
                         letterSpacing: -0.135,

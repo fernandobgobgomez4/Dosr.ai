@@ -24,7 +24,7 @@ import { CARD_DEPTH } from '../lib/depth';
 import { useAppData } from '../lib/AppDataContext';
 import { usePersistentState } from '../lib/storage';
 import { useLocalUserId, scopedKey } from '../lib/localUserId';
-import { fonts } from '../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { LIBRARY } from '../lib/compounds';
 import { buildDoseSchedule, concentrationAt } from '../lib/pk';
@@ -137,27 +137,25 @@ export function SerumLevelsView() {
   });
 
   const kicker = {
-    fontSize: 11,
+    fontSize: SIZE.xs,
     color: colors.mutedHi,
-    fontWeight: '600' as const,
     fontFamily: fonts.semibold,
     letterSpacing: 1.1,
     textTransform: 'uppercase' as const,
   };
 
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: SPACE.md }}>
       {/* Header */}
       <View>
         <Text style={kicker}>Pharmacokinetics</Text>
         <Text
           style={{
-            fontSize: 28,
-            fontWeight: '800',
+            fontSize: SIZE.xxl,
             color: colors.white,
             fontFamily: fonts.extrabold,
             lineHeight: 30.8,
-            marginTop: 3,
+            marginTop: SPACE.xs,
             letterSpacing: -0.84,
           }}
         >
@@ -174,19 +172,19 @@ export function SerumLevelsView() {
           ...CARD_DEPTH,
           borderWidth: 1,
           borderColor: colors.border,
-          borderRadius: 11,
-          paddingVertical: 10,
-          paddingHorizontal: 13,
+          borderRadius: RADIUS.lg,
+          paddingVertical: SPACE.md,
+          paddingHorizontal: SPACE.md,
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 10,
+          gap: SPACE.md,
         }}
       >
         <View
           style={{
             width: 30,
             height: 30,
-            borderRadius: 8,
+            borderRadius: RADIUS.sm,
             backgroundColor: colors.emDim,
             borderWidth: 1,
             borderColor: colors.emLine,
@@ -199,25 +197,24 @@ export function SerumLevelsView() {
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text
             style={{
-              fontSize: 11.5,
+              fontSize: SIZE.sm,
               color: colors.white,
-              fontWeight: '700',
               fontFamily: fonts.bold,
               letterSpacing: -0.115,
             }}
           >
             Body weight · {wDisplay} {wUnit}
           </Text>
-          <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 1 }}>
+          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 1 }}>
             {synced ? 'Synced from your logged weight' : 'Used to model your serum levels'}
           </Text>
         </View>
         <Pressable
           onPress={openWeightEditor}
           hitSlop={6}
-          style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 16, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+          style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.sm, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Edit</Text>
+          <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.text }}>Edit</Text>
         </Pressable>
       </View>
 
@@ -229,27 +226,28 @@ export function SerumLevelsView() {
             style={{ flex: 1 }}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
-            <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+            <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
               <Pressable style={{ flex: 1 }} onPress={() => setEditingWeight(false)} />
               <View
                 style={{
                   backgroundColor: colors.surface,
-                  borderTopLeftRadius: 24,
-                  borderTopRightRadius: 24,
+                  borderTopLeftRadius: RADIUS.sheet,
+                  borderTopRightRadius: RADIUS.sheet,
                   borderWidth: 1,
                   borderColor: colors.border,
+                  // own geometry: 20 side gutter and 32 bottom (home indicator) are the sheet's frame
                   paddingHorizontal: 20,
-                  paddingTop: 14,
+                  paddingTop: SPACE.lg,
                   paddingBottom: 32,
-                  gap: 12,
+                  gap: SPACE.md,
                 }}
               >
                 <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center' }} />
                 <View>
-                  <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.45 }}>
+                  <Text style={{ fontSize: SIZE.lg, color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.45 }}>
                     Body weight
                   </Text>
-                  <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2 }}>
+                  <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2 }}>
                     Scales the serum-level model. Heavier body, lower modelled concentration.
                   </Text>
                 </View>
@@ -258,12 +256,12 @@ export function SerumLevelsView() {
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: 10,
+                    gap: SPACE.sm,
                     backgroundColor: colors.bg,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 11,
-                    paddingHorizontal: 14,
+                    borderRadius: RADIUS.md,
+                    paddingHorizontal: SPACE.lg,
                   }}
                 >
                   <AppTextInput
@@ -276,15 +274,15 @@ export function SerumLevelsView() {
                     placeholderTextColor={colors.muted}
                     style={{
                       flex: 1,
-                      paddingVertical: 14,
-                      fontSize: 22,
+                      paddingVertical: SPACE.lg,
+                      fontSize: SIZE.xl,
                       fontWeight: '800',
                       fontFamily: fonts.mono,
                       color: colors.white,
                       letterSpacing: -0.4,
                     }}
                   />
-                  <Text style={{ fontSize: 13, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
+                  <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}>
                     {wUnit}
                   </Text>
                 </FocusBox>
@@ -301,17 +299,17 @@ export function SerumLevelsView() {
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 7,
+                      gap: SPACE.sm,
                       backgroundColor: colors.emDim,
                       borderWidth: 1,
                       borderColor: colors.emLine,
-                      borderRadius: 11,
-                      paddingVertical: 12,
+                      borderRadius: RADIUS.md,
+                      paddingVertical: SPACE.md,
                       minHeight: 44,
                     }}
                   >
                     <Icon name="trend" size={14} color={colors.em} />
-                    <Text style={{ fontSize: 13, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
+                    <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>
                       Use my logged weight ({toDisplay(latestLoggedKg)} {wUnit})
                     </Text>
                   </Pressable>
@@ -321,14 +319,14 @@ export function SerumLevelsView() {
                   onPress={saveWeight}
                   style={{
                     backgroundColor: colors.em,
-                    borderRadius: 12,
-                    paddingVertical: 16,
+                    borderRadius: RADIUS.md,
+                    paddingVertical: SPACE.lg,
                     minHeight: 52,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
+                  <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
                     Save
                   </Text>
                 </Pressable>
@@ -346,21 +344,20 @@ export function SerumLevelsView() {
             borderWidth: 1,
             borderColor: colors.border,
             borderStyle: 'dashed',
-            borderRadius: 14,
-            paddingTop: 22,
-            paddingHorizontal: 16,
-            paddingBottom: 26,
+            borderRadius: RADIUS.lg,
+            paddingTop: SPACE.xl,
+            paddingHorizontal: SPACE.lg,
+            paddingBottom: SPACE.xl,
             alignItems: 'center',
           }}
         >
-          <View style={{ marginBottom: 10 }}>
+          <View style={{ marginBottom: SPACE.md }}>
             <Mascot pose="empty" size={84} />
           </View>
           <Text
             style={{
-              fontSize: 13,
+              fontSize: SIZE.sm,
               color: colors.text,
-              fontWeight: '700',
               fontFamily: fonts.bold,
               letterSpacing: -0.13,
               textAlign: 'center',
@@ -370,9 +367,9 @@ export function SerumLevelsView() {
           </Text>
           <Text
             style={{
-              fontSize: 11.5,
+              fontSize: SIZE.xs,
               color: colors.mutedHi,
-              marginTop: 3,
+              marginTop: SPACE.xs,
               fontFamily: fonts.regular,
               lineHeight: 17.25,
               textAlign: 'center',
@@ -390,7 +387,8 @@ export function SerumLevelsView() {
               ...CARD_DEPTH,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 14,
+              borderRadius: RADIUS.lg,
+              // own geometry: the chart's frame; the SVG width comes from this padding
               paddingTop: 14,
               paddingHorizontal: 10,
               paddingBottom: 6,
@@ -401,13 +399,14 @@ export function SerumLevelsView() {
                 flexDirection: 'row',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                marginBottom: 10,
-                paddingLeft: 4,
+                marginBottom: SPACE.md,
+                paddingLeft: SPACE.xs,
               }}
             >
               <Text
                 style={{
-                  fontSize: 10,
+                  fontSize: 10, // own geometry: shares a tight row with the three window pills
+                  flexShrink: 1,
                   color: colors.mutedHi,
                   fontWeight: '700',
                   fontFamily: fonts.bold,
@@ -417,7 +416,7 @@ export function SerumLevelsView() {
               >
                 Concentration · {windowDays * 2}d window
               </Text>
-              <View style={{ flexDirection: 'row', gap: 4 }}>
+              <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
                 {([3, 7, 14] as const).map((d) => {
                   const active = windowDays === d;
                   return (
@@ -429,6 +428,7 @@ export function SerumLevelsView() {
                         backgroundColor: active ? colors.em : colors.surface,
                         borderWidth: 1,
                         borderColor: active ? 'transparent' : colors.border,
+                        // own geometry: the 3d / 7d / 14d pills keep their size
                         borderRadius: 7,
                         paddingVertical: 9,
                         paddingHorizontal: 12,
@@ -436,7 +436,7 @@ export function SerumLevelsView() {
                     >
                       <Text
                         style={{
-                          fontSize: 12.5,
+                          fontSize: 12.5, // own geometry: pill label
                           fontWeight: '700',
                           fontFamily: fonts.mono,
                           color: active ? '#000' : colors.mutedHi,
@@ -595,10 +595,11 @@ export function SerumLevelsView() {
                 flexDirection: 'row',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                paddingHorizontal: 4,
-                marginTop: 4,
+                paddingHorizontal: SPACE.xs,
+                marginTop: SPACE.xs,
               }}
             >
+              {/* own geometry: chart axis labels under the curve */}
               <Text style={{ fontSize: 9, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
                 past
               </Text>
@@ -611,18 +612,14 @@ export function SerumLevelsView() {
           {/* Legend */}
           <Text
             style={{
-              fontSize: 10,
+              ...TYPE.kicker,
               color: colors.mutedHi,
-              fontWeight: '700',
-              fontFamily: fonts.bold,
-              letterSpacing: 1.2,
-              textTransform: 'uppercase',
               marginTop: 2,
             }}
           >
             Active compounds · {compounds.length}
           </Text>
-          <View style={{ gap: 7 }}>
+          <View style={{ gap: SPACE.sm }}>
             {compoundPeaks.map((cp, ci) => {
               const cmp = LIBRARY.find((c) => c.name === cp.compound);
               const col = colorFor(ci);
@@ -642,9 +639,9 @@ export function SerumLevelsView() {
                     backgroundColor: isActive ? colors.cardHi : colors.card,
                     borderWidth: 1,
                     borderColor: isActive ? `${col}66` : colors.border,
-                    borderRadius: 12,
-                    paddingVertical: 11,
-                    paddingHorizontal: 13,
+                    borderRadius: RADIUS.md,
+                    paddingVertical: SPACE.md,
+                    paddingHorizontal: SPACE.md,
                     overflow: 'hidden',
                   }}
                 >
@@ -665,16 +662,15 @@ export function SerumLevelsView() {
                       flexDirection: 'row',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      paddingLeft: 7,
-                      gap: 8,
+                      paddingLeft: SPACE.sm,
+                      gap: SPACE.sm,
                     }}
                   >
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text
                         style={{
-                          fontSize: 13,
+                          fontSize: SIZE.sm,
                           color: colors.white,
-                          fontWeight: '700',
                           fontFamily: fonts.bold,
                           letterSpacing: -0.13,
                         }}
@@ -683,7 +679,7 @@ export function SerumLevelsView() {
                       </Text>
                       <Text
                         style={{
-                          fontSize: 10.5,
+                          fontSize: SIZE.xs,
                           color: colors.mutedHi,
                           marginTop: 2,
                           fontFamily: fonts.mono,
@@ -696,7 +692,7 @@ export function SerumLevelsView() {
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text
                         style={{
-                          fontSize: 13,
+                          fontSize: SIZE.sm,
                           color: col,
                           fontWeight: '800',
                           fontFamily: fonts.mono,
@@ -707,9 +703,8 @@ export function SerumLevelsView() {
                       </Text>
                       <Text
                         style={{
-                          fontSize: 8,
+                          fontSize: 8, // own geometry: unit caption under the peak number (units never shrink; 11 would outgrow the number)
                           color: colors.mutedHi,
-                          fontWeight: '700',
                           letterSpacing: 0.48,
                           textTransform: 'uppercase',
                           marginTop: 1,
@@ -731,11 +726,11 @@ export function SerumLevelsView() {
               backgroundColor: colors.surface,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 10,
-              paddingVertical: 10,
-              paddingHorizontal: 12,
+              borderRadius: RADIUS.md,
+              paddingVertical: SPACE.md,
+              paddingHorizontal: SPACE.md,
               flexDirection: 'row',
-              gap: 8,
+              gap: SPACE.sm,
               alignItems: 'flex-start',
             }}
           >
@@ -744,10 +739,10 @@ export function SerumLevelsView() {
             </View>
             <Text
               style={{
-                fontSize: 10,
+                fontSize: SIZE.xs,
                 color: colors.mutedHi,
                 fontFamily: fonts.regular,
-                lineHeight: 14.5,
+                lineHeight: 15,
                 flex: 1,
               }}
             >

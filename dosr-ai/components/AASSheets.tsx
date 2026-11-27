@@ -8,7 +8,7 @@ import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts, TYPE } from '../lib/theme';
+import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
 import { parseLocalDate } from '../lib/dates';
@@ -58,18 +58,18 @@ export function AASLabsSheet({ onClose }: { onClose: () => void }) {
       <Text style={[styles.sub, { color: colors.mutedHi }]}>
         {last ? `Latest values · newest draw ${fmtDay(last)}` : 'No results yet'} · typical lab ranges, not a diagnosis
       </Text>
-      <ScrollView style={{ maxHeight: 420, marginTop: 8 }}>
+      <ScrollView style={{ maxHeight: 420, marginTop: SPACE.sm }}>
         {AAS_LAB_IDS.map((id) => {
           const m = MARKERS[id];
           if (!m) return null;
           const val = latest[id];
           const st = val ? markerStatus(val.v, m.range) : null;
           const hct = id === 'hct' && val ? hctNote(val.v) : null;
-          const color = hct ? (hct.tone === 'ok' ? '#10b981' : hct.tone === 'warn' ? '#f59e0b' : '#ef4444') : st ? statusColor(st) : colors.muted;
+          const color = hct ? (hct.tone === 'ok' ? C.em : hct.tone === 'warn' ? C.amber : C.red) : st ? statusColor(st) : colors.muted;
           return (
             <View key={id} style={[styles.lab, { borderTopColor: colors.border }]}>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.n, { color: colors.white }]}>{m.name}</Text>
+                <Text style={[styles.n, { color: colors.white, flexShrink: 1 }]}>{m.name}</Text>
                 <Text style={[styles.r, { color: colors.mutedHi }]}>
                   range {m.range[0]}–{m.range[1]} {m.unit}
                 </Text>
@@ -125,7 +125,7 @@ export function PhaseSheet({
     <Sheet onClose={onClose}>
       <Text style={[TYPE.sheetTitle, { color: colors.white }]}>Where are you now?</Text>
       <Text style={[styles.sub, { color: colors.mutedHi }]}>Your charts show each phase, so you can see before, during and after.</Text>
-      <View style={{ gap: 8, marginTop: 14 }}>
+      <View style={{ gap: SPACE.sm, marginTop: SPACE.lg }}>
         {OPTS.map((o) => {
           const on = o.p === phase;
           const c = PHASE_COLOR[o.p];
@@ -144,12 +144,12 @@ export function PhaseSheet({
                 <Text style={[styles.n, { color: colors.white }]}>{PHASE_LABEL[o.p]}</Text>
                 <Text style={[styles.r, { color: colors.mutedHi }]}>{o.s}</Text>
               </View>
-              {on && <Text style={{ color: c, fontFamily: fonts.extrabold, fontWeight: '800' }}>✓</Text>}
+              {on && <Text style={{ color: c, fontFamily: fonts.extrabold }}>✓</Text>}
             </Pressable>
           );
         })}
       </View>
-      <View style={[styles.lab, { borderTopColor: colors.border, marginTop: 14, alignItems: 'center' }]}>
+      <View style={[styles.lab, { borderTopColor: colors.border, marginTop: SPACE.lg, alignItems: 'center' }]}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.n, { color: colors.white }]}>Years of use before DOSR-AI</Text>
           <Text style={[styles.r, { color: colors.mutedHi }]}>Time on cycle, added up. A rough guess is fine.</Text>
@@ -169,21 +169,21 @@ export function PhaseSheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
-  sheet: { borderWidth: 1, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, paddingBottom: 34 },
-  sub: { fontSize: 12.5, fontFamily: fonts.regular, marginTop: 2, lineHeight: 17 },
-  lab: { flexDirection: 'row', gap: 10, paddingVertical: 10, borderTopWidth: 1 },
-  n: { fontSize: 13.5, fontWeight: '700', fontFamily: fonts.bold },
-  r: { fontSize: 10.5, fontFamily: fonts.mono, marginTop: 2 },
-  v: { fontSize: 13, fontWeight: '700', fontFamily: fonts.mono },
-  w: { fontSize: 11, fontFamily: fonts.regular, marginTop: 2 },
-  why: { fontSize: 12, lineHeight: 17, fontFamily: fonts.regular, marginTop: 10 },
-  btn: { marginTop: 14, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  btnText: { color: '#000', fontFamily: fonts.extrabold, fontWeight: '800', fontSize: 15 },
-  opt: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 12, padding: 12 },
+  backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
+  sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 }, // own geometry: bottom clears the home indicator
+  sub: { fontSize: SIZE.sm, fontFamily: fonts.regular, marginTop: 2, lineHeight: 18 },
+  lab: { flexDirection: 'row', gap: SPACE.sm, paddingVertical: SPACE.md, borderTopWidth: 1 },
+  n: { fontSize: SIZE.sm, fontFamily: fonts.bold },
+  r: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: 2 },
+  v: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.mono },
+  w: { fontSize: SIZE.xs, fontFamily: fonts.regular, marginTop: 2 },
+  why: { fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, marginTop: SPACE.md },
+  btn: { marginTop: SPACE.lg, height: 48, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
+  btnText: { color: '#000', fontFamily: fonts.extrabold, fontSize: SIZE.md },
+  opt: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.md },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12 },
-  stepBtn: { paddingHorizontal: 12, paddingVertical: 8 },
-  stepTxt: { fontSize: 18, fontWeight: '800', fontFamily: fonts.extrabold },
-  stepVal: { fontSize: 16, fontWeight: '700', fontFamily: fonts.mono, minWidth: 30, textAlign: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: RADIUS.md },
+  stepBtn: { paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm },
+  stepTxt: { fontSize: SIZE.lg, fontFamily: fonts.extrabold },
+  stepVal: { fontSize: 16, fontWeight: '700', fontFamily: fonts.mono, minWidth: 30, textAlign: 'center' }, // own geometry: the stepper's value cell; never shrinks
 });

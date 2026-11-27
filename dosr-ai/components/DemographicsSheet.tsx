@@ -16,7 +16,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts } from '../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { useSelectPop } from './SelectPop';
 import {
   ACTIVITY_FACTORS,
@@ -122,9 +122,9 @@ function GenderChip({
         backgroundColor: selected ? colors.em : colors.card,
         borderWidth: 1,
         borderColor: selected ? 'transparent' : colors.border,
-        borderRadius: 11,
-        paddingVertical: 12,
-        paddingHorizontal: 6,
+        borderRadius: RADIUS.md,
+        paddingVertical: SPACE.md,
+        paddingHorizontal: 6, // own geometry: two-up chip, padding and gaps kept
         minHeight: 44,
         flexDirection: 'row',
         alignItems: 'center',
@@ -138,11 +138,10 @@ function GenderChip({
           popStyle,
         ]}
       >
-        <Text style={{ fontSize: 15, color: selected ? '#000' : colors.text, fontFamily: fonts.regular }}>{symbol}</Text>
+        <Text style={{ fontSize: SIZE.md, color: selected ? '#000' : colors.text, fontFamily: fonts.regular }}>{symbol}</Text>
         <Text
           style={{
-            fontSize: 12,
-            fontWeight: '800',
+            fontSize: 12, // own geometry: label in a two-up chip
             fontFamily: fonts.extrabold,
             color: selected ? '#000' : colors.text,
             letterSpacing: -0.12,
@@ -174,6 +173,7 @@ function UnitPill({
       hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
       style={{
         backgroundColor: selected ? colors.em : 'transparent',
+        // own geometry: the unit pill keeps its size
         borderRadius: 5,
         paddingVertical: 4,
         paddingHorizontal: 9,
@@ -182,7 +182,7 @@ function UnitPill({
       <Animated.View style={popStyle}>
         <Text
           style={{
-            fontSize: 10,
+            fontSize: 10, // own geometry: pill label
             fontWeight: '800',
             fontFamily: fonts.mono,
             letterSpacing: 0.4,
@@ -221,9 +221,9 @@ function ActivityChip({
         backgroundColor: selected ? colors.emDim : colors.card,
         borderWidth: 1,
         borderColor: selected ? colors.emLine : colors.border,
-        borderRadius: 10,
-        paddingVertical: 10,
-        paddingHorizontal: 12,
+        borderRadius: RADIUS.md,
+        paddingVertical: 10, // own geometry: five stacked rows, list height kept
+        paddingHorizontal: SPACE.md,
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -238,8 +238,7 @@ function ActivityChip({
         <View style={{ flex: 1 }}>
           <Text
             style={{
-              fontSize: 13,
-              fontWeight: '700',
+              fontSize: SIZE.sm,
               fontFamily: fonts.bold,
               color: selected ? colors.em : colors.white,
               letterSpacing: -0.13,
@@ -249,11 +248,10 @@ function ActivityChip({
           </Text>
           <Text
             style={{
-              fontSize: 10.5,
+              fontSize: SIZE.xs,
               color: colors.mutedHi,
               marginTop: 1,
               fontFamily: fonts.medium,
-              fontWeight: '500',
             }}
           >
             {sub}
@@ -261,7 +259,7 @@ function ActivityChip({
         </View>
         <Text
           style={{
-            fontSize: 10,
+            fontSize: SIZE.xs,
             color: selected ? colors.em : colors.mutedHi,
             fontFamily: fonts.mono,
             fontWeight: '700',
@@ -298,8 +296,8 @@ function GoalChip({
         backgroundColor: selected ? colors.em : colors.card,
         borderWidth: 1,
         borderColor: selected ? 'transparent' : colors.border,
-        borderRadius: 11,
-        paddingVertical: 10,
+        borderRadius: RADIUS.md,
+        paddingVertical: 10, // own geometry: three-up tile, padding and sizes kept
         paddingHorizontal: 6,
         alignItems: 'center',
       }}
@@ -307,8 +305,7 @@ function GoalChip({
       <Animated.View style={[{ alignItems: 'center' }, popStyle]}>
         <Text
           style={{
-            fontSize: 12,
-            fontWeight: '800',
+            fontSize: 12, // own geometry: three-up tile label
             fontFamily: fonts.extrabold,
             color: selected ? '#000' : colors.text,
             letterSpacing: -0.18,
@@ -318,8 +315,7 @@ function GoalChip({
         </Text>
         <Text
           style={{
-            fontSize: 9,
-            fontWeight: '600',
+            fontSize: 9, // own geometry: three-up tile caption
             fontFamily: fonts.semibold,
             color: selected ? '#000' : colors.mutedHi,
             marginTop: 2,
@@ -400,7 +396,7 @@ export function DemographicsSheet({
     flex: 1,
     backgroundColor: 'transparent',
     color: colors.white,
-    fontSize: 20,
+    fontSize: 20, // own geometry: two-up number fields (ft / in), the number never shrinks
     fontFamily: fonts.extrabold,
     fontWeight: '800' as const,
     letterSpacing: -0.4,
@@ -411,12 +407,12 @@ export function DemographicsSheet({
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 11,
-    paddingVertical: 11,
-    paddingHorizontal: 13,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACE.md,
+    paddingHorizontal: SPACE.md,
     flexDirection: 'row' as const,
     alignItems: 'baseline' as const,
-    gap: 6,
+    gap: SPACE.sm,
   };
 
   return (
@@ -425,20 +421,21 @@ export function DemographicsSheet({
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderTopLeftRadius: RADIUS.sheet,
+              borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
               maxHeight: '94%',
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              // own geometry: 20 side gutter and 28 bottom are the sheet's frame (4 off the scale either way)
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
             >
@@ -449,7 +446,7 @@ export function DemographicsSheet({
                   borderRadius: 2,
                   backgroundColor: colors.border,
                   alignSelf: 'center',
-                  marginBottom: 16,
+                  marginBottom: SPACE.lg,
                 }}
               />
               <View
@@ -457,16 +454,15 @@ export function DemographicsSheet({
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
-                  marginBottom: 14,
-                  gap: 10,
+                  marginBottom: SPACE.lg,
+                  gap: SPACE.md,
                 }}
               >
                 <View style={{ flex: 1 }}>
                   <Text
                     style={{
-                      fontSize: 11,
+                      fontSize: SIZE.xs,
                       color: colors.mutedHi,
-                      fontWeight: '600',
                       fontFamily: fonts.semibold,
                       letterSpacing: 1.1,
                       textTransform: 'uppercase',
@@ -476,8 +472,7 @@ export function DemographicsSheet({
                   </Text>
                   <Text
                     style={{
-                      fontSize: 22,
-                      fontWeight: '800',
+                      fontSize: SIZE.xl,
                       color: colors.white,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.55,
@@ -488,11 +483,11 @@ export function DemographicsSheet({
                   </Text>
                   <Text
                     style={{
-                      fontSize: 11.5,
+                      fontSize: SIZE.xs,
                       color: colors.mutedHi,
-                      marginTop: 4,
+                      marginTop: SPACE.xs,
                       fontFamily: fonts.regular,
-                      lineHeight: 16.7,
+                      lineHeight: 16,
                     }}
                   >
                     Used to compute your calorie and macro targets. Stored locally — never sent.
@@ -505,7 +500,7 @@ export function DemographicsSheet({
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 10,
+                    borderRadius: RADIUS.md,
                     width: 40,
                     height: 40,
                     alignItems: 'center',
@@ -517,31 +512,31 @@ export function DemographicsSheet({
               </View>
 
               {/* Age slider */}
-              <View style={{ marginBottom: 18 }}>
+              <View style={{ marginBottom: SPACE.lg }}>
                 <View
                   style={{
                     flexDirection: 'row',
                     justifyContent: 'space-between',
                     alignItems: 'baseline',
-                    marginBottom: 9,
+                    marginBottom: SPACE.sm,
                   }}
                 >
                   <Text style={LS}>Age</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
                     <Text
+                      maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
-                        fontSize: 26,
-                        color: age < 18 ? '#ef4444' : colors.white,
-                        fontWeight: '800',
+                        fontSize: SIZE.xxl,
+                        color: age < 18 ? colors.red : colors.white,
                         fontFamily: fonts.extrabold,
                         letterSpacing: -0.78,
-                        lineHeight: 26,
+                        lineHeight: 32,
                       }}
                     >
                       {age}
                     </Text>
                     <Text
-                      style={{ fontSize: 10.5, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}
+                      style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}
                     >
                       yrs
                     </Text>
@@ -550,33 +545,32 @@ export function DemographicsSheet({
                 <AgeSlider
                   value={age}
                   onChange={setAge}
-                  accentColor={age < 18 ? '#ef4444' : colors.em}
+                  accentColor={age < 18 ? colors.red : colors.em}
                   trackColor={colors.sub}
                 />
                 {age < 18 && (
                   <View
                     style={{
-                      marginTop: 8,
-                      paddingVertical: 7,
-                      paddingHorizontal: 10,
+                      marginTop: SPACE.sm,
+                      paddingVertical: SPACE.sm,
+                      paddingHorizontal: SPACE.sm,
                       backgroundColor: 'rgba(239,68,68,0.1)',
                       borderWidth: 1,
                       borderColor: 'rgba(239,68,68,0.3)',
-                      borderRadius: 8,
+                      borderRadius: RADIUS.sm,
                       flexDirection: 'row',
                       alignItems: 'flex-start',
-                      gap: 7,
+                      gap: SPACE.sm,
                     }}
                   >
-                    <Icon name="warn" size={12} color="#ef4444" strokeWidth={2} />
+                    <Icon name="warn" size={12} color={colors.red} strokeWidth={2} />
                     <Text
                       style={{
                         flex: 1,
-                        fontSize: 10.5,
-                        color: '#ef4444',
+                        fontSize: SIZE.xs,
+                        color: colors.red,
                         fontFamily: fonts.semibold,
-                        fontWeight: '600',
-                        lineHeight: 14.7,
+                        lineHeight: 15,
                       }}
                     >
                       You must be 18 or older to use DOSR-AI.
@@ -586,8 +580,9 @@ export function DemographicsSheet({
               </View>
 
               {/* Gender */}
-              <View style={{ marginBottom: 18 }}>
+              <View style={{ marginBottom: SPACE.lg }}>
                 <Text style={LS}>Gender</Text>
+                {/* own geometry: gap 7 between the two-up chips */}
                 <View style={{ flexDirection: 'row', gap: 7 }}>
                   {(
                     [
@@ -608,18 +603,19 @@ export function DemographicsSheet({
               </View>
 
               {/* Height */}
-              <View style={{ marginBottom: 18 }}>
+              <View style={{ marginBottom: SPACE.lg }}>
                 <View
                   style={{
                     flexDirection: 'row',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    marginBottom: 9,
+                    marginBottom: SPACE.sm,
                   }}
                 >
                   <Text style={{ ...LS, marginBottom: 0 }}>Height</Text>
                   <View
                     style={{
+                      // own geometry: the unit switch wraps two 5-radius pills with 3 of padding
                       flexDirection: 'row',
                       gap: 3,
                       backgroundColor: colors.card,
@@ -641,7 +637,7 @@ export function DemographicsSheet({
                   </View>
                 </View>
                 {heightUnit === 'ft' ? (
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                     <FocusBox style={numCard}>
                       <AppTextInput
                         maxLength={8}
@@ -651,7 +647,7 @@ export function DemographicsSheet({
                         keyboardType="number-pad"
                         style={numInput}
                       />
-                      <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
+                      <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
                         ft
                       </Text>
                     </FocusBox>
@@ -664,7 +660,7 @@ export function DemographicsSheet({
                         keyboardType="number-pad"
                         style={numInput}
                       />
-                      <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
+                      <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
                         in
                       </Text>
                     </FocusBox>
@@ -679,7 +675,7 @@ export function DemographicsSheet({
                       keyboardType="decimal-pad"
                       style={numInput}
                     />
-                    <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
+                    <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
                       cm
                     </Text>
                   </FocusBox>
@@ -687,18 +683,19 @@ export function DemographicsSheet({
               </View>
 
               {/* Weight */}
-              <View style={{ marginBottom: 22 }}>
+              <View style={{ marginBottom: SPACE.xl }}>
                 <View
                   style={{
                     flexDirection: 'row',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    marginBottom: 9,
+                    marginBottom: SPACE.sm,
                   }}
                 >
                   <Text style={{ ...LS, marginBottom: 0 }}>Weight</Text>
                   <View
                     style={{
+                      // own geometry: the unit switch wraps two 5-radius pills with 3 of padding
                       flexDirection: 'row',
                       gap: 3,
                       backgroundColor: colors.card,
@@ -735,15 +732,16 @@ export function DemographicsSheet({
                     keyboardType={weightUnit === 'lb' ? 'number-pad' : 'decimal-pad'}
                     style={numInput}
                   />
-                  <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
+                  <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
                     {weightUnit}
                   </Text>
                 </FocusBox>
               </View>
 
               {/* Activity */}
-              <View style={{ marginBottom: 18 }}>
+              <View style={{ marginBottom: SPACE.lg }}>
                 <Text style={LS}>Activity level</Text>
+                {/* own geometry: gap 6 between the stacked activity rows */}
                 <View style={{ gap: 6 }}>
                   {(Object.entries(ACTIVITY_FACTORS) as [ActivityId, (typeof ACTIVITY_FACTORS)[ActivityId]][]).map(
                     ([id, a]) => (
@@ -762,8 +760,9 @@ export function DemographicsSheet({
               </View>
 
               {/* Goal */}
-              <View style={{ marginBottom: 22 }}>
+              <View style={{ marginBottom: SPACE.xl }}>
                 <Text style={LS}>Goal</Text>
+                {/* own geometry: gap 7 between the three-up goal tiles */}
                 <View style={{ flexDirection: 'row', gap: 7 }}>
                   {(Object.entries(GOAL_FACTORS) as [GoalId, (typeof GOAL_FACTORS)[GoalId]][]).map(([id, g]) => (
                     <GoalChip
@@ -784,17 +783,16 @@ export function DemographicsSheet({
                 disabled={!valid}
                 style={{
                   backgroundColor: valid ? colors.em : colors.sub,
-                  paddingVertical: 16,
+                  paddingVertical: SPACE.lg,
                   minHeight: 52,
-                  borderRadius: 11,
+                  borderRadius: RADIUS.md,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
                 <Text
                   style={{
-                    fontSize: 15,
-                    fontWeight: '800',
+                    fontSize: SIZE.md,
                     fontFamily: fonts.extrabold,
                     color: valid ? '#000' : colors.muted,
                     letterSpacing: -0.13,

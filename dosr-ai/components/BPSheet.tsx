@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts, TYPE } from '../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { localDateStr, parseLocalDate } from '../lib/dates';
 import { BP_TONE, bpCategory, useBloodPressure } from '../lib/bloodPressure';
@@ -81,21 +81,22 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
             </View>
             {cat && (
               <View style={[styles.cat, { borderColor: `${BP_TONE[cat.tone]}55`, backgroundColor: `${BP_TONE[cat.tone]}14` }]}>
-                <Text style={{ color: BP_TONE[cat.tone], fontFamily: fonts.bold, fontWeight: '700', fontSize: 13 }}>
-                  {cat.label} <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontWeight: '400', fontSize: 11.5 }}>· AHA categories, not a diagnosis</Text>
+                <Text style={{ color: BP_TONE[cat.tone], fontFamily: fonts.bold, fontSize: SIZE.sm }}>
+                  {cat.label} <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.xs }}>· AHA categories, not a diagnosis</Text>
                 </Text>
               </View>
             )}
             <Pressable onPress={save} disabled={!ok} style={[styles.save, { backgroundColor: ok ? colors.em : colors.sub }]}>
-              <Text style={{ color: ok ? '#000' : colors.muted, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: 15 }}>Save</Text>
+              <Text style={{ color: ok ? '#000' : colors.muted, fontFamily: fonts.extrabold, fontSize: SIZE.md }}>Save</Text>
             </Pressable>
             {entries.length > 0 && (
               <>
-                <Text style={[TYPE.kicker, { color: colors.mutedHi, marginTop: 16 }]}>Recent</Text>
-                <View style={{ gap: 6, marginTop: 8 }}>
+                <Text style={[TYPE.kicker, { color: colors.mutedHi, marginTop: SPACE.lg }]}>Recent</Text>
+                {/* own geometry: gap 6 is the reading rhythm of the history list */}
+                <View style={{ gap: 6, marginTop: SPACE.sm }}>
                   {entries.slice(0, 5).map((e) => (
                     <View key={e.id} style={[styles.hist, { borderColor: colors.border }]}>
-                      <Text style={[styles.histT, { color: colors.text }]}>
+                      <Text style={[styles.histT, { color: colors.text, flexShrink: 1 }]}>
                         {parseLocalDate(e.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                       </Text>
                       <Text style={[styles.histT, { color: BP_TONE[bpCategory(e.sys, e.dia).tone] }]}>
@@ -114,16 +115,16 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
-  sheet: { borderWidth: 1, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, paddingBottom: 34 },
-  sub: { fontSize: 12.5, fontFamily: fonts.regular, marginTop: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
-  box: { flex: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 8, alignItems: 'center' },
-  num: { fontSize: 30, fontFamily: fonts.mono, textAlign: 'center', minWidth: 80 },
-  cap: { fontSize: 10, fontFamily: fonts.mono, letterSpacing: 0.8 },
-  slash: { fontSize: 26, fontWeight: '700', fontFamily: fonts.bold },
-  cat: { marginTop: 12, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
-  save: { marginTop: 14, height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  hist: { flexDirection: 'row', justifyContent: 'space-between', borderWidth: 1, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 11 },
-  histT: { fontSize: 12.5, fontFamily: fonts.mono },
+  backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
+  sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 }, // own geometry: bottom clears the home indicator
+  sub: { fontSize: SIZE.sm, fontFamily: fonts.regular, marginTop: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.lg },
+  box: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, alignItems: 'center' },
+  num: { fontSize: 30, fontFamily: fonts.mono, textAlign: 'center', minWidth: 80 }, // own geometry: the BP numbers never shrink, and 40 would crowd the two-up boxes
+  cap: { fontSize: SIZE.xs, fontFamily: fonts.mono, letterSpacing: 0.8 },
+  slash: { fontSize: 26, fontFamily: fonts.bold }, // own geometry: sized to sit between the two 30pt numbers
+  cat: { marginTop: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md },
+  save: { marginTop: SPACE.lg, height: 50, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
+  hist: { flexDirection: 'row', justifyContent: 'space-between', borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
+  histT: { fontSize: SIZE.sm, fontFamily: fonts.mono },
 });
