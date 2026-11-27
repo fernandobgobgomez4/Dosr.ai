@@ -13,7 +13,7 @@ import {
 import { Pressable } from './Pressable';
 import { Icon } from './Icon';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts, TYPE } from '../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
 import { EVERY_OPTIONS, sameCompound, type Vial } from '../lib/vials';
@@ -93,20 +93,20 @@ export function SaveVialSheet({
     borderWidth: 1,
     borderColor: on ? colors.em : colors.border,
     backgroundColor: on ? colors.emDim : colors.card,
-    borderRadius: 9,
-    paddingVertical: 8,
-    paddingHorizontal: 11,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACE.sm,
+    paddingHorizontal: SPACE.md,
   });
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       {/* The keyboard pushes the sheet up instead of covering the Compound box. */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }} onPress={onClose} feel="none">
+      <Pressable style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }} onPress={onClose} feel="none">
         <Pressable
           onPress={(e) => e.stopPropagation()}
           feel="none"
-          style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, paddingBottom: 34, gap: 14 }}
+          style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: 18, paddingBottom: 34, gap: 14 }}
         >
           <View>
             <Text style={{ ...TYPE.sheetTitle, color: colors.white }}>Save as my vial</Text>
@@ -116,7 +116,7 @@ export function SaveVialSheet({
             </Text>
           </View>
 
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: SPACE.sm }}>
             <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Compound</Text>
             <AppTextInput
               maxLength={60}
@@ -128,18 +128,18 @@ export function SaveVialSheet({
               placeholder="Search the library"
               placeholderTextColor={colors.muted}
               autoCorrect={false}
-              style={{ backgroundColor: colors.bg, borderColor: exact ? colors.em : colors.border, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: colors.white, fontFamily: fonts.regular, fontSize: 15 }}
+              style={{ backgroundColor: colors.bg, borderColor: exact ? colors.em : colors.border, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.md, color: colors.white, fontFamily: fonts.regular, fontSize: SIZE.md }}
             />
             {matches.length > 0 && (
-              <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, overflow: 'hidden' }}>
+              <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, overflow: 'hidden' }}>
                 {matches.map((m, i) => (
                   <Pressable
                     key={m.name}
                     onPress={() => pickCompound(m.name)}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: colors.card, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: SPACE.md, paddingVertical: 10, backgroundColor: colors.card, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}
                   >
                     <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: categoryMeta(m.cat).c }} />
-                    <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: 14, color: colors.white }}>{m.name}</Text>
+                    <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: SIZE.md, color: colors.white }}>{m.name}</Text>
                     <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>{categoryMeta(m.cat).l}</Text>
                   </Pressable>
                 ))}
@@ -154,7 +154,7 @@ export function SaveVialSheet({
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {picks.map((p) => (
                     <Pressable key={p} onPress={() => pickCompound(p)} style={chip(false)}>
-                      <Text style={{ fontFamily: fonts.bold, fontSize: 12.5, color: colors.white }}>{p}</Text>
+                      <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.white }}>{p}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -162,24 +162,24 @@ export function SaveVialSheet({
             )}
           </View>
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ ...TYPE.rowTitle, fontSize: 14, color: colors.white }}>Sealed spares</Text>
+              <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.md, color: colors.white }}>Sealed spares</Text>
               <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>Same vial, still in the box. Counted in your restock date.</Text>
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Pressable onPress={() => setSpares((n) => Math.max(0, n - 1))} hitSlop={6} style={{ ...chip(false), paddingHorizontal: 12 }} accessibilityLabel="One fewer spare">
-                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: colors.white }}>−</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
+              <Pressable onPress={() => setSpares((n) => Math.max(0, n - 1))} hitSlop={6} style={{ ...chip(false), paddingHorizontal: SPACE.md }} accessibilityLabel="One fewer spare">
+                <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, color: colors.white }}>−</Text>
               </Pressable>
-              <Text style={{ width: 30, textAlign: 'center', fontFamily: fonts.mono, fontSize: 17, color: colors.white }}>{spares}</Text>
-              <Pressable onPress={() => setSpares((n) => Math.min(20, n + 1))} hitSlop={6} style={{ ...chip(false), paddingHorizontal: 12 }} accessibilityLabel="One more spare">
-                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: colors.white }}>+</Text>
+              <Text style={{ width: 30, textAlign: 'center', fontFamily: fonts.mono, fontSize: 17, /* own geometry: count in a 30-wide cell */ color: colors.white }}>{spares}</Text>
+              <Pressable onPress={() => setSpares((n) => Math.min(20, n + 1))} hitSlop={6} style={{ ...chip(false), paddingHorizontal: SPACE.md }} accessibilityLabel="One more spare">
+                <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, color: colors.white }}>+</Text>
               </Pressable>
             </View>
           </View>
 
           {name.length > 0 && !inStack && (
-            <View style={{ gap: 8 }}>
+            <View style={{ gap: SPACE.sm }}>
               <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>How often</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 {EVERY_OPTIONS.map((o) => (
@@ -192,7 +192,7 @@ export function SaveVialSheet({
                     }}
                     style={chip(every === o.v)}
                   >
-                    <Text style={{ fontFamily: fonts.bold, fontSize: 12.5, color: colors.white }}>{o.l}</Text>
+                    <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.white }}>{o.l}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -208,11 +208,11 @@ export function SaveVialSheet({
           <Pressable onPress={() => setLocked((l) => !l)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Icon name="lock" size={14} color={locked ? colors.em : colors.mutedHi} />
             <View style={{ flex: 1 }}>
-              <Text style={{ ...TYPE.rowTitle, fontSize: 14, color: colors.white }}>Lock this dose</Text>
+              <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.md, color: colors.white }}>Lock this dose</Text>
               <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>Log Dose fills it in for you.</Text>
             </View>
-            <View style={{ width: 40, height: 24, borderRadius: 12, padding: 3, backgroundColor: locked ? colors.em : colors.sub, alignItems: locked ? 'flex-end' : 'flex-start' }}>
-              <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: locked ? '#000' : colors.mutedHi }} />
+            <View style={{ width: 40, height: 24, borderRadius: RADIUS.pill, padding: 3, backgroundColor: locked ? colors.em : colors.sub, alignItems: locked ? 'flex-end' : 'flex-start' }}>
+              <View style={{ width: 18, height: 18, borderRadius: RADIUS.pill, backgroundColor: locked ? '#000' : colors.mutedHi }} />
             </View>
           </Pressable>
 
@@ -223,9 +223,9 @@ export function SaveVialSheet({
               haptic('success');
               onSave({ ...draft, compound: exact?.name ?? name, everyDays: every ?? 1, locked }, spares);
             }}
-            style={{ backgroundColor: ok ? colors.em : colors.sub, borderRadius: 12, paddingVertical: 14, alignItems: 'center' }}
+            style={{ backgroundColor: ok ? colors.em : colors.sub, borderRadius: RADIUS.md, paddingVertical: 14, alignItems: 'center' }}
           >
-            <Text style={{ color: ok ? '#000' : colors.muted, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: 15 }}>
+            <Text style={{ color: ok ? '#000' : colors.muted, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>
               {spares ? `Save ${spares + 1} vials` : 'Save vial'}
             </Text>
           </Pressable>

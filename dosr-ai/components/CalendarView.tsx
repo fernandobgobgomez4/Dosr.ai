@@ -11,7 +11,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { haptic } from '../lib/haptics';
-import { fonts, TYPE } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../lib/theme';
 import { LIBRARY, CATEGORIES } from '../lib/compounds';
 import { localDateStr, shiftDays } from '../lib/dates';
 import { Icon } from './Icon';
@@ -164,9 +164,9 @@ export function CalendarView() {
           backgroundColor: colors.cardHi,
           borderWidth: 1,
           borderColor: colors.border,
-          borderRadius: 14,
+          borderRadius: RADIUS.lg,
           paddingVertical: 14,
-          paddingHorizontal: 16,
+          paddingHorizontal: SPACE.lg,
           flexDirection: 'row',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -176,17 +176,18 @@ export function CalendarView() {
         <View>
           <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>This month</Text>
           {monthLocked ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-              <Text style={{ fontSize: 15, fontFamily: fonts.regular }}>🔒</Text>
-              <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: SPACE.xs }}>
+              <Text style={{ fontSize: SIZE.md, fontFamily: fonts.regular }}>🔒</Text>
+              <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
                 Locked
               </Text>
             </View>
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
               <Text
+                maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
-                  fontSize: 24,
+                  fontSize: SIZE.xxl,
                   fontWeight: '800',
                   color: colors.white,
                   fontFamily: fonts.extrabold,
@@ -195,7 +196,7 @@ export function CalendarView() {
               >
                 {daysLogged}
               </Text>
-              <Text style={{ fontSize: 13, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>
+              <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>
                 days logged
               </Text>
             </View>
@@ -204,8 +205,9 @@ export function CalendarView() {
         {/* Total doses this month — real count, not decoration. */}
         <View style={{ alignItems: 'flex-end' }}>
           <Text
+            maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
-              fontSize: 24,
+              fontSize: SIZE.xxl,
               fontWeight: '800',
               color: colors.em,
               fontFamily: fonts.extrabold,
@@ -216,7 +218,7 @@ export function CalendarView() {
           </Text>
           <Text
             style={{
-              fontSize: 11,
+              fontSize: SIZE.xs,
               color: colors.mutedHi,
               fontWeight: '600',
               fontFamily: fonts.semibold,
@@ -230,10 +232,10 @@ export function CalendarView() {
 
       {/* Month nav row */}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
           <Text
             style={{
-              fontSize: 14,
+              fontSize: SIZE.md,
               fontWeight: '700',
               color: colors.text,
               fontFamily: fonts.bold,
@@ -250,12 +252,12 @@ export function CalendarView() {
                 backgroundColor: colors.emDim,
                 borderWidth: 1,
                 borderColor: colors.emLine,
-                borderRadius: 7,
-                paddingVertical: 9,
-                paddingHorizontal: 12,
+                borderRadius: RADIUS.sm,
+                paddingVertical: 9, // own geometry: keeps the Today pill tap area at 44
+                paddingHorizontal: SPACE.md,
               }}
             >
-              <Text style={{ fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, color: colors.em, letterSpacing: 0.4, textTransform: 'uppercase' }}>
+              <Text style={{ fontSize: 10, /* own geometry: Today pill */ fontWeight: '700', fontFamily: fonts.bold, color: colors.em, letterSpacing: 0.4, textTransform: 'uppercase' }}>
                 Today
               </Text>
             </Pressable>
@@ -271,7 +273,7 @@ export function CalendarView() {
                 backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.border,
-                borderRadius: 8,
+                borderRadius: RADIUS.sm,
                 width: 36,
                 height: 36,
                 alignItems: 'center',
@@ -285,10 +287,10 @@ export function CalendarView() {
       </View>
 
       {/* Day headers + cells (one wrapping grid, 7 cols) */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.xs }}>
         {DOW.map((d, i) => (
-          <View key={`h${i}`} style={{ width: '13.3%', alignItems: 'center', paddingBottom: 4 }}>
-            <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.6 }}>
+          <View key={`h${i}`} style={{ width: '13.3%', alignItems: 'center', paddingBottom: SPACE.xs }}>
+            <Text style={{ fontSize: 10, /* own geometry: weekday header in a 13.3% cell */ color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.6 }}>
               {d}
             </Text>
           </View>
@@ -321,7 +323,7 @@ export function CalendarView() {
               style={{
                 width: '13.3%',
                 aspectRatio: 1,
-                borderRadius: 9,
+                borderRadius: RADIUS.md,
                 backgroundColor: bg,
                 borderWidth: 1.5,
                 borderColor: isSel ? colors.em : isToday ? colors.emHi : 'transparent',
@@ -339,13 +341,13 @@ export function CalendarView() {
                     width: 5,
                     height: 5,
                     borderRadius: 2.5,
-                    backgroundColor: '#22d3ee',
+                    backgroundColor: colors.cyan,
                   }}
                 />
               )}
               <Text
                 style={{
-                  fontSize: 11,
+                  fontSize: SIZE.xs, // own geometry: day number in a fixed cell
                   fontWeight: isToday || isSel ? '800' : '600',
                   color: dayColor,
                   fontFamily: isToday || isSel ? fonts.extrabold : fonts.semibold,
@@ -368,7 +370,7 @@ export function CalendarView() {
                   ))}
                 </View>
               )}
-              {cellLocked && rawCnt > 0 && <Text style={{ fontSize: 7, marginTop: 1, fontFamily: fonts.regular }}>🔒</Text>}
+              {cellLocked && rawCnt > 0 && <Text style={{ fontSize: 7, /* own geometry: lock in a fixed cell */ marginTop: 1, fontFamily: fonts.regular }}>🔒</Text>}
             </Pressable>
           );
         })}
@@ -382,16 +384,16 @@ export function CalendarView() {
             backgroundColor: colors.cardHi,
             borderWidth: 1,
             borderColor: selDoses.length > 0 || selWeight != null ? colors.emLine : colors.border,
-            borderRadius: 14,
+            borderRadius: RADIUS.lg,
             paddingVertical: 14,
-            paddingHorizontal: 15,
+            paddingHorizontal: SPACE.lg,
           }}
         >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: SPACE.sm }}>
             <Text
               style={{
                 flex: 1,
-                fontSize: 13,
+                fontSize: SIZE.sm,
                 fontWeight: '700',
                 color: colors.white,
                 fontFamily: fonts.bold,
@@ -417,7 +419,7 @@ export function CalendarView() {
                   }}
                 >
                   <Text
-                    style={{ fontSize: 10, color: '#22d3ee', fontWeight: '700', fontFamily: fonts.mono, letterSpacing: 0.5, textTransform: 'uppercase' }}
+                    style={{ fontSize: 10, /* own geometry: badge */ color: colors.cyan, fontWeight: '700', fontFamily: fonts.mono, letterSpacing: 0.5, textTransform: 'uppercase' }}
                   >
                     {wDisp(selWeight)}
                     {wUnit}
@@ -436,7 +438,7 @@ export function CalendarView() {
                   }}
                 >
                   <Text
-                    style={{ fontSize: 10, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.5, textTransform: 'uppercase' }}
+                    style={{ fontSize: 10, /* own geometry: badge */ color: colors.em, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.5, textTransform: 'uppercase' }}
                   >
                     {selDoses.length} dose{selDoses.length === 1 ? '' : 's'}
                   </Text>
@@ -446,7 +448,7 @@ export function CalendarView() {
           </View>
 
           {selDoses.length === 0 && selWeight == null ? (
-            <Text style={{ fontSize: 12, color: colors.muted, fontFamily: fonts.regular }}>
+            <Text style={{ fontSize: SIZE.sm, color: colors.muted, fontFamily: fonts.regular }}>
               Quiet day — nothing was logged.
             </Text>
           ) : selDoses.length > 0 ? (
@@ -458,23 +460,23 @@ export function CalendarView() {
                     flexDirection: 'row',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    paddingVertical: 8,
+                    paddingVertical: SPACE.sm,
                     borderBottomWidth: i === selDoses.length - 1 ? 0 : 1,
                     borderBottomColor: colors.sub,
                   }}
                 >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flex: 1, minWidth: 0 }}>
                     <View
                       style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dotForDose(d.peptide) }}
                     />
                     <Text
                       numberOfLines={1}
-                      style={{ fontSize: 12.5, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold }}
+                      style={{ flexShrink: 1, fontSize: SIZE.sm, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold }}
                     >
                       {d.peptide}
                     </Text>
                   </View>
-                  <Text style={{ fontSize: 11, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
+                  <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
                     {d.amount || ''}
                     {d.unit || ''}
                   </Text>
@@ -482,7 +484,7 @@ export function CalendarView() {
               ))}
             </View>
           ) : (
-            <Text style={{ fontSize: 12, color: colors.text, fontFamily: fonts.regular }}>
+            <Text style={{ fontSize: SIZE.sm, color: colors.text, fontFamily: fonts.regular }}>
               Weight check-in logged.
             </Text>
           )}
@@ -490,8 +492,8 @@ export function CalendarView() {
       )}
 
       {/* Legend */}
-      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingTop: 4 }}>
-        <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontWeight: '600', letterSpacing: 0.5, fontFamily: fonts.semibold }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: SPACE.sm, paddingTop: SPACE.xs }}>
+        <Text style={{ fontSize: 9.5, /* own geometry: legend label beside 14px swatches */ color: colors.mutedHi, fontWeight: '600', letterSpacing: 0.5, fontFamily: fonts.semibold }}>
           Less
         </Text>
         {LEGEND_PCTS.map((alpha, i) => {
@@ -510,7 +512,7 @@ export function CalendarView() {
             />
           );
         })}
-        <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontWeight: '600', letterSpacing: 0.5, fontFamily: fonts.semibold }}>
+        <Text style={{ fontSize: 9.5, /* own geometry: legend label beside 14px swatches */ color: colors.mutedHi, fontWeight: '600', letterSpacing: 0.5, fontFamily: fonts.semibold }}>
           More
         </Text>
       </View>

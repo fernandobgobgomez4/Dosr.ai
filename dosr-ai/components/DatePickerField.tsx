@@ -13,7 +13,7 @@ import { Modal, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts } from '../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../lib/theme';
 import { localDateStr, shiftDays } from '../lib/dates';
 import { Icon } from './Icon';
 
@@ -120,13 +120,13 @@ export function DatePickerField({
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 9,
+          gap: SPACE.sm,
           backgroundColor: colors.bg,
           borderWidth: 1,
           borderColor: colors.border,
-          borderRadius: 10,
-          paddingVertical: 12,
-          paddingHorizontal: 13,
+          borderRadius: RADIUS.md,
+          paddingVertical: SPACE.md,
+          paddingHorizontal: SPACE.md,
           minHeight: 44,
         }}
       >
@@ -134,7 +134,7 @@ export function DatePickerField({
         <Text
           style={{
             flex: 1,
-            fontSize: 14,
+            fontSize: SIZE.sm,
             color: isEmpty ? colors.muted : colors.white,
             fontFamily: fonts.bold,
             fontWeight: '700',
@@ -150,7 +150,7 @@ export function DatePickerField({
               onClear();
             }}
             hitSlop={14}
-            style={{ padding: 4 }}
+            style={{ padding: SPACE.xs }}
           >
             <Icon name="x" size={12} color={colors.muted} />
           </Pressable>
@@ -162,7 +162,7 @@ export function DatePickerField({
       {open && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', paddingHorizontal: 28 }}
+            style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'center', paddingHorizontal: 28 }}
             onPress={() => setOpen(false)}
           >
             <Pressable
@@ -171,12 +171,12 @@ export function DatePickerField({
                 backgroundColor: colors.surface,
                 borderWidth: 1,
                 borderColor: colors.border,
-                borderRadius: 18,
-                padding: 16,
+                borderRadius: RADIUS.lg,
+                padding: SPACE.lg,
               }}
             >
               {/* Quick chips */}
-              <View style={{ flexDirection: 'row', gap: 7, marginBottom: 14 }}>
+              <View style={{ flexDirection: 'row', gap: SPACE.sm, marginBottom: 14 }}>
                 {quick.map((q) => {
                   const active = value === q.k;
                   const disabled = q.k > maxDate;
@@ -189,15 +189,15 @@ export function DatePickerField({
                       style={{
                         flex: 1,
                         alignItems: 'center',
-                        paddingVertical: 9,
-                        borderRadius: 9,
+                        paddingVertical: SPACE.sm,
+                        borderRadius: RADIUS.md,
                         backgroundColor: active ? colors.emDim : colors.card,
                         borderWidth: 1,
                         borderColor: active ? colors.emLine : colors.border,
                         opacity: disabled ? 0.4 : 1,
                       }}
                     >
-                      <Text style={{ fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.text }}>
+                      <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.text }}>
                         {q.l}
                       </Text>
                     </Pressable>
@@ -210,17 +210,17 @@ export function DatePickerField({
                 <Pressable
                   onPress={() => step(-1)}
                   hitSlop={6}
-                  style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ width: 36, height: 36, borderRadius: RADIUS.sm, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Icon name="chevL" size={13} color={colors.mutedHi} />
                 </Pressable>
-                <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.2 }}>
+                <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.2 }}>
                   {monthLabel}
                 </Text>
                 <Pressable
                   onPress={() => step(1)}
                   hitSlop={6}
-                  style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ width: 36, height: 36, borderRadius: RADIUS.sm, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Icon name="chevR" size={13} color={colors.mutedHi} />
                 </Pressable>
@@ -230,7 +230,7 @@ export function DatePickerField({
               <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
                 {DOW.map((d, i) => (
                   <View key={`h${i}`} style={{ width: `${100 / 7}%`, alignItems: 'center', paddingBottom: 6 }}>
-                    <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
+                    <Text style={{ fontSize: 10, /* own geometry: weekday header in a 1/7 cell */ color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
                       {d}
                     </Text>
                   </View>
@@ -250,7 +250,7 @@ export function DatePickerField({
                         disabled={disabled}
                         style={{
                           flex: 1,
-                          borderRadius: 9,
+                          borderRadius: RADIUS.md,
                           alignItems: 'center',
                           justifyContent: 'center',
                           backgroundColor: isSel ? colors.em : 'transparent',
@@ -261,7 +261,7 @@ export function DatePickerField({
                       >
                         <Text
                           style={{
-                            fontSize: 12.5,
+                            fontSize: 12.5, // own geometry: day number in a fixed 1/7 cell
                             fontWeight: isSel || isToday ? '800' : '600',
                             fontFamily: isSel || isToday ? fonts.extrabold : fonts.semibold,
                             color: isSel ? '#000' : isToday ? colors.em : colors.text,

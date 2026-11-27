@@ -19,7 +19,7 @@ import Animated from 'react-native-reanimated';
 import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from './SheetDrag';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
 import { useRouter } from 'expo-router';
 import { useVials } from '../lib/useVials';
@@ -492,7 +492,7 @@ export function LogModal({
                     )}
                   </FocusBox>
                 </View>
-                <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
+                <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: SPACE.md }}>
                 {!search && stackPicks.length > 0 && (
                   <>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sectionLabel, { color: colors.mutedHi }]}>From your stacks</Text>
@@ -575,15 +575,15 @@ export function LogModal({
               </View>
               {pick && pickStat ? (
                 <View style={[styles.pickCard, { backgroundColor: colors.card, borderColor: colors.white }]}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.rowTitle, { color: colors.white, flexShrink: 1, fontSize: 15, fontFamily: fonts.regular }]} numberOfLines={1}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.rowTitle, { color: colors.white, flexShrink: 1, fontSize: SIZE.md, fontFamily: fonts.regular }]} numberOfLines={1}>
                       {pick.name}
                     </Text>
                     <View style={[styles.pill, { backgroundColor: SITE_STATE_COLOR[pickStat.state] }]}>
                       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={styles.pillText}>{SITE_STATE_LABEL[pickStat.state]}</Text>
                     </View>
                   </View>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.caption, { color: colors.mutedHi, marginTop: 4 }]}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.caption, { color: colors.mutedHi, marginTop: SPACE.xs }]}>
                     {pickStat.last
                       ? `Last used ${ago(pickStat.daysAgo ?? 0)} with ${pickStat.last.compound}`
                       : 'Never used'}
@@ -596,7 +596,7 @@ export function LogModal({
                     ].map((x) => (
                       <View key={x.l} style={[styles.fact, { backgroundColor: colors.bg, borderColor: colors.border }]}>
                         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.factValue, { color: colors.white }]}>{x.v}</Text>
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi, fontSize: 9.5, fontFamily: fonts.regular }]}>{x.l}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi, fontSize: 9.5, fontFamily: fonts.regular }]}>{x.l}</Text>{/* own geometry: label in a 3-up fact tile */}
                       </View>
                     ))}
                   </View>
@@ -634,7 +634,7 @@ export function LogModal({
                 +1 dose{site ? ` · ${shortName(site)}` : ''} · streak extended
               </Text>
               {vialCount !== null && (
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doneSub, { color: colors.mutedHi, marginTop: 4 }]}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doneSub, { color: colors.mutedHi, marginTop: SPACE.xs }]}>
                   {f.peptide} vial · {vialCount} → {vialCount - 1}
                   {vialCount - 1 === 0 ? ' · moved to Used' : ''}
                 </Text>
@@ -675,7 +675,7 @@ export function LogModal({
                         </View>
                         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.presetDose, { color: colors.white }]}>
                           {t.dose}
-                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, color: colors.mutedHi, fontFamily: fonts.regular }}> {t.unit}</Text>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, color: colors.mutedHi, fontFamily: fonts.regular }}> {t.unit}</Text>{/* own geometry: unit in a 2-up preset tile, never shrinks */}
                         </Text>
                         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipSub, { color: colors.mutedHi }]}>{t.sub}</Text>
                       </Pressable>
@@ -810,7 +810,7 @@ export function LogModal({
 
               {/* Where — the route on one line, the site built in */}
               <View style={styles.kRow}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi, flexShrink: 1 }]}>
                   {takesSite ? 'Where' : 'Route'} · {f.route}
                 </Text>
                 <Pressable onPress={() => setRouteOpen((o) => !o)} hitSlop={10}>
@@ -954,7 +954,7 @@ export function LogModal({
                 disabled={!canSave}
                 style={[styles.saveBtn, { backgroundColor: canSave ? colors.em : colors.sub }]}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                   {canSave && <Icon name="check" size={15} color="#000" strokeWidth={3} />}
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.saveText, { color: canSave ? '#000' : colors.muted }]}>
                     {!f.peptide ? 'Pick a compound first' : !f.amount ? 'Enter a dose' : 'Save dose'}
@@ -979,97 +979,97 @@ export function LogModal({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 28 },
+  backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
+  sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 28 },
   // Picker and map: a tall sheet so search stays pinned at the top and a long
   // list of compounds is visible above the keyboard (KeyboardAvoidingView lifts
   // it clear).
   sheetTall: { height: '88%' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACE.md },
   title: { ...TYPE.sheetTitle },
-  subtitle: { fontSize: 12, marginTop: 1, fontFamily: fonts.regular },
-  closeX: { width: 40, height: 40, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  subtitle: { fontSize: SIZE.sm, marginTop: 1, fontFamily: fonts.regular },
+  closeX: { width: 40, height: 40, borderRadius: RADIUS.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pickerHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
-  pickerBack: { width: 40, height: 44, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 11, paddingHorizontal: 13, minHeight: 44 },
-  searchInput: { flex: 1, paddingVertical: 12, fontSize: 15, fontFamily: fonts.regular },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 13, marginBottom: 7 },
+  pickerBack: { width: 40, height: 44, borderRadius: RADIUS.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, minHeight: 44 },
+  searchInput: { flex: 1, paddingVertical: SPACE.md, fontSize: SIZE.md, fontFamily: fonts.regular },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.md, marginBottom: SPACE.sm },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
-  rowName: { fontSize: 14, fontWeight: '700', fontFamily: fonts.bold },
-  rowMeta: { fontSize: 11, marginTop: 2, fontFamily: fonts.regular },
-  rowDose: { fontSize: 11.5, fontFamily: fonts.mono, fontWeight: '700' },
-  sectionLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', marginTop: 8, marginBottom: 8, fontFamily: fonts.bold },
-  empty: { padding: 24, textAlign: 'center', fontSize: 12, fontFamily: fonts.regular },
-  chips: { gap: 6, paddingRight: 4 },
-  chip: { borderWidth: 1, borderRadius: 11, paddingVertical: 8, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', maxWidth: 170 },
+  rowName: { fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold },
+  rowMeta: { fontSize: SIZE.xs, marginTop: 2, fontFamily: fonts.regular },
+  rowDose: { fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700' }, // a dose never shrinks: 11.5 goes up to 13
+  sectionLabel: { ...TYPE.kicker, marginTop: SPACE.sm, marginBottom: SPACE.sm },
+  empty: { padding: SPACE.xl, textAlign: 'center', fontSize: SIZE.sm, fontFamily: fonts.regular },
+  chips: { gap: 6, paddingRight: SPACE.xs },
+  chip: { borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, minHeight: 44, justifyContent: 'center', maxWidth: 170 },
   chipSearch: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  chipName: { fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold },
-  chipSub: { fontSize: 10, marginTop: 1, fontFamily: fonts.regular },
-  doseRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  doseField: { flex: 1, borderWidth: 1, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 6 },
-  doseInput: { fontSize: 22, fontWeight: '700', paddingVertical: 2, fontFamily: fonts.mono, letterSpacing: -0.5 },
-  doseHint: { fontSize: 10, fontFamily: fonts.regular },
-  unitGroup: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: 11, padding: 3 },
-  unitPill: { borderRadius: 8, paddingHorizontal: 8, justifyContent: 'center', minWidth: 30, alignItems: 'center' },
-  unitText: { fontSize: 11, fontWeight: '700', fontFamily: fonts.bold },
+  chipName: { fontSize: 12.5 /* own geometry: names in 3-up chips and 2-up preset tiles */, fontWeight: '700', fontFamily: fonts.bold },
+  chipSub: { fontSize: 10, marginTop: 1, fontFamily: fonts.regular }, // own geometry: small label in 3-up chips and 2-up preset tiles
+  doseRow: { flexDirection: 'row', gap: SPACE.sm, marginTop: 10 },
+  doseField: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: 6 },
+  doseInput: { fontSize: SIZE.xl, fontWeight: '700', paddingVertical: 2, fontFamily: fonts.mono, letterSpacing: -0.5 },
+  doseHint: { fontSize: 10 /* own geometry: one line inside the dose field */, fontFamily: fonts.regular },
+  unitGroup: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: RADIUS.md, padding: 3 },
+  unitPill: { borderRadius: RADIUS.sm, paddingHorizontal: 8, justifyContent: 'center', minWidth: 30, alignItems: 'center' },
+  unitText: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold },
   presetGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
   // flexGrow: a lone tile (or the odd last one) fills the row, no dead half.
-  presetTile: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 11, gap: 2 },
-  presetDose: { fontSize: 20, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.5 },
+  presetTile: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, gap: 2 },
+  presetDose: { fontSize: 20, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.5 }, // own geometry: dose in a 2-up tile, never shrinks
   // A View, not the old sideways ScrollView: it needs the row itself, or the
   // picks stack down the left edge (11-09). Tiles grow to fill each row.
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
   chipFill: { flexGrow: 1, flexBasis: '30%', maxWidth: undefined },
-  lockOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
-  fromVial: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginTop: 10 },
-  vialCount: { fontSize: 15, fontWeight: '700', fontFamily: fonts.mono },
+  lockOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: 14 }, // own geometry: 14 lines the locked number up with the input's
+  fromVial: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, marginTop: 10 },
+  vialCount: { fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.mono },
   calcLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10 },
   kRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 14, marginBottom: 7 },
-  link: { fontSize: 11.5, fontWeight: '700', fontFamily: fonts.bold },
-  routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
-  routePill: { width: '23.5%', borderWidth: 1, borderRadius: 8, paddingVertical: 10, alignItems: 'center' },
-  routeText: { fontSize: 11, fontWeight: '700', fontFamily: fonts.bold },
-  where: { flexDirection: 'row', gap: 10, borderWidth: 1, borderRadius: 16, padding: 10 },
-  mapBox: { width: 108, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingTop: 6, paddingBottom: 6, gap: 4 },
-  expand: { position: 'absolute', right: 5, top: 5, width: 22, height: 22, borderRadius: 7, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  flip: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: 8, padding: 2 },
-  flipItem: { borderRadius: 6, paddingVertical: 4, paddingHorizontal: 8 },
-  flipText: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold },
-  seg: { flexDirection: 'row', gap: 3, borderWidth: 1, borderRadius: 11, padding: 3 },
-  segItem: { flex: 1, borderRadius: 8, paddingVertical: 10, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
-  segText: { fontSize: 12.5, fontWeight: '700', fontFamily: fonts.bold },
+  link: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold },
+  routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: SPACE.sm },
+  routePill: { width: '23.5%', borderWidth: 1, borderRadius: RADIUS.sm, paddingVertical: 10, alignItems: 'center' },
+  routeText: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold },
+  where: { flexDirection: 'row', gap: 10, borderWidth: 1, borderRadius: RADIUS.lg, padding: 10 },
+  mapBox: { width: 108, borderWidth: 1, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', paddingTop: 6, paddingBottom: 6, gap: 4 },
+  expand: { position: 'absolute', right: 5, top: 5, width: 22, height: 22, borderRadius: RADIUS.sm, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  flip: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: RADIUS.sm, padding: 2 },
+  flipItem: { borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm },
+  flipText: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold }, // own geometry: Front/Back switch inside the 108-wide mini map
+  seg: { flexDirection: 'row', gap: 3, borderWidth: 1, borderRadius: RADIUS.md, padding: 3 },
+  segItem: { flex: 1, borderRadius: RADIUS.sm, paddingVertical: 10, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
+  segText: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
   siteList: { flex: 1, minWidth: 0, gap: 5 },
-  siteRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 9, minHeight: 44 },
+  siteRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: 6, paddingHorizontal: 9, minHeight: 44 },
   siteDot: { width: 9, height: 9, borderRadius: 4.5 },
-  nextTag: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1 },
-  fullRow: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 10, paddingVertical: 9, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
-  fullText: { fontSize: 12, fontWeight: '700', fontFamily: fonts.bold },
+  nextTag: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1 }, // own geometry: inline tag in the site list, the tightest row in the app
+  fullRow: { borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: 9, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
+  fullText: { fontSize: 12, fontWeight: '700', fontFamily: fonts.bold }, // own geometry: last row of the site list, which keeps its sizes
   legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, rowGap: 4, marginTop: 9 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs },
   legendDot: { width: 7, height: 7, borderRadius: 3.5 },
-  legendText: { fontSize: 10.5, fontFamily: fonts.regular },
-  bigMap: { borderWidth: 1, borderRadius: 16, marginTop: 10, paddingVertical: 8, alignItems: 'center' },
-  mapHint: { textAlign: 'center', marginTop: 12 },
-  pickCard: { borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 10 },
-  pill: { borderRadius: 6, paddingVertical: 3, paddingHorizontal: 7 },
-  pillText: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, color: '#000' },
+  legendText: { fontSize: SIZE.xs, fontFamily: fonts.regular },
+  bigMap: { borderWidth: 1, borderRadius: RADIUS.lg, marginTop: 10, paddingVertical: SPACE.sm, alignItems: 'center' },
+  mapHint: { textAlign: 'center', marginTop: SPACE.md },
+  pickCard: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.md, marginTop: 10 },
+  pill: { borderRadius: RADIUS.sm, paddingVertical: 3, paddingHorizontal: 7 },
+  pillText: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, color: '#000' }, // own geometry: status pill
   facts: { flexDirection: 'row', gap: 6, marginTop: 10 },
-  fact: { flex: 1, borderWidth: 1, borderRadius: 10, paddingVertical: 7, paddingHorizontal: 9 },
-  factValue: { fontSize: 15, fontWeight: '700', fontFamily: fonts.mono },
-  whenRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  whenBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 10, minHeight: 46 },
-  whenText: { fontSize: 13, fontWeight: '700', fontFamily: fonts.bold },
-  label: { fontSize: 10, fontWeight: '700', letterSpacing: 1, marginBottom: 6, marginTop: 10, fontFamily: fonts.bold },
-  dtRow: { flexDirection: 'row', gap: 9 },
-  notes: { borderWidth: 1, borderRadius: 9, padding: 11, fontSize: 13, minHeight: 56, textAlignVertical: 'top', fontFamily: fonts.regular, marginTop: 8 },
-  saveBtn: { alignItems: 'center', justifyContent: 'center', borderRadius: 14, paddingVertical: 13, minHeight: 54, marginTop: 14 },
-  saveText: { fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2 },
-  saveSub: { fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: '#000', opacity: 0.75, marginTop: 1 },
-  skip: { alignItems: 'center', paddingTop: 11, paddingBottom: 2 },
-  skipText: { fontSize: 12.5, fontFamily: fonts.regular },
+  fact: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.sm },
+  factValue: { fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.mono },
+  whenRow: { flexDirection: 'row', gap: SPACE.sm, marginTop: 14 },
+  whenBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: 10, minHeight: 46 },
+  whenText: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
+  label: { ...TYPE.kicker, marginBottom: 6, marginTop: 10 },
+  dtRow: { flexDirection: 'row', gap: SPACE.sm },
+  notes: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.md, fontSize: SIZE.sm, minHeight: 56, textAlignVertical: 'top', fontFamily: fonts.regular, marginTop: SPACE.sm },
+  saveBtn: { alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.lg, paddingVertical: SPACE.md, minHeight: 54, marginTop: 14 },
+  saveText: { fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2 },
+  saveSub: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: '#000', opacity: 0.75, marginTop: 1 },
+  skip: { alignItems: 'center', paddingTop: SPACE.md, paddingBottom: 2 },
+  skipText: { fontSize: SIZE.sm, fontFamily: fonts.regular },
   doneWrap: { alignItems: 'center', paddingVertical: 32, gap: 14 },
   confetti: { position: 'absolute', top: 60, left: '50%', width: 0, height: 0 },
-  checkCircle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  doneTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.extrabold },
-  doneSub: { fontSize: 12, fontWeight: '600', fontFamily: fonts.semibold },
+  checkCircle: { width: 64, height: 64, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
+  doneTitle: { fontSize: SIZE.lg, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.extrabold },
+  doneSub: { fontSize: SIZE.sm, fontWeight: '600', fontFamily: fonts.semibold },
 });

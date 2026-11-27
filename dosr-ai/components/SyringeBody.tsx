@@ -9,7 +9,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
-import { fonts } from '../lib/theme';
+import { C, fonts } from '../lib/theme';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { parseNum } from '../lib/numericField';
@@ -49,8 +49,8 @@ export const INK = '#000';
 export const OUTLINE = 2.2;
 
 export function capColor(s: SyringeSpec) {
-  if (!s.perMl) return '#52525b';
-  return s.perMl === 40 ? '#dc2626' : '#f59e0b';
+  if (!s.perMl) return C.muted;
+  return s.perMl === 40 ? '#dc2626' : C.amber;
 }
 
 // Finger-grip wings at the back of the barrel.
@@ -83,10 +83,10 @@ export function SyringeBody({ spec, frac, over, fill }: { spec: SyringeSpec; fra
       <Rect x={42} y={SY_MID - 4.5} width={9} height={9} rx={1.5} fill="#71717a" stroke={INK} strokeWidth={OUTLINE} />
       <Rect x={50} y={SY_MID - 10} width={11} height={20} rx={3} fill={cap} stroke={INK} strokeWidth={OUTLINE} />
       {/* Barrel and liquid */}
-      <Rect x={61} y={SY.top} width={SY.R - 53} height={h} rx={7} fill="#2d2d36" stroke={INK} strokeWidth={OUTLINE} />
-      {frac > 0 && <Rect x={SY.L - 1} y={SY.top + 3} width={fx - SY.L + 1} height={h - 6} rx={3} fill={over ? '#ef4444' : fill} />}
+      <Rect x={61} y={SY.top} width={SY.R - 53} height={h} rx={7} fill={C.borderHi} stroke={INK} strokeWidth={OUTLINE} />
+      {frac > 0 && <Rect x={SY.L - 1} y={SY.top + 3} width={fx - SY.L + 1} height={h - 6} rx={3} fill={over ? C.red : fill} />}
       {/* Plunger rod and thumb press */}
-      <Rect x={fx + 15} y={SY_MID - 5} width={rod - fx - 15} height={10} fill="#52525b" stroke={INK} strokeWidth={OUTLINE} />
+      <Rect x={fx + 15} y={SY_MID - 5} width={rod - fx - 15} height={10} fill={C.muted} stroke={INK} strokeWidth={OUTLINE} />
       <Line x1={fx + 15} y1={SY_MID} x2={rod} y2={SY_MID} stroke="#3f3f46" strokeWidth={1.4} />
       <Rect x={rod} y={SY.top - 4} width={7} height={h + 8} rx={3.5} fill="#a1a1aa" stroke={INK} strokeWidth={OUTLINE} />
       {/* Ribbed rubber stopper; its white front edge is the reading line */}
@@ -106,7 +106,7 @@ export function SyringeBody({ spec, frac, over, fill }: { spec: SyringeSpec; fra
             <Line x1={x} y1={SY.top + 1} x2={x} y2={SY.top + (big ? 14 : mid ? 10 : 6.5)} stroke="#fafafa" strokeWidth={big ? 1.6 : 1} />
             {/* A number under the stopper's edge would be cut in half; the readout shows it. */}
             {big && Math.abs(x - fx) > 8 && (
-              <SvgText x={x} y={SY.top + 25} fontSize={9} fill="#fafafa" fontFamily={fonts.mono} textAnchor="middle">
+              <SvgText x={x} y={SY.top + 25} fontSize={9} /* own geometry: viewBox scale numbers */ fill="#fafafa" fontFamily={fonts.mono} textAnchor="middle">
                 {spec.perMl ? String(Math.round(v)) : String(parseNum(v.toFixed(2)))}
               </SvgText>
             )}

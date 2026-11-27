@@ -7,7 +7,7 @@ import { Modal, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts } from '../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../lib/theme';
 import { Icon } from './Icon';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -75,9 +75,9 @@ export function TimePickerField({
     <Pressable
       onPress={onPress}
       hitSlop={6}
-      style={{ width: 36, height: 36, borderRadius: 9, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: 36, height: 36, borderRadius: RADIUS.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
     >
-      <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', fontFamily: fonts.extrabold }}>{label}</Text>
+      <Text style={{ color: colors.text, fontSize: SIZE.lg, fontWeight: '800', fontFamily: fonts.extrabold }}>{label}</Text>
     </Pressable>
   );
 
@@ -91,18 +91,18 @@ export function TimePickerField({
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 7,
+          gap: SPACE.sm,
           backgroundColor: colors.bg,
           borderWidth: 1,
           borderColor: colors.border,
-          borderRadius: 11,
-          paddingVertical: 12,
-          paddingHorizontal: 13,
+          borderRadius: RADIUS.md,
+          paddingVertical: SPACE.md,
+          paddingHorizontal: SPACE.md,
           minHeight: 44,
         }}
       >
         <Icon name="clock" size={15} color={colors.mutedHi} />
-        <Text style={{ flex: 1, fontSize: 14, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' }}>
+        <Text style={{ flex: 1, fontSize: SIZE.sm, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' }}>
           {fmt12(h, m)}
         </Text>
         <Icon name="chevD" size={12} color={colors.mutedHi} />
@@ -111,23 +111,23 @@ export function TimePickerField({
       {open && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable
-            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', paddingHorizontal: 32 }}
+            style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'center', paddingHorizontal: 32 }}
             onPress={() => setOpen(false)}
           >
             <Pressable
               onPress={(e) => e.stopPropagation()}
-              style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: 18 }}
+              style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, padding: 18 }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>
+                <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>
                   {fmt12(h, m)}
                 </Text>
                 <Pressable
                   onPress={setNow}
                   hitSlop={6}
-                  style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: 8, paddingVertical: 9, paddingHorizontal: 12 }}
+                  style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Now</Text>
+                  <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Now</Text>
                 </Pressable>
               </View>
 
@@ -135,16 +135,16 @@ export function TimePickerField({
                 {/* Hour */}
                 <View style={{ alignItems: 'center', gap: 6 }}>
                   {stepperBtn('+', () => stepH(1))}
-                  <Text style={{ fontSize: 22, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 36, textAlign: 'center' }}>
+                  <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 36, textAlign: 'center' }}>
                     {h % 12 || 12}
                   </Text>
                   {stepperBtn('−', () => stepH(-1))}
                 </View>
-                <Text style={{ fontSize: 22, fontWeight: '800', fontFamily: fonts.mono, color: colors.mutedHi, marginBottom: 2 }}>:</Text>
+                <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.mutedHi, marginBottom: 2 }}>:</Text>
                 {/* Minute (5-min steps) */}
                 <View style={{ alignItems: 'center', gap: 6 }}>
                   {stepperBtn('+', () => stepM(5))}
-                  <Text style={{ fontSize: 22, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 36, textAlign: 'center' }}>
+                  <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 36, textAlign: 'center' }}>
                     {pad(m)}
                   </Text>
                   {stepperBtn('−', () => stepM(-5))}
@@ -153,9 +153,9 @@ export function TimePickerField({
                 <Pressable
                   onPress={toggleAmPm}
                   hitSlop={6}
-                  style={{ marginLeft: 4, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 9, paddingVertical: 9, paddingHorizontal: 12 }}
+                  style={{ marginLeft: SPACE.xs, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}
                 >
-                  <Text style={{ fontSize: 13, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>
+                  <Text style={{ fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>
                     {h >= 12 ? 'PM' : 'AM'}
                   </Text>
                 </Pressable>
@@ -163,9 +163,9 @@ export function TimePickerField({
 
               <Pressable
                 onPress={() => setOpen(false)}
-                style={{ marginTop: 16, backgroundColor: colors.em, borderRadius: 11, paddingVertical: 16, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
+                style={{ marginTop: SPACE.lg, backgroundColor: colors.em, borderRadius: RADIUS.md, paddingVertical: SPACE.lg, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
+                <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
                   Done
                 </Text>
               </Pressable>

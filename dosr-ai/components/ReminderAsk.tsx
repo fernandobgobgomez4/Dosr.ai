@@ -12,7 +12,7 @@ import { Image, Modal, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { Bounce } from './Bounce';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts } from '../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
@@ -111,17 +111,17 @@ export function ReminderAsk() {
   const body = light ? colors.mutedHi : '#8e8e98';
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={() => close('no')}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }} onPress={() => close('no')} feel="none">
+      <Pressable style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }} onPress={() => close('no')} feel="none">
         <Pressable
           onPress={(e) => e.stopPropagation()}
           feel="none"
           style={{
             backgroundColor: light ? colors.surface : '#101014',
-            borderTopLeftRadius: 26,
-            borderTopRightRadius: 26,
+            borderTopLeftRadius: RADIUS.sheet,
+            borderTopRightRadius: RADIUS.sheet,
             borderWidth: 1,
             borderColor: colors.sub,
-            paddingHorizontal: 24,
+            paddingHorizontal: SPACE.xl,
             paddingTop: 10,
             paddingBottom: 34,
             alignItems: 'center',
@@ -129,13 +129,13 @@ export function ReminderAsk() {
         >
           <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.sub, marginBottom: 10 }} />
           <Image source={require('../assets/mascot/proud.png')} style={{ width: 96, height: 96 }} resizeMode="contain" />
-          <Text style={{ fontSize: 22, lineHeight: 27, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.6, color: title, textAlign: 'center', marginTop: 4 }}>
+          <Text style={{ fontSize: SIZE.xl, lineHeight: 27, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.6, color: title, textAlign: 'center', marginTop: SPACE.xs }}>
             Want a nudge when your next dose is due?
           </Text>
-          <Text style={{ fontSize: 14.5, lineHeight: 21, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: 8, maxWidth: 320 }}>
+          <Text style={{ fontSize: SIZE.md, lineHeight: 21, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.sm, maxWidth: 320 }}>
             One reminder at <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}>{label12(time)}</Text>, only on days you have a dose. Change it anytime in Settings.
           </Text>
-          <Text style={{ fontSize: 10.5, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: body, marginTop: 16, marginBottom: 8 }}>
+          <Text style={{ ...TYPE.kicker, color: body, marginTop: SPACE.lg, marginBottom: SPACE.sm }}>
             Tie it to
           </Text>
           <AnchorChips value={anchor} onChange={setAnchor} center />
@@ -146,12 +146,12 @@ export function ReminderAsk() {
             }}
             haptic={null}
             scaleTo={0.98}
-            style={{ alignSelf: 'stretch', height: 56, borderRadius: 16, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center', marginTop: 22 }}
+            style={{ alignSelf: 'stretch', height: 56, borderRadius: RADIUS.lg, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center', marginTop: 22 }}
           >
-            <Text style={{ fontSize: 16, fontFamily: fonts.bold, fontWeight: '700', color: '#04110b', letterSpacing: -0.2 }}>Turn on reminders</Text>
+            <Text style={{ fontSize: 16 /* own geometry: matches FirstDosePaywall CTA */, fontFamily: fonts.bold, fontWeight: '700', color: '#04110b', letterSpacing: -0.2 }}>Turn on reminders</Text>
           </Bounce>
           <Pressable onPress={() => close('no')} hitSlop={10} style={{ paddingVertical: 14 }}>
-            <Text style={{ fontSize: 14.5, fontFamily: fonts.medium, fontWeight: '500', color: body }}>Not now</Text>
+            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.medium, fontWeight: '500', color: body }}>Not now</Text>
           </Pressable>
         </Pressable>
       </Pressable>
