@@ -28,7 +28,7 @@ import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import type { Dose } from '../../lib/streak';
 import { haptic } from '../../lib/haptics';
-import { fonts } from '../../lib/theme';
+import { RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP, TYPE, fonts } from '../../lib/theme';
 import {
   SYMPTOMS,
   SYMPTOM_SYSTEMS,
@@ -46,6 +46,7 @@ import { DatePickerField } from '../../components/DatePickerField';
 import { TimePickerField } from '../../components/TimePickerField';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
+import { Backdrop } from '../../components/Backdrop';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 const sevC = (s: number) => (s >= 7 ? '#ef4444' : s >= 4 ? '#fbbf24' : '#10b981');
@@ -145,15 +146,15 @@ function SystemChip({
         backgroundColor: selected ? `${sys.c}26` : colors.card,
         borderWidth: 1,
         borderColor: selected ? sys.c : colors.border,
-        borderRadius: 8,
-        paddingVertical: 9,
-        paddingHorizontal: 12,
+        borderRadius: RADIUS.sm,
+        paddingVertical: SPACE.sm,
+        paddingHorizontal: SPACE.md,
       }}
     >
       <Animated.View style={pop}>
         <Text
           style={{
-            fontSize: 11.5,
+            fontSize: SIZE.xs,
             fontWeight: '700',
             fontFamily: fonts.bold,
             color: selected ? sys.c : colors.text,
@@ -190,7 +191,7 @@ function IconChip({
         backgroundColor: selected ? `${accent}26` : colors.card,
         borderWidth: 1,
         borderColor: selected ? accent : colors.border,
-        borderRadius: 9,
+        borderRadius: RADIUS.md,
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -227,9 +228,9 @@ function DoseLinkChip({
         backgroundColor: selected ? colors.emDim : colors.bg,
         borderWidth: 1,
         borderColor: selected ? colors.emLine : colors.border,
-        borderRadius: 9,
-        paddingVertical: 9,
-        paddingHorizontal: 11,
+        borderRadius: RADIUS.md,
+        paddingVertical: SPACE.sm,
+        paddingHorizontal: SPACE.md,
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -239,7 +240,7 @@ function DoseLinkChip({
         style={[pop, { flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}
       >
         <Text
-          style={{ fontSize: 12, color: selected ? colors.em : colors.text, fontWeight: '600', fontFamily: fonts.semibold }}
+          style={{ fontSize: SIZE.sm, color: selected ? colors.em : colors.text, fontWeight: '600', fontFamily: fonts.semibold }}
         >
           {dose.peptide} · {dose.amount}
           {dose.unit} · {dose.date}
@@ -323,13 +324,13 @@ function LogSymptomSheet({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
+              borderTopLeftRadius: RADIUS.sheet,
+              borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
               maxHeight: '90%',
@@ -346,7 +347,7 @@ function LogSymptomSheet({
                   borderRadius: 2,
                   backgroundColor: colors.border,
                   alignSelf: 'center',
-                  marginBottom: 16,
+                  marginBottom: SPACE.lg,
                 }}
               />
               {/* Header */}
@@ -355,15 +356,15 @@ function LogSymptomSheet({
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
-                  marginBottom: 16,
+                  marginBottom: SPACE.lg,
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flex: 1 }}>
                   {step !== 'pick' && (
                     <Pressable
                       onPress={() => setStep('pick')}
                       hitSlop={6}
-                      style={{ width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }}
+                      style={{ width: 36, height: 36, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' }}
                     >
                       <Icon name="chevL" size={16} color={colors.mutedHi} />
                     </Pressable>
@@ -371,7 +372,7 @@ function LogSymptomSheet({
                   <View>
                     <Text
                       style={{
-                        fontSize: 19,
+                        fontSize: SIZE.lg,
                         fontWeight: '800',
                         color: colors.white,
                         fontFamily: fonts.extrabold,
@@ -384,7 +385,7 @@ function LogSymptomSheet({
                           ? 'Custom Symptom'
                           : picked?.name || 'Detail'}
                     </Text>
-                    <Text style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}>
+                    <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}>
                       {step === 'pick'
                         ? "Choose what you're tracking"
                         : step === 'custom'
@@ -400,7 +401,7 @@ function LogSymptomSheet({
                     backgroundColor: colors.sub,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
+                    borderRadius: RADIUS.md,
                     width: 36,
                     height: 36,
                     alignItems: 'center',
@@ -431,7 +432,7 @@ function LogSymptomSheet({
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderStyle: 'dashed',
-                        borderRadius: 11,
+                        borderRadius: RADIUS.md,
                         paddingVertical: 18,
                         paddingHorizontal: 14,
                         alignItems: 'center',
@@ -440,7 +441,7 @@ function LogSymptomSheet({
                     >
                       <Text
                         style={{
-                          fontSize: 12,
+                          fontSize: SIZE.sm,
                           color: colors.text,
                           fontWeight: '700',
                           fontFamily: fonts.bold,
@@ -452,10 +453,10 @@ function LogSymptomSheet({
                       </Text>
                       <Text
                         style={{
-                          fontSize: 11,
+                          fontSize: SIZE.xs,
                           color: colors.mutedHi,
                           fontFamily: fonts.regular,
-                          marginTop: 4,
+                          marginTop: SPACE.xs,
                           textAlign: 'center',
                           lineHeight: 16,
                         }}
@@ -483,19 +484,19 @@ function LogSymptomSheet({
                             ...CARD_DEPTH,
                             borderWidth: 1,
                             borderColor: colors.border,
-                            borderRadius: 11,
+                            borderRadius: RADIUS.md,
                             paddingVertical: 10,
-                            paddingHorizontal: 11,
+                            paddingHorizontal: SPACE.md,
                             flexDirection: 'row',
                             alignItems: 'center',
-                            gap: 8,
+                            gap: SPACE.sm,
                           }}
                         >
                           <View
                             style={{
                               width: 28,
                               height: 28,
-                              borderRadius: 8,
+                              borderRadius: RADIUS.sm,
                               backgroundColor: `${sm.c}22`,
                               borderWidth: 1,
                               borderColor: `${sm.c}55`,
@@ -509,7 +510,7 @@ function LogSymptomSheet({
                             <Text
                               numberOfLines={1}
                               style={{
-                                fontSize: 11.5,
+                                fontSize: SIZE.xs,
                                 color: colors.white,
                                 fontWeight: '700',
                                 fontFamily: fonts.bold,
@@ -521,7 +522,7 @@ function LogSymptomSheet({
                             {s.custom && (
                               <Text
                                 style={{
-                                  fontSize: 8,
+                                  fontSize: 8, // own geometry: tag under the name in a two-up tile
                                   color: colors.violet,
                                   fontFamily: fonts.bold,
                                   fontWeight: '700',
@@ -545,9 +546,9 @@ function LogSymptomSheet({
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderStyle: 'dashed',
-                      borderRadius: 11,
-                      paddingVertical: 12,
-                      paddingHorizontal: 16,
+                      borderRadius: RADIUS.md,
+                      paddingVertical: SPACE.md,
+                      paddingHorizontal: SPACE.lg,
                       minHeight: 44,
                       flexDirection: 'row',
                       alignItems: 'center',
@@ -556,7 +557,7 @@ function LogSymptomSheet({
                     }}
                   >
                     <Icon name="plus" size={13} color={colors.mutedHi} strokeWidth={2} />
-                    <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>
+                    <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>
                       Create custom symptom
                     </Text>
                   </Pressable>
@@ -565,7 +566,7 @@ function LogSymptomSheet({
 
               {/* Step: custom */}
               {step === 'custom' && (
-                <View style={{ gap: 11 }}>
+                <View style={{ gap: SPACE.md }}>
                   <View>
                     <Text style={LS}>Name *</Text>
                     <AppTextInput
@@ -615,17 +616,17 @@ function LogSymptomSheet({
                     disabled={!customName.trim()}
                     style={{
                       backgroundColor: customName.trim() ? colors.em : colors.sub,
-                      paddingVertical: 16,
+                      paddingVertical: SPACE.lg,
                       minHeight: 52,
                       justifyContent: 'center',
-                      borderRadius: 11,
+                      borderRadius: RADIUS.md,
                       alignItems: 'center',
-                      marginTop: 4,
+                      marginTop: SPACE.xs,
                     }}
                   >
                     <Text
                       style={{
-                        fontSize: 15,
+                        fontSize: SIZE.md,
                         fontWeight: '800',
                         fontFamily: fonts.extrabold,
                         color: customName.trim() ? '#000' : colors.muted,
@@ -640,26 +641,26 @@ function LogSymptomSheet({
 
               {/* Step: detail */}
               {step === 'detail' && picked && (
-                <View style={{ gap: 12 }}>
+                <View style={{ gap: SPACE.md }}>
                   <View
                     style={{
                       backgroundColor: colors.card,
                       ...CARD_DEPTH,
                       borderWidth: 1,
                       borderColor: colors.border,
-                      borderRadius: 12,
-                      paddingVertical: 12,
+                      borderRadius: RADIUS.md,
+                      paddingVertical: SPACE.md,
                       paddingHorizontal: 14,
                       flexDirection: 'row',
                       alignItems: 'center',
-                      gap: 11,
+                      gap: SPACE.md,
                     }}
                   >
                     <View
                       style={{
                         width: 38,
                         height: 38,
-                        borderRadius: 10,
+                        borderRadius: RADIUS.md,
                         backgroundColor: `${pickedColor}22`,
                         borderWidth: 1,
                         borderColor: `${pickedColor}55`,
@@ -671,11 +672,11 @@ function LogSymptomSheet({
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text
-                        style={{ fontSize: 14, fontWeight: '700', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.21 }}
+                        style={{ fontSize: SIZE.md, fontWeight: '700', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.21 }}
                       >
                         {picked.name}
                       </Text>
-                      <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 1 }}>
+                      <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 1 }}>
                         {pickedSys?.l || picked.system}
                       </Text>
                     </View>
@@ -684,22 +685,23 @@ function LogSymptomSheet({
                   {/* Severity */}
                   <View>
                     <View
-                      style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}
+                      style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACE.sm }}
                     >
                       <Text style={LS}>Severity</Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs }}>
+                        {/* own geometry: the slider's hero readout, above the ladder on purpose */}
                         <Text style={{ fontSize: 24, color: sevC(severity), fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.48 }}>
                           {severity}
                         </Text>
-                        <Text style={{ fontSize: 11, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
+                        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
                           / 10
                         </Text>
                       </View>
                     </View>
                     <SeveritySlider value={severity} onChange={setSeverity} />
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 5 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: SPACE.xs }}>
                       {['1 Mild', '5 Moderate', '10 Severe'].map((t) => (
-                        <Text key={t} style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
+                        <Text key={t} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
                           {t}
                         </Text>
                       ))}
@@ -720,7 +722,7 @@ function LogSymptomSheet({
                   {recentDoses.length > 0 && (
                     <View>
                       <Text style={LS}>Link to recent dose (optional)</Text>
-                      <View style={{ gap: 5 }}>
+                      <View style={{ gap: SPACE.xs }}>
                         {recentDoses.map((d) => (
                           <DoseLinkChip
                             key={d.id}
@@ -749,9 +751,9 @@ function LogSymptomSheet({
                   <Bounce
                     haptic={null}
                     onPress={save}
-                    style={{ backgroundColor: colors.em, paddingVertical: 16, minHeight: 52, justifyContent: 'center', borderRadius: 11, alignItems: 'center', marginTop: 4 }}
+                    style={{ backgroundColor: colors.em, paddingVertical: SPACE.lg, minHeight: 52, justifyContent: 'center', borderRadius: RADIUS.md, alignItems: 'center', marginTop: SPACE.xs }}
                   >
-                    <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
+                    <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
                       Save Entry
                     </Text>
                   </Bounce>
@@ -808,13 +810,13 @@ function SymptomDetailSheet({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{
             backgroundColor: colors.surface,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
+            borderTopLeftRadius: RADIUS.sheet,
+            borderTopRightRadius: RADIUS.sheet,
             borderWidth: 1,
             borderColor: colors.border,
             maxHeight: '86%',
@@ -828,7 +830,7 @@ function SymptomDetailSheet({
                 borderRadius: 2,
                 backgroundColor: colors.border,
                 alignSelf: 'center',
-                marginBottom: 16,
+                marginBottom: SPACE.lg,
               }}
             />
             <View
@@ -844,7 +846,7 @@ function SymptomDetailSheet({
                   style={{
                     width: 46,
                     height: 46,
-                    borderRadius: 13,
+                    borderRadius: RADIUS.md,
                     backgroundColor: `${sysMeta.c}22`,
                     borderWidth: 1,
                     borderColor: `${sysMeta.c}55`,
@@ -857,7 +859,7 @@ function SymptomDetailSheet({
                 <View>
                   <Text
                     style={{
-                      fontSize: 9.5,
+                      fontSize: SIZE.xs,
                       color: sysMeta.c,
                       fontWeight: '700',
                       fontFamily: fonts.bold,
@@ -868,7 +870,7 @@ function SymptomDetailSheet({
                     {sysMeta.l || sym.system}
                   </Text>
                   <Text
-                    style={{ fontSize: 18, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.45, marginTop: 2 }}
+                    style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.45, marginTop: 2 }}
                   >
                     {sym.name}
                   </Text>
@@ -881,7 +883,7 @@ function SymptomDetailSheet({
                   backgroundColor: colors.sub,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 9,
+                  borderRadius: RADIUS.md,
                   width: 36,
                   height: 36,
                   alignItems: 'center',
@@ -893,7 +895,7 @@ function SymptomDetailSheet({
             </View>
 
             {/* Stats */}
-            <View style={{ flexDirection: 'row', gap: 7, marginBottom: 13 }}>
+            <View style={{ flexDirection: 'row', gap: 7, marginBottom: SPACE.md }}>
               {[
                 { l: 'Entries', v: String(myEntries.length), c: colors.white },
                 { l: 'Avg', v: avg.toFixed(1), c: colors.white },
@@ -907,15 +909,15 @@ function SymptomDetailSheet({
                     ...CARD_DEPTH,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 10,
-                    paddingVertical: 9,
-                    paddingHorizontal: 8,
+                    borderRadius: RADIUS.md,
+                    paddingVertical: SPACE.sm,
+                    paddingHorizontal: SPACE.sm,
                     alignItems: 'center',
                   }}
                 >
                   <Text
                     style={{
-                      fontSize: 9,
+                      fontSize: SIZE.xs,
                       color: colors.mutedHi,
                       fontWeight: '700',
                       fontFamily: fonts.bold,
@@ -925,7 +927,7 @@ function SymptomDetailSheet({
                   >
                     {s.l}
                   </Text>
-                  <Text style={{ fontSize: 16, fontWeight: '800', color: s.c, marginTop: 3, fontFamily: fonts.mono }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontWeight: '800', color: s.c, marginTop: 3, fontFamily: fonts.mono }}>
                     {s.v}
                   </Text>
                 </View>
@@ -940,23 +942,23 @@ function SymptomDetailSheet({
                   ...CARD_DEPTH,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: 12,
-                  paddingTop: 12,
+                  borderRadius: RADIUS.md,
+                  paddingTop: SPACE.md,
                   paddingHorizontal: 10,
                   paddingBottom: 6,
-                  marginBottom: 13,
+                  marginBottom: SPACE.md,
                 }}
               >
                 <Text
                   style={{
-                    fontSize: 10,
+                    fontSize: SIZE.xs,
                     color: colors.mutedHi,
                     fontWeight: '700',
                     fontFamily: fonts.bold,
                     letterSpacing: 1.2,
                     textTransform: 'uppercase',
-                    marginBottom: 8,
-                    paddingLeft: 4,
+                    marginBottom: SPACE.sm,
+                    paddingLeft: SPACE.xs,
                   }}
                 >
                   Trend · 30 days
@@ -991,18 +993,18 @@ function SymptomDetailSheet({
             {/* History */}
             <Text
               style={{
-                fontSize: 10,
+                fontSize: SIZE.xs,
                 color: colors.mutedHi,
                 fontWeight: '700',
                 fontFamily: fonts.bold,
                 letterSpacing: 1.2,
                 textTransform: 'uppercase',
-                marginBottom: 9,
+                marginBottom: SPACE.sm,
               }}
             >
               History
             </Text>
-            <View style={{ gap: 5 }}>
+            <View style={{ gap: SPACE.xs }}>
               {myEntries.slice(0, 20).map((e) => (
                 <View
                   key={e.id}
@@ -1010,29 +1012,29 @@ function SymptomDetailSheet({
                     flexDirection: 'row',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    paddingVertical: 9,
-                    paddingHorizontal: 12,
+                    paddingVertical: SPACE.sm,
+                    paddingHorizontal: SPACE.md,
                     backgroundColor: colors.card,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    borderRadius: 9,
+                    borderRadius: RADIUS.md,
                   }}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 11.5, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: -0.115 }}>
+                    <Text style={{ fontSize: SIZE.sm, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: -0.115 }}>
                       {parseLocalDate(e.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {e.time}
                     </Text>
                     {!!e.notes && (
                       <Text
-                        style={{ fontSize: 10.5, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular, fontStyle: 'italic', lineHeight: 14.7 }}
+                        style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular, fontStyle: 'italic', lineHeight: 14.7 }}
                       >
                         &quot;{e.notes}&quot;
                       </Text>
                     )}
                   </View>
-                  <Text style={{ fontSize: 14, color: sevC(e.severity), fontWeight: '800', fontFamily: fonts.mono }}>
+                  <Text style={{ fontSize: SIZE.md, color: sevC(e.severity), fontWeight: '800', fontFamily: fonts.mono }}>
                     {e.severity}
-                    <Text style={{ fontSize: 10, color: colors.mutedHi, fontWeight: '500', fontFamily: fonts.medium }}>/10</Text>
+                    <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '500', fontFamily: fonts.medium }}>/10</Text>
                   </Text>
                 </View>
               ))}
@@ -1043,19 +1045,19 @@ function SymptomDetailSheet({
               <>
                 <Text
                   style={{
-                    fontSize: 10,
+                    fontSize: SIZE.xs,
                     color: colors.mutedHi,
                     fontWeight: '700',
                     fontFamily: fonts.bold,
                     letterSpacing: 1.2,
                     textTransform: 'uppercase',
-                    marginTop: 16,
-                    marginBottom: 8,
+                    marginTop: SPACE.lg,
+                    marginBottom: SPACE.sm,
                   }}
                 >
                   Commonly linked to
                 </Text>
-                <View style={{ flexDirection: 'row', gap: 5, flexWrap: 'wrap' }}>
+                <View style={{ flexDirection: 'row', gap: SPACE.xs, flexWrap: 'wrap' }}>
                   {sym.related.map((r) => (
                     <View
                       key={r}
@@ -1063,11 +1065,12 @@ function SymptomDetailSheet({
                         backgroundColor: colors.emDim,
                         borderWidth: 1,
                         borderColor: colors.emLine,
-                        paddingVertical: 4,
+                        paddingVertical: SPACE.xs,
                         paddingHorizontal: 9,
-                        borderRadius: 6,
+                        borderRadius: RADIUS.sm,
                       }}
                     >
+                      {/* own geometry: the compound tag pill */}
                       <Text style={{ fontSize: 10.5, color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>
                         {r}
                       </Text>
@@ -1096,18 +1099,18 @@ function ClearConfirmSheet({
   const { colors } = useTheme();
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{
             backgroundColor: colors.surface,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
+            borderTopLeftRadius: RADIUS.sheet,
+            borderTopRightRadius: RADIUS.sheet,
             borderWidth: 1,
             borderColor: colors.border,
             paddingTop: 22,
             paddingHorizontal: 20,
-            paddingBottom: 24,
+            paddingBottom: SPACE.xl,
           }}
         >
           <View
@@ -1117,17 +1120,17 @@ function ClearConfirmSheet({
               borderRadius: 2,
               backgroundColor: colors.border,
               alignSelf: 'center',
-              marginBottom: 16,
+              marginBottom: SPACE.lg,
             }}
           />
-          <Text style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}>
+          <Text style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}>
             Clear all symptom entries?
           </Text>
-          <Text style={{ fontSize: 12.5, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 6, lineHeight: 18.75 }}>
+          <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 6, lineHeight: 18.75 }}>
             This deletes every logged entry — {count} total. Custom symptoms you created stay.
             Nothing else is touched.
           </Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 18 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: 18 }}>
             <Pressable
               onPress={onClose}
               style={{
@@ -1136,22 +1139,22 @@ function ClearConfirmSheet({
                 ...CARD_DEPTH,
                 borderWidth: 1,
                 borderColor: colors.border,
-                paddingVertical: 12,
+                paddingVertical: SPACE.md,
                 minHeight: 44,
                 justifyContent: 'center',
-                borderRadius: 11,
+                borderRadius: RADIUS.md,
                 alignItems: 'center',
               }}
             >
-              <Text style={{ fontSize: 14, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.13 }}>
+              <Text style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.13 }}>
                 Cancel
               </Text>
             </Pressable>
             <Pressable
               onPress={onConfirm}
-              style={{ flex: 1, backgroundColor: '#ef4444', paddingVertical: 16, minHeight: 52, justifyContent: 'center', borderRadius: 11, alignItems: 'center' }}
+              style={{ flex: 1, backgroundColor: colors.red, paddingVertical: SPACE.lg, minHeight: 52, justifyContent: 'center', borderRadius: RADIUS.md, alignItems: 'center' }}
             >
-              <Text style={{ fontSize: 15, fontWeight: '800', fontFamily: fonts.extrabold, color: '#0e0e11', letterSpacing: -0.13 }}>
+              <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: '#0e0e11', letterSpacing: -0.13 }}>
                 Clear all
               </Text>
             </Pressable>
@@ -1251,7 +1254,7 @@ export default function SymptomsScreen() {
   };
 
   const kicker = {
-    fontSize: 10,
+    ...TYPE.kicker,
     color: colors.mutedHi,
     fontWeight: '700' as const,
     fontFamily: fonts.bold,
@@ -1260,9 +1263,12 @@ export default function SymptomsScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    // colors.bg paints Midnight / Light; on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 138, gap: 12 }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 138, gap: SPACE.md }}
         showsVerticalScrollIndicator={false}
       >
         {/* Screen header */}
@@ -1275,7 +1281,7 @@ export default function SymptomsScreen() {
             style={{
               width: 36,
               height: 36,
-              borderRadius: 10,
+              borderRadius: RADIUS.md,
               backgroundColor: colors.sub,
               borderWidth: 1,
               borderColor: colors.border,
@@ -1288,7 +1294,7 @@ export default function SymptomsScreen() {
           <View>
             <Text
               style={{
-                fontSize: 11,
+                fontSize: SIZE.xs,
                 color: colors.mutedHi,
                 fontWeight: '600',
                 fontFamily: fonts.semibold,
@@ -1300,7 +1306,7 @@ export default function SymptomsScreen() {
             </Text>
             <Text
               style={{
-                fontSize: 28,
+                fontSize: SIZE.xxl,
                 fontWeight: '800',
                 color: colors.white,
                 fontFamily: fonts.extrabold,
@@ -1320,11 +1326,11 @@ export default function SymptomsScreen() {
         <View
           style={{
             flexDirection: 'row',
-            gap: 4,
+            gap: SPACE.xs,
             backgroundColor: colors.card,
             ...CARD_DEPTH,
-            padding: 4,
-            borderRadius: 11,
+            padding: SPACE.xs,
+            borderRadius: RADIUS.md,
             borderWidth: 1,
             borderColor: colors.border,
           }}
@@ -1341,8 +1347,8 @@ export default function SymptomsScreen() {
                 style={{
                   flex: 1,
                   backgroundColor: active ? colors.em : 'transparent',
-                  borderRadius: 8,
-                  paddingVertical: 12,
+                  borderRadius: RADIUS.sm,
+                  paddingVertical: SPACE.md,
                   minHeight: 44,
                   justifyContent: 'center',
                   alignItems: 'center',
@@ -1350,7 +1356,7 @@ export default function SymptomsScreen() {
               >
                 <Text
                   style={{
-                    fontSize: 11,
+                    fontSize: SIZE.xs,
                     fontWeight: '700',
                     fontFamily: fonts.bold,
                     color: active ? '#000' : colors.mutedHi,
@@ -1364,12 +1370,12 @@ export default function SymptomsScreen() {
         </View>
 
         {tab === 'symptoms' && (
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: SPACE.md }}>
             {/* Action bar */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View>
             <Text style={kicker}>My symptoms</Text>
-            <Text style={{ fontSize: 13, color: colors.text, fontFamily: fonts.medium, marginTop: 2, fontWeight: '500' }}>
+            <Text style={{ fontSize: SIZE.sm, color: colors.text, fontFamily: fonts.medium, marginTop: 2, fontWeight: '500' }}>
               {entries.length === 0 ? "Track how you're feeling" : `${last7.length} logged this week`}
             </Text>
           </View>
@@ -1377,9 +1383,9 @@ export default function SymptomsScreen() {
             onPress={() => openLogger(null)}
             style={{
               backgroundColor: colors.em,
-              borderRadius: 10,
-              paddingVertical: 12,
-              paddingHorizontal: 16,
+              borderRadius: RADIUS.md,
+              paddingVertical: SPACE.md,
+              paddingHorizontal: SPACE.lg,
               minHeight: 44,
               flexDirection: 'row',
               alignItems: 'center',
@@ -1387,7 +1393,7 @@ export default function SymptomsScreen() {
             }}
           >
             <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
-            <Text style={{ fontSize: 14, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.115 }}>
+            <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.115 }}>
               Log symptom
             </Text>
           </Pressable>
@@ -1403,10 +1409,10 @@ export default function SymptomsScreen() {
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderStyle: 'dashed',
-                borderRadius: 14,
+                borderRadius: RADIUS.lg,
                 paddingTop: 22,
-                paddingHorizontal: 16,
-                paddingBottom: 24,
+                paddingHorizontal: SPACE.lg,
+                paddingBottom: SPACE.xl,
                 alignItems: 'center',
               }}
             >
@@ -1414,12 +1420,12 @@ export default function SymptomsScreen() {
                 <Mascot pose="thinking" size={84} />
               </View>
               <Text
-                style={{ fontSize: 13, color: colors.text, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13, textAlign: 'center' }}
+                style={{ fontSize: SIZE.sm, color: colors.text, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13, textAlign: 'center' }}
               >
                 Tracking how things feel helps spot patterns.
               </Text>
               <Text
-                style={{ fontSize: 11.5, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular, lineHeight: 17.25, textAlign: 'center' }}
+                style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular, lineHeight: 17.25, textAlign: 'center' }}
               >
                 Tap one below to log it in two taps, or hit{' '}
                 <Text style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>Log symptom</Text> for the full
@@ -1428,7 +1434,7 @@ export default function SymptomsScreen() {
             </View>
             {/* Quick log grid */}
             <View>
-              <Text style={[kicker, { marginBottom: 7 }]}>Quick log</Text>
+              <Text style={[kicker, { marginBottom: SPACE.sm }]}>Quick log</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 {quickPicks.map((s) => {
                   const sm = SYMPTOM_SYSTEMS.find((x) => x.id === s.system) || { c: colors.muted, l: '' };
@@ -1442,19 +1448,19 @@ export default function SymptomsScreen() {
                         ...CARD_DEPTH,
                         borderWidth: 1,
                         borderColor: colors.border,
-                        borderRadius: 11,
+                        borderRadius: RADIUS.md,
                         paddingVertical: 10,
-                        paddingHorizontal: 11,
+                        paddingHorizontal: SPACE.md,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 9,
+                        gap: SPACE.sm,
                       }}
                     >
                       <View
                         style={{
                           width: 30,
                           height: 30,
-                          borderRadius: 8,
+                          borderRadius: RADIUS.sm,
                           backgroundColor: `${sm.c}22`,
                           borderWidth: 1,
                           borderColor: `${sm.c}55`,
@@ -1467,13 +1473,13 @@ export default function SymptomsScreen() {
                       <View style={{ flex: 1 }}>
                         <Text
                           numberOfLines={1}
-                          style={{ fontSize: 12, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.06 }}
+                          style={{ fontSize: SIZE.sm, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.06 }}
                         >
                           {s.name}
                         </Text>
                         <Text
                           style={{
-                            fontSize: 9.5,
+                            fontSize: 9.5, // own geometry: two-up tile label
                             color: colors.mutedHi,
                             fontFamily: fonts.semibold,
                             marginTop: 1,
@@ -1501,17 +1507,17 @@ export default function SymptomsScreen() {
                   backgroundColor: colors.emDim,
                   borderWidth: 1,
                   borderColor: colors.emLine,
-                  borderRadius: 14,
-                  paddingVertical: 13,
+                  borderRadius: RADIUS.lg,
+                  paddingVertical: SPACE.md,
                   paddingHorizontal: 14,
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: 10 }}>
                   <View
                     style={{
                       width: 24,
                       height: 24,
-                      borderRadius: 7,
+                      borderRadius: RADIUS.sm,
                       backgroundColor: colors.emDim,
                       borderWidth: 1,
                       borderColor: colors.emLine,
@@ -1523,7 +1529,7 @@ export default function SymptomsScreen() {
                   </View>
                   <Text
                     style={{
-                      fontSize: 11,
+                      fontSize: SIZE.xs,
                       color: colors.em,
                       fontWeight: '700',
                       fontFamily: fonts.bold,
@@ -1534,7 +1540,7 @@ export default function SymptomsScreen() {
                     Possible link
                   </Text>
                 </View>
-                <View style={{ gap: 7 }}>
+                <View style={{ gap: SPACE.sm }}>
                   {patterns.map((p) => (
                     <Pressable
                       key={p.symptom.id}
@@ -1543,12 +1549,12 @@ export default function SymptomsScreen() {
                         backgroundColor: colors.surface,
                         borderWidth: 1,
                         borderColor: colors.border,
-                        borderRadius: 10,
-                        paddingVertical: 9,
-                        paddingHorizontal: 11,
+                        borderRadius: RADIUS.md,
+                        paddingVertical: SPACE.sm,
+                        paddingHorizontal: SPACE.md,
                       }}
                     >
-                      <Text style={{ fontSize: 11.5, color: colors.text, fontFamily: fonts.regular, lineHeight: 16.675 }}>
+                      <Text style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.regular, lineHeight: 16.675 }}>
                         Your <Text style={{ color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{p.symptom.name}</Text>{' '}
                         tends to spike <Text style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>1–3 days</Text> after{' '}
                         <Text style={{ color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{p.compound}</Text>.
@@ -1556,7 +1562,7 @@ export default function SymptomsScreen() {
                     </Pressable>
                   ))}
                 </View>
-                <Text style={{ fontSize: 9.5, color: colors.muted, marginTop: 9, fontFamily: fonts.regular, lineHeight: 13.3 }}>
+                <Text style={{ ...TYPE.caption, color: colors.muted, marginTop: SPACE.sm }}>
                   Correlation only — not proof of cause. Tap a pattern to see its full trend.
                 </Text>
               </Animated.View>
@@ -1568,25 +1574,25 @@ export default function SymptomsScreen() {
                 backgroundColor: colors.cardHi,
                 borderWidth: 1,
                 borderColor: colors.border,
-                borderRadius: 14,
-                paddingVertical: 13,
+                borderRadius: RADIUS.lg,
+                paddingVertical: SPACE.md,
                 paddingHorizontal: 14,
               }}
             >
               <Text style={kicker}>This week</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', marginTop: 4 }}>
-                <Text style={{ fontSize: 18, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.36 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', marginTop: SPACE.xs }}>
+                <Text style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.36 }}>
                   {last7.length}{' '}
-                  <Text style={{ fontSize: 12, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>entries</Text>
+                  <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>entries</Text>
                 </Text>
                 {last7.length > 0 && (
-                  <Text style={{ marginLeft: 8, fontSize: 14, color: sevC(thisAvg), fontFamily: fonts.regular }}>
+                  <Text style={{ marginLeft: SPACE.sm, fontSize: SIZE.md, color: sevC(thisAvg), fontFamily: fonts.regular }}>
                     avg {thisAvg.toFixed(1)}/10
                   </Text>
                 )}
               </View>
               {prev7.length > 0 && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 5 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, marginTop: SPACE.xs }}>
                   <Icon
                     name="trend"
                     size={11}
@@ -1594,7 +1600,7 @@ export default function SymptomsScreen() {
                   />
                   <Text
                     style={{
-                      fontSize: 11,
+                      fontSize: SIZE.xs,
                       fontFamily: fonts.semibold,
                       fontWeight: '600',
                       color: trendDir > 0 ? '#ef4444' : trendDir < 0 ? '#10b981' : colors.mutedHi,
@@ -1610,7 +1616,7 @@ export default function SymptomsScreen() {
             {/* Top symptoms */}
             {topSyms.length > 0 && (
               <View>
-                <Text style={[kicker, { marginBottom: 7 }]}>Most tracked · 14 days</Text>
+                <Text style={[kicker, { marginBottom: SPACE.sm }]}>Most tracked · 14 days</Text>
                 <View style={{ gap: 6 }}>
                   {topSyms.map((sym) => {
                     const sm = SYMPTOM_SYSTEMS.find((s) => s.id === sym.system) || { c: colors.muted };
@@ -1625,9 +1631,9 @@ export default function SymptomsScreen() {
                           ...CARD_DEPTH,
                           borderWidth: 1,
                           borderColor: colors.border,
-                          borderRadius: 12,
+                          borderRadius: RADIUS.md,
                           paddingVertical: 10,
-                          paddingHorizontal: 12,
+                          paddingHorizontal: SPACE.md,
                           flexDirection: 'row',
                           alignItems: 'center',
                           gap: 10,
@@ -1637,7 +1643,7 @@ export default function SymptomsScreen() {
                           style={{
                             width: 34,
                             height: 34,
-                            borderRadius: 9,
+                            borderRadius: RADIUS.md,
                             backgroundColor: `${sm.c}22`,
                             borderWidth: 1,
                             borderColor: `${sm.c}55`,
@@ -1649,11 +1655,11 @@ export default function SymptomsScreen() {
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text
-                            style={{ fontSize: 12.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}
+                            style={{ fontSize: SIZE.sm, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}
                           >
                             {sym.name}
                           </Text>
-                          <Text style={{ fontSize: 10.5, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 1, fontWeight: '500' }}>
+                          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 1, fontWeight: '500' }}>
                             {symEntries.length} entries · avg{' '}
                             <Text style={{ color: sevC(symAvg) }}>{symAvg.toFixed(1)}</Text>/10
                           </Text>
@@ -1669,14 +1675,14 @@ export default function SymptomsScreen() {
             {/* Recent */}
             <View>
               <View
-                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 7 }}
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: SPACE.sm }}
               >
                 <Text style={kicker}>Recent</Text>
                 <Pressable onPress={() => setConfirmClear(true)} hitSlop={6}>
                   <Text
                     style={{
                       color: colors.mutedHi,
-                      fontSize: 10,
+                      fontSize: SIZE.xs,
                       fontWeight: '600',
                       fontFamily: fonts.semibold,
                       textDecorationLine: 'underline',
@@ -1695,13 +1701,13 @@ export default function SymptomsScreen() {
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderStyle: 'dashed',
-                      borderRadius: 12,
-                      paddingVertical: 16,
+                      borderRadius: RADIUS.md,
+                      paddingVertical: SPACE.lg,
                       paddingHorizontal: 14,
                       alignItems: 'center',
                     }}
                   >
-                    <Text style={{ fontSize: 11.5, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
+                    <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
                       Nothing in the last 14 days — older entries still show in detail view.
                     </Text>
                   </View>
@@ -1725,9 +1731,9 @@ export default function SymptomsScreen() {
                           ...CARD_DEPTH,
                           borderWidth: 1,
                           borderColor: colors.border,
-                          borderRadius: 11,
+                          borderRadius: RADIUS.md,
                           paddingVertical: 10,
-                          paddingHorizontal: 12,
+                          paddingHorizontal: SPACE.md,
                           overflow: 'hidden',
                         }}
                       >
@@ -1745,35 +1751,35 @@ export default function SymptomsScreen() {
                           }}
                         />
                         <View
-                          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingLeft: 7, gap: 8 }}
+                          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingLeft: SPACE.sm, gap: SPACE.sm }}
                         >
                           <View style={{ flex: 1 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                               <Icon name={symIcon(sym) as IconName} size={13} color={sm.c} strokeWidth={2} />
                               <Text
-                                style={{ fontSize: 12.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}
+                                style={{ fontSize: SIZE.sm, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}
                               >
                                 {sym.name}
                               </Text>
                             </View>
-                            <Text style={{ fontSize: 10, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 2, fontWeight: '500' }}>
+                            <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 2, fontWeight: '500' }}>
                               {parseLocalDate(e.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {e.time}
                             </Text>
                             {!!e.notes && (
                               <Text
-                                style={{ fontSize: 11, color: colors.text, marginTop: 5, fontFamily: fonts.regular, fontStyle: 'italic', lineHeight: 15.4 }}
+                                style={{ fontSize: SIZE.xs, color: colors.text, marginTop: 5, fontFamily: fonts.regular, fontStyle: 'italic', lineHeight: 15.4 }}
                               >
                                 &quot;{e.notes}&quot;
                               </Text>
                             )}
                           </View>
                           <View style={{ alignItems: 'center' }}>
-                            <Text style={{ fontSize: 18, color: c, fontWeight: '800', fontFamily: fonts.mono }}>
+                            <Text style={{ fontSize: SIZE.lg, color: c, fontWeight: '800', fontFamily: fonts.mono }}>
                               {e.severity}
                             </Text>
                             <Text
                               style={{
-                                fontSize: 8,
+                                fontSize: 8, // own geometry: under the score in a list row
                                 color: c,
                                 fontWeight: '700',
                                 fontFamily: fonts.bold,
@@ -1824,5 +1830,6 @@ export default function SymptomsScreen() {
         />
       )}
     </SafeAreaView>
+    </View>
   );
 }
