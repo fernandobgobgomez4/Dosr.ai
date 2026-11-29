@@ -8,7 +8,7 @@ import { MOTION } from '../../lib/motion';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { usePathname, useRouter, useLocalSearchParams } from 'expo-router';
 import { goTab } from '../../lib/navigation';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
@@ -23,14 +23,17 @@ import { bestRun } from '../../lib/habit';
 import { haptic, hapticRhythm } from '../../lib/haptics';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
-import { emitTourEvent, isTourEventsActive } from '../../lib/tourEvents';
+import { isTourEventsActive } from '../../lib/tourEvents';
 import {
   getTourTarget,
   registerTourRemeasureHandler,
   registerTourScrollHandler,
-  registerTourTarget,
 } from '../../lib/tourTargets';
 import { useTourFlags } from '../../lib/tourFlags';
+import { useTour } from '../../components/TourOverlay';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { useSheetComing } from '../../lib/sheetComing';
+import { useOnboardingPaywall } from '../../lib/useOnboardingPaywall';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner';
 import { StreakDetailModal } from '../../components/StreakFlame';
@@ -43,7 +46,10 @@ import { FocusCard } from '../../components/home/FocusCard';
 import { BPSheet } from '../../components/BPSheet';
 import { FeelSheet } from '../../components/FeelSheet';
 import { inGlp1CheckinWindow, isGlp1Name } from '../../lib/compoundModes';
-import { weekDay, type StepKey } from '../../lib/firstWeek';
+import { FIRST_LESSON, firstKeyOf, lessonFor, loggedSince, primaryDone, weekDay, weekStart, type StepKey } from '../../lib/firstWeek';
+import { GuideLesson, GuideRecap } from '../../components/home/FirstWeekGuide';
+import { BUNDLED_LESSONS } from '../../lib/learn/content';
+import { useReviewPrompt } from '../../lib/reviewPrompt';
 import { LogModal, type LogModalPrefill } from '../../components/LogModal';
 import { useCelebrate } from '../../components/Celebration';
 import { useProfile } from '../../lib/profile';
@@ -55,7 +61,7 @@ import Purchases from 'react-native-purchases';
 import { doseKey, nextVial } from '../../lib/vials';
 import { LIBRARY } from '../../lib/compounds';
 import { nowHHMM } from '../../components/TimePickerField';
-import { PlayedCard, TodayHand, handColors, type CardRect, type HandKey, type HandPart } from '../../components/home/TodayHand';
+import { PlayedCard, TodayHand, handColors, type CardRect, type HandKey, type HandLit, type HandPart } from '../../components/home/TodayHand';
 import { plateOf } from '../../components/home/HandFaces';
 import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
 import { FoodLogSheet, LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
@@ -102,27 +108,15 @@ export default function HomeScreen() {
   const [showLog, setShowLog] = useState(false);
   const [logPrefill, setLogPrefill] = useState<LogModalPrefill>(null);
 
-  // ── Tour target wiring (tour revamp §4.2) ──────────────────────────────────
-  // Home sections are user-reorderable, so the three Home targets register
-  // measured window rects instead of assuming positions. Registration is a
-  // Map write behind an equality check — always on, so rects already exist
-  // the instant the tour starts. Re-measure on scroll is tour-gated.
+  // ── Tour target wiring ─────────────────────────────────────────────────────
+  // Home's one tour target is the Hand ('home:lit'), which measures itself in TodayHand; Home
+  // only asks it to (on layout, on scroll while the tour runs, per step).
   const scrollRef = useRef<ScrollView>(null);
   const scrollYRef = useRef(0);
-  const streakWrapRef = useRef<View>(null);
-  const logdoseWrapRef = useRef<View>(null);
-  const stacksWrapRef = useRef<View>(null);
+  const litMeasureRef = useRef<(() => void) | null>(null);
 
   const measureTargets = useCallback(() => {
-    streakWrapRef.current?.measureInWindow((x, y, width, height) =>
-      registerTourTarget('home:streak', { x, y, width, height }),
-    );
-    logdoseWrapRef.current?.measureInWindow((x, y, width, height) =>
-      registerTourTarget('home:logdose', { x, y, width, height }),
-    );
-    stacksWrapRef.current?.measureInWindow((x, y, width, height) =>
-      registerTourTarget('home:stacks', { x, y, width, height }),
-    );
+    litMeasureRef.current?.();
   }, []);
 
   // Auto-scroll: the tour asks Home to bring a target into view; the scroll
@@ -145,16 +139,6 @@ export default function HomeScreen() {
     registerTourRemeasureHandler('home', measureTargets);
     return () => registerTourRemeasureHandler('home', null);
   }, [measureTargets]);
-
-  // Screen unmount — never leave a stale rect for the overlay to halo.
-  useEffect(
-    () => () => {
-      registerTourTarget('home:streak', null);
-      registerTourTarget('home:logdose', null);
-      registerTourTarget('home:stacks', null);
-    },
-    [],
-  );
 
   const { streak, detail: streakDetail, streakWith } = useStreak();
   // The streak sheet's LONGEST is the best run ever (same rule as Welcome back), never less than now (Home audit 11-21 #2).
@@ -187,13 +171,8 @@ export default function HomeScreen() {
   const pendingScheduled = scheduled.filter((s) => (loggedTodayCount.get(normName(s.compound)) ?? 0) < (s.perDay ?? 1));
 
   const openLog = (prefill: LogModalPrefill = null) => {
-    // Tour non-goal: the tour never creates data. While it runs, every
-    // Log-Dose entry point emits step 8's tap gate instead of opening the
-    // modal — the tap is the lesson, the modal would invite a real log.
-    if (isTourEventsActive()) {
-      emitTourEvent('target:tapped', { id: 'home:logdose' });
-      return;
-    }
+    // Tour non-goal: the tour never creates data, so nothing opens Log Dose while it runs.
+    if (isTourEventsActive()) return;
     setLogPrefill(prefill);
     setShowLog(true);
   };
@@ -305,9 +284,23 @@ export default function HomeScreen() {
   const unscheduled = (protocols || []).some((p) => (p.items || []).some((it: { freq?: unknown }) => it.freq === ''));
   // Onboarding asked what they came for. Someone who didn't pick Compounds and has no stack
   // isn't greeted with "Add your first stack"; Home leads with their plate and water instead.
-  const [profile] = useProfile();
-  // During the first week every card stays on Home, so the guide's crossed-out steps have somewhere to point.
-  const inFirstWeek = weekDay(profile.openedAt) != null;
+  const [profile, , profileHydrated] = useProfile();
+  // Week 1 or regular Home is the profile's call, so neither renders until it has loaded (and the
+  // account it's keyed by is known): a week-1 user never sees the regular Home flash first.
+  const { userId: guideUserId, hydrated: userIdHydrated } = useLocalUserId();
+  const profileReady = profileHydrated && userIdHydrated;
+  // The week-1 guide's Hide (his 11-29 call): gentle, never stuck on screen. Hide = gone until
+  // tomorrow; it comes back at most once a day; the second Hide keeps it off for the rest of
+  // week 1. Per account. Hidden, Next up is its plain self (the Hand's lit card stays).
+  const [guideHide, setGuideHide] = usePersistentState<{ day: string | null; count: number }>(
+    scopedKey('weekGuideHide', guideUserId),
+    { day: null, count: 0 },
+  );
+  // The first week (his 11-28 brief): every card stays in the hand, one of them lit, and Next up
+  // carries the guide. Day 8 on, Home is as it always was.
+  const firstDay = weekDay(profile.openedAt);
+  const inFirstWeek = firstDay != null;
+  const fwStart = profile.openedAt ? weekStart(profile.openedAt) : '';
   const cameWithoutCompounds = noStack && profile.focus.length > 0 && !profile.focus.includes('cmpd');
   const skipsCompounds = !inFirstWeek && cameWithoutCompounds;
   const next = pendingScheduled[0] ?? null;
@@ -345,8 +338,6 @@ export default function HomeScreen() {
   const goStacks = () => {
     haptic('light');
     router.push('/more/stacks' as never);
-    // Step 9's gate. Hard no-op while the tour is inactive.
-    emitTourEvent('nav:arrived', { pathname: '/more/stacks' });
   };
 
   // "Log it" on the reminder: save the next dose without the sheet. False when there's no dose to
@@ -491,20 +482,41 @@ export default function HomeScreen() {
     if (key === 'dose') {
       // openLog handles the tour's tap gate (and opens nothing while it runs).
       if (!isTourEventsActive()) setPlaying('dose');
-      openLog(next ? { compound: next.compound, dose: next.dose, siteId: nextSiteForLog?.id } : null);
+      // Nothing due yet in their first week (onboarding's stack has no schedule): open on the
+      // stack's first compound, never with an amount we didn't get from them.
+      const stackFirst = inFirstWeek ? protocols?.[0]?.items?.[0]?.compound : undefined;
+      openLog(next ? { compound: next.compound, dose: next.dose, siteId: nextSiteForLog?.id } : stackFirst ? { compound: stackFirst } : null);
       return;
     }
     if (isTourEventsActive()) return;
     setPlaying(key);
   };
   const doneN = scheduled.length - pendingScheduled.length;
+  // Logged anything since onboarding (any of the four): the first-log moment has passed.
+  const fwLogged = useMemo(
+    () => loggedSince(fwStart, { doses, foods: allFood, lifts: liftSessions, waterHistory: water.history, waterToday: water.totalOz }),
+    [fwStart, doses, allFood, liftSessions, water.history, water.totalOz],
+  );
+  const firstLogDone = fwLogged.dose || fwLogged.food || fwLogged.lift || fwLogged.water;
+  const firstKey = firstKeyOf(profile.focus);
+  // Every log they came for is in: a happy moment to ask for a rating (the prompt holds it until day 3).
+  const askReview = useReviewPrompt();
+  const cameForAllDone = inFirstWeek && primaryDone(profile.focus, fwLogged);
+  useEffect(() => {
+    if (cameForAllDone) void askReview('first-week');
+  }, [cameForAllDone, askReview]);
+  // Day 1 before the first log: just the hand and the first step (no streak at 0, no email nudge yet).
+  const firstLogMoment = firstDay === 1 && !firstLogDone;
   const handParts: HandPart[] = [];
   // The Ace stays in the hand whenever there's a stack (Alex 1.0.5: it vanished the day after a
   // shot, so a weekly user lost the one-tap way in). Nothing due today = a "Rest" card, goal 0,
   // that still opens Log Dose and never blocks the Royal hand.
-  if (!skipsCompounds && (scheduled.length > 0 || !noStack)) {
+  // In week 1 the Ace is there even with no stack yet: all four cards always show.
+  if (inFirstWeek || (!skipsCompounds && (scheduled.length > 0 || !noStack))) {
     handParts.push({
-      key: 'dose', label: scheduled.length > 0 ? 'Dose' : 'Rest', n: doneN, goal: scheduled.length,
+      // Week 1: no stack yet, or a compound with no schedule yet, isn't a rest day, so it reads Dose.
+      // Day 8 on it reads as it always did.
+      key: 'dose', label: scheduled.length > 0 || (inFirstWeek && (noStack || unscheduled)) ? 'Dose' : 'Rest', n: doneN, goal: scheduled.length,
       pips: Math.max(1, Math.min(scheduled.length, 8)), filled: Math.min(doneN, 8),
       onTap: () => play('dose'),
       onHold: goStacks,
@@ -541,6 +553,9 @@ export default function HomeScreen() {
       onTap: () => play('food'),
       onHold: () => router.push('/more/food' as never),
     });
+  } else if (inFirstWeek) {
+    // No meals switched on: the Q card still shows in week 1, with nothing to finish.
+    handParts.push({ key: 'food', label: 'Food', n: 0, goal: 0, pips: 1, filled: 0, onTap: () => play('food'), onHold: () => router.push('/more/food' as never) });
   }
   // The K card shows for people who lift (history or the lift focus), as before; Gym Mode feeds it the plan.
   // In week 1 every card is on Home (the First week card points at each one), as :294 promises.
@@ -556,6 +571,9 @@ export default function HomeScreen() {
       onTap: () => (gymToday.live ? openGym() : play('lift')),
       onHold: () => router.push('/more/lifts' as never),
     });
+  } else if (inFirstWeek) {
+    // No plan day to serve: the K card still shows in week 1, with nothing to finish.
+    handParts.push({ key: 'lift', label: 'Lift', n: 0, goal: 0, pips: 1, filled: 0, onTap: () => play('lift'), onHold: () => router.push('/more/lifts' as never) });
   }
 
   // Royal hands, remembered per day for the week row under the Hand.
@@ -593,41 +611,41 @@ export default function HomeScreen() {
   const liveLift = gymToday.live ? [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === gymToday.currentLift) : undefined;
   if (gymToday.live && liveLift) {
     nextUp = {
-      kicker: 'Gym Mode · live', color: handColor.lift,
+      kicker: 'Gym Mode · live', color: handColor.lift, key: 'lift',
       title: `${liveLift.l} · set ${gymToday.currentSet + 1} of ${gymToday.setsOf}`,
       sub: `${gymToday.doneSets} of ${gymToday.totalSets} sets done · every set saved`,
       count: `${gymToday.doneIds.length}/${gymToday.lifts.length}`, cta: 'Back to Gym Mode', onPress: openGym,
     };
   } else if (next && handParts.some((p) => p.key === 'dose')) {
     nextUp = {
-      kicker: 'Next up · Dose', color: handColor.dose, title: next.compound,
+      kicker: 'Next up · Dose', color: handColor.dose, key: 'dose', title: next.compound,
       sub: [next.dose, nextSiteForLog ? `${nextSiteForLog.side ? `${nextSiteForLog.side} ` : ''}${nextSiteForLog.name}`.trim() : null].filter(Boolean).join(' · ') || undefined,
       count: `${doneN}/${scheduled.length}`, cta: 'Log dose', onPress: () => play('dose'),
     };
   } else if (behind[0]?.key === 'water') {
     const u = water.plan.units;
     nextUp = {
-      kicker: 'Next up · Water', color: handColor.water, title: `${fmtWater(Math.max(0, water.goalOz - water.totalOz), u)} to go`,
+      kicker: 'Next up · Water', color: handColor.water, key: 'water', title: `${fmtWater(Math.max(0, water.goalOz - water.totalOz), u)} to go`,
       sub: `${fmtWater(water.totalOz, u)} of ${fmtWater(water.goalOz, u)} today`, cta: 'Log water', onPress: () => play('water'),
     };
   } else if (behind[0]?.key === 'food') {
     // The next meal that has nothing in it yet (the one just logged is already counted below).
     const meal = meals.find((m) => !mealLogged(m) && m.status !== 'missed') ?? meals.find((m) => !mealLogged(m)) ?? currentMeal(meals);
     nextUp = {
-      kicker: 'Next up · Food', color: handColor.food,
+      kicker: 'Next up · Food', color: handColor.food, key: 'food',
       title: meal ? (hasTargets ? `${meal.label} · ${Math.round(meal.target.cal).toLocaleString()} kcal` : meal.label) : 'Log a meal',
       sub: `${meal ? `${timeLabel(meal.time)} · ` : ''}${ate} of ${meals.length} meals in`, cta: 'Log food', onPress: () => play('food'),
     };
   } else if (behind[0]?.key === 'lift' && gymToday.day && planFirst && !gymToday.endedToday) {
     const last = planFirstLast;
     nextUp = {
-      kicker: 'Next up · Lift', color: handColor.lift,
+      kicker: 'Next up · Lift', color: handColor.lift, key: 'lift',
       title: `${planDayName(gymPlan, gymToday.day)} day · ${planFirst.l}`,
       sub: last ? `Last time ${last.weight > 0 ? `${Math.round(isImperial ? last.weight * 2.20462 : last.weight)} ${isImperial ? 'lb' : 'kg'}` : 'body'} × ${last.reps}` : 'First time on this one',
       count: `${gymToday.doneIds.length}/${gymToday.lifts.length}`, cta: 'Log lift', onPress: () => play('lift'),
     };
   } else if (showsLift && !gymToday.lifts.length) {
-    nextUp = { kicker: 'Next up · Lift', color: handColor.lift, title: 'Log your first lift', sub: 'Your split builds itself from what you log', cta: 'Log a lift', onPress: () => play('lift') };
+    nextUp = { kicker: 'Next up · Lift', color: handColor.lift, key: 'lift', title: 'Log your first lift', sub: 'Your split builds itself from what you log', cta: 'Log a lift', onPress: () => play('lift') };
   } else {
     nextUp = {
       kicker: 'All in', color: colors.em,
@@ -635,6 +653,68 @@ export default function HomeScreen() {
       sub: upcoming ? `Next dose ${upcoming.label.toLowerCase()}: ${upcoming.item.compound}` : 'Tomorrow starts with a fresh deal.',
     };
   }
+
+  // ── The first week inside Next up (his 11-28 brief) ─────────────────────────
+  // Before the first log, Next up is that first log, for the pillar they came for first, with one
+  // quiet link to learn it first. After it, Next up is itself, under "Day N of 7".
+  let guideAlt: { label: string; onPress: () => void } | null = null;
+  const guideHidden = guideHide.count >= 2 || guideHide.day === todayStr;
+  const showGuide = inFirstWeek && !guideHidden;
+  const hideGuide = () => {
+    haptic('light');
+    setGuideHide((h) => ({ day: todayStr, count: h.count + 1 }));
+  };
+  if (showGuide && !firstLogDone && !gymToday.live) {
+    const kicker = `Day ${firstDay} of 7 · your first step`;
+    if (firstKey === 'lift') {
+      const guideId = profile.trainsAt === 'home' ? 'gobletsq' : 'squat';
+      const guideLift = LIFT_EXERCISES.find((e) => e.id === guideId);
+      nextUp = { kicker, color: handColor.lift, key: 'lift', title: 'Log your first lift', sub: "Pick any lift you did today. Next time it's filled in for you.", cta: 'Log a lift', onPress: () => play('lift') };
+      if (guideLift) guideAlt = { label: `Watch ${guideLift.l} in 3D first`, onPress: () => router.push({ pathname: '/more/lift-guide', params: { id: guideId } }) };
+    } else if (firstKey === 'dose') {
+      const stackFirst = protocols?.[0]?.items?.[0]?.compound;
+      nextUp = {
+        kicker, color: handColor.dose, key: 'dose',
+        title: stackFirst ? `Log your last ${stackFirst} dose` : 'Log your first dose',
+        sub: profile.mixesOwn === 'yes' ? 'Today or earlier. The calculator does the draw for you.' : 'Today or earlier. Your streak and site rotation start here.',
+        cta: 'Log a dose', onPress: () => play('dose'),
+      };
+    } else {
+      nextUp = { kicker, color: handColor.food, key: 'food', title: 'Log something you ate', sub: "Type it like a text, or snap a photo. I'll do the math.", cta: 'Log food', onPress: () => play('food') };
+    }
+    const lessonId = FIRST_LESSON[firstKey];
+    const lesson = lessonId ? BUNDLED_LESSONS.find((l) => l.id === lessonId) : undefined;
+    if (lesson) guideAlt = { label: `${lesson.title} · ${lesson.minutes} min`, onPress: () => router.push({ pathname: '/learn/[id]', params: { id: lesson.id } }) };
+  } else if (showGuide && !gymToday.live) {
+    nextUp = { ...nextUp, kicker: `Day ${firstDay} of 7 · ${nextUp.key ? 'next up' : 'all in'}` };
+  }
+  const guideLessonId = showGuide && firstDay ? lessonFor(firstDay, profile.focus) : null;
+
+  // The lit card: their first pillar's until the first log, then whatever Next up points at.
+  const litKey: HandKey | null = !inFirstWeek ? null : !firstLogDone ? firstKey : (nextUp.key ?? null);
+  const lit: HandLit | null =
+    litKey && handParts.some((p) => p.key === litKey) ? { key: litKey, tag: firstLogDone ? 'NEXT UP' : 'LOG THIS', quietOthers: !firstLogDone } : null;
+
+  // The 3-step tour (his 11-28 call) starts by itself once: a first-week user on Home with nothing
+  // on top (no sheet, no Pro sheet, no workout) and their hand on screen. A beat later, so a sheet
+  // that's about to open (the first step's Log Dose) wins. A Pro sheet on its way holds it too
+  // (the first-dose sheet after its toast, the email-confirm onboarding sheet): no sheet ever
+  // opens over the tour, and the tour never starts under one.
+  const sheetComing = useSheetComing();
+  const { verifyPending: proAfterVerify } = useOnboardingPaywall();
+  const pathname = usePathname();
+  const { paywallVisible } = useRevenueCat();
+  const tour = useTour();
+  const homeClear =
+    profileReady && pathname === '/' && !paywallVisible && !sheetComing && !proAfterVerify && !gymToday.live && !showLog && !playing && !foodScan && !liftFull && !liftOne &&
+    !bpOpen && !feelFor && !showStreakDetail;
+  const tourAutoStart = tour.autoStart;
+  const hasLit = lit != null;
+  useEffect(() => {
+    if (!inFirstWeek || !homeClear || !hasLit) return;
+    const t = setTimeout(tourAutoStart, 1200);
+    return () => clearTimeout(t);
+  }, [inFirstWeek, homeClear, hasLit, tourAutoStart]);
 
   // Targets move as the cards fill in; re-measure when the data behind them changes.
   useEffect(() => {
@@ -664,25 +744,17 @@ export default function HomeScreen() {
             <DosrLogo size={26} accent={colors.em} />
             <DosrWordmark size={14} accent={colors.em} />
           </View>
-          <View ref={streakWrapRef} onLayout={measureTargets} collapsable={false}>
-            <StreakChip
+          <View>
+            {profileReady && !firstLogMoment && <StreakChip
               count={streak}
-              onPress={() => {
-                // Step 7's tap gate — advance without opening the streak
-                // detail modal while the tour runs.
-                if (isTourEventsActive()) {
-                  emitTourEvent('target:tapped', { id: 'home:streak' });
-                  return;
-                }
-                setShowStreakDetail(true);
-              }}
-            />
+              onPress={() => setShowStreakDetail(true)}
+            />}
           </View>
         </View>
 
         {/* Unconfirmed-email nudge — renders only while signed in with an
             unverified email; auto-clears once verified. */}
-        <VerifyEmailBanner />
+        {profileReady && !firstLogMoment && <VerifyEmailBanner />}
 
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base)}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>
@@ -695,19 +767,19 @@ export default function HomeScreen() {
           </Text>
         </Animated.View>
 
-        <TodayHand
+        {profileReady && <TodayHand
           parts={handParts}
           day={streak}
           active={playing}
           pulse={pulse}
           sealed={sealed}
-          doseRef={logdoseWrapRef}
-          onDoseLayout={measureTargets}
           onPlayRect={(key, rect) => setPlayRect({ key, rect })}
-        />
+          lit={lit}
+          litMeasure={litMeasureRef}
+        />}
 
         {/* Not for someone who didn't come for compounds, even in week 1 (audit 11-18 #4). */}
-        {!cameWithoutCompounds && noStack ? (
+        {!profileReady ? null : !inFirstWeek && !cameWithoutCompounds && noStack ? (
           <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.lg, padding: SPACE.lg }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Start here</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -1, marginTop: SPACE.sm }}>
@@ -716,7 +788,7 @@ export default function HomeScreen() {
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 19, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: SPACE.sm }}>
               A stack is the set of compounds you&apos;re running and when. Add one and your Ace joins the hand, with the site to use next.
             </Text>
-            <View ref={stacksWrapRef} onLayout={measureTargets} collapsable={false} style={{ marginTop: SPACE.lg }}>
+            <View style={{ marginTop: SPACE.lg }}>
               <Pressable
                 onPress={goStacks}
                 style={{ height: 50, borderRadius: RADIUS.lg, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
@@ -724,7 +796,7 @@ export default function HomeScreen() {
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.black, color: '#000' }}>Add a stack</Text>
               </Pressable>
             </View>
-            <View ref={logdoseWrapRef} onLayout={measureTargets} collapsable={false} style={{ marginTop: SPACE.sm }}>
+            <View style={{ marginTop: SPACE.sm }}>
               <Pressable onPress={() => openLog(null)} style={{ height: 40, alignItems: 'center', justifyContent: 'center' }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>Log a dose</Text>
               </Pressable>
@@ -733,15 +805,18 @@ export default function HomeScreen() {
         ) : (
           <NextUpCard
             item={nextUp}
-            onStacks={skipsCompounds ? undefined : goStacks}
-            stacksRef={stacksWrapRef}
-            onLayout={measureTargets}
-          />
+            onStacks={skipsCompounds || inFirstWeek ? undefined : goStacks}
+            week={showGuide ? firstDay : null}
+            alt={guideAlt}
+            onHide={showGuide ? hideGuide : undefined}
+          >
+            {guideLessonId ? <GuideLesson id={guideLessonId} /> : showGuide && firstDay === 7 ? <GuideRecap start={fwStart} /> : null}
+          </NextUpCard>
         )}
 
         {/* Only when they have something to say (each hides itself otherwise). */}
         {/* Log it = whatever is next for THEM, not always a dose (food- or lift-only users have no stack). */}
-        <FirstWeekCard onShow={showCard} onLog={() => (nextUp.onPress ? nextUp.onPress() : play('dose'))} />
+        {profileReady && <FirstWeekCard onLog={() => (nextUp.onPress ? nextUp.onPress() : play('dose'))} />}
         <GoalReachedCard />
         <WeekRecapCard streak={streak} />
         <FocusCard onShowLift={() => showCard('lift')} onLogBP={() => setBpOpen(true)} />

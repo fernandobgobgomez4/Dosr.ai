@@ -1,26 +1,17 @@
-// First week — the guide a brand-new user sees on Home for 7 days (queue #41,
-// lab EwH6Rwn5BZDPMnqAztypoe, his calls 11-03):
-//   - Day 1: the step for what they came for is live; the other pillars' steps
-//     show crossed out, still tappable, to make them curious ("incite the user
-//     to mess with it"). Doing any of them ticks it.
-//   - The panda stays in his corner and speaks through his bubble.
-//   - Days 2-6: one lesson a day, picked by what they came for. Day 7: a recap.
+// First week: a brand-new user's first 7 days (queue #41; first-day tunnel, his 11-28 brief).
+//   - Day 1: Home lights the card for what they came for ("LOG THIS"), and Next up carries
+//     that first log, with one quiet link to learn it first. The other cards stay in the hand.
+//   - After the first log of any kind: nothing is dimmed and the lit card follows Next up.
+//   - Days 2-6: one lesson a day inside Next up, picked by what they came for. Day 7: a recap.
+//   - Day 8 on: nothing is lit and Home is as it always was.
 // Progress is read from the data itself (anything logged since onboarding),
 // never from taps, so logging from anywhere counts. Pure; no React.
 import type { Pillar } from './profile';
 import { localDateStr, parseLocalDate } from './dates';
 
 export type StepKey = 'dose' | 'food' | 'lift' | 'water';
-export type FirstWeekStep = { key: StepKey; title: string; sub: string; say: string; primary: boolean; done: boolean };
 
 const STEP_OF: Record<Pillar, StepKey> = { cmpd: 'dose', food: 'food', lift: 'lift' };
-const ORDER: StepKey[] = ['dose', 'food', 'lift', 'water'];
-const COPY: Record<StepKey, { title: string; sub: string; say: string }> = {
-  dose: { title: 'Log your first dose', sub: 'Next up card', say: 'Tap Log a dose and enter what you took.' },
-  food: { title: 'Log something you ate', sub: 'Plate card · Quick log', say: "Type it like a text, or snap a photo. I'll do the math." },
-  lift: { title: 'Log a lift', sub: 'Lift card', say: "Pick any lift you did today. Next time it's filled in for you." },
-  water: { title: 'Drink some water', sub: 'Water card · one tap', say: 'One tap per glass. That counts.' },
-};
 
 /** Lessons for Days 2-6, by pillar, best first. */
 const LESSONS: Record<Pillar | 'water', string[]> = {
@@ -33,6 +24,9 @@ const LESSONS: Record<Pillar | 'water', string[]> = {
 /** Fillers when the pillars they picked don't have five lessons between them. */
 const GENERAL = ['why-water-matters', 'protein-per-day', 'build-a-plate', 'sets-reps-rest'];
 
+/** Day 1's "learn it first" lesson per pillar (lifting gets its 3D guide instead). */
+export const FIRST_LESSON: Partial<Record<StepKey, string>> = { dose: 'how-to-reconstitute', food: 'build-a-plate' };
+
 /** Which day of the first week today is (1-7), or null outside it / without an onboarding date. */
 export function weekDay(openedAt: string | null, today = localDateStr()): number | null {
   if (!openedAt) return null;
@@ -41,15 +35,34 @@ export function weekDay(openedAt: string | null, today = localDateStr()): number
   return n >= 1 && n <= 7 ? n : null;
 }
 
-export function firstWeekSteps(focus: Pillar[], done: Record<StepKey, boolean>, hasStack: boolean): FirstWeekStep[] {
-  const primary = new Set<StepKey>(focus.length ? focus.map((p) => STEP_OF[p]) : ['dose', 'food', 'lift']);
-  return ORDER.map((key) => {
-    const c = COPY[key];
-    // Came for compounds but no stack yet: the first step is adding one.
-    const title = key === 'dose' && !hasStack ? 'Add your stack' : c.title;
-    const say = key === 'dose' && !hasStack ? "Add what you're running and when. Then I'll remind you." : c.say;
-    return { key, title, sub: key === 'dose' && !hasStack ? 'Next up card · Add a stack' : c.sub, say, primary: primary.has(key), done: done[key] };
-  });
+/** The card for what they came for first. No answer (onboarding skipped) = lifting, as onboarding does. */
+export function firstKeyOf(focus: Pillar[]): StepKey {
+  return (focus[0] && STEP_OF[focus[0]]) || 'lift';
+}
+
+/** Which of the four logs they've made since onboarding. */
+export function loggedSince(
+  start: string,
+  data: {
+    doses: { date: string }[] | null | undefined;
+    foods: { date: string }[] | null | undefined;
+    lifts: { date: string }[] | null | undefined;
+    waterHistory: Record<string, number>;
+    waterToday: number;
+  },
+): Record<StepKey, boolean> {
+  return {
+    dose: (data.doses || []).some((d) => d.date >= start),
+    food: (data.foods || []).some((l) => l.date >= start),
+    lift: (data.lifts || []).some((s) => s.date.slice(0, 10) >= start),
+    water: data.waterToday > 0 || Object.entries(data.waterHistory).some(([d, oz]) => d >= start && oz > 0),
+  };
+}
+
+/** Every log they came for is in (a happy moment to ask for a rating). */
+export function primaryDone(focus: Pillar[], done: Record<StepKey, boolean>): boolean {
+  const keys: StepKey[] = focus.length ? focus.map((p) => STEP_OF[p]) : ['dose', 'food', 'lift'];
+  return keys.every((k) => done[k]);
 }
 
 /** The lesson for a day 2-6, interleaving the pillars they came for (first pick first). */

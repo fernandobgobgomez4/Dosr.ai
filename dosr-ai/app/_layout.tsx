@@ -33,6 +33,8 @@ import { GlossaryProvider } from '../components/Glossary';
 import { CelebrationProvider } from '../components/Celebration';
 import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
 import { TourProvider, TourOverlay } from '../components/TourOverlay';
+import { FirstOpenTips } from '../components/FirstOpenTips';
+import { useTourFlags } from '../lib/tourFlags';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { MilestoneMoments } from '../components/MilestoneMoments';
 import { LogEvents } from '../lib/analytics';
@@ -354,6 +356,7 @@ function OnboardingVerifyOffer() {
   const router = useRouter();
   // Rule 12: the Pro sheet waits while a Gym workout is live (C9 #29).
   const gymBusy = useGymBusy();
+  const { active: touring } = useTourFlags();
   const [firstStep, setFirstStep, firstStepHydrated] = usePendingFirstStep();
   const onHome = pathname === '/';
   // After a first step opens, the Pro sheet waits until they LEAVE Home and come back:
@@ -381,8 +384,9 @@ function OnboardingVerifyOffer() {
   }, [firstStepHydrated, firstStep, session, profileReady, onHome, setFirstStep, router, defer]);
   useEffect(() => {
     if (!firstStepHydrated || firstStep || hold.current) return;
-    if (verifyPending && session && entitlementsKnown && onHome && !gymBusy) offer(2500);
-  }, [firstStepHydrated, firstStep, verifyPending, session, entitlementsKnown, onHome, gymBusy, offer]);
+    // Never over a running tour (it holds its own start while this is pending).
+    if (verifyPending && session && entitlementsKnown && onHome && !gymBusy && !touring) offer(2500, 'after_verify');
+  }, [firstStepHydrated, firstStep, verifyPending, session, entitlementsKnown, onHome, gymBusy, touring, offer]);
   return null;
 }
 
@@ -452,6 +456,8 @@ function RootLayout() {
                           {/* Gym Mode (components/gym): a layer over the running app, never a new screen. */}
                           <GymHost />
                           <TourOverlay />
+                          {/* First-week, first-open panda line per screen (the tour's other half). */}
+                          <FirstOpenTips />
                           <RootPaywall />
                           {/* The app's own confirm / notice sheet and Undo toast (lib/dialogs.ts). */}
                           <UndoHost />

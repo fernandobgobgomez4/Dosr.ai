@@ -17,7 +17,7 @@ export type TourFlags = {
   active: boolean;
   /** The current step teaches the corner mascot — corner shows, card jar hides. */
   cornerStep: boolean;
-  /** The current step teaches the wheel without using it (step 2): a wedge
+  /** The current step teaches the wheel without using it (suppressWheelNav): a wedge
    *  release counts as the tap gate and must NOT navigate. TabBar reads
    *  this synchronously in endWheel. */
   suppressWheelNav: boolean;

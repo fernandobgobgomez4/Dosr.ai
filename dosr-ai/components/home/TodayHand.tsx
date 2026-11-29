@@ -11,7 +11,12 @@
 // a flip lifts the card, bursts its pips and sweeps a shine across it; a Royal
 // hand waves through the cards. Changes made on another screen play when Home
 // is next in focus. Low Power Mode / Reduce Motion keep the flip, drop the rest.
-import React, { useEffect, useRef, useState } from 'react';
+//
+// The lit card (first week, his 11-28 brief): one card is raised, ringed in its own colour and
+// tagged ("LOG THIS", then "NEXT UP"); the others can step back to half strength. All four always
+// show. The tour's first step spotlights it (tour target 'home:lit': the card, its tag, the raise;
+// with nothing lit, the whole hand).
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { sprung } from '../../lib/motionAnims';
 import { StyleSheet, Text, View } from 'react-native';
@@ -30,7 +35,8 @@ import { useIsFocused } from '@react-navigation/native';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { DropFace, PlateFace, type Behind, type Plate } from './HandFaces';
-import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, type AccentKey } from '../../lib/theme';
+import { ACCENTS, C, fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, type AccentKey } from '../../lib/theme';
+import { registerTourTarget, type TargetRect } from '../../lib/tourTargets';
 import { haptic } from '../../lib/haptics';
 import { useCalmMotion } from '../../lib/useCalmMotion';
 import { localDateStr } from '../../lib/dates';
@@ -69,6 +75,48 @@ const ICON: Record<HandKey, { d: string; evenOdd?: boolean }> = {
 /** A card number: whole, or one decimal when it has one (water in litres). */
 const num = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1));
 const TILT: Record<number, number[]> = { 1: [0], 2: [-4, 4], 3: [-6, 0, 6], 4: [-7, -2.5, 2.5, 7] };
+
+/** Text on a part-colour fill: the kit's rule, dark on every accent, white on Crimson. */
+export function onPartColor(color: string): string {
+  return color === ACCENTS.rose.hi || color === ACCENTS.rose.base ? C.white : C.bg;
+}
+
+// The lit card: raised, a touch bigger, its tilt halved, with a pill tag above it (lab To8kv2LXAML2kUFnW1gkEh).
+const LIT_RAISE = 10;
+const LIT_SCALE = 1.12;
+// Own geometry: the tag is a fixed-height pill so the tour hole can wrap it exactly.
+const TAG_H = 20;
+const TAG_GAP = SPACE.xs;
+/** Headroom above the row while a card is lit: the raise, the scale and the tag. */
+const LIT_HEADROOM = SPACE.xl + SPACE.lg;
+
+/**
+ * The lit card's whole footprint on screen (card + tag, after the raise, scale and tilt), from
+ * the card's untransformed spot in the row. The tour cuts its hole around this rect, so the hole
+ * never misses the tag. `radius` is the card's corner after the scale.
+ */
+function litFootprint(left: number, top: number, w: number, h: number, tilt: number, tagW: number, radius: number): TargetRect {
+  const th = ((tilt / 2) * Math.PI) / 180;
+  const cos = Math.cos(th);
+  const sin = Math.sin(th);
+  const half = Math.max(w, tagW) / 2;
+  const topY = -h / 2 - TAG_H - TAG_GAP;
+  const pts = [[-half, topY], [half, topY], [half, h / 2], [-half, h / 2]].map(([px, py]) => [
+    LIT_SCALE * (px * cos - py * sin),
+    LIT_SCALE * (px * sin + py * cos),
+  ]);
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const cx = left + w / 2;
+  const cy = top + h / 2 - LIT_RAISE;
+  return {
+    x: cx + Math.min(...xs),
+    y: cy + Math.min(...ys),
+    width: Math.max(...xs) - Math.min(...xs),
+    height: Math.max(...ys) - Math.min(...ys),
+    radius: Math.round(radius * LIT_SCALE),
+  };
+}
 
 /** Part colours (11-10, colour lab Rule 1): dose = the user's accent; lift, food and water keep
     one colour on every screen (lib/theme.ts partColors), stepping aside to Violet when the accent takes theirs. */
@@ -138,20 +186,22 @@ type CardProps = {
   dimmed: boolean;
   /** Bumps when the first-week guide points at this card. */
   pulseN: number;
-  targetRef?: React.RefObject<View | null>;
-  onTargetLayout?: () => void;
   /** Where the card sits on screen when it's played, so a sheet can draw it lifted above its shade. */
   onPlayRect?: (key: HandKey, rect: CardRect) => void;
+  /** The lit card: raised, ringed, with this tag above it. */
+  litTag: string | null;
+  /** Another card is lit and this one steps back (before the first log). */
+  quiet: boolean;
+  /** A picture of the hand (onboarding's reveal): nothing to tap. */
+  still: boolean;
+  onTagWidth?: (w: number) => void;
 };
 
 export type CardRect = { x: number; y: number; w: number; h: number };
 
-function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, targetRef, onTargetLayout, onPlayRect }: CardProps) {
+function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, onTagWidth }: CardProps) {
+  const lit = litTag != null;
   const selfRef = useRef<View | null>(null);
-  const setRef = (v: View | null) => {
-    selfRef.current = v;
-    if (targetRef) (targetRef as React.MutableRefObject<View | null>).current = v;
-  };
   const { colors } = useTheme();
   const done = part.goal > 0 && (part.done ?? part.n >= part.goal);
   const near = !done && part.pips > 1 && part.filled === part.pips - 1;
@@ -170,6 +220,26 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   const deal = useSharedValue(calm ? 1 : 0);
   const play = useSharedValue(0);
   const dim = useSharedValue(0);
+  const litV = useSharedValue(lit && calm ? 1 : 0);
+  const quietV = useSharedValue(quiet && calm ? 1 : 0);
+  // The tag keeps its last words while it fades out.
+  const tagText = useRef(litTag);
+  if (litTag) tagText.current = litTag;
+
+  // Lit: on arrival it waits for the deal to land; later it moves straight away.
+  const arrived = useRef(false);
+  useEffect(() => {
+    const to = lit ? 1 : 0;
+    if (calm) litV.value = to;
+    else {
+      const delay = arrived.current ? 0 : 120 + index * 110 + 520;
+      litV.value = withDelay(delay, withTiming(to, { duration: MOTION.duration.base, easing: Easing.out(Easing.cubic) }));
+    }
+    arrived.current = true;
+  }, [lit, calm, index, litV]);
+  useEffect(() => {
+    quietV.value = calm ? (quiet ? 1 : 0) : withTiming(quiet ? 1 : 0, { duration: MOTION.duration.base });
+  }, [quiet, calm, quietV]);
 
   // The card you're playing rises out of the hand; the rest sink back until its sheet closes.
   useEffect(() => {
@@ -234,14 +304,20 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
 
   const fan = royal ? 1.6 : 1;
   const outer = useAnimatedStyle(() => ({
-    opacity: deal.value * (1 - 0.55 * dim.value),
+    opacity: deal.value * (1 - 0.55 * dim.value) * (1 - 0.5 * quietV.value),
     transform: [
       { translateX: (1 - deal.value) * (1.5 - index) * 30 },
-      { translateY: (1 - deal.value) * -170 + lift.value + Math.abs(tilt) * (royal ? 1.4 : 0.9) - (royal ? 8 : 0) - 18 * play.value },
-      { rotate: `${(tilt * fan + (1 - deal.value) * -24) * (1 - play.value)}deg` },
-      { scale: scale.value * (0.7 + 0.3 * deal.value) * (1 + 0.08 * play.value) },
+      {
+        translateY:
+          (1 - deal.value) * -170 + lift.value + Math.abs(tilt) * (royal ? 1.4 : 0.9) - (royal ? 8 : 0) - 18 * play.value
+          // Lit: from its resting drop up to LIT_RAISE above the row.
+          - litV.value * (LIT_RAISE + Math.abs(tilt) * (royal ? 1.4 : 0.9)),
+      },
+      { rotate: `${(tilt * fan * (1 - 0.5 * litV.value) + (1 - deal.value) * -24) * (1 - play.value)}deg` },
+      { scale: scale.value * (0.7 + 0.3 * deal.value) * (1 + 0.08 * play.value) * (1 + (LIT_SCALE - 1) * litV.value) },
     ],
   }));
+  const tagStyle = useAnimatedStyle(() => ({ opacity: litV.value }));
   const front = useAnimatedStyle(() => ({
     opacity: flip.value < 0.5 ? 1 : 0,
     transform: [{ perspective: 800 }, { rotateY: `${flip.value * 180}deg` }],
@@ -273,8 +349,9 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   const frame = (c: string) => <View pointerEvents="none" style={[styles.frame, { borderRadius: radius - 4, borderColor: c }]} />;
 
   return (
-    <Animated.View ref={setRef} collapsable={false} onLayout={onTargetLayout} style={[{ width: w, height: h, zIndex: burst || playing ? 3 : 1 }, outer]}>
+    <Animated.View ref={selfRef} collapsable={false} style={[{ width: w, height: h, zIndex: burst || playing ? 3 : lit ? 2 : 1 }, outer]}>
       <Pressable
+        disabled={still}
         onPress={() => {
           haptic('light');
           const node = selfRef.current;
@@ -290,7 +367,11 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         }}
         delayLongPress={450}
         accessibilityRole="button"
-        accessibilityLabel={`${part.label}: ${part.n} of ${part.goal}${done ? ', done' : ''}${part.plate?.behind ? `, ${{ P: 'protein', C: 'carbs', F: 'fat' }[part.plate.behind.k]} ${part.plate.behind.g} grams left` : part.plate ? ', macros hit' : ''}. Tap to log, hold to open.`}
+        accessibilityLabel={
+          still
+            ? `${part.label} card${litTag ? `, ${litTag.toLowerCase()}` : ''}`
+            : `${part.label}: ${part.n} of ${part.goal}${done ? ', done' : ''}${part.plate?.behind ? `, ${{ P: 'protein', C: 'carbs', F: 'fat' }[part.plate.behind.k]} ${part.plate.behind.g} grams left` : part.plate ? ', macros hit' : ''}${litTag ? `, ${litTag.toLowerCase()}` : ''}. Tap to log, hold to open.`
+        }
         style={{ width: w, height: h }}
       >
         {/* Face down: plain, its colour creeping into the edge once in play. */}
@@ -301,9 +382,11 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
             {
               borderRadius: radius,
               backgroundColor: colors.card,
-              borderColor: part.live || near ? color : shownFilled > 0 ? `${color}73` : colors.borderHi,
+              borderColor: part.live || near || lit ? color : shownFilled > 0 ? `${color}73` : colors.borderHi,
             },
-            part.live ? { boxShadow: `0px 0px 28px ${color}2e, inset 0px 1px 0px ${color}1f` } : null,
+            // The lit card wears the live card's ring (Gym Mode), in its own colour.
+            part.live || lit ? { boxShadow: `0px 0px 28px ${color}2e, inset 0px 1px 0px ${color}1f` } : null,
+            lit ? { borderWidth: 1.5 } : null,
           ]}
         >
           {frame(shownFilled > 0 && !near ? `${color}2e` : colors.border)}
@@ -364,6 +447,15 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.black, color: '#fff', letterSpacing: 0.8 }}>LIVE</Text>
         </View>
       )}
+      {tagText.current ? (
+        <Animated.View pointerEvents="none" style={[styles.tagWrap, { top: -(TAG_H + TAG_GAP) }, tagStyle]}>
+          <View onLayout={(e) => onTagWidth?.(e.nativeEvent.layout.width)} style={[styles.tag, { backgroundColor: color }]}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.tagText, { color: onPartColor(color) }]}>
+              {tagText.current}
+            </Text>
+          </View>
+        </Animated.View>
+      ) : null}
       {burst > 0 && <Burst key={burst} k={part.key} color={color} count={royalWave ? 10 : 14} />}
     </Animated.View>
   );
@@ -388,13 +480,18 @@ type TodayHandProps = {
   pulse?: { key: HandKey; n: number } | null;
   /** Days sealed with a Royal hand (YYYY-MM-DD), for the banner's weekly count. */
   sealed?: string[];
-  /** The tour's Log Dose target: the Ace. */
-  doseRef?: React.RefObject<View | null>;
-  onDoseLayout?: () => void;
   onPlayRect?: (key: HandKey, rect: CardRect) => void;
+  /** First week: the one card to log now, raised and tagged. The rest stay in the hand. */
+  lit?: HandLit | null;
+  /** A picture of the hand (onboarding's reveal): no taps, no tour target. */
+  still?: boolean;
+  /** Home hands this in to re-measure the tour's 'home:lit' hole on scroll and per step. */
+  litMeasure?: React.MutableRefObject<(() => void) | null>;
 };
 
-export function TodayHand({ parts, day, active = null, pulse = null, sealed = [], doseRef, onDoseLayout, onPlayRect }: TodayHandProps) {
+export type HandLit = { key: HandKey; tag: string; quietOthers: boolean };
+
+export function TodayHand({ parts, day, active = null, pulse = null, sealed = [], onPlayRect, lit = null, still = false, litMeasure }: TodayHandProps) {
   const { colors, accentKey } = useTheme();
   const focused = useIsFocused();
   const calm = useCalmMotion();
@@ -430,15 +527,69 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
     transform: [{ scale: 1.8 - 0.8 * banner.value }],
   }));
 
-  if (!cards.length) return null;
   const n = cards.length;
-  const w = width ? Math.min(112, Math.floor((Math.min(width, 360) - (n - 1) * 8) / n)) : 0;
+  const w = width ? Math.min(112, Math.floor((Math.min(width, 360) - (n - 1) * SPACE.sm) / n)) : 0;
   const h = Math.round(w * 1.5);
   const tilts = TILT[n] ?? TILT[4];
+  const litIndex = lit ? cards.findIndex((p) => p.key === lit.key) : -1;
+  const litTilt = litIndex >= 0 ? tilts[litIndex] : 0;
+  const padTop = litIndex >= 0 ? LIT_HEADROOM : SPACE.lg;
+
+  // Tour target 'home:lit'. The row is measured (it never moves with the cards' own animation);
+  // the lit card's spot in it and its raise / scale / tilt are this file's own layout, so the
+  // hole is the card's settled footprint even while it is still dealing in.
+  const rowRef = useRef<View>(null);
+  const tagW = useRef(0);
+  const measureLit = useCallback(() => {
+    const row = rowRef.current;
+    if (!w || !row || !n) {
+      registerTourTarget('home:lit', null);
+      return;
+    }
+    row.measureInWindow((x, y, rw) => {
+      const total = n * w + (n - 1) * SPACE.sm;
+      if (litIndex < 0) {
+        // Nothing lit (after week 1, "Retake tutorial"): the hole wraps the whole hand. The fan
+        // tilts and drops the outer cards a little, so the rect takes the tallest tilt's drop.
+        const drop = Math.max(...tilts.map((t) => Math.abs(t))) * 1.4;
+        registerTourTarget('home:lit', { x: x + (rw - total) / 2 - SPACE.xs, y: y + padTop - SPACE.xs, width: total + SPACE.sm, height: h + drop + SPACE.sm, radius: RADIUS.md });
+        return;
+      }
+      const left = x + (rw - total) / 2 + litIndex * (w + SPACE.sm);
+      registerTourTarget('home:lit', litFootprint(left, y + padTop, w, h, litTilt, tagW.current, Math.max(8, Math.round(w * 0.12))));
+    });
+  }, [litIndex, litTilt, w, h, n, padTop, tilts]);
+  useEffect(() => {
+    if (!litMeasure) return;
+    litMeasure.current = measureLit;
+    measureLit();
+  }, [litMeasure, measureLit]);
+  useEffect(() => {
+    if (!litMeasure) return;
+    return () => {
+      litMeasure.current = null;
+      registerTourTarget('home:lit', null);
+    };
+  }, [litMeasure]);
+  const onTagWidth = useCallback(
+    (tw: number) => {
+      if (Math.abs(tw - tagW.current) < 0.5) return;
+      tagW.current = tw;
+      if (litMeasure) measureLit();
+    },
+    [litMeasure, measureLit],
+  );
+
+  if (!cards.length) return null;
 
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: SPACE.sm, paddingTop: SPACE.lg, paddingBottom: SPACE.sm, minHeight: h + 20 }}>
+      <View
+        ref={rowRef}
+        collapsable={false}
+        onLayout={litMeasure ? measureLit : undefined}
+        style={{ flexDirection: 'row', justifyContent: 'center', gap: SPACE.sm, paddingTop: padTop, paddingBottom: SPACE.sm, minHeight: h + 20 }}
+      >
         {w > 0 &&
           cards.map((p, i) => (
             <HandCard
@@ -456,9 +607,11 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
               playing={active === p.key}
               dimmed={active != null && active !== p.key}
               pulseN={pulse?.key === p.key ? pulse.n : 0}
-              targetRef={p.key === 'dose' ? doseRef : undefined}
-              onTargetLayout={p.key === 'dose' ? onDoseLayout : undefined}
               onPlayRect={onPlayRect}
+              litTag={i === litIndex && lit ? lit.tag : null}
+              quiet={!!lit?.quietOthers && litIndex >= 0 && i !== litIndex}
+              still={still}
+              onTagWidth={i === litIndex ? onTagWidth : undefined}
             />
           ))}
       </View>
@@ -484,6 +637,10 @@ const styles = StyleSheet.create({
   bigRank: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontFamily: fonts.black, letterSpacing: -2 },
   backIcon: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   foil: { position: 'absolute', transform: [{ rotate: '20deg' }] },
+  // The lit card's tag: centred over the card, wider than it when the words need it.
+  tagWrap: { position: 'absolute', left: -SPACE.xl, right: -SPACE.xl, alignItems: 'center' },
+  tag: { height: TAG_H, justifyContent: 'center', paddingHorizontal: SPACE.sm, borderRadius: RADIUS.pill },
+  tagText: { fontSize: SIZE.xs, lineHeight: 14, fontFamily: fonts.black, letterSpacing: 0.8 },
 });
 
 /** The card you played, drawn inside a sheet's layer at its spot in the hand, risen and lit above the shade. */

@@ -1,12 +1,14 @@
 // The onboarding paywall (Fernando 11-18, lab MpyvJWsaJoL6eQsUyrgNC2): the Pro
 // sheet a new user sees once, right when their plan is ready.
-//   · "Go to Home" on the last onboarding screen → offer() straight away.
+//   · Leaving The Deal (his 11-28 call, queue #49: right after the plan reveal), by the
+//     first-step button or "Go to Home" → offer() straight away; the first step opens
+//     once the sheet closes (app/onboarding.tsx).
 //   · "Build my food plan" → defer(), and the food builder calls offer() after
 //     "Looks right. Start" saves the plan (they're most invested there).
 // Rules: once per account (same keying as the rest of the account's data), never
 // for Pro, never while the entitlement is still unknown (a miss is a miss), and
-// it does NOT spend the one-a-day automatic paywall budget (lib/autoPaywall.ts):
-// his call, so a first dose the same day still gets its own sheet.
+// it spends the one-a-day automatic paywall budget (lib/autoPaywall.ts, 11-29):
+// one Pro sheet a day, so a first dose logged the same day skips its own sheet.
 //
 // Email sign-ups (Fernando 11-18): no account exists until they tap the link, so
 // they get it the first time they're on Home WITH a session (deferUntilVerified +
@@ -21,6 +23,11 @@ import { scopedKey, useLocalUserId } from './localUserId';
 import { usePersistentState } from './storage';
 import { useRevenueCat } from './RevenueCatContext';
 import { gymState } from './gymSession';
+import { track } from './analytics';
+import { setSheetComing } from './sheetComing';
+import { useAutoPaywallBudget } from './autoPaywall';
+
+export type OnboardingPaywallPlacement = 'after_deal' | 'after_food_plan' | 'after_verify';
 
 // The food-plan path's "offer it when the builder finishes" only holds for a day: someone who
 // leaves the builder and redoes it weeks later from Goals isn't at the end of onboarding.
@@ -33,11 +40,12 @@ export function useOnboardingPaywall() {
   const [pendingAt, setPendingAt, pendingHydrated] = usePersistentState<number>(scopedKey('onboardingPaywallPendingAt', userId), 0);
   const [afterVerify, setAfterVerify, verifyHydrated] = usePersistentState<boolean>(scopedKey('onboardingPaywallAfterVerify', userId), false);
   const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
+  const budget = useAutoPaywallBudget();
   const ready = userHydrated && shownHydrated && pendingHydrated && verifyHydrated;
 
   /** Show the sheet now, or after `delayMs` (to let a toast finish). Returns whether it will show. */
   const offer = useCallback(
-    (delayMs = 0) => {
+    (delayMs: number, placement: OnboardingPaywallPlacement) => {
       if (!ready || shown) return false;
       setPendingAt(0); // one chance: a miss (entitlement unknown, Pro, mid-workout) doesn't carry over
       // The email path waits for its moment instead: only Pro or an actual showing ends it,
@@ -46,12 +54,22 @@ export function useOnboardingPaywall() {
       if (!entitlementsKnown || isPaid || gymState().workout) return false;
       setAfterVerify(false);
       setShown(true);
+      budget.spend(); // today's one automatic sheet: a first dose logged today gets none
       // Re-check at open time: a workout started during the toast still wins (rule 12).
-      if (delayMs > 0) setTimeout(() => !gymState().workout && presentPaywall('onboarding'), delayMs);
-      else presentPaywall('onboarding');
+      const present = () => {
+        presentPaywall('onboarding');
+        track('onboarding_paywall', { placement });
+      };
+      if (delayMs > 0) {
+        setSheetComing('onboarding', true);
+        setTimeout(() => {
+          setSheetComing('onboarding', false);
+          if (!gymState().workout) present();
+        }, delayMs);
+      } else present();
       return true;
     },
-    [ready, shown, entitlementsKnown, isPaid, setShown, setPendingAt, setAfterVerify, presentPaywall],
+    [ready, shown, entitlementsKnown, isPaid, setShown, setPendingAt, setAfterVerify, presentPaywall, budget],
   );
 
   /** The food-plan path: remember to offer it when the builder finishes. */

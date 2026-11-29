@@ -4,15 +4,16 @@
 // which is deleted in stage 7 once the new overlay is live. Gated steps
 // advance on real app events instead of the Next button (spec §4):
 //
-//   'wheel:released'   TabBar wheel resolved a sector and navigated (steps 3, 5)
-//   'nav:arrived'      a tour-relevant navigation landed            (step 9)
-//   'mascot:tapped'    the corner mascot was tapped                 (step 11)
-//   'compound:opened'  a Library compound row was opened            (step 13)
+//   'wheel:released'   TabBar wheel resolved a sector and navigated
+//   'mascot:tapped'    the corner mascot was tapped
+//   'target:tapped'    a highlighted target was tapped
+// The 3-step tour (lib/tourSteps.ts) gates no step on them; TabBar and the
+// corner mascot still emit, and a gated step can use them again.
 //
 // Plus two wheel lifecycle signals that gate nothing themselves:
 //
 //   'wheel:opened' / 'wheel:closed'
-//     The wheel renders ABOVE the scrim (spec §4, steps 3 and 5). The overlay
+//     The wheel renders ABOVE the scrim (wheel-gate steps). The overlay
 //     listens to these to suppress the hole and dim while the wheel is up,
 //     so the wheel is the only visual focus.
 //
@@ -20,12 +21,6 @@
 // for normal users, so emit sites call unconditionally. TourOverlay owns the
 // active flag via setTourEventsActive().
 //
-// STAGING NOTE: until stage 7 swaps their imports, TabBar / Home / Mascot /
-// Library still emit on the OLD bus (lib/tutorialEvents). Both buses coexist
-// and typecheck, so a gate tested on-device before the emit sites migrate
-// will silently never fire. Migrate the emit sites to emitTourEvent in the
-// same commit that mounts TourOverlay.
-
 import type { TourTargetId } from './tourTargets';
 
 export type TourEventPayloads = {
@@ -35,12 +30,8 @@ export type TourEventPayloads = {
   'wheel:opened': undefined;
   /** The More wheel left the screen without/after resolving. */
   'wheel:closed': undefined;
-  /** A tour-relevant navigation landed. */
-  'nav:arrived': { pathname: string };
   /** The corner mascot was tapped. */
   'mascot:tapped': undefined;
-  /** A compound row in the Library was opened. */
-  'compound:opened': { id: string };
   /** The user tapped a step's highlighted target. Tap-gated steps advance
    *  on this; the owning surface suppresses its real action while the tour
    *  runs (no data created, no navigation away). */

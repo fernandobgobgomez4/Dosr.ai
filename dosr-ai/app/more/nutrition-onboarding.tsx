@@ -161,7 +161,7 @@ export default function NutritionOnboarding() {
     router.dismissTo('/more/food');
     // Came here from onboarding's "Build my food plan": the Pro sheet once the toast has left
     // (same beat as the first-dose sheet after its ring toast).
-    if (proOffer.pending) proOffer.offer(SHUTTER_LIFETIME.shutter + 400);
+    if (proOffer.pending) proOffer.offer(SHUTTER_LIFETIME.shutter + 400, 'after_food_plan');
   };
 
   const props = { a, set, next, back };

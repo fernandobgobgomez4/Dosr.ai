@@ -20,6 +20,7 @@ import { useRevenueCat } from './RevenueCatContext';
 import { SHUTTER_LIFETIME } from '../components/ShutterToast';
 import { useAutoPaywallBudget } from './autoPaywall';
 import { gymState, useGymBusy } from './gymSession';
+import { setSheetComing } from './sheetComing';
 
 // The first dose of the day gets the ring toast; the sheet slides up a beat
 // after it has left.
@@ -34,13 +35,19 @@ const heldFirstDose = { current: false };
 const timer = { current: null as ReturnType<typeof setTimeout> | null };
 // Already spent (flag set) but a workout started inside the delay: opens when it ends.
 const heldOpen = { current: null as null | (() => void) };
+// Armed, waiting or held: the sheet is on its way (lib/sheetComing.ts, read by the tour).
+function syncComing() {
+  setSheetComing('first-dose', !!timer.current || !!heldOpen.current || heldFirstDose.current);
+}
 function openAfterToast(open: () => void) {
   if (timer.current) clearTimeout(timer.current);
   timer.current = setTimeout(() => {
     timer.current = null;
     if (gymState().workout || gymState().open) heldOpen.current = open;
     else open();
+    syncComing();
   }, AFTER_TOAST_MS);
+  syncComing();
 }
 
 export function useFirstDosePaywall() {
@@ -61,12 +68,14 @@ export function useFirstDosePaywall() {
     if (!inGym && heldOpen.current) {
       const open = heldOpen.current;
       heldOpen.current = null;
+      syncComing();
       // Went Pro during the workout: nothing to offer.
       if (!isPaid) openAfterToast(open);
       return;
     }
     if (inGym || !heldFirstDose.current) return;
     heldFirstDose.current = false;
+    syncComing();
     // Same checks as the immediate path: they may have gone Pro, or spent today's paywall, meanwhile.
     if (shown || !entitlementsKnown || isPaid || !budget.available) return;
     setShown(true);
@@ -85,6 +94,7 @@ export function useFirstDosePaywall() {
     if (!budget.available) return false; // a milestone paywall already showed today
     if (gymState().workout) {
       heldFirstDose.current = true; // shows once the workout ends
+      syncComing();
       return true;
     }
     setShown(true);

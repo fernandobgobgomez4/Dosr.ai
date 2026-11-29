@@ -10,7 +10,7 @@
 //      element the hole should expose. There is no computed-geometry path:
 //      v1's 'wheel:*' wedge targets (trig over MoreWheel exports) are gone
 //      entirely — the wheel steps target the More button and the overlay
-//      suppresses the hole while the wheel is open (spec §4, steps 3 + 5).
+//      suppresses the hole while the wheel is open (wheel-gate steps).
 //   2. NO HOLE WITHOUT A REGISTRATION (spec §2.4). Degenerate rects (zero,
 //      negative, NaN — the output of measuring mid-layout or a collapsed
 //      view) never enter the registry; they clear the id instead, so a stale
@@ -36,20 +36,17 @@ export type TargetRect = {
   y: number;
   width: number;
   height: number;
+  /** The target's own corner radius, when it reports one: the hole's corner is this + its padding. */
+  radius?: number;
 };
 
-// One id per hole in the 16-step script (spec §4). Always measure the
-// wrapping View with measureInWindow — never derive a rect from offsets.
+// One id per hole (lib/tourSteps.ts). Always measure the wrapping View with
+// measureInWindow — never derive a rect from offsets.
 export type TourTargetId =
-  | 'tab:more' //             steps 2, 3, 5 — TabBar More button
-  | 'home:streak' //          step 7 — streak flame; registered only while it
-  //                          renders (fresh accounts have none — §4 caution)
-  | 'home:logdose' //         step 8 — Log Dose button
-  | 'home:stacks' //          step 9 — STACKS link
-  | 'mascot:corner' //        step 11 — corner mascot
-  | 'tab:learn' //            step 12 — Learn tab slot
-  | 'library:firstRow' //     step 13 — first compound row
-  | 'compound:addToStack'; // step 14 — Add to Stack button
+  | 'home:lit' //       step 1 — the Hand's lit card + its tag, or the whole hand (components/home/TodayHand)
+  | 'tab:more' //       step 2 — TabBar More button
+  | 'mascot:corner' //  step 3 — corner mascot
+  | 'tab:learn'; //     not a step now; TabBar still reports taps on it
 
 /** Spec §2.6 — no registration within 2s → drop the hole, keep the card. */
 export const TOUR_TARGET_TIMEOUT_MS = 2000;
@@ -207,7 +204,7 @@ export function waitForTourTarget(
 // fresh rect that re-measurement produces.
 
 /** Scopes that own a scrollable surface with tour targets in it. */
-export type TourScrollScope = 'home' | 'library' | 'compound';
+export type TourScrollScope = 'home';
 
 // ---------------------------------------------------------------------------
 // Re-measure plumbing
@@ -271,9 +268,7 @@ export function registerTourScrollHandler(
  */
 export function requestTourScrollTo(id: TourTargetId): boolean {
   const scope = id.split(':')[0];
-  if (scope !== 'home' && scope !== 'library' && scope !== 'compound') {
-    return false;
-  }
+  if (scope !== 'home') return false;
   const handler = scrollHandlers.get(scope);
   if (!handler) return false;
   handler(id);

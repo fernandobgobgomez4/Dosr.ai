@@ -23,9 +23,13 @@
 // the Home empty-state to hide while the tour runs; on the corner-mascot step
 // the corner stays and the CARD's jar hides instead.
 //
-// Resume: the live step persists ('tourStep'); quitting mid-tour resumes at
+// Resume: the live step persists ('tourStep', per account); quitting mid-tour resumes at
 // the same step. 'tourDone' marks completion; Profile's "Retake tutorial"
 // calls useTour().start() to run it again.
+//
+// Auto-start (his 11-28 call, the 3-step tour): Home calls autoStart() once a
+// first-week user is on Home with nothing on top of it (no sheet, no paywall,
+// no workout). Never by itself from here: only Home knows its own sheets.
 
 import React, {
   createContext,
@@ -42,11 +46,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import TourScrim from './TourScrim';
 import TourCard from './TourCard';
 import { usePersistentState } from '../lib/storage';
+import { goTab, isTabPath } from '../lib/navigation';
+import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { haptic } from '../lib/haptics';
-import { MOTION } from '../lib/motion';
 import { setTourEventsActive, subscribeTourEvents } from '../lib/tourEvents';
 import {
-  getTourTarget,
   registerTourTarget,
   requestTourRemeasure,
   requestTourScrollTo,
@@ -56,15 +60,12 @@ import {
   type TargetRect,
 } from '../lib/tourTargets';
 import { setTourFlags } from '../lib/tourFlags';
-import { TOUR_GATE_INDEXES, TOUR_STEPS, TOUR_STEP_COUNT, type TourStep } from '../lib/tourSteps';
-
-const TOUR_AUTO_START = false;
+import { TOUR_STEPS, TOUR_STEP_COUNT, type TourStep } from '../lib/tourSteps';
 
 // Staleness canary: shows up in the Metro terminal the moment a device runs
 // THIS bundle. Bump the tag when chasing "did my phone actually update?".
 if (__DEV__) console.log('[tour] bundle marker: v7-dockdata-settleholes');
 
-const AUTO_START_DELAY_MS = 450;
 // Crowding rule (§1.2): a hole this close to BOTH edges forces dock-bottom
 // with shrunken padding rather than letting the card overlap it.
 const CROWD_EDGE_PT = 170;
@@ -81,9 +82,11 @@ const HOLE_SETTLE_ROUTED_MS = 800;
 
 type TourValue = {
   active: boolean;
-  step: number; // 1..16 while active, 0 otherwise
+  step: number; // 1..TOUR_STEP_COUNT while active, 0 otherwise
   totalSteps: number;
   start: () => void;
+  /** Home's first-week auto-start: runs (or resumes) the tour once, unless it's done. */
+  autoStart: () => void;
   next: () => void;
   skipStep: () => void;
   skip: () => void; // immediate end (no confirm) — confirm lives in the card
@@ -100,12 +103,20 @@ export function useTour(): TourValue {
 export function TourProvider({ children }: { children: React.ReactNode }) {
   const [step, setStep] = useState(0);
 
-  const [onboarded, , onboardedHydrated] = usePersistentState<boolean>('onboarded', false);
-  const [tourDone, setTourDone, doneHydrated] = usePersistentState<boolean>('tourDone', false);
-  const [resumeStep, setResumeStep, resumeHydrated] = usePersistentState<number>('tourStep', 0);
+  // Per account, like the other first-run flags: a second account on the phone gets its own
+  // tour, and a half-finished one never carries over to another account.
+  const { userId, hydrated: userHydrated } = useLocalUserId();
+  const [tourDone, setTourDone, doneHydrated] = usePersistentState<boolean>(scopedKey('tourDone', userId), false);
+  const [resumeStep, setResumeStep, resumeHydrated] = usePersistentState<number>(scopedKey('tourStep', userId), 0);
 
   const active = step > 0 && step <= TOUR_STEP_COUNT;
   const autoStartedRef = useRef(false);
+
+  // Another account: whatever tour was running or started belonged to the last one.
+  useEffect(() => {
+    autoStartedRef.current = false;
+    setStep(0);
+  }, [userId]);
 
   // Emit sites are hard no-ops unless this flag is up.
   useEffect(() => {
@@ -121,20 +132,6 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     setTourFlags({ active, cornerStep, suppressWheelNav });
     return () => setTourFlags({ active: false, cornerStep: false, suppressWheelNav: false });
   }, [active, step]);
-
-  // Auto-start after onboarding (or resume a tour quit mid-way) — once.
-  // Off since the 1.0.4 onboarding (10-29): it now ends on the user's first step, and 16 tour
-  // steps on top of it was too much. Profile's "Retake tutorial" still runs it on demand.
-  useEffect(() => {
-    if (!TOUR_AUTO_START) return;
-    if (!onboardedHydrated || !doneHydrated || !resumeHydrated) return;
-    if (autoStartedRef.current) return;
-    if (!onboarded || tourDone || step !== 0) return;
-    autoStartedRef.current = true;
-    const target = resumeStep >= 1 && resumeStep <= TOUR_STEP_COUNT ? resumeStep : 1;
-    const id = setTimeout(() => setStep(target), AUTO_START_DELAY_MS);
-    return () => clearTimeout(id);
-  }, [onboarded, tourDone, onboardedHydrated, doneHydrated, resumeHydrated, resumeStep, step]);
 
   // Persist the live step so quitting the app mid-tour resumes in place.
   useEffect(() => {
@@ -156,11 +153,16 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         autoStartedRef.current = true;
         setStep(1);
       },
+      autoStart: () => {
+        if (!userHydrated || !doneHydrated || !resumeHydrated || tourDone || autoStartedRef.current || step !== 0) return;
+        autoStartedRef.current = true;
+        setStep(resumeStep >= 1 && resumeStep <= TOUR_STEP_COUNT ? resumeStep : 1);
+      },
       next: () => setStep((s) => (s >= TOUR_STEP_COUNT ? (finish(), 0) : s + 1)),
       skipStep: () => setStep((s) => (s >= TOUR_STEP_COUNT ? (finish(), 0) : s + 1)),
       skip: finish,
     }),
-    [active, step, finish],
+    [active, step, finish, userHydrated, doneHydrated, resumeHydrated, tourDone, resumeStep],
   );
 
   return <TourContext.Provider value={value}>{children}</TourContext.Provider>;
@@ -205,7 +207,7 @@ export function TourOverlay() {
   const [holeWin, setHoleWin] = useState<TargetRect | null>(null);
   // The rect everything downstream consumes — overlay-local space.
   const hole: TargetRect | null = holeWin
-    ? { x: holeWin.x - origin.x, y: holeWin.y - origin.y, width: holeWin.width, height: holeWin.height }
+    ? { x: holeWin.x - origin.x, y: holeWin.y - origin.y, width: holeWin.width, height: holeWin.height, radius: holeWin.radius }
     : null;
   const [degraded, setDegraded] = useState(false);
   const [wheelUp, setWheelUp] = useState(false);
@@ -228,8 +230,11 @@ export function TourOverlay() {
     measureOrigin();
 
     const navigated = !!stepDef.route && pathnameRef.current !== stepDef.route;
-    if (navigated) {
-      router.replace(stepDef.route as never);
+    if (navigated && stepDef.route) {
+      // Never replace (it stacked a second copy of the app). goTab: a tab switch inside the tabs,
+      // dismissTo from a screen above them (Profile's Retake tutorial). Every step is a tab route.
+      if (isTabPath(stepDef.route)) goTab(stepDef.route);
+      else router.push(stepDef.route as never);
     }
 
     const targetId = stepDef.target;
@@ -322,7 +327,7 @@ export function TourOverlay() {
     const offScreen = hole.y + hole.height < 0 || hole.y > screenH;
     // Tab-bar and corner targets live at fixed screen positions — "near the
     // bottom edge" is their home, not a reason to scroll.
-    const scrollable = stepDef.target.startsWith('home:') || stepDef.target.startsWith('library:') || stepDef.target.startsWith('compound:');
+    const scrollable = stepDef.target.startsWith('home:');
     if (!scrollable) return;
     if (offScreen || offTop || offBottom) {
       scrolledRef.current = true;
@@ -390,7 +395,7 @@ export function TourOverlay() {
   }
 
   const gated = !!stepDef.gate && !degraded;
-  // Wheel gates (steps 3 + 5): the scrim must never block touches — not
+  // Wheel-gate steps (none in the 3-step tour; kept for gates): the scrim must never block touches — not
   // merely once the wheel opens. The gate needs a hold·drag·release starting
   // on the real More button; any pre-open blocker (worst case: the
   // full-screen one while tab:more hasn't registered) deadlocks the step.
@@ -406,7 +411,9 @@ export function TourOverlay() {
     >
       <TourScrim
         hole={showHole ? hole : null}
-        holeRadius={stepDef.holeRadius ?? 14}
+        // A target that reports its own corner (the lit card) gets a hole of the same shape: its
+        // radius plus the padding, so the cut stays concentric with the card.
+        holeRadius={showHole && hole?.radius != null ? hole.radius + pad : (stepDef.holeRadius ?? 14)}
         pad={pad}
         suppressed={wheelUp}
         blockTouches={!wheelGateStep}

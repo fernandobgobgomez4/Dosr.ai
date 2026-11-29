@@ -216,6 +216,7 @@ export function Btn({
   accessibilityLabel,
   textColor,
   flex,
+  lines,
 }: {
   label?: string;
   onPress: () => void;
@@ -229,6 +230,8 @@ export function Btn({
   accessibilityLabel?: string;
   textColor?: string;
   flex?: number;
+  /** Cap the label to this many lines (ellipsis); unset = as before. */
+  lines?: number;
 }) {
   const k = useKit();
   const h = size === 'sm' ? 36 : size === 'md' ? 42 : size === 'lg' ? 46 : 54;
@@ -273,7 +276,7 @@ export function Btn({
       ]}
     >
       {left}
-      {label ? <Text style={{ fontSize: fs, ...BOLD, color: text }}>{label}</Text> : null}
+      {label ? <Text numberOfLines={lines} style={[{ fontSize: fs, ...BOLD, color: text }, lines ? { flexShrink: 1 } : null]}>{label}</Text> : null}
       {right}
     </Pressable>
   );

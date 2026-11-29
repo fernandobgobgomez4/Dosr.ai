@@ -9,7 +9,7 @@
 // step changes crossfade the content inside the static plate (the overlay
 // re-keys the card on dock flips so it re-racks from the other edge).
 //
-// Look (Alex-picked "Option B", fine-tuned): app-style kicker "STEP 8 OF 16"
+// Look (Alex-picked "Option B", fine-tuned): app-style kicker "STEP 2 OF 3"
 // over a thin accent progress bar; below it the jar speaks the step copy in
 // the app's own speech-bubble style — same recipe as MascotCorner's bubble
 // (card-toned surface, accent emLine border, little 45° tail), tail aimed at
@@ -128,7 +128,7 @@ export default function TourCard({
 
   // Dock changes CROSS-FADE: fade out on the current edge, swap, pop in
   // from the new one. renderDock lags the dock prop by the fade-out, so a
-  // top→bottom flip (steps 3→4, 5→6) never hard-teleports a blanked card
+  // top→bottom flip (a dock change between steps) never hard-teleports a blanked card
   // down the screen. Everything below renders from renderDock, not dock.
   const [renderDock, setRenderDock] = useState(dock);
   const slide = useSharedValue(renderDock === 'top' ? -24 : 24);

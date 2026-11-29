@@ -35,6 +35,10 @@ type Events = {
   onboarding_done: undefined;
   paywall_shown: { variant: string };
   paywall_closed: undefined;
+  // Where the once-per-account onboarding Pro sheet opened (queue #49, so PostHog can measure the
+  // placement): right after The Deal, after the food builder saves, or on the first Home after an
+  // email confirm. Fires alongside paywall_shown { variant: 'onboarding' }.
+  onboarding_paywall: { placement: 'after_deal' | 'after_food_plan' | 'after_verify' };
   purchase: { result: 'ok' | 'cancelled' | 'failed'; plan: string };
   // How onboarding ended: the first-step card, Go to Home, or the food builder; skipped = header Skip used.
   onboarding_exit: { to: 'first_step' | 'home' | 'food_builder'; skipped: boolean };

@@ -43,6 +43,9 @@ These bind every session, subagent and Faro crew. If you can't meet one, stop an
    `TYPE`, spacing from `SPACE`, Geist / Geist Mono, icons from `components/Icon.tsx`, and the
    patterns already on the target screen. No new fonts, greys, gradients, glows or shadows.
    Toggles are the 38×22 pill. Every text field goes through `AppTextInput` (`components/Input.tsx`).
+   No default components anywhere, labs included: every box, field, button and sheet is built from
+   the app's kit and tokens, never a stock View/TextInput/Button or a browser-default form control.
+   A new surface must look like it was always part of the app.
 2. **Run the design gate** in the global `app-craft` skill (`~/.claude/skills/app-craft/SKILL.md`)
    before merging any user-facing change: empty, loading and error states, a dark keyboard, the
    selection colour, the type scale, tap targets, keeping screens low-noise.

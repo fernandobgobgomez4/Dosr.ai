@@ -4,8 +4,13 @@
 // "Stack" shows only if Compounds was picked, "Food plan" only if Nutrition was.
 // The shutter fills a blade per answer (header mark + the big watermark), the
 // user's file builds in the strip under the header, the panda peeks once on
-// "your level" and hops in on the last screen, and the end is the shutter
-// finale instead of confetti.
+// "your level", and the end is the shutter finale instead of confetti.
+//
+// The last screen is the Deal (his 11-28 brief, lab To8kv2LXAML2kUFnW1gkEh): as the shutter
+// opens, their hand is dealt, already set up from their answers, the card for what they came
+// for first lit and tagged START HERE, with one row per card saying what it holds. The pinned
+// button is their first step; "Go to Home" is a quiet link under it (C4 #1).
+// Body and Goal are asked of everyone; a Compounds-only signup can skip either (11-29).
 //
 // What it saves: name (setUserName), body stats + activity + goal
 // (setDemographics, which Nutrition and the 3D player read), picked compounds
@@ -29,7 +34,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Animated, {
-  Easing,
   FadeIn,
   useAnimatedStyle,
   useReducedMotion,
@@ -44,8 +48,14 @@ import { Pressable } from '../components/Pressable';
 import { Icon } from '../components/Icon';
 import { PillarArt } from '../components/onboarding/PillarArt';
 import { ShutterFinale, ShutterMark, ShutterOpen, ShutterWatermark } from '../components/onboarding/Shutter';
+import { TodayHand, handColors, onPartColor, type HandKey, type HandPart } from '../components/home/TodayHand';
+import { plateOf } from '../components/home/HandFaces';
 import { useTheme } from '../lib/ThemeContext';
-import { useOnAccent } from '../components/nutrition/kit';
+import { Btn, Card, useOnAccent } from '../components/nutrition/kit';
+import { useNutrition } from '../lib/nutritionPlan';
+import { fmt as fmtWater, toUnit, useWater } from '../lib/water';
+import { dayName as planDayName, liftsFor, nextDay, splitName } from '../lib/gymPlan';
+import { firstKeyOf } from '../lib/firstWeek';
 import { useAppData } from '../lib/AppDataContext';
 import { useOnboarded } from '../lib/onboardingFlag';
 import { useSession } from '../lib/SessionContext';
@@ -56,18 +66,19 @@ import { LIBRARY } from '../lib/compounds';
 import { LIFT_EXERCISES } from '../lib/lifts';
 import { liftAnim } from '../lib/liftAnim';
 import type { ActivityId, GoalId } from '../lib/demographics';
-import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { providerFirstName } from '../lib/socialAuth';
 import { track } from '../lib/analytics';
 import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
+import { goTab } from '../lib/navigation';
+import { useRevenueCat } from '../lib/RevenueCatContext';
 
 import { AppTextInput, FocusBox } from '../components/Input';
 const PANDA = {
   neutral: require('../assets/mascot/peek-neutral.png'),
   look: require('../assets/mascot/peek-look.png'),
   blink: require('../assets/mascot/peek-blink.png'),
-  jump: require('../assets/mascot/jump.png'),
 };
 
 type Step = 'welcome' | 'focus' | 'level' | 'body' | 'goal' | 'stack' | 'plan' | 'done';
@@ -112,6 +123,9 @@ const DAY_TYPES: { id: 'sedentary' | 'light' | 'active'; l: string }[] = [
 const POPULAR = ['BPC-157', 'TB-500', 'Retatrutide', 'Tirzepatide'];
 const DIRECTION_GOAL: Record<GoalDirection, GoalId> = { fat: 'cut', muscle: 'bulk', both: 'maintain', maintain: 'maintain' };
 const PILLAR_TAG: Record<Pillar, string> = { lift: 'LIFT', food: 'FOOD', cmpd: 'CMPD' };
+const RANK: Record<HandKey, string> = { dose: 'A', lift: 'K', food: 'Q', water: 'J' };
+const DEAL_ORDER: HandKey[] = ['lift', 'food', 'dose', 'water'];
+const noop = () => undefined;
 
 /** Day type + training days → the app's activity level, so nobody picks "Moderate" off a list. */
 function activityOf(dayType: string | null, days: number): ActivityId {
@@ -139,7 +153,7 @@ function imperialToCm(v: string): number | null {
 type Route = Parameters<ReturnType<typeof useRouter>['push']>[0];
 
 export default function Onboarding() {
-  const { colors } = useTheme();
+  const { colors, accentKey } = useTheme();
   const router = useRouter();
   const reduced = useReducedMotion();
   const {
@@ -181,6 +195,11 @@ export default function Onboarding() {
   const [quip, setQuip] = useState('');
   const [hint, setHint] = useState('');
 
+  // Body and Goal are asked of everyone (his 11-29 call: onboarding sets every user up with what
+  // they need). Someone who picked ONLY Compounds gets a "Skip for now" under the button on both:
+  // a skip clears that step's answers, so nothing is saved and nothing is made up. Everything
+  // that reads demographics already handles none.
+  const bodyOptional = focus.length === 1 && focus[0] === 'cmpd';
   const steps = useMemo<Step[]>(() => {
     const s: Step[] = ['welcome', 'focus', 'level', 'body', 'goal'];
     if (focus.includes('cmpd')) s.push('stack');
@@ -263,15 +282,15 @@ export default function Onboarding() {
     if (metric ? out(weight, 30, 300) : out(weight, 67, 661)) return metric ? 'Weight should be between 30 and 300 kg.' : 'Weight should be between 67 and 661 lb.';
     return '';
   })();
-  // The last screen's buttons wake once the file has revealed (C4 #11): a double tap on the last
-  // Continue can't land on "Go to Home" before they've seen it. 1150 + 850 = the doneScreen reveal.
+  // The last screen's buttons wake once the hand is dealt (C4 #11): a double tap on the last
+  // Continue can't skip past it. 1150 + 1100 = the shutter opening + the deal and the lit card.
   const [doneReady, setDoneReady] = useState(false);
   useEffect(() => {
     if (step !== 'done') {
       setDoneReady(false);
       return;
     }
-    const t = setTimeout(() => setDoneReady(true), reduced ? 0 : 1150 + 850);
+    const t = setTimeout(() => setDoneReady(true), reduced ? 0 : 1150 + 1100);
     return () => clearTimeout(t);
   }, [step, reduced]);
   const ready = (() => {
@@ -351,6 +370,7 @@ export default function Onboarding() {
       // Sign-up no longer asks a nickname (11-05); the name they give here is it.
       if (!nickname.trim()) setNickname(name.trim());
     }
+    // Answers typed before the pillar that asked for them was turned off aren't theirs to keep.
     if (sex && heightCm !== null && weightKg !== null && +age) {
       setDemographics({
         age: +age,
@@ -364,7 +384,8 @@ export default function Onboarding() {
     const gw = +goalWeight ? Math.round(metric ? +goalWeight : +goalWeight / 2.205) : null;
     setProfile({
       focus, level, trainingDays: days, trainsAt, avoid: avoid.filter((x) => x !== 'Nothing'),
-      mixesOwn: mixes, direction, extras, goalWeightKg: gw, openedAt: new Date().toISOString(),
+      mixesOwn: mixes, direction, extras, goalWeightKg: gw,
+      openedAt: new Date().toISOString(),
     });
     // Typed-in compounds join the library as customs so logging and the stack can find them.
     const known = new Set([...LIBRARY.map((c) => c.name.toLowerCase()), ...customCompounds.map((c) => c.name.toLowerCase())]);
@@ -420,7 +441,6 @@ export default function Onboarding() {
   const skipped = useRef(false); // header Skip used (analytics only)
   const leave = (to: Route | undefined, exit: 'first_step' | 'home' | 'food_builder') => {
     track('onboarding_exit', { to: exit, skipped: skipped.current });
-    haptic('light');
     setOnboarded(true);
     setDraft(null);
     if (!session && pendingEmail) {
@@ -429,11 +449,39 @@ export default function Onboarding() {
       router.replace('/verify-email');
       return;
     }
-    router.replace('/');
+    // goTab, never replace: it lands on the one copy of the tabs that may already be under us.
+    goTab('/');
     if (to) setTimeout(() => router.push(to), 60);
   };
 
-  // ── The last screen: the shutter finale, then the user's file ──────────────
+  // The Pro sheet opened over The Deal: their way out waits until it closes. If it never opens
+  // (Pro confirmed in the meantime) they go after a beat instead of sitting on the Deal.
+  const { paywallVisible } = useRevenueCat();
+  const [afterPro, setAfterPro] = useState<{ to: Route | undefined; exit: 'first_step' | 'home' } | null>(null);
+  const proOpened = useRef(false);
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
+  useEffect(() => {
+    if (!afterPro) return;
+    if (paywallVisible) {
+      proOpened.current = true;
+      return;
+    }
+    const out = () => {
+      proOpened.current = false;
+      setAfterPro(null);
+      leaveRef.current(afterPro.to, afterPro.exit);
+    };
+    if (proOpened.current) {
+      // A beat after the sheet slides away, so the route change never runs under it.
+      const t = setTimeout(out, 250);
+      return () => clearTimeout(t);
+    }
+    const t = setTimeout(out, 1500);
+    return () => clearTimeout(t);
+  }, [afterPro, paywallVisible]);
+
+  // ── The last screen: the shutter finale, then their hand (the Deal) ────────
   const [finale, setFinale] = useState(false);
   useEffect(() => {
     if (step === 'done' && !reduced) setFinale(true);
@@ -443,7 +491,9 @@ export default function Onboarding() {
   const order: Pillar[] = focus.length ? focus : ['lift'];
   // They chose "Build it now": the builder IS the first step, so the card can't route around
   // it (audit 11-18 #5). The card then does exactly what the main button does.
-  const first: { title: string; sub: string; to: Route } =
+  // `short`: the pinned button's label when the title is too long for one line (a long custom
+  // compound name in "Log your last … dose").
+  const first: { title: string; sub: string; to: Route; short?: string } =
     plan === 'now'
       ? { title: 'Build your food plan', sub: 'About two minutes: meals, water, then your targets', to: '/more/nutrition-onboarding' }
       : order[0] === 'lift'
@@ -458,12 +508,18 @@ export default function Onboarding() {
           ? {
               // Their first log, not a settings screen: the first dose also fills Stack 1's blank amount.
               title: `Log your last ${stack[0]} dose`,
+              short: 'Log your last dose',
               sub: mixes === 'yes'
                 ? 'Today or earlier. The calculator does the draw for you'
                 : 'Today or earlier. Your streak and site rotation start here',
               to: { pathname: '/', params: { openLog: '1', compound: stack[0] } },
             }
           : { title: 'Log your first dose', sub: 'The calculator does the draw for you', to: '/?openLog=1' };
+
+  // The Deal's lead card (and the button's colour): the food builder if they chose it, else what
+  // they came for first. <TheDeal> below holds the data hooks, so the questions never run them.
+  const partColor = handColors(accentKey);
+  const firstKey: HandKey = plan === 'now' ? 'food' : firstKeyOf(order);
 
   // ── Shared bits ────────────────────────────────────────────────────────────
   const firstName = name.trim() || 'you';
@@ -867,63 +923,14 @@ export default function Onboarding() {
   };
 
   function doneScreen() {
-    const opened = new Date();
-    const date = `${String(opened.getMonth() + 1).padStart(2, '0')}.${String(opened.getDate()).padStart(2, '0')}.${opened.getFullYear()}`;
-    const dir = DIRECTIONS.find((d) => d.id === direction)?.l;
-    const unit = metric ? 'kg' : 'lb';
-    const rows = [
-      ['Here for', order.map((f) => PILLARS.find((p) => p.id === f)?.l).join(' · ')],
-      days.length ? ['Trains', `${days.length}×/wk${trainsAt ? ` · ${trainsAt}` : ''}`] : null,
-      sex ? ['Body', `${sex === 'male' ? 'Male' : 'Female'} · ${age} · ${height}${metric ? ' cm' : /^\d{2}$/.test(height.trim()) ? ' in' : ''} · ${weight} ${unit}`] : null,
-      dir ? ['Goal', `${dir}${+goalWeight ? ` → ${goalWeight} ${unit}` : ''}${extras.length ? ` + ${extras.join(', ').toLowerCase()}` : ''}`] : null,
-      focus.includes('cmpd') ? ['Stack', stack.length ? stack.join(', ') : 'empty for now'] : null,
-    ].filter(Boolean) as [string, string][];
-    const base = reduced ? 0 : 1150; // the file appears as the shutter opens
+    const base = reduced ? 0 : 1150; // the hand is dealt as the shutter opens
     return (
       <>
         <Reveal delay={base && base - 150}>
-          {title(<>You&apos;re in, {em(firstName)}.</>)}
-          {sub("Here's your file. It grows every time you log.")}
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em, marginBottom: SPACE.xs }]}>Built from your answers</Text>
+          {title(name.trim() ? <>{name.trim()}, here&apos;s {em('your hand')}</> : <>Here&apos;s {em('your hand')}</>)}
         </Reveal>
-        <Rise delay={base}>
-          <View style={[s.file, { backgroundColor: colors.cardHi, borderColor: colors.borderHi }]}>
-            <View style={s.rowBetween}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.fileKicker, { color: colors.mutedHi }]}>DOSR-AI · FILE · OPENED {date}</Text>
-              <ShutterMark size={22} lit={6} />
-            </View>
-            <Text style={[s.fileName, { color: colors.white }]}>{name.trim() || 'You'}</Text>
-            {rows.map(([k, v]) => (
-              <View key={k} style={s.fileRow}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.fileKey, { color: colors.muted }]}>{k}</Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.fileVal, { color: colors.text }]}>{v}</Text>
-              </View>
-            ))}
-            <Text style={[s.fileId, { color: colors.muted }]}>
-              No. {(name.trim() || 'YOU').slice(0, 2).toUpperCase()}·{date.replace(/\./g, '').slice(0, 4)}·{String(opened.getFullYear()).slice(2)}
-            </Text>
-            {!reduced && <Sheen delay={base + 600} />}
-            <Stamp delay={base && base + 650} color={colors.em} />
-          </View>
-        </Rise>
-        <Reveal delay={base && base + 850}>
-          <Pressable onPress={() => (plan === 'now' ? onCta() : !tooSoon() && doneReady && leave(first.to, 'first_step'))} style={[s.next, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
-            <Text style={[s.label, { color: colors.em, marginBottom: 2 }]}>Your first step · day 1 of 7</Text>
-            <Text style={[s.optTitle, { color: colors.white }]}>{first.title} ›</Text>
-            <Text style={[s.optSub, { color: colors.mutedHi }]}>{first.sub}</Text>
-          </Pressable>
-        </Reveal>
-        <View style={s.coach}>
-          <Hop delay={base && base + 1050}>
-            <Image source={PANDA.jump} style={{ width: 88, height: 88 }} resizeMode="contain" accessibilityLabel="The red panda coach" />
-          </Hop>
-          <Reveal delay={base && base + 1450} style={{ flex: 1 }}>
-            <View style={[s.bubble, { backgroundColor: colors.cardHi, borderColor: colors.borderHi }]}>
-              <Text style={[s.bubbleText, { color: colors.text }]}>
-                Told you I&apos;d be back. I&apos;m your coach. Tap me in the corner whenever you&apos;re stuck.
-              </Text>
-            </View>
-          </Reveal>
-        </View>
+        <TheDeal base={base} focus={focus} days={days.length} stack={stack} plan={plan} firstKey={firstKey} fromWeight={weightKg !== null} />
       </>
     );
   }
@@ -943,29 +950,56 @@ export default function Onboarding() {
       : step === 'stack'
         ? stack.length ? 'Continue' : 'Skip for now'
         : step === 'done'
-          ? plan === 'now' ? 'Build my food plan' : 'Go to Home'
+          ? first.short && first.title.length > 26 ? first.short : first.title
           : 'Continue';
+  // The Pro sheet (queue #49, his 11-28 call: right after the plan reveal, once). Leaving The
+  // Deal by either button opens it over the Deal; their first step (or Home) follows once it
+  // closes, so it never stacks on top of the first log. The food path keeps the 11-18 placement:
+  // the builder offers it when the plan saves. Email sign-ups have no account until they
+  // confirm, so theirs waits for their first Home after that (app/_layout.tsx).
+  const verifying = !session && !!pendingEmail;
+  const exitDeal = (to: Route | undefined, exit: 'first_step' | 'home') => {
+    if (afterPro) return; // already on its way out
+    if (verifying) {
+      proOffer.deferUntilVerified();
+      leave(to, exit);
+      return;
+    }
+    if (proOffer.offer(0, 'after_deal')) setAfterPro({ to, exit });
+    else leave(to, exit);
+  };
   const onCta = () => {
     if (!ready || tooSoon()) return;
     if (step === 'done') {
-      // The Pro sheet (lab MpyvJWsaJoL6eQsUyrgNC2): straight after this tap on the
-      // Home path; after the food builder saves on the food path. Email sign-ups have
-      // no account until they confirm, so theirs waits for their first Home after that.
-      const verifying = !session && !!pendingEmail;
-      if (verifying) proOffer.deferUntilVerified();
       if (plan === 'now') {
-        if (!verifying) proOffer.defer();
+        if (verifying) proOffer.deferUntilVerified();
+        else proOffer.defer();
         leave('/more/nutrition-onboarding', 'food_builder');
-      } else {
-        leave(undefined, 'home');
-        // A beat after the route change, so the sheet never opens mid-transition.
-        if (!verifying) proOffer.offer(400);
-      }
+      } else exitDeal(first.to, 'first_step');
       return;
     }
-    haptic('medium');
     go(index + 1);
   };
+  // Compounds-only: Body or Goal skipped. Its answers are cleared (a half-typed body is never
+  // saved as theirs), then on to the next step.
+  const skipStep = () => {
+    if (tooSoon()) return;
+    haptic('light');
+    if (step === 'body') {
+      setSex(null); setAge(''); setHeight(''); setWeight(''); setDayType(null);
+    } else {
+      setDirection(null); setExtras([]); setGoalWeight('');
+    }
+    go(index + 1);
+  };
+  const goHome = () => {
+    if (!ready || tooSoon()) return;
+    haptic('light');
+    exitDeal(undefined, 'home');
+  };
+  // The last screen's button is their first step, in that card's colour.
+  const doneColor = partColor[firstKey];
+  const doneAccent = firstKey === 'dose';
   const chrome = step !== 'welcome' && step !== 'done';
 
   return (
@@ -1026,17 +1060,27 @@ export default function Onboarding() {
           <Animated.View entering={reduced ? undefined : FadeIn.duration(MOTION.duration.nav)}>{screen()}</Animated.View>
         </ScrollView>
         <View style={s.foot}>
-          <Pressable
+          {/* The kit's edge button (the 11-21 standard pick), the same on every step. */}
+          <Btn
+            label={ctaLabel}
+            lines={1}
             onPress={onCta}
             disabled={!ready}
-            style={[
-              s.cta,
-              { backgroundColor: ready ? colors.em : colors.sub },
-              ready && { shadowColor: colors.em, shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },
-            ]}
-          >
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.ctaText, { color: ready ? onAccent : colors.muted }]}>{ctaLabel}</Text>
-          </Pressable>
+            size="xl"
+            kind={step === 'done' && !doneAccent ? 'color' : 'primary'}
+            color={step === 'done' && !doneAccent ? doneColor : undefined}
+            textColor={step === 'done' && !doneAccent ? onPartColor(doneColor) : undefined}
+          />
+          {bodyOptional && (step === 'body' || step === 'goal') && (
+            <Pressable onPress={skipStep} accessibilityRole="button" style={s.homeLink}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.homeLinkText, { color: colors.mutedHi }]}>Skip for now</Text>
+            </Pressable>
+          )}
+          {step === 'done' && (
+            <Pressable onPress={goHome} disabled={!ready} accessibilityRole="link" style={s.homeLink}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.homeLinkText, { color: colors.mutedHi }]}>Go to Home</Text>
+            </Pressable>
+          )}
         </View>
       </KeyboardAvoidingView>
       {step === 'level' && <PandaPeek name={name.trim()} reduced={reduced} />}
@@ -1056,62 +1100,102 @@ function Reveal({ delay, children, style }: { delay: number; children: React.Rea
   return <Animated.View style={[style, a]}>{children}</Animated.View>;
 }
 
-function Rise({ delay, children }: { delay: number; children: React.ReactNode }) {
-  const t = useSharedValue(delay > 0 ? 0 : 1);
-  useEffect(() => {
-    if (delay > 0) t.value = withDelay(delay, withTiming(1, { duration: 600, easing: Easing.bezier(0.2, 0.9, 0.3, 1) }));
-  }, [delay, t]);
-  const a = useAnimatedStyle(() => ({
-    opacity: t.value,
-    transform: [{ translateY: 30 * (1 - t.value) }, { rotate: `${-2 * (1 - t.value)}deg` }],
-  }));
-  return <Animated.View style={a}>{children}</Animated.View>;
-}
-
-function Hop({ delay, children }: { delay: number; children: React.ReactNode }) {
-  const y = useSharedValue(delay > 0 ? 40 : 0);
-  const o = useSharedValue(delay > 0 ? 0 : 1);
-  useEffect(() => {
-    if (delay <= 0) return;
-    o.value = withDelay(delay, withTiming(1, { duration: 200 }));
-    y.value = withDelay(delay, withSequence(withTiming(-10, { duration: 420 }), withSpring(0, MOTION.character.hop)));
-  }, [delay, y, o]);
-  const a = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateY: y.value }] }));
-  return <Animated.View style={a}>{children}</Animated.View>;
-}
-
-function Stamp({ delay, color }: { delay: number; color: string }) {
-  const t = useSharedValue(delay > 0 ? 0 : 1);
-  useEffect(() => {
-    if (delay <= 0) return;
-    t.value = withDelay(delay, withSpring(1, MOTION.character.stamp));
-    const id = setTimeout(() => haptic('medium'), delay + 60);
-    return () => clearTimeout(id);
-  }, [delay, t]);
-  const a = useAnimatedStyle(() => ({
-    opacity: Math.min(1, t.value * 1.5),
-    transform: [{ rotate: '-8deg' }, { scale: 2.2 - 1.2 * t.value }],
-  }));
+// ── The Deal: their hand, set up from their answers ───────────────────────────
+// Every number comes from what the app already works out: the Gym Mode plan's next day, the food
+// plan's meals and targets (only once they're theirs: hasTargets), the water goal from their
+// weight. A dose amount is never shown: onboarding never asks one.
+function TheDeal({ base, focus, days, stack, plan, firstKey, fromWeight }: {
+  base: number;
+  focus: Pillar[];
+  days: number;
+  stack: string[];
+  plan: 'now' | 'later' | null;
+  firstKey: HandKey;
+  fromWeight: boolean;
+}) {
+  const { colors, accentKey } = useTheme();
+  const { gymPlan } = useAppData();
+  const nutrition = useNutrition();
+  const water = useWater();
+  const partColor = handColors(accentKey);
+  const liftDay = nextDay(gymPlan);
+  const liftDayLifts = liftDay ? liftsFor(gymPlan, liftDay) : [];
+  const liftFirst = liftDayLifts[0] ? LIFT_EXERCISES.find((e) => e.id === liftDayLifts[0].exerciseId) : undefined;
+  const lifts = focus.includes('lift');
+  const parts: HandPart[] = [
+    { key: 'dose', label: 'Dose', n: 0, goal: 0, pips: 1, filled: 0, onTap: noop, onHold: noop },
+    {
+      key: 'lift', label: 'Lift', n: 0, goal: lifts ? liftDayLifts.length : 0,
+      pips: Math.max(1, Math.min(lifts ? liftDayLifts.length : 1, 8)), filled: 0, onTap: noop, onHold: noop,
+    },
+    nutrition.meals.length
+      ? {
+          key: 'food', label: 'Food', n: 0, goal: nutrition.meals.length, pips: Math.min(nutrition.meals.length, 8), filled: 0, onTap: noop, onHold: noop,
+          // The plate face only on their own targets, as Home does.
+          plate: nutrition.hasTargets ? plateOf(nutrition.eaten, nutrition.targets) ?? undefined : undefined,
+        }
+      : { key: 'food', label: 'Food', n: 0, goal: 0, pips: 1, filled: 0, onTap: noop, onHold: noop },
+    {
+      key: 'water', label: 'Water', n: 0, done: false, drop: 0, pips: 1, filled: 0, onTap: noop, onHold: noop,
+      // In the water page's unit: oz as is, ml as litres to one decimal (as Home does).
+      goal: water.plan.units === 'ml' ? Math.round(toUnit(water.goalRest, 'ml') / 100) / 10 : Math.round(water.goalRest),
+    },
+  ];
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const rows: Record<HandKey, [string, string]> = {
+    lift: lifts
+      ? [
+          days ? `${splitName(gymPlan)} · ${plural(days, 'day')} a week` : splitName(gymPlan),
+          liftDay && liftFirst ? `Starts with ${planDayName(gymPlan, liftDay)} · ${liftFirst.l} first` : 'Ready when you log a lift',
+        ]
+      : ['Your lift plan', 'Ready when you log a lift'],
+    food: nutrition.hasTargets
+      ? [`${Math.round(nutrition.targets.cal).toLocaleString()} kcal · ${Math.round(nutrition.targets.p)} g protein`, 'Your daily targets']
+      : plan === 'now'
+        ? ['Your food plan', 'Built next, in about two minutes']
+        : ['Your food plan', 'Two minutes whenever you want it'],
+    dose: stack.length
+      ? [stack.length > 1 ? `${stack[0]} + ${stack.length - 1} more` : stack[0], 'Stack 1 · your first log sets the dose']
+      : ['Your stack', 'Add one anytime from Library'],
+    water: [`${fmtWater(water.goalRest, water.plan.units)} a day`, fromWeight ? 'From your weight · one tap per glass' : 'A starting goal · one tap per glass'],
+  };
+  const order: HandKey[] = [firstKey, ...DEAL_ORDER.filter((k) => k !== firstKey)];
   return (
-    <Animated.View style={[s.stamp, { borderColor: color }, a]}>
-      <Text style={[s.stampText, { color }]}>DAY 1</Text>
-    </Animated.View>
+    <>
+      <Later ms={base}>
+        <TodayHand parts={parts} day={0} lit={{ key: firstKey, tag: 'START HERE', quietOthers: false }} still />
+      </Later>
+      <Card pad={SPACE.lg} style={{ gap: SPACE.md, marginTop: SPACE.sm }}>
+        {order.map((k, i) => (
+          <Reveal key={k} delay={base && base + 900 + i * 120}>
+            <View style={s.dealRow}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealRank, { color: partColor[k] }]}>{RANK[k]}</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealTitle, { color: k === firstKey ? colors.white : colors.text }]} numberOfLines={2}>
+                  {rows[k][0]}
+                </Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealSub, { color: colors.mutedHi }]}>{rows[k][1]}</Text>
+              </View>
+            </View>
+          </Reveal>
+        ))}
+      </Card>
+    </>
   );
 }
 
-function Sheen({ delay }: { delay: number }) {
-  const x = useSharedValue(-1);
+/** Mounts its children after `ms`: the hand is dealt as the shutter opens, not under it. */
+function Later({ ms, children }: { ms: number; children: React.ReactNode }) {
+  const [on, setOn] = useState(ms <= 0);
   useEffect(() => {
-    x.value = withDelay(delay, withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.quad) }));
-  }, [delay, x]);
-  const a = useAnimatedStyle(() => ({
-    opacity: x.value >= 1 ? 0 : 1,
-    transform: [{ translateX: x.value * 360 }, { skewX: '-18deg' }],
-  }));
-  return <Animated.View pointerEvents="none" style={[s.sheen, a]} />;
+    if (ms <= 0) return;
+    const t = setTimeout(() => setOn(true), ms);
+    return () => clearTimeout(t);
+  }, [ms]);
+  return on ? <>{children}</> : null;
 }
 
-// Panda visit 1 of 2: peeks up over the button on "your level", says hi, ducks away by itself.
+// The panda's visit: peeks up over the button on "your level", says hi, ducks away by itself.
 function PandaPeek({ name, reduced }: { name: string; reduced: boolean }) {
   const { colors } = useTheme();
   const [frame, setFrame] = useState<keyof typeof PANDA>('neutral');
@@ -1158,8 +1242,6 @@ const s = StyleSheet.create({
   stripText: { fontSize: SIZE.xs, fontFamily: fonts.mono, letterSpacing: 0.4 },
   body: { paddingHorizontal: 22, paddingTop: SPACE.lg, paddingBottom: 20 },
   foot: { paddingHorizontal: 22, paddingTop: SPACE.sm, paddingBottom: SPACE.sm },
-  cta: { borderRadius: RADIUS.lg, minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SPACE.lg },
-  ctaText: { fontSize: SIZE.md, fontFamily: fonts.bold },
   title: { fontSize: SIZE.xl, lineHeight: 28, letterSpacing: -0.7, fontFamily: fonts.bold, marginBottom: SPACE.sm },
   sub: { fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, marginBottom: SPACE.lg },
   label: { fontSize: SIZE.xs, letterSpacing: 1.2, textTransform: 'uppercase', fontFamily: fonts.mono, marginBottom: SPACE.sm },
@@ -1204,21 +1286,14 @@ const s = StyleSheet.create({
   stackHead: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
   stackRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderTopWidth: 1 },
   empty: { fontSize: SIZE.sm, fontFamily: fonts.regular, padding: SPACE.md, borderTopWidth: 1 },
-  file: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg, paddingBottom: SPACE.md, overflow: 'hidden' },
-  fileKicker: { fontSize: SIZE.xs, letterSpacing: 1.3, fontFamily: fonts.mono },
-  fileName: { fontSize: SIZE.xl, letterSpacing: -0.4, fontFamily: fonts.bold, marginTop: SPACE.sm, marginBottom: SPACE.sm },
-  fileRow: { flexDirection: 'row', gap: SPACE.md, paddingVertical: 1.5 },
-  // own geometry: a 64pt key column; "HERE FOR" at 11 crowds it.
-  fileKey: { width: 64, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', fontFamily: fonts.mono, paddingTop: 2 },
-  fileVal: { flex: 1, fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.regular },
-  fileId: { marginTop: SPACE.md, fontSize: SIZE.xs, letterSpacing: 1.3, fontFamily: fonts.mono },
-  // own geometry: the rubber stamp is art (it lands from 2.2x scale, tilted -8deg).
-  stamp: { position: 'absolute', right: 12, bottom: 10, borderWidth: 1.5, borderRadius: RADIUS.sm, paddingVertical: 3, paddingHorizontal: 7 },
-  stampText: { fontSize: 10, letterSpacing: 1.4, fontFamily: fonts.mono, fontWeight: '700' }, // own geometry
-  sheen: { position: 'absolute', top: -20, bottom: -20, left: 0, width: 70, backgroundColor: 'rgba(255,255,255,0.07)' },
-  next: { borderWidth: 1, borderRadius: RADIUS.lg, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, marginTop: SPACE.md },
-  coach: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: SPACE.md }, // own geometry: panda + bubble
-  bubble: { borderWidth: 1, borderRadius: RADIUS.lg, borderBottomLeftRadius: 4, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, marginBottom: SPACE.xl },
+  dealRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
+  // Own geometry: the rank sits in a fixed column so the rows line up, like a card's corner.
+  dealRank: { width: 22, fontSize: SIZE.lg, fontFamily: fonts.black, textAlign: 'center' },
+  dealTitle: { fontSize: SIZE.md, fontFamily: fonts.bold },
+  dealSub: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: 2 },
+  // A quiet text link under the button, 44pt tall so it's an honest tap target.
+  homeLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  homeLinkText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
   bubbleText: { fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.regular },
   peek: { position: 'absolute', right: 18, bottom: 60 },
   peekBubble: { position: 'absolute', right: 112, bottom: 96, maxWidth: 180, borderWidth: 1, borderRadius: RADIUS.lg, borderBottomRightRadius: 4, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },

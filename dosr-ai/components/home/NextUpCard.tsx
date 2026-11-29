@@ -3,12 +3,21 @@
 // you're furthest behind on. It carries the line the old Home cards did (the
 // site for a dose, the meal and its calories, the next lift and last time) and
 // its button opens the same sheet as that part's card.
+//
+// First week (his 11-28 brief, lab To8kv2LXAML2kUFnW1gkEh): it also carries the first-week
+// guide. "Day N of 7" leads, a week bar sits under the title, there is one full-width button
+// (plus, for the first log, one quiet link to learn it first) and the day's lesson or recap
+// goes inside the same card.
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
+import { haptic } from '../../lib/haptics';
+import { Btn } from '../nutrition/kit';
+import { onPartColor, type HandKey } from './TodayHand';
+import { WeekBar } from './FirstWeekGuide';
 
 export type NextUp = {
   kicker: string;
@@ -18,41 +27,70 @@ export type NextUp = {
   count?: string;
   cta?: string;
   onPress?: () => void;
+  /** The Hand card this points at (the first week lights it). */
+  key?: HandKey;
 };
 
 export function NextUpCard({
   item,
-  ctaRef,
-  stacksRef,
   onStacks,
-  onLayout,
+  week,
+  alt,
+  onHide,
+  children,
 }: {
   item: NextUp;
-  /** The tour's Log Dose target when the next thing is a dose. */
-  ctaRef?: React.RefObject<View | null>;
-  stacksRef?: React.RefObject<View | null>;
   onStacks?: () => void;
-  onLayout?: () => void;
+  /** Day 1-7 of the first week: the week bar, one full-width button, the accent edge. */
+  week?: number | null;
+  /** A quiet link under the button (the first log: learn it before doing it). */
+  alt?: { label: string; onPress: () => void } | null;
+  /** First week: a quiet "Hide" in the corner (Home decides how long it stays hidden). */
+  onHide?: () => void;
+  /** The day's lesson or the week's recap, inside the card. */
+  children?: React.ReactNode;
 }) {
   const { colors, accentKey } = useTheme();
   const depth = useDepth();
   const onColor = accentKey === 'rose' && item.color === colors.em ? '#fff' : '#000';
+  const guide = week != null;
+  const accentFill = item.color === colors.em;
+  // The first week's one full-width button is the kit's. Day 8 on the card is exactly as it was.
+  const button =
+    guide && item.cta && item.onPress ? (
+      <Btn
+        label={item.cta}
+        onPress={item.onPress}
+        kind={accentFill ? 'primary' : 'color'}
+        color={accentFill ? undefined : item.color}
+        textColor={accentFill ? undefined : onPartColor(item.color)}
+        size={alt ? 'xl' : 'lg'}
+      />
+    ) : null;
   return (
-    <View style={[styles.card, depth.card, { borderColor: colors.border, backgroundColor: colors.card }]}>
+    <View style={[styles.card, depth.card, { borderColor: guide ? colors.emLine : colors.border, backgroundColor: colors.card }]}>
       <View style={styles.head}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>{item.kicker}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: guide ? colors.em : colors.mutedHi, flexShrink: 1 }]}>{item.kicker}</Text>
         {item.count ? (
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: item.color }]}>{item.count}</Text>
+        ) : null}
+        {guide && onHide ? (
+          <Pressable onPress={onHide} hitSlop={{ top: 16, bottom: 16, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel="Hide the first-week guide until tomorrow">
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.hide, { color: colors.mutedHi }]}>Hide</Text>
+          </Pressable>
         ) : null}
       </View>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]} numberOfLines={2}>{item.title}</Text>
       {item.sub ? (
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sub, { color: colors.mutedHi }]} numberOfLines={2}>{item.sub}</Text>
       ) : null}
-      {(item.cta || onStacks) && (
+      {guide ? <WeekBar day={week} /> : null}
+      {guide ? (
+        button && <View style={styles.full}>{button}</View>
+      ) : (item.cta || onStacks) && (
         <View style={styles.row}>
           {item.cta && item.onPress ? (
-            <View ref={ctaRef} onLayout={onLayout} collapsable={false} style={{ flex: 1 }}>
+            <View style={{ flex: 1 }}>
               <Pressable onPress={item.onPress} accessibilityRole="button" style={[styles.cta, { backgroundColor: item.color }]}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.ctaText, { color: onColor }]}>{item.cta}</Text>
               </Pressable>
@@ -61,7 +99,7 @@ export function NextUpCard({
             <View style={{ flex: 1 }} />
           )}
           {onStacks ? (
-            <View ref={stacksRef} onLayout={onLayout} collapsable={false}>
+            <View>
               <Pressable onPress={onStacks} accessibilityRole="button" style={[styles.ghost, { borderColor: colors.borderHi }]}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.ghostText, { color: colors.mutedHi }]}>Stacks</Text>
               </Pressable>
@@ -69,6 +107,19 @@ export function NextUpCard({
           ) : null}
         </View>
       )}
+      {alt ? (
+        <Pressable
+          onPress={() => {
+            haptic('light');
+            alt.onPress();
+          }}
+          accessibilityRole="link"
+          style={styles.alt}
+        >
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.altText, { color: colors.em }]}>{alt.label}</Text>
+        </Pressable>
+      ) : null}
+      {children}
     </View>
   );
 }
@@ -84,4 +135,11 @@ const styles = StyleSheet.create({
   ctaText: { fontSize: SIZE.md, fontFamily: fonts.black },
   ghost: { height: 46, borderRadius: RADIUS.md, borderWidth: 1, paddingHorizontal: SPACE.lg, alignItems: 'center', justifyContent: 'center' },
   ghostText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
+  full: { marginTop: SPACE.md },
+  // A quiet text link, 44pt tall so it's an honest tap target; the negative margin keeps the
+  // card's bottom padding even when it's the last thing in it.
+  alt: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: SPACE.xs, marginBottom: -SPACE.sm },
+  altText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
+  // The old First Week card's Hide, as it was.
+  hide: { fontSize: SIZE.xs, fontFamily: fonts.bold, letterSpacing: 0.6, textTransform: 'uppercase' },
 });
