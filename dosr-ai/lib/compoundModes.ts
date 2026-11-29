@@ -5,10 +5,10 @@ import type { Protocol } from './AppDataContext';
 import type { Dose } from './streak';
 import { LIBRARY } from './compounds';
 import { localDateStr, parseLocalDate } from './dates';
+import { isTestosterone } from './interactions';
 
 export type Mode = 'glp1' | 'trt';
 
-const isTestosterone = (name: string) => /testosterone|^test\b|\btrt\b/i.test(name);
 const isGlp1 = (name: string, custom: { name: string; cat?: string }[]) => {
   const c = [...LIBRARY, ...custom].find((x) => x.name.toLowerCase() === name.toLowerCase().trim()) as { cat?: string } | undefined;
   return c?.cat === 'glp1' || /semaglutide|tirzepatide|retatrutide|liraglutide|dulaglutide|ozempic|wegovy|mounjaro|zepbound/i.test(name);

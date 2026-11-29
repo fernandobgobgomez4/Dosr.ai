@@ -62,6 +62,8 @@ import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 import { Icon, type IconName } from '../../components/Icon';
 
 import { AppTextInput } from '../../components/Input';
+import { CoachReportSheet } from '../../components/CoachReportSheet';
+import { useCelebrate } from '../../components/Celebration';
 // Free-tier AI Coach allowance: messages per local calendar day. Paid users are
 // unlimited and are never counted. (Locked product spec — do not change.)
 // 3 a day (11-05, walkthrough #05): enough for a real answer and a follow-up.
@@ -274,6 +276,9 @@ export default function AssistantScreen() {
     { id: 'seed', role: 'assistant', text: greeting, ts: Date.now() - 60000 },
   ]);
   const [thinking, setThinking] = useState(false);
+  // The coach reply being reported (its id), or null. Apple 1.2 / Play AI-content policy.
+  const [reporting, setReporting] = useState<string | null>(null);
+  const celebrate = useCelebrate();
   const [coachPose, setCoachPose] = useState<MascotPose>('happy');
   const poseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (poseTimer.current && clearTimeout(poseTimer.current)), []);
@@ -680,6 +685,20 @@ export default function AssistantScreen() {
                     </Text>
                   )}
                 </View>
+                {!isUser && m.id !== 'seed' && (
+                  <Pressable
+                    onPress={() => {
+                      haptic('light');
+                      setReporting(m.id);
+                    }}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Report this reply"
+                    style={{ alignSelf: 'flex-end', width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <Icon name="flag" size={13} color={colors.muted} strokeWidth={2} />
+                  </Pressable>
+                )}
               </Animated.View>
             );
           })}
@@ -963,6 +982,18 @@ export default function AssistantScreen() {
             </View>
           </View>
         </Modal>
+      )}
+      {reporting && (
+        <CoachReportSheet
+          replyId={reporting}
+          onClose={() => setReporting(null)}
+          onSent={(hide) => {
+            const id = reporting;
+            setReporting(null);
+            if (hide) setMessages((prev) => prev.filter((x) => x.id !== id));
+            celebrate({ level: 'toast', icon: 'check', title: 'Report sent', body: hide ? 'Thanks. That reply is hidden.' : 'Thanks. It helps us fix the coach.' });
+          }}
+        />
       )}
     </SafeAreaView>
     </View>

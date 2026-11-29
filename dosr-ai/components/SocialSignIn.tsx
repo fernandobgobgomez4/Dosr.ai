@@ -14,7 +14,7 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { useRouter } from 'expo-router';
+import { enterApp } from '../lib/navigation';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { usePersistentState } from '../lib/storage';
@@ -57,7 +57,6 @@ export function SocialSignIn({
   onSignedIn?: () => Promise<void> | void;
 }) {
   const { colors } = useTheme();
-  const router = useRouter();
   const [disclaimerAccepted, setDisclaimerAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
   const [avail, setAvail] = useState<Avail>(() => availCache ?? { apple: false, google: false });
   const [busy, setBusy] = useState<'' | 'apple' | 'google'>('');
@@ -105,7 +104,7 @@ export function SocialSignIn({
       haptic('success');
       setBusy('');
       onBusyChange?.(false);
-      router.replace('/');
+      enterApp();
       return;
     }
     if (!hadAccepted) setDisclaimerAccepted(false); // cancelled or failed: nothing was accepted

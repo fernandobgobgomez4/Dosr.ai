@@ -8,7 +8,7 @@
 // - The plan syncs to the cloud (user_settings.gym_plan, migration 0033).
 //
 // Weights are not stored here: a lift starts from its last top set in your history.
-import type { LiftExercise, LiftSession } from './lifts';
+import type { LiftSession } from './lifts';
 import { topSetOf } from './lifts';
 
 export type SplitKey = 'ppl' | 'ul' | 'fb' | 'ap' | 'bro' | 'cal' | 'custom';
@@ -141,11 +141,6 @@ export function lastTop(sessions: LiftSession[], exerciseId: string, beforeDate?
     .filter((x) => x.exerciseId === exerciseId && x.sets.length && (!beforeDate || x.date < beforeDate))
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))[0];
   return s ? { session: s, top: topSetOf(s.sets)! } : undefined;
-}
-
-/** Make sure every lift id in a plan exists (a deleted custom lift drops out). */
-export function cleanLifts(list: PlanLift[], all: LiftExercise[]): PlanLift[] {
-  return list.filter((l) => all.some((e) => e.id === l.exerciseId));
 }
 
 /** Parse a cloud or stored value back into a plan; null when it isn't one. */

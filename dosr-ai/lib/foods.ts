@@ -37,13 +37,6 @@ export const GOALS_DEFAULT: Goals = { cal: 2200, p: 165, c: 220, f: 70, fib: 30,
 
 export type MealType = { id: string; l: string; ic: string };
 
-export const MEAL_TYPES: MealType[] = [
-  { id: 'breakfast', l: 'Breakfast', ic: 'breakfast' },
-  { id: 'lunch', l: 'Lunch', ic: 'lunch' },
-  { id: 'dinner', l: 'Dinner', ic: 'dinner' },
-  { id: 'snack', l: 'Snacks', ic: 'snack' },
-];
-
 export const FOOD_DB: Food[] = [
   // Proteins
   { id: 'f1', name: 'Chicken Breast (cooked)', brand: 'Generic', serv: '100g', cal: 165, p: 31, c: 0, f: 3.6, fib: 0, cat: 'protein', fdcId: 171477, source: 'usda' },
@@ -895,10 +888,4 @@ export function portionMult(f: Food): number {
   const p = portionOf(f);
   const g = servGrams(f);
   return p && g ? p.grams / g : 1;
-}
-
-// What to show as "a serving" in pickers/lists: "1 breast (172g)" or the raw serv.
-export function displayServ(f: Food): string {
-  const p = portionOf(f);
-  return p ? `${p.label} (${Math.round(p.grams)}g)` : f.serv;
 }

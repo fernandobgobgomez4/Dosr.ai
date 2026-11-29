@@ -101,8 +101,6 @@ export function selectSnapshot<T>(sel: (s: State) => T, eq: (a: T, b: T) => bool
     return last.v;
   };
 }
-/** Subscribe to every store change (useSyncExternalStore's first argument). */
-export const subscribeGym = subscribe;
 
 /**
  * A slice of the state: the component re-renders only when the slice changes (by `eq`, default
@@ -146,7 +144,6 @@ export const expired = (w: GymWorkout, now = Date.now()) => now - (w.lastSetAt ?
 export const currentSet = (w: GymWorkout) => (w.lifts[w.li]?.sets.findIndex((s) => !s.done) ?? -1);
 export const doneSets = (w: GymWorkout) => w.lifts.reduce((t, l) => t + l.sets.filter((s) => s.done).length, 0);
 export const totalSets = (w: GymWorkout) => w.lifts.reduce((t, l) => t + l.sets.length, 0);
-export const liftsFinished = (w: GymWorkout) => w.lifts.filter((l) => l.sets.length > 0 && l.sets.every((s) => s.done)).length;
 export const allDone = (w: GymWorkout) => w.lifts.length > 0 && w.lifts.every((l) => l.sets.every((s) => s.done));
 /** First lift with a set left. */
 export const firstOpenLift = (w: GymWorkout) => Math.max(0, w.lifts.findIndex((l) => l.sets.some((s) => !s.done)));

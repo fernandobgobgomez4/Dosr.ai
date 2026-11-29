@@ -14,7 +14,8 @@ import {
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { goTab } from '../../lib/navigation';
 import { SOCIAL_ENABLED } from '../../lib/featureFlags';
 import Animated, {
   FadeIn,
@@ -107,8 +108,18 @@ function TypingDots() {
   );
 }
 
+// Social off: a deep link here goes back to the tabs already mounted (a <Redirect> replaced this
+// route with a second tab navigator, sweep 11-29 #3).
+function SocialOffToHome() {
+  useEffect(() => goTab('/'), []);
+  return null;
+}
+
 export default function MessageThreadScreen() {
-  if (!SOCIAL_ENABLED) return <Redirect href="/" />;
+  return SOCIAL_ENABLED ? <MessageThread /> : <SocialOffToHome />;
+}
+
+function MessageThread() {
   const { colors } = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();

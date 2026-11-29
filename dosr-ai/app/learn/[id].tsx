@@ -7,6 +7,7 @@ import { MOTION } from '../../lib/motion';
 import { sprung } from '../../lib/motionAnims';
 import { BackHandler, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { goTab, isTabPath } from '../../lib/navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { Pressable } from '../../components/Pressable';
@@ -207,7 +208,10 @@ export default function LessonScreen() {
                 onPress={() => {
                   haptic('success');
                   setDid(lesson.id, true);
-                  router.replace(lesson.action!.route as Href);
+                  // A tab (Library) goes back to the tabs already mounted, never a second copy (sweep #3).
+                  const to = lesson.action!.route;
+                  if (isTabPath(to)) goTab(to);
+                  else router.replace(to as Href);
                 }}
                 style={{ backgroundColor: colors.em, borderRadius: RADIUS.md, minHeight: 50, alignItems: 'center', justifyContent: 'center' }}
               >

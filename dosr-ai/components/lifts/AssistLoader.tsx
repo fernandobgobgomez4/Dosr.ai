@@ -29,7 +29,6 @@ export const ASSIST_STEPS: Record<PlateUnit, { step: number; count: number }> = 
   lb: { step: 10, count: 15 },
   kg: { step: 5, count: 15 },
 };
-export const assistMax = (unit: PlateUnit) => ASSIST_STEPS[unit].step * ASSIST_STEPS[unit].count;
 /** Snap any assist to the stack's plates. */
 export const snapAssist = (unit: PlateUnit, a: number) => {
   const { step, count } = ASSIST_STEPS[unit];

@@ -10,7 +10,7 @@
 // Architecture + string props), and a scrim that fails there fails as a
 // solid mask over an untouchable screen. Animation is confined to what
 // Reanimated does natively-safely — opacity/transforms on regular Views:
-//   - the hole edge wears the app's Glow pulse (components/Glow.tsx timing)
+//   - the hole edge wears a slow accent pulse
 //   - the edge softens on placement and hardens with a haptic "seat"
 //     (onSeated) once the rect lands
 //   - wheel-gate steps never swallow touches at any point (blockTouches
@@ -53,8 +53,7 @@ export const HOLE_PAD = 8;
 
 const SCRIM_FILL = 'rgba(7,7,9,0.86)';
 const EDGE_WIDTH = 1.5;
-// Glow band: solid accent ring pulsing outside the edge — same trick as
-// components/Glow.tsx (solid color + animated opacity), same loop duration.
+// Glow band: solid accent ring pulsing outside the edge (solid color + animated opacity).
 const GLOW_SPREAD = 5;
 const GLOW_PEAK = 0.26;
 const GLOW_LOOP_MS = 1100;
@@ -182,7 +181,7 @@ export default function TourScrim({
   const layerStyle = useAnimatedStyle(() => ({ opacity: layer.value }));
   const edgeStyle = useAnimatedStyle(() => ({ opacity: edge.value }));
   const glowStyle = useAnimatedStyle(() => ({
-    // Glow.tsx pulse: trough at 40% of peak, top at peak; follows the edge in.
+    // Pulse: trough at 40% of peak, top at peak; follows the edge in.
     opacity: GLOW_PEAK * (0.4 + 0.6 * glow.value) * edge.value,
   }));
 

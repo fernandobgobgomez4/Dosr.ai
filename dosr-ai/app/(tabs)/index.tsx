@@ -9,6 +9,7 @@ import { Platform, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { goTab } from '../../lib/navigation';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { useAppData } from '../../lib/AppDataContext';
@@ -381,7 +382,7 @@ export default function HomeScreen() {
   // Waits for the app's data on a cold start: tapped from a killed app, the first render has no
   // doses or stacks yet, and acting then would open nothing (and mark the tap handled).
   const goHomeTop = () => {
-    router.navigate('/' as never);
+    goTab('/');
     scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
   const lastResponse = useLastTap();

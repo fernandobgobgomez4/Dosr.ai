@@ -69,9 +69,6 @@ export const plateUnit = (unitSystem: string): PlateUnit => (unitSystem === 'imp
 export const plateSpec = (unit: PlateUnit, weight: number): PlateSpec | undefined =>
   PLATES[unit].find((p) => p.weight === weight);
 
-/** Heaviest-inside order, the way plates actually sit on a sleeve. */
-export const sortPlates = (plates: number[]): number[] => [...plates].sort((a, b) => b - a);
-
 /** Sleeve space a list of plates takes up (plates the unit doesn't have count as 0). */
 export function plateRoomUsed(unit: PlateUnit, plates: number[]): number {
   return plates.reduce((sum, w) => sum + (plateSpec(unit, w)?.thickness ?? 0) + PLATE_GAP, 0);

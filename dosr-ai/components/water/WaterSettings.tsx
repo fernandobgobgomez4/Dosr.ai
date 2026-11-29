@@ -25,7 +25,6 @@ import {
   everyLabel,
   fmt,
   foodWaterOz,
-  fromUnit,
   rangeLabel,
   toUnit,
   useWater,
@@ -256,6 +255,3 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
     </View>
   );
 }
-
-/** Ounces typed in the current unit, as oz (re-exported for the custom sheet). */
-export const typedToOz = fromUnit;

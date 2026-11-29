@@ -70,6 +70,20 @@ if (code.length) {
   blocking += errs.length;
 }
 
+// 2b. Logic checks: plain-node scripts on mocked data, same answer every run. A FAIL line blocks.
+// (navigation = goTab's branch choice, sweep 11-29 #1; interactions = the safety lines, sweep #2.)
+const CHECKS = ['lib/navigation.check.ts', 'lib/interactions.check.ts'];
+for (const f of CHECKS) {
+  if (!existsSync(f)) fail(`GATE ERROR: check script ${f} missing`);
+  const r = spawnSync('npx', ['sucrase-node', f], { encoding: 'utf8', shell: true, maxBuffer: 64 << 20 });
+  const outp = r.stdout + r.stderr;
+  const failed = outp.split(/\r?\n/).filter((l) => l.startsWith('FAIL'));
+  if (r.status !== 0 && failed.length === 0) fail(`GATE ERROR: ${f} crashed (exit ${r.status}):\n${outp.slice(0, 800)}`);
+  out.push(`\n[check] ${f}: ${failed.length ? `${failed.length} failed` : 'all passed'}`);
+  failed.slice(0, 20).forEach((l) => out.push('  ' + l));
+  blocking += failed.length;
+}
+
 // 3. Pattern checks. Diff mode: ADDED lines only (old code isn't this change's fault). Audit: whole files.
 const RULES = [
   { id: 'raw-textinput', block: true, re: /<TextInput\b/, why: 'every field goes through AppTextInput (components/Input.tsx)', skip: /components\/Input\.tsx$/ },

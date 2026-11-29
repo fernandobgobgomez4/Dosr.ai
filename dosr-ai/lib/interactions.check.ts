@@ -2,6 +2,7 @@
 // One sample stack per rule. Not shipped (no screen imports it).
 import { analyzeStack, checkInteractions, isTestosterone } from './interactions';
 import type { Protocol } from './AppDataContext';
+import { modesOf } from './compoundModes';
 
 let fails = 0;
 const ok = (cond: boolean, msg: string) => { if (!cond) { fails++; console.log('FAIL', msg); } else console.log('ok  ', msg); };
@@ -54,6 +55,28 @@ ok(!titles('Ipamorelin', 'CJC-1295 no DAC').includes('Multiple GH-axis compounds
   ok(!/0 compound categories/.test(custom.compositionNote) && custom.verdict === 'Nothing to scan yet', `custom-only: "${custom.compositionNote}"`);
   const glp = analyzeStack(stack('Semaglutide'));
   ok(glp.compositionNote.includes('GLP-1s') && !glp.compositionNote.includes('glp1-class'), `one category: "${glp.compositionNote}"`);
+}
+
+// Sweep 11-29 #2: one isTestosterone for warnings, Steroid mode (aasMode) and the TRT card (compoundModes).
+// aasMode can't load here (it imports storage); it calls this same helper, so isTestosterone covers it.
+for (const t of ['Testosterone Cypionate', 'Testosterone Enanthate', 'Testosterone Propionate', 'Testosterone Undecanoate', 'Testosterone Suspension', 'Sustanon 250']) {
+  ok(isTestosterone(t), `${t} is testosterone`);
+  ok(titles(t, 'Trenbolone Enanthate').includes('Test + Tren cardiovascular load'), `${t} + Tren: "Test + Tren" fires`);
+  ok(checkInteractions([t], { labs: { hdl: 30 } }).some((i) => i.id === 'aas_lipids'), `${t} on low HDL: AAS-lipids fires`);
+  ok(modesOf([stack(t)], []).trt === t, `${t}: TRT focus card mode on`);
+}
+ok(isTestosterone('Sustanon') && isTestosterone('TRT') && isTestosterone('Test C'), 'custom "Sustanon", "TRT", "Test C" are testosterone');
+ok(modesOf([stack('Sustanon')], []).trt === 'Sustanon', 'custom "Sustanon": TRT mode on');
+ok(modesOf([], [{ peptide: 'Sustanon 250', date: new Date().toISOString() } as never]).trt === 'Sustanon 250', 'Sustanon 250 dosed (no stack): TRT mode on');
+for (const n of ['Halotestin (Fluoxymesterone)', 'DHB (1-Test Cyp)', 'RAD-140 (Testolone)']) {
+  ok(!isTestosterone(n), `${n} is not testosterone (stays AAS/SARM)`);
+  ok(!modesOf([stack(n)], []).trt, `${n}: no TRT mode`);
+}
+// Aliases resolve to the catalogue entry, so they still get both AAS lines (verifier 11-29 MUST 2).
+for (const n of ['Halotestin (Fluoxymesterone)', 'DHB (1-Test Cyp)', 'Halo', 'Halotestin', 'Dihydroboldenone', '1-Testosterone', 'DHB']) {
+  ok(!isTestosterone(n), `${n}: not testosterone`);
+  ok(checkInteractions([n], { labs: { hdl: 30 } }).some((i) => i.id === 'aas_lipids'), `${n} on low HDL: AAS-lipids still fires`);
+  ok(checkInteractions([n, 'Insulin (Humalog)']).some((i) => i.id === 'insulin_aas'), `${n} + insulin: insulin+AAS still fires`);
 }
 
 if (fails) { console.log(`\n${fails} failed`); process.exit(1); }

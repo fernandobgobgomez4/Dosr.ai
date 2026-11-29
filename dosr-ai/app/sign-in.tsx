@@ -8,6 +8,7 @@ import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text,
 import { Pressable } from '../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { enterApp } from '../lib/navigation';
 import { useTheme } from '../lib/ThemeContext';
 import { track } from '../lib/analytics';
 import { authMessage } from '../lib/authErrors';
@@ -59,7 +60,7 @@ export default function SignIn() {
     setDisclaimerAccepted(true);
     track('auth', { screen: 'sign_in', method: 'email', result: 'ok' });
     haptic('success');
-    router.replace('/');
+    enterApp();
   };
 
   const canSubmit = !loading && email.trim().length > 3 && password.length >= 6;

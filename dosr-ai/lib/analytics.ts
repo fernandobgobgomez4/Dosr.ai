@@ -27,6 +27,9 @@ const client =
       })
     : null;
 
+/** Why a coach reply was reported (components/CoachReportSheet). */
+export type CoachReportReason = 'unsafe' | 'offensive' | 'other';
+
 type Events = {
   onboarding_step: { step: string; index: number };
   onboarding_done: undefined;
@@ -43,6 +46,8 @@ type Events = {
   log_added: { kind: 'dose' | 'lift' | 'meal' };
   // Profile › Send feedback tapped (the mail app may or may not open).
   feedback_opened: undefined;
+  // A coach reply reported (Apple 1.2 / Play AI content): the reply's id (a timestamp) + the reason. Never the text.
+  coach_report: { reply: string; reason: CoachReportReason };
   gym_mode: { action: 'start' | 'finish' | 'end_early' | 'end_empty' | 'swap' | 'split_saved' | 'undo_set' | 'reorder_today' | 'reorder_plan' };
 };
 

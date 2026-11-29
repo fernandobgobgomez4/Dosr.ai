@@ -13,7 +13,7 @@
 // flame, so a break reads as something to catch, not something lost.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Modal, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { goTab } from '../lib/navigation';
 import { Pressable } from './Pressable';
 import { Bounce } from './Bounce';
 import { useTheme } from '../lib/ThemeContext';
@@ -45,7 +45,6 @@ export function WelcomeBack() {
   const { colors, themeKey } = useTheme();
   const onAccent = useOnAccent(); // ink on the accent button: white on Crimson (C9 #20)
   const light = themeKey === 'light';
-  const router = useRouter();
   const { doses, nutritionLogs, liftSessions, hydrated } = useAppData();
   const { paywallVisible, welcomeVisible } = useRevenueCat();
   const paywall = useAutoPaywallBudget();
@@ -102,8 +101,9 @@ export function WelcomeBack() {
   const logToday = () => {
     haptic('medium');
     setOpen(false);
-    if (hasDoses) router.push({ pathname: '/', params: { openLog: '1' } } as never);
-    else router.push('/' as never);
+    // Back to the tabs already mounted, never a second copy (sweep #3).
+    if (hasDoses) goTab('/', { openLog: '1' });
+    else goTab('/');
   };
 
   const title = light ? colors.white : '#fafafa';

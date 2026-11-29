@@ -64,7 +64,6 @@ export const doseKey = (d: { id: number }) => `id:${d.id}`;
 export const legacyDoseKey = (d: { date: string; time?: string; amount?: string }) => `${d.date}|${d.time ?? ''}|${d.amount ?? ''}`;
 
 export const left = (v: Vial) => Math.max(0, v.per - v.taken);
-export const isEmpty = (v: Vial) => !!v.emptied || left(v) === 0;
 
 const norm = (s: string) => (s || '').toLowerCase().trim();
 export const sameCompound = (a: string, b: string) => norm(a) === norm(b);

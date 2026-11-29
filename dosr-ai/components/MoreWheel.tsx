@@ -177,8 +177,6 @@ export const SECTORS = WHEEL_ITEMS.map((it, i) => {
   };
 });
 
-export type WheelSector = (typeof SECTORS)[number];
-
 // ── Context ──────────────────────────────────────────────────────────────────
 type MoreWheelValue = {
   active: boolean;

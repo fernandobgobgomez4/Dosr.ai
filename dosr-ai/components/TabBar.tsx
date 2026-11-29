@@ -28,6 +28,7 @@ import {
   type WheelLayout,
 } from './MoreWheel';
 import { LEARN_TAB, SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../lib/featureFlags';
+import { goTab } from '../lib/navigation';
 import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
 import { getTourFlags } from '../lib/tourFlags';
 import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
@@ -57,16 +58,6 @@ export const TAB_SLOTS: readonly TabSlotKey[] = SLOT_2
   ? ['home', 'social', 'more', 'lib', 'prof']
   : ['home', 'more', 'lib', 'prof'];
 export const TAB_SLOT_COUNT = TAB_SLOTS.length;
-
-// Vertical centre of a slot's icon, measured down from the TOP of the bar.
-// Regular tabs: paddingTop 8 + 23pt icon → 19.5. The More button: paddingTop 2
-// + 38pt wrapper → 21. One hardcoded halo offset can't centre on both slot
-// types (defect 3); the tutorial computes per slot:
-//   centerY = screenH - insets.bottom - TAB_BAR_VISUAL_HEIGHT + value
-export const TAB_ICON_CENTER_FROM_TOP = {
-  tab: 8 + 23 / 2,
-  more: 2 + 38 / 2,
-} as const;
 
 // Routes that suppress the bar — startup / auth flow (mirrors MascotCorner).
 const HIDDEN_ROUTES = ['/disclaimer', '/onboarding', '/sign-in', '/sign-up', '/verify-email', '/auth-callback', '/forgot-password', '/reset-password'];
@@ -353,7 +344,7 @@ export function TabBar() {
           'home',
           () => {
             haptic('light');
-            if (activeName !== 'index') router.replace('/');
+            if (activeName !== 'index') goTab('/');
           },
           activeName === 'index',
         )}
@@ -376,7 +367,7 @@ export function TabBar() {
                   emitTourEvent('target:tapped', { id: 'tab:learn' });
                   return;
                 }
-                if (activeName !== 'social') router.replace('/social');
+                if (activeName !== 'social') goTab('/social');
               },
               activeName === 'social',
             )}
@@ -384,8 +375,7 @@ export function TabBar() {
         )}
         {/* More — the signature button: a glowing green circular mascot icon,
             slightly larger than the flush tabs. Touch opens the wheel straight
-            into drag mode; release picks or closes. (Glow is the approved
-            exception for this core interactive element.) */}
+            into drag mode; release picks or closes. */}
         {/* Measuring wrapper sits OUTSIDE the GestureDetector: RNGH manages
             its child's ref, so a ref on that child never attaches (silent
             measure failure — caught by the stage-4 walkthrough). */}
@@ -459,7 +449,7 @@ export function TabBar() {
           'lib',
           () => {
             haptic('light');
-            if (activeName !== 'library') router.replace('/library');
+            if (activeName !== 'library') goTab('/library');
           },
           activeName === 'library',
         )}
@@ -470,7 +460,7 @@ export function TabBar() {
           'trend',
           () => {
             haptic('light');
-            if (activeName !== 'progress') router.replace('/progress' as never);
+            if (activeName !== 'progress') goTab('/progress');
           },
           activeName === 'progress',
         )}

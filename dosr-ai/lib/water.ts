@@ -191,13 +191,6 @@ export function expectedBy(now: Date, goalOz: number, plan: DayShape & Pick<Wate
   return Math.round(goalOz * dayFraction(now, plan));
 }
 
-/** "7am", "10:30pm" */
-export function clockLabel(hhmm: string | undefined, fallback: string) {
-  const v = hours(hhmm, fallback) % 24;
-  const h = Math.floor(v), m = Math.round((v - h) * 60);
-  return `${((h + 11) % 12) + 1}${m ? ':' + String(m).padStart(2, '0') : ''}${h < 12 ? 'am' : 'pm'}`;
-}
-
 /** "7:00", "11:00" — the canvas's bare clock (no meridian). */
 export function shortClock(hhmm: string | undefined, fallback: string) {
   const v = hours(hhmm, fallback) % 24;
@@ -213,12 +206,6 @@ export function rangeLabel(from: string | undefined, to: string | undefined, fal
   if (!to || Math.abs(a - b) < 1 / 120) return `${shortClock(from, fallback)} ${mer(a)}`;
   if (mer(a) === mer(b)) return `${shortClock(from, fallback)} – ${shortClock(to, fallback)} ${mer(a)}`;
   return `${shortClock(from, fallback)} ${mer(a)} – ${shortClock(to, fallback)} ${mer(b)}`;
-}
-
-/** "9:00p – 7:00a" — the quiet-hours pill. */
-export function quietLabel(plan: Pick<WaterPlan, 'quietFrom' | 'quietTo'>) {
-  const one = (v: string | undefined, fb: string) => `${shortClock(v, fb)}${hours(v, fb) % 24 < 12 ? 'a' : 'p'}`;
-  return `${one(plan.quietFrom, DEFAULT_QUIET_FROM)} – ${one(plan.quietTo, DEFAULT_QUIET_TO)}`;
 }
 
 /** "9 pm" — the quiet start as the Water screen's reminder line says it. */

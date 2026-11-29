@@ -8,6 +8,7 @@ import type { Protocol } from './AppDataContext';
 import type { Dose } from './streak';
 import { LIBRARY } from './compounds';
 import { runningCompounds } from './compoundModes';
+import { isTestosterone } from './interactions';
 import { localDateStr, parseLocalDate } from './dates';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
@@ -18,8 +19,7 @@ type Lib = { name: string; cat?: string; cls?: string };
 const find = (name: string, custom: Lib[]) =>
   [...(LIBRARY as Lib[]), ...custom].find((x) => x.name.toLowerCase() === name.toLowerCase().trim());
 
-/** Testosterone alone is TRT mode; anything else anabolic (or a real SARM) turns this mode on. */
-const isTestosterone = (name: string) => /testosterone|sustanon|^test\b|\btrt\b/i.test(name);
+/** Testosterone alone is TRT mode (isTestosterone, lib/interactions); anything else anabolic (or a real SARM) turns this mode on. */
 export function isAAS(name: string, custom: Lib[] = []): boolean {
   if (!name || isTestosterone(name)) return false;
   const c = find(name, custom);

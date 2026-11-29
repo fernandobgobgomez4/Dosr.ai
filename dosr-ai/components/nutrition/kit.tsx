@@ -560,23 +560,6 @@ export function Fraction({ value, goal, color, size = 14, unit }: { value: numbe
 }
 
 // ── Headers ──────────────────────────────────────────────────────────────────
-/** Today / Plan: a small date line, the big 28 px title, and a control at right. */
-export function HeaderA({ kicker, title, right, onBack }: { kicker: string; title: string; right?: React.ReactNode; onBack?: () => void }) {
-  const k = useKit();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, flexShrink: 1 }}>
-        {onBack && <IconBtn name="chevL" label="Back" onPress={onBack} iconSize={16} />}
-        <View style={{ gap: 2, flexShrink: 1 }}>
-          <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{kicker}</Text>
-          <Text style={{ fontSize: SIZE.xxl, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 30 }}>{title}</Text>
-        </View>
-      </View>
-      {right}
-    </View>
-  );
-}
-
 /** Sub-screens: back button, centered title (22 px) with a line above or below, a right button. */
 export function HeaderB({
   title,

@@ -7,15 +7,23 @@ import { C } from './theme';
 
 export type Severity = 'high' | 'medium' | 'low';
 
-// Testosterone, by catalogue identity (C7 #3). A catalogue name only counts when
-// it is a steroid, so "RAD-140 (Testolone)" (a SARM) no longer reads as test. A
-// name off the catalogue (a custom) needs "test" as a whole word: "Test E" yes,
-// "Testolone" no.
+// Testosterone, by catalogue identity (C7 #3). THE one helper (sweep 11-29 #2): aasMode and
+// compoundModes import it, so the warnings, Steroid mode and the TRT card always agree.
+// A catalogue compound counts by class: every testosterone ester ('Androgen') and Sustanon 250
+// ('Androgen blend', four esters, no "test" in its name). "RAD-140 (Testolone)" (a SARM),
+// Halotestin and DHB (1-Test Cyp) are not testosterone. A name off the catalogue (a custom)
+// needs "test"/"testosterone", "Sustanon" or "TRT" as a whole word: "Test E" yes, "Testolone" no.
 export function isTestosterone(name: string): boolean {
+  if (!name) return false;
   const lib = resolveCompound(name);
-  if (lib) return lib.cat === 'steroid' && /test/i.test(lib.name);
-  return /\btest(osterone)?\b/i.test(name);
+  if (lib) return lib.cat === 'steroid' && (lib.cls === 'Androgen' || lib.cls === 'Androgen blend');
+  return /\btest(osterone)?\b|\bsustanon\b|\btrt\b/i.test(name);
 }
+
+// Halotestin and DHB left isTestosterone in sweep 11-29 #2 (they're AAS, not testosterone). The
+// lipid and insulin rules name them, by catalogue name so an alias counts too ("Halo",
+// "Dihydroboldenone", "1-Testosterone").
+const isHaloOrDhb = (n: string) => /Halotestin|DHB/i.test(resolveCompound(n)?.name ?? n);
 
 export type Interaction = {
   id: string;
@@ -57,7 +65,7 @@ export const INTERACTIONS: Interaction[] = [
     severity: 'high',
     match: (names, ctx) => {
       const aas = names.some((n) =>
-        /Trenbolone|Anavar|Winstrol|Anadrol|Dianabol|Superdrol|Halotestin/i.test(n) || isTestosterone(n),
+        /Trenbolone|Anavar|Winstrol|Anadrol|Dianabol|Superdrol/i.test(n) || isHaloOrDhb(n) || isTestosterone(n),
       );
       const hdlLow = ctx?.labs?.hdl != null && ctx.labs.hdl < 40;
       return aas && hdlLow;
@@ -169,7 +177,7 @@ export const INTERACTIONS: Interaction[] = [
     severity: 'medium',
     match: (names) => {
       const ins = names.some((n) => /Insulin|Humalog|Humulin/i.test(n));
-      const aas = names.some((n) => /Trenbolone|Nandrolone|Anadrol|Dianabol/i.test(n) || isTestosterone(n));
+      const aas = names.some((n) => /Trenbolone|Nandrolone|Anadrol|Dianabol/i.test(n) || isHaloOrDhb(n) || isTestosterone(n));
       return ins && aas;
     },
     title: 'Insulin + AAS — glucose volatility',

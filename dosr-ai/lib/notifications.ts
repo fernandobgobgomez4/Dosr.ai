@@ -112,34 +112,6 @@ export async function ensureAndroidChannel(): Promise<void> {
 }
 
 /**
- * Schedule the single daily reminder at the given local time. Cancel-then-
- * schedule so reminders never stack into duplicates. Returns true on success,
- * false on failure (fail-soft).
- */
-export async function scheduleDailyReminder(
-  hour: number,
-  minute: number,
-): Promise<boolean> {
-  try {
-    await cancelDailyReminder(); // clear any prior reminder so we never stack
-    await ensureAndroidChannel(); // Android: channel must exist before scheduling
-    await ensureDoseCategory();
-    await Notifications.scheduleNotificationAsync({
-      content: look({ title: REMINDER_TITLE, body: REMINDER_BODY, categoryIdentifier: DOSE_CATEGORY }),
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DAILY,
-        hour,
-        minute,
-        channelId: ANDROID_CHANNEL_ID, // binds to our channel on Android; ignored on iOS
-      },
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Replace the scheduled dose reminders with a planned set (lib/reminderPlan.ts):
  * one-shot reminders, each worded for its own day, carrying the Log it / Snooze
  * buttons. With no plan (no stacks yet) it falls back to one repeating daily

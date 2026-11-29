@@ -42,6 +42,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { exitToSignIn } from '../../lib/navigation';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as ImagePicker from 'expo-image-picker';
@@ -854,7 +855,7 @@ export default function ProfileScreen() {
     // Google remembers the last account on the phone; forget it so the next
     // "Continue with Google" shows the picker. No-op for email and Apple.
     signOutSocial();
-    router.replace('/sign-in');
+    exitToSignIn(); // nothing of this account stays mounted (sweep #3)
   };
 
   // ── Data export (Pro-only) ────────────────────────────────────────────────
@@ -963,7 +964,7 @@ export default function ProfileScreen() {
 
       setDeleteAccountVisible(false);
       Alert.alert('Account deleted', 'Your account and all associated data have been deleted.');
-      router.replace('/sign-in');
+      exitToSignIn();
     } catch {
       Alert.alert('Deletion failed', 'Something went wrong while deleting your account. Please try again.');
     } finally {

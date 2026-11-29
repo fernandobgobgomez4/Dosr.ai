@@ -7,7 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import * as Sentry from '@sentry/react-native';
 import * as Updates from 'expo-updates';
-import { router } from 'expo-router';
+import { goTab } from '../lib/navigation';
 import { C, RADIUS, SIZE, SPACE, fonts } from '../lib/theme';
 
 type Props = { children: React.ReactNode };
@@ -89,7 +89,7 @@ export function RouteErrorFallback({ error, retry }: { error: Error; retry: () =
           style={styles.button}
           onPress={() => {
             // expo-router's boundary only resets on retry(); without it Home stays on this card.
-            router.replace('/');
+            goTab('/');
             void retry();
           }}
         >

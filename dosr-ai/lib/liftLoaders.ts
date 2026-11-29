@@ -120,9 +120,6 @@ export function routeFor(ex: Pick<LiftExercise, 'id' | 'equip'> | undefined, ove
   return { loader: BY_EQUIP[ex.equip] ?? 'manual' };
 }
 
-/** True when an exercise is a Smith lift (barbell loader, machine bar weight). */
-export const isSmith = (exerciseId: string): boolean => exerciseId.startsWith('smith');
-
 // ── Named machine settings ───────────────────────────────────────────────────
 // Each machine family names what it remembers between sessions. A family with
 // no entry gets DEFAULT_SETUP until it earns its own.

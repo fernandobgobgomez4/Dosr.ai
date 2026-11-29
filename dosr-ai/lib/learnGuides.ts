@@ -20,15 +20,6 @@ export type LearnGuide = {
   body: string[];
 };
 
-// Filter-strip order. Declared explicitly rather than derived from the guides
-// so the strip keeps a stable, intentional order as guides are added.
-export const LEARN_CATEGORIES: LearnCategory[] = [
-  'Getting Started',
-  'Coach',
-  'Progress',
-  'Safety',
-];
-
 export const LEARN_GUIDES: LearnGuide[] = [
   {
     id: 'consistency',
