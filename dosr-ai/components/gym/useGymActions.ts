@@ -2,7 +2,7 @@
 // (written into lift history the moment you tap Done), swap a lift, change the plan, end.
 // The workout's position lives in lib/gymSession.ts; the sets themselves live in liftSessions,
 // exactly where the Log a lift sheet puts them, so Progress and Tracked lifts read them unchanged.
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { flushPersistentWrites } from '../../lib/storage';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES, estimate1RM, sessionBest1RM, type LiftExercise, type LiftSession } from '../../lib/lifts';
@@ -14,6 +14,7 @@ import { localDateStr } from '../../lib/dates';
 import { startRest, endRest } from '../../lib/restTimer';
 import { haptic } from '../../lib/haptics';
 import { track } from '../../lib/analytics';
+import { useReviewPrompt } from '../../lib/reviewPrompt';
 import { applyPending, lastTop, liftsFor, nextDay, type DayKey, type PlanLift } from '../../lib/gymPlan';
 import {
   allDone,
@@ -55,6 +56,7 @@ export function useGymActions() {
   const bwKg = weights.length ? weights.slice().sort((a, b) => a.date.localeCompare(b.date))[weights.length - 1].kg : null;
   const all: LiftExercise[] = [...LIFT_EXERCISES, ...customExercises];
   const unit = plateUnit(unitSystem);
+  const askReview = useReviewPrompt();
 
   /** Where a lift with no history starts, in kg: the empty bar, 20 lb dumbbells, 5 plates, or just you. */
   const startKg = useCallback(
@@ -205,6 +207,11 @@ export function useGymActions() {
     return true;
   }, [setLiftSessions]);
 
+  // Read through a ref so finish stays stable: logSet (which auto-finishes) keeps an old finish
+  // in its closure, and the ask must still see the current gates.
+  const askReviewRef = useRef(askReview);
+  askReviewRef.current = askReview;
+
   /** End (Finish or End workout): the plan moves on only if something was logged. */
   const finish = useCallback(
     (w: GymWorkout | null = gymState().workout, quiet = false) => {
@@ -217,6 +224,9 @@ export function useGymActions() {
       endRest();
       endWorkout(quiet);
       track('gym_mode', { action: allDone(w) ? 'finish' : logged ? 'end_early' : 'end_empty' });
+      // A PR this workout: the store rating ask, the same one the Log a lift sheet makes. It waits for
+      // the end (nothing pops up mid-workout) and lands after the summary; its own gates decide if it shows.
+      if (logged && w.prs.length && !quiet) void askReviewRef.current('pr');
     },
     [setGymPlan],
   );

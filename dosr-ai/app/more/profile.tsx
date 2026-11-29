@@ -79,6 +79,10 @@ import { type SiteRotation } from '../../lib/siteRotation';
 import { useOnAccent } from '../../components/nutrition/kit';
 import { currentAppVersion } from '../../lib/appRelease';
 import * as Updates from 'expo-updates';
+import * as Application from 'expo-application';
+import * as Device from 'expo-device';
+import * as Clipboard from 'expo-clipboard';
+import { track } from '../../lib/analytics';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 // Uppercase card-section label with the short accent rule — the web `label()`
@@ -104,6 +108,38 @@ const APP_VERSION_LABEL = [
 ]
   .filter(Boolean)
   .join(' · ');
+
+// Send feedback: the user's mail app, addressed to the same support inbox as the Library's
+// compound-request mail, with the version line support needs. No mail app = show the address.
+const FEEDBACK_EMAIL = 'fernandobgobgomez4@gmail.com';
+async function sendFeedback() {
+  haptic('light');
+  track('feedback_opened');
+  const body =
+    '\n\n\n' +
+    `DOSR-AI ${currentAppVersion() ?? '?'} (build ${Application.nativeBuildVersion ?? '?'}) · ` +
+    `${Platform.OS === 'ios' ? 'iOS' : Platform.OS === 'android' ? 'Android' : Platform.OS} ${Device.osVersion ?? String(Platform.Version)}`;
+  const url = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('DOSR-AI feedback')}&body=${encodeURIComponent(body)}`;
+  // Not canOpenURL: it answers "no" for mailto unless the scheme is declared natively (iOS query
+  // schemes, Android package visibility), which would hide working mail apps. A failed open is the no.
+  const opened = await Linking.openURL(url).then(
+    () => true,
+    () => false,
+  );
+  if (!opened) {
+    notice({
+      title: 'No mail app found',
+      body: `Send your feedback to ${FEEDBACK_EMAIL}. Every message gets read.`,
+      icon: 'msg',
+      action: { label: 'Copy address', onPress: () =>
+          void Clipboard.setStringAsync(FEEDBACK_EMAIL).then(() => {
+            haptic('success');
+            notice({ title: 'Address copied', body: `Paste it into any email app: ${FEEDBACK_EMAIL}`, icon: 'msg' });
+          }),
+      },
+    });
+  }
+}
 
 // Delete account: remove this account's own files from the documents folder (avatar, progress and
 // lab photo copies). A file goes only when its exact name is a file URI in this account's own
@@ -1338,6 +1374,34 @@ export default function ProfileScreen() {
             <Icon name="rotate" size={14} color={colors.em} strokeWidth={2} />
             <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
               Retake tutorial
+            </Text>
+          </Pressable>
+        </Animated.View>
+
+        {/* Send feedback: opens mail to support with the version line prefilled. */}
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(245)}>
+          <Pressable
+            onPress={() => void sendFeedback()}
+            accessibilityRole="button"
+            accessibilityLabel="Send feedback by email"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: SPACE.sm,
+              backgroundColor: colors.card,
+              ...CARD_DEPTH,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: RADIUS.md,
+              paddingVertical: SPACE.md,
+              paddingHorizontal: SPACE.lg,
+              minHeight: 44,
+            }}
+          >
+            <Icon name="msg" size={14} color={colors.em} strokeWidth={2} />
+            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
+              Send feedback
             </Text>
           </Pressable>
         </Animated.View>

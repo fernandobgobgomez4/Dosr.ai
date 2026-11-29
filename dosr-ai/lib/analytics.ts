@@ -41,6 +41,8 @@ type Events = {
   // Account created / signed in (C4 #23): which screen, which way in, how it ended. No address, ever.
   auth: { screen: 'sign_up' | 'sign_in'; method: 'email' | 'apple' | 'google'; result: 'ok' | 'cancelled' | 'failed' };
   log_added: { kind: 'dose' | 'lift' | 'meal' };
+  // Profile › Send feedback tapped (the mail app may or may not open).
+  feedback_opened: undefined;
   gym_mode: { action: 'start' | 'finish' | 'end_early' | 'end_empty' | 'swap' | 'split_saved' | 'undo_set' | 'reorder_today' | 'reorder_plan' };
 };
 
