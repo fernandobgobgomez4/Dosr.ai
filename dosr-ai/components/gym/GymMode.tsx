@@ -19,9 +19,9 @@ import { Icon } from '../Icon';
 import { SheetGrip, SheetRoot, useSheetDrag } from '../SheetDrag';
 import { RestPill } from '../lifts/RestPill';
 import { useBottomChromeHidden } from '../Mascot';
-import { Btn, IconBtn, useKit, useOnAccent } from '../nutrition/kit';
+import { A, Btn, IconBtn, useKit, useOnAccent } from '../nutrition/kit';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
+import { fonts, partAccents, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useLocalUserId, scopedKey } from '../../lib/localUserId';
@@ -67,6 +67,12 @@ const POSE = {
   flex: require('../../assets/mascot/flex.png'),
 };
 type Pose = keyof typeof POSE;
+
+/** Ink on a lift-colour fill: white on rose (dark ink is under 4.5:1 there), else the kit's dark ink. */
+function useOnLift() {
+  const { accentKey } = useTheme();
+  return partAccents(accentKey).lift === 'rose' ? '#ffffff' : A.ink;
+}
 
 function useUnits() {
   const { unitSystem } = useAppData();
@@ -127,6 +133,7 @@ function GymScreen() {
   const w = g.workout;
   const openPlan = useCallback(() => setSheet('plan'), []);
   const openSwap = useCallback(() => setSheet('swap'), []);
+  const openEnd = useCallback(() => setSheet('end'), []);
   // Android back: an open sheet closes first; then Gym Mode minimises (never ends).
   const back = () => (sheet ? setSheet(sheet === 'pick' ? 'swap' : sheet === 'add' ? 'plan' : null) : g.ended ? closeSummary() : minimizeGym());
   return (
@@ -134,7 +141,7 @@ function GymScreen() {
       <SheetRoot>
         <Animated.View style={[{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }, drag.style]}>
           <SheetGrip drag={drag} color={colors.borderHi}>
-            {g.ended ? <SummaryTop /> : w ? <TopBar day={w.day} startedAt={w.startedAt} onPlan={openPlan} /> : null}
+            {g.ended ? <SummaryTop /> : w ? <TopBar day={w.day} startedAt={w.startedAt} onPlan={openPlan} onEnd={openEnd} /> : null}
           </SheetGrip>
           {g.ended ? <Summary w={g.ended} /> : w ? <SetScreen w={w} onSwap={openSwap} /> : null}
           {w && sheet === 'swap' && <SwapSheet w={w} onClose={() => setSheet(null)} onPickOwn={() => setSheet('pick')} />}
@@ -150,24 +157,38 @@ function GymScreen() {
 }
 
 // Memoised on the day and start time: an edit doesn't touch it, only its own clock does.
-const TopBar = memo(function TopBar({ day, startedAt, onPlan }: { day: DayKey; startedAt: number; onPlan: () => void }) {
+// End sits on the main screen in the lift colour (Alex 11-30: people couldn't find how to end); it
+// opens the same End sheet as the Plan sheet, so one stray tap never ends a workout.
+const TopBar = memo(function TopBar({ day, startedAt, onPlan, onEnd }: { day: DayKey; startedAt: number; onPlan: () => void; onEnd: () => void }) {
   const { colors } = useTheme();
   const { gymPlan } = useAppData();
   const lift = partColors(useTheme().accentKey).lift;
+  const onLift = useOnLift();
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
   const mins = Math.max(0, Math.floor((now - startedAt) / 1000));
+  // Measured side widths (first frame: a safe guess, so the title never starts under End).
+  const [leftW, setLeftW] = useState(120);
+  const [rightW, setRightW] = useState(80);
+  const side = Math.max(leftW, rightW);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md }}>
-      <IconBtn name="chevD" label="Minimise Gym Mode. Your sets are saved." onPress={minimizeGym} />
-      <View style={{ alignItems: 'center' }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>Gym Mode · {dayName(gymPlan, day)}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md, minHeight: 44 + SPACE.md }}>
+      {/* The sides keep their own widths; the title sits in a box inset by the wider side on both
+          edges, so the clock stays centred and a long day name truncates instead of running under End. */}
+      <View onLayout={(e) => setLeftW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+        <IconBtn name="chevD" label="Minimise Gym Mode. Your sets are saved." onPress={minimizeGym} />
+        <Btn label="End" size="sm" kind="color" color={lift} textColor={onLift} accessibilityLabel="End workout" onPress={onEnd} left={<Icon name="flag" size={14} color={onLift} strokeWidth={2.4} />} />
+      </View>
+      <View onLayout={(e) => setRightW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Btn label="Plan" size="sm" onPress={onPlan} left={<Icon name="menu" size={15} color={colors.white} strokeWidth={2.4} />} />
+      </View>
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: SPACE.md, left: SPACE.lg + side + SPACE.sm, right: SPACE.lg + side + SPACE.sm, alignItems: 'center', justifyContent: 'center' }}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>{dayName(gymPlan, day)}</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: colors.white, marginTop: 2, fontVariant: ['tabular-nums'] }}>{fmtClock(mins)}</Text>
       </View>
-      <Btn label="Plan" size="sm" onPress={onPlan} left={<Icon name="menu" size={15} color={colors.white} strokeWidth={2.4} />} />
     </View>
   );
 });
@@ -628,6 +649,8 @@ function PickSheet({ w, mode, onClose, onBack }: { w: GymWorkout; mode: 'swap' |
 
 function PlanSheet({ w, onClose, onEnd, onAdd, onSplit }: { w: GymWorkout; onClose: () => void; onEnd: () => void; onAdd: () => void; onSplit: () => void }) {
   const { gymPlan } = useAppData();
+  const lift = partColors(useTheme().accentKey).lift;
+  const onLift = useOnLift();
   return (
     <InSheet
       title="Today's plan"
@@ -636,7 +659,7 @@ function PlanSheet({ w, onClose, onEnd, onAdd, onSplit }: { w: GymWorkout; onClo
       footer={
         <>
           <Btn kind="primary" size="xl" label="Back to my set" onPress={onClose} />
-          <Btn size="md" label="End workout" onPress={onEnd} />
+          <Btn size="md" kind="color" color={lift} textColor={onLift} label="End workout" onPress={onEnd} left={<Icon name="flag" size={14} color={onLift} strokeWidth={2.4} />} />
         </>
       }
     >
