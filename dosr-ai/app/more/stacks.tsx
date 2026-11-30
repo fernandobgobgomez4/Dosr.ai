@@ -16,7 +16,7 @@ import {
 import { Pressable } from '../../components/Pressable';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { useSelectPop } from '../../components/SelectPop';
@@ -1384,6 +1384,15 @@ export default function StacksScreen() {
   const editing = byId(editingId);
   const menuStack = byId(menuId);
   const cycleStack = byId(cycleId);
+  // Home's "Set how often" › Custom opens this stack's editor straight away (?edit=<stack id>),
+  // once per visit, after the stacks have loaded.
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  const openedEdit = useRef<string | null>(null);
+  useEffect(() => {
+    if (!edit || openedEdit.current === edit || !hydrated) return;
+    openedEdit.current = edit;
+    if (protocols.some((p) => p.id === Number(edit))) setEditingId(Number(edit));
+  }, [edit, hydrated, protocols]);
   const menuIdx = menuStack ? protocols.indexOf(menuStack) : -1;
 
   const today = localDateStr();

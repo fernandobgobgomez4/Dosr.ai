@@ -52,6 +52,9 @@ type Events = {
   feedback_opened: undefined;
   // A coach reply reported (Apple 1.2 / Play AI content): the reply's id (a timestamp) + the reason. Never the text.
   coach_report: { reply: string; reason: CoachReportReason };
+  // A compound's "how often" picked where it was added (components/stacks/HowOften). freq is one of
+  // the fixed labels (Daily, Every other day, 2x a week, Weekly), never the compound.
+  schedule_set: { source: 'onboarding' | 'library' | 'home'; freq: string };
   gym_mode: { action: 'start' | 'finish' | 'end_early' | 'end_empty' | 'swap' | 'split_saved' | 'undo_set' | 'reorder_today' | 'reorder_plan' };
 };
 

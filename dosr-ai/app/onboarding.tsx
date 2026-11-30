@@ -75,6 +75,7 @@ import { goTab } from '../lib/navigation';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 
 import { AppTextInput, FocusBox } from '../components/Input';
+import { HowOftenRow, freqId } from '../components/stacks/HowOften';
 const PANDA = {
   neutral: require('../assets/mascot/peek-neutral.png'),
   look: require('../assets/mascot/peek-look.png'),
@@ -190,6 +191,8 @@ export default function Onboarding() {
   const [extras, setExtras] = useState<string[]>([]);
   const [goalWeight, setGoalWeight] = useState('');
   const [stack, setStack] = useState<string[]>([]);
+  // How often each picked compound is taken (the Stacks strings); missing = later ("No schedule set").
+  const [freqs, setFreqs] = useState<Record<string, string>>({});
   const [query, setQuery] = useState('');
   const [plan, setPlan] = useState<'now' | 'later' | null>(null);
   const [quip, setQuip] = useState('');
@@ -218,7 +221,7 @@ export default function Onboarding() {
     name: string; focus: Pillar[]; level: Partial<Record<Pillar, 0 | 1 | 2>>; days: number[];
     trainsAt: typeof trainsAt; avoid: string[]; mixes: typeof mixes; sex: typeof sex; age: string;
     height: string; weight: string; dayType: typeof dayType; direction: GoalDirection | null;
-    extras: string[]; goalWeight: string; stack: string[]; plan: typeof plan; index: number;
+    extras: string[]; goalWeight: string; stack: string[]; freqs?: Record<string, string>; plan: typeof plan; index: number;
   };
   // Per local user (lib/localUserId: same id before and after an email confirm), so a
   // half-finished draft never restores into another account on this phone.
@@ -234,7 +237,7 @@ export default function Onboarding() {
     setTrainsAt(draft.trainsAt ?? null); setAvoid(draft.avoid ?? []); setMixes(draft.mixes ?? null); setSex(draft.sex ?? null);
     setAge(draft.age ?? ''); setHeight(draft.height ?? ''); setWeight(draft.weight ?? ''); setDayType(draft.dayType ?? null);
     setDirection(draft.direction ?? null); setExtras(draft.extras ?? []); setGoalWeight(draft.goalWeight ?? '');
-    setStack(draft.stack ?? []); setPlan(draft.plan ?? null);
+    setStack(draft.stack ?? []); setFreqs(draft.freqs ?? {}); setPlan(draft.plan ?? null);
     // Stop one short of the finale: 'done' saves on arrival, so they confirm it themselves.
     const f = draft.focus ?? [];
     const count = 5 + (f.includes('cmpd') ? 1 : 0) + (f.includes('food') ? 1 : 0) + 1; // = steps.length
@@ -246,10 +249,10 @@ export default function Onboarding() {
     if (!restored.current || finished.current || step === 'done') return;
     setDraft({
       name, focus, level, days, trainsAt, avoid, mixes, sex, age, height, weight, dayType,
-      direction, extras, goalWeight, stack, plan, index,
+      direction, extras, goalWeight, stack, freqs, plan, index,
     });
   }, [name, focus, level, days, trainsAt, avoid, mixes, sex, age, height, weight, dayType,
-    direction, extras, goalWeight, stack, plan, index, step, setDraft]);
+    direction, extras, goalWeight, stack, freqs, plan, index, step, setDraft]);
   // Funnel: which screen people reach (step name + position only, never an answer).
   useEffect(() => {
     if (step === 'done') track('onboarding_done');
@@ -349,6 +352,14 @@ export default function Onboarding() {
     haptic(stack.includes(v) ? 'soft' : 'light');
     setStack(toggle(stack, v));
   };
+  // Optional (his 11-30 call): tap one, tap it again to clear it. Nothing is picked for them.
+  const pickFreq = (c: string, f: string) =>
+    setFreqs((m) => {
+      const next = { ...m };
+      if (f) next[c] = f;
+      else delete next[c];
+      return next;
+    });
   const addOwn = () => {
     const v = query.trim();
     if (!v || stack.some((c) => c.toLowerCase() === v.toLowerCase())) return;
@@ -397,17 +408,20 @@ export default function Onboarding() {
           unit: 'mg', route: 'SubQ', desc: '', custom: true,
         }),
       );
-    // Stack 1 with no doses and no frequency: we never invent either (C8 verifier). Each row reads
-    // "No schedule set" on the Stacks page until the user sets it there.
+    // Stack 1 with no doses: we never invent one (C8 verifier). The frequency is only the one they
+    // picked on the compound step; none = "No schedule set" until Home's button or Stacks sets it.
     if (stack.length && !protocols.some((p) => p.name === 'Stack 1')) {
       addProtocol({
         name: 'Stack 1',
-        items: stack.map((compound) => ({ compound, dose: '', freq: '' })),
+        items: stack.map((compound) => ({ compound, dose: '', freq: freqs[compound] ?? '' })),
         startDate: new Date().toISOString(),
+      });
+      stack.forEach((c) => {
+        if (freqs[c]) track('schedule_set', { source: 'onboarding', freq: freqId(freqs[c]) });
       });
     }
   }, [name, sex, heightCm, weightKg, age, dayType, days, direction, goalWeight, metric, focus, level, trainsAt, avoid,
-    mixes, extras, stack, protocols, customCompounds, nickname, setNickname, setUserName, setDemographics, setProfile, addCustomCompound, addProtocol]);
+    mixes, extras, stack, freqs, protocols, customCompounds, nickname, setNickname, setUserName, setDemographics, setProfile, addCustomCompound, addProtocol]);
 
   // A tap in the first moment after a step change is the second half of a double tap (C4 #11).
   const movedAt = useRef(0);
@@ -861,13 +875,18 @@ export default function Onboarding() {
                     entering={reduced ? undefined : FadeIn.duration(MOTION.duration.fast)}
                     style={[s.stackRow, { borderTopColor: colors.border }]}
                   >
-                    <Text style={[s.resText, { color: colors.white, flex: 1 }]} numberOfLines={1}>
-                      {c}
-                    </Text>
-                    <Text style={[s.resMeta, { color: colors.amber }]}>dose · set on Home</Text>
-                    <Pressable onPress={() => pickCompound(c)} hitSlop={10} accessibilityLabel={`Remove ${c}`}>
-                      <Icon name="x" size={14} color={colors.muted} />
-                    </Pressable>
+                    <View style={s.rowBetween}>
+                      <Text style={[s.resText, { color: colors.white, flex: 1 }]} numberOfLines={1}>
+                        {c}
+                      </Text>
+                      <Text style={[s.resMeta, { color: freqs[c] ? colors.mutedHi : colors.amber }]}>
+                        {freqs[c] ? 'dose · set on Home' : 'how often? · or later'}
+                      </Text>
+                      <Pressable onPress={() => pickCompound(c)} hitSlop={10} accessibilityLabel={`Remove ${c}`} style={{ marginLeft: SPACE.md }}>
+                        <Icon name="x" size={14} color={colors.muted} />
+                      </Pressable>
+                    </View>
+                    <HowOftenRow scroll height={34} value={freqs[c] ?? ''} onPick={(f) => pickFreq(c, f)} />
                   </Animated.View>
                 ))
               ) : (
@@ -1284,7 +1303,7 @@ const s = StyleSheet.create({
   resMeta: { fontSize: SIZE.xs, fontFamily: fonts.mono },
   stack: { borderWidth: 1, borderRadius: RADIUS.lg, overflow: 'hidden' },
   stackHead: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
-  stackRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderTopWidth: 1 },
+  stackRow: { gap: SPACE.sm, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderTopWidth: 1 },
   empty: { fontSize: SIZE.sm, fontFamily: fonts.regular, padding: SPACE.md, borderTopWidth: 1 },
   dealRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   // Own geometry: the rank sits in a fixed column so the rows line up, like a card's corner.

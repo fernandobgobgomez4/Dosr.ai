@@ -53,6 +53,8 @@ import { SplitHeader } from '../../components/SplitHeader';
 import { TEXT_RULES, applyRule } from '../../lib/textRules';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
+import { HowOftenRow, freqId } from '../../components/stacks/HowOften';
+import { track } from '../../lib/analytics';
 // Free-tier cap: max custom compounds a free user can create (paid = unlimited).
 // (Locked product spec.) Enforced at the single add call site below — if a CSV/import
 // add-path is ever added (V1.1), the same cap must be applied there too.
@@ -131,10 +133,15 @@ function StackPickerSheet({
   protocols: Protocol[];
   visible: boolean;
   onClose: () => void;
-  onPick: (stackId: number | '__new__') => void;
+  onPick: (stackId: number | '__new__', freq: string) => void;
 }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
+  // How often (his 11-30 call): optional, nothing pre-picked; blank = "No schedule set" until later.
+  const [freq, setFreq] = useState('');
+  useEffect(() => {
+    if (visible) setFreq('');
+  }, [visible]);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
@@ -205,6 +212,11 @@ function StackPickerSheet({
               </Pressable>
             </View>
 
+            <Text style={{ ...TYPE.kicker, color: colors.mutedHi, marginBottom: SPACE.sm }}>How often · optional</Text>
+            <View style={{ marginBottom: SPACE.lg }}>
+              <HowOftenRow value={freq} onPick={setFreq} height={40} />
+            </View>
+
             <View style={{ gap: SPACE.sm, marginBottom: SPACE.md }}>
               {protocols.map((s) => {
                 const items = Array.isArray(s.items) ? s.items : [];
@@ -213,7 +225,7 @@ function StackPickerSheet({
                   <Pressable
                     key={s.id}
                     disabled={has}
-                    onPress={() => !has && onPick(s.id)}
+                    onPress={() => !has && onPick(s.id, freq)}
                     style={{
                       backgroundColor: has ? colors.emDim : colors.card,
                       borderWidth: 1,
@@ -288,7 +300,7 @@ function StackPickerSheet({
             </View>
 
             <Pressable
-              onPress={() => onPick('__new__')}
+              onPress={() => onPick('__new__', freq)}
               style={{
                 backgroundColor: protocols.length === 0 ? colors.em : colors.card,
                 borderWidth: protocols.length === 0 ? 0 : 1,
@@ -414,13 +426,13 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
     return rows.length > 0 ? rows : null;
   }, [doses, symptomEntries, customSymptoms, compound.name]);
 
-  const handlePick = (stackId: number | '__new__') => {
+  const handlePick = (stackId: number | '__new__', freq: string) => {
     // No dose filled in: the app never picks an amount for someone (repo rule +
     // Apple 1.4.2). The Stacks editor shows the compound's unit, and the first
     // logged dose fills the blank (handleDoseSaved in (tabs)/index.tsx).
-    // No frequency either (C8 verifier): the user picks it in Stacks, where the row says
-    // "No schedule set" until they do.
-    const item = { compound: compound.name, dose: '', freq: '' };
+    // Frequency only if they picked one in the sheet (never a default, C8 verifier); blank = the
+    // Stacks row says "No schedule set" and Home offers "Set how often" until they do.
+    const item = { compound: compound.name, dose: '', freq };
     let stackName: string;
     if (stackId === '__new__') {
       // Free-tier cap: creating a new stack from the compound sheet counts the same
@@ -443,7 +455,12 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
       stackName = target?.name ?? 'stack';
     }
     // One confirmation (C7 #20): the win toast carries the stack name; the page's own pill is gone.
-    win.small({ title: `Added to ${stackName}`, body: `${compound.name} · set your dose and how often in Stacks`, icon: 'plus' });
+    if (freq) track('schedule_set', { source: 'library', freq: freqId(freq) });
+    win.small({
+      title: `Added to ${stackName}`,
+      body: freq ? `${compound.name} · ${freqId(freq).toLowerCase()} · your first log sets the dose` : `${compound.name} · set your dose and how often in Stacks`,
+      icon: 'plus',
+    });
     setPickerOpen(false);
   };
 

@@ -79,6 +79,9 @@ import { timeLabel, useNutrition, mealLogged } from '../../lib/nutritionPlan';
 import { planNext } from '../../lib/nextLift';
 import { LIFT_EXERCISES } from '../../lib/lifts';
 import { routeFor } from '../../lib/liftLoaders';
+import { HowOftenSheet, firstUnscheduled, freqId, withFreq } from '../../components/stacks/HowOften';
+import { Btn } from '../../components/nutrition/kit';
+import { track } from '../../lib/analytics';
 
 // ── Screen ───────────────────────────────────────────────────────────────────
 // Notification taps already acted on (one launch can replay the same response).
@@ -282,6 +285,9 @@ export default function HomeScreen() {
   const noStack = !protocols || protocols.length === 0;
   // A compound added without a schedule (Library, onboarding) is never due, so the day isn't a rest day.
   const unscheduled = (protocols || []).some((p) => (p.items || []).some((it: { freq?: unknown }) => it.freq === ''));
+  // The first compound with no schedule yet: Home's "Set how often" button asks for it right here.
+  const unschedFirst = useMemo(() => firstUnscheduled(protocols), [protocols]);
+  const [howOftenOpen, setHowOftenOpen] = useState(false);
   // Onboarding asked what they came for. Someone who didn't pick Compounds and has no stack
   // isn't greeted with "Add your first stack"; Home leads with their plate and water instead.
   const [profile, , profileHydrated] = useProfile();
@@ -331,7 +337,7 @@ export default function HomeScreen() {
       : scheduled.length > 0
         ? 'All doses done. Nice.'
         : unscheduled
-          ? 'Set how often in Stacks.'
+          ? unschedFirst ? `How often for ${unschedFirst.compound}?` : 'Set how often in Stacks.'
           : 'Rest day. Eat and drink to plan.';
   const kicker = { ...TYPE.kicker, color: colors.mutedHi };
 
@@ -765,6 +771,15 @@ export default function HomeScreen() {
           >
             {line}
           </Text>
+          {!next && scheduled.length === 0 && !noStack && !cameWithoutCompounds && unschedFirst ? (
+            <Btn
+              label="Set how often"
+              kind="primary"
+              size="sm"
+              onPress={() => setHowOftenOpen(true)}
+              style={{ alignSelf: 'flex-start', marginTop: SPACE.md }}
+            />
+          ) : null}
         </Animated.View>
 
         {profileReady && <TodayHand
@@ -822,6 +837,25 @@ export default function HomeScreen() {
         <FocusCard onShowLift={() => showCard('lift')} onLogBP={() => setBpOpen(true)} />
       </ScrollView>
 
+      {howOftenOpen && unschedFirst && (
+        <HowOftenSheet
+          compound={unschedFirst.compound}
+          onClose={() => setHowOftenOpen(false)}
+          onPick={(freq) => {
+            const stack = (protocols || []).find((p) => p.id === unschedFirst.stackId);
+            if (stack) updateProtocol(stack.id, { items: withFreq(stack, unschedFirst.compound, freq) });
+            track('schedule_set', { source: 'home', freq: freqId(freq) });
+            haptic('success');
+            setHowOftenOpen(false);
+          }}
+          onCustom={() => {
+            setHowOftenOpen(false);
+            // The Stacks editor is a modal too: iOS won't present it while this sheet is still closing.
+            const id = String(unschedFirst.stackId);
+            setTimeout(() => router.push({ pathname: '/more/stacks', params: { edit: id } } as never), MODAL_HANDOFF_MS);
+          }}
+        />
+      )}
       {bpOpen && (
         <BPSheet
           onClose={() => setBpOpen(false)}
