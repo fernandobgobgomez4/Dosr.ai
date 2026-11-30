@@ -31,6 +31,7 @@ import { pullDoseLogs, pushDoseLogs } from './doseLogsSync';
 import { prevList } from './syncRows';
 import { noteSync, resetSyncHealth, syncGen, useSyncRetry } from './syncHealth';
 import { identifyUser } from './analytics';
+import { usePushTokenSync } from './pushToken';
 import { pullCustomCompounds, pushCustomCompounds } from './customCompoundsSync';
 import {
   pullSymptomEntries,
@@ -387,6 +388,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => identifyUser(userId), [userId]);
   // A new account (or signed out) starts with a clean sync record.
   useEffect(() => resetSyncHealth(), [userId]);
+  // Files this phone's push token once a day when notifications are already allowed (never asks).
+  usePushTokenSync(userId);
 
   // ── Pull profile on login ─────────────────────────────────────────────────
   useEffect(() => {

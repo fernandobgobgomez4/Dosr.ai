@@ -66,6 +66,7 @@ import { SOCIAL_ENABLED } from '../../lib/featureFlags';
 import { InviteCard } from '../../components/InviteCard';
 import { signOutSocial } from '../../lib/socialAuth';
 import { stopNotificationsForSignOut } from '../../lib/reminderSettings';
+import { forgetPushToken } from '../../lib/pushToken';
 import { useTakenHandle } from '../../lib/profileSync';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { EMPTY_WATER_DAY, WATER_KEYS, type WaterDay, type WaterHistory, type WaterPlan } from '../../lib/water';
@@ -845,6 +846,8 @@ export default function ProfileScreen() {
     // The profile is NOT cleared here any more (C9 #13): its keys are per account already, and
     // blanking them before signOut let a slow sign-out's debounced push write nulls over the
     // cloud profile.
+    // This phone stops getting pushes for this account; needs the session, so before signOut.
+    await forgetPushToken();
     await supabase.auth.signOut();
     // Nothing this phone scheduled may keep firing for a signed-out account (C9 #3).
     await stopNotificationsForSignOut();

@@ -391,6 +391,10 @@ export default function HomeScreen() {
     if (HANDLED_TAPS.has(key)) return;
     HANDLED_TAPS.add(key);
     const id = n.request.identifier;
+    // A remote push (the hand-sent "new build" nudge, lib/pushToken.ts) isn't a reminder: opening
+    // the app is the whole job. Without this it fell through to the dose fallback below.
+    const fromPush = (n.request.trigger as { type?: string } | null)?.type === 'push';
+    if (fromPush || (n.request.content.data as { kind?: string } | null | undefined)?.kind === 'update_nudge') return;
     if (act === ACTION_SNOOZE) {
       snoozeReminder().then((at) => {
         if (at) celebrate({ level: 'shutter', title: 'Snoozed', body: `Back at ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` });

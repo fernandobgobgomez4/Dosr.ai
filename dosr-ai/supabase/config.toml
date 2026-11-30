@@ -34,3 +34,8 @@ verify_jwt = true
 # That check is the ONLY thing gating it, because verify_jwt cannot be.
 [functions.revenuecat-webhook]
 verify_jwt = false
+
+# Second exception (0034, 11-30): Fernando's hand-sent "new build" push. Never called by
+# the app; the x-nudge-secret header (NUDGE_SECRET, constant-time compare) is its only gate.
+[functions.send-update-nudge]
+verify_jwt = false

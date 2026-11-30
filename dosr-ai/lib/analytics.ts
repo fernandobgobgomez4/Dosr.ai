@@ -55,6 +55,8 @@ type Events = {
   // A compound's "how often" picked where it was added (components/stacks/HowOften). freq is one of
   // the fixed labels (Daily, Every other day, 2x a week, Weekly), never the compound.
   schedule_set: { source: 'onboarding' | 'library' | 'home'; freq: string };
+  // This phone filed a new push token (lib/pushToken.ts). Platform only, never the token.
+  push_registered: { platform: 'ios' | 'android' };
   gym_mode: { action: 'start' | 'finish' | 'end_early' | 'end_empty' | 'swap' | 'split_saved' | 'undo_set' | 'reorder_today' | 'reorder_plan' };
 };
 
