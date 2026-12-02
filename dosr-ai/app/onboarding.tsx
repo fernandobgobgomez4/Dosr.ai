@@ -54,7 +54,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { Btn, Card, useOnAccent } from '../components/nutrition/kit';
 import { useNutrition } from '../lib/nutritionPlan';
 import { fmt as fmtWater, toUnit, useWater } from '../lib/water';
-import { dayName as planDayName, isUntouched, liftsFor, nextDay, planFromAnswers, splitName } from '../lib/gymPlan';
+import { dayName as planDayName, isUntouched, liftsFor, nextDay, planFromAnswers, splitName, type HomeGear } from '../lib/gymPlan';
 import { firstKeyOf } from '../lib/firstWeek';
 import { useAppData } from '../lib/AppDataContext';
 import { useOnboarded } from '../lib/onboardingFlag';
@@ -109,6 +109,10 @@ const DAYS_QUIP = [
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const SKIP = ['Nothing', 'Seed oils', 'Meat', 'Dairy', 'Gluten', 'Seafood', 'Nuts'];
+// Asked only of Home trainers: what the plan can use. Nothing (or no answer) = a bodyweight day.
+const GEAR: { id: HomeGear | 'none'; l: string }[] = [
+  { id: 'none', l: 'Nothing' }, { id: 'bar', l: 'Pull-up bar' }, { id: 'weights', l: 'Dumbbells or kettlebells' },
+];
 const DIRECTIONS: { id: GoalDirection; l: string; sub: string }[] = [
   { id: 'fat', l: 'Lose fat', sub: 'Cut, keep muscle' },
   { id: 'muscle', l: 'Build muscle', sub: 'Lean surplus' },
@@ -159,7 +163,7 @@ export default function Onboarding() {
   const reduced = useReducedMotion();
   const {
     nickname, setNickname, setUserName, protocols, addProtocol, customCompounds, addCustomCompound,
-    setDemographics, unitSystem, setUnitSystem, setGymPlan,
+    setDemographics, unitSystem, setUnitSystem, gymPlan, setGymPlan,
   } = useAppData();
   const { setOnboarded } = useOnboarded();
   const { session } = useSession();
@@ -180,6 +184,7 @@ export default function Onboarding() {
   const [level, setLevel] = useState<Partial<Record<Pillar, 0 | 1 | 2>>>({});
   const [days, setDays] = useState<number[]>([]);
   const [trainsAt, setTrainsAt] = useState<'gym' | 'home' | 'both' | null>(null);
+  const [gear, setGear] = useState<(HomeGear | 'none')[]>([]);
   const [avoid, setAvoid] = useState<string[]>([]);
   const [mixes, setMixes] = useState<'yes' | 'premixed' | 'notyet' | null>(null);
   const [sex, setSex] = useState<'male' | 'female' | null>(null);
@@ -219,7 +224,7 @@ export default function Onboarding() {
   // render; cleared when they leave the last screen. The finale ('done') is never restored into.
   type Draft = {
     name: string; focus: Pillar[]; level: Partial<Record<Pillar, 0 | 1 | 2>>; days: number[];
-    trainsAt: typeof trainsAt; avoid: string[]; mixes: typeof mixes; sex: typeof sex; age: string;
+    trainsAt: typeof trainsAt; gear?: typeof gear; avoid: string[]; mixes: typeof mixes; sex: typeof sex; age: string;
     height: string; weight: string; dayType: typeof dayType; direction: GoalDirection | null;
     extras: string[]; goalWeight: string; stack: string[]; freqs?: Record<string, string>; plan: typeof plan; index: number;
   };
@@ -234,7 +239,7 @@ export default function Onboarding() {
     restored.current = true;
     if (!draft) return;
     setName(draft.name || name); setFocus(draft.focus ?? []); setLevel(draft.level ?? {}); setDays(draft.days ?? []);
-    setTrainsAt(draft.trainsAt ?? null); setAvoid(draft.avoid ?? []); setMixes(draft.mixes ?? null); setSex(draft.sex ?? null);
+    setTrainsAt(draft.trainsAt ?? null); setGear(draft.gear ?? []); setAvoid(draft.avoid ?? []); setMixes(draft.mixes ?? null); setSex(draft.sex ?? null);
     setAge(draft.age ?? ''); setHeight(draft.height ?? ''); setWeight(draft.weight ?? ''); setDayType(draft.dayType ?? null);
     setDirection(draft.direction ?? null); setExtras(draft.extras ?? []); setGoalWeight(draft.goalWeight ?? '');
     setStack(draft.stack ?? []); setFreqs(draft.freqs ?? {}); setPlan(draft.plan ?? null);
@@ -248,10 +253,10 @@ export default function Onboarding() {
   useEffect(() => {
     if (!restored.current || finished.current || step === 'done') return;
     setDraft({
-      name, focus, level, days, trainsAt, avoid, mixes, sex, age, height, weight, dayType,
+      name, focus, level, days, trainsAt, gear, avoid, mixes, sex, age, height, weight, dayType,
       direction, extras, goalWeight, stack, freqs, plan, index,
     });
-  }, [name, focus, level, days, trainsAt, avoid, mixes, sex, age, height, weight, dayType,
+  }, [name, focus, level, days, trainsAt, gear, avoid, mixes, sex, age, height, weight, dayType,
     direction, extras, goalWeight, stack, freqs, plan, index, step, setDraft]);
   // Funnel: which screen people reach (step name + position only, never an answer).
   useEffect(() => {
@@ -339,6 +344,11 @@ export default function Onboarding() {
     setDays(next);
     setQuip(DAYS_QUIP[next.length] ?? '');
   };
+  const pickGear = (v: HomeGear | 'none') => {
+    haptic(gear.includes(v) ? 'soft' : 'tick');
+    if (v === 'none') return setGear(gear.includes('none') ? [] : ['none']);
+    setGear(toggle(gear.filter((x) => x !== 'none'), v));
+  };
   const pickAvoid = (v: string) => {
     haptic(avoid.includes(v) ? 'soft' : 'tick');
     if (v === 'Nothing') return setAvoid(avoid.includes('Nothing') ? [] : ['Nothing']);
@@ -394,13 +404,15 @@ export default function Onboarding() {
       });
     }
     const gw = +goalWeight ? Math.round(metric ? +goalWeight : +goalWeight / 2.205) : null;
+    // Only a Home answer counts; 'Nothing' and no answer both save as nothing.
+    const homeGear = trainsAt === 'home' ? gear.filter((g): g is HomeGear => g !== 'none') : [];
     setProfile({
-      focus, level, trainingDays: days, trainsAt, avoid: avoid.filter((x) => x !== 'Nothing'),
+      focus, level, trainingDays: days, trainsAt, homeGear, avoid: avoid.filter((x) => x !== 'Nothing'),
       mixesOwn: mixes, direction, extras, goalWeightKg: gw,
       openedAt: new Date().toISOString(),
     });
-    // Gym Mode starts on the split their days + Gym/Home suit, unless they already have a plan.
-    if (days.length) setGymPlan((p) => (isUntouched(p) ? planFromAnswers(days, trainsAt) : p));
+    // Gym Mode starts on the split their days + Gym/Home (+ what they have at home) suit, unless they already have a plan.
+    if (days.length) setGymPlan((p) => (isUntouched(p) ? planFromAnswers(days, trainsAt, homeGear, level.lift) : p));
     // Typed-in compounds join the library as customs so logging and the stack can find them.
     const known = new Set([...LIBRARY.map((c) => c.name.toLowerCase()), ...customCompounds.map((c) => c.name.toLowerCase())]);
     stack
@@ -423,7 +435,7 @@ export default function Onboarding() {
         if (freqs[c]) track('schedule_set', { source: 'onboarding', freq: freqId(freqs[c]) });
       });
     }
-  }, [name, sex, heightCm, weightKg, age, dayType, days, direction, goalWeight, metric, focus, level, trainsAt, avoid,
+  }, [name, sex, heightCm, weightKg, age, dayType, days, direction, goalWeight, metric, focus, level, trainsAt, gear, avoid,
     mixes, extras, stack, freqs, protocols, customCompounds, nickname, setNickname, setUserName, setDemographics, setProfile, addCustomCompound, addProtocol, setGymPlan]);
 
   // A tap in the first moment after a step change is the second half of a double tap (C4 #11).
@@ -506,6 +518,11 @@ export default function Onboarding() {
   const endFinale = useCallback(() => setFinale(false), []);
 
   const order: Pillar[] = focus.length ? focus : ['lift'];
+  // The first lift is the plan's own first lift, the same one The Deal names. A lift with no 3D
+  // guide yet hands over to the next one in that day that has one, else Air Squat.
+  const firstDay = nextDay(gymPlan);
+  const firstLiftId = (firstDay ? liftsFor(gymPlan, firstDay) : []).find((l) => liftAnim(l.exerciseId))?.exerciseId ?? 'airsq';
+  const firstLift = LIFT_EXERCISES.find((e) => e.id === firstLiftId);
   // They chose "Build it now": the builder IS the first step, so the card can't route around
   // it (audit 11-18 #5). The card then does exactly what the main button does.
   // `short`: the pinned button's label when the title is too long for one line (a long custom
@@ -516,8 +533,8 @@ export default function Onboarding() {
       : order[0] === 'lift'
       ? {
           title: 'Open your first lift in 3D',
-          sub: `${trainsAt === 'home' ? 'Goblet Squat' : 'Back Squat'} · watch it, then log a set`,
-          to: { pathname: '/more/lift-guide', params: { id: trainsAt === 'home' ? 'gobletsq' : 'squat' } },
+          sub: `${firstLift?.l ?? 'Air Squat'} · watch it, then log a set`,
+          to: { pathname: '/more/lift-guide', params: { id: firstLiftId } },
         }
       : order[0] === 'food'
         ? { title: 'Log your first meal', sub: 'Snap it, scan it or type it', to: '/more/food' }
@@ -688,6 +705,12 @@ export default function Onboarding() {
                     })}
                   </View>
                   {seg([{ id: 'gym', l: 'Gym' }, { id: 'home', l: 'Home' }, { id: 'both', l: 'Both' }] as const, trainsAt, setTrainsAt)}
+                  {trainsAt === 'home' && (
+                    <>
+                      {label('What do you have at home?')}
+                      <View style={s.chips}>{GEAR.map((g) => chip(g.l, gear.includes(g.id), () => pickGear(g.id)))}</View>
+                    </>
+                  )}
                 </>,
               )}
             {focus.includes('food') &&

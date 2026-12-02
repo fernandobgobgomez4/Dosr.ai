@@ -5,6 +5,7 @@
 // holds only the new answers. Per account, like every other local key.
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
+import type { HomeGear } from './gymPlan';
 
 export type Pillar = 'lift' | 'food' | 'cmpd';
 export type GoalDirection = 'fat' | 'muscle' | 'both' | 'maintain';
@@ -16,6 +17,8 @@ export type Profile = {
   /** Training days, 0 = Monday. */
   trainingDays: number[];
   trainsAt: 'gym' | 'home' | 'both' | null;
+  /** What they have at home (asked only when they train at Home). Empty or missing = nothing. */
+  homeGear?: HomeGear[];
   avoid: string[];
   mixesOwn: 'yes' | 'premixed' | 'notyet' | null;
   direction: GoalDirection | null;
