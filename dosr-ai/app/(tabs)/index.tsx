@@ -69,6 +69,7 @@ import { GymStartSheet } from '../../components/gym/GymStartSheet';
 import { useGymToday } from '../../components/gym/GymMode';
 import { gymState, openGym } from '../../lib/gymSession';
 import { dayName as planDayName } from '../../lib/gymPlan';
+import { firstPlanLift } from '../../lib/liftAnim';
 import { WaterLite } from '../../components/home/lite/WaterLite';
 import { QuickLogLite } from '../../components/home/lite/QuickLogLite';
 import { LiftLite } from '../../components/home/lite/LiftLite';
@@ -685,7 +686,7 @@ export default function HomeScreen() {
   if (showGuide && !firstLogDone && !gymToday.live) {
     const kicker = `Day ${firstDay} of 7 · your first step`;
     if (firstKey === 'lift') {
-      const guideId = profile.trainsAt === 'home' ? 'gobletsq' : 'squat';
+      const guideId = firstPlanLift(gymPlan);
       const guideLift = LIFT_EXERCISES.find((e) => e.id === guideId);
       nextUp = { kicker, color: handColor.lift, key: 'lift', title: 'Log your first lift', sub: "Pick any lift you did today. Next time it's filled in for you.", cta: 'Log a lift', onPress: () => play('lift') };
       if (guideLift) guideAlt = { label: `Watch ${guideLift.l} in 3D first`, onPress: () => router.push({ pathname: '/more/lift-guide', params: { id: guideId } }) };

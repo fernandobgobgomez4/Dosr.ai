@@ -5,6 +5,7 @@
 // the muscle view instead, lit from the lift's muscle group below.
 import animJson from '../content/lifts/anim.json';
 import { LIFT_PLAYER_URL } from '../components/LiftPlayer';
+import { liftsFor, nextDay, type GymPlan } from './gymPlan';
 
 export type LiftAnim = { a: string; phases: string[]; muscles: string[]; cues: string[]; mistake: string };
 
@@ -36,3 +37,10 @@ const GROUP_MUSCLES: Record<string, string[]> = {
 
 /** Muscles to light for a lift: the animation's own list, else its group's. */
 export const liftMuscles = (id: string, group: string): string[] => ANIM[id]?.muscles ?? GROUP_MUSCLES[group] ?? [];
+
+/** The plan's first lift with a 3D guide (next training day, in order), else Air Squat. One
+ *  answer for onboarding's first step, The Deal and Home's first-week card, so they agree. */
+export function firstPlanLift(plan: GymPlan): string {
+  const day = nextDay(plan);
+  return (day ? liftsFor(plan, day) : []).find((l) => liftAnim(l.exerciseId))?.exerciseId ?? 'airsq';
+}

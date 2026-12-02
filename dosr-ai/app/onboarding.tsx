@@ -64,7 +64,7 @@ import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
 import { TEXT_RULES, applyRule, type TextRule } from '../lib/textRules';
 import { LIBRARY } from '../lib/compounds';
 import { LIFT_EXERCISES } from '../lib/lifts';
-import { liftAnim } from '../lib/liftAnim';
+import { firstPlanLift, liftAnim } from '../lib/liftAnim';
 import type { ActivityId, GoalId } from '../lib/demographics';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
@@ -520,8 +520,7 @@ export default function Onboarding() {
   const order: Pillar[] = focus.length ? focus : ['lift'];
   // The first lift is the plan's own first lift, the same one The Deal names. A lift with no 3D
   // guide yet hands over to the next one in that day that has one, else Air Squat.
-  const firstDay = nextDay(gymPlan);
-  const firstLiftId = (firstDay ? liftsFor(gymPlan, firstDay) : []).find((l) => liftAnim(l.exerciseId))?.exerciseId ?? 'airsq';
+  const firstLiftId = firstPlanLift(gymPlan);
   const firstLift = LIFT_EXERCISES.find((e) => e.id === firstLiftId);
   // They chose "Build it now": the builder IS the first step, so the card can't route around
   // it (audit 11-18 #5). The card then does exactly what the main button does.
@@ -1164,7 +1163,7 @@ function TheDeal({ base, focus, stack, plan, firstKey, fromWeight }: {
   const partColor = handColors(accentKey);
   const liftDay = nextDay(gymPlan);
   const liftDayLifts = liftDay ? liftsFor(gymPlan, liftDay) : [];
-  const liftFirst = liftDayLifts[0] ? LIFT_EXERCISES.find((e) => e.id === liftDayLifts[0].exerciseId) : undefined;
+  const liftFirst = liftDayLifts.length ? LIFT_EXERCISES.find((e) => e.id === firstPlanLift(gymPlan)) : undefined;
   const lifts = focus.includes('lift');
   // The plan's own weekdays, so the row always matches the plan they'll get (a saved one included).
   const days = gymPlan.days.filter(Boolean).length;
