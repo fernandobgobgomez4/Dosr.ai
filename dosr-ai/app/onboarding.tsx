@@ -321,7 +321,8 @@ export default function Onboarding() {
   const pickFocus = (p: Pillar) => {
     const on = !focus.includes(p);
     haptic(on ? 'medium' : 'soft');
-    const next = PILLARS.map((x) => x.id).filter((id) => (id === p ? on : focus.includes(id)));
+    // Tap order is kept: the first pick is what Home, the Deal and the first step lead with.
+    const next = on ? [...focus, p] : focus.filter((x) => x !== p);
     setFocus(next);
     // Turning a pillar off drops its answers, so the file card and the saved profile never keep them.
     if (!on) {
