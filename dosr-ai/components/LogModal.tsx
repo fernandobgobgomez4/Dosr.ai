@@ -156,10 +156,21 @@ export function LogModal({
     const m = prefill.dose ? parseDose(prefill.dose) : null;
     // A vial of this compound wins over the stack's dose: it's what's in the syringe.
     const v = prefill.compound ? nextVial(vials, prefill.compound) : undefined;
+    // No vial and no stack dose: the unit follows this compound's last dose, else its
+    // library unit, as pickCompound does. Otherwise a first TB-500 or tirzepatide dose
+    // opened from onboarding/Home stays on mcg and "2.5" saves as 2.5 mcg.
+    let fallbackUnit: string | undefined;
+    if (prefill.compound && !v && !m) {
+      const last = [...(doses || [])]
+        .filter((d) => d.peptide === prefill.compound && d.unit)
+        .sort((a, b) => `${b.date}T${b.time || '00:00'}`.localeCompare(`${a.date}T${a.time || '00:00'}`) || b.id - a.id)[0];
+      fallbackUnit = last?.unit || ((allCompounds.find((x) => x.name === prefill.compound) as any)?.unit as string | undefined);
+    }
     return {
       ...(v ? { amount: v.dose, unit: v.doseUnit } : {}),
       ...(prefill.compound ? { peptide: prefill.compound } : {}),
       ...(m && !v ? { amount: m[1], unit: m[2] } : {}),
+      ...(fallbackUnit ? { unit: fallbackUnit } : {}),
       // A site picked on the Sites page sets the route; otherwise the route the
       // compound is defined with (library/custom), not always SubQ.
       route: prefillSite?.route || (prefill.compound && routeOf(prefill.compound)) || 'SubQ',
