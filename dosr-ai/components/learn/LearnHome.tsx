@@ -26,9 +26,13 @@ import { useOnAccent } from '../nutrition/kit';
 import { lessonsInPath, PATHS, useLessons } from '../../lib/learn/content';
 import { pathScore, useLearnProgress } from '../../lib/learn/progress';
 import { foundYou } from '../../lib/learn/triggers';
+import { useProfile, type Pillar } from '../../lib/profile';
 import type { Lesson } from '../../lib/learn/types';
 
 const OPEN_PATHS = PATHS.filter((p) => !p.held);
+
+// The paths each onboarding pick opens on ("which Learn path opens first", onboarding's promise).
+const PILLAR_PATHS: Record<Pillar, string[]> = { lift: ['lifting', 'splits'], food: ['nutrition', 'hydration'], cmpd: ['peptides'] };
 
 /** The on-accent ink at an alpha, for the Today's-minute card's faint text and lines. */
 function inkAt(hex: string, a: number): string {
@@ -53,6 +57,7 @@ export function LearnHome() {
   const lessons = useLessons();
   const { liftSessions } = useAppData();
   const { progress, stateOf, setTermsOff, resetTerms } = useLearnProgress();
+  const [profile] = useProfile();
 
   const openLessons = useMemo(() => lessons.filter((l) => OPEN_PATHS.some((p) => p.id === l.path)), [lessons]);
 
@@ -62,14 +67,23 @@ export function LearnHome() {
   // at the beginning, skipping any already showing under Found you. Surprise me
   // steps through the rest in a shuffled order.
   const pool = useMemo(() => {
-    // The paths' own order (lifting, splits, nutrition, …, anabolics last), not alphabetical:
+    // Their onboarding picks first, in the order they tapped them (first-run inspection #5), then
+    // the paths' own order (lifting, splits, nutrition, …, anabolics last), not alphabetical:
     // alphabetical put steroid blood work first for every new user (Learn audit 11-21).
-    const rank = (l: Lesson) => OPEN_PATHS.findIndex((p) => p.id === l.path);
-    const ordered = [...openLessons].sort((a, b) => rank(a) - rank(b) || a.order - b.order);
+    const mine = profile.focus.flatMap((f) => PILLAR_PATHS[f] ?? []);
+    const pathRank = (id: string) => (mine.includes(id) ? mine.indexOf(id) : mine.length + OPEN_PATHS.findIndex((p) => p.id === id));
+    // "So Learn starts at your level": in a path they came for, level 1 starts past its first
+    // lesson and level 2 past its first two. Those wait at the end, never hidden.
+    const pillarOf = (id: string) => profile.focus.find((f) => PILLAR_PATHS[f]?.includes(id));
+    const behind = (l: Lesson) => {
+      const f = pillarOf(l.path);
+      return f != null && l.order <= (profile.level[f] ?? 0) ? 1 : 0;
+    };
+    const ordered = [...openLessons].sort((a, b) => behind(a) - behind(b) || pathRank(a.path) - pathRank(b.path) || a.order - b.order);
     const unread = ordered.filter((l) => !progress.read[l.id]);
     const fresh = unread.filter((l) => !found.includes(l));
     return fresh.length ? fresh : unread.length ? unread : ordered;
-  }, [openLessons, progress.read, found]);
+  }, [openLessons, progress.read, found, profile.focus, profile.level]);
   const [spin, setSpin] = useState(0);
   // Surprise me walks every lesson: a step that shares no factor with the pool size (a fixed 7
   // only cycled 1-4 lessons when the pool was 7, 14, 21 or 28).
