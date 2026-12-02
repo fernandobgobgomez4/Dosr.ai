@@ -54,7 +54,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { Btn, Card, useOnAccent } from '../components/nutrition/kit';
 import { useNutrition } from '../lib/nutritionPlan';
 import { fmt as fmtWater, toUnit, useWater } from '../lib/water';
-import { dayName as planDayName, liftsFor, nextDay, splitName } from '../lib/gymPlan';
+import { dayName as planDayName, isUntouched, liftsFor, nextDay, planFromAnswers, splitName } from '../lib/gymPlan';
 import { firstKeyOf } from '../lib/firstWeek';
 import { useAppData } from '../lib/AppDataContext';
 import { useOnboarded } from '../lib/onboardingFlag';
@@ -159,7 +159,7 @@ export default function Onboarding() {
   const reduced = useReducedMotion();
   const {
     nickname, setNickname, setUserName, protocols, addProtocol, customCompounds, addCustomCompound,
-    setDemographics, unitSystem, setUnitSystem,
+    setDemographics, unitSystem, setUnitSystem, setGymPlan,
   } = useAppData();
   const { setOnboarded } = useOnboarded();
   const { session } = useSession();
@@ -398,6 +398,8 @@ export default function Onboarding() {
       mixesOwn: mixes, direction, extras, goalWeightKg: gw,
       openedAt: new Date().toISOString(),
     });
+    // Gym Mode starts on the split their days + Gym/Home suit, unless they already have a plan.
+    if (days.length) setGymPlan((p) => (isUntouched(p) ? planFromAnswers(days, trainsAt) : p));
     // Typed-in compounds join the library as customs so logging and the stack can find them.
     const known = new Set([...LIBRARY.map((c) => c.name.toLowerCase()), ...customCompounds.map((c) => c.name.toLowerCase())]);
     stack
@@ -421,7 +423,7 @@ export default function Onboarding() {
       });
     }
   }, [name, sex, heightCm, weightKg, age, dayType, days, direction, goalWeight, metric, focus, level, trainsAt, avoid,
-    mixes, extras, stack, freqs, protocols, customCompounds, nickname, setNickname, setUserName, setDemographics, setProfile, addCustomCompound, addProtocol]);
+    mixes, extras, stack, freqs, protocols, customCompounds, nickname, setNickname, setUserName, setDemographics, setProfile, addCustomCompound, addProtocol, setGymPlan]);
 
   // A tap in the first moment after a step change is the second half of a double tap (C4 #11).
   const movedAt = useRef(0);
@@ -949,7 +951,7 @@ export default function Onboarding() {
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em, marginBottom: SPACE.xs }]}>Built from your answers</Text>
           {title(name.trim() ? <>{name.trim()}, here&apos;s {em('your hand')}</> : <>Here&apos;s {em('your hand')}</>)}
         </Reveal>
-        <TheDeal base={base} focus={focus} days={days.length} stack={stack} plan={plan} firstKey={firstKey} fromWeight={weightKg !== null} />
+        <TheDeal base={base} focus={focus} stack={stack} plan={plan} firstKey={firstKey} fromWeight={weightKg !== null} />
       </>
     );
   }
@@ -1123,10 +1125,9 @@ function Reveal({ delay, children, style }: { delay: number; children: React.Rea
 // Every number comes from what the app already works out: the Gym Mode plan's next day, the food
 // plan's meals and targets (only once they're theirs: hasTargets), the water goal from their
 // weight. A dose amount is never shown: onboarding never asks one.
-function TheDeal({ base, focus, days, stack, plan, firstKey, fromWeight }: {
+function TheDeal({ base, focus, stack, plan, firstKey, fromWeight }: {
   base: number;
   focus: Pillar[];
-  days: number;
   stack: string[];
   plan: 'now' | 'later' | null;
   firstKey: HandKey;
@@ -1141,6 +1142,8 @@ function TheDeal({ base, focus, days, stack, plan, firstKey, fromWeight }: {
   const liftDayLifts = liftDay ? liftsFor(gymPlan, liftDay) : [];
   const liftFirst = liftDayLifts[0] ? LIFT_EXERCISES.find((e) => e.id === liftDayLifts[0].exerciseId) : undefined;
   const lifts = focus.includes('lift');
+  // The plan's own weekdays, so the row always matches the plan they'll get (a saved one included).
+  const days = gymPlan.days.filter(Boolean).length;
   const parts: HandPart[] = [
     { key: 'dose', label: 'Dose', n: 0, goal: 0, pips: 1, filled: 0, onTap: noop, onHold: noop },
     {

@@ -3,6 +3,7 @@
 //
 // Fernando's calls (11-17):
 // - No plan yet = Push / Pull / Legs, pre-filled from these templates (never guessed from history).
+//   Onboarding's days + Gym/Home answers replace that default (planFromAnswers), never a saved plan.
 // - The workout served is the NEXT ONE IN ORDER, not the weekday's: miss Tuesday and Pull is still
 //   next, so nothing gets skipped. The weekdays only draw the week strip.
 // - The plan syncs to the cloud (user_settings.gym_plan, migration 0033).
@@ -95,6 +96,23 @@ export const templateFor = (day: DayKey): PlanLift[] =>
 
 export function defaultPlan(): GymPlan {
   return { split: 'ppl', days: DEFAULT_DAYS[6].slice(), lifts: {}, lastDone: null, pending: null, updatedAt: new Date(0).toISOString() };
+}
+
+// A plan built from onboarding answers is stamped 1 ms after the bare default: it beats an
+// untouched default (here or in the cloud) and loses to any plan the user saved or trained on,
+// since every edit and finished workout stamps the real time.
+const SEEDED_AT = new Date(1).toISOString();
+
+/** Nobody has chosen this plan yet: the bare default or the onboarding seed. */
+export const isUntouched = (plan: GymPlan) => plan.updatedAt <= SEEDED_AT;
+
+/** The starting plan from onboarding (first-run inspection #2): the "Best fit" split for the days
+ * they tapped (1 day = Full body, 7 = PPL), Calisthenics if they train at home, on those weekdays. */
+export function planFromAnswers(trainingDays: number[], trainsAt: 'gym' | 'home' | 'both' | null): GymPlan {
+  if (!trainingDays.length) return defaultPlan();
+  const split = trainsAt === 'home' ? 'cal' : BEST_FIT[Math.min(6, Math.max(2, trainingDays.length))];
+  const days = [0, 1, 2, 3, 4, 5, 6].map((d) => trainingDays.includes(d));
+  return { ...defaultPlan(), split, days, updatedAt: SEEDED_AT };
 }
 
 /** The day types of a plan's split, in order. */
