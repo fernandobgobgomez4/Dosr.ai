@@ -12,7 +12,7 @@
 import type { LiftSession } from './lifts';
 import { topSetOf } from './lifts';
 
-export type SplitKey = 'ppl' | 'ul' | 'fb' | 'ap' | 'bro' | 'cal' | 'custom';
+export type SplitKey = 'ppl' | 'ul' | 'fb' | 'ap' | 'bro' | 'cal' | 'home' | 'custom';
 export type DayKey =
   | 'push' | 'pull' | 'legs'
   | 'upper' | 'lower'
@@ -20,6 +20,7 @@ export type DayKey =
   | 'ant' | 'post'
   | 'chest' | 'back' | 'shoulders' | 'arms'
   | 'cal'
+  | 'home'
   | `custom${number}`;
 
 export type PlanLift = { exerciseId: string; sets: number; reps: number };
@@ -50,6 +51,7 @@ export const SPLITS: Record<Exclude<SplitKey, 'custom'>, { name: string; seq: Da
   ap: { name: 'Anterior / Posterior', seq: ['ant', 'post'], why: 'Front of the body, then the back. Each muscle twice a week.' },
   bro: { name: 'Bro split', seq: ['chest', 'back', 'shoulders', 'legs', 'arms'], why: 'One muscle group a day, 5 days. Lots of sets per muscle, once a week.' },
   cal: { name: 'Calisthenics', seq: ['cal'], why: 'Bodyweight only: pull-ups, dips, push-ups, rows, squats. Add reps or a belt.' },
+  home: { name: 'Home full body', seq: ['home'], why: 'No equipment needed: squats, push-ups, bridges and core. A bar or dumbbells add to it.' },
 };
 
 /** The split each weekly day count suits best (shown as "Best fit"). */
@@ -67,11 +69,12 @@ export const DEFAULT_DAYS: Record<number, boolean[]> = {
 export const DAY_NAME: Record<string, string> = {
   push: 'Push', pull: 'Pull', legs: 'Legs', upper: 'Upper', lower: 'Lower', full: 'Full body',
   ant: 'Anterior', post: 'Posterior', chest: 'Chest', back: 'Back', shoulders: 'Shoulders', arms: 'Arms', cal: 'Calisthenics',
+  home: 'Full body',
 };
 /** Fits the week strip's narrow chips. */
 export const DAY_SHORT: Record<string, string> = {
   push: 'Push', pull: 'Pull', legs: 'Legs', upper: 'Upper', lower: 'Lower', full: 'Full',
-  ant: 'Front', post: 'Back', chest: 'Chest', back: 'Back', shoulders: 'Delts', arms: 'Arms', cal: 'Cali',
+  ant: 'Front', post: 'Back', chest: 'Chest', back: 'Back', shoulders: 'Delts', arms: 'Arms', cal: 'Cali', home: 'Full',
 };
 
 // Starting lifts per day type: [exercise id, sets, reps]. Ids are lib/lifts.ts ids.
@@ -89,10 +92,34 @@ const T: Record<string, [string, number, number][]> = {
   shoulders: [['ohp', 4, 6], ['lat', 4, 15], ['facepull', 3, 15], ['dbohp', 3, 10]],
   arms: [['curl', 4, 10], ['tricep', 4, 12], ['hammer', 3, 12], ['ropepush', 3, 12]],
   cal: [['pullup', 4, 8], ['dip', 4, 10], ['pushup', 3, 20], ['invrow', 3, 12], ['airsq', 3, 20]],
+  // No equipment, new to lifting (homeDay builds the rest from what they have and their level).
+  home: [['airsq', 3, 12], ['incpushup', 3, 8], ['gbridge', 3, 12], ['deadbug', 3, 10]],
 };
 
 export const templateFor = (day: DayKey): PlanLift[] =>
   (T[day] ?? []).map(([exerciseId, sets, reps]) => ({ exerciseId, sets, reps }));
+
+/** What a home trainer has (onboarding). None = bodyweight only. */
+export type HomeGear = 'bar' | 'weights';
+
+/** A home full-body day from what they own and their lifting level (0 = New). Every lift is one
+ * the app has in 3D, counted in reps (no timed holds: Gym Mode logs reps). Fernando 12-02: no
+ * equipment, or no answer, = a no-equipment beginner day. */
+export function homeDay(gear: HomeGear[], level: 0 | 1 | 2 | undefined): PlanLift[] {
+  const bar = gear.includes('bar');
+  const dbs = gear.includes('weights');
+  const isNew = !level;
+  if (!bar && !dbs && isNew) return templateFor('home');
+  const rows: ([string, number, number] | null)[] = [
+    dbs ? ['gobletsq', 3, 10] : ['airsq', 3, isNew ? 12 : 20],
+    isNew ? ['incpushup', 3, 8] : ['pushup', 3, 12],
+    bar ? (isNew ? ['chinup', 3, 5] : ['pullup', 3, 8]) : dbs ? ['dbrow', 3, 10] : null,
+    dbs ? ['dbrdl', 3, 10] : isNew ? ['gbridge', 3, 12] : ['slhipth', 3, 10],
+    isNew ? null : dbs ? ['dbohp', 3, 10] : ['pikepush', 3, 8],
+    isNew ? ['deadbug', 3, 10] : bar ? ['hangleg', 3, 10] : ['revcrunch', 3, 12],
+  ];
+  return rows.filter((r): r is [string, number, number] => !!r).map(([exerciseId, sets, reps]) => ({ exerciseId, sets, reps }));
+}
 
 export function defaultPlan(): GymPlan {
   return { split: 'ppl', days: DEFAULT_DAYS[6].slice(), lifts: {}, lastDone: null, pending: null, updatedAt: new Date(0).toISOString() };
@@ -107,11 +134,18 @@ const SEEDED_AT = new Date(1).toISOString();
 export const isUntouched = (plan: GymPlan) => plan.updatedAt <= SEEDED_AT;
 
 /** The starting plan from onboarding (first-run inspection #2): the "Best fit" split for the days
- * they tapped (1 day = Full body, 7 = PPL), Calisthenics if they train at home, on those weekdays. */
-export function planFromAnswers(trainingDays: number[], trainsAt: 'gym' | 'home' | 'both' | null): GymPlan {
+ * they tapped (1 day = Full body, 7 = PPL) on those weekdays. Home only: a home full-body day
+ * built from the equipment they have (none = bodyweight) and their lifting level. */
+export function planFromAnswers(
+  trainingDays: number[],
+  trainsAt: 'gym' | 'home' | 'both' | null,
+  gear: HomeGear[] = [],
+  level?: 0 | 1 | 2,
+): GymPlan {
   if (!trainingDays.length) return defaultPlan();
-  const split = trainsAt === 'home' ? 'cal' : BEST_FIT[Math.min(6, Math.max(2, trainingDays.length))];
   const days = [0, 1, 2, 3, 4, 5, 6].map((d) => trainingDays.includes(d));
+  if (trainsAt === 'home') return { ...defaultPlan(), split: 'home', days, lifts: { home: homeDay(gear, level) }, updatedAt: SEEDED_AT };
+  const split = BEST_FIT[Math.min(6, Math.max(2, trainingDays.length))];
   return { ...defaultPlan(), split, days, updatedAt: SEEDED_AT };
 }
 
