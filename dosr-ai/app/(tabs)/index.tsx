@@ -311,13 +311,15 @@ export default function HomeScreen() {
   // The week-1 guide's Hide (his 11-29 call): gentle, never stuck on screen. Hide = gone until
   // tomorrow; it comes back at most once a day; the second Hide keeps it off for the rest of
   // week 1. Per account. Hidden, Next up is its plain self (the Hand's lit card stays).
-  const [guideHide, setGuideHide] = usePersistentState<{ day: string | null; count: number }>(
+  const [guideHide, setGuideHide, guideHideHydrated] = usePersistentState<{ day: string | null; count: number }>(
     scopedKey('weekGuideHide', guideUserId),
     { day: null, count: 0 },
   );
   const guideHidden = guideHide.count >= 2 || guideHide.day === todayStr;
   const showGuide = inFirstWeek && !guideHidden;
-  const holdHowOften = howOftenAsk && showGuide;
+  // Held until the profile and the Hide state have loaded too, so a week-1 user never sees
+  // the question and its button flash before they go.
+  const holdHowOften = howOftenAsk && (!(profileReady && guideHideHydrated) || showGuide);
   // First week "Show": scroll to the real card and pulse it (queue #41).
   const [pulse, setPulse] = useState<{ key: StepKey; n: number } | null>(null);
   // Compound modes: the BP sheet and the GLP-1 "How's today?" check-in.
