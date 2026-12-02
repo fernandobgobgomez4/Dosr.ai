@@ -15,8 +15,7 @@
     "id": "peptides",
     "title": "Compound literacy",
     "icon": "flask",
-    "blurb": "Mixing and storing a vial, what is studied, and how to read a headline.",
-    "held": "Being reviewed line by line"
+    "blurb": "Mixing and storing a vial, what is studied, and how to read a headline."
   },
   {
     "id": "bloodwork",

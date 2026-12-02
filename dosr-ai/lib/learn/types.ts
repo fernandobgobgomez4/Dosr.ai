@@ -7,8 +7,8 @@
 // the player draws it as a tappable underline until the user has learned it.
 //
 // SCOPE RULE (same as lib/learnGuides.ts): no dosing, no amounts, no protocols,
-// no bloodwork interpretation. Peptide and bloodwork paths stay `held` until
-// every line has been reviewed.
+// no bloodwork interpretation. A path stays `held` until every line has been
+// reviewed (bloodwork still is; Compound literacy opened 12-02, Fernando's call).
 
 export type Evidence = 'Strong' | 'Mixed' | 'Early';
 

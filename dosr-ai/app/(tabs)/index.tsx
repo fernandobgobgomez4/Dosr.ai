@@ -295,13 +295,6 @@ export default function HomeScreen() {
   // account it's keyed by is known): a week-1 user never sees the regular Home flash first.
   const { userId: guideUserId, hydrated: userIdHydrated } = useLocalUserId();
   const profileReady = profileHydrated && userIdHydrated;
-  // The week-1 guide's Hide (his 11-29 call): gentle, never stuck on screen. Hide = gone until
-  // tomorrow; it comes back at most once a day; the second Hide keeps it off for the rest of
-  // week 1. Per account. Hidden, Next up is its plain self (the Hand's lit card stays).
-  const [guideHide, setGuideHide] = usePersistentState<{ day: string | null; count: number }>(
-    scopedKey('weekGuideHide', guideUserId),
-    { day: null, count: 0 },
-  );
   // The first week (his 11-28 brief): every card stays in the hand, one of them lit, and Next up
   // carries the guide. Day 8 on, Home is as it always was.
   const firstDay = weekDay(profile.openedAt);
@@ -310,6 +303,23 @@ export default function HomeScreen() {
   const cameWithoutCompounds = noStack && profile.focus.length > 0 && !profile.focus.includes('cmpd');
   const skipsCompounds = !inFirstWeek && cameWithoutCompounds;
   const next = pendingScheduled[0] ?? null;
+  // Home's "Set how often" ask (a compound on the stack with no schedule, nothing due).
+  const howOftenAsk = !next && scheduled.length === 0 && !noStack && !cameWithoutCompounds && !!unschedFirst;
+  // Day-1 Home, option B (first-run inspection #3): in week 1 the question never sits in the headline.
+  // Before the first log it waits; after it, Next up asks it as step 2. If the guide is hidden,
+  // the headline asks again, so the question is never lost.
+  // The week-1 guide's Hide (his 11-29 call): gentle, never stuck on screen. Hide = gone until
+  // tomorrow; it comes back at most once a day; the second Hide keeps it off for the rest of
+  // week 1. Per account. Hidden, Next up is its plain self (the Hand's lit card stays).
+  const [guideHide, setGuideHide, guideHideHydrated] = usePersistentState<{ day: string | null; count: number }>(
+    scopedKey('weekGuideHide', guideUserId),
+    { day: null, count: 0 },
+  );
+  const guideHidden = guideHide.count >= 2 || guideHide.day === todayStr;
+  const showGuide = inFirstWeek && !guideHidden;
+  // Held until the profile and the Hide state have loaded too, so a week-1 user never sees
+  // the question and its button flash before they go.
+  const holdHowOften = howOftenAsk && (!(profileReady && guideHideHydrated) || showGuide);
   // First week "Show": scroll to the real card and pulse it (queue #41).
   const [pulse, setPulse] = useState<{ key: StepKey; n: number } | null>(null);
   // Compound modes: the BP sheet and the GLP-1 "How's today?" check-in.
@@ -337,7 +347,7 @@ export default function HomeScreen() {
       : scheduled.length > 0
         ? 'All doses done. Nice.'
         : unscheduled
-          ? unschedFirst ? `How often for ${unschedFirst.compound}?` : 'Set how often in Stacks.'
+          ? unschedFirst ? (holdHowOften ? `${unschedFirst.compound} is in your stack.` : `How often for ${unschedFirst.compound}?`) : 'Set how often in Stacks.'
           : 'Rest day. Eat and drink to plan.';
   const kicker = { ...TYPE.kicker, color: colors.mutedHi };
 
@@ -668,8 +678,6 @@ export default function HomeScreen() {
   // Before the first log, Next up is that first log, for the pillar they came for first, with one
   // quiet link to learn it first. After it, Next up is itself, under "Day N of 7".
   let guideAlt: { label: string; onPress: () => void } | null = null;
-  const guideHidden = guideHide.count >= 2 || guideHide.day === todayStr;
-  const showGuide = inFirstWeek && !guideHidden;
   const hideGuide = () => {
     haptic('light');
     setGuideHide((h) => ({ day: todayStr, count: h.count + 1 }));
@@ -695,6 +703,14 @@ export default function HomeScreen() {
     const lessonId = FIRST_LESSON[firstKey];
     const lesson = lessonId ? BUNDLED_LESSONS.find((l) => l.id === lessonId) : undefined;
     if (lesson) guideAlt = { label: `${lesson.title} · ${lesson.minutes} min`, onPress: () => router.push({ pathname: '/learn/[id]', params: { id: lesson.id } }) };
+  } else if (showGuide && !gymToday.live && holdHowOften && unschedFirst) {
+    // Step 2 after the first log: how often, with the Ace lit as NEXT UP. Once it's picked, Next up
+    // goes back to its usual job.
+    nextUp = {
+      kicker: `Day ${firstDay} of 7 · next up`, color: handColor.dose, key: 'dose',
+      title: `How often for ${unschedFirst.compound}?`, sub: 'Pick it once and the Ace starts counting your doses.',
+      cta: 'Set how often', onPress: () => setHowOftenOpen(true),
+    };
   } else if (showGuide && !gymToday.live) {
     nextUp = { ...nextUp, kicker: `Day ${firstDay} of 7 · ${nextUp.key ? 'next up' : 'all in'}` };
   }
@@ -775,7 +791,7 @@ export default function HomeScreen() {
           >
             {line}
           </Text>
-          {!next && scheduled.length === 0 && !noStack && !cameWithoutCompounds && unschedFirst ? (
+          {howOftenAsk && !holdHowOften ? (
             <Btn
               label="Set how often"
               kind="primary"
@@ -838,7 +854,8 @@ export default function HomeScreen() {
         {profileReady && <FirstWeekCard onLog={() => (nextUp.onPress ? nextUp.onPress() : play('dose'))} />}
         <GoalReachedCard />
         <WeekRecapCard streak={streak} />
-        <FocusCard onShowLift={() => showCard('lift')} onLogBP={() => setBpOpen(true)} />
+        {/* Waits for the first log in week 1 (first-run inspection #3), like the streak chip. */}
+        {profileReady && !(inFirstWeek && !firstLogDone) && <FocusCard onShowLift={() => showCard('lift')} onLogBP={() => setBpOpen(true)} />}
       </ScrollView>
 
       {howOftenOpen && unschedFirst && (
