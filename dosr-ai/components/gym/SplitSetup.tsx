@@ -34,7 +34,11 @@ export function SplitSetupSheet({ inline, onClose }: { inline?: boolean; onClose
   const [step, setStep] = useState(0);
   const [count, setCount] = useState(Math.min(6, Math.max(2, startDays.filter(Boolean).length)));
   const [split, setSplit] = useState<Fixed>(startSplit);
-  const [days, setDays] = useState<boolean[]>(startDays.slice());
+  // A plan seeded from onboarding can have 1 or 7 days; the sheet's count is 2-6, so start
+  // from that count's default days rather than open on "Pick 2 (1 picked)" with Next blocked.
+  const [days, setDays] = useState<boolean[]>(() =>
+    startDays.filter(Boolean).length === count ? startDays.slice() : DEFAULT_DAYS[count].slice(),
+  );
   const ok = step !== 1 || days.filter(Boolean).length === count;
 
   const save = () => {
