@@ -102,7 +102,9 @@ export function track<E extends keyof Events>(event: E, ...props: Events[E] exte
 type OpenPaywall = { variant: string; placement: PaywallPlacement; step: number };
 let openPaywall: OpenPaywall | null = null;
 export function setOpenPaywall(p: { variant: string; placement: PaywallPlacement } | null) {
-  openPaywall = p ? { ...p, step: -1 } : null;
+  // A second open while the sheet is up (a milestone timer over a lock tap) keeps the step
+  // already reached, or the close/purchase would read -1 for someone on the plans step.
+  openPaywall = p ? { ...p, step: openPaywall?.step ?? -1 } : null;
 }
 export function setOpenPaywallStep(step: number) {
   if (openPaywall) openPaywall.step = step;
@@ -127,7 +129,10 @@ let identified: string | null = null;
 export function identifyUser(userId: string | null) {
   if (!client || userId === identified) return;
   if (userId) client.identify(userId);
-  else if (identified) client.reset();
+  else if (identified) {
+    client.reset();
+    skipsSent.clear(); // the next account's skips are its own decisions
+  }
   identified = userId;
 }
 
