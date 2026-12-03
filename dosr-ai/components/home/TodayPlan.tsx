@@ -47,6 +47,8 @@ export type TodayPlanInput = {
     due: ScheduledItem[];
     /** The due doses not logged yet (all of a 2x daily's doses count). */
     pending: ScheduledItem[];
+    /** Doses of a compound logged today (matched the way reminders match names). */
+    loggedOf: (compound: string) => number;
     /** A compound on the stack with no "how often" yet. */
     unscheduled: string | null;
     stackLink: PlanLink | null;
@@ -153,28 +155,44 @@ export function todayPlan({ dose, lift, food, water: wt }: TodayPlanInput): { co
   }
 
   if (wt.runs) {
-  if (!wt.set || !(wt.goalOz > 0)) notes.push({ key: 'water', text: 'No water goal yet', link: wt.link });
-  else if (wt.totalOz >= wt.goalOz)
-    cols.push({ key: 'water', id: 'water', name: 'Water goal', label: 'Water', figure: water(wt.goalOz, wt.units), unit: wt.units, sub: 'goal hit', state: 'hit' });
-  else if (wt.totalOz > 0)
-    cols.push({ key: 'water', id: 'water', name: 'Water goal', label: 'Water', figure: water(wt.goalOz - wt.totalOz, wt.units), unit: `${wt.units} left`, sub: `of ${water(wt.goalOz, wt.units)}`, state: 'part' });
-  else cols.push({ key: 'water', id: 'water', name: 'Water goal', label: 'Water', figure: water(wt.goalOz, wt.units), unit: wt.units, sub: wt.why, state: 'todo' });
+    if (!wt.set || !(wt.goalOz > 0)) notes.push({ key: 'water', text: 'No water goal yet', link: wt.link });
+    else if (wt.totalOz >= wt.goalOz)
+      cols.push({ key: 'water', id: 'water', name: 'Water goal', label: 'Water', figure: water(wt.goalOz, wt.units), unit: wt.units, sub: 'goal hit', state: 'hit' });
+    else if (wt.totalOz > 0)
+      cols.push({ key: 'water', id: 'water', name: 'Water goal', label: 'Water', figure: water(wt.goalOz - wt.totalOz, wt.units), unit: `${wt.units} left`, sub: `of ${water(wt.goalOz, wt.units)}`, state: 'part' });
+    else cols.push({ key: 'water', id: 'water', name: 'Water goal', label: 'Water', figure: water(wt.goalOz, wt.units), unit: wt.units, sub: wt.why, state: 'todo' });
   }
 
   // One pillar in the row (lab "T2 for fewer pillars", proposal (c), pending his OK): a lone
   // scoreline column reads as a row missing its others, so Dose alone gets one column per compound
   // due today. Still one ask = the row becomes one ruled line (TodayPlan renders it).
   if (cols.length === 1 && cols[0].key === 'dose' && dose.due.length > 1) {
-    const perCompound = dose.due.map((d, i): PlanCol => {
+    // A 2x daily with one of two in is part-way, as on the main Dose column.
+    const stateOf = (d: ScheduledItem): ColState => {
+      const n = dose.loggedOf(d.compound);
+      return n >= (d.perDay ?? 1) ? 'hit' : n > 0 ? 'part' : 'todo';
+    };
+    // Three columns at most, so names stay readable: past that, the rest share a "+N" column.
+    const shown = dose.due.length > 3 ? dose.due.slice(0, 2) : dose.due;
+    const rest = dose.due.slice(shown.length);
+    const perCompound = shown.map((d, i): PlanCol => {
       const amt = amountOf(d.dose);
-      const left = dose.pending.includes(d);
       const times = (d.perDay ?? 1) > 1 ? ` × ${d.perDay}` : '';
       return {
-        key: 'dose', id: `dose${i}`, label: d.compound, state: left ? 'todo' : 'hit',
+        key: 'dose', id: `dose${i}`, label: d.compound, state: stateOf(d),
         figure: amt ? amt.v : String(d.perDay ?? 1), unit: amt ? `${amt.u}${times}` : (d.perDay ?? 1) > 1 ? 'doses' : 'dose',
         sub: freqLabel(d.freq),
       };
     });
+    if (rest.length) {
+      const n = rest.reduce((t, d) => t + (d.perDay ?? 1), 0);
+      const states = rest.map(stateOf);
+      perCompound.push({
+        key: 'dose', id: 'doseMore', label: `+${rest.length} more`, figure: String(n), unit: n === 1 ? 'dose' : 'doses',
+        sub: rest.map((d) => d.compound).join(', '),
+        state: states.every((x) => x === 'hit') ? 'hit' : states.some((x) => x !== 'todo') ? 'part' : 'todo',
+      });
+    }
     return { cols: perCompound, notes };
   }
   return { cols, notes };

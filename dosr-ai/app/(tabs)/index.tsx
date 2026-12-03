@@ -759,6 +759,7 @@ export default function HomeScreen() {
       noStack,
       due: scheduled,
       pending: pendingScheduled,
+      loggedOf: (c) => loggedTodayCount.get(normName(c)) ?? 0,
       unscheduled: unschedFirst?.compound ?? null,
       stackLink: planLinks && !startHereCard ? { label: 'Add your stack', onPress: goStacks } : null,
       howOftenLink: howOftenAsk && !holdHowOften ? { label: 'Set how often', onPress: () => setHowOftenOpen(true) } : null,
