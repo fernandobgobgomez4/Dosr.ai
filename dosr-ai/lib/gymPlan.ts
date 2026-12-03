@@ -182,7 +182,8 @@ const weekdayOf = (d: Date) => (d.getDay() + 6) % 7;
 /** Their weekdays are a real choice (onboarding's answers or the split setup), with at least one day
  * on and one off. The default's six days were never picked, so they never make a rest day, even
  * after a workout or an edit stamps the plan. */
-const hasRestDays = (plan: GymPlan) => plan.daysChosen === true && plan.days.some(Boolean) && !plan.days.every(Boolean);
+// A plan still exactly as onboarding seeded it counts too (plans saved before the flag existed).
+const hasRestDays = (plan: GymPlan) => (plan.daysChosen === true || plan.updatedAt === SEEDED_AT) && plan.days.some(Boolean) && !plan.days.every(Boolean);
 
 /** Today (or `date`) is one of the plan's off weekdays (Fernando 12-03: one rule, so the K card and
  * Today's plan agree). The workout served on a lifting day is still the next one in order. */
