@@ -12,9 +12,10 @@
 // Same store pattern as lib/gymSession.ts.
 //
 // iOS can't present a second Modal on top of one that's already open from another part of the
-// tree. So: confirm()/notice() are for screens, not for inside an open sheet. Close the sheet
-// first (undo does), or keep the system Alert there (account deletion, edit profile).
-import { useSyncExternalStore } from 'react';
+// tree. So a sheet that is itself a Modal renders its own <DialogHost inline /> inside it (lab
+// TFTeMJiRds2yS4eDcwo3Lk, pick 4-B: Edit profile, Delete account). While one is mounted, dialogs
+// draw there, inside the open sheet, and the root host stays out of the way.
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { IconName } from '../components/Icon';
 
 export type ConfirmOpts = {
@@ -63,10 +64,35 @@ export function notice(opts: NoticeOpts) {
   dialog = { kind: 'notice', opts, id: ++seq };
   emit();
 }
-export function closeDialog() {
-  if (!dialog) return;
+/** Closes the open dialog (only if it's still `id`, when given). true = one was open. */
+export function closeDialog(id?: number): boolean {
+  if (!dialog || (id !== undefined && dialog.id !== id)) return false;
   dialog = null;
   emit();
+  return true;
+}
+
+// Inline hosts, innermost last: the dialog draws in the newest one, else at the root.
+let hosts: number[] = [];
+let hostSeq = 0;
+const topHost = () => hosts[hosts.length - 1] ?? 0;
+/** 0 = the root host draws; otherwise only the inline host with this id does. */
+export const useTopHost = () => useSyncExternalStore(subscribe, topHost);
+/** An inline host registers itself while mounted; returns its id. */
+export function useInlineHostId(): number {
+  const [id] = useState(() => ++hostSeq);
+  useEffect(() => {
+    hosts = [...hosts, id];
+    emit();
+    return () => {
+      // A dialog drawn inside this sheet goes with it: it must never jump to the root host as a
+      // second Modal while the sheet's own Modal is still closing.
+      if (dialog && topHost() === id) dialog = null;
+      hosts = hosts.filter((h) => h !== id);
+      emit();
+    };
+  }, [id]);
+  return id;
 }
 
 export function undoable(opts: UndoOpts) {

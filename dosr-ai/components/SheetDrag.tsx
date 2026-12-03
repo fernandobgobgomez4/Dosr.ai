@@ -10,18 +10,28 @@
 //
 // Rules: down past 110 px or a quick flick closes; anything less springs back.
 // Sideways moves fail the drag, so sliders and swipeable rows keep working.
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { MOTION } from '../lib/motion';
 import { View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView, type GestureType } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 
 const CLOSE_PX = 110;
 const CLOSE_VELOCITY = 900;
+/** Off the bottom of any phone: where a dropped (or not yet risen) sheet sits. */
+export const DROP_PX = 900;
+const DROP_MS = 180;
 
 export type SheetDrag = {
   /** Put on the sheet's Animated.View: it follows the finger. */
   style: StyleProp<ViewStyle>;
+  /** How far the sheet is pushed down (0 = open, DROP_PX = gone), e.g. to fade a scrim with it. */
+  y: SharedValue<number>;
+  /**
+   * Drop the sheet the way a swipe does (180 ms), then call onClose. For buttons and scrim taps.
+   * If a finger grabs the sheet mid-drop, `cancelled` runs instead (the sheet is staying).
+   */
+  drop: (cancelled?: () => void) => void;
   /** The grip's gesture (header zone). */
   grip: GestureType;
   /** The body's gesture, run alongside its scroll view. */
@@ -30,8 +40,13 @@ export type SheetDrag = {
   onScroll: ReturnType<typeof useAnimatedScrollHandler>;
 };
 
-export function useSheetDrag(onClose: () => void): SheetDrag {
-  const y = useSharedValue(0);
+/**
+ * `enter: true` = the sheet starts below the screen and rises on MOTION.spring.soft (the confirm
+ * sheet, lab TFTeMJiRds2yS4eDcwo3Lk pick 2-B); leave it off when the Modal slides the sheet in.
+ */
+export function useSheetDrag(onClose: () => void, opts?: { enter?: boolean }): SheetDrag {
+  const enter = !!opts?.enter;
+  const y = useSharedValue(enter ? DROP_PX : 0);
   const scrollY = useSharedValue(0);
   // Where the finger was when the body's scroll reached the top: the sheet moves from there,
   // not from where the touch began, so it never jumps.
@@ -40,11 +55,22 @@ export function useSheetDrag(onClose: () => void): SheetDrag {
   closeRef.current = onClose;
   const fire = useCallback(() => closeRef.current(), []);
 
+  useEffect(() => {
+    if (enter) y.value = withSpring(0, MOTION.spring.soft);
+  }, [enter, y]);
+
+  const drop = useCallback((cancelled?: () => void) => {
+    y.value = withTiming(DROP_PX, { duration: DROP_MS }, (done) => {
+      if (done) runOnJS(fire)();
+      else if (cancelled) runOnJS(cancelled)();
+    });
+  }, [y, fire]);
+
   const gestures = useMemo(() => {
     const finish = (dy: number, vy: number) => {
       'worklet';
       if (dy > CLOSE_PX || (vy > CLOSE_VELOCITY && dy > 20)) {
-        y.value = withTiming(900, { duration: 180 }, (done) => {
+        y.value = withTiming(DROP_PX, { duration: DROP_MS }, (done) => {
           if (done) runOnJS(fire)();
         });
       } else {
@@ -81,7 +107,7 @@ export function useSheetDrag(onClose: () => void): SheetDrag {
     scrollY.value = e.contentOffset.y;
   });
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
-  return { style, onScroll, ...gestures };
+  return { style, y, drop, onScroll, ...gestures };
 }
 
 /** Gestures inside a React Native <Modal> need their own root on Android. */

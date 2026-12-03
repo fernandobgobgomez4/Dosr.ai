@@ -9,7 +9,9 @@ import {
   aboutMe,
   useSavedAnswers } from '../../components/nutrition/onboarding/state';
 import React,
-  { useMemo,
+  { useEffect,
+  useMemo,
+  useRef,
   useState } from 'react';
 import { ScrollView,
   Text,
@@ -19,6 +21,7 @@ import { BusyRow, ShutterLoader } from '../../components/ShutterLoader';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Svg, { Path, Rect } from 'react-native-svg';
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
 import { Toggle } from '../../components/Toggle';
@@ -126,6 +129,13 @@ export default function PlanWeekScreen() {
   const [error, setError] = useState<{ text: string; paywall?: boolean } | null>(null);
   const [proposal, setProposal] = useState<{ days: DayCtx[]; meals: Proposal; how: How; from?: string } | null>(null);
   const locked = entitlementsKnown && !isPaid;
+  // Which proposal is current: a new week build, Try another and Back from the skeleton all bump
+  // it, so an answer that lands for a proposal they already left is dropped (week or Redo).
+  const gen = useRef(0);
+  const leaveProposal = () => {
+    gen.current++;
+    setProposal(null);
+  };
 
   const sorted = [...picked].sort();
   const range = sorted.length ? (sorted.length === 1 ? dayShort(sorted[0]) : `${dayShort(sorted[0])} – ${dayShort(sorted[sorted.length - 1])}`) : 'No days';
@@ -227,15 +237,20 @@ export default function PlanWeekScreen() {
       return;
     }
     setBusy(only ?? 'all');
-    const r = await planDays(days.map(toWeekDay), legacyStyle, allNotes, ctx, { cooking, variety });
-    setBusy(null);
+    const mine = only ? gen.current : ++gen.current;
+    const r = await planDays(days.map(toWeekDay), legacyStyle, allNotes, ctx, { cooking, variety }).catch(() => null);
+    // A redo only clears its own spinner: a whole-week build started since keeps its skeleton.
+    if (only) setBusy((b) => (b === only ? null : b));
+    if (mine !== gen.current) return; // they left that proposal (or the skeleton) meanwhile
+    if (!only) setBusy(null);
+    if (!r) return setError({ text: "Couldn't build it this time. Try again." });
     if (!r.ok) {
       const f = aiFail(r.reason, isPaid);
       return setError({ text: f.text, paywall: f.paywall });
     }
     if (!Object.keys(r.data).length) return setError({ text: 'Nothing came back that fits. Try again.' });
     haptic('success');
-    setProposal((p) => (only && p ? { ...p, meals: { ...p.meals, ...r.data } } : { days, meals: r.data, how: 'build' }));
+    setProposal((p) => (only ? (p ? { ...p, meals: { ...p.meals, ...r.data } } : p) : { days, meals: r.data, how: 'build' }));
   };
 
   // ── The proposal, summed up ──
@@ -309,7 +324,7 @@ export default function PlanWeekScreen() {
       <Backdrop />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.sm, paddingBottom: 230, gap: SPACE.md }}>
-          <HeaderRow title="Your week" sub={`${range} · ${sub}`} onBack={() => setProposal(null)} />
+          <HeaderRow title="Your week" sub={`${range} · ${sub}`} onBack={leaveProposal} />
 
           <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <StatTile value={fmtCal(avg)} unit="avg" label={highIdx >= 0 ? `${dayShort(days[highIdx].date)} runs higher on purpose` : 'same every day'} />
@@ -422,15 +437,39 @@ export default function PlanWeekScreen() {
         </ScrollView>
 
         <Footer>
-          {busy === 'all' ? (
-            <BusyRow color={A.muted} lines={[`Planning ${days.length} days…`, 'Matching your macros…', 'Picking foods you eat…']} />
-          ) : (
-            <Btn kind="primary" size="xl" label={grocery ? `Approve week · add ${grocery} to grocery` : 'Approve week'} onPress={() => approve()} />
-          )}
+          <Btn kind="primary" size="xl" label={grocery ? `Approve week · add ${grocery} to grocery` : 'Approve week'} onPress={() => approve()} />
           <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-            <Btn size="lg" label="Try another" onPress={() => setProposal(null)} flex={1} />
+            <Btn size="lg" label="Try another" onPress={leaveProposal} flex={1} />
             <Btn size="lg" label={`Approve only ${first ? dayShort(first.date) : 'one'}`} onPress={() => first && approve(first.date)} flex={1} disabled={!first} />
           </View>
+        </Footer>
+      </SafeAreaView>
+      </View>
+    );
+  }
+
+  // ═══════════════════════ Building: the week as a skeleton ═══════════════════════
+  // Lab TFTeMJiRds2yS4eDcwo3Lk pick 3-B: straight to "Your week" while the AI writes it. The day
+  // badges are real (they picked them); only what the AI is writing pulses. Same footer loader.
+  if (busy === 'all') {
+    return (
+      <View style={{ flex: 1, backgroundColor: k.bg }}>
+      <Backdrop />
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.sm, paddingBottom: 230 /* own geometry: clears the footer, as the proposal */, gap: SPACE.md }}>
+          <HeaderRow
+            title="Your week"
+            sub={`${range} · built for you`}
+            onBack={() => {
+              gen.current++; // drop the answer when it lands
+              setBusy(null);
+            }}
+          />
+          <WeekSkeleton dates={sorted} />
+        </ScrollView>
+        <Footer>
+          <BusyRow color={A.muted} lines={[`Planning ${sorted.length} days…`, 'Matching your macros…', 'Picking foods you eat…']} />
+          <Hint text="Nothing is saved until you approve the week" />
         </Footer>
       </SafeAreaView>
       </View>
@@ -621,11 +660,7 @@ export default function PlanWeekScreen() {
       </ScrollView>
 
       <Footer>
-        {busy === 'all' ? (
-          <BusyRow color={A.muted} lines={[`Planning ${count} days…`, 'Matching your macros…', 'Picking foods you eat…']} />
-        ) : (
-          <Btn kind="primary" size="xl" left={locked ? undefined : star} label={locked ? 'Unlock with Pro' : `Plan ${count} day${count === 1 ? '' : 's'}`} onPress={() => run()} disabled={!count} />
-        )}
+        <Btn kind="primary" size="xl" left={locked ? undefined : star} label={locked ? 'Unlock with Pro' : `Plan ${count} day${count === 1 ? '' : 's'}`} onPress={() => run()} disabled={!count} />
         <Hint text="Nothing is saved until you approve the week" />
       </Footer>
     </SafeAreaView>
@@ -658,6 +693,57 @@ function StatTile({ value, unit, label, color }: { value: string; unit?: string;
         {unit ? <Text style={{ fontSize: 10.5 /* own geometry: three-up stat tile */, ...BOLD, color: A.muted }}> {unit}</Text> : null}
       </Text>
       <Text style={{ fontSize: 10.5 /* own geometry: three-up stat tile */, ...BOLD, color: A.muted }} numberOfLines={2}>{label}</Text>
+    </View>
+  );
+}
+
+/**
+ * The proposal's shape before it exists: three stat tiles and one card per picked day, with the
+ * real day badge and pulsing bars where the AI's numbers and meals will land. A pulse (opacity
+ * 0.55 to 0.9), never a shimmer: the app has no moving glow. Reduce Motion: still, at 0.7.
+ */
+function WeekSkeleton({ dates }: { dates: string[] }) {
+  const k = useKit();
+  const reduced = useReducedMotion();
+  const o = useSharedValue(reduced ? 0.7 : 0.55);
+  useEffect(() => {
+    if (reduced) return;
+    o.value = withRepeat(withTiming(0.9, { duration: 1040, easing: Easing.inOut(Easing.ease) }), -1, true);
+    return () => cancelAnimation(o);
+  }, [o, reduced]);
+  const pulse = useAnimatedStyle(() => ({ opacity: o.value }));
+  const bar = (width: `${number}%`, tall = true) => (
+    <View style={{ height: tall ? 12 : 10, width, borderRadius: tall ? 6 : 5, backgroundColor: k.colors.sub }} />
+  );
+  return (
+    <View style={{ gap: SPACE.md }} accessibilityRole="progressbar" accessibilityLabel="Building your week">
+      <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+        {(['70%', '50%', '40%'] as const).map((w) => (
+          <Animated.View key={w} style={[{ flex: 1, gap: SPACE.sm, paddingVertical: SPACE.md, paddingHorizontal: 14 /* own geometry: three-up stat tile */, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }, pulse]}>
+            {bar(w)}
+            {bar('85%', false)}
+          </Animated.View>
+        ))}
+      </View>
+      {dates.map((d, i) => (
+        <View key={d} style={{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: RADIUS.lg, paddingTop: SPACE.lg, paddingHorizontal: 14 /* own geometry: room for the meal tiles row */, paddingBottom: SPACE.md, gap: SPACE.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+            <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: k.tile, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 9.5 /* own geometry: 40 px day badge */, ...BOLD, color: A.muted }}>{dayShort(d).toUpperCase()}</Text>
+              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white, lineHeight: 16 }}>{dayNum(d)}</Text>
+            </View>
+            <Animated.View style={[{ flex: 1, gap: SPACE.sm }, pulse]}>
+              {bar(`${38 + (i % 3) * 6}%`)}
+              {bar(`${64 - (i % 3) * 8}%`, false)}
+            </Animated.View>
+          </View>
+          <Animated.View style={[{ flexDirection: 'row', gap: 6 /* own geometry: the proposal's meal tile row */ }, pulse]}>
+            {[0, 1, 2].map((m) => (
+              <View key={m} style={{ flex: 1, height: 54 /* own geometry: a meal tile's height */, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line2 }} />
+            ))}
+          </Animated.View>
+        </View>
+      ))}
     </View>
   );
 }

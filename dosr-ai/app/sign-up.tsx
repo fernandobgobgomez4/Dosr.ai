@@ -23,13 +23,7 @@ import {
 import { Pressable } from '../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
+import { ShutterLoader } from '../components/ShutterLoader';
 import { useTheme } from '../lib/ThemeContext';
 import { track } from '../lib/analytics';
 import { authMessage } from '../lib/authErrors';
@@ -47,30 +41,6 @@ import { clearPendingInviteCode, getPendingInviteCode, normalizeInviteCode, rede
 import { SocialSignIn } from '../components/SocialSignIn';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../components/Input';
-// Rotating ring — RN stand-in for the web build's CSS spin loader.
-function Spinner({ size, color }: { size: number; color: string }) {
-  const rot = useSharedValue(0);
-  useEffect(() => {
-    rot.value = withRepeat(withTiming(360, { duration: 800, easing: Easing.linear }), -1);
-  }, [rot]);
-  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${rot.value}deg` }] }));
-  return (
-    <Animated.View
-      style={[
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          borderWidth: 2,
-          borderColor: color,
-          borderTopColor: 'transparent',
-        },
-        style,
-      ]}
-    />
-  );
-}
-
 export default function SignUp() {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
@@ -199,7 +169,7 @@ export default function SignUp() {
           gap: SPACE.sm,
         }}
       >
-        {busy && <Spinner size={14} color={colors.muted} />}
+        {busy && <ShutterLoader size={14} label="Creating your account" />}
         <Text
           maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{

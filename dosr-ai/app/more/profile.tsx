@@ -18,7 +18,6 @@ import { usePendingEmail } from '../../lib/pendingEmail';
 import { usePendingSignupUserId } from '../../lib/onboardingFlag';
 import { MOTION } from '../../lib/motion';
 import {
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Linking,
@@ -56,7 +55,8 @@ import { uploadImage } from '../../lib/storageUploads';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useStreak } from '../../lib/useStreak';
 import { haptic } from '../../lib/haptics';
-import { notice } from '../../lib/dialogs';
+import { closeDialog, notice } from '../../lib/dialogs';
+import { DialogHost } from '../../components/AppDialogs';
 import { supabase } from '../../lib/supabase';
 import { Icon, type IconName } from '../../components/Icon';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
@@ -237,10 +237,14 @@ function EditProfileModal({
   const pickImage = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert(
-        'Permission needed',
-        'I need photo library access to change your profile picture.',
-      );
+      // Drawn inside this sheet (lab TFTeMJiRds2yS4eDcwo3Lk, 4-B): the fix is one tap away.
+      Keyboard.dismiss(); // the notice sits where the keyboard would be
+      notice({
+        title: 'Photo access needed',
+        body: 'DOSR-AI needs access to your photos to change your profile picture. Turn it on in Settings, then try again.',
+        icon: 'camera',
+        action: { label: 'Open Settings', onPress: () => void Linking.openSettings() },
+      });
       return;
     }
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -291,7 +295,15 @@ function EditProfileModal({
     .toUpperCase();
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={() => {
+        // Android back closes a notice drawn in this sheet first, then the sheet.
+        if (!closeDialog()) onClose();
+      }}
+    >
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -583,6 +595,8 @@ function EditProfileModal({
           </View>
         </View>
       </KeyboardAvoidingView>
+      {/* iOS won't stack a second Modal: notices from this sheet draw inside it. */}
+      <DialogHost inline />
     </Modal>
   );
 }
@@ -877,12 +891,13 @@ export default function ProfileScreen() {
   // RLS "delete using (auth.uid() = user_id)" policy. All are scoped by
   // `user_id` EXCEPT `profiles`, whose primary key is `id`.
   const handleDeleteAccount = async () => {
+    Keyboard.dismiss(); // a result notice draws at the bottom of this sheet, where the keyboard is
     setDeleting(true);
     try {
       const { data } = await supabase.auth.getSession();
       const userId = data.session?.user?.id;
       if (!userId) {
-        Alert.alert('Not signed in', 'Could not determine your account. Please try again.');
+        notice({ title: 'Not signed in', body: "Couldn't find your account, so nothing was deleted. Please try again.", icon: 'user', warn: true });
         return;
       }
 
@@ -904,7 +919,7 @@ export default function ProfileScreen() {
             : status === 401
               ? 'Your sign-in has expired, so nothing was deleted. Sign out, sign back in, then try again.'
               : "Our server couldn't finish it, so nothing was deleted. Try again in a minute.";
-        Alert.alert('Account not deleted', `${why} You're still signed in.`);
+        notice({ title: 'Account not deleted', body: `${why} You're still signed in.`, icon: 'warn', warn: true });
         return; // do NOT proceed to local wipe / sign out
       }
 
@@ -966,10 +981,12 @@ export default function ProfileScreen() {
       signOutSocial();
 
       setDeleteAccountVisible(false);
-      Alert.alert('Account deleted', 'Your account and all associated data have been deleted.');
       exitToSignIn();
+      // This sheet and screen are gone now, so the root host says it, on the sign-in screen, once
+      // the sheet's Modal has finished closing (iOS won't present one while another is closing).
+      setTimeout(() => notice({ title: 'Account deleted', body: 'Your account and all associated data have been deleted.', icon: 'check' }), 700);
     } catch {
-      Alert.alert('Deletion failed', 'Something went wrong while deleting your account. Please try again.');
+      notice({ title: 'Deletion failed', body: 'Something went wrong while deleting your account. Please try again.', icon: 'warn', warn: true });
     } finally {
       setDeleting(false);
     }
@@ -1491,6 +1508,7 @@ export default function ProfileScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => {
+          if (closeDialog()) return; // Android back closes a notice drawn in this sheet first
           if (!deleting) setDeleteAccountVisible(false);
         }}
       >
@@ -1658,6 +1676,8 @@ export default function ProfileScreen() {
           </Pressable>
         </Pressable>
         </KeyboardAvoidingView>
+        {/* The deletion results draw inside this sheet (lab TFTeMJiRds2yS4eDcwo3Lk, 4-B). */}
+        <DialogHost inline />
       </Modal>
 
       {/* Edit profile sheet */}
