@@ -27,19 +27,51 @@ const client =
       })
     : null;
 
+/**
+ * Where the one root Pro sheet was opened from. The automatic offers name their moment
+ * (onboarding's three, the first dose, a milestone); 'lock' = a tap on a Pro lock or See Pro;
+ * 'preview' = Settings' dev preview; 'unknown' = a purchase with no sheet open.
+ */
+export type PaywallPlacement =
+  | 'after_deal'
+  | 'after_food_plan'
+  | 'after_verify'
+  | 'first_dose'
+  | 'milestone_meal'
+  | 'milestone_workout'
+  | 'milestone_pr'
+  | 'milestone_protein'
+  | 'lock'
+  | 'preview'
+  | 'unknown';
+
+/** Why an automatic Pro offer that was due didn't show. */
+export type PaywallSkipReason =
+  | 'pro_unknown' // the entitlement wasn't known yet (cold start), and a miss is a miss
+  | 'already_pro'
+  | 'workout_live' // design gate 12: nothing pops up mid-workout
+  | 'daily_budget' // today's one automatic sheet was already spent (lib/autoPaywall.ts)
+  | 'tour' // the first-run tour was running
+  | 'sheet_open'; // the paywall or the Pro welcome was already on screen
+
 /** Why a coach reply was reported (components/CoachReportSheet). */
 export type CoachReportReason = 'unsafe' | 'offensive' | 'other';
 
 type Events = {
   onboarding_step: { step: string; index: number };
   onboarding_done: undefined;
-  paywall_shown: { variant: string };
-  paywall_closed: undefined;
+  paywall_shown: { variant: string; placement: PaywallPlacement };
+  // step = the trial flow's step on screen when they closed it (0 safety, 1 reminder, 2 plans;
+  // -1 = the sheet never reported one). A close that comes with a purchase is not sent.
+  paywall_closed: { variant: string; placement: PaywallPlacement; step: number };
+  // An automatic offer that was due but didn't open, and why. Once per placement + reason per run.
+  paywall_skipped: { placement: PaywallPlacement; reason: PaywallSkipReason };
   // Where the once-per-account onboarding Pro sheet opened (queue #49, so PostHog can measure the
   // placement): right after The Deal, after the food builder saves, or on the first Home after an
   // email confirm. Fires alongside paywall_shown { variant: 'onboarding' }.
   onboarding_paywall: { placement: 'after_deal' | 'after_food_plan' | 'after_verify' };
-  purchase: { result: 'ok' | 'cancelled' | 'failed'; plan: string };
+  // variant + placement = the sheet that was open when they bought ('unknown' if none was).
+  purchase: { result: 'ok' | 'cancelled' | 'failed'; plan: string; variant: string; placement: PaywallPlacement };
   // How onboarding ended: the first-step card, Go to Home, or the food builder; skipped = header Skip used.
   onboarding_exit: { to: 'first_step' | 'home' | 'food_builder'; skipped: boolean };
   // The trial flow's steps (0 safety, 1 reminder, 2 plans) as they're reached.
@@ -62,6 +94,31 @@ type Events = {
 
 export function track<E extends keyof Events>(event: E, ...props: Events[E] extends undefined ? [] : [Events[E]]) {
   client?.capture(event, props[0]);
+}
+
+// ── The open paywall ────────────────────────────────────────────────────────
+// One root sheet (app/_layout.tsx), so one open paywall at a time: RevenueCatContext sets it on
+// open and clears it on close, the sheet reports its step, and purchase / paywall_closed read it.
+type OpenPaywall = { variant: string; placement: PaywallPlacement; step: number };
+let openPaywall: OpenPaywall | null = null;
+export function setOpenPaywall(p: { variant: string; placement: PaywallPlacement } | null) {
+  openPaywall = p ? { ...p, step: -1 } : null;
+}
+export function setOpenPaywallStep(step: number) {
+  if (openPaywall) openPaywall.step = step;
+}
+export function getOpenPaywall(): OpenPaywall {
+  return openPaywall ?? { variant: 'unknown', placement: 'unknown', step: -1 };
+}
+
+// Once per decision: the same placement skipped for the same reason is sent once per app run,
+// so a hook that re-checks on a re-render can't flood PostHog.
+const skipsSent = new Set<string>();
+export function trackPaywallSkip(placement: PaywallPlacement, reason: PaywallSkipReason) {
+  const key = `${placement}:${reason}`;
+  if (skipsSent.has(key)) return;
+  skipsSent.add(key);
+  track('paywall_skipped', { placement, reason });
 }
 
 // Supabase user id only (a random uuid, no email). Reset only after a real sign-out, so the

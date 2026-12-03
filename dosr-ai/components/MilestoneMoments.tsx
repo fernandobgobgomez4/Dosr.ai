@@ -22,6 +22,7 @@ import { useCelebrate, type MomentArt } from './Celebration';
 import { useAutoPaywallBudget } from '../lib/autoPaywall';
 import { useGymBusy } from '../lib/gymSession';
 import { useLiteLiftOpen } from '../lib/liteLift';
+import { trackPaywallSkip } from '../lib/analytics';
 
 type Kind = 'meal' | 'workout' | 'pr' | 'protein';
 type Seen = { done: Partial<Record<Kind, string>> };
@@ -88,12 +89,25 @@ export function MilestoneMoments() {
     const m = MOMENTS[kind];
     haptic('success');
     celebrate({ level: 'modal', big: true, title: m.title, body: m.body, art: m.art, kicker: m.kicker, stat, confetti: true });
-    const paywall = entitlementsKnown && !isPaid && budget.available && !isTourEventsActive() && !paywallVisible && !welcomeVisible;
+    // The first that earned a paywall, and why it didn't get one (PostHog paywall_skipped).
+    const skip = !entitlementsKnown
+      ? 'pro_unknown'
+      : isPaid
+        ? 'already_pro'
+        : !budget.available
+          ? 'daily_budget'
+          : isTourEventsActive()
+            ? 'tour'
+            : paywallVisible || welcomeVisible
+              ? 'sheet_open'
+              : null;
     setSeen((s) => ({ done: { ...s.done, [kind]: today } }));
-    if (paywall) {
+    const placement = `milestone_${kind}` as const;
+    if (skip) trackPaywallSkip(placement, skip);
+    else {
       budget.spend();
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => presentPaywall(), PAYWALL_AFTER_MS);
+      timer.current = setTimeout(() => presentPaywall('default', { placement }), PAYWALL_AFTER_MS);
     }
   };
 

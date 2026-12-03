@@ -21,6 +21,7 @@ import { SHUTTER_LIFETIME } from '../components/ShutterToast';
 import { useAutoPaywallBudget } from './autoPaywall';
 import { gymState, useGymBusy } from './gymSession';
 import { setSheetComing } from './sheetComing';
+import { trackPaywallSkip } from './analytics';
 
 // The first dose of the day gets the ring toast; the sheet slides up a beat
 // after it has left.
@@ -50,6 +51,14 @@ function openAfterToast(open: () => void) {
   syncComing();
 }
 
+// Why a first dose that earned the sheet doesn't get it (PostHog paywall_skipped), or null.
+function firstDoseSkip(known: boolean, paid: boolean, budgetLeft: boolean) {
+  if (!known) return 'pro_unknown' as const;
+  if (paid) return 'already_pro' as const;
+  if (!budgetLeft) return 'daily_budget' as const;
+  return null;
+}
+
 export function useFirstDosePaywall() {
   const { doses, hydrated } = useAppData();
   const { userId, hydrated: userHydrated } = useLocalUserId();
@@ -71,16 +80,22 @@ export function useFirstDosePaywall() {
       syncComing();
       // Went Pro during the workout: nothing to offer.
       if (!isPaid) openAfterToast(open);
+      else trackPaywallSkip('first_dose', 'already_pro');
       return;
     }
     if (inGym || !heldFirstDose.current) return;
     heldFirstDose.current = false;
     syncComing();
     // Same checks as the immediate path: they may have gone Pro, or spent today's paywall, meanwhile.
-    if (shown || !entitlementsKnown || isPaid || !budget.available) return;
+    if (shown) return;
+    const skip = firstDoseSkip(entitlementsKnown, isPaid, budget.available);
+    if (skip) {
+      trackPaywallSkip('first_dose', skip);
+      return;
+    }
     setShown(true);
     budget.spend();
-    openAfterToast(() => presentPaywall('first-dose'));
+    openAfterToast(() => presentPaywall('first-dose', { placement: 'first_dose' }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inGym]);
 
@@ -90,8 +105,12 @@ export function useFirstDosePaywall() {
   return useCallback((): boolean => {
     if (!hydrated || !userHydrated || !shownHydrated || shown) return false;
     if (doses.length > 0) return false;
-    if (!entitlementsKnown || isPaid) return false;
-    if (!budget.available) return false; // a milestone paywall already showed today
+    // Due but not shown (cold start, Pro, or a milestone paywall already showed today): say why.
+    const skip = firstDoseSkip(entitlementsKnown, isPaid, budget.available);
+    if (skip) {
+      trackPaywallSkip('first_dose', skip);
+      return false;
+    }
     if (gymState().workout) {
       heldFirstDose.current = true; // shows once the workout ends
       syncComing();
@@ -99,7 +118,7 @@ export function useFirstDosePaywall() {
     }
     setShown(true);
     budget.spend();
-    openAfterToast(() => presentPaywall('first-dose'));
+    openAfterToast(() => presentPaywall('first-dose', { placement: 'first_dose' }));
     return true;
   }, [
     hydrated,

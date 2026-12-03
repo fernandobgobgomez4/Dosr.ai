@@ -23,7 +23,7 @@ import { scopedKey, useLocalUserId } from './localUserId';
 import { usePersistentState } from './storage';
 import { useRevenueCat } from './RevenueCatContext';
 import { gymState } from './gymSession';
-import { track } from './analytics';
+import { track, trackPaywallSkip } from './analytics';
 import { setSheetComing } from './sheetComing';
 import { useAutoPaywallBudget } from './autoPaywall';
 
@@ -51,13 +51,18 @@ export function useOnboardingPaywall() {
       // The email path waits for its moment instead: only Pro or an actual showing ends it,
       // so confirming mid-workout doesn't lose it (it opens on the next Home without one).
       if (isPaid) setAfterVerify(false);
-      if (!entitlementsKnown || isPaid || gymState().workout) return false;
+      // Due but not shown: say why (PostHog paywall_skipped), once per decision.
+      const skip = !entitlementsKnown ? 'pro_unknown' : isPaid ? 'already_pro' : gymState().workout ? 'workout_live' : null;
+      if (skip) {
+        trackPaywallSkip(placement, skip);
+        return false;
+      }
       setAfterVerify(false);
       setShown(true);
       budget.spend(); // today's one automatic sheet: a first dose logged today gets none
       // Re-check at open time: a workout started during the toast still wins (rule 12).
       const present = () => {
-        presentPaywall('onboarding');
+        presentPaywall('onboarding', { placement });
         track('onboarding_paywall', { placement });
       };
       if (delayMs > 0) {
@@ -65,6 +70,7 @@ export function useOnboardingPaywall() {
         setTimeout(() => {
           setSheetComing('onboarding', false);
           if (!gymState().workout) present();
+          else trackPaywallSkip(placement, 'workout_live'); // the flag is spent: this one is gone
         }, delayMs);
       } else present();
       return true;

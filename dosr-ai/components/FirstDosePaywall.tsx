@@ -36,7 +36,7 @@ import { PlanOption, PlanSkeleton, PRIVACY_URL, TERMS_URL } from './Paywall';
 import { useTheme } from '../lib/ThemeContext';
 import { useOnAccent } from './nutrition/kit';
 import { useOpenMount } from '../lib/useOpenMount';
-import { track } from '../lib/analytics';
+import { setOpenPaywallStep, track } from '../lib/analytics';
 import { CARD_DEPTH } from '../lib/depth';
 import { ACCENTS, fonts, MACRO, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { Backdrop } from './Backdrop';
@@ -190,6 +190,10 @@ function FirstDosePaywallSheet({
     setStepped(true);
     setStep(0);
   }, [visible, hasTrial]);
+  // The step on screen, so paywall_closed can say where they left (lib/analytics.ts).
+  useEffect(() => {
+    if (visible) setOpenPaywallStep(step);
+  }, [visible, step]);
   // null = not asked yet in this sheet; false = they said no (step 3 says so).
   const [notifOk, setNotifOk] = useState<boolean | null>(null);
   const next = () => {

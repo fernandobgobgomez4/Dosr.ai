@@ -26,7 +26,7 @@ import Purchases, {
   type PurchasesPackage,
 } from 'react-native-purchases';
 import { useSession } from './SessionContext';
-import { track } from './analytics';
+import { getOpenPaywall, setOpenPaywall, track, trackPaywallSkip, type PaywallPlacement } from './analytics';
 
 // Entitlement identifier configured in the RevenueCat dashboard. Exact spelling
 // matters (note the period + capitalization).
@@ -134,8 +134,11 @@ type RevenueCatValue = {
   // itself calls useRevenueCat(), so importing it would be a circular import.
   paywallVisible: boolean;
   paywallVariant: PaywallVariant;
-  /** Never opens for a Pro user; `preview` (Settings' dev buttons) opens it anyway. */
-  presentPaywall: (variant?: PaywallVariant, opts?: { preview?: boolean }) => void;
+  /**
+   * Never opens for a Pro user; `preview` (Settings' dev buttons) opens it anyway.
+   * `placement` names the moment for PostHog (lib/analytics.ts); a lock tap leaves it out.
+   */
+  presentPaywall: (variant?: PaywallVariant, opts?: { preview?: boolean; placement?: PaywallPlacement }) => void;
   dismissPaywall: () => void;
   // The post-purchase screens (components/ProWelcome.tsx). A paywall's purchase or restore
   // calls armWelcome(); it opens the moment the entitlement is active, whichever of the two
@@ -205,16 +208,26 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   }, [welcomeArmedAt, disarmWelcome]);
   // Sign-out or another account: whatever was armed belonged to the last one.
   useEffect(() => disarmWelcome(), [userId, disarmWelcome]);
-  const presentPaywall = useCallback((variant: PaywallVariant = 'default', opts?: { preview?: boolean }) => {
-    if (isPaidRef.current && !opts?.preview) return;
-    setPaywallVariant(variant);
-    setPaywallVisible(true);
-    if (!opts?.preview) track('paywall_shown', { variant });
-  }, []);
+  const presentPaywall = useCallback(
+    (variant: PaywallVariant = 'default', opts?: { preview?: boolean; placement?: PaywallPlacement }) => {
+      const placement: PaywallPlacement = opts?.preview ? 'preview' : (opts?.placement ?? 'lock');
+      if (isPaidRef.current && !opts?.preview) {
+        // An automatic offer whose timer outlived their free tier (went Pro during the wait).
+        if (placement !== 'lock') trackPaywallSkip(placement, 'already_pro');
+        return;
+      }
+      setPaywallVariant(variant);
+      setPaywallVisible(true);
+      setOpenPaywall({ variant, placement });
+      if (!opts?.preview) track('paywall_shown', { variant, placement });
+    },
+    [],
+  );
   const dismissPaywall = useCallback(() => {
     setPaywallVisible(false);
     if (silenceCloseRef.current) silenceCloseRef.current = false;
-    else track('paywall_closed');
+    else track('paywall_closed', getOpenPaywall());
+    setOpenPaywall(null);
   }, []);
   // Order-proof (C4 #22): the purchase's customer info and the sheet's close can land in either
   // order or in one batched render; the welcome only needs a fresh arm and "Pro".
@@ -416,15 +429,17 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
 
   const purchasePackage = useCallback(async (pkg: PurchasesPackage): Promise<PurchaseResult> => {
     if (!purchasesAvailable) return { ok: false, reason: 'not_loaded', message: NOT_LOADED_MSG };
+    // The sheet that sold it, read before the store's own sheet (the close can't land until after).
+    const { variant, placement } = getOpenPaywall();
     try {
       const { customerInfo: info } = await Purchases.purchasePackage(pkg);
       setCustomerInfo(info);
-      track('purchase', { result: 'ok', plan: pkg.packageType });
+      track('purchase', { result: 'ok', plan: pkg.packageType, variant, placement });
       return { ok: true };
     } catch (e) {
       console.warn('[RevenueCat] purchasePackage failed:', e);
       const err = mapPurchaseError(e);
-      track('purchase', { result: err.reason === 'cancelled' ? 'cancelled' : 'failed', plan: pkg.packageType });
+      track('purchase', { result: err.reason === 'cancelled' ? 'cancelled' : 'failed', plan: pkg.packageType, variant, placement });
       return { ok: false, ...err };
     }
   }, []);
