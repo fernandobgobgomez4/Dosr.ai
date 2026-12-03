@@ -29,7 +29,7 @@ import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, estimate1RM, sessionBest1RM, type Lif
 import { liftAnim } from '../../lib/liftAnim';
 import { routeFor } from '../../lib/liftLoaders';
 import { fmtClock, secondsLeft, useRest } from '../../lib/restTimer';
-import { dayName, liftsFor, nextDay, splitName, type DayKey } from '../../lib/gymPlan';
+import { dayName, isRestDay, liftsFor, nextDay, splitName, type DayKey } from '../../lib/gymPlan';
 import { swapOptions } from '../../lib/liftSwap';
 import {
   closeSummary,
@@ -951,7 +951,7 @@ function GymPillLive({ w }: { w: GymWorkout }) {
   );
 }
 
-/** Today's day for the Home card: the live workout's, else the next one in order. */
+/** Today's day for the Home card: the live workout's, else the next one in order; `rest` on an off weekday. */
 export function useGymToday() {
   const { gymPlan, liftSessions } = useAppData();
   const w = useGymSelector(selGymBrief, sameGymBrief);
@@ -966,6 +966,9 @@ export function useGymToday() {
     : ended
       ? ended.done
       : lifts.filter((id) => liftSessions.some((s) => s.date === ds && s.exerciseId === id));
-  return { day, live: !!w, endedToday: !!ended, lifts, doneIds, currentLift: w?.currentLift, currentSet: w ? w.currentSet : -1, setsOf: w?.setsOf ?? 0, doneSets: w?.doneSets ?? 0, totalSets: w?.totalSets ?? 0 };
+  // An off weekday is a rest day (Fernando 12-03), unless a workout runs or ran today. The day stays
+  // the next one in order, so Gym Mode can still start it from the K card.
+  const rest = !w && !ended && isRestDay(gymPlan, today);
+  return { day, rest, live: !!w, endedToday: !!ended, lifts, doneIds, currentLift: w?.currentLift, currentSet: w ? w.currentSet : -1, setsOf: w?.setsOf ?? 0, doneSets: w?.doneSets ?? 0, totalSets: w?.totalSets ?? 0 };
 }
 

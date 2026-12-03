@@ -70,7 +70,7 @@ import { FoodLogSheet, LiftLogSheet, currentMeal } from '../../components/home/H
 import { GymStartSheet } from '../../components/gym/GymStartSheet';
 import { useGymToday } from '../../components/gym/GymMode';
 import { gymState, openGym, useGymBusy } from '../../lib/gymSession';
-import { DAY_SHORT, dayName as planDayName, liftsFor } from '../../lib/gymPlan';
+import { DAY_SHORT, dayName as planDayName, daysToNextLift, liftsFor } from '../../lib/gymPlan';
 import { firstPlanLift } from '../../lib/liftAnim';
 import { WaterLite } from '../../components/home/lite/WaterLite';
 import { QuickLogLite } from '../../components/home/lite/QuickLogLite';
@@ -532,6 +532,9 @@ export default function HomeScreen() {
   // Day 1 before the first log: just the hand and the first step (no streak at 0, no email nudge yet).
   const firstLogMoment = firstDay === 1 && !firstLogDone;
   const handParts: HandPart[] = [];
+  // Today is an off weekday in their gym plan (one rule in useGymToday, shared by the K card and
+  // Today's plan). Not while the first-week guide is asking a lifter for their first lift.
+  const liftRest = gymToday.rest && !(showGuide && !firstLogDone && firstKey === 'lift');
   // The Ace stays in the hand whenever there's a stack (Alex 1.0.5: it vanished the day after a
   // shot, so a weekly user lost the one-tap way in). Nothing due today = a "Rest" card, goal 0,
   // that still opens Log Dose and never blocks the Royal hand.
@@ -585,12 +588,14 @@ export default function HomeScreen() {
   // In week 1 every card is on Home (the First week card points at each one), as :294 promises.
   if ((liftSessions.length > 0 || profile.focus.includes('lift') || gymToday.live || inFirstWeek) && gymToday.lifts.length > 0) {
     const lifted = gymToday.doneIds.length;
+    // A rest day (an off weekday in their plan) reads "Rest", goal 0, like the Ace on a dose rest day:
+    // it neither blocks a royal hand nor takes over Next up, and a tap still opens Gym Mode.
     // Shown only because it's week 1 (they didn't pick lifting): the card is there to find, but it
     // doesn't block a royal hand or take over Next up (goal 0, like the Ace on a rest day).
     const onlyForWeekOne = !(liftSessions.length > 0 || profile.focus.includes('lift') || gymToday.live);
-    const goal = onlyForWeekOne && lifted === 0 ? 0 : gymToday.lifts.length;
+    const goal = liftRest || (onlyForWeekOne && lifted === 0) ? 0 : gymToday.lifts.length;
     handParts.push({
-      key: 'lift', label: 'Lift', n: lifted, goal, pips: Math.max(1, Math.min(goal, 8)), filled: Math.min(lifted, 8), live: gymToday.live,
+      key: 'lift', label: liftRest ? 'Rest' : 'Lift', n: lifted, goal, pips: Math.max(1, Math.min(goal, 8)), filled: Math.min(lifted, 8), live: gymToday.live,
       // Mid-workout the card goes straight back into Gym Mode.
       onTap: () => (gymToday.live ? openGym() : play('lift')),
       onHold: () => router.push('/more/lifts' as never),
@@ -730,6 +735,14 @@ export default function HomeScreen() {
   // The "Start here" card below asks for the stack itself.
   const startHereCard = !inFirstWeek && !cameWithoutCompounds && noStack;
   const planDay = gymToday.day;
+  // "Legs Mon": the day type served next and the weekday it falls on.
+  const restIn = liftRest ? daysToNextLift(gymPlan) : null;
+  const liftRestNext = (() => {
+    if (restIn == null || !planDay) return null;
+    const t = new Date();
+    const on = new Date(t.getFullYear(), t.getMonth(), t.getDate() + restIn).toLocaleDateString(undefined, { weekday: 'short' });
+    return `${DAY_SHORT[planDay] ?? planDayName(gymPlan, planDay)} ${on}`;
+  })();
   const todaysPlan = todayPlan({
     dose: {
       runs: !noStack || profile.focus.includes('cmpd'),
@@ -742,8 +755,8 @@ export default function HomeScreen() {
     },
     lift: {
       runs: liftSessions.length > 0 || profile.focus.includes('lift') || gymToday.live,
-      rest: false,
-      restNext: null,
+      rest: liftRest,
+      restNext: liftRestNext,
       day: planDay ? DAY_SHORT[planDay] ?? planDayName(gymPlan, planDay) : null,
       lifts: gymToday.lifts.length,
       done: gymToday.doneIds.length,

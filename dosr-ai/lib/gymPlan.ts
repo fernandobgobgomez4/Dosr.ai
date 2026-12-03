@@ -174,6 +174,28 @@ export function liftsFor(plan: GymPlan, day: DayKey): PlanLift[] {
   return plan.lifts[day] ?? templateFor(day);
 }
 
+/** Weekday index, Mon = 0 (the plan's own order). */
+const weekdayOf = (d: Date) => (d.getDay() + 6) % 7;
+
+/** Their weekdays are a real choice: onboarding's answers or a saved plan, with at least one day on
+ * and one off. The bare default's six days were never picked, so it never makes a rest day. */
+const hasRestDays = (plan: GymPlan) =>
+  plan.updatedAt > new Date(0).toISOString() && plan.days.some(Boolean) && !plan.days.every(Boolean);
+
+/** Today (or `date`) is one of the plan's off weekdays (Fernando 12-03: one rule, so the K card and
+ * Today's plan agree). The workout served on a lifting day is still the next one in order. */
+export function isRestDay(plan: GymPlan, date: Date = new Date()): boolean {
+  return hasRestDays(plan) && !plan.days[weekdayOf(date)];
+}
+
+/** Days from `date` to the next lifting weekday (1 = tomorrow), or null with no rest-day rule. */
+export function daysToNextLift(plan: GymPlan, date: Date = new Date()): number | null {
+  if (!hasRestDays(plan)) return null;
+  const w = weekdayOf(date);
+  for (let i = 1; i <= 7; i++) if (plan.days[(w + i) % 7]) return i;
+  return null;
+}
+
 /** The week strip: each weekday's day type ('rest' when off), filled in order. */
 export function weekStrip(plan: GymPlan): (DayKey | 'rest')[] {
   const seq = sequence(plan);
