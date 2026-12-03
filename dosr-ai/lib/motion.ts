@@ -52,6 +52,10 @@ export const MOTION = {
     wheelOpen: { damping: 16, stiffness: 340, mass: 0.6 }, // shutter More wheel opening
     wheelClose: { damping: 22, stiffness: 300, mass: 0.55 }, // shutter More wheel closing
     sheetSnap: { damping: 20, stiffness: 240 }, // a sheet springing back after a short drag (SheetDrag)
+    // Water "pour and settle" (lab G6E2evRHENbqe6hJxn4nLL M2, his pick 12-03). A tween, not a spring:
+    // the level pours for ms + msPerOz × the drink (cup 404, bottle 692), leading with the J card's
+    // wave, then sloshes once on handSettle. Undo drains over duration.base.
+    pour: { ms: 260, msPerOz: 18 },
   },
   // Stagger step (ms) for entrance reveals; cap total so screens never feel slow.
   stagger: 55,

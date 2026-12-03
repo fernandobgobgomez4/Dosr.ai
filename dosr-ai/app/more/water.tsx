@@ -1,7 +1,7 @@
 // Water v2 — the water screen (canvas "Water"), with the custom amount (canvas
 // "Custom amount") and Alex's full settings (canvas "Water settings") as sheets
 // over it. Water is always cyan, whatever the accent.
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,8 +12,9 @@ import { Toggle } from '../../components/Toggle';
 import { TimePickerField, nowHHMM } from '../../components/TimePickerField';
 import { Backdrop } from '../../components/Backdrop';
 import { Vessel } from '../../components/water/parts';
+import { PourBar, PourCount, useDrinkPress, usePour } from '../../components/water/pour';
 import { WaterSettingsBody } from '../../components/water/WaterSettings';
-import { A, Bar, BOLD, Btn, Card, IconBtn, MONO, Rule, Seg, Sheet, SheetTitle, Tag, useKit } from '../../components/nutrition/kit';
+import { A, BOLD, Btn, Card, IconBtn, MONO, Rule, Seg, Sheet, SheetTitle, Tag, useKit } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { localDateStr, shiftDays } from '../../lib/dates';
@@ -60,10 +61,17 @@ export default function WaterScreen() {
   const day = wakingDay(plan, now);
   const hoursAwake = Math.max(1, day.end - day.start);
 
-  const logDrink = (oz: number) => {
-    haptic('medium');
-    w.log(oz);
-  };
+  const { log } = w;
+  const logDrink = useCallback(
+    (oz: number) => {
+      haptic('medium');
+      log(oz);
+    },
+    [log],
+  );
+  // M2 "pour and settle" (12-03): the level leaves as the finger lands, the number counts up with it.
+  const pour = usePour(totalOz);
+  const pressFor = useDrinkPress(pour, logDrink);
   const toggleNudge = async () => {
     if (!plan.nudge && !(await requestNotificationPermission())) return;
     setPlan((p) => ({ ...p, nudge: !p.nudge }));
@@ -125,7 +133,7 @@ export default function WaterScreen() {
               <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Today</Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
                 {/* own geometry: the hero numeral, tuned with its 46 lineHeight */}
-                <Text style={{ fontSize: 44, ...BOLD, color: A.water, letterSpacing: -2, lineHeight: 46 }}>{toUnit(totalOz, u).toLocaleString()}</Text>
+                <PourCount level={pour.level} initialOz={totalOz} units={u} style={{ fontSize: 44, ...BOLD, color: A.water, letterSpacing: -2, lineHeight: 46 }} />
                 <Text style={{ fontSize: SIZE.md, ...BOLD, color: A.muted }}>/ {fmt(goalOz, u)}</Text>
               </View>
             </View>
@@ -135,7 +143,7 @@ export default function WaterScreen() {
             </View>
           </View>
           <View style={{ gap: SPACE.sm }}>
-            <Bar pct={goalOz > 0 ? totalOz / goalOz : 0} color={A.water} height={26} pace={done ? null : pace} />
+            <PourBar pour={pour} goalOz={goalOz} color={A.water} height={26} pace={done ? null : pace} done={done} />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               {/* own geometry: two small labels share this row */}
               <Text style={{ fontSize: 12, ...BOLD, color: k.accent, flexShrink: 1 }}>
@@ -153,7 +161,7 @@ export default function WaterScreen() {
               {plan.buttons.slice(0, 3).map((b) => (
                 <Pressable
                   key={b.id}
-                  onPress={() => logDrink(b.oz)}
+                  {...pressFor(b.oz)}
                   accessibilityRole="button"
                   accessibilityLabel={`Log ${b.label}, ${fmt(b.oz, u)}`}
                   style={{ flex: 1, height: 72, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: SPACE.xs }}

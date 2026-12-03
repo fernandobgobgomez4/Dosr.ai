@@ -3,21 +3,23 @@
 // pace tick, "One bottle puts you back on pace", the drink buttons with the
 // 4 px edge, and the drinks logged while it's open as undo chips. Each tap logs
 // straight away, the way the Water screen does. Water wears its part colour (Cyan; Violet for a Cyan-accent user).
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../../Pressable';
 import { Icon } from '../../Icon';
 import { Vessel } from '../../water/parts';
-import { A, Bar, BOLD, MONO, Rule, useKit } from '../../nutrition/kit';
+import { A, BOLD, MONO, Rule, useKit } from '../../nutrition/kit';
+import { PourBar, PourCount, useDrinkPress, type Pour } from '../../water/pour';
 import { LiteSheet } from '../LiteSheet';
 import { haptic } from '../../../lib/haptics';
 import { RADIUS, SIZE, SPACE } from '../../../lib/theme';
-import { DEFAULT_BED, DEFAULT_WAKE, dayFraction, fmt, shapeFor, shortClock, toUnit, useWater } from '../../../lib/water';
+import { DEFAULT_BED, DEFAULT_WAKE, dayFraction, fmt, shapeFor, shortClock, useWater } from '../../../lib/water';
 
 const timeOf = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
-export function WaterLite({ onClose, above }: { onClose: () => void; above?: React.ReactNode }) {
+/** `pour` is Home's (the played J card above the sheet fills from the same level). */
+export function WaterLite({ onClose, above, pour }: { onClose: () => void; above?: React.ReactNode; pour: Pour }) {
   const k = useKit();
   const router = useRouter();
   const w = useWater();
@@ -33,11 +35,17 @@ export function WaterLite({ onClose, above }: { onClose: () => void; above?: Rea
   const [mine, setMine] = useState<number[]>([]);
   const added = w.entries.filter((e) => mine.includes(e.t));
 
-  const drink = (oz: number) => {
-    haptic('medium');
-    const t = w.log(oz, Date.now()); // the stored time, bumped if it collided (C3 #43)
-    setMine((m) => [...m, t]);
-  };
+  const { log } = w;
+  const drink = useCallback(
+    (oz: number) => {
+      haptic('medium');
+      const t = log(oz, Date.now()); // the stored time, bumped if it collided (C3 #43)
+      setMine((m) => [...m, t]);
+    },
+    [log],
+  );
+  // M2 (12-03): the level leaves as the finger lands; the drink is saved on the tap.
+  const pressFor = useDrinkPress(pour, drink);
 
   return (
     <LiteSheet
@@ -63,7 +71,7 @@ export function WaterLite({ onClose, above }: { onClose: () => void; above?: Rea
           <View style={{ gap: 2 }}>
             <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Today</Text>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
-              <Text style={{ fontSize: SIZE.display, ...BOLD, color: A.water, letterSpacing: -2, lineHeight: 46 }}>{toUnit(totalOz, u).toLocaleString()}</Text>
+              <PourCount level={pour.level} initialOz={totalOz} units={u} style={{ fontSize: SIZE.display, ...BOLD, color: A.water, letterSpacing: -2, lineHeight: 46 }} />
               <Text style={{ fontSize: SIZE.md, ...BOLD, color: A.muted }}>/ {fmt(goalOz, u)}</Text>
             </View>
           </View>
@@ -72,7 +80,7 @@ export function WaterLite({ onClose, above }: { onClose: () => void; above?: Rea
           </View>
         </View>
         <View style={{ gap: SPACE.sm }}>
-          <Bar pct={goalOz > 0 ? totalOz / goalOz : 0} color={A.water} height={26} pace={done ? null : pace} />
+          <PourBar pour={pour} goalOz={goalOz} color={A.water} height={26} pace={done ? null : pace} done={done} />
           <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.accent }}>
             {done ? 'Goal hit · nice' : behind ? (cover ? `One ${cover.label.toLowerCase()} puts you back on pace` : `${fmt(behindOz, u)} to catch up`) : 'On pace'}
           </Text>
@@ -82,7 +90,7 @@ export function WaterLite({ onClose, above }: { onClose: () => void; above?: Rea
           {plan.buttons.slice(0, 3).map((b) => (
             <Pressable
               key={b.id}
-              onPress={() => drink(b.oz)}
+              {...pressFor(b.oz)}
               accessibilityRole="button"
               accessibilityLabel={`Log ${b.label}, ${fmt(b.oz, u)}`}
               style={{ flex: 1, height: 76, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: SPACE.xs }}

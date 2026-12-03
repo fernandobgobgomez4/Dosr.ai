@@ -73,6 +73,7 @@ import { gymState, openGym, useGymBusy } from '../../lib/gymSession';
 import { DAY_SHORT, dayName as planDayName, daysToNextLift, liftsFor } from '../../lib/gymPlan';
 import { firstPlanLift } from '../../lib/liftAnim';
 import { WaterLite } from '../../components/home/lite/WaterLite';
+import { usePour } from '../../components/water/pour';
 import { QuickLogLite } from '../../components/home/lite/QuickLogLite';
 import { LiftLite } from '../../components/home/lite/LiftLite';
 import { usePersistentState } from '../../lib/storage';
@@ -478,6 +479,8 @@ export default function HomeScreen() {
   // the likely answer (never a blind log: every log keeps its data). Holding a
   // card opens its page. Next up below says the one thing to do now.
   const water = useWater();
+  // The Water sheet's pour (M2, 12-03): the sheet's bar and the played J card above it share it.
+  const waterPour = usePour(water.totalOz);
   const { meals, eaten, targets, hasTargets } = useNutrition();
   const liftPlan = useMemo(
     () => planNext(liftSessions, [...LIFT_EXERCISES, ...customExercises], todayStr),
@@ -618,7 +621,14 @@ export default function HomeScreen() {
   }, [royalToday, sealed, todayStr, setSealed, idReady, sealedReady]);
 
   const playedPart = playRect ? handParts.find((p) => p.key === playRect.key) : undefined;
-  const playedCard = playRect && playedPart ? <PlayedCard part={playedPart} rect={playRect.rect} /> : undefined;
+  const playedCard =
+    playRect && playedPart ? (
+      <PlayedCard
+        part={playedPart}
+        rect={playRect.rect}
+        pour={playedPart.key === 'water' ? { level: waterPour.level, amp: waterPour.amp, goalOz: water.goalOz, units: water.plan.units } : undefined}
+      />
+    ) : undefined;
   const planFirstId = gymToday.lifts.find((id) => !gymToday.doneIds.includes(id));
   const planFirst = planFirstId ? [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === planFirstId) : undefined;
   // The lift the K card's sheet shows (today's plan) is the one "Log one lift" opens, so it counts
@@ -983,7 +993,7 @@ export default function HomeScreen() {
         />
       )}
 
-      {playing === 'water' && <WaterLite onClose={endPlay} above={playedCard} />}
+      {playing === 'water' && <WaterLite onClose={endPlay} above={playedCard} pour={waterPour} />}
       {playing === 'food' && <QuickLogLite onClose={endPlay} onScan={(mealId) => { endPlay(); setTimeout(() => setFoodScan(mealId ?? true), MODAL_HANDOFF_MS); }} above={playedCard} />}
       {playing === 'lift' && !liftOne && (
         <GymStartSheet above={playedCard} onClose={endPlay} onLogOne={() => { setLiftOneId(liftLiftId ?? null); setLiftOne(true); }} />
