@@ -307,6 +307,9 @@ export default function HomeScreen() {
   const fwStart = profile.openedAt ? weekStart(profile.openedAt) : '';
   const cameWithoutCompounds = noStack && profile.focus.length > 0 && !profile.focus.includes('cmpd');
   const skipsCompounds = !inFirstWeek && cameWithoutCompounds;
+  // Day 8 on, the food and water cards follow "here for" the same way (Fernando 12-03): someone
+  // who didn't pick Nutrition isn't dealt Q and J, unless they logged food or water today anyway.
+  const cameWithoutNutrition = profile.focus.length > 0 && !profile.focus.includes('food');
   const next = pendingScheduled[0] ?? null;
   // Home's "Set how often" ask (a compound on the stack with no schedule, nothing due).
   const howOftenAsk = !next && scheduled.length === 0 && !noStack && !cameWithoutCompounds && !!unschedFirst;
@@ -555,7 +558,8 @@ export default function HomeScreen() {
   // oz as is; ml as litres to one decimal, so the number fits a card (1.9/3.0, not 1893/2957).
   const cardWater = (oz: number) => (water.plan.units === 'ml' ? Math.round(waterUnit(oz, 'ml') / 100) / 10 : Math.round(oz));
   const waterStep = water.plan.buttons?.length ? Math.min(...water.plan.buttons.map((b) => b.oz).filter((x) => x > 0)) || 8 : 8;
-  if (water.goalOz > 0) {
+  const skipsNutrition = !inFirstWeek && cameWithoutNutrition && water.totalOz === 0 && !meals.some(mealLogged);
+  if (water.goalOz > 0 && !skipsNutrition) {
     const pips = Math.max(1, Math.min(12, Math.ceil(water.goalOz / waterStep)));
     const wDone = water.totalOz >= water.goalOz;
     handParts.push({
@@ -573,7 +577,7 @@ export default function HomeScreen() {
   // A meal counts once anything is logged to it (Fernando 11-18: a whole meal that missed its
   // macros still counts). Logging is the habit; how close the macros got is shown on Food.
   const ate = meals.filter(mealLogged).length;
-  if (meals.length > 0) {
+  if (meals.length > 0 && !skipsNutrition) {
     handParts.push({
       key: 'food', label: 'Food', n: ate, goal: meals.length, pips: Math.min(meals.length, 8), filled: Math.min(ate, 8),
       // One plate filling by macros (lab "Arcs"); the number stays meals logged, and the flip
