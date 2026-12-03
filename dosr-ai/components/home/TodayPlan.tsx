@@ -21,9 +21,22 @@ import { fonts, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { handColors, type HandKey } from './TodayHand';
 import type { ScheduledItem } from '../../lib/streak';
+import { freqLabel } from '../../lib/stackStats';
 
 type ColState = 'todo' | 'part' | 'hit' | 'rest';
-export type PlanCol = { key: HandKey; label: string; figure: string; unit: string; sub: string; state: ColState };
+export type PlanCol = {
+  key: HandKey;
+  /** Unique within the row (one column per compound when Dose is the only pillar). */
+  id: string;
+  label: string;
+  figure: string;
+  unit: string;
+  sub: string;
+  state: ColState;
+  /** The single ruled line's name and small line, when this is the row's only ask. */
+  name?: string;
+  lineSub?: string;
+};
 export type PlanLink = { label: string; onPress: () => void };
 export type PlanNote = { key: HandKey; text: string; link?: PlanLink | null };
 
@@ -32,7 +45,8 @@ export type TodayPlanInput = {
     runs: boolean;
     noStack: boolean;
     due: ScheduledItem[];
-    pending: number;
+    /** The due doses not logged yet (all of a 2x daily's doses count). */
+    pending: ScheduledItem[];
     /** A compound on the stack with no "how often" yet. */
     unscheduled: string | null;
     stackLink: PlanLink | null;
@@ -91,17 +105,18 @@ export function todayPlan({ dose, lift, food, water: wt }: TodayPlanInput): { co
   if (dose.runs) {
     if (dose.noStack) notes.push({ key: 'dose', text: 'No stack yet', link: dose.stackLink });
     else if (dose.due.length > 0) {
-      const state: ColState = dose.pending === 0 ? 'hit' : dose.pending < dose.due.length ? 'part' : 'todo';
+      const state: ColState = dose.pending.length === 0 ? 'hit' : dose.pending.length < dose.due.length ? 'part' : 'todo';
       const total = dose.due.reduce((s, d) => s + (d.perDay ?? 1), 0);
       const one = dose.due.length === 1 ? dose.due[0] : null;
       const amt = one ? amountOf(one.dose) : null;
       if (one && amt) {
         const times = (one.perDay ?? 1) > 1 ? ` × ${one.perDay}` : '';
-        cols.push({ key: 'dose', label: 'Dose', figure: amt.v, unit: `${amt.u}${times}`, sub: one.compound, state });
+        cols.push({ key: 'dose', id: 'dose', label: 'Dose', figure: amt.v, unit: `${amt.u}${times}`, sub: one.compound, state, name: one.compound, lineSub: freqLabel(one.freq) });
       } else {
         cols.push({
-          key: 'dose', label: 'Dose', figure: String(total), unit: total === 1 ? 'dose' : 'doses',
+          key: 'dose', id: 'dose', label: 'Dose', figure: String(total), unit: total === 1 ? 'dose' : 'doses',
           sub: one ? one.compound : `${dose.due[0].compound} +${dose.due.length - 1}`, state,
+          name: one ? one.compound : undefined, lineSub: one ? freqLabel(one.freq) : undefined,
         });
       }
     } else if (dose.unscheduled) {
@@ -112,16 +127,16 @@ export function todayPlan({ dose, lift, food, water: wt }: TodayPlanInput): { co
 
   if (lift.runs) {
     if (lift.rest) {
-      cols.push({ key: 'lift', label: 'Rest', figure: '—', unit: '', sub: lift.restNext ?? 'rest day', state: 'rest' });
+      cols.push({ key: 'lift', id: 'lift', label: 'Rest', figure: '—', unit: '', sub: lift.restNext ?? 'rest day', state: 'rest', name: 'Rest day' });
     } else if (lift.day && lift.lifts > 0) {
       const hit = lift.ended || lift.done >= lift.lifts;
       const left = lift.lifts - lift.done;
       cols.push(
         hit
-          ? { key: 'lift', label: lift.day, figure: String(lift.lifts), unit: 'lifts', sub: 'all logged', state: 'hit' }
+          ? { key: 'lift', id: 'lift', name: `${lift.day} day`, label: lift.day, figure: String(lift.lifts), unit: 'lifts', sub: 'all logged', state: 'hit' }
           : lift.done > 0
-            ? { key: 'lift', label: lift.day, figure: String(left), unit: 'lifts left', sub: `of ${lift.lifts}`, state: 'part' }
-            : { key: 'lift', label: lift.day, figure: String(lift.lifts), unit: 'lifts', sub: `${lift.sets} sets`, state: 'todo' },
+            ? { key: 'lift', id: 'lift', name: `${lift.day} day`, label: lift.day, figure: String(left), unit: 'lifts left', sub: `of ${lift.lifts}`, state: 'part' }
+            : { key: 'lift', id: 'lift', name: `${lift.day} day`, label: lift.day, figure: String(lift.lifts), unit: 'lifts', sub: `${lift.sets} sets`, state: 'todo' },
       );
     } else {
       notes.push({ key: 'lift', text: 'No lift plan yet', link: lift.planLink });
@@ -131,20 +146,37 @@ export function todayPlan({ dose, lift, food, water: wt }: TodayPlanInput): { co
   if (food.runs) {
     if (!food.hasTargets || !(food.cal > 0)) notes.push({ key: 'food', text: 'Calories and protein not set', link: food.link });
     else if (food.eatenCal >= food.cal)
-      cols.push({ key: 'food', label: 'Food', figure: n0(food.cal), unit: 'kcal', sub: `${n0(food.eatenP)} g protein`, state: 'hit' });
+      cols.push({ key: 'food', id: 'food', name: 'Calories', label: 'Food', figure: n0(food.cal), unit: 'kcal', sub: `${n0(food.eatenP)} g protein`, state: 'hit' });
     else if (food.eatenCal > 0)
-      cols.push({ key: 'food', label: 'Food', figure: n0(food.cal - food.eatenCal), unit: 'kcal left', sub: `${n0(food.p - food.eatenP)} g protein`, state: 'part' });
-    else cols.push({ key: 'food', label: 'Food', figure: n0(food.cal), unit: 'kcal', sub: `${n0(food.p)} g protein`, state: 'todo' });
+      cols.push({ key: 'food', id: 'food', name: 'Calories', label: 'Food', figure: n0(food.cal - food.eatenCal), unit: 'kcal left', sub: `${n0(food.p - food.eatenP)} g protein`, state: 'part' });
+    else cols.push({ key: 'food', id: 'food', name: 'Calories', label: 'Food', figure: n0(food.cal), unit: 'kcal', sub: `${n0(food.p)} g protein`, state: 'todo' });
   }
 
-  if (!wt.runs) return { cols, notes };
+  if (wt.runs) {
   if (!wt.set || !(wt.goalOz > 0)) notes.push({ key: 'water', text: 'No water goal yet', link: wt.link });
   else if (wt.totalOz >= wt.goalOz)
-    cols.push({ key: 'water', label: 'Water', figure: water(wt.goalOz, wt.units), unit: wt.units, sub: 'goal hit', state: 'hit' });
+    cols.push({ key: 'water', id: 'water', name: 'Water goal', label: 'Water', figure: water(wt.goalOz, wt.units), unit: wt.units, sub: 'goal hit', state: 'hit' });
   else if (wt.totalOz > 0)
-    cols.push({ key: 'water', label: 'Water', figure: water(wt.goalOz - wt.totalOz, wt.units), unit: `${wt.units} left`, sub: `of ${water(wt.goalOz, wt.units)}`, state: 'part' });
-  else cols.push({ key: 'water', label: 'Water', figure: water(wt.goalOz, wt.units), unit: wt.units, sub: wt.why, state: 'todo' });
+    cols.push({ key: 'water', id: 'water', name: 'Water goal', label: 'Water', figure: water(wt.goalOz - wt.totalOz, wt.units), unit: `${wt.units} left`, sub: `of ${water(wt.goalOz, wt.units)}`, state: 'part' });
+  else cols.push({ key: 'water', id: 'water', name: 'Water goal', label: 'Water', figure: water(wt.goalOz, wt.units), unit: wt.units, sub: wt.why, state: 'todo' });
+  }
 
+  // One pillar in the row (lab "T2 for fewer pillars", proposal (c), pending his OK): a lone
+  // scoreline column reads as a row missing its others, so Dose alone gets one column per compound
+  // due today. Still one ask = the row becomes one ruled line (TodayPlan renders it).
+  if (cols.length === 1 && cols[0].key === 'dose' && dose.due.length > 1) {
+    const perCompound = dose.due.map((d, i): PlanCol => {
+      const amt = amountOf(d.dose);
+      const left = dose.pending.includes(d);
+      const times = (d.perDay ?? 1) > 1 ? ` × ${d.perDay}` : '';
+      return {
+        key: 'dose', id: `dose${i}`, label: d.compound, state: left ? 'todo' : 'hit',
+        figure: amt ? amt.v : String(d.perDay ?? 1), unit: amt ? `${amt.u}${times}` : (d.perDay ?? 1) > 1 ? 'doses' : 'dose',
+        sub: freqLabel(d.freq),
+      };
+    });
+    return { cols: perCompound, notes };
+  }
   return { cols, notes };
 }
 
@@ -163,13 +195,15 @@ export function TodayPlan({ cols, notes }: { cols: PlanCol[]; notes: PlanNote[] 
           {hit > 0 ? `${hit} of ${asks.length} in` : 'from your setup'}
         </Text>
       </View>
-      {cols.length > 0 && (
+      {cols.length === 1 ? (
+        <SingleLine c={cols[0]} color={part[cols[0].key]} />
+      ) : cols.length > 1 && (
         <View style={[styles.row, { borderColor: colors.borderHi }]}>
           {cols.map((c, i) => {
             const lit = c.state === 'hit' || c.state === 'part';
             return (
               <View
-                key={c.key}
+                key={c.id}
                 accessible
                 accessibilityLabel={`${c.label}: ${c.figure === '—' ? '' : `${c.figure} ${c.unit}, `}${c.sub}${c.state === 'hit' ? ', done' : ''}`}
                 style={[styles.col, i > 0 ? { borderLeftWidth: 1, borderLeftColor: colors.border, paddingLeft: SPACE.sm } : null]}
@@ -221,6 +255,37 @@ export function TodayPlan({ cols, notes }: { cols: PlanCol[]; notes: PlanNote[] 
   );
 }
 
+/** One ask in the row: a single ruled line between the same hairlines, name left, figure right. */
+function SingleLine({ c, color }: { c: PlanCol; color: string }) {
+  const { colors } = useTheme();
+  const lit = c.state === 'hit' || c.state === 'part';
+  const sub = c.lineSub ?? c.sub;
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${c.name ?? c.label}: ${c.figure === '—' ? '' : `${c.figure} ${c.unit}, `}${sub}${c.state === 'hit' ? ', done' : ''}`}
+      style={[styles.row, styles.line, { borderColor: colors.borderHi }]}
+    >
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={styles.kick}>
+          {c.state === 'hit' ? <Icon name="check" size={11} color={color} strokeWidth={3.2} /> : null}
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.kicker, { color: lit ? color : colors.mutedHi, flexShrink: 1 }]}>{c.label}</Text>
+        </View>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.rowTitle, { color: c.state === 'hit' ? colors.mutedHi : colors.white, marginTop: SPACE.xs }]}>
+          {c.name ?? c.label}
+        </Text>
+      </View>
+      <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
+        <View style={styles.lineFig}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.figure, { marginTop: 0, color: c.state === 'hit' ? colors.mutedHi : c.state === 'rest' ? colors.muted : colors.white }]}>{c.figure}</Text>
+          {c.unit ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.rowSub, { color: colors.text }]}>{c.unit}</Text> : null}
+        </View>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.rowSub, { color: colors.mutedHi }]}>{sub}</Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: SPACE.sm },
   // Two hairlines, no box: the rules group the row without enclosing it.
@@ -229,6 +294,9 @@ const styles = StyleSheet.create({
   kick: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs },
   // Own geometry: the box-score figure, tabular mono, tightened like the Hand's numbers.
   figure: { fontSize: SIZE.xl, lineHeight: 28, fontFamily: fonts.mono, letterSpacing: -0.8, marginTop: SPACE.xs },
+  // The one-ask line: about 64 pt between the hairlines.
+  line: { alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md },
+  lineFig: { flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs },
   note: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.sm, minHeight: 32 },
   // A quiet text link, 44 pt tall so it's an honest tap target, pulled in so the rows stay close.
   link: { flexDirection: 'row', alignItems: 'center', gap: 2 /* own geometry: chevron hugs its word */, minHeight: 44, marginVertical: -SPACE.sm, paddingLeft: SPACE.sm },

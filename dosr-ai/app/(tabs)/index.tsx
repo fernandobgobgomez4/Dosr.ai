@@ -748,7 +748,7 @@ export default function HomeScreen() {
       runs: !noStack || profile.focus.includes('cmpd'),
       noStack,
       due: scheduled,
-      pending: pendingScheduled.length,
+      pending: pendingScheduled,
       unscheduled: unschedFirst?.compound ?? null,
       stackLink: planLinks && !startHereCard ? { label: 'Add your stack', onPress: goStacks } : null,
       howOftenLink: howOftenAsk && !holdHowOften ? { label: 'Set how often', onPress: () => setHowOftenOpen(true) } : null,
