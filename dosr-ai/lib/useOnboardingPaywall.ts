@@ -1,14 +1,20 @@
 // The onboarding paywall (Fernando 11-18, lab MpyvJWsaJoL6eQsUyrgNC2): the Pro
-// sheet a new user sees once, right when their plan is ready.
-//   · Leaving The Deal (his 11-28 call, queue #49: right after the plan reveal), by the
-//     first-step button or "Go to Home" → offer() straight away; the first step opens
-//     once the sheet closes (app/onboarding.tsx).
+// sheet a new user sees once.
+//   · Leaving The Deal → deferUntilFirstLog() (Fernando 12-03, queue #49 option B, lab
+//     HCCmPatUN8oHU8PriVNbeA): onboarding ends on The Deal, and the sheet opens right after
+//     their first log (dose, meal, workout or water), whichever comes first, once. The dose
+//     and meal/workout moments open it at their usual beat (lib/useFirstDosePaywall.ts,
+//     components/MilestoneMoments.tsx) in place of their own sheet; anything else (water, or a
+//     log made while another sheet or the tour was up) opens it on the next clear Home
+//     (app/(tabs)/index.tsx), as does no log at all within 48 hours. Until 12-03 it opened
+//     right as they left The Deal ('after_deal'), and spent the day's budget before any log.
 //   · "Build my food plan" → defer(), and the food builder calls offer() after
 //     "Looks right. Start" saves the plan (they're most invested there).
 // Rules: once per account (same keying as the rest of the account's data), never
 // for Pro, never while the entitlement is still unknown (a miss is a miss), and
 // it spends the one-a-day automatic paywall budget (lib/autoPaywall.ts, 11-29):
-// one Pro sheet a day, so a first dose logged the same day skips its own sheet.
+// one Pro sheet a day. The first-log offer IS that day's sheet, so it no longer
+// cancels the first-log moments: it lands on one of them.
 //
 // Email sign-ups (Fernando 11-18): no account exists until they tap the link, so
 // they get it the first time they're on Home WITH a session (deferUntilVerified +
@@ -27,11 +33,16 @@ import { track, trackPaywallSkip } from './analytics';
 import { setSheetComing } from './sheetComing';
 import { useAutoPaywallBudget } from './autoPaywall';
 
-export type OnboardingPaywallPlacement = 'after_deal' | 'after_food_plan' | 'after_verify';
+export type OnboardingPaywallPlacement = 'after_first_log' | 'no_log_48h' | 'after_food_plan' | 'after_verify';
 
 // The food-plan path's "offer it when the builder finishes" only holds for a day: someone who
 // leaves the builder and redoes it weeks later from Goals isn't at the end of onboarding.
 const PENDING_FOR_MS = 24 * 60 * 60 * 1000;
+// No log this long after The Deal: the sheet opens on their next clear Home anyway, so nobody misses it.
+export const FIRST_LOG_WAIT_MS = 48 * 60 * 60 * 1000;
+// One showing per account per app run, across every copy of this hook: two of them can decide in
+// the same commit (a first log seen by Home and by the milestone moments) before `shown` syncs.
+const offeredThisRun = new Set<string>();
 
 export function useOnboardingPaywall() {
   const { userId, hydrated: userHydrated } = useLocalUserId();
@@ -39,27 +50,40 @@ export function useOnboardingPaywall() {
   // When defer() was called (ms), 0 = nothing pending.
   const [pendingAt, setPendingAt, pendingHydrated] = usePersistentState<number>(scopedKey('onboardingPaywallPendingAt', userId), 0);
   const [afterVerify, setAfterVerify, verifyHydrated] = usePersistentState<boolean>(scopedKey('onboardingPaywallAfterVerify', userId), false);
+  // When they left The Deal (ms), 0 = not waiting on a first log.
+  const [afterLogAt, setAfterLogAt, afterLogHydrated] = usePersistentState<number>(scopedKey('onboardingPaywallAfterLogAt', userId), 0);
   const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
   const budget = useAutoPaywallBudget();
-  const ready = userHydrated && shownHydrated && pendingHydrated && verifyHydrated;
+  const ready = userHydrated && shownHydrated && pendingHydrated && verifyHydrated && afterLogHydrated;
 
   /** Show the sheet now, or after `delayMs` (to let a toast finish). Returns whether it will show. */
   const offer = useCallback(
     (delayMs: number, placement: OnboardingPaywallPlacement) => {
       if (!ready || shown) return false;
       setPendingAt(0); // one chance: a miss (entitlement unknown, Pro, mid-workout) doesn't carry over
-      // The email path waits for its moment instead: only Pro or an actual showing ends it,
-      // so confirming mid-workout doesn't lose it (it opens on the next Home without one).
-      if (isPaid) setAfterVerify(false);
+      // The email and first-log paths wait for their moment instead: only Pro or an actual showing
+      // ends them, so a log mid-workout doesn't lose it (it opens on the next Home without one).
+      if (isPaid) {
+        setAfterVerify(false);
+        setAfterLogAt(0);
+      }
       // Due but not shown: say why (PostHog paywall_skipped), once per decision.
       const skip = !entitlementsKnown ? 'pro_unknown' : isPaid ? 'already_pro' : gymState().workout ? 'workout_live' : null;
+      // The first-log offer waits through an unknown entitlement (Home opens it once it's known):
+      // that's not a miss, so no skip event, or PostHog would count a skip and a showing.
+      const waits = placement === 'after_first_log' || placement === 'no_log_48h';
       if (skip) {
-        trackPaywallSkip(placement, skip);
+        if (!(waits && skip === 'pro_unknown')) trackPaywallSkip(placement, skip);
         return false;
       }
+      const runKey = scopedKey('onboardingPaywallShown', userId);
+      if (offeredThisRun.has(runKey)) return false;
+      offeredThisRun.add(runKey);
+      const since = afterLogAt;
       setAfterVerify(false);
+      setAfterLogAt(0);
       setShown(true);
-      budget.spend(); // today's one automatic sheet: a first dose logged today gets none
+      budget.spend(); // today's one automatic sheet
       // Re-check at open time: a workout started during the toast still wins (rule 12).
       const present = () => {
         presentPaywall('onboarding', { placement });
@@ -70,12 +94,18 @@ export function useOnboardingPaywall() {
         setTimeout(() => {
           setSheetComing('onboarding', false);
           if (!gymState().workout) present();
-          else trackPaywallSkip(placement, 'workout_live'); // the flag is spent: this one is gone
+          else if (waits) {
+            // A workout started inside the beat (rule 12: wait, don't drop): un-spend it, and Home
+            // opens it once the workout is over.
+            offeredThisRun.delete(runKey);
+            setShown(false);
+            setAfterLogAt(since);
+          } else trackPaywallSkip(placement, 'workout_live'); // the flag is spent: this one is gone
         }, delayMs);
       } else present();
       return true;
     },
-    [ready, shown, entitlementsKnown, isPaid, setShown, setPendingAt, setAfterVerify, presentPaywall, budget],
+    [ready, shown, userId, afterLogAt, entitlementsKnown, isPaid, setShown, setPendingAt, setAfterVerify, setAfterLogAt, presentPaywall, budget],
   );
 
   /** The food-plan path: remember to offer it when the builder finishes. */
@@ -88,6 +118,13 @@ export function useOnboardingPaywall() {
     if (ready && !shown) setAfterVerify(true);
   }, [ready, shown, setAfterVerify]);
 
+  /** Leaving The Deal: remember to offer it right after their first log. */
+  const deferUntilFirstLog = useCallback(() => {
+    if (ready && !shown && !isPaid) setAfterLogAt(Date.now());
+  }, [ready, shown, isPaid, setAfterLogAt]);
+
   const pending = ready && !shown && pendingAt > 0 && Date.now() - pendingAt < PENDING_FOR_MS;
-  return { offer, defer, deferUntilVerified, pending, verifyPending: ready && !shown && afterVerify };
+  // firstLogSince = when they left The Deal (ms) while the first-log offer waits, else 0.
+  const firstLogSince = ready && !shown ? afterLogAt : 0;
+  return { offer, defer, deferUntilVerified, deferUntilFirstLog, pending, verifyPending: ready && !shown && afterVerify, firstLogSince };
 }

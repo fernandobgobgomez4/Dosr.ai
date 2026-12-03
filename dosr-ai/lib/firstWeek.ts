@@ -59,6 +59,32 @@ export function loggedSince(
   };
 }
 
+// Every log carries the moment it was made: a dose's id is Date.now(), a meal's and a lift's ids
+// hold it (`n1731…`, `ls_1731…`), a drink has its time. Logs pulled down at sign-in keep theirs.
+const madeAt = (id: unknown) => (typeof id === 'number' ? id : Number(/\d{13}/.exec(String(id))?.[0] ?? 0));
+
+/** Any of the four logs made at or after `ms` (to the millisecond, unlike loggedSince's days). */
+export function loggedAfter(
+  ms: number,
+  data: {
+    doses: { id: unknown }[] | null | undefined;
+    foods: { id: unknown }[] | null | undefined;
+    lifts: { id: unknown }[] | null | undefined;
+    water: { t: number }[];
+    waterHistory: Record<string, number>;
+  },
+): boolean {
+  // Past days keep only a total: any drink on a day after the one `ms` falls on counts.
+  const day = localDateStr(new Date(ms));
+  return (
+    (data.doses || []).some((d) => madeAt(d.id) >= ms) ||
+    (data.foods || []).some((l) => madeAt(l.id) >= ms) ||
+    (data.lifts || []).some((s) => madeAt(s.id) >= ms) ||
+    data.water.some((e) => e.t >= ms) ||
+    Object.entries(data.waterHistory).some(([d, oz]) => d > day && oz > 0)
+  );
+}
+
 /** Every log they came for is in (a happy moment to ask for a rating). */
 export function primaryDone(focus: Pillar[], done: Record<StepKey, boolean>): boolean {
   const keys: StepKey[] = focus.length ? focus.map((p) => STEP_OF[p]) : ['dose', 'food', 'lift'];

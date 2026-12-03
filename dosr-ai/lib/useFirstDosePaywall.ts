@@ -22,6 +22,7 @@ import { useAutoPaywallBudget } from './autoPaywall';
 import { gymState, useGymBusy } from './gymSession';
 import { setSheetComing } from './sheetComing';
 import { trackPaywallSkip } from './analytics';
+import { useOnboardingPaywall } from './useOnboardingPaywall';
 
 // The first dose of the day gets the ring toast; the sheet slides up a beat
 // after it has left.
@@ -69,6 +70,8 @@ export function useFirstDosePaywall() {
   const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
   // Shared with the milestone moments: one automatic paywall a day.
   const budget = useAutoPaywallBudget();
+  // Queue #49 B (12-03): right after The Deal, the first log's sheet is the onboarding one.
+  const { firstLogSince, offer: offerOnboarding } = useOnboardingPaywall();
 
   // First dose logged during a live workout: hold the sheet until the workout ends (rule 12: wait, don't drop).
   // "Ended" = no workout AND the summary closed (gym.open stays true while it's on screen).
@@ -103,6 +106,12 @@ export function useFirstDosePaywall() {
   // state update), so its length is "how many doses existed already".
   // Returns true when the sheet is on its way, so the caller doesn't stack another sheet on it (audit 11-18).
   return useCallback((): boolean => {
+    // Their first log since The Deal (queue #49 B): the onboarding sheet opens at this sheet's
+    // beat, in its place. Mid-workout it waits, and Home opens it once the workout is over.
+    if (firstLogSince > 0) {
+      if (gymState().workout) return true;
+      return offerOnboarding(AFTER_TOAST_MS, 'after_first_log');
+    }
     if (!hydrated || !userHydrated || !shownHydrated || shown) return false;
     if (doses.length > 0) return false;
     // Due but not shown (cold start, Pro, or a milestone paywall already showed today): say why.
@@ -131,5 +140,7 @@ export function useFirstDosePaywall() {
     setShown,
     presentPaywall,
     budget,
+    firstLogSince,
+    offerOnboarding,
   ]);
 }

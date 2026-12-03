@@ -33,7 +33,8 @@ import { useTourFlags } from '../../lib/tourFlags';
 import { useTour } from '../../components/TourOverlay';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useSheetComing } from '../../lib/sheetComing';
-import { useOnboardingPaywall } from '../../lib/useOnboardingPaywall';
+import { FIRST_LOG_WAIT_MS, useOnboardingPaywall } from '../../lib/useOnboardingPaywall';
+import { useUpdateCardUp } from '../../components/UpdateNudge';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner';
 import { StreakDetailModal } from '../../components/StreakFlame';
@@ -46,7 +47,7 @@ import { FocusCard } from '../../components/home/FocusCard';
 import { BPSheet } from '../../components/BPSheet';
 import { FeelSheet } from '../../components/FeelSheet';
 import { inGlp1CheckinWindow, isGlp1Name } from '../../lib/compoundModes';
-import { FIRST_LESSON, firstKeyOf, lessonFor, loggedSince, primaryDone, weekDay, weekStart, type StepKey } from '../../lib/firstWeek';
+import { FIRST_LESSON, firstKeyOf, lessonFor, loggedAfter, loggedSince, primaryDone, weekDay, weekStart, type StepKey } from '../../lib/firstWeek';
 import { GuideLesson, GuideRecap } from '../../components/home/FirstWeekGuide';
 import { BUNDLED_LESSONS } from '../../lib/learn/content';
 import { useReviewPrompt } from '../../lib/reviewPrompt';
@@ -67,7 +68,7 @@ import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
 import { FoodLogSheet, LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
 import { GymStartSheet } from '../../components/gym/GymStartSheet';
 import { useGymToday } from '../../components/gym/GymMode';
-import { gymState, openGym } from '../../lib/gymSession';
+import { gymState, openGym, useGymBusy } from '../../lib/gymSession';
 import { dayName as planDayName } from '../../lib/gymPlan';
 import { firstPlanLift } from '../../lib/liftAnim';
 import { WaterLite } from '../../components/home/lite/WaterLite';
@@ -95,6 +96,8 @@ const useLastTap: () => Notifications.NotificationResponse | null | undefined =
 const MODAL_HANDOFF_MS = 450;
 // A notification tap first brings Home to the front (it may be under another tab or page), then opens its sheet.
 const NOTIF_OPEN_MS = 350;
+// The Pro sheet after a first log Home picks up (queue #49 B): long enough for a logger's sheet to slide away.
+const PRO_AFTER_LOG_MS = 1500;
 
 /** A compound name as dose counting compares it (same as lib/reminderPlan). */
 const normName = (n: string | undefined) => (n || '').toLowerCase().trim();
@@ -728,9 +731,9 @@ export default function HomeScreen() {
   // (the first-dose sheet after its toast, the email-confirm onboarding sheet): no sheet ever
   // opens over the tour, and the tour never starts under one.
   const sheetComing = useSheetComing();
-  const { verifyPending: proAfterVerify } = useOnboardingPaywall();
+  const { verifyPending: proAfterVerify, firstLogSince: proFirstLogSince, offer: offerPro } = useOnboardingPaywall();
   const pathname = usePathname();
-  const { paywallVisible } = useRevenueCat();
+  const { paywallVisible, entitlementsKnown } = useRevenueCat();
   const tour = useTour();
   const homeClear =
     profileReady && pathname === '/' && !paywallVisible && !sheetComing && !proAfterVerify && !gymToday.live && !showLog && !playing && !foodScan && !liftFull && !liftOne &&
@@ -742,6 +745,25 @@ export default function HomeScreen() {
     const t = setTimeout(tourAutoStart, 1200);
     return () => clearTimeout(t);
   }, [inFirstWeek, homeClear, hasLit, tourAutoStart]);
+
+  // The Pro sheet after their first log (queue #49 B, his 12-03 pick). The dose and the first
+  // meal / workout open it themselves at their own beat (useFirstDosePaywall, MilestoneMoments).
+  // This picks up the rest: a first water, or a log made over the tour, another sheet or a
+  // workout, once Home is clear. No log 48 hours after The Deal: it opens here anyway. The beat
+  // lets a logger's sheet slide away and lets the moments above claim it first (they cancel this).
+  const proFirstLogged = useMemo(
+    () => proFirstLogSince > 0 && loggedAfter(proFirstLogSince, { doses, foods: allFood, lifts: liftSessions, water: water.entries, waterHistory: water.history }),
+    [proFirstLogSince, doses, allFood, liftSessions, water.entries, water.history],
+  );
+  const gymBusy = useGymBusy(); // a workout or its summary still up (rule 12)
+  const updateUp = useUpdateCardUp(); // the store-update sheet slides up on launch too
+  useEffect(() => {
+    if (!proFirstLogSince || !homeClear || gymBusy || updateUp || tutorialActive || !entitlementsKnown) return;
+    const placement = proFirstLogged ? 'after_first_log' : Date.now() - proFirstLogSince > FIRST_LOG_WAIT_MS ? 'no_log_48h' : null;
+    if (!placement) return;
+    const t = setTimeout(() => offerPro(0, placement), PRO_AFTER_LOG_MS);
+    return () => clearTimeout(t);
+  }, [proFirstLogSince, proFirstLogged, homeClear, gymBusy, updateUp, tutorialActive, entitlementsKnown, offerPro]);
 
   // Targets move as the cards fill in; re-measure when the data behind them changes.
   useEffect(() => {

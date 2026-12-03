@@ -72,7 +72,6 @@ import { providerFirstName } from '../lib/socialAuth';
 import { track } from '../lib/analytics';
 import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
 import { goTab } from '../lib/navigation';
-import { useRevenueCat } from '../lib/RevenueCatContext';
 
 import { AppTextInput, FocusBox } from '../components/Input';
 import { HowOftenRow, freqId } from '../components/stacks/HowOften';
@@ -482,33 +481,6 @@ export default function Onboarding() {
     goTab('/');
     if (to) setTimeout(() => router.push(to), 60);
   };
-
-  // The Pro sheet opened over The Deal: their way out waits until it closes. If it never opens
-  // (Pro confirmed in the meantime) they go after a beat instead of sitting on the Deal.
-  const { paywallVisible } = useRevenueCat();
-  const [afterPro, setAfterPro] = useState<{ to: Route | undefined; exit: 'first_step' | 'home' } | null>(null);
-  const proOpened = useRef(false);
-  const leaveRef = useRef(leave);
-  leaveRef.current = leave;
-  useEffect(() => {
-    if (!afterPro) return;
-    if (paywallVisible) {
-      proOpened.current = true;
-      return;
-    }
-    const out = () => {
-      proOpened.current = false;
-      setAfterPro(null);
-      leaveRef.current(afterPro.to, afterPro.exit);
-    };
-    if (proOpened.current) {
-      // A beat after the sheet slides away, so the route change never runs under it.
-      const t = setTimeout(out, 250);
-      return () => clearTimeout(t);
-    }
-    const t = setTimeout(out, 1500);
-    return () => clearTimeout(t);
-  }, [afterPro, paywallVisible]);
 
   // ── The last screen: the shutter finale, then their hand (the Deal) ────────
   const [finale, setFinale] = useState(false);
@@ -996,21 +968,19 @@ export default function Onboarding() {
         : step === 'done'
           ? first.short && first.title.length > 26 ? first.short : first.title
           : 'Continue';
-  // The Pro sheet (queue #49, his 11-28 call: right after the plan reveal, once). Leaving The
-  // Deal by either button opens it over the Deal; their first step (or Home) follows once it
-  // closes, so it never stacks on top of the first log. The food path keeps the 11-18 placement:
-  // the builder offers it when the plan saves. Email sign-ups have no account until they
-  // confirm, so theirs waits for their first Home after that (app/_layout.tsx).
+  // The Pro sheet (queue #49, his 12-03 pick, option B): onboarding ends on The Deal, and the
+  // sheet opens right after their first log instead (lib/useOnboardingPaywall.ts). Leaving The
+  // Deal by either button goes straight to their first step (or Home). The food path keeps the
+  // 11-18 placement: the builder offers it when the plan saves. Email sign-ups have no account
+  // until they confirm, so theirs waits for their first Home after that (app/_layout.tsx).
   const verifying = !session && !!pendingEmail;
+  const dealLeft = useRef(false); // a double tap on the way out leaves once
   const exitDeal = (to: Route | undefined, exit: 'first_step' | 'home') => {
-    if (afterPro) return; // already on its way out
-    if (verifying) {
-      proOffer.deferUntilVerified();
-      leave(to, exit);
-      return;
-    }
-    if (proOffer.offer(0, 'after_deal')) setAfterPro({ to, exit });
-    else leave(to, exit);
+    if (dealLeft.current) return;
+    dealLeft.current = true;
+    if (verifying) proOffer.deferUntilVerified();
+    else proOffer.deferUntilFirstLog();
+    leave(to, exit);
   };
   const onCta = () => {
     if (!ready || tooSoon()) return;

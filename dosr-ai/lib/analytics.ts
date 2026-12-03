@@ -33,7 +33,8 @@ const client =
  * 'preview' = Settings' dev preview; 'unknown' = a purchase with no sheet open.
  */
 export type PaywallPlacement =
-  | 'after_deal'
+  | 'after_first_log' // 'after_deal' (leaving The Deal) until 12-03, queue #49 B
+  | 'no_log_48h'
   | 'after_food_plan'
   | 'after_verify'
   | 'first_dose'
@@ -67,9 +68,10 @@ type Events = {
   // An automatic offer that was due but didn't open, and why. Once per placement + reason per run.
   paywall_skipped: { placement: PaywallPlacement; reason: PaywallSkipReason };
   // Where the once-per-account onboarding Pro sheet opened (queue #49, so PostHog can measure the
-  // placement): right after The Deal, after the food builder saves, or on the first Home after an
+  // placement): right after their first log (12-03, option B; 'after_deal' before that), on a Home
+  // 48 hours after The Deal with no log, after the food builder saves, or on the first Home after an
   // email confirm. Fires alongside paywall_shown { variant: 'onboarding' }.
-  onboarding_paywall: { placement: 'after_deal' | 'after_food_plan' | 'after_verify' };
+  onboarding_paywall: { placement: 'after_first_log' | 'no_log_48h' | 'after_food_plan' | 'after_verify' };
   // variant + placement = the sheet that was open when they bought ('unknown' if none was).
   purchase: { result: 'ok' | 'cancelled' | 'failed'; plan: string; variant: string; placement: PaywallPlacement };
   // How onboarding ended: the first-step card, Go to Home, or the food builder; skipped = header Skip used.

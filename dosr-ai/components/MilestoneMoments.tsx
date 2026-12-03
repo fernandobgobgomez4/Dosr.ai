@@ -23,6 +23,7 @@ import { useAutoPaywallBudget } from '../lib/autoPaywall';
 import { useGymBusy } from '../lib/gymSession';
 import { useLiteLiftOpen } from '../lib/liteLift';
 import { trackPaywallSkip } from '../lib/analytics';
+import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
 
 type Kind = 'meal' | 'workout' | 'pr' | 'protein';
 type Seen = { done: Partial<Record<Kind, string>> };
@@ -52,6 +53,8 @@ export function MilestoneMoments() {
   const celebrate = useCelebrate();
   // One automatic paywall a day, shared with the first-dose sheet.
   const budget = useAutoPaywallBudget();
+  // Queue #49 B (12-03): right after The Deal, the first log's sheet is the onboarding one.
+  const { firstLogSince, offer: offerOnboarding } = useOnboardingPaywall();
   // Never mid-workout (11-17): Gym Mode writes each set to history as you go, so the first-workout /
   // PR moment (and its paywall) waits until the workout is over and you're back out.
   const gymBusy = useGymBusy(); // a boolean: wakes on start/open/end, not every edit (C2 #2)
@@ -89,6 +92,14 @@ export function MilestoneMoments() {
     const m = MOMENTS[kind];
     haptic('success');
     celebrate({ level: 'modal', big: true, title: m.title, body: m.body, art: m.art, kicker: m.kicker, stat, confetti: true });
+    // Their first log since The Deal (queue #49 B): the onboarding sheet slides up as the
+    // celebration fades, in place of this moment's own. Over the tour or another sheet it waits,
+    // and Home opens it once the screen is clear.
+    if (firstLogSince > 0) {
+      setSeen((s) => ({ done: { ...s.done, [kind]: today } }));
+      if (!isTourEventsActive() && !paywallVisible && !welcomeVisible) offerOnboarding(PAYWALL_AFTER_MS, 'after_first_log');
+      return;
+    }
     // The first that earned a paywall, and why it didn't get one (PostHog paywall_skipped).
     const skip = !entitlementsKnown
       ? 'pro_unknown'
