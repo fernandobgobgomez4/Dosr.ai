@@ -15,7 +15,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
-import { Btn } from '../nutrition/kit';
+import { Btn, useOnAccent } from '../nutrition/kit';
 import { onPartColor, type HandKey } from './TodayHand';
 import { WeekBar } from './FirstWeekGuide';
 
@@ -50,11 +50,14 @@ export function NextUpCard({
   /** The day's lesson or the week's recap, inside the card. */
   children?: React.ReactNode;
 }) {
-  const { colors, accentKey } = useTheme();
+  const { colors } = useTheme();
   const depth = useDepth();
-  const onColor = accentKey === 'rose' && item.color === colors.em ? '#fff' : '#000';
+  const onAccent = useOnAccent();
   const guide = week != null;
   const accentFill = item.color === colors.em;
+  // Ink on the button's fill: the accent's own on-accent ink, or the part colour's (white on
+  // Crimson). Black ink on a Crimson part used to read black-on-red (C1 #15 / C4 #21).
+  const onColor = accentFill ? onAccent : onPartColor(item.color);
   // The first week's one full-width button is the kit's. Day 8 on the card is exactly as it was.
   const button =
     guide && item.cta && item.onPress ? (

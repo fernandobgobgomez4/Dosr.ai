@@ -51,6 +51,7 @@ import { rotationPlan, rotationSites, useSiteRotation } from '../lib/siteRotatio
 import { commaToDot, parseNum } from '../lib/numericField';
 
 import { AppTextInput, FocusBox } from './Input';
+import { Btn, useOnAccent } from './nutrition/kit';
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 const SITE_ROUTES = ['SubQ', 'IM'];
 
@@ -137,6 +138,7 @@ export function LogModal({
   above?: React.ReactNode;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent();
   const router = useRouter();
   const { doses, siteLogs, restPeriods, demographics } = useAppData();
   const { vials, takeLive } = useVials();
@@ -479,10 +481,11 @@ export function LogModal({
       >
         <Pressable style={styles.backdrop} onPress={requestClose}>
           {above}
-          <Animated.View style={[screen !== 'form' && styles.sheetTall, drag.style]}>
+          <Animated.View style={[screen !== 'form' ? styles.sheetTall : styles.sheetFit, drag.style]}>
           <Pressable
             style={[
               styles.sheet,
+              screen === 'form' && styles.sheetShrink,
               screen !== 'form' && { flex: 1, paddingBottom: 18 },
               { backgroundColor: colors.surface, borderColor: colors.border },
             ]}
@@ -649,7 +652,7 @@ export function LogModal({
                 disabled={!mapPick}
                 style={[styles.saveBtn, { backgroundColor: mapPick ? colors.em : colors.sub }]}
               >
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.saveText, { color: mapPick ? '#000' : colors.muted }]}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.saveText, { color: mapPick ? onAccent : colors.muted }]}>
                   {mapPick ? 'Use this site' : 'Pick a spot on the map'}
                 </Text>
               </Pressable>
@@ -660,7 +663,7 @@ export function LogModal({
                 <Sparkles count={20} duration={1800} colors={[colors.em, colors.emHi, '#fbbf24', colors.cyan]} />
               </View>
               <View style={[styles.checkCircle, { backgroundColor: colors.em }]}>
-                <Icon name="check" size={28} color="#000" strokeWidth={3} />
+                <Icon name="check" size={28} color={onAccent} strokeWidth={3} />
               </View>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doneTitle, { color: colors.white }]}>Nice work!</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doneSub, { color: colors.em }]}>
@@ -674,6 +677,7 @@ export function LogModal({
               )}
             </View>
           ) : (
+            <>
             <SheetScroll drag={drag} keyboardShouldPersistTaps="handled" style={{ maxHeight: 620 }}>
               <View style={styles.header}>
                 <View>
@@ -796,7 +800,7 @@ export function LogModal({
                         hitSlop={4}
                         style={[styles.unitPill, active && { backgroundColor: colors.em }]}
                       >
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.unitText, { color: active ? '#000' : colors.mutedHi }]}>{u}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.unitText, { color: active ? onAccent : colors.mutedHi }]}>{u}</Text>
                       </Pressable>
                     );
                   })}
@@ -986,25 +990,26 @@ export function LogModal({
                 />
               )}
 
-              <Pressable
-                onPress={save}
-                disabled={!canSave}
-                style={[styles.saveBtn, { backgroundColor: canSave ? colors.em : colors.sub }]}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-                  {canSave && <Icon name="check" size={15} color="#000" strokeWidth={3} />}
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.saveText, { color: canSave ? '#000' : colors.muted }]}>
-                    {!f.peptide ? 'Pick a compound first' : !amountOk ? 'Enter a dose' : 'Save dose'}
-                  </Text>
-                </View>
-                {canSave && site && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={styles.saveSub}>{shortName(site)}</Text>}
-              </Pressable>
               {takesSite && site && (
                 <Pressable onPress={() => chooseSite(undefined)} hitSlop={8} style={styles.skip}>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.skipText, { color: colors.mutedHi }]}>No site this time</Text>
                 </Pressable>
               )}
             </SheetScroll>
+            {/* Save pinned under the scroll, like the lite loggers' footer (C1 #6): always in
+                reach, and above the keyboard (the sheet shrinks, the scroll gives way). */}
+            <View style={styles.footer}>
+              <Btn
+                kind="primary"
+                size="xl"
+                lines={1}
+                onPress={save}
+                disabled={!canSave}
+                left={canSave ? <Icon name="check" size={15} color={onAccent} strokeWidth={3} /> : undefined}
+                label={!f.peptide ? 'Pick a compound first' : !amountOk ? 'Enter a dose' : site ? `Save dose · ${shortName(site)}` : 'Save dose'}
+              />
+            </View>
+            </>
           )}
           </Pressable>
           </Animated.View>
@@ -1022,6 +1027,11 @@ const styles = StyleSheet.create({
   // list of compounds is visible above the keyboard (KeyboardAvoidingView lifts
   // it clear).
   sheetTall: { height: '88%' },
+  // The form: capped like LiteSheet (86%) and allowed to shrink, so with the keyboard up the
+  // scroll gives way and the pinned Save stays on screen above it.
+  sheetFit: { maxHeight: '86%' },
+  sheetShrink: { flexShrink: 1 },
+  footer: { paddingTop: SPACE.sm },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACE.md },
   title: { ...TYPE.sheetTitle },
   subtitle: { fontSize: SIZE.sm, marginTop: 1, fontFamily: fonts.regular },
@@ -1101,7 +1111,6 @@ const styles = StyleSheet.create({
   notes: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.md, fontSize: SIZE.sm, minHeight: 56, textAlignVertical: 'top', fontFamily: fonts.regular, marginTop: SPACE.sm },
   saveBtn: { alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.lg, paddingVertical: SPACE.md, minHeight: 54, marginTop: 14 },
   saveText: { fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2 },
-  saveSub: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: '#000', opacity: 0.75, marginTop: 1 },
   skip: { alignItems: 'center', paddingTop: SPACE.md, paddingBottom: 2 },
   skipText: { fontSize: SIZE.sm, fontFamily: fonts.regular },
   doneWrap: { alignItems: 'center', paddingVertical: 32, gap: 14 },
