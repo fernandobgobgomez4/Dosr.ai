@@ -27,8 +27,10 @@ export type PlanLift = { exerciseId: string; sets: number; reps: number };
 
 export type GymPlan = {
   split: SplitKey;
-  /** Mon..Sun: which weekdays you lift (only draws the week strip). */
+  /** Mon..Sun: which weekdays you lift (draws the week strip; off days are rest days once chosen). */
   days: boolean[];
+  /** They picked these weekdays (onboarding or the split setup). The default's days never make rest days. */
+  daysChosen?: boolean;
   /** Lifts per day type. Missing day types fall back to the template. */
   lifts: Partial<Record<DayKey, PlanLift[]>>;
   /** Custom split's own day names, in order. */
@@ -144,9 +146,9 @@ export function planFromAnswers(
 ): GymPlan {
   if (!trainingDays.length) return defaultPlan();
   const days = [0, 1, 2, 3, 4, 5, 6].map((d) => trainingDays.includes(d));
-  if (trainsAt === 'home') return { ...defaultPlan(), split: 'home', days, lifts: { home: homeDay(gear, level) }, updatedAt: SEEDED_AT };
+  if (trainsAt === 'home') return { ...defaultPlan(), split: 'home', days, daysChosen: true, lifts: { home: homeDay(gear, level) }, updatedAt: SEEDED_AT };
   const split = BEST_FIT[Math.min(6, Math.max(2, trainingDays.length))];
-  return { ...defaultPlan(), split, days, updatedAt: SEEDED_AT };
+  return { ...defaultPlan(), split, days, daysChosen: true, updatedAt: SEEDED_AT };
 }
 
 /** The day types of a plan's split, in order. */
@@ -177,10 +179,10 @@ export function liftsFor(plan: GymPlan, day: DayKey): PlanLift[] {
 /** Weekday index, Mon = 0 (the plan's own order). */
 const weekdayOf = (d: Date) => (d.getDay() + 6) % 7;
 
-/** Their weekdays are a real choice: onboarding's answers or a saved plan, with at least one day on
- * and one off. The bare default's six days were never picked, so it never makes a rest day. */
-const hasRestDays = (plan: GymPlan) =>
-  plan.updatedAt > new Date(0).toISOString() && plan.days.some(Boolean) && !plan.days.every(Boolean);
+/** Their weekdays are a real choice (onboarding's answers or the split setup), with at least one day
+ * on and one off. The default's six days were never picked, so they never make a rest day, even
+ * after a workout or an edit stamps the plan. */
+const hasRestDays = (plan: GymPlan) => plan.daysChosen === true && plan.days.some(Boolean) && !plan.days.every(Boolean);
 
 /** Today (or `date`) is one of the plan's off weekdays (Fernando 12-03: one rule, so the K card and
  * Today's plan agree). The workout served on a lifting day is still the next one in order. */
@@ -206,7 +208,7 @@ export function weekStrip(plan: GymPlan): (DayKey | 'rest')[] {
 /** A split saved mid-workout waits until the workout ends. */
 export function applyPending(plan: GymPlan): GymPlan {
   if (!plan.pending) return plan;
-  return { ...plan, split: plan.pending.split, days: plan.pending.days, lastDone: null, pending: null, updatedAt: new Date().toISOString() };
+  return { ...plan, split: plan.pending.split, days: plan.pending.days, daysChosen: true, lastDone: null, pending: null, updatedAt: new Date().toISOString() };
 }
 
 /** Last time's top set for a lift (kg), or undefined when it's new to you. */
@@ -227,6 +229,7 @@ export function revivePlan(v: unknown): GymPlan | null {
   return {
     split,
     days: p.days.map(Boolean),
+    daysChosen: p.daysChosen === true,
     lifts: p.lifts && typeof p.lifts === 'object' ? p.lifts : {},
     custom: Array.isArray(p.custom) ? p.custom : undefined,
     lastDone: (p.lastDone as DayKey) ?? null,

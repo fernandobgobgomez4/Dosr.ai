@@ -352,7 +352,7 @@ export default function HomeScreen() {
       : scheduled.length > 0
         ? 'All doses done. Nice.'
         : unscheduled
-          ? unschedFirst ? (holdHowOften ? `${unschedFirst.compound} is in your stack.` : `How often for ${unschedFirst.compound}?`) : 'Set how often in Stacks.'
+          ? unschedFirst ? `${unschedFirst.compound} is in your stack.` : 'Set how often in Stacks.'
           : 'Rest day. Eat and drink to plan.';
   const kicker = { ...TYPE.kicker, color: colors.mutedHi };
 
