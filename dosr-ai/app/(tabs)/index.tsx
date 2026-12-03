@@ -307,9 +307,6 @@ export default function HomeScreen() {
   const fwStart = profile.openedAt ? weekStart(profile.openedAt) : '';
   const cameWithoutCompounds = noStack && profile.focus.length > 0 && !profile.focus.includes('cmpd');
   const skipsCompounds = !inFirstWeek && cameWithoutCompounds;
-  // Day 8 on, the food and water cards follow "here for" the same way (Fernando 12-03): someone
-  // who didn't pick Nutrition isn't dealt Q and J, unless they logged food or water today anyway.
-  const cameWithoutNutrition = profile.focus.length > 0 && !profile.focus.includes('food');
   const next = pendingScheduled[0] ?? null;
   // Home's "Set how often" ask (a compound on the stack with no schedule, nothing due).
   const howOftenAsk = !next && scheduled.length === 0 && !noStack && !cameWithoutCompounds && !!unschedFirst;
@@ -356,7 +353,9 @@ export default function HomeScreen() {
         ? 'All doses done. Nice.'
         : unscheduled
           ? unschedFirst ? `${unschedFirst.compound} is in your stack.` : 'Set how often in Stacks.'
-          : 'Rest day. Eat and drink to plan.';
+          : !inFirstWeek && profile.focus.length > 0 && !profile.focus.includes('food')
+            ? 'Rest day.'
+            : 'Rest day. Eat and drink to plan.';
   const kicker = { ...TYPE.kicker, color: colors.mutedHi };
 
   const goStacks = () => {
@@ -558,7 +557,12 @@ export default function HomeScreen() {
   // oz as is; ml as litres to one decimal, so the number fits a card (1.9/3.0, not 1893/2957).
   const cardWater = (oz: number) => (water.plan.units === 'ml' ? Math.round(waterUnit(oz, 'ml') / 100) / 10 : Math.round(oz));
   const waterStep = water.plan.buttons?.length ? Math.min(...water.plan.buttons.map((b) => b.oz).filter((x) => x > 0)) || 8 : 8;
-  const skipsNutrition = !inFirstWeek && cameWithoutNutrition && water.totalOz === 0 && !meals.some(mealLogged);
+  // Day 8 on, the food and water cards follow "here for" the way the dose and lift cards do
+  // (Fernando 12-03): someone who didn't pick Nutrition and doesn't use it (no targets, no food
+  // or water history) isn't dealt Q and J. One rule, shared with the Today's plan strip.
+  const usesNutrition = profile.focus.includes('food') || hasTargets || (allFood?.length ?? 0) > 0 || (water.history?.length ?? 0) > 0;
+  const skipsNutrition = !inFirstWeek && profile.focus.length > 0 && !usesNutrition
+    && water.totalOz === 0 && !(allFood || []).some((l) => l.date === todayStr);
   if (water.goalOz > 0 && !skipsNutrition) {
     const pips = Math.max(1, Math.min(12, Math.ceil(water.goalOz / waterStep)));
     const wDone = water.totalOz >= water.goalOz;
@@ -742,7 +746,7 @@ export default function HomeScreen() {
   // ── Today's plan, the scoreline (lab G6E2evRHENbqe6hJxn4nLL, his T2 pick 12-03) ─────────────
   // Only the pillars they run: what they came for, or what they already track (an account from
   // before onboarding asked). Water rides with Nutrition ("Macros, water" is one pick).
-  const runsFood = profile.focus.includes('food') || hasTargets || (allFood?.length ?? 0) > 0;
+  const runsFood = usesNutrition;
   // Day 1 before the first log keeps one next step (option B): the strip's links wait, except
   // "Set how often", which replaces the greeting's old button (his call 12-03: the ask once).
   const planLinks = !firstLogMoment;
