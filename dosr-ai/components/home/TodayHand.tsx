@@ -22,6 +22,8 @@ import { sprung } from '../../lib/motionAnims';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
+  runOnJS,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -29,12 +31,14 @@ import Animated, {
   withSpring,
   withTiming,
   ZoomIn,
+  type SharedValue,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useIsFocused } from '@react-navigation/native';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { DropFace, PlateFace, type Behind, type Plate } from './HandFaces';
+import { DropFace, DropFaceLive, PlateFace, type Behind, type Plate } from './HandFaces';
+import { PourCount } from '../water/pour';
 import { ACCENTS, C, fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, type AccentKey } from '../../lib/theme';
 import { registerTourTarget, type TargetRect } from '../../lib/tourTargets';
 import { haptic } from '../../lib/haptics';
@@ -72,6 +76,9 @@ const ICON: Record<HandKey, { d: string; evenOdd?: boolean }> = {
   food: { d: 'M12 2.8a9.2 9.2 0 1 1 0 18.4a9.2 9.2 0 0 1 0-18.4zm0 4a5.2 5.2 0 1 0 0 10.4a5.2 5.2 0 0 0 0-10.4z', evenOdd: true },
   lift: { d: 'M1.5 10h2v4h-2zM3.5 6.5h3.5v11H3.5zM17 6.5h3.5v11H17zM20.5 10h2v4h-2zM7 10.8h10v2.4H7z' },
 };
+/** The flip to face-up: a quick turn that overshoots a hair and lands (the Hand's own). */
+const FLIP_IN = { duration: 600, easing: Easing.bezier(0.3, 1.3, 0.5, 1) };
+
 /** A card number: whole, or one decimal when it has one (water in litres). */
 const num = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1));
 const TILT: Record<number, number[]> = { 1: [0], 2: [-4, 4], 3: [-6, 0, 6], 4: [-7, -2.5, 2.5, 7] };
@@ -275,7 +282,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
     if (done && !was.done) {
       // The flip moment: lift out of the hand, flip, burst, shine.
       haptic('success');
-      flip.value = withTiming(1, { duration: 600, easing: Easing.bezier(0.3, 1.3, 0.5, 1) });
+      flip.value = withTiming(1, FLIP_IN);
       if (!calm) {
         lift.value = withSequence(withTiming(-22, { duration: 260 }), withTiming(-16, { duration: 360 }), withSpring(0, MOTION.character.handSettle));
         scale.value = withSequence(withTiming(1.16, { duration: 260 }), withTiming(1.12, { duration: 360 }), withSpring(1, MOTION.character.handSettle));
@@ -643,9 +650,13 @@ const styles = StyleSheet.create({
   tagText: { fontSize: SIZE.xs, lineHeight: 14, fontFamily: fonts.black, letterSpacing: 0.8 },
 });
 
+/** The Water sheet's pour, so the played J card fills and turns in step with it (M2, 12-03). */
+export type PlayedPour = { level: SharedValue<number>; amp: SharedValue<number>; goalOz: number; units: 'oz' | 'ml' };
+
 /** The card you played, drawn inside a sheet's layer at its spot in the hand, risen and lit above the shade. */
-export function PlayedCard({ part, rect }: { part: HandPart; rect: CardRect }) {
+export function PlayedCard({ part, rect, pour }: { part: HandPart; rect: CardRect; pour?: PlayedPour }) {
   const { colors, accentKey } = useTheme();
+  const calm = useCalmMotion();
   const color = handColors(accentKey)[part.key];
   const rise = useSharedValue(0);
   useEffect(() => {
@@ -654,8 +665,38 @@ export function PlayedCard({ part, rect }: { part: HandPart; rect: CardRect }) {
   const style = useAnimatedStyle(() => ({
     transform: [{ translateY: -18 * rise.value }, { scale: 1 + 0.08 * rise.value }],
   }));
-  const { w, h } = rect;
   const done = part.goal > 0 && (part.done ?? part.n >= part.goal);
+  // With a pour, the face turns when the level on screen reaches the goal, not when the save lands.
+  const [poured, setPoured] = useState(done);
+  const pourGoal = pour?.goalOz ?? 0;
+  const pourLevel = pour?.level;
+  useAnimatedReaction(
+    () => (pourLevel && pourGoal > 0 ? pourLevel.value >= pourGoal - 0.01 : null),
+    (d, prev) => {
+      if (d !== null && d !== prev) runOnJS(setPoured)(d);
+    },
+    [pourGoal, pourLevel],
+  );
+  const faceUp = pour ? poured : done;
+  const flip = useSharedValue(faceUp ? 1 : 0);
+  const shownUp = useRef(faceUp);
+  const hasPour = !!pour;
+  useEffect(() => {
+    if (faceUp === shownUp.current) return;
+    shownUp.current = faceUp;
+    // Without a pour the card keeps its old behaviour: it shows the face, no turn.
+    if (!hasPour || calm) flip.value = faceUp ? 1 : 0;
+    else flip.value = faceUp ? withTiming(1, FLIP_IN) : withTiming(0, { duration: 400 });
+  }, [faceUp, hasPour, calm, flip]);
+  const front = useAnimatedStyle(() => ({
+    opacity: flip.value < 0.5 ? 1 : 0,
+    transform: [{ perspective: 800 }, { rotateY: `${flip.value * 180}deg` }],
+  }));
+  const back = useAnimatedStyle(() => ({
+    opacity: flip.value >= 0.5 ? 1 : 0,
+    transform: [{ perspective: 800 }, { rotateY: `${180 + flip.value * 180}deg` }],
+  }));
+  const { w, h } = rect;
   // Own geometry (ladder B exception): corners and ranks scale with the card, same as HandCard.
   const radius = Math.max(8, Math.round(w * 0.12));
   const cols = part.pips === 1 ? 1 : part.pips <= 3 ? 1 : part.pips <= 8 ? 2 : 3;
@@ -663,38 +704,53 @@ export function PlayedCard({ part, rect }: { part: HandPart; rect: CardRect }) {
   const pipSize = part.pips === 1 ? Math.round(w * 0.42) : Math.round(Math.min(w * 0.19, (h * 0.5) / rows - 3));
   const numSize = Math.max(12, Math.round(w * 0.17));
   const labelSize = Math.max(9, Math.round(w * 0.105));
+  const corner = (
+    <View style={[styles.corner, { top: 6, left: 7 }]}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: Math.round(w * 0.19), fontFamily: fonts.extrabold, color }}>{RANK[part.key]}</Text>
+      <Pip k={part.key} size={Math.round(w * 0.11)} filled color={color} />
+    </View>
+  );
+  const numStyle = { fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800' as const, color: colors.white };
+  const readout = (n: React.ReactNode) => (
+    <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={numStyle}>
+        {part.goal > 0 ? n : '—'}
+        {part.goal > 0 && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
+      </Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{part.label}</Text>
+    </View>
+  );
+  const faceStyle = [styles.face, { borderRadius: radius, backgroundColor: colors.card, borderColor: color }];
   return (
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: rect.x, top: rect.y, width: w, height: h }, style]}>
-      <View style={[styles.face, { borderRadius: radius, backgroundColor: colors.card, borderColor: color }]}>
-        {done && <View style={[StyleSheet.absoluteFill, { backgroundColor: `${color}2b` }]} />}
+      {/* Face down: the drop (live with a pour) or the pips, and the count. */}
+      <Animated.View style={[faceStyle, front]}>
         <View style={[styles.frame, { borderRadius: radius - 4, borderColor: `${color}73` }]} />
-        <View style={[styles.corner, { top: 6, left: 7 }]}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: Math.round(w * 0.19), fontFamily: fonts.extrabold, color }}>{RANK[part.key]}</Text>
-          <Pip k={part.key} size={Math.round(w * 0.11)} filled color={color} />
+        {corner}
+        <View style={[styles.pips, { top: Math.round(h * 0.17), height: Math.round(h * 0.54) }]}>
+          {part.plate ? (
+            <PlateFace size={Math.min(Math.round(w * 0.76), Math.round(h * 0.54))} plate={part.plate.plate} behind={part.plate.behind} />
+          ) : pour ? (
+            <DropFaceLive width={Math.round(w * 0.69)} height={Math.round(h * 0.5)} level={pour.level} amp={pour.amp} goalOz={pour.goalOz} color={color} />
+          ) : part.drop != null ? (
+            <DropFace width={Math.round(w * 0.69)} height={Math.round(h * 0.5)} frac={part.drop} color={color} />
+          ) : (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: cols * pipSize + (cols - 1) * Math.round(pipSize * 0.45), columnGap: Math.round(pipSize * 0.45), rowGap: Math.max(2, Math.round(pipSize * 0.22)), justifyContent: 'center' }}>
+              {/* index key: static list (pips) */ Array.from({ length: part.pips }, (_, i) => <Pip key={i} k={part.key} size={pipSize} filled={i < part.filled} color={color} />)}
+            </View>
+          )}
         </View>
-        {done ? (
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, { top: Math.round(h * 0.11), fontSize: Math.round(w * 0.6), lineHeight: Math.round(w * 0.66), color }]}>{RANK[part.key]}</Text>
-        ) : (
-          <View style={[styles.pips, { top: Math.round(h * 0.17), height: Math.round(h * 0.54) }]}>
-            {part.plate ? (
-              <PlateFace size={Math.min(Math.round(w * 0.76), Math.round(h * 0.54))} plate={part.plate.plate} behind={part.plate.behind} />
-            ) : part.drop != null ? (
-              <DropFace width={Math.round(w * 0.69)} height={Math.round(h * 0.5)} frac={part.drop} color={color} />
-            ) : (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: cols * pipSize + (cols - 1) * Math.round(pipSize * 0.45), columnGap: Math.round(pipSize * 0.45), rowGap: Math.max(2, Math.round(pipSize * 0.22)), justifyContent: 'center' }}>
-                {/* index key: static list (pips) */ Array.from({ length: part.pips }, (_, i) => <Pip key={i} k={part.key} size={pipSize} filled={i < part.filled} color={color} />)}
-              </View>
-            )}
-          </View>
-        )}
-        <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800', color: colors.white }}>
-            {part.goal > 0 ? num(part.n) : '—'}
-            {part.goal > 0 && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
-          </Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{part.label}</Text>
-        </View>
-      </View>
+        {/* With a pour the count climbs with the level, like the sheet's big number. */}
+        {readout(pour ? <PourCount level={pour.level} initialOz={pour.goalOz > 0 ? (part.drop ?? 0) * pour.goalOz : 0} units={pour.units} card format={num} style={numStyle} /> : num(part.n))}
+      </Animated.View>
+      {/* Face up: its royal face, tinted in its colour. */}
+      <Animated.View style={[faceStyle, back]}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: `${color}2b` }]} />
+        <View style={[styles.frame, { borderRadius: radius - 4, borderColor: `${color}73` }]} />
+        {corner}
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, { top: Math.round(h * 0.11), fontSize: Math.round(w * 0.6), lineHeight: Math.round(w * 0.66), color }]}>{RANK[part.key]}</Text>
+        {readout(num(part.n))}
+      </Animated.View>
     </Animated.View>
   );
 }

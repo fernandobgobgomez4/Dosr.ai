@@ -48,7 +48,7 @@ export function SplitSetupSheet({ inline, onClose }: { inline?: boolean; onClose
     setGymPlan((p: GymPlan) =>
       live
         ? { ...p, pending: { split, days }, updatedAt: new Date().toISOString() }
-        : { ...p, split, days, lastDone: p.split === split ? p.lastDone : null, pending: null, updatedAt: new Date().toISOString() },
+        : { ...p, split, days, daysChosen: true, lastDone: p.split === split ? p.lastDone : null, pending: null, updatedAt: new Date().toISOString() },
     );
     track('gym_mode', { action: 'split_saved' });
     onClose();

@@ -9,6 +9,7 @@
 // The number under the card stays what it counts (meals logged, oz), so logging still gets credit.
 import React, { useState } from 'react';
 import Svg, { Circle, ClipPath, Defs, G, Path, Text as SvgText } from 'react-native-svg';
+import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, MACRO } from '../../lib/theme';
 
@@ -109,6 +110,35 @@ export function DropFace({ width, height, frac, color }: { width: number; height
           <Path d={`M0 ${y.toFixed(2)} q3 -0.9 6 0 t6 0 t6 0 t6 0 V24 H0z`} fill={color} />
         </G>
       )}
+      <Path d={DROP} fill="none" stroke={color} strokeOpacity={0.55} strokeWidth={0.8} />
+    </Svg>
+  );
+}
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+/** DropFace, filling with the Water sheet's pour (M2, 12-03): the same wave, rising in step with
+ * the bar and swelling while it pours. `level` is in oz. */
+export function DropFaceLive({ width, height, level, amp, goalOz, color }: { width: number; height: number; level: SharedValue<number>; amp: SharedValue<number>; goalOz: number; color: string }) {
+  const [id] = useState(() => `hand-drop-${++dropSeq}`);
+  const wave = useAnimatedProps(() => {
+    const f = goalOz > 0 ? Math.min(1, Math.max(0, level.value / goalOz)) : 0;
+    if (f <= 0) return { d: 'M0 24 H24 V24 H0z' };
+    const y = 2.5 + 18.2 * (1 - f);
+    const a = 0.9 * (1 + 1.5 * Math.abs(amp.value));
+    return { d: `M0 ${y.toFixed(2)} q3 ${(-a).toFixed(2)} 6 0 t6 0 t6 0 t6 0 V24 H0z` };
+  }, [goalOz]);
+  return (
+    <Svg width={width} height={height} viewBox="0 0 24 24">
+      <Defs>
+        <ClipPath id={id}>
+          <Path d={DROP} />
+        </ClipPath>
+      </Defs>
+      <Path d={DROP} fill={color} fillOpacity={0.1} />
+      <G clipPath={`url(#${id})`}>
+        <AnimatedPath animatedProps={wave} fill={color} />
+      </G>
       <Path d={DROP} fill="none" stroke={color} strokeOpacity={0.55} strokeWidth={0.8} />
     </Svg>
   );

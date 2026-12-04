@@ -65,13 +65,15 @@ import { nowHHMM } from '../../components/TimePickerField';
 import { PlayedCard, TodayHand, handColors, type CardRect, type HandKey, type HandLit, type HandPart } from '../../components/home/TodayHand';
 import { plateOf } from '../../components/home/HandFaces';
 import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
+import { TodayPlan, todayPlan } from '../../components/home/TodayPlan';
 import { FoodLogSheet, LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
 import { GymStartSheet } from '../../components/gym/GymStartSheet';
 import { useGymToday } from '../../components/gym/GymMode';
 import { gymState, openGym, useGymBusy } from '../../lib/gymSession';
-import { dayName as planDayName } from '../../lib/gymPlan';
+import { DAY_SHORT, dayName as planDayName, daysToNextLift, liftsFor } from '../../lib/gymPlan';
 import { firstPlanLift } from '../../lib/liftAnim';
 import { WaterLite } from '../../components/home/lite/WaterLite';
+import { usePour } from '../../components/water/pour';
 import { QuickLogLite } from '../../components/home/lite/QuickLogLite';
 import { LiftLite } from '../../components/home/lite/LiftLite';
 import { usePersistentState } from '../../lib/storage';
@@ -82,7 +84,6 @@ import { planNext } from '../../lib/nextLift';
 import { LIFT_EXERCISES } from '../../lib/lifts';
 import { routeFor } from '../../lib/liftLoaders';
 import { HowOftenSheet, firstUnscheduled, freqId, withFreq } from '../../components/stacks/HowOften';
-import { Btn } from '../../components/nutrition/kit';
 import { track } from '../../lib/analytics';
 
 // ── Screen ───────────────────────────────────────────────────────────────────
@@ -351,8 +352,10 @@ export default function HomeScreen() {
       : scheduled.length > 0
         ? 'All doses done. Nice.'
         : unscheduled
-          ? unschedFirst ? (holdHowOften ? `${unschedFirst.compound} is in your stack.` : `How often for ${unschedFirst.compound}?`) : 'Set how often in Stacks.'
-          : 'Rest day. Eat and drink to plan.';
+          ? unschedFirst ? `${unschedFirst.compound} is in your stack.` : 'Set how often in Stacks.'
+          : !inFirstWeek && profile.focus.length > 0 && !profile.focus.includes('food')
+            ? 'Rest day.'
+            : 'Rest day. Eat and drink to plan.';
   const kicker = { ...TYPE.kicker, color: colors.mutedHi };
 
   const goStacks = () => {
@@ -478,6 +481,8 @@ export default function HomeScreen() {
   // the likely answer (never a blind log: every log keeps its data). Holding a
   // card opens its page. Next up below says the one thing to do now.
   const water = useWater();
+  // The Water sheet's pour (M2, 12-03): the sheet's bar and the played J card above it share it.
+  const waterPour = usePour(water.totalOz);
   const { meals, eaten, targets, hasTargets } = useNutrition();
   const liftPlan = useMemo(
     () => planNext(liftSessions, [...LIFT_EXERCISES, ...customExercises], todayStr),
@@ -532,6 +537,9 @@ export default function HomeScreen() {
   // Day 1 before the first log: just the hand and the first step (no streak at 0, no email nudge yet).
   const firstLogMoment = firstDay === 1 && !firstLogDone;
   const handParts: HandPart[] = [];
+  // Today is an off weekday in their gym plan (one rule in useGymToday, shared by the K card and
+  // Today's plan). Not while the first-week guide is asking a lifter for their first lift.
+  const liftRest = gymToday.rest && !(showGuide && !firstLogDone && firstKey === 'lift');
   // The Ace stays in the hand whenever there's a stack (Alex 1.0.5: it vanished the day after a
   // shot, so a weekly user lost the one-tap way in). Nothing due today = a "Rest" card, goal 0,
   // that still opens Log Dose and never blocks the Royal hand.
@@ -549,7 +557,13 @@ export default function HomeScreen() {
   // oz as is; ml as litres to one decimal, so the number fits a card (1.9/3.0, not 1893/2957).
   const cardWater = (oz: number) => (water.plan.units === 'ml' ? Math.round(waterUnit(oz, 'ml') / 100) / 10 : Math.round(oz));
   const waterStep = water.plan.buttons?.length ? Math.min(...water.plan.buttons.map((b) => b.oz).filter((x) => x > 0)) || 8 : 8;
-  if (water.goalOz > 0) {
+  // Day 8 on, the food and water cards follow "here for" the way the dose and lift cards do
+  // (Fernando 12-03): someone who didn't pick Nutrition and doesn't use it (no targets, no food
+  // or water history) isn't dealt Q and J. One rule, shared with the Today's plan strip.
+  const usesNutrition = profile.focus.includes('food') || hasTargets || (allFood?.length ?? 0) > 0 || (water.history?.length ?? 0) > 0;
+  const skipsNutrition = !inFirstWeek && profile.focus.length > 0 && !usesNutrition
+    && water.totalOz === 0 && !(allFood || []).some((l) => l.date === todayStr);
+  if (water.goalOz > 0 && !skipsNutrition) {
     const pips = Math.max(1, Math.min(12, Math.ceil(water.goalOz / waterStep)));
     const wDone = water.totalOz >= water.goalOz;
     handParts.push({
@@ -567,7 +581,7 @@ export default function HomeScreen() {
   // A meal counts once anything is logged to it (Fernando 11-18: a whole meal that missed its
   // macros still counts). Logging is the habit; how close the macros got is shown on Food.
   const ate = meals.filter(mealLogged).length;
-  if (meals.length > 0) {
+  if (meals.length > 0 && !skipsNutrition) {
     handParts.push({
       key: 'food', label: 'Food', n: ate, goal: meals.length, pips: Math.min(meals.length, 8), filled: Math.min(ate, 8),
       // One plate filling by macros (lab "Arcs"); the number stays meals logged, and the flip
@@ -585,12 +599,14 @@ export default function HomeScreen() {
   // In week 1 every card is on Home (the First week card points at each one), as :294 promises.
   if ((liftSessions.length > 0 || profile.focus.includes('lift') || gymToday.live || inFirstWeek) && gymToday.lifts.length > 0) {
     const lifted = gymToday.doneIds.length;
+    // A rest day (an off weekday in their plan) reads "Rest", goal 0, like the Ace on a dose rest day:
+    // it neither blocks a royal hand nor takes over Next up, and a tap still opens Gym Mode.
     // Shown only because it's week 1 (they didn't pick lifting): the card is there to find, but it
     // doesn't block a royal hand or take over Next up (goal 0, like the Ace on a rest day).
     const onlyForWeekOne = !(liftSessions.length > 0 || profile.focus.includes('lift') || gymToday.live);
-    const goal = onlyForWeekOne && lifted === 0 ? 0 : gymToday.lifts.length;
+    const goal = liftRest || (onlyForWeekOne && lifted === 0) ? 0 : gymToday.lifts.length;
     handParts.push({
-      key: 'lift', label: 'Lift', n: lifted, goal, pips: Math.max(1, Math.min(goal, 8)), filled: Math.min(lifted, 8), live: gymToday.live,
+      key: 'lift', label: liftRest ? 'Rest' : 'Lift', n: lifted, goal, pips: Math.max(1, Math.min(goal, 8)), filled: Math.min(lifted, 8), live: gymToday.live,
       // Mid-workout the card goes straight back into Gym Mode.
       onTap: () => (gymToday.live ? openGym() : play('lift')),
       onHold: () => router.push('/more/lifts' as never),
@@ -613,7 +629,14 @@ export default function HomeScreen() {
   }, [royalToday, sealed, todayStr, setSealed, idReady, sealedReady]);
 
   const playedPart = playRect ? handParts.find((p) => p.key === playRect.key) : undefined;
-  const playedCard = playRect && playedPart ? <PlayedCard part={playedPart} rect={playRect.rect} /> : undefined;
+  const playedCard =
+    playRect && playedPart ? (
+      <PlayedCard
+        part={playedPart}
+        rect={playRect.rect}
+        pour={playedPart.key === 'water' ? { level: waterPour.level, amp: waterPour.amp, goalOz: water.goalOz, units: water.plan.units } : undefined}
+      />
+    ) : undefined;
   const planFirstId = gymToday.lifts.find((id) => !gymToday.doneIds.includes(id));
   const planFirst = planFirstId ? [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === planFirstId) : undefined;
   // The lift the K card's sheet shows (today's plan) is the one "Log one lift" opens, so it counts
@@ -720,6 +743,67 @@ export default function HomeScreen() {
   }
   const guideLessonId = showGuide && firstDay ? lessonFor(firstDay, profile.focus) : null;
 
+  // ── Today's plan, the scoreline (lab G6E2evRHENbqe6hJxn4nLL, his T2 pick 12-03) ─────────────
+  // Only the pillars they run: what they came for, or what they already track (an account from
+  // before onboarding asked). Water rides with Nutrition ("Macros, water" is one pick).
+  const runsFood = usesNutrition;
+  // Day 1 before the first log keeps one next step (option B): the strip's links wait, except
+  // "Set how often", which replaces the greeting's old button (his call 12-03: the ask once).
+  const planLinks = !firstLogMoment;
+  // The "Start here" card below asks for the stack itself.
+  const startHereCard = !inFirstWeek && !cameWithoutCompounds && noStack;
+  const planDay = gymToday.day;
+  // "Legs Mon": the day type served next and the weekday it falls on.
+  const restIn = liftRest ? daysToNextLift(gymPlan) : null;
+  const liftRestNext = (() => {
+    if (restIn == null || !planDay) return null;
+    const t = new Date();
+    const on = new Date(t.getFullYear(), t.getMonth(), t.getDate() + restIn).toLocaleDateString(undefined, { weekday: 'short' });
+    return `${DAY_SHORT[planDay] ?? planDayName(gymPlan, planDay)} ${on}`;
+  })();
+  const todaysPlan = todayPlan({
+    dose: {
+      runs: !noStack || profile.focus.includes('cmpd'),
+      noStack,
+      due: scheduled,
+      pending: pendingScheduled,
+      loggedOf: (c) => loggedTodayCount.get(normName(c)) ?? 0,
+      unscheduled: unschedFirst?.compound ?? null,
+      stackLink: planLinks && !startHereCard ? { label: 'Add your stack', onPress: goStacks } : null,
+      howOftenLink: howOftenAsk && !holdHowOften ? { label: 'Set how often', onPress: () => setHowOftenOpen(true) } : null,
+    },
+    lift: {
+      runs: liftSessions.length > 0 || profile.focus.includes('lift') || gymToday.live,
+      rest: liftRest,
+      restNext: liftRestNext,
+      day: planDay ? DAY_SHORT[planDay] ?? planDayName(gymPlan, planDay) : null,
+      lifts: gymToday.lifts.length,
+      done: gymToday.doneIds.length,
+      sets: planDay ? liftsFor(gymPlan, planDay).filter((p) => gymToday.lifts.includes(p.exerciseId)).reduce((t, p) => t + p.sets, 0) : 0,
+      ended: gymToday.endedToday,
+      planLink: planLinks ? { label: 'Set your split', onPress: () => router.push('/more/lifts' as never) } : null,
+    },
+    food: {
+      runs: runsFood,
+      hasTargets,
+      cal: targets.cal,
+      p: targets.p,
+      eatenCal: eaten.cal,
+      eatenP: eaten.p,
+      link: planLinks ? { label: 'Set targets', onPress: () => router.push('/more/nutrition-onboarding' as never) } : null,
+    },
+    water: {
+      runs: runsFood,
+      // The 64 oz starter (no weight) is the app's number, not theirs: a link, like food (his call 12-03).
+      set: water.plan.goalMode === 'manual' || water.auto.fromWeight,
+      goalOz: water.goalOz,
+      totalOz: water.totalOz,
+      units: water.plan.units,
+      why: water.plan.goalMode === 'manual' ? 'your goal' : water.trainingToday ? 'training day' : 'from weight',
+      link: planLinks ? { label: 'Set your water goal', onPress: () => router.push('/more/water-settings' as never) } : null,
+    },
+  });
+
   // The lit card: their first pillar's until the first log, then whatever Next up points at.
   const litKey: HandKey | null = !inFirstWeek ? null : !firstLogDone ? firstKey : (nextUp.key ?? null);
   const lit: HandLit | null =
@@ -814,15 +898,7 @@ export default function HomeScreen() {
           >
             {line}
           </Text>
-          {howOftenAsk && !holdHowOften ? (
-            <Btn
-              label="Set how often"
-              kind="primary"
-              size="sm"
-              onPress={() => setHowOftenOpen(true)}
-              style={{ alignSelf: 'flex-start', marginTop: SPACE.md }}
-            />
-          ) : null}
+          {/* "Set how often" lives in Today's plan below now (his call 12-03): asked once, never twice. */}
         </Animated.View>
 
         {profileReady && <TodayHand
@@ -871,6 +947,8 @@ export default function HomeScreen() {
             {guideLessonId ? <GuideLesson id={guideLessonId} /> : showGuide && firstDay === 7 ? <GuideRecap start={fwStart} /> : null}
           </NextUpCard>
         )}
+
+        {profileReady && <TodayPlan cols={todaysPlan.cols} notes={todaysPlan.notes} />}
 
         {/* Only when they have something to say (each hides itself otherwise). */}
         {/* Log it = whatever is next for THEM, not always a dose (food- or lift-only users have no stack). */}
@@ -924,7 +1002,7 @@ export default function HomeScreen() {
         />
       )}
 
-      {playing === 'water' && <WaterLite onClose={endPlay} above={playedCard} />}
+      {playing === 'water' && <WaterLite onClose={endPlay} above={playedCard} pour={waterPour} />}
       {playing === 'food' && <QuickLogLite onClose={endPlay} onScan={(mealId) => { endPlay(); setTimeout(() => setFoodScan(mealId ?? true), MODAL_HANDOFF_MS); }} above={playedCard} />}
       {playing === 'lift' && !liftOne && (
         <GymStartSheet above={playedCard} onClose={endPlay} onLogOne={() => { setLiftOneId(liftLiftId ?? null); setLiftOne(true); }} />
