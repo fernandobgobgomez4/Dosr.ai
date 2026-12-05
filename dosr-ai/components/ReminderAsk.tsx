@@ -80,7 +80,7 @@ const ASK: Record<AskKind, { title: string; after: (days: string | null, lessons
   food: { title: "Want a nudge if your Queen's still open?", after: () => ", only if nothing's logged by then.", toast: "if your Queen's still open" },
   water: { title: "Want a nudge if your Jack's still empty?", after: () => ", only if you haven't had any by then.", toast: "if your Jack's still empty" },
   plate: { title: "Want a nudge if your Queen's still open?", after: () => ', naming your Queen, or your Jack once the Queen is in. Never more than one.', toast: 'naming your Queen or your Jack' },
-  checkin: { title: 'Want a daily check-in?', after: () => ', one a day. Change it anytime in Settings.', toast: 'a daily check-in' },
+  checkin: { title: 'Want a daily check-in?', after: () => ', every day. Change it anytime in Settings.', toast: 'a daily check-in' },
   multi: { title: "Want a nudge for what's still open?", after: (_, l) => `, naming whatever's still open${l ? LESSONS_NOTE : ''}. Never more than one.`, toast: "naming what's still open" },
 };
 
