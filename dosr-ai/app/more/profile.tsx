@@ -645,19 +645,30 @@ function EditProfileModal({
 // on 401/403/404, so a sign-out on a bad connection used to open the same account on the next
 // launch (S1). Now the session leaves this phone first, always. The push-token removal and reading
 // the token get 3 s together; the server logout is then sent without waiting and without the auth
-// lock, so a late answer can't touch a session signed in after it. The server's refresh token
-// expires on its own if that call never lands.
+// lock, so a late answer can't touch a session signed in after it. If the token can't be read in
+// time, no server logout is sent and that server session stays until it is revoked; this phone is
+// still signed out.
 const SIGN_OUT_SERVER_MS = 3000;
 async function signOutThisPhone(): Promise<void> {
   let token: string | undefined;
+  let cleared = false;
   await Promise.race([
     (async () => {
       await forgetPushToken(); // needs the session, so before it goes
       const { data } = await supabase.auth.getSession();
       token = data.session?.access_token;
+      // A slow token refresh that finished after the session was cleared saved it again: clear it
+      // once more. A new sign-in waits behind this read in auth-js, so this is the same account.
+      if (cleared && data.session) await dropLocalSession();
     })().catch(() => undefined),
     new Promise<void>((resolve) => setTimeout(resolve, SIGN_OUT_SERVER_MS)),
   ]);
+  cleared = true;
+  await dropLocalSession();
+  if (token) void supabase.auth.admin.signOut(token).catch(() => undefined);
+}
+
+async function dropLocalSession(): Promise<void> {
   const auth = supabase.auth as unknown as { _removeSession?: () => Promise<void>; storageKey?: string };
   try {
     if (typeof auth._removeSession === 'function') {
@@ -669,7 +680,6 @@ async function signOutThisPhone(): Promise<void> {
   } catch {
     // nothing more this phone can do; the sign-in screen still follows
   }
-  if (token) void supabase.auth.admin.signOut(token).catch(() => undefined);
 }
 
 export default function ProfileScreen() {
