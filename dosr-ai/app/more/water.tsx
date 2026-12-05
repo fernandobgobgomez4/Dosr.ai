@@ -579,7 +579,7 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
             ))}
           </View>
         </View>
-        {when === 'earlier' && <TimePickerField value={at} onChange={setAt} />}
+        {when === 'earlier' && <TimePickerField value={at} onChange={setAt} notAfterNow />}
       </View>
 
       {plan.coffee !== 'no' && (

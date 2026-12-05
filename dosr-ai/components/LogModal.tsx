@@ -22,6 +22,7 @@ import { haptic } from '../lib/haptics';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
 import { useRouter } from 'expo-router';
+import { goTab } from '../lib/navigation';
 import { useVials } from '../lib/useVials';
 import { flushPersistentWrites, usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
@@ -53,6 +54,8 @@ import { commaToDot, parseNum } from '../lib/numericField';
 import { AppTextInput, FocusBox } from './Input';
 import { Btn, useOnAccent } from './nutrition/kit';
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
+// iOS won't present a Modal while another is still dismissing (Home uses the same beat).
+const MODAL_HANDOFF_MS = 450;
 const SITE_ROUTES = ['SubQ', 'IM'];
 
 /** The calculator's saved presets (app/more/calc.tsx Preset); only ones with a compound show here. */
@@ -422,6 +425,18 @@ export function LogModal({
     onClose();
   };
 
+  // Nothing matched: close, then open the Library's add-your-own sheet with the typed name. The
+  // timer outlives this sheet on purpose (it only navigates); the ref stops a double tap queuing two.
+  const toCustom = useRef(false);
+  const addAsOwn = () => {
+    const name = search.trim();
+    if (!name || toCustom.current) return;
+    toCustom.current = true;
+    haptic('light');
+    closeNow();
+    setTimeout(() => goTab('/library', { addCompound: name }), MODAL_HANDOFF_MS);
+  };
+
   const save = () => {
     if (!canSave || pendingSave.current) return;
     haptic('double');
@@ -573,6 +588,21 @@ export function LogModal({
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.empty, { color: colors.muted }]}>
                     No compounds match &quot;{search}&quot;
                   </Text>
+                )}
+                {filtered.length === 0 && !!search.trim() && (
+                  <Pressable
+                    onPress={addAsOwn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Add ${search.trim()} as your own compound`}
+                    style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  >
+                    <Icon name="plus" size={16} color={colors.violet} strokeWidth={2.6} />
+                    <View style={{ flex: 1 }}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowName, { color: colors.white }]}>Add as your own compound</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.rowMeta, { color: colors.mutedHi }]}>{search.trim()}</Text>
+                    </View>
+                    <Icon name="chevR" size={14} color={colors.mutedHi} />
+                  </Pressable>
                 )}
                 {!search.trim() && filtered.length < allCompounds.length ? (
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.empty, { color: colors.muted }]}>
