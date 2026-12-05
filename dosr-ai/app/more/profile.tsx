@@ -468,7 +468,7 @@ function EditProfileModal({
                       position: 'absolute',
                       bottom: 0,
                       right: 0,
-                      backgroundColor: colors.em,
+                      backgroundColor: uploading ? colors.surface : colors.em,
                       borderRadius: 16,
                       width: 32,
                       height: 32,
@@ -643,18 +643,21 @@ function EditProfileModal({
 
 // supabase-js keeps the session when its logout call fails (no signal, a timeout) and drops it only
 // on 401/403/404, so a sign-out on a bad connection used to open the same account on the next
-// launch (S1). Give the server 3 s, then drop the session on this phone anyway; the server's
-// refresh token expires on its own.
+// launch (S1). Now the session leaves this phone first, always. The push-token removal and reading
+// the token get 3 s together; the server logout is then sent without waiting and without the auth
+// lock, so a late answer can't touch a session signed in after it. The server's refresh token
+// expires on its own if that call never lands.
 const SIGN_OUT_SERVER_MS = 3000;
 async function signOutThisPhone(): Promise<void> {
-  const failed = await Promise.race([
-    supabase.auth.signOut().then(
-      ({ error }) => !!error,
-      () => true,
-    ),
-    new Promise<boolean>((resolve) => setTimeout(() => resolve(true), SIGN_OUT_SERVER_MS)),
+  let token: string | undefined;
+  await Promise.race([
+    (async () => {
+      await forgetPushToken(); // needs the session, so before it goes
+      const { data } = await supabase.auth.getSession();
+      token = data.session?.access_token;
+    })().catch(() => undefined),
+    new Promise<void>((resolve) => setTimeout(resolve, SIGN_OUT_SERVER_MS)),
   ]);
-  if (!failed) return;
   const auth = supabase.auth as unknown as { _removeSession?: () => Promise<void>; storageKey?: string };
   try {
     if (typeof auth._removeSession === 'function') {
@@ -666,6 +669,7 @@ async function signOutThisPhone(): Promise<void> {
   } catch {
     // nothing more this phone can do; the sign-in screen still follows
   }
+  if (token) void supabase.auth.admin.signOut(token).catch(() => undefined);
 }
 
 export default function ProfileScreen() {
@@ -932,8 +936,7 @@ export default function ProfileScreen() {
     // The profile is NOT cleared here any more (C9 #13): its keys are per account already, and
     // blanking them before signOut let a slow sign-out's debounced push write nulls over the
     // cloud profile.
-    // This phone stops getting pushes for this account; needs the session, so before signOut.
-    await forgetPushToken();
+    // This phone stops getting pushes for this account, then the session leaves it (S1).
     await signOutThisPhone();
     // Nothing this phone scheduled may keep firing for a signed-out account (C9 #3).
     await stopNotificationsForSignOut();

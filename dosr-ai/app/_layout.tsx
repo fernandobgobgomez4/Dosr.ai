@@ -298,9 +298,13 @@ function ReminderRearm() {
       void cancelBpReminder();
       return;
     }
+    let live = true; // switched off while the check ran: don't schedule after the cancel
     void hasNotificationPermission().then((ok) => {
-      if (ok) void scheduleBpReminder(9, 0);
+      if (live && ok) void scheduleBpReminder(9, 0);
     });
+    return () => {
+      live = false;
+    };
   }, [bpHydrated, bpReminder]);
   useEffect(() => {
     if (ready && !reminderEnabled) void cancelDailyReminder(true);
