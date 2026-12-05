@@ -67,6 +67,8 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   const [open, setOpen] = useState<Open | null>(null);
   const [scan, setScan] = useState(!!startOnScan);
   const [scanned, setScanned] = useState<Food | null>(null);
+  // Back from a barcode the database didn't have: the search box opens ready to type.
+  const [searchFocus, setSearchFocus] = useState(false);
   const [usda, setUsda] = useState<Food[]>([]);
   const [off, setOff] = useState<Food[]>([]);
   const [online, setOnline] = useState<'idle' | 'loading' | 'error'>('idle');
@@ -167,6 +169,11 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
       <Sheet onClose={onClose} top="full">
         <Scanner
           onBack={() => setScan(false)}
+          onSearch={() => {
+            setScan(false);
+            setFull(true);
+            setSearchFocus(true);
+          }}
           onFound={(food) => {
             setScan(false);
             setScanned(food);
@@ -222,6 +229,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
         <Icon name="search" size={20} color={k.white} strokeWidth={2.8} />
         <AppTextInput
           maxLength={80}
+          autoFocus={searchFocus}
           value={q}
           onChangeText={(v) => {
             setQ(v);
@@ -377,6 +385,30 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
               {online === 'error' && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Couldn&apos;t reach the food databases. Check your connection.</Text>}
               {off.map((f) => row(f, `${f.brand} · ${r0(f.cal)} cal per 100 g`, `o-${f.id}`, portionMult(f)))}
             </>
+          )}
+          {/* Nothing anywhere: the package's barcode is the way in (no add-your-own food exists yet). */}
+          {q.trim().length >= 2 && online === 'idle' && matches.length === 0 && usda.length === 0 && off.length === 0 && (
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                setScan(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Scan the barcode"
+              feel="dim"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}
+            >
+              <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+                <BarcodeIcon color={k.white} size={18} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Scan the barcode</Text>
+                <Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }} numberOfLines={1}>
+                  nothing matched &quot;{q.trim()}&quot;
+                </Text>
+              </View>
+              <Icon name="chevR" size={14} color={A.muted} strokeWidth={2.6} />
+            </Pressable>
           )}
         </View>
       )}
@@ -715,12 +747,14 @@ function BarcodeIcon({ color, size = 26 }: { color: string; size?: number }) {
 }
 
 /** Live camera scan plus a typed-number fallback. Hands back the looked-up food. */
-function Scanner({ onBack, onFound }: { onBack: () => void; onFound: (food: Food) => void }) {
+function Scanner({ onBack, onSearch, onFound }: { onBack: () => void; onSearch: () => void; onFound: (food: Food) => void }) {
   const k = useKit();
   const [permission, requestPermission] = useCameraPermissions();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // The last code wasn't in the database: offer the name search right under it.
+  const [notFound, setNotFound] = useState(false);
   // onBarcodeScanned fires on every frame; one read at a time.
   const lock = useRef(false);
   // A code the database didn't have: the camera ignores it while it stays in view, instead of
@@ -740,6 +774,7 @@ function Scanner({ onBack, onFound }: { onBack: () => void; onFound: (food: Food
     }
     setBusy(true);
     setError('');
+    setNotFound(false);
     try {
       const food = await lookupBarcodeFood(digits);
       if (food) {
@@ -747,7 +782,8 @@ function Scanner({ onBack, onFound }: { onBack: () => void; onFound: (food: Food
         onFound(food);
       } else {
         missed.current = digits;
-        setError(`${digits} isn't in the food database. Search it by name instead.`);
+        setError(`${digits} isn't in the food database.`);
+        setNotFound(true);
       }
     } catch {
       setError("Couldn't reach the food database. Check your connection.");
@@ -802,6 +838,7 @@ function Scanner({ onBack, onFound }: { onBack: () => void; onFound: (food: Food
           onChangeText={(v) => {
             setCode(v);
             setError('');
+            setNotFound(false);
           }}
           placeholder="8 to 14 digits"
           placeholderTextColor={A.muted}
@@ -812,6 +849,7 @@ function Scanner({ onBack, onFound }: { onBack: () => void; onFound: (food: Food
         <Btn label={busy ? '…' : 'Look up'} onPress={() => void look(code)} disabled={!code.trim() || busy} kind="primary" size="lg" style={{ width: 110 }} />
       </View>
       {!!error && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.red }}>{error}</Text>}
+      {notFound && <Btn label="Search by name" onPress={onSearch} left={<Icon name="search" size={16} color={k.white} strokeWidth={2.6} />} size="lg" />}
     </>
   );
 }
