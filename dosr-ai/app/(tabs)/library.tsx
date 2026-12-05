@@ -55,6 +55,7 @@ import { TEXT_RULES, applyRule } from '../../lib/textRules';
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 import { HowOftenRow, freqId } from '../../components/stacks/HowOften';
 import { track } from '../../lib/analytics';
+import { goTab } from '../../lib/navigation';
 // Free-tier cap: max custom compounds a free user can create (paid = unlimited).
 // (Locked product spec.) Enforced at the single add call site below — if a CSV/import
 // add-path is ever added (V1.1), the same cap must be applied there too.
@@ -1180,10 +1181,13 @@ function Chip({
 // under the Custom tab and becomes selectable in the dose log and stacks.
 // Ported from App.jsx:13583.
 function CustomCompoundSheet({
+  initialName,
   onClose,
   onSave,
   onOpenExisting,
 }: {
+  /** Typed in Log Dose's search when nothing matched. */
+  initialName?: string;
   onClose: () => void;
   onSave: (c: Omit<CustomCompound, 'id'> & { id?: number }) => void;
   onOpenExisting: (c: Compound) => void;
@@ -1192,7 +1196,7 @@ function CustomCompoundSheet({
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
   const win = useWinFeedback();
   const { customCompounds } = useAppData();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(() => applyRule(TEXT_RULES.compound, initialName ?? '').value);
   const [cat, setCat] = useState('peptide');
   const [risk, setRisk] = useState<'Low' | 'Medium' | 'High'>('Low');
   const [cls, setCls] = useState('');
@@ -2086,6 +2090,12 @@ export default function LibraryScreen() {
   const [cat, setCat] = useState('all');
   const [catSheet, setCatSheet] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
+  // Opened from Log Dose ("Add as your own compound"): the typed name, and Save goes back to the log.
+  const [addFromLog, setAddFromLog] = useState<string | null>(null);
+  const backToLog = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (backToLog.current) clearTimeout(backToLog.current);
+  }, []);
   const [showRequest, setShowRequest] = useState(false);
   const [section, setSection] = useState<'compounds' | 'lifts'>('compounds');
   // Lifts mounts on its first visit and then stays (hidden) so its search, filter
@@ -2177,7 +2187,7 @@ export default function LibraryScreen() {
 
   // Deep link: /library?compound=<name or id> opens that compound's page.
   const router = useRouter();
-  const params = useLocalSearchParams<{ compound?: string }>();
+  const params = useLocalSearchParams<{ compound?: string; addCompound?: string }>();
   useEffect(() => {
     const key = params.compound;
     if (!key) return;
@@ -2188,6 +2198,20 @@ export default function LibraryScreen() {
     }
     router.setParams({ compound: undefined });
   }, [params.compound, all, openCompound, changeSection, router]);
+
+  // Deep link: /library?addCompound=<name> (Log Dose found nothing) opens the add sheet with the name in.
+  useEffect(() => {
+    const name = params.addCompound;
+    if (!name) return;
+    router.setParams({ addCompound: undefined });
+    changeSection('compounds');
+    if (!isPaid && customCompounds.length >= FREE_CUSTOM_COMPOUND_LIMIT) {
+      presentPaywall();
+      return;
+    }
+    setAddFromLog(name);
+    setShowAdd(true);
+  }, [params.addCompound, isPaid, customCompounds.length, presentPaywall, changeSection, router]);
 
   // Compounds | Lifts — the shared split header (11-08), drawn the same on
   // both views. Both halves stay mounted (#7); each draws its own copy.
@@ -2404,14 +2428,25 @@ export default function LibraryScreen() {
 
       {showAdd && (
         <CustomCompoundSheet
-          onClose={() => setShowAdd(false)}
+          initialName={addFromLog ?? undefined}
+          onClose={() => {
+            setShowAdd(false);
+            setAddFromLog(null);
+          }}
           onSave={(comp) => {
             addCustomCompound(comp);
             setShowAdd(false);
             setCat('custom');
+            if (addFromLog != null) {
+              setAddFromLog(null);
+              // Back to Log Dose with it picked; that sheet is a Modal, so it waits for this one to close.
+              if (backToLog.current) clearTimeout(backToLog.current);
+              backToLog.current = setTimeout(() => goTab('/', { openLog: '1', compound: comp.name }), MODAL_HANDOFF_MS);
+            }
           }}
           onOpenExisting={(c) => {
             setShowAdd(false);
+            setAddFromLog(null);
             openCompound(c);
           }}
         />
