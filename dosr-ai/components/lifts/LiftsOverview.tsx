@@ -11,6 +11,7 @@ import { heroGlow } from '../../lib/depth';
 import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
 import { Icon } from '../Icon';
 import { Sparkline } from './Sparkline';
+import { roundWeight } from '../../lib/plates';
 import type { LiftExercise, LiftSession } from '../../lib/lifts';
 import {
   agoLabel,
@@ -25,7 +26,7 @@ import {
 
 const num = (n: number) => Math.round(n).toLocaleString('en-US');
 // Lift weights keep their half plates: 202.5, not 203.
-const fmt1 = (n: number) => String(Math.round(n * 10) / 10);
+const fmt1 = (n: number, unit: string) => String(roundWeight(n, unit));
 
 export function ThisWeekHero({
   sessions,
@@ -48,7 +49,7 @@ export function ThisWeekHero({
   const prEx = pr ? exercises.find((e) => e.id === pr.exerciseId) : undefined;
   // A body-weight-only lift's PR is reps, not weight.
   const prReps = pr?.metric === 'reps';
-  const prVal = (v: number) => (prReps ? num(v) : fmt1(toDisplay(v)));
+  const prVal = (v: number) => (prReps ? num(v) : fmt1(toDisplay(v), unit));
   const shade = (level: number) =>
     level < 0 ? 'transparent' : level === 0 ? colors.border : level === 1 ? `${colors.em}52` : level === 2 ? `${colors.em}9e` : colors.em;
   const kicker = { ...TYPE.kicker, color: colors.mutedHi };
@@ -188,11 +189,13 @@ export function TrackedPreviewCard({
   sessions,
   exercises,
   toDisplay,
+  unit,
   onOpenList,
 }: {
   sessions: LiftSession[];
   exercises: LiftExercise[];
   toDisplay: (kg: number) => number;
+  unit: string;
   onOpenList: () => void;
 }) {
   const { colors } = useTheme();
@@ -243,11 +246,11 @@ export function TrackedPreviewCard({
           </Text>
           <Sparkline values={s.points.map((p) => p.best)} width={54} height={18} stalling={s.stalling} />
           <Text style={{ width: 50, textAlign: 'right', fontSize: 12.5 /* own geometry: fixed 50 wide cell */, color: colors.white, fontWeight: '800', fontFamily: fonts.mono }}>
-            {fmt1(shownValue(s, s.best, toDisplay))}
+            {fmt1(shownValue(s, s.best, toDisplay), unit)}
           </Text>
           <Text style={{ width: 38, textAlign: 'right', fontSize: 10 /* own geometry: fixed 38 wide cell */, color: s.stalling ? colors.mutedHi : colors.emHi, fontWeight: '700', fontFamily: fonts.mono }}>
             {s.delta >= 0 ? '+' : '−'}
-            {fmt1(Math.abs(shownValue(s, s.delta, toDisplay)))}
+            {fmt1(Math.abs(shownValue(s, s.delta, toDisplay)), unit)}
           </Text>
         </View>
       ))}

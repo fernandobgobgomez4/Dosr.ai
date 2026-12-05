@@ -11,6 +11,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { currentMeal } from '../../components/home/HandSheets';
 import {
+  Linking,
   ScrollView,
   Text,
   View,
@@ -155,7 +156,7 @@ export default function QuickLogScreen() {
   const [extras, setExtras] = useState<{ food: Food; servings: number }[]>([]);
   const [swap, setSwap] = useState<number | null>(null);
   const [scan, setScan] = useState(false);
-  const [snap, setSnap] = useState<'idle' | 'busy' | { error: string; paywall?: boolean } | 'done'>('idle');
+  const [snap, setSnap] = useState<'idle' | 'busy' | { error: string; paywall?: boolean; settings?: boolean } | 'done'>('idle');
   // Say it: what you say lands in the box after anything already typed, live, and parses like typing.
   const voice = useDictation((t) => {
     setTextKeep(t.slice(0, 1000));
@@ -163,6 +164,8 @@ export default function QuickLogScreen() {
 
   // Camera first; no camera permission falls back to the photo library.
   const snapIt = async () => {
+    // A new try starts clean: an old "can't reach your camera" goes once access is back.
+    setSnap((s) => (typeof s === 'object' ? 'idle' : s));
     try {
       const cam = await ImagePicker.requestCameraPermissionsAsync();
       const res = cam.granted
@@ -170,7 +173,12 @@ export default function QuickLogScreen() {
         : (await ImagePicker.requestMediaLibraryPermissionsAsync()).granted
           ? await ImagePicker.launchImageLibraryAsync({ quality: 0.7, mediaTypes: ['images'] })
           : null;
-      if (!res || res.canceled || !res.assets?.[0]) return;
+      // No camera and no photo access: say so (it used to do nothing, a dead button).
+      if (!res) {
+        setSnap({ error: "DOSR-AI can't reach your camera or photos. Turn access on in Settings, or type it.", settings: true });
+        return;
+      }
+      if (res.canceled || !res.assets?.[0]) return;
       setSnap('busy');
       // 1024 px wide is plenty to tell rice from quinoa, and keeps the upload small.
       const small = await ImageManipulator.manipulateAsync(res.assets[0].uri, [{ resize: { width: 1024 } }], {
@@ -329,6 +337,7 @@ export default function QuickLogScreen() {
             <View style={{ alignItems: 'center', gap: SPACE.sm }}>
               <Text style={{ fontSize: SIZE.sm, lineHeight: 16, ...BOLD, color: k.text, textAlign: 'center' }}>{snap.error}</Text>
               {snap.paywall && <Btn label="See Pro" kind="primary" size="md" onPress={() => void presentPaywall()} style={{ alignSelf: 'stretch' }} />}
+              {snap.settings && <Btn label="Open Settings" size="md" onPress={() => void Linking.openSettings()} style={{ alignSelf: 'stretch' }} />}
             </View>
           )}
 

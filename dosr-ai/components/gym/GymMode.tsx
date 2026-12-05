@@ -51,6 +51,7 @@ import {
   type GymWorkout,
 } from '../../lib/gymSession';
 import { GymLoader, LoaderNote, goStepFor } from './GymLoader';
+import { roundWeight } from '../../lib/plates';
 import { InSheet } from './InSheet';
 import { canUndoSet, UNDO_SET_MS, useGymActions } from './useGymActions';
 import { SplitSetupSheet } from './SplitSetup';
@@ -79,7 +80,7 @@ function useOnLift() {
 function useUnits() {
   const { unitSystem } = useAppData();
   const lb = unitSystem === 'imperial';
-  const shown = (kg: number) => Math.round((lb ? kg * LB : kg) * 10) / 10;
+  const shown = (kg: number) => roundWeight(lb ? kg * LB : kg, lb ? 'lb' : 'kg');
   return { lb, unit: lb ? 'lb' : 'kg', shown };
 }
 
@@ -273,7 +274,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   const nextLift = nextIdx >= 0 ? w.lifts[nextIdx] : undefined;
   const cues = anim?.cues ?? [];
   const cue = cues.length ? cues[Math.max(0, i) % cues.length] : null;
-  const delta = lastTopKg == null ? 'new' : Math.round((display - shown(lastTopKg)) * 10) / 10;
+  const delta = lastTopKg == null ? 'new' : roundWeight(display - shown(lastTopKg), unit);
   const [coach, setCoach] = useState<{ pose: Pose; line: string; key: number } | null>(null);
   const rest = useRest();
 

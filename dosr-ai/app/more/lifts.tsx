@@ -15,6 +15,7 @@ import { Sparkline } from '../../components/lifts/Sparkline';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES } from '../../lib/lifts';
 import { agoLabel, prsWithin, shownValue, summarise } from '../../lib/liftStats';
+import { roundWeight } from '../../lib/plates';
 import { GymModeCard } from '../../components/gym/GymModeCard';
 
 type Sort = 'recent' | 'improved' | 'az';
@@ -121,7 +122,7 @@ export default function TrackedLiftsScreen() {
             {sorted.map((s) => {
               const e = ex(s.exerciseId);
               // Top weight, or most reps for a lift only ever done at body weight.
-              const v = (x: number) => Math.round(shownValue(s, x, toDisplay) * 10) / 10;
+              const v = (x: number) => roundWeight(shownValue(s, x, toDisplay), unit);
               const vUnit = s.metric === 'reps' ? ' reps' : unit;
               return (
                 <Pressable

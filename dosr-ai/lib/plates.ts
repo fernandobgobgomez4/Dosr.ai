@@ -66,6 +66,19 @@ const PLATE_GAP = 1;
 
 export const plateUnit = (unitSystem: string): PlateUnit => (unitSystem === 'imperial' ? 'lb' : 'kg');
 
+/**
+ * A lift weight in display units, rounded for the screen: to 0.1, except a kg weight on the 0.25 kg
+ * grid keeps it. The 1.25 kg stack add-on makes 8.75 kg; rounded to 8.8 the pin stack can't rebuild
+ * it and Gym Mode drops to the typed panel (12-05). Every other weight rounds as before.
+ */
+export const roundWeight = (v: number, unit: string): number => {
+  if (unit === 'kg') {
+    const q = Math.round(v * 4) / 4;
+    if (Math.abs(v - q) < 1e-6) return q;
+  }
+  return Math.round(v * 10) / 10;
+};
+
 export const plateSpec = (unit: PlateUnit, weight: number): PlateSpec | undefined =>
   PLATES[unit].find((p) => p.weight === weight);
 

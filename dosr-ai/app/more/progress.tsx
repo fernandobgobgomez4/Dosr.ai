@@ -39,6 +39,7 @@ import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
 import { ThisWeekHero, TrackedPreviewCard } from '../../components/lifts/LiftsOverview';
 import { parseNum } from '../../lib/numericField';
+import { roundWeight } from '../../lib/plates';
 
 import { AppTextInput } from '../../components/Input';
 const kgToLb = (kg: number) => kg * 2.20462;
@@ -455,6 +456,7 @@ export function ProgressScreen() {
                   sessions={liftSessions}
                   exercises={allLiftExercises}
                   toDisplay={toDisplay}
+                  unit={weightUnit}
                   onOpenList={() => router.push('/more/lifts')}
                 />
               </Animated.View>
@@ -538,14 +540,14 @@ export function ProgressScreen() {
                                     }}
                                   >
                                     <Text style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
-                                      {fmtLiftSet(set, (kg) => Math.round(toDisplay(kg) * 10) / 10)}
+                                      {fmtLiftSet(set, (kg) => roundWeight(toDisplay(kg), weightUnit))}
                                     </Text>
                                   </View>
                                 ))}
                               </View>
                               <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.xs }}>
                                 <Text style={{ fontSize: SIZE.xs, color: colors.em, fontFamily: fonts.mono, fontWeight: '700' }}>
-                                  top {top > 0 ? `${Math.round(toDisplay(top) * 10) / 10}${weightUnit}` : 'bw'}
+                                  top {top > 0 ? `${roundWeight(toDisplay(top), weightUnit)}${weightUnit}` : 'bw'}
                                 </Text>
                                 <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
                                   vol {Math.round(toDisplay(vol))}

@@ -18,7 +18,7 @@ import { useAppData } from '../../../lib/AppDataContext';
 import { localDateStr } from '../../../lib/dates';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, estimate1RM, type LiftSession } from '../../../lib/lifts';
 import { summarise } from '../../../lib/liftStats';
-import { barbellTotal, barsFor, plateUnit, splitBarbell } from '../../../lib/plates';
+import { barbellTotal, barsFor, plateUnit, roundWeight, splitBarbell } from '../../../lib/plates';
 import { rememberedBar, routeFor } from '../../../lib/liftLoaders';
 import { parseNum } from '../../../lib/numericField';
 import { setLiteLiftOpen } from '../../../lib/liteLift';
@@ -36,7 +36,7 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
   const unitP = plateUnit(unitSystem);
   const unit = isImperial ? 'lb' : 'kg';
   const toKg = (d: number) => (isImperial ? lbToKg(d) : d);
-  const shown = (kg: number) => Math.round((isImperial ? kgToLb(kg) : kg) * 10) / 10;
+  const shown = (kg: number) => roundWeight(isImperial ? kgToLb(kg) : kg, unitP);
   const goStep = isImperial ? 5 : 2.5;
 
   const ex = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === exerciseId);

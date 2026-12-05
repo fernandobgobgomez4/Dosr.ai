@@ -38,7 +38,7 @@ import {
 import { localDateStr } from '../../lib/dates';
 import { useAppData } from '../../lib/AppDataContext';
 import { rememberedBar, routeFor, setupFieldsFor, type LoaderKind } from '../../lib/liftLoaders';
-import { barsFor, barbellTotal, plateUnit, splitBarbell, splitPerSide } from '../../lib/plates';
+import { barsFor, barbellTotal, plateUnit, roundWeight, splitBarbell, splitPerSide } from '../../lib/plates';
 import { AssistLoader, ASSIST_STEPS, snapAssist } from './AssistLoader';
 import { MachineSetupCard } from './MachineSetupCard';
 import { BarbellLoader, type LoadedPlate } from './BarbellLoader';
@@ -372,7 +372,7 @@ export function LogLiftSheet({
   const step = isImperial ? 5 : 2.5;
   const toDisplay = (kg: number) => (isImperial ? kgToLb(kg) : kg);
   const toKg = (display: number) => (isImperial ? lbToKg(display) : display);
-  const shown = (kg: number) => Math.round(toDisplay(kg) * 10) / 10;
+  const shown = (kg: number) => roundWeight(toDisplay(kg), unitP);
 
   // Sessions other than the one being edited: what "before" means.
   // Worked out once per change to the logged sessions, not on every stepper tap or keystroke

@@ -4,7 +4,7 @@
 // to see its foods and step them up or down; drag (or tap) a sized food from the
 // tray onto the plate; or swipe up the panel at the bottom for everything else.
 // ?meal=<plan meal id>&date=<YYYY-MM-DD, past days>
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Directions, Gesture, GestureDetector, ScrollView as GestureScrollView } from 'react-native-gesture-handler';
@@ -27,6 +27,8 @@ import { fonts, SPACE, SIZE, RADIUS } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 
 const r0 = (n: number) => Math.round(n);
+// iOS won't present a Modal while another is still dismissing (Home uses the same beat).
+const MODAL_HANDOFF_MS = 450;
 
 export default function PlateScreen() {
   const router = useRouter();
@@ -42,6 +44,11 @@ export default function PlateScreen() {
     return MACROS.map((m) => ({ k: m.k, g: meal.target[m.k] - meal.eaten[m.k] })).sort((a, b) => b.g - a.g)[0].k;
   });
   const [sheet, setSheet] = useState<'food' | 'scan' | 'meals' | 'options' | null>(null);
+  // The options -> scanner handoff waits a beat; a screen that closes first never opens it.
+  const handoff = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (handoff.current) clearTimeout(handoff.current);
+  }, []);
 
   const add = (food: Food, servings: number, close = true) => {
     if (!meal) return;
@@ -325,7 +332,13 @@ export default function PlateScreen() {
             <SheetTitle title={meal.label} sub={`${meal.items.length} food${meal.items.length === 1 ? '' : 's'} on this plate`} onClose={() => setSheet(null)} />
             {[
               { l: 'Quick log into this meal', icon: 'edit' as const, on: () => router.push({ pathname: '/more/quick-log', params: n.isToday ? { meal: meal.id } : { date: n.date, meal: meal.id } }) },
-              { l: 'Scan a barcode', icon: 'camera' as const, on: () => setSheet('scan') },
+              // The scanner is its own Modal: iOS won't present it while this one is still closing,
+              // so the options sheet drops first and the scanner follows (it never opened before).
+              { l: 'Scan a barcode', icon: 'camera' as const, on: () => {
+                  if (handoff.current) clearTimeout(handoff.current);
+                  // Only if nothing else opened in the meantime.
+                  handoff.current = setTimeout(() => setSheet((s) => s ?? 'scan'), MODAL_HANDOFF_MS);
+                } },
               { l: 'Edit meals', icon: 'cal' as const, on: () => router.push('/more/nutrition-goals') },
               ...(meal.items.length
                 ? [{
@@ -345,7 +358,7 @@ export default function PlateScreen() {
                 key={o.l}
                 onPress={() => {
                   haptic('light');
-                  if (o.l !== 'Scan a barcode') setSheet(null);
+                  setSheet(null);
                   o.on();
                 }}
                 accessibilityRole="button"

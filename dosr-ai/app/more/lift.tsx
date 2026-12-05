@@ -30,7 +30,7 @@ import {
   shownValue,
   summarise,
 } from '../../lib/liftStats';
-import { plateUnit } from '../../lib/plates';
+import { plateUnit, roundWeight } from '../../lib/plates';
 import { rememberedBar, routeFor } from '../../lib/liftLoaders';
 import { LiftScrubChart } from '../../components/lifts/LiftScrubChart';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
@@ -92,7 +92,7 @@ export default function LiftDetailScreen() {
 
   // Weights show to the 0.1 (202.5 lb); a body-weight-only lift shows reps.
   const byReps = summary.metric === 'reps';
-  const val = (v: number) => r1(shownValue(summary, v, toDisplay));
+  const val = (v: number) => roundWeight(shownValue(summary, v, toDisplay), unit);
   const vUnit = byReps ? 'reps' : unit;
   const all = summary.points;
   // Local midnight, not UTC: new Date('YYYY-MM-DD') put the window edge a day off in US time zones (C2 #30).
@@ -373,7 +373,7 @@ export default function LiftDetailScreen() {
                     <View key={i} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 4, paddingVertical: 2, paddingHorizontal: SPACE.xs }}>
                       {/* own geometry: set chips in a tight wrap row */}
                       <Text style={{ fontSize: 10, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
-                        {fmtLiftSet(s, (kg) => Math.round(toDisplay(kg) * 10) / 10)}
+                        {fmtLiftSet(s, (kg) => roundWeight(toDisplay(kg), unit))}
                       </Text>
                     </View>
                   ))}

@@ -3,7 +3,7 @@
 // plan is missing + your own items, shown as shelves by aisle. Tap a thing to
 // drop it in the basket; hold it to see why it's on the list; Done moves the
 // basket into the pantry as "have".
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ScrollView,
   Text,
@@ -27,6 +27,8 @@ import { RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 type View_ = 'aisle' | 'recipe' | 'restock';
 const SHOW = 4;
+// iOS won't present a Modal while another is still dismissing (Home uses the same beat).
+const MODAL_HANDOFF_MS = 450;
 
 export default function GroceryScreen() {
   const router = useRouter();
@@ -38,6 +40,16 @@ export default function GroceryScreen() {
   const [why, setWhy] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [searching, setSearching] = useState(false);
+  // The add sheet -> food list handoff waits a beat; a screen that closes first never opens it.
+  const handoff = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (handoff.current) clearTimeout(handoff.current);
+  }, []);
+  // The timer reads this, not the render it started in: the add sheet reopened = no food list.
+  const addingNow = useRef(adding);
+  useEffect(() => {
+    addingNow.current = adding;
+  }, [adding]);
   const [text, setText] = useState('');
 
   const all = kitchen.grocery;
@@ -261,7 +273,11 @@ export default function GroceryScreen() {
               label="Find a food"
               onPress={() => {
                 setAdding(false);
-                setSearching(true);
+                // The food list is its own Modal: iOS won't present it while this sheet is still closing.
+                if (handoff.current) clearTimeout(handoff.current);
+                handoff.current = setTimeout(() => {
+                  if (!addingNow.current) setSearching(true);
+                }, MODAL_HANDOFF_MS);
               }}
               size="lg"
               flex={1}

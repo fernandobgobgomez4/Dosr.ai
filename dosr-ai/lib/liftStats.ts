@@ -7,7 +7,7 @@
 // ever logged at body weight tracks its most reps instead.
 import { sessionBest1RM, sessionTopWeight, sessionVolume, type LiftSession, type LiftSet } from './lifts';
 import { localDateStr, parseLocalDate } from './dates';
-import { splitPerSide, type PlateUnit } from './plates';
+import { roundWeight, splitPerSide, type PlateUnit } from './plates';
 
 const DAY = 86400000;
 const byDate = (a: LiftSession, b: LiftSession) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
@@ -75,7 +75,7 @@ export const shownValue = (s: Pick<LiftSummary, 'metric'>, v: number, toDisplay:
  */
 export function setsLabel(sets: LiftSet[], toDisplay: (kg: number) => number, unit: string): string {
   if (!sets.length) return '';
-  const w = (kg: number) => (kg > 0 ? String(Math.round(toDisplay(kg) * 10) / 10) : 'bw');
+  const w = (kg: number) => (kg > 0 ? String(roundWeight(toDisplay(kg), unit)) : 'bw');
   if (sets.every((s) => w(s.weight) === w(sets[0].weight))) {
     const head = sets[0].weight > 0 ? `${w(sets[0].weight)} ${unit}` : 'bw';
     if (sets.length === 1) return `${head} × ${sets[0].reps}`;
