@@ -801,7 +801,8 @@ export default function Onboarding() {
                   setUnitSystem(metric ? 'imperial' : 'metric');
                   setHeight('');
                   setWeight('');
-                  setGoalWeight('');
+                  // The goal weight was typed a screen or two back: convert it instead of losing it.
+                  setGoalWeight((g) => (+g ? String(Math.round(metric ? +g * 2.205 : +g / 2.205)) : g));
                 }}
                 hitSlop={8}
               >
@@ -930,7 +931,10 @@ export default function Onboarding() {
     // The goal in one line, from their own numbers: where the weight goes, and by when at this pace.
     const unit = metric ? 'kg' : 'lb';
     const until = planTargets?.projected
-      ? parseLocalDate(planTargets.projected).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+      ? parseLocalDate(planTargets.projected).toLocaleDateString(undefined, {
+          month: 'short', day: 'numeric',
+          ...(parseLocalDate(planTargets.projected).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' as const } : {}),
+        })
       : null;
     const promise: PlanPromise | null = !direction || !bodyDemo || !+weight
       ? null
@@ -1228,12 +1232,23 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTarget
         ['Protein', metric ? `${(perLb * LB_PER_KG).toFixed(1)} g × ${weightKg} kg` : `${perLb} g × ${Math.round(weightKg * LB_PER_KG)} lb`],
       ],
       total: ['Your day', `${n0(food.cal)} kcal · ${n0(food.p)} g`],
-      line: food.delta < 0
+      line: phase === 'recomp'
+        ? 'A small deficit: fat comes off slowly while lifting builds muscle, so the scale barely moves.'
+        : food.delta < 0
         ? `About ${pace} a week, slow enough to keep muscle.`
         : food.delta > 0
           ? `A small surplus: about ${pace} a week, so the gain stays lean.`
           : 'Eating at maintenance holds your weight.',
       lesson: 'your-calorie-number',
+    };
+  }
+  if (lifts && days && !liftFirst) {
+    why.lift = {
+      title: `Why ${splitName(gymPlan)}`,
+      rows: [['You lift', gymPlan.days.flatMap((on, i) => (on ? [WEEKDAY[i]] : [])).join(' ')]],
+      total: ['Days a week', String(days)],
+      line: direction ? LIFT_WHY[direction] : 'Each session builds on the last one.',
+      lesson: 'choosing-a-split',
     };
   }
   if (lifts && liftFirst && days) {
@@ -1247,6 +1262,20 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTarget
       total: ['First up', firstSet ? `${liftFirst.l} ${firstSet.sets} × ${firstSet.reps}` : liftFirst.l],
       line: direction ? LIFT_WHY[direction] : 'Each session builds on the last one.',
       lesson: freq !== null && freq >= 2 ? 'twice-a-week' : 'choosing-a-split',
+    };
+  }
+  if (!autoWater) {
+    // No weight yet (About you skipped) or a goal they set themselves: still say where the number comes from.
+    why.water = {
+      title: `Why ${fmtWater(water.goalRest, units)}`,
+      rows: water.plan.goalMode === 'manual'
+        ? [['Set by you', 'on Water']]
+        : [['Starting goal', fmtWater(water.goalRest, units)], ['Lift days', `+${fmtWater(TRAINING_BONUS_OZ, units)}`]],
+      total: water.plan.goalMode === 'manual'
+        ? ['Your day', fmtWater(water.goalRest, units)]
+        : ['On a lift day', fmtWater(water.goalRest + TRAINING_BONUS_OZ, units)],
+      line: water.plan.goalMode === 'manual' ? 'The goal you set yourself.' : 'A starting goal. Add your weight and it scales to your size.',
+      lesson: 'how-much-water',
     };
   }
   if (autoWater && weightKg !== null) {
@@ -1477,7 +1506,7 @@ const s = StyleSheet.create({
   promiseText: { fontSize: SIZE.md, lineHeight: 20, fontFamily: fonts.regular },
   rcptRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACE.md },
   rcptLabel: { fontSize: SIZE.sm, fontFamily: fonts.bold, flexShrink: 1 },
-  rcptValue: { fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
+  rcptValue: { fontSize: SIZE.sm, fontFamily: fonts.mono, flexShrink: 1, textAlign: 'right' },
   rcptTotal: { borderTopWidth: 1, paddingTop: SPACE.sm, marginTop: SPACE.xs },
   rcptTotalLabel: { fontSize: SIZE.sm, fontFamily: fonts.bold },
   whyLine: { fontSize: SIZE.sm, lineHeight: 20, fontFamily: fonts.regular },

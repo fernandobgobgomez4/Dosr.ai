@@ -8,7 +8,8 @@
 //     log made while another sheet or the tour was up) opens it on the next clear Home
 //     (app/(tabs)/index.tsx), as does no log at all within 48 hours. Until 12-03 it opened
 //     right as they left The Deal ('after_deal'), and spent the day's budget before any log.
-//   · "Build my food plan" → defer(), and the food builder calls offer() after
+//   · (Until 12-05) "Build my food plan" → defer(); onboarding no longer routes to the builder, but
+//     a first step saved before then still can. The food builder calls offer() after
 //     "Looks right. Start" saves the plan (they're most invested there).
 // Rules: once per account (same keying as the rest of the account's data), never
 // for Pro, never while the entitlement is still unknown (a miss is a miss), and
