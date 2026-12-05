@@ -203,15 +203,18 @@ export default function NutritionToday() {
           <Btn label="Log food" size="lg" flex={1} left={<Icon name="edit" size={15} color={k.accent} strokeWidth={2.4} />} onPress={() => router.push({ pathname: '/more/quick-log', params: withDate({}) })} />
         </View>
 
-        {/* Build your plan: a suggestion under the numbers, not the first thing on the page (11-18). Gone once the plan is built or the card is closed; Plan › Goals still links to it. */}
+        {/* Fine-tune your meals (12-05, lab WVVZpbZvfs9zSWB5VW9Fv9): the food builder, moved out of onboarding.
+            Onboarding's plan sets the targets; this tunes meals and water around them. A suggestion under the
+            numbers, not the first thing on the page (11-18). Gone once the builder is done or the card is
+            closed; Plan › Goals still links to it. */}
         {!onboarded && !cardHidden && !past && (
-          <Card border={k.accent} pad={16} onPress={() => router.push('/more/nutrition-onboarding')} accessibilityLabel="Build your plan" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+          <Card border={k.accent} pad={16} onPress={() => router.push('/more/nutrition-onboarding')} accessibilityLabel="Fine-tune your meals" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
             <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="spark" size={18} color={k.onAccent} strokeWidth={2.4} />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Build your plan</Text>
-              <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>Calories, macros, meals, water · a few minutes</Text>
+              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Fine-tune your meals</Text>
+              <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>{n.hasTargets ? 'Meal times, sizes and water · a few minutes' : 'Targets, meals and water · a few minutes'}</Text>
             </View>
             <IconBtn name="x" label="Hide this card. You can set up your plan from Plan, Goals, any time" size={34} iconSize={12} onPress={() => setCardHidden(true)} />
           </Card>

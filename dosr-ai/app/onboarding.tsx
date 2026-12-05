@@ -1,24 +1,29 @@
-// Onboarding — 1.0.4 (lab EyViHUJiWgYTe1H4xQ95uR, v5, approved 10-29). Replaces
-// the peptide-only 7-step wizard. Up to 8 screens:
-//   welcome+name → here for → your level → about you → goal → [stack] → [food plan] → your file
-// "Stack" shows only if Compounds was picked, "Food plan" only if Nutrition was.
+// Onboarding — 1.0.4 (lab EyViHUJiWgYTe1H4xQ95uR, v5, approved 10-29), reshaped 12-05 to
+// "goal → plan" (lab WVVZpbZvfs9zSWB5VW9Fv9, option B, Fernando's picks). Up to 6 screens:
+//   welcome+name → goal (+ "anything you dose?") → your level → about you → [stack] → your plan
+// The goal screen folds in the old "Here for" screen: what they came for is worked out from the
+// goal (every goal = lifting + food) and the Compounds toggle. "Stack" shows only with Compounds.
+// The 9-screen food builder is no longer part of onboarding: the plan sets their food targets
+// from the app's own math (lib/nutritionPlan dayTargets), and the builder waits on Food as
+// "Fine-tune your meals".
 // The shutter fills a blade per answer (header mark + the big watermark), the
 // user's file builds in the strip under the header, the panda peeks once on
 // "your level", and the end is the shutter finale instead of confetti.
 //
-// The last screen is the Deal (his 11-28 brief, lab To8kv2LXAML2kUFnW1gkEh): as the shutter
-// opens, their hand is dealt, already set up from their answers, the card for what they came
-// for first lit and tagged START HERE, with one row per card saying what it holds. The pinned
-// button is their first step; "Go to Home" is a quiet link under it (C4 #1).
-// Body and Goal are asked of everyone; a Compounds-only signup can skip either (11-29).
+// The last screen is Your plan (was the Deal, his 11-28 brief, lab To8kv2LXAML2kUFnW1gkEh): as
+// the shutter opens, their hand is dealt, already set up from their answers. START HERE:
+// compounds → Dose, lose fat → Food, anything else → Lift. One row per card, and every number
+// on it opens a "why" sheet with the sum behind it. The pinned button is their first log;
+// "Go to Home" is a quiet link under it (C4 #1). A Compounds-only signup (no goal) can skip
+// About you (11-29).
 //
 // What it saves: name (setUserName), body stats + activity + goal
 // (setDemographics, which Nutrition and the 3D player read), picked compounds
 // into "Stack 1" with NO dose (Home asks for it), any typed compound as a
-// custom compound, and the rest (lib/profile.ts). It no longer writes
-// nutritionGoals: Nutrition's own setup does that math.
+// custom compound, the food plan + targets (only if they have none yet), and the rest
+// (lib/profile.ts).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { usePersistentState } from '../lib/storage';
+import { updatePersistentValue, usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { MOTION } from '../lib/motion';
 import {
@@ -51,21 +56,29 @@ import { ShutterFinale, ShutterMark, ShutterOpen, ShutterWatermark } from '../co
 import { TodayHand, handColors, onPartColor, type HandKey, type HandPart } from '../components/home/TodayHand';
 import { plateOf } from '../components/home/HandFaces';
 import { useTheme } from '../lib/ThemeContext';
-import { Btn, Card, useOnAccent } from '../components/nutrition/kit';
-import { useNutrition } from '../lib/nutritionPlan';
-import { fmt as fmtWater, toUnit, useWater } from '../lib/water';
-import { dayName as planDayName, isUntouched, liftsFor, nextDay, planFromAnswers, splitName, type HomeGear } from '../lib/gymPlan';
+import { A, Btn, Card, Chev, Sheet, SheetTitle, Tile, useOnAccent } from '../components/nutrition/kit';
+import {
+  DEFAULT_PLAN as NUTRITION_DEFAULT_PLAN, NUTRITION_PLAN_KEY, PHASES, dayTargets, useHasTargets, useNutrition,
+  type DayTargets, type NutritionPlan, type Phase,
+} from '../lib/nutritionPlan';
+import { TRAINING_BONUS_OZ, fmt as fmtWater, toUnit, useWater } from '../lib/water';
+import {
+  dayName as planDayName, isUntouched, liftsFor, nextDay, planFromAnswers, splitName,
+  type GymPlan, type HomeGear,
+} from '../lib/gymPlan';
+import { localDateStr, parseLocalDate } from '../lib/dates';
+import { BUNDLED_LESSONS } from '../lib/learn/content';
 import { firstKeyOf } from '../lib/firstWeek';
 import { useAppData } from '../lib/AppDataContext';
 import { useOnboarded } from '../lib/onboardingFlag';
 import { useSession } from '../lib/SessionContext';
 import { usePendingEmail, usePendingFirstStep } from '../lib/pendingEmail';
-import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
+import { useProfile, type GoalDirection, type Pillar, type Profile } from '../lib/profile';
 import { TEXT_RULES, applyRule, type TextRule } from '../lib/textRules';
 import { LIBRARY } from '../lib/compounds';
 import { LIFT_EXERCISES } from '../lib/lifts';
 import { firstPlanLift, liftAnim } from '../lib/liftAnim';
-import type { ActivityId, GoalId } from '../lib/demographics';
+import type { ActivityId, Demographics, GoalId } from '../lib/demographics';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { providerFirstName } from '../lib/socialAuth';
@@ -81,26 +94,20 @@ const PANDA = {
   blink: require('../assets/mascot/peek-blink.png'),
 };
 
-type Step = 'welcome' | 'focus' | 'level' | 'body' | 'goal' | 'stack' | 'plan' | 'done';
+type Step = 'welcome' | 'goal' | 'level' | 'body' | 'stack' | 'done';
+// Funnel names (onboarding_step). 'done' is Your plan, tracked as onboarding_done.
 const STEP_NAME: Record<Step, string> = {
-  welcome: 'welcome', focus: 'here for', level: 'your level', body: 'about you',
-  goal: 'goal', stack: 'stack', plan: 'food plan', done: 'done',
+  welcome: 'welcome', goal: 'goal', level: 'your level', body: 'about you', stack: 'stack', done: 'done',
 };
 
 // Counted from the catalog and the 3D export, so they never drift (C4 #36).
 const LIFT_COUNT = LIFT_EXERCISES.length;
 const LIFT_3D_COUNT = LIFT_EXERCISES.filter((e) => liftAnim(e.id)).length;
-const PILLARS: { id: Pillar; l: string; sub: string }[] = [
-  { id: 'lift', l: 'Lifting', sub: `${LIFT_COUNT} lifts, ${LIFT_3D_COUNT} in 3D. Plates, PRs, form.` },
-  { id: 'food', l: 'Nutrition', sub: 'A plate that keeps pace. Macros, water.' },
-  { id: 'cmpd', l: 'Compounds', sub: 'Anything you dose. Doses, sites, the math.' },
-];
 const LEVELS: Record<Pillar, [string, string, string]> = {
   lift: ['New', '1–3 yrs', '3+ yrs'],
   food: ['Never tracked', 'Tried it', 'Track daily'],
   cmpd: ['Starting', 'A cycle or two', 'Advanced'],
 };
-const FOCUS_QUIP = ['', 'One lane. Clean.', 'Two-for-one. Nice.', 'The full DOSR. Respect.'];
 const DAYS_QUIP = [
   '', 'Once is a start.', "Twice a week works. There's a lesson on it.", 'Three days. Classic.',
   'Four days. Serious.', 'Five days. You live there.', 'Six days. Recovery matters too.', "Seven? We'll talk about rest.",
@@ -115,10 +122,23 @@ const GEAR: { id: HomeGear | 'none'; l: string }[] = [
 const DIRECTIONS: { id: GoalDirection; l: string; sub: string }[] = [
   { id: 'fat', l: 'Lose fat', sub: 'Cut, keep muscle' },
   { id: 'muscle', l: 'Build muscle', sub: 'Lean surplus' },
-  { id: 'both', l: 'Both', sub: 'Recomp, slower' },
+  { id: 'both', l: 'Recomp', sub: 'Both, slower' },
   { id: 'maintain', l: 'Maintain', sub: 'Hold and perform' },
 ];
-const EXTRAS = ['Strength', 'Endurance', 'Recovery', 'Energy & sleep', 'Learn the basics', 'Look better'];
+const GOAL_NAME: Record<GoalDirection, string> = { fat: 'Lose fat', muscle: 'Build muscle', both: 'Recomp', maintain: 'Maintain' };
+// The food plan's phase for each goal (lib/nutritionPlan PHASES): the same math the food builder runs.
+const PHASE_OF: Record<GoalDirection, Phase> = { fat: 'cut', muscle: 'leanbulk', both: 'recomp', maintain: 'maintain' };
+const WEEKDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/**
+ * What they came for, worked out from the goal screen (it replaced "Here for", 12-05). Every goal
+ * is lifting + food; losing fat leads with food. Compounds lead when picked. The order is what
+ * Home, Your plan's START HERE and the first log lead with (lib/firstWeek firstKeyOf).
+ */
+function focusOf(direction: GoalDirection | null, doses: boolean): Pillar[] {
+  const base: Pillar[] = !direction ? [] : direction === 'fat' ? ['food', 'lift'] : ['lift', 'food'];
+  return doses ? ['cmpd', ...base] : base;
+}
 const DAY_TYPES: { id: 'sedentary' | 'light' | 'active'; l: string }[] = [
   { id: 'sedentary', l: 'Desk' },
   { id: 'light', l: 'On my feet' },
@@ -126,7 +146,6 @@ const DAY_TYPES: { id: 'sedentary' | 'light' | 'active'; l: string }[] = [
 ];
 const POPULAR = ['BPC-157', 'TB-500', 'Retatrutide', 'Tirzepatide'];
 const DIRECTION_GOAL: Record<GoalDirection, GoalId> = { fat: 'cut', muscle: 'bulk', both: 'maintain', maintain: 'maintain' };
-const PILLAR_TAG: Record<Pillar, string> = { lift: 'LIFT', food: 'FOOD', cmpd: 'CMPD' };
 const RANK: Record<HandKey, string> = { dose: 'A', lift: 'K', food: 'Q', water: 'J' };
 const DEAL_ORDER: HandKey[] = ['lift', 'food', 'dose', 'water'];
 const noop = () => undefined;
@@ -162,8 +181,10 @@ export default function Onboarding() {
   const reduced = useReducedMotion();
   const {
     nickname, setNickname, setUserName, protocols, addProtocol, customCompounds, addCustomCompound,
-    setDemographics, unitSystem, setUnitSystem, gymPlan, setGymPlan,
+    setDemographics, unitSystem, setUnitSystem, gymPlan, setGymPlan, nutritionGoals, setNutritionGoals,
   } = useAppData();
+  // Food targets they already have (a plan built, or their own goals) are never overwritten.
+  const hadTargets = useHasTargets();
   const { setOnboarded } = useOnboarded();
   const { session } = useSession();
   const [pendingEmail] = usePendingEmail();
@@ -179,7 +200,8 @@ export default function Onboarding() {
   // An Apple / Google account arrives with the provider's first name (when it
   // gave one); it only pre-fills the field, they can change or clear it.
   const [name, setName] = useState(() => nickname || providerFirstName(session?.user?.user_metadata));
-  const [focus, setFocus] = useState<Pillar[]>([]);
+  // "Anything you dose?" on the goal screen.
+  const [doses, setDoses] = useState(false);
   const [level, setLevel] = useState<Partial<Record<Pillar, 0 | 1 | 2>>>({});
   const [days, setDays] = useState<number[]>([]);
   const [trainsAt, setTrainsAt] = useState<'gym' | 'home' | 'both' | null>(null);
@@ -192,28 +214,26 @@ export default function Onboarding() {
   const [weight, setWeight] = useState('');
   const [dayType, setDayType] = useState<'sedentary' | 'light' | 'active' | null>(null);
   const [direction, setDirection] = useState<GoalDirection | null>(null);
-  const [extras, setExtras] = useState<string[]>([]);
   const [goalWeight, setGoalWeight] = useState('');
   const [stack, setStack] = useState<string[]>([]);
   // How often each picked compound is taken (the Stacks strings); missing = later ("No schedule set").
   const [freqs, setFreqs] = useState<Record<string, string>>({});
   const [query, setQuery] = useState('');
-  const [plan, setPlan] = useState<'now' | 'later' | null>(null);
   const [quip, setQuip] = useState('');
   const [hint, setHint] = useState('');
 
-  // Body and Goal are asked of everyone (his 11-29 call: onboarding sets every user up with what
-  // they need). Someone who picked ONLY Compounds gets a "Skip for now" under the button on both:
-  // a skip clears that step's answers, so nothing is saved and nothing is made up. Everything
-  // that reads demographics already handles none.
-  const bodyOptional = focus.length === 1 && focus[0] === 'cmpd';
+  const focus = useMemo(() => focusOf(direction, doses), [direction, doses]);
+  // About you is asked of everyone (his 11-29 call: onboarding sets every user up with what
+  // they need). Compounds with no goal = Compounds-only: a "Skip for now" under the button
+  // (kept 12-05). A skip clears that step's answers, so nothing is saved and nothing is made up.
+  // Everything that reads demographics already handles none.
+  const bodyOptional = doses && !direction;
   const steps = useMemo<Step[]>(() => {
-    const s: Step[] = ['welcome', 'focus', 'level', 'body', 'goal'];
-    if (focus.includes('cmpd')) s.push('stack');
-    if (focus.includes('food')) s.push('plan');
+    const s: Step[] = ['welcome', 'goal', 'level', 'body'];
+    if (doses) s.push('stack');
     s.push('done');
     return s;
-  }, [focus]);
+  }, [doses]);
   const [index, setIndex] = useState(0);
   const step = steps[Math.min(index, steps.length - 1)];
 
@@ -221,11 +241,13 @@ export default function Onboarding() {
   // The answers so far live on disk, so a killed app, a phone call or a trip to Mail to
   // confirm doesn't send them back to question one. Restored once, on the first hydrated
   // render; cleared when they leave the last screen. The finale ('done') is never restored into.
+  // v2 = the goal-first order (12-05). A v1 draft (focus + "Here for" first) keeps its answers and
+  // goes back to the goal screen, since its step positions no longer line up.
   type Draft = {
-    name: string; focus: Pillar[]; level: Partial<Record<Pillar, 0 | 1 | 2>>; days: number[];
+    v?: 2; name: string; doses?: boolean; focus?: Pillar[]; level: Partial<Record<Pillar, 0 | 1 | 2>>; days: number[];
     trainsAt: typeof trainsAt; gear?: typeof gear; avoid: string[]; mixes: typeof mixes; sex: typeof sex; age: string;
     height: string; weight: string; dayType: typeof dayType; direction: GoalDirection | null;
-    extras: string[]; goalWeight: string; stack: string[]; freqs?: Record<string, string>; plan: typeof plan; index: number;
+    goalWeight: string; stack: string[]; freqs?: Record<string, string>; index: number;
   };
   // Per local user (lib/localUserId: same id before and after an email confirm), so a
   // half-finished draft never restores into another account on this phone.
@@ -237,26 +259,27 @@ export default function Onboarding() {
     if (!draftHydrated || restored.current) return;
     restored.current = true;
     if (!draft) return;
-    setName(draft.name || name); setFocus(draft.focus ?? []); setLevel(draft.level ?? {}); setDays(draft.days ?? []);
+    const v2 = draft.v === 2;
+    const d = v2 ? !!draft.doses : (draft.focus ?? []).includes('cmpd');
+    setName(draft.name || name); setDoses(d); setLevel(draft.level ?? {}); setDays(draft.days ?? []);
     setTrainsAt(draft.trainsAt ?? null); setGear(draft.gear ?? []); setAvoid(draft.avoid ?? []); setMixes(draft.mixes ?? null); setSex(draft.sex ?? null);
     setAge(draft.age ?? ''); setHeight(draft.height ?? ''); setWeight(draft.weight ?? ''); setDayType(draft.dayType ?? null);
-    setDirection(draft.direction ?? null); setExtras(draft.extras ?? []); setGoalWeight(draft.goalWeight ?? '');
-    setStack(draft.stack ?? []); setFreqs(draft.freqs ?? {}); setPlan(draft.plan ?? null);
+    setDirection(draft.direction ?? null); setGoalWeight(draft.goalWeight ?? '');
+    setStack(draft.stack ?? []); setFreqs(draft.freqs ?? {});
     // Stop one short of the finale: 'done' saves on arrival, so they confirm it themselves.
-    const f = draft.focus ?? [];
-    const count = 5 + (f.includes('cmpd') ? 1 : 0) + (f.includes('food') ? 1 : 0) + 1; // = steps.length
-    setIndex(Math.max(0, Math.min(draft.index ?? 0, count - 2)));
+    const count = 4 + (d ? 1 : 0) + 1; // = steps.length
+    setIndex(Math.max(0, Math.min(v2 ? draft.index ?? 0 : Math.min(draft.index ?? 0, 1), count - 2)));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on hydrate
   }, [draftHydrated]);
   const finished = useRef(false);
   useEffect(() => {
     if (!restored.current || finished.current || step === 'done') return;
     setDraft({
-      name, focus, level, days, trainsAt, gear, avoid, mixes, sex, age, height, weight, dayType,
-      direction, extras, goalWeight, stack, freqs, plan, index,
+      v: 2, name, doses, level, days, trainsAt, gear, avoid, mixes, sex, age, height, weight, dayType,
+      direction, goalWeight, stack, freqs, index,
     });
-  }, [name, focus, level, days, trainsAt, gear, avoid, mixes, sex, age, height, weight, dayType,
-    direction, extras, goalWeight, stack, freqs, plan, index, step, setDraft]);
+  }, [name, doses, level, days, trainsAt, gear, avoid, mixes, sex, age, height, weight, dayType,
+    direction, goalWeight, stack, freqs, index, step, setDraft]);
   // Funnel: which screen people reach (step name + position only, never an answer).
   useEffect(() => {
     if (step === 'done') track('onboarding_done');
@@ -303,11 +326,9 @@ export default function Onboarding() {
   const ready = (() => {
     switch (step) {
       case 'welcome': return name.trim().length > 0;
-      case 'focus': return focus.length > 0;
+      case 'goal': return !!direction || doses;
       case 'level': return focus.every((f) => level[f] != null) && (!focus.includes('lift') || days.length > 0);
       case 'body': return !!sex && +age >= 13 && +age <= 100 && heightCm !== null && weightKg !== null && !!dayType;
-      case 'goal': return !!direction;
-      case 'plan': return plan !== null;
       case 'done': return doneReady;
       default: return true;
     }
@@ -322,20 +343,22 @@ export default function Onboarding() {
 
   // ── Toggles ────────────────────────────────────────────────────────────────
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  const pickFocus = (p: Pillar) => {
-    const on = !focus.includes(p);
+  // A goal tapped again clears it (a Compounds-only signup can undo a stray tap).
+  const pickDirection = (d: GoalDirection) => {
+    const on = direction === d;
+    haptic(on ? 'soft' : 'medium');
+    setDirection(on ? null : d);
+    if (on || (d !== 'fat' && d !== 'muscle')) setGoalWeight('');
+  };
+  // Turning Compounds off drops its answers, so the file strip and the saved profile never keep them.
+  const toggleDoses = () => {
+    const on = !doses;
     haptic(on ? 'medium' : 'soft');
-    // Tap order is kept: the first pick is what Home, the Deal and the first step lead with.
-    const next = on ? [...focus, p] : focus.filter((x) => x !== p);
-    setFocus(next);
-    // Turning a pillar off drops its answers, so the file card and the saved profile never keep them.
+    setDoses(on);
     if (!on) {
-      setLevel((l) => { const { [p]: _gone, ...rest } = l; return rest; });
-      if (p === 'lift') { setDays([]); setTrainsAt(null); }
-      if (p === 'food') { setAvoid([]); setPlan(null); }
-      if (p === 'cmpd') { setStack([]); setMixes(null); setQuery(''); }
+      setLevel((l) => { const { cmpd: _gone, ...rest } = l; return rest; });
+      setStack([]); setFreqs({}); setMixes(null); setQuery('');
     }
-    setQuip(FOCUS_QUIP[next.length] ?? '');
   };
   const pickDay = (d: number) => {
     haptic(days.includes(d) ? 'soft' : 'tick');
@@ -352,11 +375,6 @@ export default function Onboarding() {
     haptic(avoid.includes(v) ? 'soft' : 'tick');
     if (v === 'Nothing') return setAvoid(avoid.includes('Nothing') ? [] : ['Nothing']);
     setAvoid(toggle(avoid.filter((x) => x !== 'Nothing'), v));
-  };
-  const pickExtra = (v: string) => {
-    if (!extras.includes(v) && extras.length >= 2) return haptic('double');
-    haptic(extras.includes(v) ? 'soft' : 'tick');
-    setExtras(toggle(extras, v));
   };
   const pickCompound = (v: string) => {
     haptic(stack.includes(v) ? 'soft' : 'light');
@@ -378,6 +396,36 @@ export default function Onboarding() {
     setQuery('');
   };
 
+  // ── Your plan's numbers ────────────────────────────────────────────────────
+  // Lift and food answers count only while a goal asks for them (a goal cleared on the way back
+  // drops them), so the saved profile and the plan never keep answers that aren't theirs.
+  const lifts = focus.includes('lift');
+  const eats = focus.includes('food');
+  const trainingDays = useMemo(() => (lifts ? days : []), [lifts, days]);
+  const goalWeightKg = +goalWeight ? Math.round(metric ? +goalWeight : +goalWeight / 2.205) : null;
+  const ageN = +age;
+  const bodyDemo = useMemo<Demographics | null>(
+    () =>
+      sex && heightCm !== null && weightKg !== null && ageN
+        ? {
+            age: ageN, gender: sex, heightCm, weightKg,
+            activity: activityOf(dayType, trainingDays.length),
+            ...(direction ? { goal: DIRECTION_GOAL[direction] } : {}),
+          }
+        : null,
+    [sex, heightCm, weightKg, ageN, dayType, trainingDays.length, direction],
+  );
+  // The food plan the builder would start from, run through the app's own target math: the goal's
+  // phase, their body, their goal weight. Saved as theirs only if they have no targets yet.
+  const foodPlan = useMemo<NutritionPlan | null>(
+    () =>
+      direction && eats && bodyDemo
+        ? { ...NUTRITION_DEFAULT_PLAN, mode: 'body', phase: PHASE_OF[direction], startDate: localDateStr(), goalWeightKg }
+        : null,
+    [direction, eats, bodyDemo, goalWeightKg],
+  );
+  const planTargets = useMemo(() => (foodPlan ? dayTargets(foodPlan, bodyDemo, nutritionGoals) : null), [foodPlan, bodyDemo, nutritionGoals]);
+
   // ── Save (entering the last screen) and leave ──────────────────────────────
   const saved = useRef(false);
   const save = useCallback(() => {
@@ -391,27 +439,26 @@ export default function Onboarding() {
       // Sign-up no longer asks a nickname (11-05); the name they give here is it.
       if (!nickname.trim()) setNickname(name.trim());
     }
-    // Answers typed before the pillar that asked for them was turned off aren't theirs to keep.
-    if (sex && heightCm !== null && weightKg !== null && +age) {
-      setDemographics({
-        age: +age,
-        gender: sex,
-        heightCm,
-        weightKg,
-        activity: activityOf(dayType, days.length),
-        ...(direction ? { goal: DIRECTION_GOAL[direction] } : {}),
-      });
-    }
-    const gw = +goalWeight ? Math.round(metric ? +goalWeight : +goalWeight / 2.205) : null;
+    if (bodyDemo) setDemographics(bodyDemo);
     // Only a Home answer counts; 'Nothing' and no answer both save as nothing.
-    const homeGear = trainsAt === 'home' ? gear.filter((g): g is HomeGear => g !== 'none') : [];
+    const homeGear = lifts && trainsAt === 'home' ? gear.filter((g): g is HomeGear => g !== 'none') : [];
+    const ownLevel = Object.fromEntries(focus.flatMap((f) => (level[f] != null ? [[f, level[f]]] : []))) as Profile['level'];
     setProfile({
-      focus, level, trainingDays: days, trainsAt, homeGear, avoid: avoid.filter((x) => x !== 'Nothing'),
-      mixesOwn: mixes, direction, extras, goalWeightKg: gw,
+      focus, level: ownLevel, trainingDays, trainsAt: lifts ? trainsAt : null, homeGear,
+      avoid: eats ? avoid.filter((x) => x !== 'Nothing') : [],
+      // "Also" extras were cut with the old goal screen (read nowhere, lab 12-05).
+      mixesOwn: doses ? mixes : null, direction, extras: [], goalWeightKg,
       openedAt: new Date().toISOString(),
     });
     // Gym Mode starts on the split their days + Gym/Home (+ what they have at home) suit, unless they already have a plan.
-    if (days.length) setGymPlan((p) => (isUntouched(p) ? planFromAnswers(days, trainsAt, homeGear, level.lift) : p));
+    if (trainingDays.length) setGymPlan((p) => (isUntouched(p) ? planFromAnswers(trainingDays, trainsAt, homeGear, level.lift) : p));
+    // Their food targets, from the plan (replaces the 9-screen builder in onboarding, 12-05). Written
+    // as the builder's savePlan does (plan + the synced goals), minus the "builder done" flag, so
+    // Food still offers "Fine-tune your meals". Targets they already have are left alone.
+    if (foodPlan && planTargets && !hadTargets) {
+      updatePersistentValue<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, localId), () => foodPlan, NUTRITION_DEFAULT_PLAN);
+      setNutritionGoals((g) => ({ ...g, cal: planTargets.cal, p: planTargets.p, c: planTargets.c, f: planTargets.f }));
+    }
     // Typed-in compounds join the library as customs so logging and the stack can find them.
     const known = new Set([...LIBRARY.map((c) => c.name.toLowerCase()), ...customCompounds.map((c) => c.name.toLowerCase())]);
     stack
@@ -434,8 +481,9 @@ export default function Onboarding() {
         if (freqs[c]) track('schedule_set', { source: 'onboarding', freq: freqId(freqs[c]) });
       });
     }
-  }, [name, sex, heightCm, weightKg, age, dayType, days, direction, goalWeight, metric, focus, level, trainsAt, gear, avoid,
-    mixes, extras, stack, freqs, protocols, customCompounds, nickname, setNickname, setUserName, setDemographics, setProfile, addCustomCompound, addProtocol, setGymPlan]);
+  }, [name, bodyDemo, trainingDays, direction, goalWeightKg, focus, level, lifts, eats, doses, trainsAt, gear, avoid,
+    mixes, stack, freqs, protocols, customCompounds, nickname, foodPlan, planTargets, hadTargets, localId, setNickname, setUserName,
+    setDemographics, setProfile, addCustomCompound, addProtocol, setGymPlan, setNutritionGoals]);
 
   // A tap in the first moment after a step change is the second half of a double tap (C4 #11).
   const movedAt = useRef(0);
@@ -467,7 +515,7 @@ export default function Onboarding() {
 
   // A signup still waiting on its email confirmation goes to /verify-email first (see the gate in _layout).
   const skipped = useRef(false); // header Skip used (analytics only)
-  const leave = (to: Route | undefined, exit: 'first_step' | 'home' | 'food_builder') => {
+  const leave = (to: Route | undefined, exit: 'first_step' | 'home') => {
     track('onboarding_exit', { to: exit, skipped: skipped.current });
     setOnboarded(true);
     setDraft(null);
@@ -482,7 +530,7 @@ export default function Onboarding() {
     if (to) setTimeout(() => router.push(to), 60);
   };
 
-  // ── The last screen: the shutter finale, then their hand (the Deal) ────────
+  // ── The last screen: the shutter finale, then their hand (Your plan) ───────
   const [finale, setFinale] = useState(false);
   useEffect(() => {
     if (step === 'done' && !reduced) setFinale(true);
@@ -494,21 +542,17 @@ export default function Onboarding() {
   // guide yet hands over to the next one in that day that has one, else Air Squat.
   const firstLiftId = firstPlanLift(gymPlan);
   const firstLift = LIFT_EXERCISES.find((e) => e.id === firstLiftId);
-  // They chose "Build it now": the builder IS the first step, so the card can't route around
-  // it (audit 11-18 #5). The card then does exactly what the main button does.
   // `short`: the pinned button's label when the title is too long for one line (a long custom
   // compound name in "Log your last … dose").
   const first: { title: string; sub: string; to: Route; short?: string } =
-    plan === 'now'
-      ? { title: 'Build your food plan', sub: 'About two minutes: meals, water, then your targets', to: '/more/nutrition-onboarding' }
-      : order[0] === 'lift'
+    order[0] === 'lift'
       ? {
           title: 'Open your first lift in 3D',
           sub: `${firstLift?.l ?? 'Air Squat'} · watch it, then log a set`,
           to: { pathname: '/more/lift-guide', params: { id: firstLiftId } },
         }
       : order[0] === 'food'
-        ? { title: 'Log your first meal', sub: 'Snap it, scan it or type it', to: '/more/food' }
+        ? { title: 'Log your first meal', sub: 'Snap it, scan it or type it', to: '/more/quick-log' }
         : stack[0]
           ? {
               // Their first log, not a settings screen: the first dose also fills Stack 1's blank amount.
@@ -521,10 +565,10 @@ export default function Onboarding() {
             }
           : { title: 'Log your first dose', sub: 'The calculator does the draw for you', to: '/?openLog=1' };
 
-  // The Deal's lead card (and the button's colour): the food builder if they chose it, else what
-  // they came for first. <TheDeal> below holds the data hooks, so the questions never run them.
+  // The lead card (and the button's colour), START HERE: compounds → Dose, lose fat → Food, else
+  // Lift (focusOf orders them that way). <TheDeal> below holds the data hooks, so the questions never run them.
   const partColor = handColors(accentKey);
-  const firstKey: HandKey = plan === 'now' ? 'food' : firstKeyOf(order);
+  const firstKey: HandKey = firstKeyOf(order);
 
   // ── Shared bits ────────────────────────────────────────────────────────────
   const firstName = name.trim() || 'you';
@@ -620,34 +664,66 @@ export default function Onboarding() {
             {note(hint || "Your name is what the coach calls you. That's it.", !!hint)}
           </>
         );
-      case 'focus':
+      case 'goal': {
+        // Folds in the old "Here for" screen (lab 12-05, option B): one direction, plus compounds.
+        const showGw = direction === 'fat' || direction === 'muscle';
+        const delta = +goalWeight && +weight ? +goalWeight - +weight : null;
+        const unit = metric ? 'kg' : 'lb';
         return (
           <>
-            {title(<>What are you here for, {em(firstName)}?</>)}
-            {sub('Pick any. The rest stay a tap away.')}
-            {quipLine}
-            <View style={{ gap: SPACE.md }}>
-              {PILLARS.map((p) => {
-                const on = focus.includes(p.id);
+            {title(<>What are you going for, {em(firstName)}?</>)}
+            {sub('Your plan is built from this.')}
+            <View style={s.dirs}>
+              {DIRECTIONS.map((d) => {
+                const on = direction === d.id;
                 return (
                   <Pressable
-                    key={p.id}
-                    onPress={() => pickFocus(p.id)}
-                    style={[s.opt, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
+                    key={d.id}
+                    onPress={() => pickDirection(d.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    style={[s.dir, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
                   >
-                    <PillarArt pillar={p.id} on={on} />
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{p.l}</Text>
-                      <Text style={[s.optSub, { color: colors.mutedHi }]}>{p.sub}</Text>
-                    </View>
-                    {check(on)}
+                    <Text style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{d.l}</Text>
+                    <Text style={[s.optSub, { color: colors.mutedHi }]}>{d.sub}</Text>
                   </Pressable>
                 );
               })}
             </View>
-            {note('Sets what Home leads with and which Learn path opens first.')}
+            {showGw && (
+              <FocusBox style={[s.gw, { backgroundColor: colors.card, borderColor: colors.borderHi }]}>
+                <Text style={[s.optSub, { color: colors.mutedHi }]}>Goal weight</Text>
+                <AppTextInput
+                  value={goalWeight}
+                  onChangeText={ruled(TEXT_RULES.digits3, setGoalWeight)}
+                  maxLength={3}
+                  keyboardType="number-pad"
+                  placeholderTextColor={colors.muted}
+                  style={[s.gwInput, { color: colors.white }]}
+                />
+                <Text style={[s.optSub, { color: colors.mutedHi }]}>{unit}</Text>
+                <Text style={[s.gwDelta, { color: colors.em }]}>
+                  {delta !== null ? `${delta > 0 ? '+' : ''}${delta} ${unit}` : 'optional'}
+                </Text>
+              </FocusBox>
+            )}
+            {label('Anything you dose?')}
+            <Pressable
+              onPress={toggleDoses}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: doses }}
+              style={[s.opt, { backgroundColor: doses ? colors.emDim : colors.card, borderColor: doses ? colors.em : colors.border }]}
+            >
+              <PillarArt pillar="cmpd" on={doses} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[s.optTitle, { color: doses ? colors.em : colors.white }]}>Compounds</Text>
+                <Text style={[s.optSub, { color: colors.mutedHi }]}>Doses, sites, the math.</Text>
+              </View>
+              {check(doses)}
+            </Pressable>
           </>
         );
+      }
       case 'level':
         return (
           <>
@@ -716,7 +792,7 @@ export default function Onboarding() {
         return (
           <>
             {title('About you')}
-            {sub('Asked once. Nutrition builds your numbers from this, and the 3D player shows the matching body.')}
+            {sub("Asked once. Your plan's numbers come from this, and the 3D player shows the matching body.")}
             <View style={s.rowBetween}>
               {label('Body')}
               <Pressable
@@ -751,57 +827,8 @@ export default function Onboarding() {
             </View>
             {label('Outside the gym, your day is mostly')}
             {seg(DAY_TYPES, dayType, setDayType)}
-            {dayType ? <Text style={[s.quip, { color: colors.em }]}>activity → {activityOf(dayType, days.length)}</Text> : null}
-            {note(hint || bodyRange || 'No calorie number here on purpose. Nutrition does that math when the plan is built.', !!(hint || bodyRange))}
-          </>
-        );
-      }
-      case 'goal': {
-        const showGw = direction === 'fat' || direction === 'muscle';
-        const delta = +goalWeight && +weight ? +goalWeight - +weight : null;
-        const unit = metric ? 'kg' : 'lb';
-        return (
-          <>
-            {title('What are you going for?')}
-            {sub('One direction, then up to two extras.')}
-            <View style={s.dirs}>
-              {DIRECTIONS.map((d) => {
-                const on = direction === d.id;
-                return (
-                  <Pressable
-                    key={d.id}
-                    onPress={() => {
-                      haptic(on ? 'soft' : 'medium');
-                      setDirection(d.id);
-                      if (d.id !== 'fat' && d.id !== 'muscle') setGoalWeight('');
-                    }}
-                    style={[s.dir, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
-                  >
-                    <Text style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{d.l}</Text>
-                    <Text style={[s.optSub, { color: colors.mutedHi }]}>{d.sub}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            {showGw && (
-              <FocusBox style={[s.gw, { backgroundColor: colors.card, borderColor: colors.borderHi }]}>
-                <Text style={[s.optSub, { color: colors.mutedHi }]}>Goal weight</Text>
-                <AppTextInput
-                  value={goalWeight}
-                  onChangeText={ruled(TEXT_RULES.digits3, setGoalWeight)}
-                  maxLength={3}
-                  keyboardType="number-pad"
-                  placeholderTextColor={colors.muted}
-                  style={[s.gwInput, { color: colors.white }]}
-                />
-                <Text style={[s.optSub, { color: colors.mutedHi }]}>{unit}</Text>
-                <Text style={[s.gwDelta, { color: colors.em }]}>
-                  {delta !== null ? `${delta > 0 ? '+' : ''}${delta} ${unit}` : 'optional'}
-                </Text>
-              </FocusBox>
-            )}
-            {label('Also')}
-            <View style={s.chips}>{EXTRAS.map((v) => chip(v, extras.includes(v), () => pickExtra(v)))}</View>
+            {dayType ? <Text style={[s.quip, { color: colors.em }]}>activity → {activityOf(dayType, trainingDays.length)}</Text> : null}
+            {note(hint || bodyRange || 'Your plan does the math on the last screen.', !!(hint || bodyRange))}
           </>
         );
       }
@@ -893,46 +920,6 @@ export default function Onboarding() {
           </>
         );
       }
-      case 'plan':
-        return (
-          <>
-            {title('Build your food plan now?')}
-            {sub('About two minutes. Your stats and training days are already in.')}
-            <View style={{ gap: SPACE.md }}>
-              {(
-                [
-                  { id: 'now', l: 'Build it now', sub: 'Meals, water, then your targets' },
-                  { id: 'later', l: 'Later', sub: 'A Build-your-plan card waits on Food' },
-                ] as const
-              ).map((o) => {
-                const on = plan === o.id;
-                return (
-                  <Pressable
-                    key={o.id}
-                    onPress={() => {
-                      haptic(on ? 'soft' : 'medium');
-                      setPlan(o.id);
-                    }}
-                    style={[s.opt, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
-                  >
-                    {o.id === 'now' ? (
-                      <PillarArt pillar="food" on={on} />
-                    ) : (
-                      <View style={{ width: 64, alignItems: 'center' }}>
-                        <Icon name="clock" size={26} color={colors.mutedHi} />
-                      </View>
-                    )}
-                    <View style={{ flex: 1 }}>
-                      <Text style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{o.l}</Text>
-                      <Text style={[s.optSub, { color: colors.mutedHi }]}>{o.sub}</Text>
-                    </View>
-                    {check(on)}
-                  </Pressable>
-                );
-              })}
-            </View>
-          </>
-        );
       case 'done':
         return doneScreen();
     }
@@ -940,25 +927,37 @@ export default function Onboarding() {
 
   function doneScreen() {
     const base = reduced ? 0 : 1150; // the hand is dealt as the shutter opens
+    // The goal in one line, from their own numbers: where the weight goes, and by when at this pace.
+    const unit = metric ? 'kg' : 'lb';
+    const until = planTargets?.projected
+      ? parseLocalDate(planTargets.projected).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+      : null;
+    const promise: PlanPromise | null = !direction || !bodyDemo || !+weight
+      ? null
+      : direction === 'fat' || direction === 'muscle'
+        ? until && +goalWeight ? { lead: '', bold: `${+weight} → ${+goalWeight} ${unit}`, tail: ` by ${until}` } : null
+        : { lead: 'Hold about ', bold: `${+weight} ${unit}`, tail: direction === 'both' ? ' while fat drops' : ', stronger each week' };
     return (
       <>
         <Reveal delay={base && base - 150}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em, marginBottom: SPACE.xs }]}>Built from your answers</Text>
-          {title(name.trim() ? <>{name.trim()}, here&apos;s {em('your hand')}</> : <>Here&apos;s {em('your hand')}</>)}
+          {title(name.trim() ? <>{name.trim()}, here&apos;s {em('your plan')}</> : <>Here&apos;s {em('your plan')}</>)}
         </Reveal>
-        <TheDeal base={base} focus={focus} stack={stack} plan={plan} firstKey={firstKey} fromWeight={weightKg !== null} />
+        <TheDeal
+          base={base} focus={focus} stack={stack} firstKey={firstKey} weightKg={weightKg}
+          direction={direction} planTargets={planTargets} metric={metric} promise={promise}
+        />
       </>
     );
   }
 
   // ── Frame ──────────────────────────────────────────────────────────────────
   const strip = [(name.trim() || '—').toUpperCase()];
-  if (focus.length) strip.push(focus.map((f) => PILLAR_TAG[f]).join('+'));
-  if (days.length) strip.push(`${days.length}×/WK`);
+  if (direction) strip.push(GOAL_NAME[direction].toUpperCase());
+  if (doses) strip.push(stack.length ? `CMPD ${stack.length}` : 'CMPD');
+  if (trainingDays.length) strip.push(`${trainingDays.length}×/WK`);
   if (sex) strip.push(`${sex[0].toUpperCase()} ${age || '?'}`);
   if (weight) strip.push(`${weight}${metric ? 'KG' : 'LB'}`);
-  if (direction) strip.push((DIRECTIONS.find((d) => d.id === direction)?.l ?? '').toUpperCase());
-  if (stack.length) strip.push(`${stack.length} IN STACK`);
 
   const ctaLabel =
     step === 'welcome'
@@ -968,10 +967,9 @@ export default function Onboarding() {
         : step === 'done'
           ? first.short && first.title.length > 26 ? first.short : first.title
           : 'Continue';
-  // The Pro sheet (queue #49, his 12-03 pick, option B): onboarding ends on The Deal, and the
-  // sheet opens right after their first log instead (lib/useOnboardingPaywall.ts). Leaving The
-  // Deal by either button goes straight to their first step (or Home). The food path keeps the
-  // 11-18 placement: the builder offers it when the plan saves. Email sign-ups have no account
+  // The Pro sheet (queue #49, his 12-03 pick, option B): onboarding ends on Your plan, and the
+  // sheet opens right after their first log instead (lib/useOnboardingPaywall.ts). Leaving it by
+  // either button goes straight to their first log (or Home). Email sign-ups have no account
   // until they confirm, so theirs waits for their first Home after that (app/_layout.tsx).
   const verifying = !session && !!pendingEmail;
   const dealLeft = useRef(false); // a double tap on the way out leaves once
@@ -985,25 +983,17 @@ export default function Onboarding() {
   const onCta = () => {
     if (!ready || tooSoon()) return;
     if (step === 'done') {
-      if (plan === 'now') {
-        if (verifying) proOffer.deferUntilVerified();
-        else proOffer.defer();
-        leave('/more/nutrition-onboarding', 'food_builder');
-      } else exitDeal(first.to, 'first_step');
+      exitDeal(first.to, 'first_step');
       return;
     }
     go(index + 1);
   };
-  // Compounds-only: Body or Goal skipped. Its answers are cleared (a half-typed body is never
+  // Compounds-only: About you skipped. Its answers are cleared (a half-typed body is never
   // saved as theirs), then on to the next step.
   const skipStep = () => {
     if (tooSoon()) return;
     haptic('light');
-    if (step === 'body') {
-      setSex(null); setAge(''); setHeight(''); setWeight(''); setDayType(null);
-    } else {
-      setDirection(null); setExtras([]); setGoalWeight('');
-    }
+    setSex(null); setAge(''); setHeight(''); setWeight(''); setDayType(null);
     go(index + 1);
   };
   const goHome = () => {
@@ -1085,7 +1075,7 @@ export default function Onboarding() {
             color={step === 'done' && !doneAccent ? doneColor : undefined}
             textColor={step === 'done' && !doneAccent ? onPartColor(doneColor) : undefined}
           />
-          {bodyOptional && (step === 'body' || step === 'goal') && (
+          {bodyOptional && step === 'body' && (
             <Pressable onPress={skipStep} accessibilityRole="button" style={s.homeLink}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.homeLinkText, { color: colors.mutedHi }]}>Skip for now</Text>
             </Pressable>
@@ -1114,22 +1104,49 @@ function Reveal({ delay, children, style }: { delay: number; children: React.Rea
   return <Animated.View style={[style, a]}>{children}</Animated.View>;
 }
 
-// ── The Deal: their hand, set up from their answers ───────────────────────────
+// ── Your plan (was The Deal): their hand, set up from their answers ─────────────
 // Every number comes from what the app already works out: the Gym Mode plan's next day, the food
-// plan's meals and targets (only once they're theirs: hasTargets), the water goal from their
-// weight. A dose amount is never shown: onboarding never asks one.
-function TheDeal({ base, focus, stack, plan, firstKey, fromWeight }: {
+// targets (theirs if they had some, else the plan's, run through lib/nutritionPlan dayTargets),
+// the water goal from their weight. A dose amount is never shown: onboarding never asks one.
+// Every row with a number opens a "why" sheet: the sum behind it, one line, and the Learn lesson.
+type PlanPromise = { lead: string; bold: string; tail: string };
+type Why = { title: string; rows: [string, string][]; total: [string, string]; line: string; lesson: string };
+
+const LB_PER_KG = 2.20462;
+const LIFT_WHY: Record<GoalDirection, string> = {
+  fat: 'Lifting tells your body to keep muscle on a cut.',
+  muscle: 'Hard sets on every muscle, every week, are what build it.',
+  both: 'Lift hard and hit protein: shape changes while the scale holds.',
+  maintain: 'Steady weight, steady training: strength keeps climbing.',
+};
+
+/** How often each muscle is trained a week on this split and day count. null = can't say (a custom split). */
+function perMuscle(plan: GymPlan, days: number): number | null {
+  switch (plan.split) {
+    case 'fb': case 'home': case 'cal': return days;
+    case 'ul': case 'ap': return Math.max(1, Math.floor(days / 2));
+    case 'ppl': return Math.max(1, Math.floor(days / 3));
+    case 'bro': return 1;
+    default: return null;
+  }
+}
+
+function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTargets, metric, promise }: {
   base: number;
   focus: Pillar[];
   stack: string[];
-  plan: 'now' | 'later' | null;
   firstKey: HandKey;
-  fromWeight: boolean;
+  weightKg: number | null;
+  direction: GoalDirection | null;
+  planTargets: DayTargets | null;
+  metric: boolean;
+  promise: PlanPromise | null;
 }) {
   const { colors, accentKey } = useTheme();
   const { gymPlan } = useAppData();
   const nutrition = useNutrition();
   const water = useWater();
+  const [open, setOpen] = useState<HandKey | null>(null);
   const partColor = handColors(accentKey);
   const liftDay = nextDay(gymPlan);
   const liftDayLifts = liftDay ? liftsFor(gymPlan, liftDay) : [];
@@ -1137,6 +1154,9 @@ function TheDeal({ base, focus, stack, plan, firstKey, fromWeight }: {
   const lifts = focus.includes('lift');
   // The plan's own weekdays, so the row always matches the plan they'll get (a saved one included).
   const days = gymPlan.days.filter(Boolean).length;
+  // Their food targets: the ones they already had, else the plan's (the numbers onboarding just saved).
+  const food: DayTargets | null = nutrition.hasTargets ? nutrition.targets : planTargets;
+  const units = water.plan.units;
   const parts: HandPart[] = [
     { key: 'dose', label: 'Dose', n: 0, goal: 0, pips: 1, filled: 0, onTap: noop, onHold: noop },
     {
@@ -1147,16 +1167,19 @@ function TheDeal({ base, focus, stack, plan, firstKey, fromWeight }: {
       ? {
           key: 'food', label: 'Food', n: 0, goal: nutrition.meals.length, pips: Math.min(nutrition.meals.length, 8), filled: 0, onTap: noop, onHold: noop,
           // The plate face only on their own targets, as Home does.
-          plate: nutrition.hasTargets ? plateOf(nutrition.eaten, nutrition.targets) ?? undefined : undefined,
+          plate: food ? plateOf(nutrition.eaten, food) ?? undefined : undefined,
         }
       : { key: 'food', label: 'Food', n: 0, goal: 0, pips: 1, filled: 0, onTap: noop, onHold: noop },
     {
       key: 'water', label: 'Water', n: 0, done: false, drop: 0, pips: 1, filled: 0, onTap: noop, onHold: noop,
       // In the water page's unit: oz as is, ml as litres to one decimal (as Home does).
-      goal: water.plan.units === 'ml' ? Math.round(toUnit(water.goalRest, 'ml') / 100) / 10 : Math.round(water.goalRest),
+      goal: units === 'ml' ? Math.round(toUnit(water.goalRest, 'ml') / 100) / 10 : Math.round(water.goalRest),
     },
   ];
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const n0 = (n: number) => Math.round(n).toLocaleString();
+  const autoWater = water.plan.goalMode !== 'manual' && weightKg !== null;
+  const firstSet = liftFirst ? liftDayLifts.find((l) => l.exerciseId === liftFirst.id) : undefined;
   const rows: Record<HandKey, [string, string]> = {
     lift: lifts
       ? [
@@ -1164,37 +1187,178 @@ function TheDeal({ base, focus, stack, plan, firstKey, fromWeight }: {
           liftDay && liftFirst ? `Starts with ${planDayName(gymPlan, liftDay)} · ${liftFirst.l} first` : 'Ready when you log a lift',
         ]
       : ['Your lift plan', 'Ready when you log a lift'],
-    food: nutrition.hasTargets
-      ? [`${Math.round(nutrition.targets.cal).toLocaleString()} kcal · ${Math.round(nutrition.targets.p)} g protein`, 'Your daily targets']
-      : plan === 'now'
-        ? ['Your food plan', 'Built next, in about two minutes']
-        : ['Your food plan', 'Two minutes whenever you want it'],
+    food: food
+      ? [
+          `${n0(food.cal)} kcal · ${n0(food.p)} g protein`,
+          !food.fromBody
+            ? 'Your own numbers'
+            : `${phaseName()} · ${food.delta === 0 ? 'at maintenance' : `${n0(Math.abs(food.delta))} ${food.delta < 0 ? 'under' : 'over'} maintenance`}`,
+        ]
+      : ['Your food plan', 'Set it on Food whenever you want'],
     dose: stack.length
       ? [stack.length > 1 ? `${stack[0]} + ${stack.length - 1} more` : stack[0], 'Stack 1 · your first log sets the dose']
       : ['Your stack', 'Add one anytime from Library'],
-    water: [`${fmtWater(water.goalRest, water.plan.units)} a day`, fromWeight ? 'From your weight · one tap per glass' : 'A starting goal · one tap per glass'],
+    water: [
+      `${fmtWater(water.goalRest, units)} a day`,
+      autoWater ? `+${fmtWater(TRAINING_BONUS_OZ, units)} on lift days · from your weight` : 'A starting goal · one tap per glass',
+    ],
   };
+
+  // The goal's name while the plan runs the goal's phase (also once it's saved, so the row doesn't
+  // flip from "Lose fat" to "Cut"), else the phase of the plan they already had.
+  function phaseName() {
+    if (direction && (!nutrition.hasTargets || nutrition.plan.phase === PHASE_OF[direction])) return GOAL_NAME[direction];
+    return PHASES.find((p) => p.id === nutrition.plan.phase)?.l ?? 'Your plan';
+  }
+
+  // ── The why sheets ──
+  const why: Partial<Record<HandKey, Why>> = {};
+  if (food && food.fromBody && food.maintenance && weightKg !== null) {
+    const phase: Phase = nutrition.hasTargets ? nutrition.plan.phase : direction ? PHASE_OF[direction] : 'maintain';
+    const preset = nutrition.hasTargets ? nutrition.plan.preset : NUTRITION_DEFAULT_PLAN.preset;
+    // The same protein rule as dayTargets: 0.8 g/lb balanced, else 1.0 on a cut or recomp, 0.9 otherwise.
+    const perLb = preset === 'balanced' ? 0.8 : phase === 'cut' || phase === 'recomp' ? 1.0 : 0.9;
+    const wk = Math.abs(food.lbPerWeek);
+    const pace = metric ? `${(wk / LB_PER_KG).toFixed(1)} kg` : wk >= 0.95 ? '1 lb' : `${wk.toFixed(1)} lb`;
+    why.food = {
+      title: `Where ${n0(food.cal)} comes from`,
+      rows: [
+        ['Maintenance', `about ${n0(Math.round(food.maintenance / 10) * 10)}`],
+        [phaseName(), food.delta === 0 ? '±0' : `${food.delta > 0 ? '+' : '−'}${n0(Math.abs(food.delta))}`],
+        ['Protein', metric ? `${(perLb * LB_PER_KG).toFixed(1)} g × ${weightKg} kg` : `${perLb} g × ${Math.round(weightKg * LB_PER_KG)} lb`],
+      ],
+      total: ['Your day', `${n0(food.cal)} kcal · ${n0(food.p)} g`],
+      line: food.delta < 0
+        ? `About ${pace} a week, slow enough to keep muscle.`
+        : food.delta > 0
+          ? `A small surplus: about ${pace} a week, so the gain stays lean.`
+          : 'Eating at maintenance holds your weight.',
+      lesson: 'your-calorie-number',
+    };
+  }
+  if (lifts && liftFirst && days) {
+    const freq = perMuscle(gymPlan, days);
+    why.lift = {
+      title: `Why ${splitName(gymPlan)}`,
+      rows: [
+        ['You lift', gymPlan.days.flatMap((on, i) => (on ? [WEEKDAY[i]] : [])).join(' ')],
+        ...(freq ? [['Each muscle', `${freq}× a week`] as [string, string]] : []),
+      ],
+      total: ['First up', firstSet ? `${liftFirst.l} ${firstSet.sets} × ${firstSet.reps}` : liftFirst.l],
+      line: direction ? LIFT_WHY[direction] : 'Each session builds on the last one.',
+      lesson: freq !== null && freq >= 2 ? 'twice-a-week' : 'choosing-a-split',
+    };
+  }
+  if (autoWater && weightKg !== null) {
+    why.water = {
+      title: `Why ${fmtWater(water.goalRest, units)}`,
+      rows: [
+        ['Your weight', metric ? `${weightKg} kg` : `${Math.round(weightKg * LB_PER_KG)} lb`],
+        [metric ? '33 ml per kg' : '½ oz per lb', fmtWater(water.goalRest, units)],
+        ['Lift days', `+${fmtWater(TRAINING_BONUS_OZ, units)}`],
+      ],
+      total: ['On a lift day', fmtWater(water.goalRest + TRAINING_BONUS_OZ, units)],
+      line: 'Scales with your size, plus what a session sweats out.',
+      lesson: 'how-much-water',
+    };
+  }
+  if (stack.length) {
+    why.dose = {
+      title: 'Why no dose yet',
+      rows: [['In Stack 1', stack.length > 1 ? `${stack[0]} + ${stack.length - 1}` : stack[0]]],
+      total: ['Dose', 'your first log'],
+      line: 'Doses are yours. The app never guesses one.',
+      lesson: 'how-to-reconstitute',
+    };
+  }
+  const sheet = open ? why[open] : undefined;
+  const lesson = sheet ? BUNDLED_LESSONS.find((l) => l.id === sheet.lesson) : undefined;
+  const close = () => setOpen(null);
+  const show = (k: HandKey) => {
+    haptic('light');
+    setOpen(k);
+  };
+
   const order: HandKey[] = [firstKey, ...DEAL_ORDER.filter((k) => k !== firstKey)];
+  const rowBody = (k: HandKey) => (
+    <>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealRank, { color: partColor[k] }]}>{RANK[k]}</Text>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealTitle, { color: k === firstKey ? colors.white : colors.text }]} numberOfLines={2}>
+          {rows[k][0]}
+        </Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealSub, { color: colors.mutedHi }]}>{rows[k][1]}</Text>
+      </View>
+      {why[k] && (
+        <View style={s.why}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.whyText, { color: colors.mutedHi }]}>why</Text>
+          <Chev color={colors.mutedHi} size={10} />
+        </View>
+      )}
+    </>
+  );
   return (
     <>
+      {promise && (
+        <Reveal delay={base && base - 150}>
+          <Pressable
+            onPress={() => why.food && show('food')}
+            disabled={!why.food}
+            accessibilityRole={why.food ? 'button' : 'text'}
+            style={s.promise}
+          >
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.promiseText, { color: colors.mutedHi }]}>
+              {promise.lead}
+              <Text style={{ color: colors.white, fontFamily: fonts.bold }}>{promise.bold}</Text>
+              {promise.tail}
+            </Text>
+          </Pressable>
+        </Reveal>
+      )}
       <Later ms={base}>
         <TodayHand parts={parts} day={0} lit={{ key: firstKey, tag: 'START HERE', quietOthers: false }} still />
       </Later>
-      <Card pad={SPACE.lg} style={{ gap: SPACE.md, marginTop: SPACE.sm }}>
+      <Card pad={SPACE.lg} style={{ gap: SPACE.xs, marginTop: SPACE.sm }}>
         {order.map((k, i) => (
           <Reveal key={k} delay={base && base + 900 + i * 120}>
-            <View style={s.dealRow}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealRank, { color: partColor[k] }]}>{RANK[k]}</Text>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealTitle, { color: k === firstKey ? colors.white : colors.text }]} numberOfLines={2}>
-                  {rows[k][0]}
-                </Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealSub, { color: colors.mutedHi }]}>{rows[k][1]}</Text>
-              </View>
-            </View>
+            {why[k] ? (
+              <Pressable onPress={() => show(k)} accessibilityRole="button" accessibilityLabel={`${rows[k][0]}. Why this`} style={s.dealRow}>
+                {rowBody(k)}
+              </Pressable>
+            ) : (
+              <View style={s.dealRow}>{rowBody(k)}</View>
+            )}
           </Reveal>
         ))}
       </Card>
+      {sheet && open && (
+        <Sheet onClose={close} scroll={false} footer={<Btn label="Got it" size="lg" onPress={close} />}>
+          <SheetTitle title={sheet.title} onClose={close} />
+          <Tile style={{ gap: SPACE.sm }}>
+            {sheet.rows.map(([l, v]) => (
+              <View key={l} style={s.rcptRow}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.rcptLabel, { color: A.muted }]}>{l}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.rcptValue, { color: colors.white }]}>{v}</Text>
+              </View>
+            ))}
+            <View style={[s.rcptRow, s.rcptTotal, { borderTopColor: colors.border }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.rcptTotalLabel, { color: colors.white }]}>{sheet.total[0]}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.rcptValue, { color: partColor[open] }]}>{sheet.total[1]}</Text>
+            </View>
+          </Tile>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.whyLine, { color: colors.text }]}>{sheet.line}</Text>
+          {lesson && (
+            // A pointer, not a link: the onboarding gate would send a lesson opened from here back to
+            // onboarding. The lesson waits in Learn.
+            <View style={s.lessonRow}>
+              <Icon name="cap" size={16} color={partColor[open]} />
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.lessonText, { color: colors.mutedHi }]} numberOfLines={2}>
+                In Learn: {lesson.title} · {lesson.minutes} min
+              </Text>
+            </View>
+          )}
+        </Sheet>
+      )}
     </>
   );
 }
@@ -1301,11 +1465,24 @@ const s = StyleSheet.create({
   stackHead: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
   stackRow: { gap: SPACE.sm, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderTopWidth: 1 },
   empty: { fontSize: SIZE.sm, fontFamily: fonts.regular, padding: SPACE.md, borderTopWidth: 1 },
-  dealRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
+  // 44pt tall: every row with a number is a tap target (its "why").
+  dealRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 44, paddingVertical: SPACE.xs },
   // Own geometry: the rank sits in a fixed column so the rows line up, like a card's corner.
   dealRank: { width: 22, fontSize: SIZE.lg, fontFamily: fonts.black, textAlign: 'center' },
   dealTitle: { fontSize: SIZE.md, fontFamily: fonts.bold },
   dealSub: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginTop: 2 },
+  why: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  whyText: { fontSize: SIZE.xs, fontFamily: fonts.mono },
+  promise: { minHeight: 44, justifyContent: 'center', marginBottom: SPACE.xs },
+  promiseText: { fontSize: SIZE.md, lineHeight: 20, fontFamily: fonts.regular },
+  rcptRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACE.md },
+  rcptLabel: { fontSize: SIZE.sm, fontFamily: fonts.bold, flexShrink: 1 },
+  rcptValue: { fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
+  rcptTotal: { borderTopWidth: 1, paddingTop: SPACE.sm, marginTop: SPACE.xs },
+  rcptTotalLabel: { fontSize: SIZE.sm, fontFamily: fonts.bold },
+  whyLine: { fontSize: SIZE.sm, lineHeight: 20, fontFamily: fonts.regular },
+  lessonRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  lessonText: { flex: 1, fontSize: SIZE.xs, fontFamily: fonts.mono },
   // A quiet text link under the button, 44pt tall so it's an honest tap target.
   homeLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   homeLinkText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
