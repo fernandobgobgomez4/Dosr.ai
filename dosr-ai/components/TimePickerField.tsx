@@ -35,15 +35,29 @@ function fmt12(h24: number, m: number): string {
 export function TimePickerField({
   value,
   onChange,
+  notAfterNow,
 }: {
   value: string;
   onChange: (time: string) => void;
+  /** Today-only logs (water "Earlier…"): a step past the current time stops at now. */
+  notAfterNow?: boolean;
 }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const { h, m } = parse(value);
 
-  const commit = (h24: number, mm: number) => onChange(`${pad(((h24 % 24) + 24) % 24)}:${pad(((mm % 60) + 60) % 60)}`);
+  const commit = (h24: number, mm: number) => {
+    let nh = ((h24 % 24) + 24) % 24;
+    let nm = ((mm % 60) + 60) % 60;
+    if (notAfterNow) {
+      const t = new Date();
+      if (nh * 60 + nm > t.getHours() * 60 + t.getMinutes()) {
+        nh = t.getHours();
+        nm = t.getMinutes();
+      }
+    }
+    onChange(`${pad(nh)}:${pad(nm)}`);
+  };
   const stepH = (d: number) => {
     haptic('tick');
     commit(h + d, m);
