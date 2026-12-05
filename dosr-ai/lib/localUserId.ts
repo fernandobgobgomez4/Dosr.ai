@@ -18,21 +18,32 @@ import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { usePendingSignupUserId } from './onboardingFlag';
 
+// The last session id any instance saw. A screen opened later starts from it instead of '' (the
+// signed-out bucket), so its first paint reads this account's settings: Settings used to open with
+// the reminders OFF and flip them on a moment later, and a tap in that moment was lost (S2). The
+// app-wide providers keep a listener mounted, so this stays current through sign-in and sign-out.
+let lastSessionUserId = '';
+let lastSessionLoaded = false;
+
 export function useLocalUserId() {
-  const [sessionUserId, setSessionUserId] = useState('');
-  const [sessionLoaded, setSessionLoaded] = useState(false);
+  const [sessionUserId, setSessionUserId] = useState(lastSessionUserId);
+  const [sessionLoaded, setSessionLoaded] = useState(lastSessionLoaded);
   const [pendingSignupUserId, , pendingHydrated] = usePendingSignupUserId();
 
   useEffect(() => {
     let active = true;
+    const seen = (id: string) => {
+      lastSessionUserId = id;
+      lastSessionLoaded = true;
+      setSessionUserId(id);
+      setSessionLoaded(true);
+    };
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
-      setSessionUserId(data.session?.user?.id ?? '');
-      setSessionLoaded(true);
+      seen(data.session?.user?.id ?? '');
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
-      setSessionUserId(s?.user?.id ?? '');
-      setSessionLoaded(true);
+      seen(s?.user?.id ?? '');
     });
     return () => {
       active = false;
