@@ -47,7 +47,7 @@ import { FocusCard } from '../../components/home/FocusCard';
 import { BPSheet } from '../../components/BPSheet';
 import { FeelSheet } from '../../components/FeelSheet';
 import { inGlp1CheckinWindow, isGlp1Name } from '../../lib/compoundModes';
-import { FIRST_LESSON, firstKeyOf, lessonFor, loggedAfter, loggedSince, primaryDone, weekDay, weekStart, type StepKey } from '../../lib/firstWeek';
+import { FIRST_LESSON, firstKeyOf, lessonFor, loggedAfter, loggedSince, pinLessonFor, primaryDone, weekDay, weekStart, type StepKey } from '../../lib/firstWeek';
 import { GuideLesson, GuideRecap } from '../../components/home/FirstWeekGuide';
 import { BUNDLED_LESSONS } from '../../lib/learn/content';
 import { useReviewPrompt } from '../../lib/reviewPrompt';
@@ -649,6 +649,8 @@ export default function HomeScreen() {
 
   // Next up: a due dose always wins; otherwise the part you're furthest behind on.
   const handColor = handColors(accentKey);
+  // The pinning lesson that fits their stack (12-05): into the muscle for an IM-only stack (lib/routeInfo.ts).
+  const stackPin = pinLessonFor((protocols || []).flatMap((p) => (p.items || []).map((it) => it.compound)), customCompounds || []);
   const isImperial = unitSystem === 'imperial';
   const behind = handParts
     // A workout already ended today doesn't ask for more lifting.
@@ -727,7 +729,8 @@ export default function HomeScreen() {
     } else {
       nextUp = { kicker, color: handColor.food, key: 'food', title: 'Log something you ate', sub: "Type it like a text, or snap a photo. I'll do the math.", cta: 'Log food', onPress: () => play('food') };
     }
-    const lessonId = FIRST_LESSON[firstKey];
+    // An into-the-muscle stack (oils come ready to use) learns to pin first, not to mix a vial.
+    const lessonId = firstKey === 'dose' && stackPin === 'how-to-pin-im' ? stackPin : FIRST_LESSON[firstKey];
     const lesson = lessonId ? BUNDLED_LESSONS.find((l) => l.id === lessonId) : undefined;
     if (lesson) guideAlt = { label: `${lesson.title} · ${lesson.minutes} min`, onPress: () => router.push({ pathname: '/learn/[id]', params: { id: lesson.id } }) };
   } else if (showGuide && !gymToday.live && holdHowOften && unschedFirst) {
@@ -741,7 +744,7 @@ export default function HomeScreen() {
   } else if (showGuide && !gymToday.live) {
     nextUp = { ...nextUp, kicker: `Day ${firstDay} of 7 · ${nextUp.key ? 'next up' : 'all in'}` };
   }
-  const guideLessonId = showGuide && firstDay ? lessonFor(firstDay, profile.focus) : null;
+  const guideLessonId = showGuide && firstDay ? lessonFor(firstDay, profile.focus, stackPin) : null;
 
   // ── Today's plan, the scoreline (lab G6E2evRHENbqe6hJxn4nLL, his T2 pick 12-03) ─────────────
   // Only the pillars they run: what they came for, or what they already track (an account from
