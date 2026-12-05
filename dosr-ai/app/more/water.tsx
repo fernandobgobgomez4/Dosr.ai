@@ -1,7 +1,7 @@
 // Water v2 — the water screen (canvas "Water"), with the custom amount (canvas
 // "Custom amount") and Alex's full settings (canvas "Water settings") as sheets
 // over it. Water is always cyan, whatever the accent.
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -420,7 +420,14 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
   const { plan, setPlan, totalOz, goalOz, expected } = w;
   const [units, setUnits] = useState(plan.units);
   const last = plan.lastCustomOz ?? 16;
-  const [text, setText] = useState(String(toUnit(last, plan.units)));
+  const [text, setTextRaw] = useState(String(toUnit(last, plan.units)));
+  // An amount the app filled in (last custom, a pick, the unit switch, ±) is replaced by the first key typed,
+  // not appended to: '16' then 1, 2 used to read 1612 and log 1,612 oz (bug bash 12-05 W1).
+  const filled = useRef(true);
+  const setText = (t: string) => {
+    filled.current = true;
+    setTextRaw(t);
+  };
   const [when, setWhen] = useState<'now' | 'earlier'>('now');
   const [at, setAt] = useState(nowHHMM());
   const [save, setSave] = useState(false);
@@ -436,7 +443,12 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
 
   const press = (key: string) => {
     haptic('light');
-    setText((t) => (key === '⌫' ? t.slice(0, -1) : key === '.' && t.includes('.') ? t : (t === '0' && key !== '.' ? key : t + key).slice(0, 6)));
+    const fresh = filled.current && key !== '⌫';
+    filled.current = false;
+    setTextRaw((prev) => {
+      const t = fresh ? (key === '.' ? '0' : '') : prev;
+      return key === '⌫' ? t.slice(0, -1) : key === '.' && t.includes('.') ? t : (t === '0' && key !== '.' ? key : t + key).slice(0, 6);
+    });
   };
   const log = () => {
     if (!(oz > 0)) return;
