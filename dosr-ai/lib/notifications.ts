@@ -121,7 +121,7 @@ export async function ensureAndroidChannel(): Promise<void> {
  */
 export async function scheduleReminderPlan(
   plan: PlannedReminder[],
-  fallback: { hour: number; minute: number },
+  fallback: { hour: number; minute: number; copy?: { title: string; body: string } },
 ): Promise<boolean> {
   try {
     await cancelDailyReminder();
@@ -130,7 +130,7 @@ export async function scheduleReminderPlan(
     if (!plan.length) {
       await Notifications.scheduleNotificationAsync({
         identifier: `${PREFIX.dose}daily`,
-        content: look({ title: NO_STACK_COPY.title, body: NO_STACK_COPY.body }),
+        content: look({ title: (fallback.copy ?? NO_STACK_COPY).title, body: (fallback.copy ?? NO_STACK_COPY).body }),
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: fallback.hour, minute: fallback.minute, channelId: ANDROID_CHANNEL_ID },
       });
       return true;
@@ -138,8 +138,11 @@ export async function scheduleReminderPlan(
     for (const r of plan) {
       await Notifications.scheduleNotificationAsync({
         identifier: r.id,
-        // data.compound: the tap opens Log Dose on the dose this reminder named.
-        content: look({ title: r.title, subtitle: r.subtitle, body: r.body, categoryIdentifier: DOSE_CATEGORY, data: r.compound ? { compound: r.compound } : {} }),
+        // data.compound: the tap opens Log Dose on the dose this reminder named. A card reminder
+        // (data.card) plays that card on Home or opens the lesson; Log it / Snooze are dose-only.
+        content: r.card
+          ? look({ title: r.title, body: r.body, data: { card: r.card, ...(r.lesson ? { lesson: r.lesson } : {}) } })
+          : look({ title: r.title, subtitle: r.subtitle, body: r.body, categoryIdentifier: DOSE_CATEGORY, data: r.compound ? { compound: r.compound } : {} }),
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: ANDROID_CHANNEL_ID },
       });
     }

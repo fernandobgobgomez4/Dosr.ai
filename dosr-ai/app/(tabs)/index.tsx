@@ -460,6 +460,19 @@ export default function HomeScreen() {
       router.push('/more/calc?tab=vials' as never);
       return;
     }
+    // A card reminder (queue #61): it named the King, Queen or Jack, so that card plays (the K card
+    // reopens a live workout, as on Home); a week-1 lesson day opens the lesson.
+    const cardData = n.request.content.data as { card?: string; lesson?: string } | null | undefined;
+    if (cardData?.card === 'lesson' && cardData.lesson) {
+      router.push({ pathname: '/learn/[id]', params: { id: cardData.lesson } });
+      return;
+    }
+    if (cardData?.card === 'lift' || cardData?.card === 'food' || cardData?.card === 'water') {
+      const card = cardData.card;
+      goHomeTop();
+      setTimeout(() => (card === 'lift' && gymState().workout ? openGym() : play(card)), NOTIF_OPEN_MS);
+      return;
+    }
     // A dose reminder: the dose it named if that's still open today, else whatever's next.
     const named = (n.request.content.data as { compound?: string } | null | undefined)?.compound;
     const target = (named && pendingScheduled.find((s) => s.compound === named)) || next;
