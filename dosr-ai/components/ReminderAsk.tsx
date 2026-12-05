@@ -1,4 +1,7 @@
 // "Want a nudge when your next dose is due?" (walkthrough #01, 11-05).
+// Since queue #61 (day-2 return, option A) it asks after the first log of ANY kind in the session
+// (dose, meal, lift, water), in that pillar's words, and the one reminder names whichever card is
+// still open (lib/reminderPlan.ts). It also waits out a live Gym workout and its done screen.
 // Dose reminders were off by default and lived only in Settings, so nothing
 // ever brought a new user back. This asks once per account, in context: a few
 // seconds after a dose is logged (the moment they care most), never over a
@@ -7,7 +10,7 @@
 // (ReminderRearm in app/_layout.tsx schedules it from the stack); "Not now" is
 // remembered and the toggle stays in Settings.
 import { trackHabit } from '../lib/habitEvents';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Modal, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { Bounce } from './Bounce';
@@ -24,6 +27,29 @@ import { useCelebrate } from './Celebration';
 import { AnchorChips } from './AnchorChips';
 import { anchorLead, type AnchorKey } from '../lib/habit';
 import { useReminderSetting } from '../lib/reminderSettings';
+import { useGymBusy } from '../lib/gymSession';
+import { useWater } from '../lib/water';
+import { useProfile } from '../lib/profile';
+import { loggedKindAfter, type StepKey } from '../lib/firstWeek';
+import { daysToNextLift, type GymPlan } from '../lib/gymPlan';
+
+type AskKind = StepKey | 'multi';
+
+const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+// "Mon, Wed, Fri": the plan's own weekdays when it has rest days, else onboarding's; null = every day.
+const liftDays = (plan: GymPlan, trainingDays: number[]) => {
+  const on = daysToNextLift(plan) != null ? plan.days.map((d, i) => (d ? i : -1)).filter((i) => i >= 0) : trainingDays.slice().sort();
+  return on.length && on.length < 7 ? on.map((i) => WEEKDAY_SHORT[i]).join(', ') : null;
+};
+
+// The sheet's words per pillar (proposal table, queue #61). Buttons stay "Turn on reminders" / "Not now".
+const ASK: Record<AskKind, { title: string; after: (days: string | null) => string; toast: string }> = {
+  dose: { title: 'Want a nudge when your next dose is due?', after: () => ', only on days you have a dose. Change it anytime in Settings.', toast: 'on days you have a dose' },
+  lift: { title: 'Want a nudge on training days?', after: (days) => ` on ${days ?? 'training days'}. Change it anytime in Settings.`, toast: 'on training days' },
+  food: { title: "Want a nudge if your Queen's still open?", after: () => ", only if nothing's logged by then.", toast: "if your Queen's still open" },
+  water: { title: "Want a nudge if your Jack's still empty?", after: () => ", only if you haven't had any by then.", toast: "if your Jack's still empty" },
+  multi: { title: "Want a nudge for what's still open?", after: () => ", naming whatever's still open. Never more than one.", toast: "naming what's still open" },
+};
 
 // Long enough for the log toast and a first-dose paywall to have started.
 const AFTER_LOG_MS = 4200;
@@ -41,7 +67,11 @@ const label12 = (t: string) => {
 export function ReminderAsk() {
   const { colors, themeKey } = useTheme();
   const light = themeKey === 'light';
-  const { doses, hydrated } = useAppData();
+  const { doses, nutritionLogs, liftSessions, gymPlan, hydrated } = useAppData();
+  const water = useWater();
+  const [profile] = useProfile();
+  // Rule 12: nothing pops up over a live workout or its done screen.
+  const gymBusy = useGymBusy();
   const { paywallVisible, welcomeVisible } = useRevenueCat();
   const celebrate = useCelebrate();
   const { userId, hydrated: userHydrated } = useLocalUserId();
@@ -55,40 +85,41 @@ export function ReminderAsk() {
 
   const [open, setOpen] = useState(false);
   const [time, setPicked] = useState('09:00');
-  const pending = useRef(false);
-  const base = useRef<number | null>(null);
-  const covered = paywallVisible || welcomeVisible;
+  const [kind, setKind] = useState<AskKind>('dose');
+  const pending = useRef<StepKey | null>(null);
+  const covered = paywallVisible || welcomeVisible || gymBusy;
   const coveredRef = useRef(covered);
   coveredRef.current = covered;
 
-  // A dose logged in this session (not the ones already there at launch).
-  // A dose's id is the moment it was logged (Date.now()), so doses pulled down
-  // from the account at sign-in don't count: before 11-09 the count jumping on
-  // sync opened this sheet for returning users who hadn't logged anything.
-  const readyAt = useRef(0);
+  // A log made in this session (not the ones already there at launch). Every log carries the
+  // moment it was made (a dose's id, a meal's and a lift's ids, a drink's time), so logs pulled
+  // down from the account at sign-in don't count: before 11-09 a count jumping on sync opened
+  // this sheet for returning users who hadn't logged anything.
+  const [readyAt, setReadyAt] = useState(0);
   useEffect(() => {
-    if (!ready) return;
-    if (base.current === null) {
-      base.current = doses.length;
-      readyAt.current = Date.now();
-      return;
-    }
-    const loggedHere = doses.some((d) => typeof d.id === 'number' && d.id >= readyAt.current);
-    if (doses.length > base.current && loggedHere && !asked && !enabled) pending.current = true;
-    base.current = doses.length;
-  }, [ready, doses, asked, enabled]);
+    if (ready && !readyAt) setReadyAt(Date.now());
+  }, [ready, readyAt]);
+  const justLogged = useMemo(
+    () => (readyAt ? loggedKindAfter(readyAt, { doses, foods: nutritionLogs, lifts: liftSessions, water: water.entries }) : null),
+    [readyAt, doses, nutritionLogs, liftSessions, water.entries],
+  );
+  useEffect(() => {
+    if (justLogged && !asked && !enabled && !pending.current) pending.current = justLogged;
+  }, [justLogged, asked, enabled]);
 
-  // Show it once the moment is clear: after the log toast, and after any paywall closes.
+  // Show it once the moment is clear: after the log toast, and after any paywall or workout closes.
   useEffect(() => {
     if (!pending.current || covered || open) return;
     const t = setTimeout(() => {
       if (!pending.current || coveredRef.current || isTourEventsActive()) return;
-      pending.current = false;
+      const logged = pending.current;
+      pending.current = null;
+      setKind(profile.focus.length >= 2 ? 'multi' : logged);
       setPicked(hhmm(new Date()));
       setOpen(true);
     }, AFTER_LOG_MS);
     return () => clearTimeout(t);
-  }, [doses.length, covered, open]);
+  }, [justLogged, covered, open, profile.focus.length]);
 
   const close = (said: 'yes' | 'no') => {
     setOpen(false);
@@ -101,7 +132,7 @@ export function ReminderAsk() {
         if (anchor) trackHabit('anchor_set', { anchor });
         setEnabled(true);
         const lead = anchorLead(anchor);
-        celebrate({ level: 'toast', title: 'Reminders on', body: `${label12(time)}${lead ? `, ${lead}` : ''}, on days you have a dose. Change it in Settings.`, icon: 'bell' });
+        celebrate({ level: 'toast', title: 'Reminders on', body: `${label12(time)}${lead ? `, ${lead}` : ''}, ${ASK[kind].toast}. Change it in Settings.`, icon: 'bell' });
       } else {
         celebrate({ level: 'toast', title: 'Notifications are off', body: 'Turn them on in your phone Settings any time.', icon: 'bell' });
       }
@@ -131,10 +162,10 @@ export function ReminderAsk() {
           <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.sub, marginBottom: 10 }} />
           <Image source={require('../assets/mascot/proud.png')} style={{ width: 96, height: 96 }} resizeMode="contain" />
           <Text style={{ fontSize: SIZE.xl, lineHeight: 27, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.6, color: title, textAlign: 'center', marginTop: SPACE.xs }}>
-            Want a nudge when your next dose is due?
+            {ASK[kind].title}
           </Text>
           <Text style={{ fontSize: SIZE.md, lineHeight: 21, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.sm, maxWidth: 320 }}>
-            One reminder at <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}>{label12(time)}</Text>, only on days you have a dose. Change it anytime in Settings.
+            One reminder at <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}>{label12(time)}</Text>{ASK[kind].after(kind === 'lift' ? liftDays(gymPlan, profile.trainingDays) : null)}
           </Text>
           <Text style={{ ...TYPE.kicker, color: body, marginTop: SPACE.lg, marginBottom: SPACE.sm }}>
             Tie it to
