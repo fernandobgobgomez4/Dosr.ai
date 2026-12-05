@@ -38,7 +38,7 @@ export function familyLessons(lessons: Lesson[], f: LearnFamily): { guided: Less
   return { guided, shelf, all: [...guided, ...shelf] };
 }
 
-/** The next unread lesson on a home's guided path; undefined once the path is finished. */
+/** The next unfinished lesson on a home's guided path (the path screen's lit one); undefined once it's finished. */
 export function nextGuided(lessons: Lesson[], f: LearnFamily, stateOf: (l: Lesson) => LessonState): Lesson | undefined {
-  return familyLessons(lessons, f).guided.find((l) => stateOf(l) === 'new');
+  return familyLessons(lessons, f).guided.find((l) => stateOf(l) !== 'done');
 }

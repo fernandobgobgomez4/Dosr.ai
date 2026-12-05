@@ -9,6 +9,7 @@
 import type { Pillar } from './profile';
 import { localDateStr, parseLocalDate } from './dates';
 import { routeInfo } from './routeInfo';
+import { LIBRARY } from './compounds';
 
 export type StepKey = 'dose' | 'food' | 'lift' | 'water';
 
@@ -26,11 +27,17 @@ export type PinLesson = 'how-to-pin' | 'how-to-pin-im';
 
 /**
  * Which pinning lesson fits their stack (12-05): into the muscle when what they inject goes into
- * the muscle (lib/routeInfo.ts, from the labels), under the skin otherwise, and for anything that
- * can go either way. A stack with both kinds keeps under the skin, the one most stacks need first.
+ * the muscle (lib/routeInfo.ts, from the labels), under the skin otherwise. A compound that can go
+ * either way leans on its library route (testosterone cypionate and enanthate are IM there). A
+ * stack with any under-the-skin compound keeps under the skin, the one most stacks need first.
  */
 export function pinLessonFor(compounds: string[], custom: { name: string; route?: string }[] = []): PinLesson {
-  const kinds = compounds.map((c) => routeInfo(c, custom)?.kind).filter(Boolean);
+  const lib = [...(LIBRARY as { name: string; route?: string }[]), ...custom];
+  const libRoute = (c: string) => lib.find((x) => x.name.toLowerCase().trim() === c.toLowerCase().trim())?.route;
+  const kinds = compounds.map((c) => {
+    const k = routeInfo(c, custom)?.kind;
+    return k === 'either' ? (libRoute(c) === 'IM' ? 'IM' : 'SubQ') : k;
+  });
   return kinds.includes('IM') && !kinds.includes('SubQ') ? 'how-to-pin-im' : 'how-to-pin';
 }
 

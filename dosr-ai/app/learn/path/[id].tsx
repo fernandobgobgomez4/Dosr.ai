@@ -4,7 +4,8 @@
 // nothing is read twice.
 //
 // A home (dose, lift, food, water: lib/learn/families.ts) opens here too: its guided path
-// as the trail, in its Hand card's colour, then a shelf with the rest of its lessons.
+// as the trail (its ring and kicker in the Hand card's colour, the trail itself accent like the
+// lab), then a shelf with the rest of its lessons.
 // The old path ids still open, so a saved link keeps working.
 import React, { useRef } from 'react';
 import { MOTION } from '../../../lib/motion';

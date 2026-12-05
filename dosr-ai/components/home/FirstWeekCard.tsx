@@ -20,6 +20,7 @@ import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { weekDay } from '../../lib/firstWeek';
 import { GUIDE_LAST_DAY, HABIT_MARKS, HABIT_WEEKS, dialIntensity, guideDay, habitWeek } from '../../lib/habit';
 import { useStreak } from '../../lib/useStreak';
+import { useLessonReadDates } from '../../lib/learn/progress';
 import { trackHabit } from '../../lib/habitEvents';
 import { STREAK_TIERS, streakTier } from '../../lib/streak';
 import { localDateStr } from '../../lib/dates';
@@ -56,6 +57,7 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
   const [anchor] = useReminderSetting('reminderAnchor', userId);
   const today = localDateStr();
   const since = localDateStr(new Date(openedAt));
+  const lessonDays = useLessonReadDates(); // a finished lesson seals the day too (F1, 12-05)
 
   // Every day with any log since onboarding: habit days. Today in it = sealed.
   const { habitDays, loggedToday } = useMemo(() => {
@@ -68,10 +70,11 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
       ...(siteLogs || []).map((l) => l.date.slice(0, 10)),
       ...Object.entries(water.history).filter(([, oz]) => oz > 0).map(([d]) => d),
       ...(water.totalOz > 0 ? [today] : []),
+      ...lessonDays,
     ]);
     const days = [...set].filter((d) => d >= since && d <= today);
     return { habitDays: Math.min(GUIDE_LAST_DAY, days.length), loggedToday: set.has(today) };
-  }, [doses, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water.history, water.totalOz, today, since]);
+  }, [doses, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water.history, water.totalOz, lessonDays, today, since]);
 
   // The seal: once per day, the first time the card sees today logged. Logged
   // while the card is up, it plays now; logged elsewhere (the notification's

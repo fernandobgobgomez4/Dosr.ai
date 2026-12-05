@@ -25,7 +25,8 @@ export function FamilyLessonRow({ family, onLeave, style }: { family: Family; on
   const home = familyById(family);
   const lesson = home ? nextGuided(lessons, home, stateOf) : undefined;
   if (!lesson) return null;
-  const open = () => router.push({ pathname: '/learn/[id]', params: { id: lesson.id } });
+  // A read lesson still waiting on its action opens on its end screen, as on the path screen.
+  const open = () => router.push({ pathname: '/learn/[id]', params: stateOf(lesson) === 'half' ? { id: lesson.id, at: 'end' } : { id: lesson.id } });
   return (
     <Pressable
       feel="dim"

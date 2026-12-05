@@ -13,6 +13,7 @@ import { createContext, useCallback, useMemo } from 'react';
 import { useAppData } from '../AppDataContext';
 import { useLocalUserId, scopedKey } from '../localUserId';
 import { usePersistentState } from '../storage';
+import { localDateStr } from '../dates';
 import { TERMS } from './content';
 import { checkCondition } from './triggers';
 import type { Condition, Lesson } from './types';
@@ -152,13 +153,21 @@ export function useLearnProgress() {
 }
 
 /**
- * The dates lessons were finished, for the habit flame (F1, his 12-05 pick): a finished lesson
- * counts as a log that day. Light on purpose (no lift history): useStreak reads it on Home.
+ * The local days lessons were finished on (YYYY-MM-DD), for the habit flame (F1, his 12-05 pick):
+ * a finished lesson counts as a log that day. Read by useStreak, StreakGuard's evening nudge and
+ * the habit dial, so they agree. Light on purpose (no lift history).
  */
 export function useLessonReadDates(): string[] {
   const { userId } = useLocalUserId();
   const [progress] = usePersistentState<LearnProgress>(scopedKey(LEARN_KEY, userId), EMPTY);
-  return useMemo(() => Object.values(progress?.read ?? {}), [progress]);
+  return useMemo(() => {
+    const days = new Set<string>();
+    for (const at of Object.values(progress?.read ?? {})) {
+      const d = new Date(at);
+      if (!Number.isNaN(d.getTime())) days.add(localDateStr(d));
+    }
+    return [...days];
+  }, [progress]);
 }
 
 export type LearnProgressApi = ReturnType<typeof useLearnProgress>;
