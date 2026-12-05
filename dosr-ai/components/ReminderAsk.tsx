@@ -30,11 +30,13 @@ import { useReminderSetting } from '../lib/reminderSettings';
 import { useGymBusy } from '../lib/gymSession';
 import { useLiteSheetOpen } from '../lib/liteSheetOpen';
 import { useWater } from '../lib/water';
-import { useProfile, type Pillar } from '../lib/profile';
-import { loggedKindAfter, type StepKey } from '../lib/firstWeek';
+import { useProfile } from '../lib/profile';
+import { loggedKindAfter, weekDay, type StepKey } from '../lib/firstWeek';
+import { cardOrder, hasDosePlan, type CardKey } from '../lib/reminderPlan';
 import { daysToNextLift, type GymPlan } from '../lib/gymPlan';
 
-type AskKind = StepKey | 'multi';
+// 'plate' = food and water together (water rides with food): the Queen, then the Jack once she's in.
+type AskKind = StepKey | 'plate' | 'multi';
 
 const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // "Mon, Wed, Fri": the plan's weekdays when it has rest days (the same rule as the K card); null = every day.
@@ -43,18 +45,30 @@ const liftDays = (plan: GymPlan) => {
   return plan.days.map((d, i) => (d ? WEEKDAY_SHORT[i] : null)).filter(Boolean).join(', ');
 };
 
-// The words must promise what the plan sends: the plan names the cards they came for, so the sheet
-// speaks for those. Only an account with no picks (its plan follows what it logs) uses the log's words.
-const askKindFor = (focus: Pillar[], logged: StepKey): AskKind =>
-  focus.length >= 2 ? 'multi' : focus.length === 1 ? (focus[0] === 'cmpd' ? 'dose' : focus[0]) : logged;
+// The words must promise what the plan sends, so they come from the plan's own inputs: the cards
+// cardOrder names, plus doses when the stack has a schedule. Nothing to name yet: `fallback`.
+type PlanKind = 'dose' | CardKey;
+const askKindFor = (kinds: PlanKind[], fallback: AskKind): AskKind => {
+  if (!kinds.length) return fallback;
+  if (kinds.length === 1) return kinds[0];
+  if (kinds.length === 2 && kinds[0] === 'food' && kinds[1] === 'water') return 'plate';
+  return 'multi';
+};
+// Week 1 sends a one-minute lesson on a day with nothing due, which only happens without a daily card.
+const lessonDays = (kinds: PlanKind[], openedAt: string | null) => {
+  const wk = weekDay(openedAt);
+  return wk != null && wk <= 5 && !kinds.includes('food') && !kinds.includes('water');
+};
+const LESSONS_NOTE = ', plus a one-minute lesson on off days this week';
 
 // The sheet's words per pillar (proposal table, queue #61). Buttons stay "Turn on reminders" / "Not now".
-const ASK: Record<AskKind, { title: string; after: (days: string | null) => string; toast: string }> = {
-  dose: { title: 'Want a nudge when your next dose is due?', after: () => ', only on days you have a dose. Change it anytime in Settings.', toast: 'on days you have a dose' },
-  lift: { title: 'Want a nudge on training days?', after: (days) => ` on ${days ?? 'training days'}. Change it anytime in Settings.`, toast: 'on training days' },
+const ASK: Record<AskKind, { title: string; after: (days: string | null, lessons: boolean) => string; toast: string }> = {
+  dose: { title: 'Want a nudge when your next dose is due?', after: (_, l) => `, only on days you have a dose${l ? LESSONS_NOTE : ''}. Change it anytime in Settings.`, toast: 'on days you have a dose' },
+  lift: { title: 'Want a nudge on training days?', after: (days, l) => ` on ${days ?? 'training days'}${l ? LESSONS_NOTE : ''}. Change it anytime in Settings.`, toast: 'on training days' },
   food: { title: "Want a nudge if your Queen's still open?", after: () => ", only if nothing's logged by then.", toast: "if your Queen's still open" },
   water: { title: "Want a nudge if your Jack's still empty?", after: () => ", only if you haven't had any by then.", toast: "if your Jack's still empty" },
-  multi: { title: "Want a nudge for what's still open?", after: () => ", naming whatever's still open. Never more than one.", toast: "naming what's still open" },
+  plate: { title: "Want a nudge if your Queen's still open?", after: () => ', naming your Queen, or your Jack once the Queen is in. Never more than one.', toast: 'naming your Queen or your Jack' },
+  multi: { title: "Want a nudge for what's still open?", after: (_, l) => `, naming whatever's still open${l ? LESSONS_NOTE : ''}. Never more than one.`, toast: "naming what's still open" },
 };
 
 // Long enough for the log toast and a first-dose paywall to have started.
@@ -73,7 +87,7 @@ const label12 = (t: string) => {
 export function ReminderAsk() {
   const { colors, themeKey } = useTheme();
   const light = themeKey === 'light';
-  const { doses, nutritionLogs, liftSessions, gymPlan, hydrated } = useAppData();
+  const { doses, protocols, nutritionLogs, liftSessions, gymPlan, hydrated } = useAppData();
   const water = useWater();
   const [profile] = useProfile();
   // Rule 12: nothing pops up over a live workout or its done screen.
@@ -92,6 +106,7 @@ export function ReminderAsk() {
   const [open, setOpen] = useState(false);
   const [time, setPicked] = useState('09:00');
   const [kind, setKind] = useState<AskKind>('dose');
+  const [withLessons, setWithLessons] = useState(false);
   const pending = useRef<StepKey | null>(null);
   // A Home lite sheet still open (the water sheet stays up until Done): wait, the ask stays pending.
   const liteOpen = useLiteSheetOpen();
@@ -114,6 +129,17 @@ export function ReminderAsk() {
   useEffect(() => {
     if (justLogged && !asked && !enabled && !pending.current) pending.current = justLogged;
   }, [justLogged, asked, enabled]);
+  // What the plan will name, from the same inputs ReminderRearm plans from (read when the sheet opens).
+  const planKinds = useMemo((): PlanKind[] => {
+    const has = {
+      lift: liftSessions.length > 0,
+      food: (nutritionLogs?.length ?? 0) > 0,
+      water: water.entries.length > 0 || Object.values(water.history).some((oz) => oz > 0),
+    };
+    return [...(hasDosePlan(protocols, doses) ? (['dose'] as const) : []), ...cardOrder(profile.focus, has)];
+  }, [protocols, doses, liftSessions, nutritionLogs, water.entries, water.history, profile.focus]);
+  const planKindsRef = useRef(planKinds);
+  planKindsRef.current = planKinds;
 
   // A yes to notifications on the Pro sheet (where it promises the trial reminder) turns the one
   // reminder on too, at the time they were here, once the sheet closes (queue #61 bug: the yes
@@ -127,9 +153,9 @@ export function ReminderAsk() {
     setTime(t);
     setAsked(true);
     setEnabled(true);
-    const said: AskKind = profile.focus.length ? askKindFor(profile.focus, 'dose') : 'multi';
+    const said = askKindFor(planKindsRef.current, 'multi');
     celebrate({ level: 'toast', title: 'Reminders on', body: `${label12(t)}, ${ASK[said].toast}. Change it in Settings.`, icon: 'bell' });
-  }, [ready, covered, asked, enabled, setTime, setAsked, setEnabled, celebrate, profile.focus]);
+  }, [ready, covered, asked, enabled, setTime, setAsked, setEnabled, celebrate]);
 
   // Show it once the moment is clear: after the log toast, and after any paywall or workout closes.
   useEffect(() => {
@@ -138,12 +164,13 @@ export function ReminderAsk() {
       if (!pending.current || coveredRef.current || isTourEventsActive()) return;
       const logged = pending.current;
       pending.current = null;
-      setKind(askKindFor(profile.focus, logged));
+      setKind(askKindFor(planKindsRef.current, logged));
+      setWithLessons(lessonDays(planKindsRef.current, profile.openedAt));
       setPicked(hhmm(new Date()));
       setOpen(true);
     }, AFTER_LOG_MS);
     return () => clearTimeout(t);
-  }, [justLogged, covered, open, profile.focus]);
+  }, [justLogged, covered, open, profile.openedAt]);
 
   const close = (said: 'yes' | 'no') => {
     setOpen(false);
@@ -189,7 +216,7 @@ export function ReminderAsk() {
             {ASK[kind].title}
           </Text>
           <Text style={{ fontSize: SIZE.md, lineHeight: 21, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.sm, maxWidth: 320 }}>
-            One reminder at <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}>{label12(time)}</Text>{ASK[kind].after(kind === 'lift' ? liftDays(gymPlan) : null)}
+            One reminder at <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}>{label12(time)}</Text>{ASK[kind].after(kind === 'lift' ? liftDays(gymPlan) : null, withLessons)}
           </Text>
           <Text style={{ ...TYPE.kicker, color: body, marginTop: SPACE.lg, marginBottom: SPACE.sm }}>
             Tie it to

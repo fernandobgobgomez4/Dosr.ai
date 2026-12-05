@@ -268,6 +268,35 @@ export function planReminders(
 
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+/**
+ * The cards a plan names, in order: what they came for, in the order they picked it (water rides
+ * with food, as on Today's plan). An account from before onboarding asked (no picks): whatever it
+ * already logs. ReminderAsk words its promise from this too, so the two never disagree.
+ */
+export function cardOrder(focus: Pillar[], has: Record<CardKey, boolean>): CardKey[] {
+  const order: CardKey[] = [];
+  const add = (c: CardKey) => {
+    if (!order.includes(c)) order.push(c);
+  };
+  for (const p of focus) {
+    if (p === 'lift') add('lift');
+    if (p === 'food') {
+      add('food');
+      add('water');
+    }
+  }
+  if (!focus.length) (['lift', 'food', 'water'] as CardKey[]).forEach((c) => has[c] && add(c));
+  return order;
+}
+
+/** Their stack has a dose due in the next PLAN_DAYS days (the dose half of the plan isn't empty). */
+export function hasDosePlan(protocols: Protocol[], doses: Dose[], now = new Date()): boolean {
+  for (let i = 0; i < PLAN_DAYS; i++) {
+    if (getScheduledOn(protocols, new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), doses).length) return true;
+  }
+  return false;
+}
+
 /** Builds the planner's CardPlan from the app's data (pure, so it can be tested alone). */
 export function cardPlanFrom(input: {
   focus: Pillar[];
@@ -279,20 +308,7 @@ export function cardPlanFrom(input: {
   lessons: { id: string; title: string; path: string }[];
   heldPaths: string[];
 }): CardPlan {
-  const order: CardKey[] = [];
-  const add = (c: CardKey) => {
-    if (!order.includes(c)) order.push(c);
-  };
-  // What they came for, in the order they picked it (water rides with food, as on Today's plan).
-  // An account from before onboarding asked (no picks): whatever it already logs.
-  for (const p of input.focus) {
-    if (p === 'lift') add('lift');
-    if (p === 'food') {
-      add('food');
-      add('water');
-    }
-  }
-  if (!input.focus.length) (['lift', 'food', 'water'] as CardKey[]).forEach((c) => input.has[c] && add(c));
+  const order = cardOrder(input.focus, input.has);
   const plan = input.gymPlan;
   // The same one rule as the K card and Today's plan (12-03): no rest days in the plan = every day.
   const liftOn = (d: Date) => !isRestDay(plan, d);
