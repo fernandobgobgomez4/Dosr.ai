@@ -16,7 +16,7 @@
 //     600/700/800 weights all use Geist-Bold.
 import { trackHabit } from '../../lib/habitEvents';
 import React, { useCallback } from 'react';
-import { Linking, ScrollView, Text, View } from 'react-native';
+import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { AccentDot } from '../../components/AccentDot';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,7 +30,7 @@ import { useAppData } from '../../lib/AppDataContext';
 import { haptic, setHapticsEnabled, useHapticsEnabled } from '../../lib/haptics';
 import { notice } from '../../lib/dialogs';
 import { Icon } from '../../components/Icon';
-import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { ENTITLEMENT_ID, useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePanda } from '../../components/Panda';
 import { Toggle } from '../../components/Toggle';
 import { TimePickerField } from '../../components/TimePickerField';
@@ -78,7 +78,7 @@ export default function SettingsScreen() {
   // Paywall access. `presentPaywall` opens the single app-wide <Paywall>
   // rendered at the root; it drives both the production Upgrade row below
   // (shown only to non-Pro users) and the __DEV__ QA preview row.
-  const { isPaid, entitlementsKnown, presentPaywall, presentWelcome } = useRevenueCat();
+  const { isPaid, entitlementsKnown, customerInfo, presentPaywall, presentWelcome } = useRevenueCat();
   // Pro feature: accent colors. Free users get the upsell instead of the
   // swap (the palette itself stays on their current accent).
   const pickAccent = useCallback(
@@ -276,6 +276,67 @@ export default function SettingsScreen() {
                     }}
                   >
                     Unlimited coach messages, full history, and data export.
+                  </Text>
+                </View>
+              </View>
+              <Icon name="chevR" size={15} color={colors.em} strokeWidth={2.2} />
+            </Pressable>
+          </View>
+        )}
+
+        {/* Manage — Pro and trial users had no way to see or cancel their plan
+            (bug bash 12-05 S12). Same row as Upgrade, in the same slot. Opens
+            RevenueCat's managementURL (the store that sold it), else this
+            platform's store subscriptions page. */}
+        {entitlementsKnown && isPaid && (
+          <View>
+            <SectionTitle text="Subscription" colors={colors} />
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                const fallback = Platform.OS === 'ios'
+                  ? 'https://apps.apple.com/account/subscriptions'
+                  : 'https://play.google.com/store/account/subscriptions?package=com.dosrai.app';
+                const url = customerInfo?.managementURL || fallback;
+                Linking.openURL(url).catch(() => {
+                  if (url !== fallback) Linking.openURL(fallback).catch(() => {});
+                });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Manage subscription"
+              style={{
+                backgroundColor: colors.emDim,
+                borderWidth: 1,
+                borderColor: colors.emLine,
+                borderRadius: RADIUS.lg,
+                paddingVertical: SPACE.lg,
+                paddingHorizontal: SPACE.lg,
+                minHeight: 44,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flex: 1 }}>
+                <Icon name="spark" size={15} color={colors.em} strokeWidth={2} />
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}
+                  >
+                    Manage subscription
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: SIZE.xs,
+                      fontFamily: fonts.regular,
+                      color: colors.mutedHi,
+                      marginTop: 2,
+                      lineHeight: 15,
+                    }}
+                  >
+                    {customerInfo?.entitlements.active[ENTITLEMENT_ID]?.periodType === 'TRIAL'
+                      ? 'DOSR-AI Pro · Free trial'
+                      : 'DOSR-AI Pro'}
                   </Text>
                 </View>
               </View>
