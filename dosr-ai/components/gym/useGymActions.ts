@@ -262,6 +262,48 @@ export function useGymActions() {
     [unit],
   );
 
+  /**
+   * Fix a set already Done on the lift on screen (the log sheet's edit-a-set, 11-11): "I planned 8, I
+   * only did 4". Today's ladder and lift history both take what was really done; the plan is untouched.
+   * Weight and counterweight in display units. Returns false, changing nothing, when history's row no
+   * longer holds that set as it was logged (synced from another phone, edited elsewhere).
+   */
+  const fixSet = useCallback(
+    (k: number, patch: { display: number; reps: number; assist?: number }): boolean => {
+      const w = gymState().workout;
+      const L = w?.lifts[w.li];
+      const x = L?.sets[k];
+      if (!w || !L || !x || !x.done || !L.sessionId) return false;
+      const toKg = (d: number) => (unit === 'lb' ? d / LB : d);
+      const r2 = (n: number) => Math.round(n * 100) / 100;
+      const assistKg = patch.assist != null ? toKg(patch.assist) : x.assist;
+      const kg = toKg(patch.display);
+      const reps = Math.max(1, Math.round(patch.reps));
+      // What history stores, by logSet's rule: assisted = body weight − counterweight, when known.
+      const set: LoggedSet = { weight: r2(assistKg != null && bwKg != null ? Math.max(0, bwKg - assistKg) : kg), reps, ...(assistKg != null ? { assist: r2(assistKg) } : {}) };
+      // Sets are done in ladder order, so set k is history's n-th set of this session.
+      const n = L.sets.slice(0, k).filter((y) => y.done).length;
+      // Only overwrite a row that still holds this set as logged: same reps and counterweight, and the
+      // same weight unless assisted (that weight followed the body weight of the day).
+      const sid = L.sessionId;
+      const same = (y: LoggedSet | undefined) =>
+        !!y && y.reps === x.reps && (y.assist ?? null) === (x.assist != null ? r2(x.assist) : null) && (x.assist != null || Math.abs(y.weight - r2(x.kg)) < 0.01);
+      if (!same(liftSessions.find((row) => row.id === sid)?.sets[n])) return false;
+      setLiftSessions((prev) => prev.map((row) => (row.id !== sid || !same(row.sets[n]) ? row : { ...row, sets: row.sets.map((y, j) => (j === n ? set : y)) })));
+      flushPersistentWrites();
+      // Undo still takes back the right set if the fix lands inside its 5 s.
+      if (lastDone && lastDone.sessionId === L.sessionId && lastDone.setIndex === k) lastDone = { ...lastDone, set };
+      updateWorkout((cur) => ({
+        ...cur,
+        lifts: cur.lifts.map((l, j) => (j !== cur.li ? l : { ...l, sets: l.sets.map((y, i) => (i === k ? { ...y, kg, reps, ...(assistKg != null ? { assist: assistKg } : {}) } : y)) })),
+      }));
+      haptic('light');
+      track('gym_mode', { action: 'fix_set' });
+      return true;
+    },
+    [unit, bwKg, liftSessions, setLiftSessions],
+  );
+
   /** Swap the lift on screen for another: its sets left move over at that lift's last weight. */
   const swap = useCallback(
     (id: string) => {
@@ -332,9 +374,10 @@ export function useGymActions() {
     [gymPlan, setGymPlan, finish],
   );
 
-  /** One set more or fewer on a lift (today's workout, and the plan). */
+  /** One set more or fewer on a lift: today's workout, and the plan unless `plan` is false (the set
+   *  screen's own Sets stepper changes today only, like its reps). */
   const setCount = useCallback(
-    (index: number, day: DayKey, delta: 1 | -1) => {
+    (index: number, day: DayKey, delta: 1 | -1, plan = true) => {
       const w = gymState().workout;
       let id: string | undefined;
       if (w && w.day === day) {
@@ -352,12 +395,13 @@ export function useGymActions() {
       } else {
         id = liftsFor(gymPlan, day)[index]?.exerciseId;
       }
-      setGymPlan((plan) => {
-        const list = liftsFor(plan, day);
+      if (!plan) return;
+      setGymPlan((cur) => {
+        const list = liftsFor(cur, day);
         const at = id ? list.findIndex((p) => p.exerciseId === id) : index;
-        if (at < 0) return plan;
+        if (at < 0) return cur;
         const sets = Math.max(1, Math.min(8, list[at].sets + delta));
-        return { ...plan, lifts: { ...plan.lifts, [day]: list.map((p, k) => (k === at ? { ...p, sets } : p)) }, updatedAt: new Date().toISOString() };
+        return { ...cur, lifts: { ...cur.lifts, [day]: list.map((p, k) => (k === at ? { ...p, sets } : p)) }, updatedAt: new Date().toISOString() };
       });
     },
     [gymPlan, setGymPlan],
@@ -396,5 +440,5 @@ export function useGymActions() {
     [setGymPlan],
   );
 
-  return { start, logSet, undoSet, finish, editSet, swap, addLift, removeLift, setCount, moveLift, all };
+  return { start, logSet, undoSet, finish, editSet, fixSet, swap, addLift, removeLift, setCount, moveLift, all };
 }

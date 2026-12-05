@@ -9,7 +9,7 @@
 // each render, which remounts it and throws away its scroll (Fernando's "it restarts" bug class).
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
-import { AppState, Image, Keyboard, Modal, ScrollView, Text, View } from 'react-native';
+import { AccessibilityInfo, AppState, Image, Keyboard, Modal, ScrollView, Text, View } from 'react-native';
 import { AppTextInput } from '../Input';
 import Animated, { FadeInDown, FadeOut, SlideInRight, runOnJS, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -59,6 +59,8 @@ import { SplitSetupSheet } from './SplitSetup';
 const BUILTIN_BY_ID = new Map(LIFT_EXERCISES.map((e) => [e.id, e]));
 
 const LB = 2.20462;
+/** A fix with no touch this long lets go by itself. */
+const FIX_IDLE_MS = 8000;
 const POSE = {
   towel: require('../../assets/mascot/bench-towel.png'),
   sip: require('../../assets/mascot/sip.png'),
@@ -200,7 +202,22 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   const insets = useSafeAreaInsets();
   const lift = partColors(accentKey).lift;
   const { liftSessions, weights, unitSystem, machineSetups, customExercises, gymPlan } = useAppData();
-  const { all, logSet, undoSet, editSet } = useGymActions();
+  const { all, logSet, undoSet, editSet, fixSet, setCount } = useGymActions();
+  // Fixing a set already Done, the Log a lift sheet's edit-a-set (11-11): tap it on the ladder, the
+  // loader and Reps take its numbers, Done reads "Update set N"; tap it again to let it go. Display units.
+  // `at` = the last touch on the loader, Reps or Sets: 8 s with none and the fix lets go by itself, so a
+  // stray tap on a ticked set can't turn the next Done into an Update (the Undo row's timer pattern).
+  const [fix, setFix] = useState<{ k: number; display: number; reps: number; assist?: number; at: number } | null>(null);
+  const fixK = fix?.k;
+  const fixAt = fix?.at;
+  useEffect(() => {
+    if (fixK == null) return;
+    const t = setTimeout(() => {
+      setFix(null);
+      AccessibilityInfo.announceForAccessibility(`Stopped fixing set ${fixK + 1}. Done logs your next set.`);
+    }, FIX_IDLE_MS);
+    return () => clearTimeout(t);
+  }, [fixK, fixAt]);
   // A mistaken Done can be taken back for a few seconds (11-18). The app's Undo toast can't show over
   // this Modal (iOS), so the button lives here, beside the coach line.
   const [undoN, setUndoN] = useState<{ n: number; at: number } | null>(null);
@@ -215,12 +232,14 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   const s = i >= 0 ? L.sets[i] : L.sets[L.sets.length - 1];
   const ex = all.find((e) => e.id === L.exerciseId);
   const anim = liftAnim(L.exerciseId);
-  const display = shown(s.kg);
+  const display = fix ? fix.display : shown(s.kg);
+  const reps = fix ? fix.reps : s.reps;
+  const kgNow = fix ? (unit === 'lb' ? fix.display / LB : fix.display) : s.kg;
   const prior = useMemo(
     () => sessionBest1RM(liftSessions.filter((x) => x.exerciseId === L.exerciseId && x.id !== L.sessionId).flatMap((x) => x.sets)),
     [liftSessions, L.exerciseId, L.sessionId],
   );
-  const pr = prior > 0 && estimate1RM(s.kg, s.reps) > prior;
+  const pr = prior > 0 && estimate1RM(kgNow, reps) > prior;
   const lastRef = useMemo(() => {
     const sx = liftSessions.filter((x) => x.exerciseId === L.exerciseId && x.id !== L.sessionId && x.date < w.date).sort((a, b) => b.date.localeCompare(a.date))[0];
     return sx;
@@ -235,7 +254,16 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   const lastAssist = lastRef ? lastRef.sets.reduce<number | undefined>((b, x) => (x.assist != null && (b == null || x.assist < b) ? x.assist : b), undefined) : undefined;
   // Go ↑ lands on a weight the loader can make (91.9 kg + 2.5 → 92.5, not 94.4).
   const goTo = (from: number) => Math.round((Math.floor(from / step + 1e-6) * step + step) * 100) / 100;
-  const loadAssist = (a: number) => { editSet({ assist: a }); if (bw != null) editSet({ display: Math.max(0, Math.round((bw - a) * 10) / 10) }); };
+  // "Last time" Load / Go on an assisted lift: straight to the set, as before (no PR-pace line); into the
+  // fix when one is open.
+  const loadAssist = (a: number) => {
+    const d = bw != null ? Math.max(0, Math.round((bw - a) * 10) / 10) : null;
+    if (fix) setFix((f) => f && { ...f, assist: a, ...(d != null ? { display: d } : {}), at: Date.now() });
+    else {
+      editSet({ assist: a });
+      if (d != null) editSet({ display: d });
+    }
+  };
   const isBw = ex?.equip === 'bw';
   const fw = (kg: number) => (isBw ? (kg > 0 ? `+${shown(kg)}` : 'BW') : `${shown(kg)}`);
   // One rule with Done (lib/gymSession nextOpenLift): after this lift, wrapping to the top.
@@ -287,6 +315,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   // A refused Done on one lift must not leave the red line up on the next.
   useEffect(() => {
     setNeedBw(false);
+    setFix(null); // a fix belongs to the lift it was opened on
   }, [L.exerciseId, w.li]);
   const tapDone = () => {
     if (i < 0) return;
@@ -319,19 +348,64 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
     } else say(i % 2 ? 'sip' : 'towel', i % 2 ? `Sip some water. Set ${i + 2} is ready.` : `Breathe. ${fw(s.kg)} × ${s.reps} is loaded.`);
   };
   const setWeight = (d: number) => {
+    if (fix) {
+      setFix((f) => f && { ...f, display: d, at: Date.now() });
+      return;
+    }
     const wasPr = pr;
     editSet({ display: d });
     if (!wasPr && prior > 0 && estimate1RM(isNaN(d) ? 0 : d / (unit === 'lb' ? LB : 1), s.reps) > prior) say('overhead', 'That beats your best. PR pace.');
+  };
+  function setAssist(a: number) {
+    if (fix) setFix((f) => f && { ...f, assist: a, at: Date.now() });
+    else editSet({ assist: a });
+  }
+  // Reps: the set being fixed, else this set and every set after it (today only, never the plan).
+  const bumpReps = (d: number) => {
+    haptic('tick');
+    if (fix) setFix((f) => f && { ...f, reps: Math.max(1, f.reps + d), at: Date.now() });
+    else editSet({ reps: s.reps + d });
+  };
+  const tapSet = (k: number) => {
+    haptic('tick');
+    const x = L.sets[k];
+    if (fix?.k === k || !x?.done) {
+      setFix(null);
+      return;
+    }
+    setFix({ k, display: shown(x.kg), reps: x.reps, ...(x.assist != null ? { assist: shown(x.assist) } : {}), at: Date.now() });
+  };
+  // The app's toast can't show over this Modal (see Undo), so a refused fix says so above Done.
+  const [fixFailed, setFixFailed] = useState<number | null>(null);
+  useEffect(() => {
+    if (fixFailed == null) return;
+    const t = setTimeout(() => setFixFailed(null), 4000);
+    return () => clearTimeout(t);
+  }, [fixFailed]);
+  const bumpSets = (d: 1 | -1) => {
+    haptic('tick');
+    setCount(w.li, w.day, d, false);
+    setFix((f) => f && { ...f, at: Date.now() });
+  };
+  const saveFix = () => {
+    if (!fix) return;
+    if (!fixSet(fix.k, fix)) {
+      haptic('error');
+      setFixFailed(fix.k);
+    }
+    setFix(null);
   };
   // GymLoader is memoised (C2 #2): it gets callbacks that never change identity and a note that only
   // changes with what it shows, so a rep tap doesn't redraw the plates, pins or dumbbells. The
   // callback always runs this render's setWeight (the ref is refreshed after every render).
   const setWeightRef = useRef(setWeight);
+  const setAssistRef = useRef(setAssist);
   useLayoutEffect(() => {
     setWeightRef.current = setWeight;
+    setAssistRef.current = setAssist;
   });
   const onLoaderWeight = useCallback((d: number) => setWeightRef.current(d), []);
-  const onLoaderAssist = useCallback((a: number) => editSet({ assist: a }), [editSet]);
+  const onLoaderAssist = useCallback((a: number) => setAssistRef.current(a), []);
   const loaderNote = useMemo(
     () => <View style={{ alignItems: 'flex-end', gap: SPACE.sm }}><LoaderNote pr={pr} est={0} unit={unit} />{!pr && <DeltaTag delta={delta} unit={unit} />}</View>,
     [pr, unit, delta],
@@ -357,12 +431,12 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
             <Btn label="Swap" size="sm" onPress={onSwap} style={{ marginTop: SPACE.lg }} left={<Icon name="rotate" size={14} color={colors.white} strokeWidth={2.4} />} />
           </View>
 
-          <SetLadder w={w} lift={lift} fw={fw} />
+          <SetLadder w={w} lift={lift} fw={fw} fixing={fix?.k ?? null} onTap={tapSet} />
 
           <GymLoader
             exerciseId={L.exerciseId}
             weight={display}
-            assist={s.assist != null ? shown(s.assist) : undefined}
+            assist={fix ? fix.assist : s.assist != null ? shown(s.assist) : undefined}
             bodyWeight={bw}
             note={loaderNote}
             onWeight={onLoaderWeight}
@@ -370,14 +444,26 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
             bwCommitRef={bwCommit}
           />
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: RADIUS.lg, paddingVertical: SPACE.sm, paddingLeft: SPACE.lg, paddingRight: SPACE.md }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>Reps</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.lg }}>
-              <IconBtn label="One rep fewer" onPress={() => { haptic('tick'); editSet({ reps: s.reps - 1 }); }}><Text style={{ fontSize: 20 /* own geometry: glyph inside the fixed IconBtn */, fontFamily: fonts.bold, color: colors.white }}>−</Text></IconBtn>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 30 /* own geometry: the reps number, read between sets; 28 shrinks it, 40 outgrows the ± row */, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, minWidth: 44, textAlign: 'center', fontVariant: ['tabular-nums'] }}>{s.reps}</Text>
-              <IconBtn label="One rep more" onPress={() => { haptic('tick'); editSet({ reps: s.reps + 1 }); }}><Text style={{ fontSize: 20 /* own geometry: glyph inside the fixed IconBtn */, fontFamily: fonts.bold, color: colors.white }}>+</Text></IconBtn>
+          <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: RADIUS.lg }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACE.sm, paddingLeft: SPACE.lg, paddingRight: SPACE.md }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: fix ? colors.em : colors.mutedHi, minWidth: 52 }]}>{fix ? `Set ${fix.k + 1}` : 'Reps'}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.lg }}>
+                <IconBtn label={fix ? `One rep fewer on set ${fix.k + 1}` : 'One rep fewer'} onPress={() => bumpReps(-1)}><Text style={{ fontSize: 20 /* own geometry: glyph inside the fixed IconBtn */, fontFamily: fonts.bold, color: colors.white }}>−</Text></IconBtn>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 30 /* own geometry: the reps number, read between sets; 28 shrinks it, 40 outgrows the ± row */, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, minWidth: 44, textAlign: 'center', fontVariant: ['tabular-nums'] }}>{reps}</Text>
+                <IconBtn label={fix ? `One rep more on set ${fix.k + 1}` : 'One rep more'} onPress={() => bumpReps(1)}><Text style={{ fontSize: 20 /* own geometry: glyph inside the fixed IconBtn */, fontFamily: fonts.bold, color: colors.white }}>+</Text></IconBtn>
+              </View>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, minWidth: 52, textAlign: 'right' }}>{isBw ? `${reps} reps` : `${Math.round(display * reps).toLocaleString()} ${unit}`}</Text>
             </View>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, minWidth: 52, textAlign: 'right' }}>{isBw ? `${s.reps} reps` : `${Math.round(display * s.reps).toLocaleString()} ${unit}`}</Text>
+            {/* Sets on this lift, today only (the plan sheet's ± also changes the plan). */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACE.sm, paddingLeft: SPACE.lg, paddingRight: SPACE.md, borderTopWidth: 1, borderTopColor: colors.border }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi, minWidth: 52 }]}>Sets</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.lg }}>
+                <IconBtn label="One set fewer today" onPress={() => bumpSets(-1)}><Text style={{ fontSize: 20 /* own geometry: glyph inside the fixed IconBtn */, fontFamily: fonts.bold, color: colors.white }}>−</Text></IconBtn>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 30 /* own geometry: matches the reps number above */, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, minWidth: 44, textAlign: 'center', fontVariant: ['tabular-nums'] }}>{L.sets.length}</Text>
+                <IconBtn label="One set more today" onPress={() => bumpSets(1)}><Text style={{ fontSize: 20 /* own geometry: glyph inside the fixed IconBtn */, fontFamily: fonts.bold, color: colors.white }}>+</Text></IconBtn>
+              </View>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, minWidth: 52, textAlign: 'right' }}>{L.sets.filter((x) => !x.done).length} left</Text>
+            </View>
           </View>
 
           {lastRef && (
@@ -406,6 +492,11 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
 
       <View style={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: Math.max(20, insets.bottom + 8), gap: SPACE.sm, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg }}>
         <RestPill />
+        {fixFailed != null && (
+          <Text accessibilityLiveRegion="polite" maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, textAlign: 'center' }}>
+            {`Couldn't update set ${fixFailed + 1}. It changed since you logged it.`}
+          </Text>
+        )}
         {needBw && assisted && bw == null && (
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.red, textAlign: 'center' }}>
             Enter your body weight above to log this set.
@@ -414,11 +505,11 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
         <Btn
           kind="primary"
           size="xl"
-          onPress={tapDone}
-          accessibilityLabel={`Done, set ${i + 1}, ${fw(s.kg)} ${isBw ? '' : unit} times ${s.reps}`}
+          onPress={fix ? saveFix : tapDone}
+          accessibilityLabel={fix ? `Update set ${fix.k + 1} to ${fix.display} ${isBw ? '' : unit} times ${fix.reps}` : `Done, set ${i + 1}, ${fw(s.kg)} ${isBw ? '' : unit} times ${s.reps}`}
           style={{ height: 60 }}
           left={<Icon name="check" size={20} color={onAccent} strokeWidth={3} />}
-          label={lastSet ? `Done · last set` : `Done · set ${i + 1}`}
+          label={fix ? `Update set ${fix.k + 1}` : lastSet ? `Done · last set` : `Done · set ${i + 1}`}
         />
         <View style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
           {/* For 5 s after a Done, Undo takes this row (the coach line waits): it fits a small phone and
@@ -429,6 +520,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
               size="sm"
               onPress={() => {
                 setUndoN(null);
+                setFix(null); // the set being fixed may be the one Undo takes back
                 if (undoSet()) setCoach(null);
               }}
               accessibilityLabel={`Undo set ${undoN.n}: take it off and do it again`}
@@ -485,7 +577,8 @@ const LiftPips = memo(function LiftPips({ pips, li, set, sets, color }: { pips: 
   );
 });
 
-function SetLadder({ w, lift, fw }: { w: GymWorkout; lift: string; fw: (kg: number) => string }) {
+// A set already Done is a button: tap it to fix what was really done (`fixing` = the one open).
+function SetLadder({ w, lift, fw, fixing, onTap }: { w: GymWorkout; lift: string; fw: (kg: number) => string; fixing: number | null; onTap: (k: number) => void }) {
   const { colors } = useTheme();
   const L = w.lifts[w.li];
   const i = currentSet(w);
@@ -500,29 +593,37 @@ function SetLadder({ w, lift, fw }: { w: GymWorkout; lift: string; fw: (kg: numb
       <View key={r} style={{ flexDirection: 'row', gap: 6 /* own geometry: tight row of set cells */ }}>
         {row.map((k) => {
           const x = L.sets[k];
-          const now = k === i;
+          const now = k === i && fixing == null;
+          const fix = k === fixing;
           return (
-            <View
+            <Pressable
               key={k}
+              onPress={() => onTap(k)}
+              disabled={!x.done && fixing == null}
+              accessibilityRole="button"
+              accessibilityLabel={`Set ${k + 1}, ${fw(x.kg)} times ${x.reps}${x.done ? ', done' : ''}`}
+              accessibilityHint={fix ? 'Stops fixing this set' : x.done ? 'Fix this set' : undefined}
+              accessibilityState={{ selected: fix }}
               style={{
                 flex: 1,
                 minWidth: 0,
+                minHeight: 44,
                 borderRadius: RADIUS.md,
                 borderWidth: 1,
                 paddingVertical: SPACE.sm,
                 paddingHorizontal: 9, // own geometry: one cell per set, up to six across
                 backgroundColor: x.done ? colors.emDim : now ? `${lift}24` : colors.card,
-                borderColor: x.done ? colors.emLine : now ? lift : colors.border,
+                borderColor: fix ? colors.em : x.done ? colors.emLine : now ? lift : colors.border,
               }}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5 /* own geometry: one cell per set */, fontFamily: fonts.bold, letterSpacing: 1, color: x.done ? colors.emHi : now ? lift : colors.muted }}>SET {k + 1}</Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5 /* own geometry: one cell per set */, fontFamily: fonts.bold, letterSpacing: 1, color: x.done ? colors.emHi : lift }}>{x.done ? '✓' : now ? 'NOW' : ''}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5 /* own geometry: one cell per set */, fontFamily: fonts.bold, letterSpacing: 1, color: fix ? colors.em : x.done ? colors.emHi : lift }}>{fix ? 'FIX' : x.done ? '✓' : now ? 'NOW' : ''}</Text>
               </View>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13.5 /* own geometry: one cell per set, read between sets */, fontFamily: fonts.mono, fontWeight: '800', color: x.done || now ? colors.white : colors.mutedHi, marginTop: 3 /* own geometry: set cell */ }}>
                 {fw(x.kg)}×{x.reps}
               </Text>
-            </View>
+            </Pressable>
           );
         })}
         {Array.from({ length: per - row.length }, (_, j) => <View key={`pad${j}`} style={{ flex: 1 }} />)}

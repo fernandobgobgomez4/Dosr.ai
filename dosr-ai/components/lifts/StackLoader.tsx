@@ -5,7 +5,7 @@
 // Controlled: the sheet owns pin (plates selected), step (plate size, display
 // unit) and add-on. Total = pin × step + add-on, where add-on is the sum of the
 // add-on plates switched on (each is its own toggle, so both can be on).
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
@@ -134,10 +134,15 @@ export function StackLoader({
 }) {
   const { colors } = useTheme();
   const count = stackCount(unit, step);
-  const total = pin * step + addon;
   const plateH = count > 20 ? DENSE_H : PLATE_H;
   const pitch = plateH + (count > 20 ? DENSE_GAP : GAP);
   const height = TOP + count * pitch + 6;
+  // While the pin is dragged it lives here, and the set's weight is written once, on release. Writing
+  // it on every plate (the old way) re-rendered the whole Gym set screen per plate, so the pin fell
+  // behind the finger and kept moving after the finger had stopped, and Done waited behind it.
+  const [dragPin, setDragPin] = useState<number | null>(null);
+  const shownPin = dragPin ?? pin;
+  const total = shownPin * step + addon;
 
   const setPin = (p: number) => {
     const next = Math.max(1, Math.min(count, p));
@@ -146,18 +151,61 @@ export function StackLoader({
       onChange({ pin: next, step, addon });
     }
   };
-  const fromY = (y: number) => setPin(Math.floor((y - TOP + LIFT / 2) / pitch) + 1);
+  // The gesture is built once per stack size and reads the latest props through a ref, so a pin move
+  // never re-configures the live gesture under the finger.
+  const live = useRef({ pin, step, addon, onChange, drag: null as number | null });
+  useLayoutEffect(() => {
+    Object.assign(live.current, { pin, step, addon, onChange });
+  });
+  const dragTo = useCallback((p: number) => {
+    live.current.drag = p;
+    haptic('tick');
+    setDragPin(p);
+  }, []);
+  const dropDrag = useCallback((commit: boolean) => {
+    const { drag: p, pin: was, step: st, addon: ad, onChange: send } = live.current;
+    live.current.drag = null;
+    setDragPin(null);
+    // A cancelled drag (the page took the touch) leaves the weight where it was.
+    if (commit && p != null && p !== was) send({ pin: p, step: st, addon: ad });
+  }, []);
+  const tapAt = useCallback((p: number) => {
+    const { pin: was, step: st, addon: ad, onChange: send } = live.current;
+    if (p !== was) {
+      haptic('tick');
+      send({ pin: p, step: st, addon: ad });
+    }
+  }, []);
   // The stack runs the same way the page scrolls, so a plain drag can't be told from a scroll
   // (C2 #4: a thumb scrolling over it moved the pin). A tap still sets the pin; dragging the pin
   // needs a short hold first, so a swipe over the stack scrolls the page and leaves the weight.
-  const drag = Gesture.Pan()
-    .activateAfterLongPress(220)
-    .onStart((e) => runOnJS(fromY)(e.y))
-    .onUpdate((e) => runOnJS(fromY)(e.y));
-  const tap = Gesture.Tap().onEnd((e, ok) => {
-    if (ok) runOnJS(fromY)(e.y);
-  });
-  const stackGesture = Gesture.Race(drag, tap);
+  // The plate under the finger is worked out on the UI thread; JS hears only when it changes.
+  const lastPlate = useSharedValue(-1);
+  const stackGesture = useMemo(() => {
+    const plateAt = (y: number) => {
+      'worklet';
+      return Math.max(1, Math.min(count, Math.floor((y - TOP + LIFT / 2) / pitch) + 1));
+    };
+    const drag = Gesture.Pan()
+      .activateAfterLongPress(220)
+      .onStart((e) => {
+        lastPlate.value = plateAt(e.y);
+        runOnJS(dragTo)(lastPlate.value);
+      })
+      .onUpdate((e) => {
+        const p = plateAt(e.y);
+        if (p !== lastPlate.value) {
+          lastPlate.value = p;
+          runOnJS(dragTo)(p);
+        }
+      })
+      .onEnd((_e, ok) => runOnJS(dropDrag)(ok))
+      .onFinalize(() => runOnJS(dropDrag)(false));
+    const tap = Gesture.Tap().onEnd((e, ok) => {
+      if (ok) runOnJS(tapAt)(plateAt(e.y));
+    });
+    return Gesture.Race(drag, tap);
+  }, [count, pitch, lastPlate, dragTo, dropDrag, tapAt]);
 
   const chip = (label: string, sel: boolean, onPress: () => void) => (
     <Pressable
@@ -206,13 +254,13 @@ export function StackLoader({
           <View style={{ position: 'absolute', left: 6, top: 0, width: 124, height, borderRadius: 6, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border }} />
           <View style={{ position: 'absolute', left: 34, top: 2, bottom: 2, width: 3, backgroundColor: colors.border }} />
           <View style={{ position: 'absolute', left: 99, top: 2, bottom: 2, width: 3, backgroundColor: colors.border }} />
-          <View style={{ position: 'absolute', left: 67, top: 0, width: 4, height: TOP + (pin - 1) * pitch - LIFT + plateH / 2, backgroundColor: '#6b6b75' }} />
+          <View style={{ position: 'absolute', left: 67, top: 0, width: 4, height: TOP + (shownPin - 1) * pitch - LIFT + plateH / 2, backgroundColor: '#6b6b75' }} />
           {Array.from({ length: count }, (_, i) => (
             <StackPlate
               key={i}
               index={i}
-              on={i < pin}
-              isPin={i === pin - 1}
+              on={i < shownPin}
+              isPin={i === shownPin - 1}
               label={fmt((i + 1) * step)}
               accent={colors.em}
               accentHi={colors.emHi}
@@ -234,7 +282,7 @@ export function StackLoader({
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
           </View>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono }}>
-            plate {pin} of {count}
+            plate {shownPin} of {count}
           </Text>
           {note ? <View style={{ marginTop: SPACE.sm, alignItems: 'flex-start' }}>{note}</View> : null}
         </View>
