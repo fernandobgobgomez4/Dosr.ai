@@ -143,8 +143,12 @@ export default function SettingsScreen() {
       notice({ title: 'Reminders need notifications', body: "Notifications are off for DOSR-AI. Turn them on in Settings, then come back and flip this on.", icon: 'bell', action: { label: 'Open Settings', onPress: () => void Linking.openSettings() } });
       return;
     }
+    // ON only once it's really scheduled (S3): no lying toggle.
+    if (!(await scheduleBpReminder(9, 0))) {
+      notice({ title: "Couldn't set the reminder", body: 'Something went wrong. Please try again.', icon: 'bell', warn: true });
+      return;
+    }
     setBpReminder(true);
-    await scheduleBpReminder(9, 0);
   };
   const [reminderDiscreet, setReminderDiscreet] = useReminderSetting('reminderDiscreet', rid, ridReady);
 

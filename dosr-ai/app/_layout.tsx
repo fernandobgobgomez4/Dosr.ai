@@ -23,6 +23,7 @@ import {
   scheduleReminderPlan,
   cancelDailyReminder,
   cancelBpReminder,
+  scheduleBpReminder,
   cancelSnooze,
 } from '../lib/notifications';
 import { openOn, planReminders } from '../lib/reminderPlan';
@@ -289,8 +290,17 @@ function ReminderRearm() {
 
   // Off means nothing is scheduled: a phone whose account signed out or was deleted used to return
   // early here and keep a stale daily check-in forever (C9 #3).
+  // On means it's scheduled: sign-out cancels every notification but the account keeps BP ON, so
+  // signing back in re-arms it here (S3). scheduleBpReminder cancels first, so a repeat is safe.
   useEffect(() => {
-    if (bpHydrated && !bpReminder) void cancelBpReminder();
+    if (!bpHydrated) return;
+    if (!bpReminder) {
+      void cancelBpReminder();
+      return;
+    }
+    void hasNotificationPermission().then((ok) => {
+      if (ok) void scheduleBpReminder(9, 0);
+    });
   }, [bpHydrated, bpReminder]);
   useEffect(() => {
     if (ready && !reminderEnabled) void cancelDailyReminder(true);
