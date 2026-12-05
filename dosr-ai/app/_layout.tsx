@@ -293,7 +293,7 @@ function ReminderRearm() {
     food: (nutritionLogs || []).some((l) => l.date === today),
     water: water.totalOz > 0,
   };
-  const cardKey = JSON.stringify([profile.focus, profile.openedAt, profile.trainingDays, has, doneToday, gymPlan.days, gymPlan.daysChosen, gymPlan.split, gymPlan.lastDone, gymPlan.updatedAt]);
+  const cardKey = JSON.stringify([profile.focus, profile.openedAt, has, doneToday, gymPlan.days, gymPlan.daysChosen, gymPlan.split, gymPlan.lastDone, gymPlan.updatedAt]);
   // The old device-level reminder keys move into the signed-in account's own, once (C9 #3).
   useClaimFlatReminderKeys(rid, ridReady);
 
