@@ -33,10 +33,12 @@ import { useWater } from '../lib/water';
 import { useProfile } from '../lib/profile';
 import { loggedKindAfter, weekDay, type StepKey } from '../lib/firstWeek';
 import { cardOrder, hasDosePlan, type CardKey } from '../lib/reminderPlan';
-import { daysToNextLift, type GymPlan } from '../lib/gymPlan';
+import { daysToNextLift, isRestDay, type GymPlan } from '../lib/gymPlan';
+import { getScheduledOn, type Dose } from '../lib/streak';
+import type { Protocol } from '../lib/AppDataContext';
 
 // 'plate' = food and water together (water rides with food): the Queen, then the Jack once she's in.
-type AskKind = StepKey | 'plate' | 'multi';
+type AskKind = StepKey | 'plate' | 'multi' | 'checkin';
 
 const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // "Mon, Wed, Fri": the plan's weekdays when it has rest days (the same rule as the K card); null = every day.
@@ -46,18 +48,28 @@ const liftDays = (plan: GymPlan) => {
 };
 
 // The words must promise what the plan sends, so they come from the plan's own inputs: the cards
-// cardOrder names, plus doses when the stack has a schedule. Nothing to name yet: `fallback`.
+// cardOrder names, plus doses when the stack has a schedule. Nothing to name (no card, no scheduled
+// dose): the planner sends only the one daily check-in, so the sheet offers exactly that.
 type PlanKind = 'dose' | CardKey;
-const askKindFor = (kinds: PlanKind[], fallback: AskKind): AskKind => {
-  if (!kinds.length) return fallback;
+const askKindFor = (kinds: PlanKind[]): AskKind => {
+  if (!kinds.length) return 'checkin';
   if (kinds.length === 1) return kinds[0];
   if (kinds.length === 2 && kinds[0] === 'food' && kinds[1] === 'water') return 'plate';
   return 'multi';
 };
-// Week 1 sends a one-minute lesson on a day with nothing due, which only happens without a daily card.
-const lessonDays = (kinds: PlanKind[], openedAt: string | null) => {
+// Week 1 sends a one-minute lesson on a day with nothing due (days 2-6). Promise it only when one of
+// the days left has nothing due, by the planner's own rules: no daily card, no dose scheduled, and a
+// rest day for a lifter. An empty plan gets the daily check-in, never lessons.
+const lessonDays = (kinds: PlanKind[], openedAt: string | null, protocols: Protocol[], doses: Dose[], plan: GymPlan, now = new Date()) => {
   const wk = weekDay(openedAt);
-  return wk != null && wk <= 5 && !kinds.includes('food') && !kinds.includes('water');
+  if (!kinds.length || wk == null || wk > 5 || kinds.includes('food') || kinds.includes('water')) return false;
+  for (let n = Math.max(1, 2 - wk); wk + n <= 6; n++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
+    if (getScheduledOn(protocols, d, doses).length) continue;
+    if (kinds.includes('lift') && !isRestDay(plan, d)) continue;
+    return true;
+  }
+  return false;
 };
 const LESSONS_NOTE = ', plus a one-minute lesson on off days this week';
 
@@ -68,6 +80,7 @@ const ASK: Record<AskKind, { title: string; after: (days: string | null, lessons
   food: { title: "Want a nudge if your Queen's still open?", after: () => ", only if nothing's logged by then.", toast: "if your Queen's still open" },
   water: { title: "Want a nudge if your Jack's still empty?", after: () => ", only if you haven't had any by then.", toast: "if your Jack's still empty" },
   plate: { title: "Want a nudge if your Queen's still open?", after: () => ', naming your Queen, or your Jack once the Queen is in. Never more than one.', toast: 'naming your Queen or your Jack' },
+  checkin: { title: 'Want a daily check-in?', after: () => ', one a day. Change it anytime in Settings.', toast: 'a daily check-in' },
   multi: { title: "Want a nudge for what's still open?", after: (_, l) => `, naming whatever's still open${l ? LESSONS_NOTE : ''}. Never more than one.`, toast: "naming what's still open" },
 };
 
@@ -153,7 +166,7 @@ export function ReminderAsk() {
     setTime(t);
     setAsked(true);
     setEnabled(true);
-    const said = askKindFor(planKindsRef.current, 'multi');
+    const said = askKindFor(planKindsRef.current);
     celebrate({ level: 'toast', title: 'Reminders on', body: `${label12(t)}, ${ASK[said].toast}. Change it in Settings.`, icon: 'bell' });
   }, [ready, covered, asked, enabled, setTime, setAsked, setEnabled, celebrate]);
 
@@ -162,15 +175,14 @@ export function ReminderAsk() {
     if (!pending.current || covered || open) return;
     const t = setTimeout(() => {
       if (!pending.current || coveredRef.current || isTourEventsActive()) return;
-      const logged = pending.current;
       pending.current = null;
-      setKind(askKindFor(planKindsRef.current, logged));
-      setWithLessons(lessonDays(planKindsRef.current, profile.openedAt));
+      setKind(askKindFor(planKindsRef.current));
+      setWithLessons(lessonDays(planKindsRef.current, profile.openedAt, protocols, doses, gymPlan));
       setPicked(hhmm(new Date()));
       setOpen(true);
     }, AFTER_LOG_MS);
     return () => clearTimeout(t);
-  }, [justLogged, covered, open, profile.openedAt]);
+  }, [justLogged, covered, open, profile.openedAt, protocols, doses, gymPlan]);
 
   const close = (said: 'yes' | 'no') => {
     setOpen(false);
