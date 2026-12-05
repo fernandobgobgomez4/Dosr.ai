@@ -72,6 +72,8 @@ export async function requestNotificationPermission(): Promise<boolean> {
     const current = await Notifications.getPermissionsAsync();
     if (current.granted) return true; // already granted — no prompt needed
     if (!current.canAskAgain) return false; // determined & OS won't prompt again
+    // Android 13+ shows the prompt only once a channel exists (Expo's docs); it was made only when scheduling.
+    await ensureAndroidChannel();
     const req = await Notifications.requestPermissionsAsync();
     return req.granted;
   } catch {
