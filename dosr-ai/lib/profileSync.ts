@@ -111,12 +111,15 @@ export async function pullProfile(userId: string): Promise<CloudProfile | null> 
 // whether to advance its echo-guard snapshot — a failed push stays "dirty"
 // and is retried on the next render.
 export async function pushProfile(userId: string, p: CloudProfile): Promise<boolean> {
+  // A phone-only photo path (an upload that never finished) means nothing on another phone: leave
+  // the cloud's photo as it is rather than write a path to a file that isn't there (S5).
+  const localPic = /^(file|content|ph|assets-library):/.test(p.avatarUrl);
   const rest = {
     id: userId,
     full_name: p.fullName || null,
     nickname: p.nickname || null,
     bio: p.bio || null,
-    avatar_url: p.avatarUrl || null,
+    ...(localPic ? {} : { avatar_url: p.avatarUrl || null }),
   };
   const { error } = await supabase.from('profiles').upsert(
     { ...rest, username: p.username || null, username_last_changed: p.usernameLastChanged || null },

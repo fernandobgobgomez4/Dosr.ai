@@ -13,7 +13,7 @@
 //   - Header is left-aligned, per the web original.
 //   - Export buttons are visual only — wired to // TODO (no file APIs added).
 //   - Edit + Retake-tutorial buttons are wired to // TODO (modals built later).
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { usePendingEmail } from '../../lib/pendingEmail';
 import { usePendingSignupUserId } from '../../lib/onboardingFlag';
 import { MOTION } from '../../lib/motion';
@@ -64,6 +64,7 @@ import { useTour } from '../../components/TourOverlay';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { SOCIAL_ENABLED } from '../../lib/featureFlags';
 import { InviteCard } from '../../components/InviteCard';
+import { ShutterLoader } from '../../components/ShutterLoader';
 import { signOutSocial } from '../../lib/socialAuth';
 import { stopNotificationsForSignOut } from '../../lib/reminderSettings';
 import { forgetPushToken } from '../../lib/pushToken';
@@ -211,6 +212,10 @@ function EditProfileModal({
   const [nicknameVal, setNicknameVal] = useState(initialNickname);
   const [bioVal, setBioVal] = useState(initialBio);
   const [pic, setPic] = useState(initialProfilePic);
+  // A photo upload in flight: Save waits for it, or the new photo is dropped (S4). The counter
+  // lets a reopened sheet or a newer pick ignore an older upload that lands late.
+  const [uploading, setUploading] = useState(false);
+  const pickSeq = useRef(0);
 
   // Reset draft state every time the modal re-opens so a cancelled edit doesn't
   // bleed into the next session.
@@ -220,6 +225,8 @@ function EditProfileModal({
       setNicknameVal(initialNickname);
       setBioVal(initialBio);
       setPic(initialProfilePic);
+      pickSeq.current += 1;
+      setUploading(false);
     }
   }, [visible, initialUsername, initialNickname, initialBio, initialProfilePic]);
 
@@ -265,13 +272,41 @@ function EditProfileModal({
     } catch {
       // keep the picker URI
     }
-    // Upload to private Storage; store the returned path. Fall back to the local
-    // URI on failure so it retries on the next sync (upload-once handles re-runs).
+    // Show the pick at once while it uploads to private Storage (S4). On failure keep the old
+    // photo: a phone-only file path must never reach the cloud profile (S5).
+    const prev = pic;
+    const seq = ++pickSeq.current;
+    setPic(uri);
+    setUploading(true);
     const uploaded = await uploadImage(uri, 'avatars');
-    setPic(uploaded ?? uri);
+    if (seq !== pickSeq.current) return;
+    setUploading(false);
+    if (uploaded) {
+      setPic(uploaded);
+      return;
+    }
+    setPic(prev);
+    Keyboard.dismiss();
+    notice({
+      title: "Couldn't upload your photo",
+      body: "Try again when you're online.",
+      icon: 'camera',
+      warn: true,
+    });
+  };
+
+  // A tap above the sheet puts the keyboard away first; only a second tap closes it, so typed
+  // text isn't lost (S6, same as the delete sheet).
+  const closeFromScrim = () => {
+    if (Keyboard.isVisible()) {
+      Keyboard.dismiss();
+      return;
+    }
+    onClose();
   };
 
   const trySave = () => {
+    if (uploading) return;
     // Optional (C9 #7): Social is off, so nobody sees the handle; a nickname or photo saves without one.
     const cleanedUsername = usernameVal.trim().replace(/^@/, '');
     const usernameChanged = cleanedUsername !== initialUsername && !usernameLocked;
@@ -309,7 +344,7 @@ function EditProfileModal({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
-          <Pressable style={{ flex: 1 }} onPress={onClose} />
+          <Pressable style={{ flex: 1 }} onPress={closeFromScrim} />
           <View
             style={{
               backgroundColor: colors.surface,
@@ -389,7 +424,7 @@ function EditProfileModal({
 
               {/* Avatar */}
               <View style={{ alignItems: 'center', marginBottom: SPACE.xl }}>
-                <Pressable onPress={pickImage} style={{ position: 'relative' }}>
+                <Pressable onPress={pickImage} disabled={uploading} style={{ position: 'relative' }}>
                   {pic ? (
                     <SignedImage
                       path={pic}
@@ -443,7 +478,11 @@ function EditProfileModal({
                       borderColor: colors.surface,
                     }}
                   >
-                    <Icon name="camera" size={14} color={onAccent} strokeWidth={2.4} />
+                    {uploading ? (
+                      <ShutterLoader size={16} label="Uploading photo" />
+                    ) : (
+                      <Icon name="camera" size={14} color={onAccent} strokeWidth={2.4} />
+                    )}
                   </View>
                 </Pressable>
                 <Text
@@ -567,8 +606,9 @@ function EditProfileModal({
 
               <Pressable
                 onPress={trySave}
+                disabled={uploading}
                 style={{
-                  backgroundColor: colors.em,
+                  backgroundColor: uploading ? colors.sub : colors.em,
                   paddingVertical: SPACE.lg,
                   minHeight: 52,
                   borderRadius: RADIUS.md,
@@ -578,17 +618,17 @@ function EditProfileModal({
                   gap: SPACE.sm,
                 }}
               >
-                <Icon name="check" size={15} color={onAccent} strokeWidth={2.5} />
+                {!uploading && <Icon name="check" size={15} color={onAccent} strokeWidth={2.5} />}
                 <Text
                   style={{
                     fontSize: SIZE.md,
                     fontWeight: '800',
                     fontFamily: fonts.extrabold,
-                    color: onAccent,
+                    color: uploading ? colors.muted : onAccent,
                     letterSpacing: -0.14,
                   }}
                 >
-                  Save changes
+                  {uploading ? 'Uploading photo…' : 'Save changes'}
                 </Text>
               </Pressable>
             </ScrollView>
@@ -599,6 +639,33 @@ function EditProfileModal({
       <DialogHost inline />
     </Modal>
   );
+}
+
+// supabase-js keeps the session when its logout call fails (no signal, a timeout) and drops it only
+// on 401/403/404, so a sign-out on a bad connection used to open the same account on the next
+// launch (S1). Give the server 3 s, then drop the session on this phone anyway; the server's
+// refresh token expires on its own.
+const SIGN_OUT_SERVER_MS = 3000;
+async function signOutThisPhone(): Promise<void> {
+  const failed = await Promise.race([
+    supabase.auth.signOut().then(
+      ({ error }) => !!error,
+      () => true,
+    ),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(true), SIGN_OUT_SERVER_MS)),
+  ]);
+  if (!failed) return;
+  const auth = supabase.auth as unknown as { _removeSession?: () => Promise<void>; storageKey?: string };
+  try {
+    if (typeof auth._removeSession === 'function') {
+      await auth._removeSession(); // clears storage and tells every listener SIGNED_OUT
+    } else if (auth.storageKey) {
+      const k = auth.storageKey;
+      await AsyncStorage.multiRemove([k, `${k}-code-verifier`, `${k}-user`]);
+    }
+  } catch {
+    // nothing more this phone can do; the sign-in screen still follows
+  }
 }
 
 export default function ProfileScreen() {
@@ -662,6 +729,9 @@ export default function ProfileScreen() {
   const [, setPendingEmail] = usePendingEmail();
 
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+  // The sheet stays up while the sign-out runs, and a second tap does nothing (S1).
+  const [signingOut, setSigningOut] = useState(false);
+  const signingOutRef = useRef(false);
   const [authProvider, setAuthProvider] = useState<string | null>(null);
   const [showEdit, setShowEdit] = useState(false);
   const [exportBusy, setExportBusy] = useState<'csv' | 'json' | null>(null);
@@ -855,14 +925,16 @@ export default function ProfileScreen() {
   ];
 
   const doSignOut = async () => {
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
+    setSigningOut(true);
     haptic('medium');
-    setShowSignOutConfirm(false);
     // The profile is NOT cleared here any more (C9 #13): its keys are per account already, and
     // blanking them before signOut let a slow sign-out's debounced push write nulls over the
     // cloud profile.
     // This phone stops getting pushes for this account; needs the session, so before signOut.
     await forgetPushToken();
-    await supabase.auth.signOut();
+    await signOutThisPhone();
     // Nothing this phone scheduled may keep firing for a signed-out account (C9 #3).
     await stopNotificationsForSignOut();
     // An email sign-up that was never confirmed lives on this id; without clearing it, the next
@@ -872,6 +944,7 @@ export default function ProfileScreen() {
     // Google remembers the last account on the phone; forget it so the next
     // "Continue with Google" shows the picker. No-op for email and Apple.
     signOutSocial();
+    setShowSignOutConfirm(false);
     exitToSignIn(); // nothing of this account stays mounted (sweep #3)
   };
 
@@ -1008,7 +1081,11 @@ export default function ProfileScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 100 /* own geometry: scroll-end clearance */, gap: SPACE.md }}>
+      {/* "handled": with the Invite card's code field open, the first tap on Add submits (S8). */}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 100 /* own geometry: scroll-end clearance */, gap: SPACE.md }}
+      >
         {/* Back + Settings. Since 11-05 Profile is the wheel's "You" wedge (Progress
             took its tab), and Settings, which lost its own wedge, opens from here. */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1707,11 +1784,15 @@ export default function ProfileScreen() {
         visible={showSignOutConfirm}
         transparent
         animationType="slide"
-        onRequestClose={() => setShowSignOutConfirm(false)}
+        onRequestClose={() => {
+          if (!signingOut) setShowSignOutConfirm(false);
+        }}
       >
         <Pressable
           style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}
-          onPress={() => setShowSignOutConfirm(false)}
+          onPress={() => {
+            if (!signingOut) setShowSignOutConfirm(false);
+          }}
         >
           <Pressable
             onPress={() => {}}
@@ -1780,8 +1861,9 @@ export default function ProfileScreen() {
             <View style={{ gap: SPACE.sm }}>
               <Pressable
                 onPress={doSignOut}
+                disabled={signingOut}
                 style={{
-                  backgroundColor: colors.red,
+                  backgroundColor: signingOut ? colors.sub : colors.red,
                   borderRadius: RADIUS.md,
                   paddingVertical: SPACE.lg,
                   minHeight: 52,
@@ -1789,13 +1871,15 @@ export default function ProfileScreen() {
                   justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, fontWeight: '800', color: '#fff' }}>
-                  Sign out
+                <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, fontWeight: '800', color: signingOut ? colors.muted : '#fff' }}>
+                  {signingOut ? 'Signing out…' : 'Sign out'}
                 </Text>
               </Pressable>
               <Pressable
                 onPress={() => setShowSignOutConfirm(false)}
+                disabled={signingOut}
                 style={{
+                  opacity: signingOut ? 0.5 : 1,
                   backgroundColor: 'transparent',
                   borderWidth: 1,
                   borderColor: colors.border,
