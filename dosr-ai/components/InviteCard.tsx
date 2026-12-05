@@ -6,7 +6,7 @@
 // server-side (lib/referrals.ts → supabase/functions/referrals). A new account
 // also gets a "Have a friend's code?" field for its first 3 days.
 // No idle animation: nothing here loops.
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { MOTION } from '../lib/motion';
 import {
   Text,
@@ -22,6 +22,8 @@ import { CARD_DEPTH } from '../lib/depth';
 import { RADIUS, SIZE, SPACE, fonts, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useSession } from '../lib/SessionContext';
+import { usePersistentState } from '../lib/storage';
+import { scopedKey } from '../lib/localUserId';
 import {
   clearPendingInviteCode,
   fetchReferralStatus,
@@ -52,11 +54,17 @@ function shortDate(iso: string): string {
 export function InviteCard({ delay = 0 }: { delay?: number }) {
   const { colors } = useTheme();
   const { session } = useSession();
-  const [status, setStatus] = useState<ReferralStatus | null>(null);
+  // The last status is kept per account, so the card is there on first paint and the rows below
+  // it don't jump down once the network answers (S7). Each visit still refreshes it.
+  const [status, setStatus] = usePersistentState<ReferralStatus | null>(
+    scopedKey('referralStatus', session?.user?.id ?? ''),
+    null,
+  );
   const [copied, setCopied] = useState(false);
   const [entryOpen, setEntryOpen] = useState(false);
   const [entry, setEntry] = useState('');
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false); // Return then Add must not send the code twice (S8)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Refresh on every visit: a friend may have logged their first dose since.
@@ -75,7 +83,7 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
       return () => {
         live = false;
       };
-    }, [session]),
+    }, [session, setStatus]),
   );
 
   if (!session || !status) return null;
@@ -90,14 +98,17 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
   };
 
   const redeem = async () => {
+    if (busyRef.current) return;
     const code = normalizeInviteCode(entry);
     if (!code) {
       setMsg({ ok: false, text: 'Codes are 6 letters and numbers, like K7QM2P.' });
       return;
     }
+    busyRef.current = true;
     setBusy(true);
     setMsg(null);
     const r = await redeemInviteCode(code);
+    busyRef.current = false;
     setBusy(false);
     if (r.status) setStatus(r.status);
     if (r.result === 'ok') {

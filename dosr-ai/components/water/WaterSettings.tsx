@@ -4,7 +4,7 @@
 // quiet hours. Rendered inside the Water screen's sheet and by the
 // /more/water-settings route. Every change saves as it's made.
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { Toggle } from '../Toggle';
@@ -39,6 +39,9 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
   const k = useKit();
   const { plan, setPlan, auto, goalTraining, goalRest } = useWater();
   const [edit, setEdit] = useState<Edit>(null);
+  // Notifications refused: say so with the way out, instead of a tap that does nothing (S9).
+  // Drawn inline, because this body can sit inside a sheet where a second Modal won't show.
+  const [nudgeDenied, setNudgeDenied] = useState(false);
   const u = plan.units;
   const manual = plan.goalMode === 'manual';
 
@@ -53,7 +56,11 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
       return { ...p, buttons: next };
     });
   const toggleNudge = async () => {
-    if (!plan.nudge && !(await requestNotificationPermission())) return;
+    if (!plan.nudge && !(await requestNotificationPermission())) {
+      setNudgeDenied(true);
+      return;
+    }
+    setNudgeDenied(false);
     setPlan((p) => ({ ...p, nudge: !p.nudge }));
   };
 
@@ -237,8 +244,14 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
       <View style={{ gap: SPACE.sm }}>
         {label('Reminders')}
         <Row title="Nudge me when I'm behind" sub="only when under the pace line">
-          <Toggle on={plan.nudge} onToggle={toggleNudge} />
+          <Toggle on={plan.nudge} onToggle={toggleNudge} label="Nudge me when I'm behind" />
         </Row>
+        {nudgeDenied && (
+          <View style={{ gap: SPACE.sm }}>
+            <Text style={{ fontSize: SIZE.sm, lineHeight: 16, ...BOLD, color: k.text }}>Notifications are off for DOSR-AI. Turn them on in Settings, then flip this on.</Text>
+            <Btn label="Open Settings" size="lg" onPress={() => void Linking.openSettings()} style={{ alignSelf: 'stretch' }} />
+          </View>
+        )}
         <Row title="Notify every">
           <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             {NUDGE_INTERVALS.map((min) => (

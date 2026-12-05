@@ -170,6 +170,7 @@ export default function Onboarding() {
   const [, setPendingFirstStep] = usePendingFirstStep();
   const proOffer = useOnboardingPaywall();
   const [, setProfile] = useProfile();
+  const { setPlan: setWaterPlan } = useWater();
   const metric = unitSystem === 'metric';
 
   // Text on an accent fill: the kit's one rule, dark on every accent, white on Crimson (C4 #21).
@@ -723,6 +724,8 @@ export default function Onboarding() {
                 onPress={() => {
                   haptic('tick');
                   setUnitSystem(metric ? 'imperial' : 'metric');
+                  // Water follows the body units, as Settings › Units does (S10).
+                  setWaterPlan((p) => ({ ...p, units: metric ? 'oz' : 'ml' }));
                   setHeight('');
                   setWeight('');
                   setGoalWeight('');
