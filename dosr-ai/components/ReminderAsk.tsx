@@ -22,7 +22,7 @@ import { useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { isTourEventsActive } from '../lib/tourEvents';
-import { requestNotificationPermission } from '../lib/notifications';
+import { requestNotificationPermission, takePaywallGrant } from '../lib/notifications';
 import { useCelebrate } from './Celebration';
 import { AnchorChips } from './AnchorChips';
 import { anchorLead, type AnchorKey } from '../lib/habit';
@@ -106,6 +106,22 @@ export function ReminderAsk() {
   useEffect(() => {
     if (justLogged && !asked && !enabled && !pending.current) pending.current = justLogged;
   }, [justLogged, asked, enabled]);
+
+  // A yes to notifications on the Pro sheet (where it promises the trial reminder) turns the one
+  // reminder on too, at the time they were here, once the sheet closes (queue #61 bug: the yes
+  // used to leave it off, so nothing came back on day 2). Someone who already answered keeps it.
+  useEffect(() => {
+    if (!ready || covered) return;
+    const at = takePaywallGrant();
+    if (at == null || asked || enabled) return;
+    pending.current = null;
+    const t = hhmm(new Date(at));
+    setTime(t);
+    setAsked(true);
+    setEnabled(true);
+    const said: AskKind = profile.focus.length === 1 ? (profile.focus[0] === 'cmpd' ? 'dose' : profile.focus[0]) : 'multi';
+    celebrate({ level: 'toast', title: 'Reminders on', body: `${label12(t)}, ${ASK[said].toast}. Change it in Settings.`, icon: 'bell' });
+  }, [ready, covered, asked, enabled, setTime, setAsked, setEnabled, celebrate, profile.focus]);
 
   // Show it once the moment is clear: after the log toast, and after any paywall or workout closes.
   useEffect(() => {

@@ -81,6 +81,20 @@ export async function requestNotificationPermission(): Promise<boolean> {
   }
 }
 
+// The Pro sheet asks for notifications where it promises the trial reminder. A yes there used to
+// leave the daily reminder off (queue #61): nothing came back the next day. It notes the yes here,
+// and ReminderAsk turns the one reminder on once the sheet closes (never over it).
+let paywallGrantAt: number | null = null;
+export const notePaywallGrant = () => {
+  paywallGrantAt = Date.now();
+};
+/** The moment the Pro sheet got a yes, once; null when it didn't. */
+export const takePaywallGrant = () => {
+  const at = paywallGrantAt;
+  paywallGrantAt = null;
+  return at;
+};
+
 /**
  * Non-prompting permission check — returns whether notifications are currently
  * granted WITHOUT ever showing the OS prompt. Use this in launch / background
