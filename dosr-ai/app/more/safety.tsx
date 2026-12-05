@@ -108,7 +108,7 @@ function SeveritySlider({ value, onChange }: { value: number; onChange: (v: numb
   return (
     <GestureDetector gesture={pan}>
       <View style={{ height: 28, justifyContent: 'center' }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-        <View style={{ marginHorizontal: 11, height: 6, borderRadius: 3, backgroundColor: colors.sub }}>
+        <View style={{ marginHorizontal: 11 /* own geometry: the thumb radius (trackW = w - 22, x - 11) */, height: 6, borderRadius: 3, backgroundColor: colors.sub }}>
           <View style={{ height: 6, borderRadius: 3, width: pct * trackW, backgroundColor: color }} />
         </View>
         <View
@@ -340,7 +340,7 @@ function LogSymptomSheet({
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -424,7 +424,7 @@ function LogSymptomSheet({
                     onChangeText={setSearch}
                     placeholder="Search symptoms…"
                     placeholderTextColor={colors.muted}
-                    style={[IS, { marginBottom: 10 }]}
+                    style={[IS, { marginBottom: SPACE.md }]}
                   />
                   {/* Empty-search affordance — show only when the user has typed
                       something that matches nothing, nudging them toward custom. */}
@@ -436,10 +436,10 @@ function LogSymptomSheet({
                         borderColor: colors.border,
                         borderStyle: 'dashed',
                         borderRadius: RADIUS.md,
-                        paddingVertical: 18,
-                        paddingHorizontal: 14,
+                        paddingVertical: SPACE.lg,
+                        paddingHorizontal: SPACE.lg,
                         alignItems: 'center',
-                        marginBottom: 10,
+                        marginBottom: SPACE.md,
                       }}
                     >
                       <Text
@@ -470,7 +470,7 @@ function LogSymptomSheet({
                       </Text>
                     </View>
                   )}
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginBottom: SPACE.md }}>
                     {filtered.map((s) => {
                       const sm = SYMPTOM_SYSTEMS.find((x) => x.id === s.system) || { c: colors.muted };
                       return (
@@ -488,7 +488,7 @@ function LogSymptomSheet({
                             borderWidth: 1,
                             borderColor: colors.border,
                             borderRadius: RADIUS.md,
-                            paddingVertical: 10,
+                            paddingVertical: SPACE.md,
                             paddingHorizontal: SPACE.md,
                             flexDirection: 'row',
                             alignItems: 'center',
@@ -556,7 +556,7 @@ function LogSymptomSheet({
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 6,
+                      gap: SPACE.sm,
                     }}
                   >
                     <Icon name="plus" size={13} color={colors.mutedHi} strokeWidth={2} />
@@ -583,7 +583,7 @@ function LogSymptomSheet({
                   </View>
                   <View>
                     <Text style={LS}>System</Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
                       {SYMPTOM_SYSTEMS.map((s) => (
                         <SystemChip
                           key={s.id}
@@ -599,7 +599,7 @@ function LogSymptomSheet({
                   </View>
                   <View>
                     <Text style={LS}>Icon</Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.xs }}>
                       {CUSTOM_IC_CHOICES.map((name) => (
                         <IconChip
                           key={name}
@@ -653,7 +653,7 @@ function LogSymptomSheet({
                       borderColor: colors.border,
                       borderRadius: RADIUS.md,
                       paddingVertical: SPACE.md,
-                      paddingHorizontal: 14,
+                      paddingHorizontal: SPACE.lg,
                       flexDirection: 'row',
                       alignItems: 'center',
                       gap: SPACE.md,
@@ -711,7 +711,7 @@ function LogSymptomSheet({
                     </View>
                   </View>
 
-                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: SPACE.md }}>
                     <View style={{ flex: 1 }}>
                       <Text style={LS}>Date</Text>
                       <DatePickerField value={date} onChange={setDate} />
@@ -825,7 +825,7 @@ function SymptomDetailSheet({
             maxHeight: '86%',
           }}
         >
-          <ScrollView contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}>
+          <ScrollView contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}>
             <View
               style={{
                 width: 40,
@@ -841,10 +841,10 @@ function SymptomDetailSheet({
                 flexDirection: 'row',
                 justifyContent: 'space-between',
                 alignItems: 'flex-start',
-                marginBottom: 14,
+                marginBottom: SPACE.lg,
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, flex: 1 }}>
                 <View
                   style={{
                     width: 46,
@@ -898,7 +898,7 @@ function SymptomDetailSheet({
             </View>
 
             {/* Stats */}
-            <View style={{ flexDirection: 'row', gap: 7, marginBottom: SPACE.md }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.sm, marginBottom: SPACE.md }}>
               {[
                 { l: 'Entries', v: String(myEntries.length), c: colors.white },
                 { l: 'Avg', v: avg.toFixed(1), c: colors.white },
@@ -930,7 +930,7 @@ function SymptomDetailSheet({
                   >
                     {s.l}
                   </Text>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontWeight: '800', color: s.c, marginTop: 3, fontFamily: fonts.mono }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontWeight: '800', color: s.c, marginTop: SPACE.xs, fontFamily: fonts.mono }}>
                     {s.v}
                   </Text>
                 </View>
@@ -947,8 +947,8 @@ function SymptomDetailSheet({
                   borderColor: colors.border,
                   borderRadius: RADIUS.md,
                   paddingTop: SPACE.md,
-                  paddingHorizontal: 10,
-                  paddingBottom: 6,
+                  paddingHorizontal: SPACE.md,
+                  paddingBottom: SPACE.sm,
                   marginBottom: SPACE.md,
                 }}
               >
@@ -1069,7 +1069,7 @@ function SymptomDetailSheet({
                         borderWidth: 1,
                         borderColor: colors.emLine,
                         paddingVertical: SPACE.xs,
-                        paddingHorizontal: 9,
+                        paddingHorizontal: SPACE.sm,
                         borderRadius: RADIUS.sm,
                       }}
                     >
@@ -1111,8 +1111,8 @@ function ClearConfirmSheet({
             borderTopRightRadius: RADIUS.sheet,
             borderWidth: 1,
             borderColor: colors.border,
-            paddingTop: 22,
-            paddingHorizontal: 20,
+            paddingTop: SPACE.xl,
+            paddingHorizontal: 20, // own geometry: screen gutter 20
             paddingBottom: SPACE.xl,
           }}
         >
@@ -1129,11 +1129,11 @@ function ClearConfirmSheet({
           <Text style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}>
             Clear all symptom entries?
           </Text>
-          <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 6, lineHeight: 18.75 }}>
+          <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: SPACE.sm, lineHeight: 18.75 }}>
             This deletes every logged entry — {count} total. Custom symptoms you created stay.
             Nothing else is touched.
           </Text>
-          <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: 18 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.lg }}>
             <Pressable
               onPress={onClose}
               style={{
@@ -1304,11 +1304,11 @@ export default function SymptomsScreen() {
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 138, gap: SPACE.md }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 138 /* own geometry: scroll-end clearance */, gap: SPACE.md }}
         showsVerticalScrollIndicator={false}
       >
         {/* Screen header */}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md }}>
           <Pressable
             onPress={() => router.back()}
             hitSlop={6}
@@ -1347,7 +1347,7 @@ export default function SymptomsScreen() {
                 color: colors.white,
                 fontFamily: fonts.extrabold,
                 lineHeight: 30.8,
-                marginTop: 3,
+                marginTop: SPACE.xs,
                 letterSpacing: -0.84,
               }}
             >
@@ -1425,7 +1425,7 @@ export default function SymptomsScreen() {
               minHeight: 44,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 6,
+              gap: SPACE.sm,
             }}
           >
             <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
@@ -1446,13 +1446,13 @@ export default function SymptomsScreen() {
                 borderColor: colors.border,
                 borderStyle: 'dashed',
                 borderRadius: RADIUS.lg,
-                paddingTop: 22,
+                paddingTop: SPACE.xl,
                 paddingHorizontal: SPACE.lg,
                 paddingBottom: SPACE.xl,
                 alignItems: 'center',
               }}
             >
-              <View style={{ marginBottom: 10 }}>
+              <View style={{ marginBottom: SPACE.md }}>
                 <Mascot pose="thinking" size={84} />
               </View>
               <Text
@@ -1461,7 +1461,7 @@ export default function SymptomsScreen() {
                 Tracking how things feel helps spot patterns.
               </Text>
               <Text
-                style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular, lineHeight: 17.25, textAlign: 'center' }}
+                style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: SPACE.xs, fontFamily: fonts.regular, lineHeight: 17.25, textAlign: 'center' }}
               >
                 Tap one below to log it in two taps, or hit{' '}
                 <Text style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>Log symptom</Text> for the full
@@ -1471,7 +1471,7 @@ export default function SymptomsScreen() {
             {/* Quick log grid */}
             <View>
               <Text style={[kicker, { marginBottom: SPACE.sm }]}>Quick log</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
                 {quickPicks.map((s) => {
                   const sm = SYMPTOM_SYSTEMS.find((x) => x.id === s.system) || { c: colors.muted, l: '' };
                   return (
@@ -1485,7 +1485,7 @@ export default function SymptomsScreen() {
                         borderWidth: 1,
                         borderColor: colors.border,
                         borderRadius: RADIUS.md,
-                        paddingVertical: 10,
+                        paddingVertical: SPACE.md,
                         paddingHorizontal: SPACE.md,
                         flexDirection: 'row',
                         alignItems: 'center',
@@ -1545,10 +1545,10 @@ export default function SymptomsScreen() {
                   borderColor: colors.emLine,
                   borderRadius: RADIUS.lg,
                   paddingVertical: SPACE.md,
-                  paddingHorizontal: 14,
+                  paddingHorizontal: SPACE.lg,
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.md }}>
                   <View
                     style={{
                       width: 24,
@@ -1612,7 +1612,7 @@ export default function SymptomsScreen() {
                 borderColor: colors.border,
                 borderRadius: RADIUS.lg,
                 paddingVertical: SPACE.md,
-                paddingHorizontal: 14,
+                paddingHorizontal: SPACE.lg,
               }}
             >
               <Text style={kicker}>This week</Text>
@@ -1653,7 +1653,7 @@ export default function SymptomsScreen() {
             {topSyms.length > 0 && (
               <View>
                 <Text style={[kicker, { marginBottom: SPACE.sm }]}>Most tracked · 14 days</Text>
-                <View style={{ gap: 6 }}>
+                <View style={{ gap: SPACE.sm }}>
                   {topSyms.map((sym) => {
                     const sm = SYMPTOM_SYSTEMS.find((s) => s.id === sym.system) || { c: colors.muted };
                     const symEntries = last14.filter((e) => e.symptomId === sym.id);
@@ -1668,11 +1668,11 @@ export default function SymptomsScreen() {
                           borderWidth: 1,
                           borderColor: colors.border,
                           borderRadius: RADIUS.md,
-                          paddingVertical: 10,
+                          paddingVertical: SPACE.md,
                           paddingHorizontal: SPACE.md,
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 10,
+                          gap: SPACE.md,
                         }}
                       >
                         <View
@@ -1728,7 +1728,7 @@ export default function SymptomsScreen() {
                   </Text>
                 </Pressable>
               </View>
-              <View style={{ gap: 6 }}>
+              <View style={{ gap: SPACE.sm }}>
                 {recent.length === 0 ? (
                   <View
                     style={{
@@ -1739,7 +1739,7 @@ export default function SymptomsScreen() {
                       borderStyle: 'dashed',
                       borderRadius: RADIUS.md,
                       paddingVertical: SPACE.lg,
-                      paddingHorizontal: 14,
+                      paddingHorizontal: SPACE.lg,
                       alignItems: 'center',
                     }}
                   >
@@ -1768,7 +1768,7 @@ export default function SymptomsScreen() {
                           borderWidth: 1,
                           borderColor: colors.border,
                           borderRadius: RADIUS.md,
-                          paddingVertical: 10,
+                          paddingVertical: SPACE.md,
                           paddingHorizontal: SPACE.md,
                           overflow: 'hidden',
                         }}
@@ -1803,7 +1803,7 @@ export default function SymptomsScreen() {
                             </Text>
                             {!!e.notes && (
                               <Text
-                                style={{ fontSize: SIZE.xs, color: colors.text, marginTop: 5, fontFamily: fonts.regular, fontStyle: 'italic', lineHeight: 15.4 }}
+                                style={{ fontSize: SIZE.xs, color: colors.text, marginTop: SPACE.xs, fontFamily: fonts.regular, fontStyle: 'italic', lineHeight: 15.4 }}
                               >
                                 &quot;{e.notes}&quot;
                               </Text>

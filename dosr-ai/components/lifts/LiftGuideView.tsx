@@ -93,9 +93,9 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView ref={scroll} contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scroll} contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 140 /* own geometry: scroll-end clearance */ }} showsVerticalScrollIndicator={false}>
         {back}
-        <View style={{ gap: 3, marginTop: SPACE.xs }}>
+        <View style={{ gap: SPACE.xs, marginTop: SPACE.xs }}>
           <Text style={kicker}>
             {lift.muscle} · {LIFT_EQUIP_LABEL[lift.equip] ?? lift.equip}
           </Text>
@@ -105,7 +105,7 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
         {/* Player: the lift, or the muscle view when it has no animation yet */}
         <View>
           <LiftPlayer lift={anim?.a ?? null} muscles={muscles} poster={liftPoster(lift.id, body)} body={body} accent={colors.em} paused={!active} onPhase={setPhase} style={{ height: 360, borderWidth: 1, borderColor: colors.border }} />
-          <View style={{ position: 'absolute', top: 10, right: 10, flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, padding: 3, gap: 3 }}>
+          <View style={{ position: 'absolute', top: 10, right: 10, flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, padding: SPACE.xs, gap: SPACE.xs }}>
             {(['m', 'f'] as const).map((b) => (
               <Pressable
                 key={b}
@@ -115,14 +115,14 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={b === 'm' ? 'Male body' : 'Female body'}
-                style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: RADIUS.sm, backgroundColor: body === b ? colors.em : 'transparent' }}
+                style={{ paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, backgroundColor: body === b ? colors.em : 'transparent' }}
               >
                 <Text style={{ fontSize: SIZE.xs, fontWeight: '800', fontFamily: fonts.extrabold, color: body === b ? onAccent : colors.mutedHi }}>{b === 'm' ? 'M' : 'F'}</Text>
               </Pressable>
             ))}
           </View>
           {!anim && (
-            <View style={{ position: 'absolute', left: 12, bottom: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, paddingVertical: 6, paddingHorizontal: 10 }}>
+            <View style={{ position: 'absolute', left: 12, bottom: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}>
               <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Muscles worked</Text>
             </View>
           )}
@@ -148,9 +148,9 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
         {/* Muscles */}
         <View style={[card, { gap: SPACE.md }]}>
           <Text style={kicker}>Muscles</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
             {muscles.map((m) => (
-              <View key={m} style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, paddingVertical: 6, paddingHorizontal: 10 }}>
+              <View key={m} style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}>
                 <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>{m}</Text>
               </View>
             ))}
@@ -184,7 +184,7 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
             accessibilityLabel="Your history, open"
             style={[card, { flexDirection: 'row', alignItems: 'center', gap: SPACE.md }]}
           >
-            <View style={{ flex: 1, gap: 3 }}>
+            <View style={{ flex: 1, gap: SPACE.xs }}>
               <Text style={kicker}>Your history</Text>
               <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>
                 {summary.metric === 'weight' ? `Best ${show(summary.best)} ${unit}` : `Best ${summary.best} reps`} · {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}

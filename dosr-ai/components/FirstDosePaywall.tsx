@@ -385,7 +385,7 @@ function FirstDosePaywallSheet({
                   borderColor: colors.emLine,
                   borderRadius: 5, // own geometry: the PRO pill keeps its size
                   paddingVertical: 2,
-                  paddingHorizontal: 6,
+                  paddingHorizontal: SPACE.sm,
                 }}
               >
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
@@ -703,7 +703,7 @@ function FirstDosePaywallSheet({
             borderTopColor: colors.border,
           }}
         >
-          <Pressable onPress={() => openLegal(TERMS_URL)} hitSlop={10} style={{ paddingVertical: 6 }}>
+          <Pressable onPress={() => openLegal(TERMS_URL)} hitSlop={10} style={{ paddingVertical: SPACE.sm }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: SIZE.xs,
@@ -716,7 +716,7 @@ function FirstDosePaywallSheet({
             </Text>
           </Pressable>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.muted }}>·</Text>
-          <Pressable onPress={() => openLegal(PRIVACY_URL)} hitSlop={10} style={{ paddingVertical: 6 }}>
+          <Pressable onPress={() => openLegal(PRIVACY_URL)} hitSlop={10} style={{ paddingVertical: SPACE.sm }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: SIZE.xs,
@@ -942,23 +942,23 @@ function OnboardingHero({ colors, p }: { colors: Colors; p: ReturnType<typeof us
         </>
       ) : (
         <>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.bold, letterSpacing: -0.3, color: ink, marginTop: SPACE.sm, marginBottom: SPACE.xs, paddingRight: 70 }} numberOfLines={1}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.bold, letterSpacing: -0.3, color: ink, marginTop: SPACE.sm, marginBottom: SPACE.xs, paddingRight: 70 /* own geometry: above the scale */ }} numberOfLines={1}>
             {p.name}
           </Text>
           {!!p.here && (
-            <View style={{ flexDirection: 'row', gap: SPACE.md, paddingVertical: 1, paddingRight: 64 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.md, paddingVertical: 1, paddingRight: 64 /* own geometry: above the scale */ }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={key}>HERE FOR</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={val}>{p.here}</Text>
             </View>
           )}
           {!!p.goal && (
-            <View style={{ flexDirection: 'row', gap: SPACE.md, paddingVertical: 1, paddingRight: 64 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.md, paddingVertical: 1, paddingRight: 64 /* own geometry: above the scale */ }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={key}>GOAL</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={val}>{p.goal}</Text>
             </View>
           )}
           {/* The DAY 1 stamp from the file screen, at rest. Own geometry: the stamp keeps its size. */}
-          <View style={{ position: 'absolute', right: 12, bottom: 12, borderWidth: 1.5, borderColor: colors.em, borderRadius: RADIUS.sm, paddingVertical: 3, paddingHorizontal: 7, transform: [{ rotate: '-8deg' }] }}>
+          <View style={{ position: 'absolute', right: 12, bottom: 12, borderWidth: 1.5, borderColor: colors.em, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, transform: [{ rotate: '-8deg' }] }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10, letterSpacing: 1.4, fontFamily: fonts.mono, fontWeight: '700', color: colors.em }}>DAY 1</Text>
           </View>
         </>
@@ -1133,12 +1133,12 @@ function TrialReminderStep({ colors, tone, light, enter, days, onNext }: { color
             backgroundColor: light ? 'rgba(242,242,247,0.97)' : 'rgba(44,44,50,0.94)',
             borderRadius: 22,
             paddingTop: 12,
-            paddingBottom: 13,
-            paddingHorizontal: 14,
+            paddingBottom: SPACE.md,
+            paddingHorizontal: SPACE.lg,
             boxShadow: '0px 10px 30px rgba(0,0,0,0.45)',
           }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 5 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.xs }}>
             <Image source={require('../assets/images/icon.png')} style={{ width: 20, height: 20, borderRadius: 5 }} />
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: 12.5, fontFamily: fonts.medium, fontWeight: '500', color: light ? '#6b6b72' : '#b4b4bc', letterSpacing: 0.2 }}>DOSR-AI</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, fontFamily: fonts.regular, color: light ? '#8a8a90' : '#8e8e98' }}>{remindDay}, 9:00 AM</Text>
@@ -1157,7 +1157,7 @@ function TrialReminderStep({ colors, tone, light, enter, days, onNext }: { color
                     width: 10,
                     height: 10,
                     borderRadius: 5,
-                    marginTop: 5,
+                    marginTop: SPACE.xs,
                     backgroundColor: r.open ? colors.bg : colors.em,
                     borderWidth: r.open ? 1.5 : 0,
                     borderColor: tone.quiet,
@@ -1611,7 +1611,7 @@ function Stop({
   return (
     <View
       // own geometry: the rail's rhythm (node offsets and line ends are measured against these)
-      style={{ flexDirection: 'row', gap: 10, paddingTop: 5, paddingBottom: node === 'tick' ? 10 : 7 }}
+      style={{ flexDirection: 'row', gap: SPACE.md, paddingTop: SPACE.xs, paddingBottom: node === 'tick' ? 10 : 7 }}
     >
       <View style={{ width: 18, alignSelf: 'stretch' }}>
         <View

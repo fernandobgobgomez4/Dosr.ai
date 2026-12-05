@@ -34,7 +34,7 @@ export function HistorySwitch({ active }: { active: 'doses' | 'safety' }) {
               haptic('tick');
               router.replace(s.route as never);
             }}
-            style={{ paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: on ? colors.em : 'transparent', marginBottom: -1 }}
+            style={{ paddingVertical: SPACE.md, borderBottomWidth: 2, borderBottomColor: on ? colors.em : 'transparent', marginBottom: -1 }}
           >
             <Text style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, fontWeight: '600', color: on ? colors.white : colors.mutedHi }}>{s.l}</Text>
           </Pressable>

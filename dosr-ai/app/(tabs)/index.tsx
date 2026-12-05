@@ -869,7 +869,7 @@ export default function HomeScreen() {
           if (tutorialActive) measureTargets();
         }}
         scrollEventThrottle={48}
-        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 120, gap: SPACE.lg }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 120 /* own geometry: scroll-end clearance */, gap: SPACE.lg }}
         showsVerticalScrollIndicator={false}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>

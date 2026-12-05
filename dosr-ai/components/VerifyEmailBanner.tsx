@@ -126,7 +126,7 @@ export function VerifyEmailBanner() {
               onPress={() => resender.resend(address)}
               disabled={!resender.canResend}
               hitSlop={12}
-              style={{ marginTop: 6, paddingVertical: SPACE.sm }}
+              style={{ marginTop: SPACE.sm, paddingVertical: SPACE.sm }}
             >
               <Text
                 style={{
@@ -154,7 +154,7 @@ export function VerifyEmailBanner() {
               <Pressable
                 onPress={goSignIn}
                 hitSlop={12}
-                style={{ marginTop: 6, paddingVertical: SPACE.sm }}
+                style={{ marginTop: SPACE.sm, paddingVertical: SPACE.sm }}
               >
                 <Text
                   style={{
@@ -185,8 +185,8 @@ export function VerifyEmailBanner() {
           height: 36,
           alignItems: 'center',
           justifyContent: 'center',
-          marginTop: -6,
-          marginRight: -6,
+          marginTop: -6 /* own geometry: pulls the 36 px close target into the corner */,
+          marginRight: -6 /* own geometry: pulls the 36 px close target into the corner */,
         }}
       >
         <Icon name="x" size={14} color={colors.muted} />

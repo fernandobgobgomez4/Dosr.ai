@@ -374,7 +374,7 @@ export function MoreWheelOverlay() {
             left: 0,
             right: 0,
             alignItems: 'center',
-            paddingHorizontal: 30,
+            paddingHorizontal: 30, // own geometry: above the scale
           }}
         >
           <Text

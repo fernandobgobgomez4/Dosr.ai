@@ -210,7 +210,7 @@ function EditDoseSheet({
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -281,17 +281,17 @@ function EditDoseSheet({
                 </View>
                 <View>
                   <Text style={LS}>Unit</Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
                     {UNITS.map((u) => chip(u, f.unit === u, () => setF({ ...f, unit: u })))}
                   </View>
                 </View>
                 <View>
                   <Text style={LS}>Route</Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
                     {ROUTES.map((r) => chip(r, f.route === r, () => setF({ ...f, route: r })))}
                   </View>
                 </View>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flexDirection: 'row', gap: SPACE.md }}>
                   <View style={{ flex: 1 }}>
                     <Text style={LS}>Date</Text>
                     <DatePickerField value={f.date} onChange={(v) => setF({ ...f, date: v })} />
@@ -402,7 +402,7 @@ function CSVImportSheet({
           }}
         >
           <ScrollView
-            contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
+            contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
             keyboardShouldPersistTaps="handled"
           >
             <View
@@ -420,7 +420,7 @@ function CSVImportSheet({
                 flexDirection: 'row',
                 justifyContent: 'space-between',
                 alignItems: 'flex-start',
-                marginBottom: 14,
+                marginBottom: SPACE.lg,
               }}
             >
               <View>
@@ -489,7 +489,7 @@ function CSVImportSheet({
                       fontFamily: fonts.bold,
                       letterSpacing: 0.88,
                       textTransform: 'uppercase',
-                      marginBottom: 6,
+                      marginBottom: SPACE.sm,
                     }}
                   >
                     Required columns
@@ -500,7 +500,7 @@ function CSVImportSheet({
                     amount · unit · route · notes
                   </Text>
                   <Text
-                    style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 5, lineHeight: 15 }}
+                    style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: SPACE.xs, lineHeight: 15 }}
                   >
                     Header row required. <Text style={{ color: colors.em }}>date</Text> and{' '}
                     <Text style={{ color: colors.em }}>compound</Text> are required; others are
@@ -555,7 +555,7 @@ function CSVImportSheet({
                     setShowTemplate((s) => !s);
                   }}
                   style={{
-                    marginTop: 14,
+                    marginTop: SPACE.lg,
                     backgroundColor: colors.card,
                     borderWidth: 1,
                     borderColor: colors.border,
@@ -594,13 +594,13 @@ function CSVImportSheet({
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: SPACE.sm,
-                    paddingVertical: 10,
+                    paddingVertical: SPACE.md,
                     paddingHorizontal: SPACE.md,
                     backgroundColor: colors.emDim,
                     borderWidth: 1,
                     borderColor: colors.emLine,
                     borderRadius: RADIUS.md,
-                    marginBottom: 14,
+                    marginBottom: SPACE.lg,
                   }}
                 >
                   <Icon name="check" size={14} color={colors.em} strokeWidth={2.5} />
@@ -609,7 +609,7 @@ function CSVImportSheet({
                   </Text>
                 </View>
 
-                <View style={{ gap: SPACE.xs, marginBottom: 14 }}>
+                <View style={{ gap: SPACE.xs, marginBottom: SPACE.lg }}>
                   {rows.slice(0, 50).map((r, i) => ( // index key: items have no identity (CSV preview rows)
                     <View
                       key={i}
@@ -711,7 +711,7 @@ function CSVImportSheet({
 // The History tab is a SectionList (one section = one day) so only the days
 // on screen are built (B2 #4). Every piece of a day is its own top-level,
 // memoised component; the spacing the old ScrollView got from `gap` is
-// reproduced with margins/padding: 7 under a day's title, 6 between rows,
+// reproduced with margins/padding of 7 under a day's title, 6 between rows,
 // 7 above the locked banner, 13 between days.
 // key = the date, so a day keeps its cells when days above it come or go (SectionList keys cells
 // by section.key, else by position, which remounts every later day on delete/undo).
@@ -791,16 +791,16 @@ const LockedDoseRow = React.memo(function LockedDoseRow({
           borderWidth: 1,
           borderColor: colors.border,
           borderRadius: RADIUS.md,
-          paddingVertical: 11,
+          paddingVertical: SPACE.md,
           paddingHorizontal: SPACE.md,
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 10,
+          gap: SPACE.md,
           opacity: 0.5,
         }}
       >
         <Icon name="lock" size={SIZE.sm} color={colors.mutedHi} />
-        <View style={{ flex: 1, gap: 6 }}>
+        <View style={{ flex: 1, gap: SPACE.sm }}>
           <View style={{ height: 9, width: '55%', borderRadius: 4, backgroundColor: colors.sub }} />
           <View style={{ height: 8, width: '35%', borderRadius: 4, backgroundColor: colors.sub }} />
         </View>
@@ -823,13 +823,13 @@ const DayFooter = React.memo(function DayFooter({
   if (!locked) return <View style={{ height: gapBelow }} />;
   return (
     <View style={{ marginBottom: gapBelow }}>
-      <Pressable onPress={onLockedPress} style={{ paddingTop: 7 }}>
+      <Pressable onPress={onLockedPress} style={{ paddingTop: SPACE.sm }}>
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 6,
+            gap: SPACE.sm,
             backgroundColor: colors.emDim,
             borderWidth: 1,
             borderColor: colors.emLine,
@@ -884,7 +884,7 @@ const DoseRow = React.memo(function DoseRow({
         borderWidth: 1,
         borderColor: hero ? colors.emLine : colors.border,
         borderRadius: RADIUS.md,
-        paddingVertical: 11,
+        paddingVertical: SPACE.md,
         paddingHorizontal: SPACE.md,
         overflow: 'hidden',
       }}
@@ -907,7 +907,7 @@ const DoseRow = React.memo(function DoseRow({
           flexDirection: 'row',
           justifyContent: 'space-between',
           alignItems: 'flex-start',
-          paddingLeft: 7,
+          paddingLeft: SPACE.sm,
         }}
       >
         <View style={{ flex: 1 }}>
@@ -950,15 +950,15 @@ const DoseRow = React.memo(function DoseRow({
             </Text>
           )}
         </View>
-        <View style={{ flexDirection: 'row', gap: 14 }}>
-          <Pressable onPress={() => onEdit(d)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 6 }} accessibilityLabel="Edit dose" style={{ padding: 7 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.lg }}>
+          <Pressable onPress={() => onEdit(d)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 6 }} accessibilityLabel="Edit dose" style={{ padding: SPACE.sm }}>
             <Icon name="edit" size={13} color={colors.mutedHi} strokeWidth={2} />
           </Pressable>
           <Pressable
             onPress={() => onDelete(d)}
             accessibilityLabel="Delete dose"
             hitSlop={{ top: 12, bottom: 12, left: 6, right: 12 }}
-            style={{ padding: 7 }}
+            style={{ padding: SPACE.sm }}
           >
             <Icon name="x" size={13} color={colors.muted} />
           </Pressable>
@@ -1106,12 +1106,12 @@ export default function DoseLogScreen() {
   );
 
   const header = (
-    <View style={{ marginBottom: 13 }}>
+    <View style={{ marginBottom: SPACE.md }}>
       <View style={{ gap: SPACE.md }}>
         {/* Header: back + action on one row, the title centred under them (11-10, like Lifts) */}
         <View style={{ gap: SPACE.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md }}>
               <Pressable
                 onPress={() => router.back()}
                 hitSlop={6}
@@ -1146,7 +1146,7 @@ export default function DoseLogScreen() {
                 minHeight: 44,
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 6,
+                gap: SPACE.sm,
               }}
             >
               <Icon name="plus" size={13} color={colors.text} strokeWidth={2.2} />
@@ -1175,7 +1175,7 @@ export default function DoseLogScreen() {
                 color: colors.white,
                 fontFamily: fonts.extrabold,
                 lineHeight: 30.8,
-                marginTop: 3,
+                marginTop: SPACE.xs,
                 letterSpacing: -0.84,
               }}
             >
@@ -1235,7 +1235,7 @@ export default function DoseLogScreen() {
 
         {/* Summary stats */}
         {tab === 'history' && (
-          <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)} style={{ flexDirection: 'row', gap: 7 }}>
+          <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)} style={{ flexDirection: 'row', gap: SPACE.sm }}>
             {stats.map((s) => (
               <View
                 key={s.l}
@@ -1246,7 +1246,7 @@ export default function DoseLogScreen() {
                   borderWidth: 1,
                   borderColor: colors.border,
                   borderRadius: RADIUS.md,
-                  paddingVertical: 10,
+                  paddingVertical: SPACE.md,
                   paddingHorizontal: SPACE.sm,
                   alignItems: 'center',
                 }}
@@ -1286,13 +1286,13 @@ export default function DoseLogScreen() {
           borderColor: colors.border,
           borderStyle: 'dashed',
           borderRadius: RADIUS.lg,
-          paddingTop: 22,
+          paddingTop: SPACE.xl,
           paddingHorizontal: SPACE.lg,
-          paddingBottom: 26,
+          paddingBottom: SPACE.xl,
           alignItems: 'center',
         }}
       >
-        <View style={{ marginBottom: 10 }}>
+        <View style={{ marginBottom: SPACE.md }}>
           <Mascot pose="idle" size={84} />
         </View>
         <Text
@@ -1301,7 +1301,7 @@ export default function DoseLogScreen() {
           Log your first dose and I&apos;ll start from there.
         </Text>
         <Text
-          style={{ fontSize: SIZE.sm, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular, lineHeight: 17.25, textAlign: 'center' }}
+          style={{ fontSize: SIZE.sm, color: colors.mutedHi, marginTop: SPACE.xs, fontFamily: fonts.regular, lineHeight: 17.25, textAlign: 'center' }}
         >
           Use the Log button on Home — everything you record shows up in this history.
         </Text>
@@ -1334,7 +1334,7 @@ export default function DoseLogScreen() {
         initialNumToRender={16}
         maxToRenderPerBatch={16}
         windowSize={9}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 138 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 138 /* own geometry: scroll-end clearance */ }}
         showsVerticalScrollIndicator={false}
       />
 

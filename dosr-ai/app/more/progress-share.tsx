@@ -89,7 +89,7 @@ export default function ProgressShare() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 120, gap: SPACE.md }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 120 /* own geometry: scroll-end clearance */, gap: SPACE.md }} showsVerticalScrollIndicator={false}>
         <Pressable onPress={() => router.back()} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: SPACE.xs }} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
         </Pressable>
@@ -163,15 +163,15 @@ function ShareRow({ l, sub, v, set, disabled }: { l: string; sub: string; v: boo
 const st = StyleSheet.create({
   // The captured share card is a fixed canvas (own geometry): its sizes and spacing stay as drawn.
   // It is always dark, so it reads the static palette C (never the theme); only exact matches moved.
-  card: { alignSelf: 'center', backgroundColor: '#0b0b0e', borderRadius: 22, borderWidth: 1, borderColor: C.border, padding: 14 }, // own geometry: the share card's corner
+  card: { alignSelf: 'center', backgroundColor: '#0b0b0e', borderRadius: 22, borderWidth: 1, borderColor: C.border, padding: 14 /* own geometry: the share card's corner */ },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   kicker: { color: C.mutedHi, fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: 1 }, // own geometry: share-card kicker
-  parts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 4 },
-  part: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.card, borderRadius: RADIUS.pill, paddingHorizontal: 9, paddingVertical: 5 },
+  parts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACE.sm, marginTop: 4 },
+  part: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, backgroundColor: C.card, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.sm, paddingVertical: SPACE.xs },
   partTxt: { color: C.text, fontFamily: fonts.semibold, fontSize: SIZE.xs },
   partNum: { color: C.white, fontFamily: fonts.mono, fontSize: SIZE.xs, fontWeight: '700' },
-  weight: { color: C.text, fontFamily: fonts.mono, fontSize: 12, textAlign: 'center', marginTop: 10 }, // own geometry: share-card line
+  weight: { color: C.text, fontFamily: fonts.mono, fontSize: 12, textAlign: 'center', marginTop: 10 /* own geometry: share-card line */ },
   brand: { color: C.white, fontFamily: fonts.black, fontSize: SIZE.sm, letterSpacing: 1.5 },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: SPACE.md },
   btn: { marginTop: SPACE.sm, height: 52, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
 });

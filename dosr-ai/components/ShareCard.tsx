@@ -108,7 +108,7 @@ export default function ShareCard({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingLeft: 22, paddingRight: SPACE.lg, paddingTop: SPACE.sm }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingLeft: SPACE.xl, paddingRight: SPACE.lg, paddingTop: SPACE.sm }}>
           <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, letterSpacing: 1.4, color: colors.mutedHi }}>SHARE · ENTRY #1</Text>
           <Pressable
             onPress={onClose}
@@ -119,7 +119,7 @@ export default function ShareCard({
           </Pressable>
         </View>
 
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACE.lg, paddingHorizontal: 22 }}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACE.lg, paddingHorizontal: SPACE.xl }}>
           {/* The card. Fixed dark ground whatever the Look: it is an image. */}
           <View
             ref={cardRef}
@@ -159,14 +159,14 @@ export default function ShareCard({
               </Text>
             </View>
             <Text style={[mono(20, accent.base), { fontWeight: '700', marginTop: 24 * k, letterSpacing: 3.6 * k, fontFamily: fonts.bold }]}>ENTRY #1</Text>
-            <Text style={{ fontSize: 54 * k, lineHeight: 52 * k, fontWeight: '900', fontFamily: fonts.black, letterSpacing: -2.1 * k, color: '#fff', marginTop: 10 * k }}>
+            <Text style={{ fontSize: 54 * k, lineHeight: 52 * k, fontWeight: '900', fontFamily: fonts.black, letterSpacing: -2.1 * k, color: '#fff', marginTop: SPACE.md * k }}>
               Day one.
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 * k, marginTop: 18 * k, flexWrap: 'wrap' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 * k, marginTop: SPACE.lg * k, flexWrap: 'wrap' }}>
               <Text style={{ fontSize: 24 * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.5 * k, color: '#fff' }}>{entry?.peptide ?? ''}</Text>
               {!!doseLine && <Text style={{ fontSize: 16 * k, fontWeight: '700', fontFamily: fonts.mono, color: accent.base }}>{doseLine}</Text>}
             </View>
-            <View style={{ marginTop: 14 * k, gap: 4 * k }}>
+            <View style={{ marginTop: SPACE.lg * k, gap: 4 * k }}>
               {!!line1 && <Text style={mono(11, '#8b8b95')}>{line1}</Text>}
               <Text style={mono(11, '#8b8b95')}>{line2}</Text>
               {withName && !!name && <Text style={mono(11, '#8b8b95')}>{`${name.toUpperCase()}'S LOG`}</Text>}
@@ -185,7 +185,7 @@ export default function ShareCard({
                 haptic('tick');
                 setWithName((v) => !v);
               }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 6 }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.sm }}
               accessibilityRole="switch"
               accessibilityState={{ checked: withName }}
             >
@@ -206,7 +206,7 @@ export default function ShareCard({
           )}
         </View>
 
-        <View style={{ paddingHorizontal: 22, paddingBottom: SPACE.md, gap: 6 }}>
+        <View style={{ paddingHorizontal: SPACE.xl, paddingBottom: SPACE.md, gap: SPACE.sm }}>
           <Bounce
             onPress={share}
             disabled={busy}

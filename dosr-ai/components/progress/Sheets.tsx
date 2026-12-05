@@ -208,7 +208,7 @@ export function CheckInSheet({ last, editing, onSave, onClose }: { last?: CheckI
 
       <Text style={[s.label, { color: colors.mutedHi, marginTop: SPACE.lg }]}>HOW DID THIS WEEK FEEL?</Text>
       {/* own geometry: five feel buttons share the row, gap kept */}
-      <View style={{ flexDirection: 'row', gap: 6 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
         {FEEL_LABEL.map((l, i) => {
           const v = (i + 1) as Feel, on = feel === v;
           return (
@@ -363,7 +363,7 @@ export function ExplainSheet({ onClose }: { onClose: () => void }) {
 
 const s = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
-  sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 }, // paddingBottom: own geometry, home-indicator clearance
+  sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 /* own geometry: home-indicator clearance */ },
   grab: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: SPACE.md },
   sub: { fontSize: SIZE.sm, fontFamily: fonts.regular, marginTop: 2 },
   label: { fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1, marginBottom: SPACE.sm },

@@ -32,9 +32,9 @@ export function Start({ onTalk, onQuestions, onClose }: { onTalk: () => void; on
   const k = useKit();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top', 'bottom']}>
-      <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: SPACE.lg, gap: SPACE.lg }}>
+      <View style={{ flex: 1, paddingHorizontal: 20 /* own geometry: screen gutter 20 */, paddingTop: SPACE.md, paddingBottom: SPACE.lg, gap: SPACE.lg }}>
         <IconBtn name="x" label="Not now" onPress={onClose} iconSize={14} style={{ alignSelf: 'flex-end' }} />
-        <View style={{ flex: 1, justifyContent: 'center', gap: 28 }}>
+        <View style={{ flex: 1, justifyContent: 'center', gap: 28 /* own geometry: above the scale */ }}>
           <View style={{ alignItems: 'center' }}>
             <Svg viewBox="0 0 220 170" width={220} height={170}>
               <Ellipse cx={110} cy={112} rx={92} ry={52} fill="#000" opacity={0.5} />
@@ -115,16 +115,16 @@ export function Voice({ a, set, next, back }: StepProps) {
         <View style={{ gap: SPACE.sm, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, flexShrink: 1 }}>Things worth mentioning</Text>
-            <Pressable onPress={() => set((x) => ({ ...x, notes: x.notes || EXAMPLE }))} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+            <Pressable onPress={() => set((x) => ({ ...x, notes: x.notes || EXAMPLE }))} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, height: 32, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
               <Svg width={12} height={12} viewBox="0 0 24 24" fill={k.white}>
                 <Path d="M7 4l12 8-12 8z" />
               </Svg>
               <Text style={{ fontSize: SIZE.xs, ...BOLD, color: k.white }}>Hear an example</Text>
             </Pressable>
           </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
             {topics.map(([c, l]) => (
-              <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: k.card }}>
+              <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, height: 32, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.card }}>
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c }} />
                 <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>{l}</Text>
               </View>
@@ -307,7 +307,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
   const field = (label: string, color: string, icon: React.ReactNode, input: React.ReactNode, unit?: string) => (
     <View style={{ flex: 1, gap: SPACE.sm }}>
       <Q text={label} />
-      <View style={{ height: 56, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: SPACE.md }}>
+      <View style={{ height: 56, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingHorizontal: SPACE.md }}>
         <View style={{ width: 30, height: 30, borderRadius: RADIUS.pill, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
         <View style={{ flex: 1 }}>{input}</View>
         {unit ? <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{unit}</Text> : null}
@@ -372,7 +372,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
               <Circle cx={12} cy={8} r={4} />
               <Path d="M5 21a7 7 0 0114 0" />
             </Svg>,
-            <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
               {(['male', 'female'] as const).map((g) => (
                 <Pressable key={g} onPress={() => set((x) => ({ ...x, gender: g }))} accessibilityRole="button" accessibilityState={{ selected: a.gender === g }} hitSlop={4}>
                   <Text style={{ fontSize: SIZE.lg, ...MONO, color: a.gender === g ? k.white : A.dim }}>{g === 'male' ? 'M' : 'F'}</Text>
@@ -405,14 +405,14 @@ export function BodyStep({ a, set, next, back }: StepProps) {
               <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>very lean · lean · average · higher</Text>
               <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>40%</Text>
             </View>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
               <Chip label="Not sure, skip" height={34} on={!a.bodyFat} color="white" onPress={() => { setTypingBf(false); set((x) => ({ ...x, bodyFat: null })); }} />
               <Chip label="Type a %" height={34} on={typingBf} color="white" onPress={() => setTypingBf(true)} />
             </View>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.tile }}>
             <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Measured by</Text>
-            <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
               {(['scale', 'dexa', 'calipers', 'eyeballed'] as const).map((m) => (
                 <Chip key={m} label={m === 'dexa' ? 'DEXA' : m[0].toUpperCase() + m.slice(1)} height={34} on={a.bfMethod === m} onPress={() => set((x) => ({ ...x, bfMethod: m }))} />
               ))}
@@ -488,7 +488,7 @@ function BodyFatSlider({ value, onChange }: { value: number | null; onChange: (v
         <View style={{ flex: 8, backgroundColor: CARBS }} />
         <View style={{ flex: 12, backgroundColor: A.amber }} />
       </View>
-      {pct !== null && <View pointerEvents="none" style={{ position: 'absolute', left: `${pct * 100}%`, marginLeft: -13, top: 0, width: 26, height: 26, borderRadius: RADIUS.pill, backgroundColor: A.white, borderWidth: 3, borderColor: A.ink }} />}
+      {pct !== null && <View pointerEvents="none" style={{ position: 'absolute', left: `${pct * 100}%`, marginLeft: -13 /* own geometry: centres the 26 px knob */, top: 0, width: 26, height: 26, borderRadius: RADIUS.pill, backgroundColor: A.white, borderWidth: 3, borderColor: A.ink }} />}
     </View>
   );
 }

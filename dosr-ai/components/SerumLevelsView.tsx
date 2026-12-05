@@ -234,9 +234,9 @@ export function SerumLevelsView() {
                   borderWidth: 1,
                   borderColor: colors.border,
                   // own geometry: 20 side gutter and 32 bottom (home indicator) are the sheet's frame
-                  paddingHorizontal: 20,
+                  paddingHorizontal: 20, // own geometry: screen gutter 20
                   paddingTop: SPACE.lg,
-                  paddingBottom: 32,
+                  paddingBottom: 32, // own geometry: scroll-end clearance
                   gap: SPACE.md,
                 }}
               >
@@ -387,9 +387,9 @@ export function SerumLevelsView() {
               borderColor: colors.border,
               borderRadius: RADIUS.lg,
               // own geometry: the chart's frame; the SVG width comes from this padding
-              paddingTop: 14,
-              paddingHorizontal: 10,
-              paddingBottom: 6,
+              paddingTop: SPACE.lg,
+              paddingHorizontal: SPACE.md,
+              paddingBottom: SPACE.sm,
             }}
           >
             <View
@@ -428,7 +428,7 @@ export function SerumLevelsView() {
                         borderColor: active ? 'transparent' : colors.border,
                         // own geometry: the 3d / 7d / 14d pills keep their size
                         borderRadius: 7,
-                        paddingVertical: 9,
+                        paddingVertical: SPACE.sm,
                         paddingHorizontal: 12,
                       }}
                     >

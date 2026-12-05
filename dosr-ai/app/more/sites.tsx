@@ -101,7 +101,7 @@ function SiteSummaryStat({ label, count, color }: { label: string; count: number
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: RADIUS.md,
-        paddingVertical: 10,
+        paddingVertical: SPACE.md,
         paddingHorizontal: SPACE.sm,
         alignItems: 'center',
         overflow: 'hidden',
@@ -164,11 +164,11 @@ function SelectedSiteCard({
 
   return (
     <View
-      style={{ backgroundColor: colors.cardHi, borderWidth: 1, borderColor: `${col}55`, borderRadius: RADIUS.lg, paddingVertical: SPACE.md, paddingHorizontal: 14 }}
+      style={{ backgroundColor: colors.cardHi, borderWidth: 1, borderColor: `${col}55`, borderRadius: RADIUS.lg, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg }}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACE.sm }}>
         <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: SPACE.xs, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.xs, flexWrap: 'wrap' }}>
             <Text style={{ fontSize: SIZE.sm, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.2 }}>
               {site.name}
             </Text>
@@ -178,7 +178,7 @@ function SelectedSiteCard({
                 borderWidth: 1,
                 borderColor: `${routeColor(site.route)}4d`,
                 paddingVertical: 2,
-                paddingHorizontal: 6,
+                paddingHorizontal: SPACE.sm,
                 borderRadius: 4,
               }}
             >
@@ -189,7 +189,7 @@ function SelectedSiteCard({
             </View>
           </View>
           <View
-            style={{ backgroundColor: `${col}1a`, borderWidth: 1, borderColor: `${col}55`, paddingVertical: 2.5, paddingHorizontal: 7, borderRadius: 4, alignSelf: 'flex-start' }}
+            style={{ backgroundColor: `${col}1a`, borderWidth: 1, borderColor: `${col}55`, paddingVertical: 2.5, paddingHorizontal: SPACE.sm, borderRadius: 4, alignSelf: 'flex-start' }}
           >
             {/* own geometry: the state tag pill */}
             <Text style={{ fontSize: 9.5, color: col, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: 0.57, textTransform: 'uppercase' }}>
@@ -207,7 +207,7 @@ function SelectedSiteCard({
       </View>
 
       {/* Stats */}
-      <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.sm, marginBottom: SPACE.md }}>
         {[
           {
             l: 'Last Used',
@@ -229,13 +229,13 @@ function SelectedSiteCard({
 
       {/* Preferred */}
       {site.preferred.length > 0 && (
-        <View style={{ marginBottom: 10 }}>
+        <View style={{ marginBottom: SPACE.md }}>
           <Text style={[label, { marginBottom: SPACE.xs }]}>Recommended for</Text>
           <View style={{ flexDirection: 'row', gap: SPACE.xs, flexWrap: 'wrap' }}>
             {site.preferred.slice(0, 4).map((c) => (
               <View
                 key={c}
-                style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, paddingVertical: 2.5, paddingHorizontal: 7, borderRadius: 4 }}
+                style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, paddingVertical: 2.5, paddingHorizontal: SPACE.sm, borderRadius: 4 }}
               >
                 {/* own geometry: the compound tag pill */}
                 <Text style={{ fontSize: 9.5, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold }}>{c}</Text>
@@ -246,14 +246,14 @@ function SelectedSiteCard({
       )}
 
       {/* This spot's history: every use, the gap since the one before, editable */}
-      <View style={{ marginBottom: 10 }}>
+      <View style={{ marginBottom: SPACE.md }}>
         <Text style={[label, { marginBottom: SPACE.xs }]}>History at this spot</Text>
         {history.length === 0 ? (
           <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, paddingVertical: SPACE.xs }}>
             Nothing logged here yet.
           </Text>
         ) : (
-          <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingHorizontal: 10 }}>
+          <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md }}>
             {shown.map((log, i) => {
               const d = new Date(log.date);
               const older = history[history.indexOf(log) + 1];
@@ -266,7 +266,7 @@ function SelectedSiteCard({
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: 10,
+                    gap: SPACE.md,
                     paddingVertical: SPACE.sm,
                     borderTopWidth: i === 0 ? 0 : 1,
                     borderTopColor: colors.border,
@@ -321,11 +321,11 @@ function SelectedSiteCard({
           borderRadius: RADIUS.sm,
           paddingVertical: SPACE.sm,
           paddingHorizontal: SPACE.md,
-          marginBottom: 10,
+          marginBottom: SPACE.md,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 10,
+          gap: SPACE.md,
         }}
       >
         <View>
@@ -334,7 +334,7 @@ function SelectedSiteCard({
             Days until &quot;ready&quot; again
           </Text>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
           <Pressable
             onPress={() => onChangeRest(-1)}
             hitSlop={6}
@@ -357,7 +357,7 @@ function SelectedSiteCard({
 
       <Pressable
         onPress={onLog}
-        style={{ backgroundColor: colors.em, borderRadius: RADIUS.md, paddingVertical: SPACE.lg, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+        style={{ backgroundColor: colors.em, borderRadius: RADIUS.md, paddingVertical: SPACE.lg, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.xs }}
       >
         <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
         <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.12 }}>
@@ -461,7 +461,7 @@ function SiteLogModal({
     });
   };
 
-  const IS = { ...fieldStyle(colors), width: '100%' as const, marginBottom: 11 };
+  const IS = { ...fieldStyle(colors), width: '100%' as const, marginBottom: SPACE.md };
   const LS = fieldLabel(colors);
 
   // Compound options: each item from every saved stack (so its dose can be
@@ -537,7 +537,7 @@ function SiteLogModal({
             ]}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
               keyboardShouldPersistTaps="handled"
             >
               <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: SPACE.lg }} />
@@ -604,7 +604,7 @@ function SiteLogModal({
                           </Text>
                         )}
                       </View>
-                      <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.sm, paddingVertical: 6, paddingHorizontal: 10 }}>
+                      <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.sm, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}>
                         <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Change</Text>
                       </View>
                     </Pressable>
@@ -673,7 +673,7 @@ function SiteLogModal({
                           {compoundHint.note}
                         </Text>
                         {compoundHint.sites.length > 0 && (
-                          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular }}>
+                          <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: SPACE.xs, fontFamily: fonts.regular }}>
                             Suggested: {compoundHint.sites.join(', ')}
                           </Text>
                         )}
@@ -724,7 +724,7 @@ function SiteLogModal({
                   ) : (
                     <Pressable
                       onPress={() => setSitesOpen(true)}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: 10, paddingHorizontal: SPACE.md, minHeight: 48, marginBottom: SPACE.md }}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, minHeight: 48, marginBottom: SPACE.md }}
                     >
                       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: routeColor(selectedSite?.route ?? 'SubQ') }} />
                       <View style={{ flex: 1, minWidth: 0 }}>
@@ -764,11 +764,11 @@ function SiteLogModal({
                   </Text>
                   {onDelete && (
                     // One tap + 5 s Undo, like every other delete in the app (C8 #47).
-                    <Pressable onPress={onDelete} style={{ paddingVertical: 14, alignItems: 'center' }}>
+                    <Pressable onPress={onDelete} style={{ paddingVertical: SPACE.lg, alignItems: 'center' }}>
                       <Text style={{ fontSize: SIZE.sm, color: colors.red, fontFamily: fonts.bold, fontWeight: '700' }}>
                         Remove from this spot&apos;s history
                       </Text>
-                      <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 3, fontFamily: fonts.regular }}>
+                      <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: SPACE.xs, fontFamily: fonts.regular }}>
                         The dose stays in your log, just without a site.
                       </Text>
                     </Pressable>
@@ -784,7 +784,7 @@ function SiteLogModal({
                   form and drops back to it. */}
               {pickerOpen && (
                 <>
-                  <FocusBox style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.borderHi, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, minHeight: 44, marginBottom: 14 }}>
+                  <FocusBox style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.borderHi, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, minHeight: 44, marginBottom: SPACE.lg }}>
                     <Icon name="search" size={16} color={colors.mutedHi} />
                     <AppTextInput
                       maxLength={80}
@@ -851,7 +851,7 @@ function SiteLogModal({
                       </Pressable>
                     ))}
                     {libraryMatches.length === 0 && (
-                      <Text style={{ fontSize: SIZE.sm, color: colors.muted, textAlign: 'center', paddingVertical: 20, fontFamily: fonts.regular }}>
+                      <Text style={{ fontSize: SIZE.sm, color: colors.muted, textAlign: 'center', paddingVertical: SPACE.xl, fontFamily: fonts.regular }}>
                         No compounds match &quot;{search}&quot;
                       </Text>
                     )}
@@ -925,7 +925,7 @@ export default function SiteTrackerScreen() {
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 138, gap: SPACE.md }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 138 /* own geometry: scroll-end clearance */, gap: SPACE.md }}
         showsVerticalScrollIndicator={false}
         // Dragging dots in Adjust mode must own the touches — scroll resumes on Done.
         scrollEnabled={!adjusting}
@@ -933,7 +933,7 @@ export default function SiteTrackerScreen() {
         {/* Header: back + action on one row, the title centred under them (11-10, like Lifts) */}
         <View style={{ gap: SPACE.sm }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md }}>
               <Pressable
                 onPress={() => router.back()}
                 hitSlop={6}
@@ -967,7 +967,7 @@ export default function SiteTrackerScreen() {
                 minHeight: 44,
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 6,
+                gap: SPACE.sm,
               }}
             >
               <Icon name="plus" size={14} color="#000" strokeWidth={2.5} />
@@ -996,7 +996,7 @@ export default function SiteTrackerScreen() {
                 color: colors.white,
                 fontFamily: fonts.extrabold,
                 lineHeight: 30.8,
-                marginTop: 3,
+                marginTop: SPACE.xs,
                 letterSpacing: -0.84,
               }}
             >
@@ -1007,7 +1007,7 @@ export default function SiteTrackerScreen() {
 
         {/* ── BODY MAP ── */}
         <>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
               <SiteSummaryStat label="Ready" count={readyCount} color={SITE_STATE_COLOR.ready} />
               <SiteSummaryStat label="Resting" count={restingCount} color={SITE_STATE_COLOR.resting} />
               <SiteSummaryStat label="Overused" count={overusedCount} color={SITE_STATE_COLOR.overused} />
@@ -1019,7 +1019,7 @@ export default function SiteTrackerScreen() {
                 style={{
                   flex: 1,
                   flexDirection: 'row',
-                  gap: 3,
+                  gap: SPACE.xs,
                   backgroundColor: colors.card,
                   ...CARD_DEPTH,
                   padding: SPACE.xs,
@@ -1059,7 +1059,7 @@ export default function SiteTrackerScreen() {
               <View
                 style={{
                   flexDirection: 'row',
-                  gap: 3,
+                  gap: SPACE.xs,
                   backgroundColor: colors.card,
                   ...CARD_DEPTH,
                   padding: SPACE.xs,
@@ -1086,7 +1086,7 @@ export default function SiteTrackerScreen() {
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderRadius: RADIUS.lg,
-                paddingTop: 14,
+                paddingTop: SPACE.lg,
                 paddingHorizontal: SPACE.sm,
                 paddingBottom: SPACE.lg,
                 overflow: 'hidden',
@@ -1153,9 +1153,9 @@ export default function SiteTrackerScreen() {
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: 10,
+                    gap: SPACE.md,
                     marginTop: SPACE.xs,
-                    paddingHorizontal: 6,
+                    paddingHorizontal: SPACE.sm,
                   }}
                 >
                   <Text
@@ -1202,7 +1202,7 @@ export default function SiteTrackerScreen() {
             </View>
 
             {/* Legend */}
-            <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 11 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: SPACE.md }}>
               {[
                 { l: 'Ready', c: SITE_STATE_COLOR.ready },
                 { l: 'Resting', c: SITE_STATE_COLOR.resting },
@@ -1251,7 +1251,7 @@ export default function SiteTrackerScreen() {
                   paddingHorizontal: SPACE.md,
                   flexDirection: 'row',
                   alignItems: 'flex-start',
-                  gap: 10,
+                  gap: SPACE.md,
                 }}
               >
                 <View

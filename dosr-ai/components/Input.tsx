@@ -44,7 +44,7 @@ export function fieldStyle(colors: Palette, kind: 'text' | 'number' = 'text') {
     borderColor: colors.borderHi,
     borderRadius: RADIUS.md,
     paddingVertical: SPACE.md,
-    paddingHorizontal: 13,
+    paddingHorizontal: SPACE.md,
     color: colors.white,
     fontSize: SIZE.md,
     letterSpacing: kind === 'number' ? 0 : -0.1,
@@ -56,7 +56,7 @@ export function fieldStyle(colors: Palette, kind: 'text' | 'number' = 'text') {
 
 /** The uppercase label above a box. */
 export function fieldLabel(colors: Palette) {
-  return { ...TYPE.kicker, color: colors.mutedHi, marginBottom: 6 };
+  return { ...TYPE.kicker, color: colors.mutedHi, marginBottom: SPACE.sm };
 }
 
 /** Keyboard, cursor and focus colours for the current theme + accent. */
@@ -226,7 +226,7 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
         ) : null}
       </Animated.View>
       {error || hint ? (
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.caption, { marginTop: 6, color: error ? colors.red : colors.mutedHi }]}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.caption, { marginTop: SPACE.sm, color: error ? colors.red : colors.mutedHi }]}>
           {error ?? hint}
         </Text>
       ) : null}
@@ -235,9 +235,9 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
 });
 
 const s = StyleSheet.create({
-  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: SPACE.sm },
   count: { fontFamily: fonts.mono, fontSize: 10.5 }, // own geometry: counter inside the field row
-  box: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: 13, minHeight: 48 },
+  box: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, minHeight: 48 },
   inner: { flex: 1, borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 0, borderRadius: 0 },
   unit: { fontFamily: fonts.mono, fontSize: 12 }, // own geometry: unit inside the field box
   clear: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },

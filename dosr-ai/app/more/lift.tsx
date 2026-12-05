@@ -69,7 +69,7 @@ export default function LiftDetailScreen() {
       onPress={() => router.back()}
       hitSlop={6}
       accessibilityRole="button"
-      style={{ alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingLeft: 10, paddingRight: 14, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}
+      style={{ alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingLeft: SPACE.md, paddingRight: SPACE.lg, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}
     >
       <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
       <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Back</Text>
@@ -151,10 +151,10 @@ export default function LiftDetailScreen() {
 
   const kicker = { fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '700' as const, fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase' as const };
   const stat = (label: string, value: string, accent = false, last = false) => (
-    <View style={{ flex: 1, paddingVertical: 10, alignItems: 'center', borderRightWidth: last ? 0 : 1, borderRightColor: colors.border }}>
+    <View style={{ flex: 1, paddingVertical: SPACE.md, alignItems: 'center', borderRightWidth: last ? 0 : 1, borderRightColor: colors.border }}>
       {/* own geometry: kicker in the three-up stat cells ('SINCE SEP 20') */}
       <Text style={{ fontSize: 9, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.72, textTransform: 'uppercase' }}>{label}</Text>
-      <Text style={{ fontSize: SIZE.sm, color: accent ? colors.emHi : colors.white, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 }}>{value}</Text>
+      <Text style={{ fontSize: SIZE.sm, color: accent ? colors.emHi : colors.white, fontWeight: '800', fontFamily: fonts.mono, marginTop: SPACE.xs }}>{value}</Text>
     </View>
   );
 
@@ -169,7 +169,7 @@ export default function LiftDetailScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 120 }}>
+      <ScrollView contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 120 /* own geometry: scroll-end clearance */ }}>
         {back}
 
         {/* Hero: the lift, your number, the chart */}
@@ -180,7 +180,7 @@ export default function LiftDetailScreen() {
                 {exercise.muscle} · {LIFT_EQUIP_LABEL[exercise.equip] ?? exercise.equip}
               </Text>
               {prToday && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.pill, paddingVertical: 3, paddingLeft: 6, paddingRight: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.pill, paddingVertical: SPACE.xs, paddingLeft: SPACE.sm, paddingRight: 8 }}>
                   <Icon name="star" size={10} color={colors.emHi} strokeWidth={2.4} />
                   {/* own geometry: the PR TODAY badge */}
                   <Text style={{ fontSize: 9, color: colors.emHi, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: 0.5 }}>PR TODAY</Text>
@@ -202,7 +202,7 @@ export default function LiftDetailScreen() {
             </View>
             <View style={{ flexShrink: 1, maxWidth: '58%', alignItems: 'flex-end', gap: SPACE.xs, paddingBottom: SPACE.xs }}>
               {/* The session's sets, so a scrub reads "SEP 20 · 185 lb · 3×8" */}
-              <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.sm, paddingVertical: 3, paddingHorizontal: 7 }}>
+              <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
                 <Text numberOfLines={2} style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.mono, fontWeight: '700', textAlign: 'right' }}>
                   {setsLabel(cur.session.sets, toDisplay, unit)}
                 </Text>
@@ -223,9 +223,9 @@ export default function LiftDetailScreen() {
             />
           </View>
 
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 2, paddingHorizontal: SPACE.lg, paddingBottom: 14 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 2, paddingHorizontal: SPACE.lg, paddingBottom: SPACE.lg }}>
             <Text style={{ fontSize: SIZE.xs, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>{shortDate(shown[0].session.date)}</Text>
-            <View style={{ flexDirection: 'row', gap: SPACE.xs, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, padding: 3 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.xs, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, padding: SPACE.xs }}>
               {(
                 [
                   ['4w', '4W'],
@@ -245,7 +245,7 @@ export default function LiftDetailScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: sel }}
                     hitSlop={{ top: 7, bottom: 7 }}
-                    style={{ minHeight: 30, minWidth: 42, paddingHorizontal: 10, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? colors.em : 'transparent' }}
+                    style={{ minHeight: 30, minWidth: 42, paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? colors.em : 'transparent' }}
                   >
                     <Text style={{ fontSize: SIZE.xs, fontWeight: '800', fontFamily: fonts.extrabold, color: sel ? onAccent : colors.mutedHi }}>{label}</Text>
                   </Pressable>
@@ -264,11 +264,11 @@ export default function LiftDetailScreen() {
 
         {/* Next milestone */}
         {ms && (
-          <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, padding: 14, gap: 10 }}>
+          <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, padding: SPACE.lg, gap: SPACE.md }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <View style={{ flexShrink: 1 }}>
                 <Text style={kicker}>Next milestone</Text>
-                <Text style={{ fontSize: SIZE.lg, color: colors.white, fontWeight: '800', fontFamily: fonts.extrabold, marginTop: 3 }}>
+                <Text style={{ fontSize: SIZE.lg, color: colors.white, fontWeight: '800', fontFamily: fonts.extrabold, marginTop: SPACE.xs }}>
                   {ms.target} {unit}
                   {plates && (
                     <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
@@ -333,7 +333,7 @@ export default function LiftDetailScreen() {
             setLogging(true);
           }}
           accessibilityRole="button"
-          style={{ minHeight: 52, borderRadius: RADIUS.md, backgroundColor: colors.em, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+          style={{ minHeight: 52, borderRadius: RADIUS.md, backgroundColor: colors.em, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm }}
         >
           <Icon name="plus" size={15} color={onAccent} strokeWidth={2.6} />
           <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.13 }}>Log {exercise.l}</Text>
@@ -349,7 +349,7 @@ export default function LiftDetailScreen() {
             </Pressable>
           )}
         </View>
-        <View style={{ gap: 5 }}>
+        <View style={{ gap: SPACE.xs }}>
           {recent.map((p) => {
             const d = p.prev == null ? null : val(p.best) - val(p.prev);
             return (
@@ -361,7 +361,7 @@ export default function LiftDetailScreen() {
                 }}
                 accessibilityRole="button"
                 accessibilityHint="Opens this session to edit or delete"
-                style={({ pressed }) => ({ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: 10, paddingLeft: 11, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.7 : 1 })}
+                style={({ pressed }) => ({ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingLeft: SPACE.md, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, opacity: pressed ? 0.7 : 1 })}
               >
                 {/* own geometry: the fixed 56 px date column */}
                 <View style={{ width: 56 }}>
@@ -370,7 +370,7 @@ export default function LiftDetailScreen() {
                 </View>
                 <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
                   {p.session.sets.map((s, i) => ( // index key: items have no identity (sets, read-only)
-                    <View key={i} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 4, paddingVertical: 2, paddingHorizontal: 5 }}>
+                    <View key={i} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 4, paddingVertical: 2, paddingHorizontal: SPACE.xs }}>
                       {/* own geometry: set chips in a tight wrap row */}
                       <Text style={{ fontSize: 10, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
                         {fmtLiftSet(s, (kg) => Math.round(toDisplay(kg) * 10) / 10)}

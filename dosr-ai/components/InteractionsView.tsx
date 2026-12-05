@@ -155,7 +155,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
           }}
         >
           {/* own geometry: 20 side gutter and 28 bottom are the sheet's frame (4 off the scale either way) */}
-          <ScrollView contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}>
+          <ScrollView contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}>
             <View
               style={{
                 width: 40,
@@ -223,7 +223,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
             </View>
 
             {stage === 'scanning' && (
-              <View style={{ paddingTop: 40, paddingBottom: 20, alignItems: 'center' }}>
+              <View style={{ paddingTop: 40 /* own geometry: above the scale */, paddingBottom: SPACE.xl, alignItems: 'center' }}>
                 {/* own geometry: paddingTop 40 / bottom 20 frame the mascot */}
                 <Mascot pose="scanning" size={96} />
                 <Text
@@ -273,7 +273,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                 {/* Composition */}
                 <ScanSection title="Composition" icon="vial" iconColor={colors.violet}>
                   {/* own geometry: the category pills keep their size and their 5 gap */}
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: SPACE.sm }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.xs, marginBottom: SPACE.sm }}>
                     {Object.entries(analysis.composition).map(([cat, count]) => {
                       const c = CATEGORIES.find((x) => x.id === cat);
                       const col = c?.c || colors.muted;
@@ -284,8 +284,8 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                             backgroundColor: `${col}1a`,
                             borderWidth: 1,
                             borderColor: `${col}33`,
-                            paddingVertical: 3,
-                            paddingHorizontal: 7,
+                            paddingVertical: SPACE.xs,
+                            paddingHorizontal: SPACE.sm,
                             borderRadius: 5,
                           }}
                         >
@@ -439,7 +439,7 @@ function StackPickerSheet({
           }}
         >
           {/* own geometry: 20 side gutter is the sheet's frame (4 off the scale either way) */}
-          <ScrollView contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: SPACE.xl }}>
+          <ScrollView contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter 20 */, paddingBottom: SPACE.xl }}>
             <View
               style={{
                 width: 40,
@@ -500,7 +500,7 @@ function StackPickerSheet({
               </Pressable>
             </View>
             {/* own geometry: gap 6 between the stacked stack rows */}
-            <View style={{ gap: 6 }}>
+            <View style={{ gap: SPACE.sm }}>
               {protocols.map((stack) => {
                 const compounds = (Array.isArray(stack.items) ? stack.items : []).map((i) => i.compound);
                 const flags = checkInteractions(compounds);
@@ -546,7 +546,7 @@ function StackPickerSheet({
                             borderWidth: 1,
                             borderColor: sevLine(worst),
                             // own geometry: the severity badge keeps its size
-                            paddingVertical: 3,
+                            paddingVertical: SPACE.xs,
                             paddingHorizontal: 8,
                             borderRadius: 5,
                           }}
@@ -695,7 +695,7 @@ export function InteractionsView() {
             </Text>
           </View>
           {/* own geometry: the severity counts are a tight row, gap kept */}
-          <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.md }}>
             {(['high', 'medium', 'low'] as Severity[]).map((s) => {
               const n = myInteractions.filter((i) => i.severity === s).length;
               if (n === 0) return null;
@@ -763,7 +763,7 @@ export function InteractionsView() {
               </Text>
             </View>
             {/* own geometry: gap 6 between the stacked pairing rows */}
-            <View style={{ gap: 6 }}>
+            <View style={{ gap: SPACE.sm }}>
               {counters.map((r, i) => ( // index key: items have no identity (derived suggestions, read-only)
                 <View
                   key={i}
@@ -866,7 +866,7 @@ export function InteractionsView() {
                               borderWidth: 1,
                               borderColor: 'rgba(52,211,153,0.3)',
                               paddingVertical: 2.5,
-                              paddingHorizontal: 6,
+                              paddingHorizontal: SPACE.sm,
                               borderRadius: 4,
                             }}
                           >
@@ -884,7 +884,7 @@ export function InteractionsView() {
                               borderWidth: 1,
                               borderColor: 'rgba(167,139,250,0.3)',
                               paddingVertical: 2.5,
-                              paddingHorizontal: 6,
+                              paddingHorizontal: SPACE.sm,
                               borderRadius: 4,
                             }}
                           >
@@ -902,11 +902,11 @@ export function InteractionsView() {
                               borderWidth: 1,
                               borderColor: colors.border,
                               paddingVertical: 2.5,
-                              paddingHorizontal: 6,
+                              paddingHorizontal: SPACE.sm,
                               borderRadius: 4,
                               flexDirection: 'row',
                               alignItems: 'center',
-                              gap: 3,
+                              gap: SPACE.xs,
                             }}
                           >
                             <Icon name="clock" size={9} color={colors.cyan} strokeWidth={2} />
@@ -920,8 +920,8 @@ export function InteractionsView() {
                             backgroundColor: sevDim(i.severity),
                             borderWidth: 1,
                             borderColor: sevLine(i.severity),
-                            paddingVertical: 3,
-                            paddingHorizontal: 7,
+                            paddingVertical: SPACE.xs,
+                            paddingHorizontal: SPACE.sm,
                             borderRadius: 5,
                           }}
                         >

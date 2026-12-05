@@ -143,7 +143,7 @@ function UnitPill({ unit, sel, onPress }: { unit: Unit; sel: boolean; onPress: (
         borderWidth: 1,
         borderColor: sel ? colors.emLine : colors.border,
         borderRadius: RADIUS.sm,
-        paddingVertical: 9,
+        paddingVertical: SPACE.sm,
         paddingHorizontal: 12,
         minWidth: 34,
         alignItems: 'center',
@@ -311,7 +311,7 @@ function CompoundPicker({
 
   return (
     <View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: SPACE.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginBottom: SPACE.md }}>
         <Pressable
           onPress={onBack}
           hitSlop={6}
@@ -479,9 +479,9 @@ function TemplatePreviewSheet({
             maxHeight: '85%',
           }}
         >
-          <ScrollView contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}>
+          <ScrollView contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}>
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: SPACE.lg }} />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6, gap: 10 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACE.sm, gap: SPACE.md }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.5 }}>
                   {template.name}
@@ -507,14 +507,14 @@ function TemplatePreviewSheet({
                 <Icon name="x" size={13} color={colors.muted} />
               </Pressable>
             </View>
-            <View style={{ flexDirection: 'row', gap: 6, marginTop: SPACE.md, marginBottom: 14, flexWrap: 'wrap' }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.md, marginBottom: SPACE.lg, flexWrap: 'wrap' }}>
               <View
                 style={{
                   backgroundColor: colors.emDim,
                   borderWidth: 1,
                   borderColor: colors.emLine,
-                  paddingVertical: 3,
-                  paddingHorizontal: 9,
+                  paddingVertical: SPACE.xs,
+                  paddingHorizontal: SPACE.sm,
                   borderRadius: 5,
                 }}
               >
@@ -527,8 +527,8 @@ function TemplatePreviewSheet({
                   backgroundColor: colors.card,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  paddingVertical: 3,
-                  paddingHorizontal: 9,
+                  paddingVertical: SPACE.xs,
+                  paddingHorizontal: SPACE.sm,
                   borderRadius: 5,
                 }}
               >
@@ -550,7 +550,7 @@ function TemplatePreviewSheet({
             >
               Compounds
             </Text>
-            <View style={{ gap: 6, marginBottom: 18 }}>
+            <View style={{ gap: SPACE.sm, marginBottom: SPACE.lg }}>
               {template.items.map((it, i) => ( // index key: static list (template items)
                 <View
                   key={i}
@@ -558,7 +558,7 @@ function TemplatePreviewSheet({
                     flexDirection: 'row',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    paddingVertical: 10,
+                    paddingVertical: SPACE.md,
                     paddingHorizontal: SPACE.md,
                     backgroundColor: colors.card,
                     ...CARD_DEPTH,
@@ -661,7 +661,7 @@ function CreateProtocolSheet({
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
               keyboardShouldPersistTaps="handled"
             >
               <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: SPACE.lg }} />
@@ -753,7 +753,7 @@ function CreateProtocolSheet({
                     </Text>
                   </View>
 
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: SPACE.sm }}>
                     <Text style={LS}>Compounds ({items.length})</Text>
                     <Pressable
                       onPress={() => setPicker(true)}
@@ -768,7 +768,7 @@ function CreateProtocolSheet({
                         minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 6,
+                        gap: SPACE.sm,
                       }}
                     >
                       <Icon name="plus" size={11} color={colors.em} strokeWidth={2.5} />
@@ -784,8 +784,8 @@ function CreateProtocolSheet({
                         borderColor: colors.border,
                         borderStyle: 'dashed',
                         borderRadius: RADIUS.md,
-                        paddingVertical: 18,
-                        paddingHorizontal: 14,
+                        paddingVertical: SPACE.lg,
+                        paddingHorizontal: SPACE.lg,
                       }}
                     >
                       <Text style={{ fontSize: SIZE.sm, color: colors.muted, textAlign: 'center', fontFamily: fonts.regular }}>
@@ -802,7 +802,7 @@ function CreateProtocolSheet({
                           borderWidth: 1,
                           borderColor: colors.border,
                           borderRadius: RADIUS.md,
-                          paddingVertical: 10,
+                          paddingVertical: SPACE.md,
                           paddingHorizontal: SPACE.md,
                           gap: SPACE.sm,
                         }}
@@ -824,7 +824,7 @@ function CreateProtocolSheet({
                           onChangeText={(v) => updateItem(i, 'dose', v)}
                           placeholder="Your dose + unit (mcg, mg, IU)"
                           placeholderTextColor={colors.muted}
-                          style={[IS, { paddingVertical: 7, fontSize: SIZE.sm, fontFamily: fonts.mono }]}
+                          style={[IS, { paddingVertical: SPACE.sm, fontSize: SIZE.sm, fontFamily: fonts.mono }]}
                         />
                         <FreqChips value={it.freq} onChange={(v) => updateItem(i, 'freq', v)} />
                       </View>
@@ -847,7 +847,7 @@ function CreateProtocolSheet({
                       borderRadius: RADIUS.md,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      marginTop: 6,
+                      marginTop: SPACE.sm,
                     }}
                   >
                     <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: valid ? '#000' : colors.muted, letterSpacing: -0.13 }}>
@@ -909,7 +909,7 @@ function CompoundEditRow({
         borderRadius: RADIUS.md,
         paddingVertical: SPACE.md,
         paddingHorizontal: SPACE.md,
-        gap: 10,
+        gap: SPACE.md,
       }}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -938,7 +938,7 @@ function CompoundEditRow({
 
       <View>
         <Text style={subLabel}>Dose</Text>
-        <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.sm, alignItems: 'center' }}>
           <AppTextInput
             maxLength={8}
             value={dose.num}
@@ -977,7 +977,7 @@ function CompoundEditRow({
         />
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 7 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
         <View style={{ flex: 1 }}>
           <Text style={subLabel}>Start</Text>
           <DatePickerField
@@ -1026,9 +1026,9 @@ function CompoundEditRow({
             style={[
               IS,
               {
-                marginTop: 6,
+                marginTop: SPACE.sm,
                 paddingVertical: SPACE.sm,
-                paddingHorizontal: 10,
+                paddingHorizontal: SPACE.md,
                 fontSize: SIZE.sm,
                 fontFamily: fonts.mono,
                 fontWeight: '600',
@@ -1123,11 +1123,11 @@ function EditStackSheet({
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
               keyboardShouldPersistTaps="handled"
             >
               <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: SPACE.lg }} />
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14, gap: 10 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACE.lg, gap: SPACE.md }}>
                 <View style={{ flex: 1 }}>
                   <Text
                     style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 1.1, textTransform: 'uppercase' }}
@@ -1224,11 +1224,11 @@ function EditStackSheet({
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: RADIUS.md,
-                      paddingVertical: 11,
+                      paddingVertical: SPACE.md,
                       paddingHorizontal: SPACE.md,
                     }}
                   >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: SPACE.sm }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.sm }}>
                       <Icon name="rotate" size={11} color={colors.mutedHi} strokeWidth={2} />
                       <Text
                         style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1, textTransform: 'uppercase' }}
@@ -1238,7 +1238,7 @@ function EditStackSheet({
                     </View>
                     <View style={{ flexDirection: 'row', gap: SPACE.sm, alignItems: 'flex-end' }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', marginBottom: 3, letterSpacing: 0.45, textTransform: 'uppercase', fontFamily: fonts.semibold }}>
+                        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', marginBottom: SPACE.xs, letterSpacing: 0.45, textTransform: 'uppercase', fontFamily: fonts.semibold }}>
                           Weeks on
                         </Text>
                         <AppTextInput
@@ -1248,11 +1248,11 @@ function EditStackSheet({
                           placeholder="—"
                           placeholderTextColor={colors.muted}
                           keyboardType="number-pad"
-                          style={[IS, { paddingVertical: 7, textAlign: 'center', fontFamily: fonts.mono, fontWeight: '700' }]}
+                          style={[IS, { paddingVertical: SPACE.sm, textAlign: 'center', fontFamily: fonts.mono, fontWeight: '700' }]}
                         />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', marginBottom: 3, letterSpacing: 0.45, textTransform: 'uppercase', fontFamily: fonts.semibold }}>
+                        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', marginBottom: SPACE.xs, letterSpacing: 0.45, textTransform: 'uppercase', fontFamily: fonts.semibold }}>
                           Weeks off
                         </Text>
                         <AppTextInput
@@ -1262,7 +1262,7 @@ function EditStackSheet({
                           placeholder="—"
                           placeholderTextColor={colors.muted}
                           keyboardType="number-pad"
-                          style={[IS, { paddingVertical: 7, textAlign: 'center', fontFamily: fonts.mono, fontWeight: '700' }]}
+                          style={[IS, { paddingVertical: SPACE.sm, textAlign: 'center', fontFamily: fonts.mono, fontWeight: '700' }]}
                         />
                       </View>
                     </View>
@@ -1288,7 +1288,7 @@ function EditStackSheet({
                         minHeight: 44,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 6,
+                        gap: SPACE.sm,
                       }}
                     >
                       <Icon name="plus" size={11} color={colors.em} strokeWidth={2.5} />
@@ -1304,8 +1304,8 @@ function EditStackSheet({
                         borderColor: colors.border,
                         borderStyle: 'dashed',
                         borderRadius: RADIUS.md,
-                        paddingVertical: 18,
-                        paddingHorizontal: 14,
+                        paddingVertical: SPACE.lg,
+                        paddingHorizontal: SPACE.lg,
                       }}
                     >
                       <Text style={{ fontSize: SIZE.sm, color: colors.muted, textAlign: 'center', fontFamily: fonts.regular }}>
@@ -1329,7 +1329,7 @@ function EditStackSheet({
                   <Pressable
                     onPress={onClose}
                     hitSlop={6}
-                    style={{ alignSelf: 'center', paddingVertical: SPACE.md, paddingHorizontal: 18, minHeight: 44, justifyContent: 'center' }}
+                    style={{ alignSelf: 'center', paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, minHeight: 44, justifyContent: 'center' }}
                   >
                     <Text
                       style={{
@@ -1417,7 +1417,7 @@ export default function StacksScreen() {
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 138, gap: SPACE.md }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 138 /* own geometry: scroll-end clearance */, gap: SPACE.md }}
         showsVerticalScrollIndicator={false}
       >
         {/* Header: back, centred title, + new stack (same shape as the split headers) */}
@@ -1431,7 +1431,7 @@ export default function StacksScreen() {
           >
             <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
           </Pressable>
-          <View style={{ flex: 1, alignItems: 'center', gap: 3 }}>
+          <View style={{ flex: 1, alignItems: 'center', gap: SPACE.xs }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>Protocols</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, lineHeight: 30.8, letterSpacing: -0.84 }}>
               Stacks
@@ -1457,14 +1457,14 @@ export default function StacksScreen() {
               borderColor: colors.border,
               borderStyle: 'dashed',
               borderRadius: RADIUS.lg,
-              paddingTop: 20,
+              paddingTop: SPACE.xl,
               paddingHorizontal: SPACE.lg,
-              paddingBottom: 18,
+              paddingBottom: SPACE.lg,
               alignItems: 'center',
               gap: SPACE.xs,
             }}
           >
-            <View style={{ marginBottom: 6 }}>
+            <View style={{ marginBottom: SPACE.sm }}>
               <Mascot pose="idle" size={84} />
             </View>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.white, textAlign: 'center' }}>
@@ -1476,7 +1476,7 @@ export default function StacksScreen() {
             <Pressable
               onPress={openNew}
               accessibilityRole="button"
-              style={{ marginTop: SPACE.md, minHeight: 44, paddingHorizontal: 18, borderRadius: RADIUS.md, backgroundColor: colors.em, flexDirection: 'row', alignItems: 'center', gap: 7 }}
+              style={{ marginTop: SPACE.md, minHeight: 44, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.md, backgroundColor: colors.em, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}
             >
               <Icon name="plus" size={15} color={onAccent} strokeWidth={2.6} />
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, fontWeight: '800', color: onAccent }}>New stack</Text>

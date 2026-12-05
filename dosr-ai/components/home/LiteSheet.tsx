@@ -86,7 +86,7 @@ export function LiteSheet({
           <SheetScroll drag={drag} automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }}>
             {children}
           </SheetScroll>
-          {footer ? <View style={{ paddingHorizontal: SPACE.lg, paddingBottom: 30, paddingTop: SPACE.sm, gap: SPACE.sm }}>{footer}</View> : <View style={{ height: 0 }} />}
+          {footer ? <View style={{ paddingHorizontal: SPACE.lg, paddingBottom: 30 /* own geometry: scroll-end clearance */, paddingTop: SPACE.sm, gap: SPACE.sm }}>{footer}</View> : <View style={{ height: 0 }} />}
         </Animated.View>
         </Animated.View>
       </KeyboardAvoidingView>

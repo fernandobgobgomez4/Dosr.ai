@@ -39,7 +39,7 @@ export function RouteNote({ compound, onLeave }: { compound: string; onLeave?: (
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${info.chip}. ${open ? 'Hide' : 'Show'} the difference`}
         hitSlop={6}
-        style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.emLine, backgroundColor: colors.emDim, borderRadius: RADIUS.pill, paddingHorizontal: 10, paddingVertical: SPACE.xs }}
+        style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderColor: colors.emLine, backgroundColor: colors.emDim, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.md, paddingVertical: SPACE.xs }}
       >
         <Icon name="droplet" size={11} color={colors.em} />
         {/* own geometry: the route pill keeps its label size */}
@@ -50,7 +50,7 @@ export function RouteNote({ compound, onLeave }: { compound: string; onLeave?: (
       {open && (
         <View style={{ gap: SPACE.md, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: SPACE.md }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.text }}>{info.line}</Text>
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: SPACE.sm }}>
             <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
               <View style={{ width: 56 }} />
               <Text style={{ flex: 1, fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.mutedHi, letterSpacing: 0.4 }}>UNDER THE SKIN</Text>

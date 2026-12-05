@@ -254,12 +254,12 @@ export default function QuickLogScreen() {
       {/* SHEET */}
       <View style={{ flex: 1, backgroundColor: k.card, borderWidth: 2, borderBottomWidth: 0, borderColor: k.line, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, paddingTop: SPACE.md, gap: SPACE.md }}>
         <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: k.line, alignSelf: 'center' }} />
-        <View style={{ paddingHorizontal: 20 }}>
+        <View style={{ paddingHorizontal: 20 /* own geometry: screen gutter 20 */ }}>
           <SheetTitle title="Quick log" sub="Say it, type it, snap it. We sort it out." onClose={() => router.back()} />
         </View>
-        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 170, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 170 /* own geometry: scroll-end clearance */, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
           {/* which meal */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginRight: -20 }} contentContainerStyle={{ gap: SPACE.sm, paddingRight: 20 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginRight: -20 /* own geometry: edge bleed, pairs with paddingRight 20 */ }} contentContainerStyle={{ gap: SPACE.sm, paddingRight: 20 /* own geometry: pairs with the -20 edge bleed */ }}>
             {n.meals.map((m) => {
               const on = m.id === meal;
               const label =
@@ -289,7 +289,7 @@ export default function QuickLogScreen() {
                   height={38}
                   onPress={() => setMeal(m.id)}
                   left={lifts ? <Dumbbell color={on ? A.ink : k.white} /> : undefined}
-                  style={{ gap: 6 }}
+                  style={{ gap: SPACE.sm }}
                 />
               );
             })}
@@ -350,12 +350,12 @@ export default function QuickLogScreen() {
                         text={x.unsure ? 'check this · tap' : x.guessedSize ? 'guessed size · tap' : 'from pantry'}
                         color={x.unsure || x.guessedSize ? A.amber : k.accent}
                         textColor={A.ink}
-                        style={{ position: 'absolute', top: -12, right: 12, paddingVertical: 3, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }}
+                        style={{ position: 'absolute', top: -12, right: 12, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }}
                       />
                     )}
                     <Pressable onPress={() => setSwap(x.i)} accessibilityRole="button" accessibilityLabel={food ? `Change ${food.name}` : `Pick a food for ${x.text}`} feel="dim" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                       {food ? <Sticker id={stickerFor(food)} size={40} /> : <View style={{ width: 40, height: 40 }} />}
-                      <View style={{ flex: 1, gap: 3 }}>
+                      <View style={{ flex: 1, gap: SPACE.xs }}>
                         {food && t ? (
                           <>
                             <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
@@ -382,7 +382,7 @@ export default function QuickLogScreen() {
                       </View>
                     </Pressable>
                     {food ? (
-                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                      <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                         {([-1, 1] as const).map((dir) => (
                           <Pressable
                             key={dir}
@@ -439,7 +439,7 @@ export default function QuickLogScreen() {
             </>
           )}
         </ScrollView>
-        <Footer style={{ backgroundColor: k.card, paddingBottom: 28 }}>
+        <Footer style={{ backgroundColor: k.card, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}>
           {matched.length > 0 && <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} />}
           <Btn label="Open on the plate instead" kind="secondary" size="lg" onPress={openPlate} />
         </Footer>

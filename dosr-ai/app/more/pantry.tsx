@@ -130,7 +130,7 @@ export default function PantryScreen() {
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 130, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 130 /* own geometry: scroll-end clearance */, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
           <View style={{ alignItems: 'center', gap: 2 }}>
@@ -142,7 +142,7 @@ export default function PantryScreen() {
           <IconBtn name="search" label="Add to pantry" onPress={() => setAdding({})} />
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SPACE.sm, paddingRight: 20 }} style={{ marginRight: -20 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SPACE.sm, paddingRight: 20 /* own geometry: pairs with the -20 edge bleed */ }} style={{ marginRight: -20 /* own geometry: edge bleed, pairs with paddingRight 20 */ }}>
           <Chip label={`All · ${kitchen.pantry.length}`} on={filter === 'all'} color="white" height={38} onPress={() => setFilter('all')} />
           <Chip label={`Low · ${count('low')}`} dot={A.amber} on={filter === 'low'} color="white" height={38} onPress={() => setFilter('low')} />
           <Chip label={`Out · ${count('out')}`} on={filter === 'out'} color="white" height={38} onPress={() => setFilter('out')} />
@@ -160,7 +160,7 @@ export default function PantryScreen() {
             const starters = filter === 'all' || filter === shelf.id ? starterFoods(shelf.id).filter((f) => !kitchen.inPantry(f)).slice(0, filter === shelf.id ? 8 : 4) : [];
             const total = kitchen.pantry.filter((i) => i.shelf === shelf.id).length;
             return (
-              <View key={shelf.id} style={{ gap: 6 }}>
+              <View key={shelf.id} style={{ gap: SPACE.sm }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                     <View style={{ width: 6, height: 16, borderRadius: 3, backgroundColor: color }} />
@@ -176,7 +176,7 @@ export default function PantryScreen() {
                   {/* the shelf board the stickers stand on */}
                   <View style={{ position: 'absolute', left: 0, right: 0, top: 54, height: 12, borderRadius: RADIUS.sm, backgroundColor: k.line }} />
                   <View style={{ position: 'absolute', left: 0, right: 0, top: 54, height: 4, borderRadius: 2, backgroundColor: A.hair }} />
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: SPACE.lg, gap: 10, paddingTop: 6 /* own geometry: stickers sit on the shelf line at top 54 */ }}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: SPACE.lg, gap: 10 /* own geometry: stickers sit on the shelf line at top 54 */, paddingTop: 6 /* own geometry: stickers sit on the shelf line at top 54 */ }}>
                     {items.map((i) => (
                       <Pressable
                         key={i.id}
@@ -186,7 +186,7 @@ export default function PantryScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={`${i.name}, ${i.status}. Tap to change, hold to remove.`}
                         feel="scale"
-                        style={{ width: 72, alignItems: 'center', gap: 6 }}
+                        style={{ width: 72, alignItems: 'center', gap: SPACE.sm }}
                       >
                         <View>
                           <Sticker id={stickerFor(i.name)} size={56} opacity={i.status === 'out' ? 0.28 : 1} />
@@ -202,7 +202,7 @@ export default function PantryScreen() {
                       </Pressable>
                     ))}
                     {starters.map((f) => (
-                      <Pressable key={f.id} onPress={() => { haptic('light'); kitchen.addToPantry(f); }} accessibilityRole="button" accessibilityLabel={`Add ${f.name}`} style={{ width: 72, alignItems: 'center', gap: 6 }}>
+                      <Pressable key={f.id} onPress={() => { haptic('light'); kitchen.addToPantry(f); }} accessibilityRole="button" accessibilityLabel={`Add ${f.name}`} style={{ width: 72, alignItems: 'center', gap: SPACE.sm }}>
                         <Sticker id={stickerFor(f)} size={56} opacity={0.3} />
                         <Text style={{ fontSize: 10 /* own geometry: 72 px sticker column */, ...BOLD, color: A.dim, textAlign: 'center' }} numberOfLines={1}>
                           + {f.name.replace(/\s*\(.*?\)/g, '')}
@@ -252,7 +252,7 @@ export default function PantryScreen() {
           ].map((b) => (
             <View key={b.l} style={{ flex: 1 }}>
               <Btn label={b.l} onPress={b.on} size="xl" left={b.icon} style={{ height: 52 }} disabled={snap === 'busy'} />
-              <Tag text="Pro" style={{ position: 'absolute', top: -9, right: 10, paddingVertical: 3, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }} />
+              <Tag text="Pro" style={{ position: 'absolute', top: -9, right: 10, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }} />
             </View>
           ))}
           <IconBtn label="Scan a barcode" onPress={() => setAdding({ scan: true })} size={52}>
@@ -324,7 +324,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 60, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 60 /* own geometry: scroll-end clearance */, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back to shelves" onPress={onBack} iconSize={16} />
           <View style={{ alignItems: 'center', gap: 2 }}>
@@ -348,7 +348,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
           <AppTextInput maxLength={80} value={q} onChangeText={setQ} placeholder={`Search ${shelf === 'veg' ? 'veg & extras' : meta.l.toLowerCase()}`} placeholderTextColor={A.muted} style={{ flex: 1, fontSize: SIZE.md, ...BOLD, color: k.white }} />
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SPACE.sm, paddingRight: 20 }} style={{ marginRight: -20 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SPACE.sm, paddingRight: 20 /* own geometry: pairs with the -20 edge bleed */ }} style={{ marginRight: -20 /* own geometry: edge bleed, pairs with paddingRight 20 */ }}>
           {(
             [
               ['az', 'A–Z'],
@@ -362,7 +362,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
         </ScrollView>
 
         <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-          <View style={{ flex: 1, gap: 6 }}>
+          <View style={{ flex: 1, gap: SPACE.sm }}>
             {items.length === 0 && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, paddingVertical: SPACE.sm }}>Nothing on this shelf yet. Tap + to add.</Text>}
             {items.map((i) => {
               const food = i.foodId ? kitchen.find(i.foodId) : undefined;
@@ -417,7 +417,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
         </View>
         {/* Suggestions under the list, in any sort (Alex 1.0.5: "suggestions on A to Z") */}
         {suggestions.length > 0 && (
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: SPACE.sm }}>
             <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted, letterSpacing: 0.4, marginTop: SPACE.xs }}>SUGGESTIONS</Text>
             {suggestions.map((f) => (
               <Pressable

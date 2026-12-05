@@ -148,7 +148,7 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
         <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Invite friends</Text>
       </View>
       <Text style={{ ...TYPE.rowTitle, color: colors.white }}>{title}</Text>
-      <Text style={{ ...TYPE.body, color: colors.mutedHi, marginTop: 3 }}>{body}</Text>
+      <Text style={{ ...TYPE.body, color: colors.mutedHi, marginTop: SPACE.xs }}>{body}</Text>
 
       <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.md }}>
         {tiles.map((t) => (
@@ -162,7 +162,7 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
               borderColor: t.on ? colors.emLine : colors.border,
               backgroundColor: t.on ? colors.emDim : colors.surface,
               paddingTop: 10, // own geometry: three-up tile
-              paddingBottom: 9,
+              paddingBottom: SPACE.sm,
               alignItems: 'center',
               gap: SPACE.xs,
             }}

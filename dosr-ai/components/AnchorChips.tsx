@@ -20,7 +20,7 @@ export function AnchorChips({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: center ? 'center' : 'flex-start' }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, justifyContent: center ? 'center' : 'flex-start' }}>
       {ANCHORS.map((a) => {
         const on = value === a.key;
         return (

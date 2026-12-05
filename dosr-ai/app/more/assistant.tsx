@@ -545,7 +545,7 @@ export default function AssistantScreen() {
             alignItems: 'center',
             gap: SPACE.md,
             paddingHorizontal: SPACE.lg,
-            paddingTop: 14,
+            paddingTop: SPACE.lg,
             paddingBottom: SPACE.md,
           }}
         >
@@ -581,7 +581,7 @@ export default function AssistantScreen() {
             >
               Your AI coach
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: 3 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.xs }}>
               <Text
                 style={{
                   fontSize: SIZE.xl,
@@ -623,7 +623,7 @@ export default function AssistantScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{
             paddingHorizontal: SPACE.lg,
-            paddingTop: 6,
+            paddingTop: SPACE.sm,
             paddingBottom: SPACE.sm,
             gap: SPACE.sm,
           }}
@@ -640,7 +640,7 @@ export default function AssistantScreen() {
                 style={{
                   flexDirection: isUser ? 'row-reverse' : 'row',
                   alignItems: 'flex-start',
-                  gap: 7,
+                  gap: SPACE.sm,
                 }}
               >
                 <View
@@ -652,7 +652,7 @@ export default function AssistantScreen() {
                     borderTopRightRadius: RADIUS.lg,
                     borderBottomLeftRadius: isUser ? RADIUS.lg : 4, // 4 = the bubble's tail corner
                     borderBottomRightRadius: isUser ? 4 : RADIUS.lg,
-                    paddingVertical: 10,
+                    paddingVertical: SPACE.md,
                     paddingHorizontal: SPACE.md,
                     maxWidth: '86%',
                   }}
@@ -670,7 +670,7 @@ export default function AssistantScreen() {
                     {m.text}
                   </Text>
                   {!isUser && !!m.basis && (
-                    <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 6 }}>{m.basis}</Text>
+                    <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: SPACE.sm }}>{m.basis}</Text>
                   )}
                   {!isUser && m.local && (
                     <Text
@@ -678,7 +678,7 @@ export default function AssistantScreen() {
                         fontSize: SIZE.xs,
                         color: colors.muted,
                         fontFamily: fonts.regular,
-                        marginTop: 5,
+                        marginTop: SPACE.xs,
                       }}
                     >
                       Answered on-device — the AI coach couldn&apos;t be reached. Ask again in a moment for a full reply.
@@ -705,7 +705,7 @@ export default function AssistantScreen() {
           {thinking && (
             <Animated.View
               entering={FadeIn.duration(MOTION.duration.fast)}
-              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 7 }}
+              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm }}
             >
               <CoachPanda size={38} pose="thinking" still />
               <View
@@ -717,8 +717,8 @@ export default function AssistantScreen() {
                   borderTopRightRadius: RADIUS.lg,
                   borderBottomLeftRadius: 4, // the bubble's tail corner
                   borderBottomRightRadius: RADIUS.lg,
-                  paddingVertical: 11,
-                  paddingHorizontal: 14,
+                  paddingVertical: SPACE.md,
+                  paddingHorizontal: SPACE.lg,
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: SPACE.xs,
@@ -744,7 +744,7 @@ export default function AssistantScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 5, paddingRight: 4 }}
+              contentContainerStyle={{ gap: SPACE.xs, paddingRight: 4 }}
               keyboardShouldPersistTaps="handled"
             >
               {suggestions.map((s, i) => (
@@ -762,11 +762,11 @@ export default function AssistantScreen() {
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: RADIUS.lg,
-                      paddingVertical: 9,
+                      paddingVertical: SPACE.sm,
                       paddingHorizontal: SPACE.md,
                       flexDirection: 'row',
                       alignItems: 'center',
-                      gap: 5,
+                      gap: SPACE.xs,
                       opacity: thinking ? 0.5 : 1,
                     }}
                   >
@@ -798,7 +798,7 @@ export default function AssistantScreen() {
             fontFamily: fonts.regular,
             paddingHorizontal: SPACE.xl,
             paddingTop: 2,
-            paddingBottom: 6,
+            paddingBottom: SPACE.sm,
           }}
         >
           {EDUCATIONAL_DISCLAIMER}
@@ -809,9 +809,9 @@ export default function AssistantScreen() {
           style={{
             flexDirection: 'row',
             alignItems: 'flex-end',
-            gap: 7,
+            gap: SPACE.sm,
             paddingHorizontal: SPACE.lg,
-            paddingTop: 6,
+            paddingTop: SPACE.sm,
             paddingBottom: kbVisible ? 10 : 12,
             borderTopWidth: 1,
             borderTopColor: colors.sub,
@@ -833,7 +833,7 @@ export default function AssistantScreen() {
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: RADIUS.lg,
-              paddingVertical: 10,
+              paddingVertical: SPACE.md,
               paddingHorizontal: SPACE.md,
               color: colors.white,
               fontSize: SIZE.sm,
@@ -884,9 +884,9 @@ export default function AssistantScreen() {
                 borderTopRightRadius: RADIUS.sheet,
                 borderWidth: 1,
                 borderColor: colors.border,
-                paddingTop: 22,
-                paddingHorizontal: 20,
-                paddingBottom: 28,
+                paddingTop: SPACE.xl,
+                paddingHorizontal: 20, // own geometry: screen gutter 20
+                paddingBottom: 28, // own geometry: scroll-end clearance
               }}
             >
               <View
@@ -896,10 +896,10 @@ export default function AssistantScreen() {
                   borderRadius: 2,
                   backgroundColor: colors.border,
                   alignSelf: 'center',
-                  marginBottom: 18,
+                  marginBottom: SPACE.lg,
                 }}
               />
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: SPACE.md }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.md }}>
                 <Icon name={'spark' as IconName} size={18} color={colors.em} strokeWidth={2} />
                 <Text
                   style={{
@@ -919,7 +919,7 @@ export default function AssistantScreen() {
                   color: colors.text,
                   fontFamily: fonts.regular,
                   lineHeight: 20,
-                  marginBottom: 10,
+                  marginBottom: SPACE.md,
                 }}
               >
                 To answer your questions, the AI Coach sends your message and your relevant tracked
@@ -934,7 +934,7 @@ export default function AssistantScreen() {
                   color: colors.mutedHi,
                   fontFamily: fonts.regular,
                   lineHeight: 17,
-                  marginBottom: 18,
+                  marginBottom: SPACE.lg,
                 }}
               >
                 Your data is sent only to generate coach replies. You can keep using the rest of the
@@ -945,7 +945,7 @@ export default function AssistantScreen() {
                 style={{
                   backgroundColor: colors.em,
                   borderRadius: RADIUS.md,
-                  paddingVertical: 15,
+                  paddingVertical: SPACE.lg,
                   minHeight: 50,
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -966,11 +966,11 @@ export default function AssistantScreen() {
               <Pressable
                 onPress={dismissConsent}
                 style={{
-                  paddingVertical: 13,
+                  paddingVertical: SPACE.md,
                   minHeight: 44,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  marginTop: 6,
+                  marginTop: SPACE.sm,
                 }}
               >
                 <Text

@@ -123,12 +123,12 @@ export function ReminderAsk() {
             borderWidth: 1,
             borderColor: colors.sub,
             paddingHorizontal: SPACE.xl,
-            paddingTop: 10,
-            paddingBottom: 34,
+            paddingTop: SPACE.md,
+            paddingBottom: 34, // own geometry: scroll-end clearance
             alignItems: 'center',
           }}
         >
-          <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.sub, marginBottom: 10 }} />
+          <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.sub, marginBottom: SPACE.md }} />
           <Image source={require('../assets/mascot/proud.png')} style={{ width: 96, height: 96 }} resizeMode="contain" />
           <Text style={{ fontSize: SIZE.xl, lineHeight: 27, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.6, color: title, textAlign: 'center', marginTop: SPACE.xs }}>
             Want a nudge when your next dose is due?
@@ -147,11 +147,11 @@ export function ReminderAsk() {
             }}
             haptic={null}
             scaleTo={0.98}
-            style={{ alignSelf: 'stretch', height: 56, borderRadius: RADIUS.lg, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center', marginTop: 22 }}
+            style={{ alignSelf: 'stretch', height: 56, borderRadius: RADIUS.lg, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center', marginTop: SPACE.xl }}
           >
             <Text style={{ fontSize: 16 /* own geometry: matches FirstDosePaywall CTA */, fontFamily: fonts.bold, fontWeight: '700', color: '#04110b', letterSpacing: -0.2 }}>Turn on reminders</Text>
           </Bounce>
-          <Pressable onPress={() => close('no')} hitSlop={10} style={{ paddingVertical: 14 }}>
+          <Pressable onPress={() => close('no')} hitSlop={10} style={{ paddingVertical: SPACE.lg }}>
             <Text style={{ fontSize: SIZE.md, fontFamily: fonts.medium, fontWeight: '500', color: body }}>Not now</Text>
           </Pressable>
         </Pressable>

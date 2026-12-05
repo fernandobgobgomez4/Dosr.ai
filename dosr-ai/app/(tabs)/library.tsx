@@ -33,7 +33,7 @@ import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { useSelectPop } from '../../components/SelectPop';
 import { useAppData } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
-import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, compoundKey, compoundMatchesQuery, compoundSearchKeys, resolveCompound, type Compound } from '../../lib/compounds';
+import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, hasHl, compoundKey, compoundMatchesQuery, compoundSearchKeys, resolveCompound, type Compound } from '../../lib/compounds';
 import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
 import { haptic } from '../../lib/haptics';
@@ -156,7 +156,7 @@ function StackPickerSheet({
             maxHeight: '92%',
           }}
         >
-          <ScrollView contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}>
+          <ScrollView contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}>
             <View
               style={{
                 width: 40,
@@ -275,7 +275,7 @@ function StackPickerSheet({
                           borderWidth: 1,
                           borderColor: colors.emLine,
                           borderRadius: RADIUS.sm,
-                          paddingVertical: 3,
+                          paddingVertical: SPACE.xs,
                           paddingHorizontal: 8,
                         }}
                       >
@@ -479,7 +479,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 120 }}
+        contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 120 /* own geometry: scroll-end clearance */ }}
       >
         {/* Back */}
         <Pressable
@@ -569,8 +569,8 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                   backgroundColor: risk.bg,
                   borderWidth: 1,
                   borderColor: risk.line,
-                  paddingVertical: 3,
-                  paddingHorizontal: 7,
+                  paddingVertical: SPACE.xs,
+                  paddingHorizontal: SPACE.sm,
                   borderRadius: 5,
                 }}
               >
@@ -593,7 +593,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                     borderWidth: 1,
                     borderColor: colors.violetLine,
                     paddingVertical: 2,
-                    paddingHorizontal: 7,
+                    paddingHorizontal: SPACE.sm,
                     borderRadius: 5,
                   }}
                 >
@@ -620,7 +620,8 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                 marginTop: SPACE.xs,
               }}
             >
-              {compound.cls} · t½ {compound.hl} · {compound.unit}
+              {/* A custom with no half-life drops the "t½" part instead of showing "t½ ·". */}
+              {[compound.cls, hasHl(compound.hl) && `t½ ${compound.hl}`, compound.unit].filter(Boolean).join(' · ')}
             </Text>
           </View>
         </View>
@@ -636,12 +637,15 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
         )}
 
         {/* Category / Half-life / Route */}
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
           {[
             { l: 'Category', v: cmeta.l },
             { l: 'Half-life', v: compound.hl },
             { l: 'Route', v: compound.route },
-          ].map((m) => (
+          ]
+            // No half-life on a custom = no empty HALF-LIFE tile; the other two share the row.
+            .filter((m) => m.l !== 'Half-life' || hasHl(m.v))
+            .map((m) => (
             <View
               key={m.l}
               style={{
@@ -1011,7 +1015,7 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                         borderColor: `${sevC}33`,
                         borderRadius: 5,
                         paddingVertical: 2,
-                        paddingHorizontal: 7,
+                        paddingHorizontal: SPACE.sm,
                       }}
                     >
                       <Text
@@ -1246,7 +1250,7 @@ function CustomCompoundSheet({
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -1341,7 +1345,7 @@ function CustomCompoundSheet({
                 {/* Category chips */}
                 <View>
                   <Text style={LS}>Category</Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.xs }}>
                     {CATEGORIES.map((c) => (
                       <Chip
                         key={c.id}
@@ -1357,7 +1361,7 @@ function CustomCompoundSheet({
                 {/* Risk */}
                 <View>
                   <Text style={LS}>Risk</Text>
-                  <View style={{ flexDirection: 'row', gap: 5 }}>
+                  <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
                     {RISK_OPTIONS.map((r) => {
                       const tint =
                         r === 'High' ? colors.red : r === 'Medium' ? colors.amber : colors.em;
@@ -1418,7 +1422,7 @@ function CustomCompoundSheet({
                 {/* Route */}
                 <View>
                   <Text style={LS}>Default route</Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.xs }}>
                     {ROUTES.map((r) => (
                       <Chip key={r} label={r} active={route === r} onPress={() => setRoute(r)} />
                     ))}
@@ -1571,7 +1575,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -1720,7 +1724,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   {/* Category — chip picker, ends with "I don't know" */}
                   <View>
                     <Text style={LS}>Category *</Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.xs }}>
                       {[...CATEGORIES.map((c) => c.l), "I don't know"].map((label) => {
                         const sel = category === label;
                         const meta = CATEGORIES.find((c) => c.l === label);
@@ -2007,7 +2011,7 @@ const CompoundRow = React.memo(function CompoundRow({
                   borderWidth: 1,
                   borderColor: colors.violetLine,
                   paddingVertical: 1.5,
-                  paddingHorizontal: 6,
+                  paddingHorizontal: SPACE.sm,
                   borderRadius: 4,
                 }}
               >
@@ -2034,7 +2038,7 @@ const CompoundRow = React.memo(function CompoundRow({
               marginTop: 2,
             }}
           >
-            {item.cls} · t½ {item.hl} · {item.unit}
+            {[item.cls, hasHl(item.hl) && `t½ ${item.hl}`, item.unit].filter(Boolean).join(' · ')}
           </Text>
         </View>
         <View
@@ -2045,8 +2049,8 @@ const CompoundRow = React.memo(function CompoundRow({
               backgroundColor: risk.bg,
               borderWidth: 1,
               borderColor: risk.line,
-              paddingVertical: 3,
-              paddingHorizontal: 7,
+              paddingVertical: SPACE.xs,
+              paddingHorizontal: SPACE.sm,
               borderRadius: 5,
             }}
           >
@@ -2255,7 +2259,7 @@ export default function LibraryScreen() {
             borderColor: colors.border,
             borderRadius: RADIUS.md,
             paddingVertical: SPACE.md,
-            paddingLeft: 36,
+            paddingLeft: 36, // own geometry: above the scale
             paddingRight: q ? 40 : SPACE.md,
             color: colors.white,
             fontSize: SIZE.sm,
@@ -2363,7 +2367,7 @@ export default function LibraryScreen() {
         data={list}
         keyExtractor={(item) => String(item.id)}
         ListHeaderComponent={header}
-        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 120, gap: SPACE.md }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 120 /* own geometry: scroll-end clearance */, gap: SPACE.md }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         // Smooth reflow when rows are added/removed (e.g. a custom compound is
@@ -2384,7 +2388,7 @@ export default function LibraryScreen() {
               fontSize: SIZE.sm,
               color: colors.muted,
               textAlign: 'center',
-              paddingTop: 32,
+              paddingTop: 32, // own geometry: above the scale
               fontFamily: fonts.regular,
             }}
           >
@@ -2467,7 +2471,7 @@ function CategorySheet({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} feel="none" accessibilityLabel="Close" />
-        <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderColor: colors.border, paddingTop: SPACE.md, paddingHorizontal: SPACE.lg, paddingBottom: 34, gap: SPACE.lg }}>
+        <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderColor: colors.border, paddingTop: SPACE.md, paddingHorizontal: SPACE.lg, paddingBottom: 34 /* own geometry: scroll-end clearance */, gap: SPACE.lg }}>
           <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center' }} />
           <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white, textAlign: 'center' }}>Show me</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>

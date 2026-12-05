@@ -1248,15 +1248,15 @@ function PandaPeek({ name, reduced }: { name: string; reduced: boolean }) {
 }
 
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, height: 48 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 /* own geometry: screen gutter 20 */, height: 48 },
   headText: { fontSize: SIZE.sm, fontFamily: fonts.regular },
   prog: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
   progText: { fontSize: SIZE.xs, fontFamily: fonts.mono },
   // 22 side gutter kept: the three-up segments ("A cycle or two") already run edge to edge at 375pt.
-  strip: { marginHorizontal: 22, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
+  strip: { marginHorizontal: SPACE.xl, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
   stripText: { fontSize: SIZE.xs, fontFamily: fonts.mono, letterSpacing: 0.4 },
-  body: { paddingHorizontal: 22, paddingTop: SPACE.lg, paddingBottom: 20 },
-  foot: { paddingHorizontal: 22, paddingTop: SPACE.sm, paddingBottom: SPACE.sm },
+  body: { paddingHorizontal: SPACE.xl, paddingTop: SPACE.lg, paddingBottom: SPACE.xl },
+  foot: { paddingHorizontal: SPACE.xl, paddingTop: SPACE.sm, paddingBottom: SPACE.sm },
   title: { fontSize: SIZE.xl, lineHeight: 28, letterSpacing: -0.7, fontFamily: fonts.bold, marginBottom: SPACE.sm },
   sub: { fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, marginBottom: SPACE.lg },
   label: { fontSize: SIZE.xs, letterSpacing: 1.2, textTransform: 'uppercase', fontFamily: fonts.mono, marginBottom: SPACE.sm },
@@ -1272,14 +1272,14 @@ const s = StyleSheet.create({
   check: { width: 20, height: 20, borderRadius: RADIUS.pill, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   block: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.md, paddingBottom: 2, marginBottom: SPACE.md },
   blockTitle: { fontSize: SIZE.sm, fontFamily: fonts.bold, marginBottom: SPACE.sm },
-  seg: { flexDirection: 'row', borderWidth: 1, borderRadius: RADIUS.md, padding: 3, gap: 3, marginBottom: SPACE.md },
+  seg: { flexDirection: 'row', borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.xs, gap: SPACE.xs, marginBottom: SPACE.md },
   segBtn: { flex: 1, borderRadius: RADIUS.sm, paddingVertical: SPACE.sm, alignItems: 'center', borderWidth: 1, borderColor: 'transparent' },
   // own geometry: three-up cells of about 95pt on a 375pt phone; 13 truncates "A cycle or two".
   segText: { fontSize: 12, fontFamily: fonts.bold },
   days: { flexDirection: 'row', gap: SPACE.xs, marginBottom: SPACE.md },
   day: { flex: 1, aspectRatio: 1, borderRadius: RADIUS.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   dayText: { fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '700' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: SPACE.md },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginBottom: SPACE.md },
   chip: { borderWidth: 1, borderRadius: RADIUS.pill, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
   chipText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

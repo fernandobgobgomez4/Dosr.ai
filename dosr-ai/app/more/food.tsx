@@ -133,7 +133,7 @@ export default function NutritionToday() {
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
     <View style={{ flex: 1, paddingTop: insets.top }}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 40, gap: SPACE.lg }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 40 /* own geometry: scroll-end clearance */, gap: SPACE.lg }} showsVerticalScrollIndicator={false}>
         {/* Header — the shared split header (11-08); the past-day arrows sit around the date */}
         <SplitHeader
           kicker={
@@ -167,7 +167,7 @@ export default function NutritionToday() {
               </View>
             </View>
             {n.hasTargets && (
-              <View style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: RADIUS.lg, backgroundColor: k.accent }}>
+              <View style={{ paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.accent }}>
                 <Text style={{ fontSize: 14 /* own geometry: calories-left pill */, ...BOLD, color: k.onAccent }}>{left > 0 ? `${round(left).toLocaleString()} left` : 'Done'}</Text>
               </View>
             )}

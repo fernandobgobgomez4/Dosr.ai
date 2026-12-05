@@ -57,7 +57,7 @@ function SummaryStat({ label, count, color }: { label: string; count: number; co
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: RADIUS.md,
-        paddingVertical: 10,
+        paddingVertical: SPACE.md,
         paddingHorizontal: SPACE.sm,
         alignItems: 'center',
       }}
@@ -109,7 +109,7 @@ function ActionTile({
         paddingVertical: SPACE.md,
         paddingHorizontal: SPACE.md,
         minHeight: 44,
-        gap: 6,
+        gap: SPACE.sm,
       }}
     >
       <View
@@ -175,7 +175,7 @@ function FlaggedMarkerCard({
         borderWidth: 1,
         borderColor: `${color}55`,
         borderRadius: RADIUS.md,
-        paddingVertical: 10,
+        paddingVertical: SPACE.md,
         paddingHorizontal: SPACE.md,
         gap: SPACE.sm,
       }}
@@ -283,14 +283,14 @@ function MarkerRow({
         }}
         style={{
           paddingVertical: SPACE.md,
-          paddingHorizontal: 14,
+          paddingHorizontal: SPACE.lg,
           flexDirection: 'row',
           alignItems: 'center',
           gap: SPACE.md,
         }}
       >
         <View style={{ flex: 1, minWidth: 0 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
             <Text
               style={{
                 fontSize: SIZE.sm,
@@ -411,7 +411,7 @@ function MarkerRow({
         </View>
       </Pressable>
       {isOpen && (
-        <Animated.View entering={FadeIn.duration(MOTION.duration.fast)} style={{ paddingHorizontal: 14, paddingBottom: SPACE.md }}>
+        <Animated.View entering={FadeIn.duration(MOTION.duration.fast)} style={{ paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md }}>
           {!!note && (
             <View
               style={{
@@ -420,7 +420,7 @@ function MarkerRow({
                 borderColor: `${color}40`,
                 borderRadius: RADIUS.md,
                 paddingVertical: SPACE.sm,
-                paddingHorizontal: 10,
+                paddingHorizontal: SPACE.md,
                 flexDirection: 'row',
                 alignItems: 'flex-start',
                 gap: SPACE.sm,
@@ -442,7 +442,7 @@ function MarkerRow({
                 borderColor: `${color}40`,
                 borderRadius: RADIUS.md,
                 paddingVertical: SPACE.sm,
-                paddingHorizontal: 10,
+                paddingHorizontal: SPACE.md,
                 marginTop: note ? 6 : 0,
                 flexDirection: 'row',
                 alignItems: 'flex-start',
@@ -548,7 +548,7 @@ function CompareDrawChip({
         borderColor: selected ? `${accent}55` : colors.border,
         borderRadius: RADIUS.sm,
         paddingVertical: SPACE.sm,
-        paddingHorizontal: 10,
+        paddingHorizontal: SPACE.md,
       }}
     >
       <Animated.View style={popStyle}>
@@ -603,7 +603,7 @@ function ComparePicker({
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: RADIUS.md,
-        paddingVertical: 10,
+        paddingVertical: SPACE.md,
         paddingHorizontal: SPACE.md,
       }}
     >
@@ -810,10 +810,10 @@ function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number 
         borderColor: `${color}55`,
         borderRadius: RADIUS.lg,
         paddingVertical: SPACE.md,
-        paddingHorizontal: 14,
+        paddingHorizontal: SPACE.lg,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginBottom: SPACE.md }}>
         {flagged ? (
           <View
             style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
@@ -1112,7 +1112,7 @@ function BloodworkContent() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 6, alignItems: 'stretch', paddingRight: SPACE.xs }}
+            contentContainerStyle={{ gap: SPACE.sm, alignItems: 'stretch', paddingRight: SPACE.xs }}
           >
             <Pressable
               onPress={() => {
@@ -1160,9 +1160,9 @@ function BloodworkContent() {
             borderColor: colors.border,
             borderStyle: 'dashed',
             borderRadius: RADIUS.lg,
-            paddingTop: 32,
-            paddingHorizontal: 18,
-            paddingBottom: 32,
+            paddingTop: 32, // own geometry: above the scale
+            paddingHorizontal: SPACE.lg,
+            paddingBottom: 32, // own geometry: scroll-end clearance
             alignItems: 'center',
           }}
         >
@@ -1200,11 +1200,11 @@ function BloodworkContent() {
               setShowUpload(true);
             }}
             style={{
-              marginTop: 18,
+              marginTop: SPACE.lg,
               backgroundColor: colors.em,
               borderRadius: RADIUS.md,
               paddingVertical: SPACE.lg,
-              paddingHorizontal: 22,
+              paddingHorizontal: SPACE.xl,
               minHeight: 52,
               flexDirection: 'row',
               alignItems: 'center',
@@ -1240,7 +1240,7 @@ function BloodworkContent() {
                   borderWidth: 1,
                   borderColor: colors.border,
                   borderRadius: RADIUS.lg,
-                  paddingVertical: 14,
+                  paddingVertical: SPACE.lg,
                   paddingHorizontal: SPACE.lg,
                 }}
               >
@@ -1249,7 +1249,7 @@ function BloodworkContent() {
                     flexDirection: 'row',
                     justifyContent: 'space-between',
                     alignItems: 'flex-start',
-                    marginBottom: 14,
+                    marginBottom: SPACE.lg,
                   }}
                 >
                   <View>
@@ -1305,7 +1305,7 @@ function BloodworkContent() {
                     }}
                   />
                 </View>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
+                <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                   <SummaryStat label="In range" count={inRange} color={C.em} />
                   <SummaryStat label="Borderline" count={borderline.length} color="#fbbf24" />
                   <SummaryStat label="Heads up" count={flagged.length} color={C.red} />
@@ -1357,11 +1357,11 @@ function BloodworkContent() {
                   borderWidth: 1,
                   borderColor: colors.emLine,
                   borderRadius: RADIUS.lg,
-                  paddingVertical: 14,
-                  paddingHorizontal: 14,
+                  paddingVertical: SPACE.lg,
+                  paddingHorizontal: SPACE.lg,
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: SPACE.sm }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginBottom: SPACE.sm }}>
                   <View
                     style={{
                       width: 32,
@@ -1433,7 +1433,7 @@ function BloodworkContent() {
 
           {/* ── PANELS ──────────────────────────────────────────────── */}
           {tab === 'panels' && (
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: SPACE.md }}>
               {BLOODWORK_PANELS.map((panel) => {
                 const haveMarkers = panel.markers.filter((m) => readVal(drawIdx, m.id) !== null);
                 if (haveMarkers.length === 0) return null;
@@ -1460,7 +1460,7 @@ function BloodworkContent() {
                         alignItems: 'center',
                         gap: SPACE.md,
                         paddingVertical: SPACE.md,
-                        paddingHorizontal: 14,
+                        paddingHorizontal: SPACE.lg,
                         borderBottomWidth: 1,
                         borderBottomColor: colors.sub,
                       }}
@@ -1601,7 +1601,7 @@ function BloodworkContent() {
 
           {/* ── INSIGHTS ────────────────────────────────────────────── */}
           {tab === 'insights' && (
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: SPACE.md }}>
               {[...flagged, ...borderline].slice(0, 6).map(({ marker, value }) => (
                 <InsightCard key={marker.id} marker={marker} value={value} />
               ))}
@@ -1671,7 +1671,7 @@ export default function LabsScreen() {
         contentContainerStyle={{
           paddingHorizontal: SPACE.lg,
           paddingTop: SPACE.lg,
-          paddingBottom: 138,
+          paddingBottom: 138, // own geometry: scroll-end clearance
           gap: SPACE.md,
         }}
         showsVerticalScrollIndicator={false}

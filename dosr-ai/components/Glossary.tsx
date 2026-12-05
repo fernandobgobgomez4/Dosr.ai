@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     backgroundColor: SCRIM,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 32,
+    padding: 32, // own geometry: above the scale
   },
   card: {
     width: '100%',

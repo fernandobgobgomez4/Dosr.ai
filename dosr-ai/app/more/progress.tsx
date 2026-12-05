@@ -83,11 +83,11 @@ function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
         }}
         style={{
           paddingVertical: SPACE.md,
-          paddingHorizontal: 14,
+          paddingHorizontal: SPACE.lg,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 10,
+          gap: SPACE.md,
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
@@ -136,7 +136,7 @@ function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
       {open && (
         <Animated.View
           entering={FadeIn.duration(MOTION.duration.nav)}
-          style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 10 }}
+          style={{ paddingHorizontal: SPACE.lg, paddingBottom: SPACE.lg, gap: SPACE.md }}
         >
           {/* Inputs */}
           <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
@@ -246,7 +246,7 @@ function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
                     fontFamily: fonts.bold,
                     letterSpacing: 0.95,
                     textTransform: 'uppercase',
-                    marginBottom: 6,
+                    marginBottom: SPACE.sm,
                   }}
                 >
                   Estimated max at
@@ -354,7 +354,7 @@ export function ProgressScreen() {
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 172, gap: SPACE.md }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 172 /* own geometry: scroll-end clearance */, gap: SPACE.md }}
         showsVerticalScrollIndicator={false}
       >
         {/* Screen header — centered per user request (web is left-aligned). */}
@@ -434,7 +434,7 @@ export function ProgressScreen() {
                     backgroundColor: colors.em,
                     borderRadius: RADIUS.md,
                     paddingVertical: SPACE.lg,
-                    paddingHorizontal: 14,
+                    paddingHorizontal: SPACE.lg,
                     minHeight: 52,
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -499,7 +499,7 @@ export function ProgressScreen() {
                                 setEditingSession(s);
                                 setShowLiftLog(true);
                               }}
-                              style={{ paddingRight: 22 }}
+                              style={{ paddingRight: SPACE.xl }}
                             >
                               <View
                                 style={{
@@ -533,7 +533,7 @@ export function ProgressScreen() {
                                       borderWidth: 1,
                                       borderColor: colors.border,
                                       paddingVertical: 2,
-                                      paddingHorizontal: 6,
+                                      paddingHorizontal: SPACE.sm,
                                       borderRadius: 4,
                                     }}
                                   >

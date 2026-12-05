@@ -243,7 +243,7 @@ const st = StyleSheet.create({
   h2: { fontFamily: fonts.bold, fontSize: SIZE.lg, marginTop: SPACE.sm },
   body: { fontFamily: fonts.regular, fontSize: SIZE.sm, lineHeight: 19, marginTop: SPACE.xs },
   section: { fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1.2, marginTop: SPACE.md },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, // own geometry: two 48.4% cards leave 11 px, so 12 would wrap
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 /* own geometry: two 48.4% cards leave 11 px, so 12 would wrap */ },
   half: { width: '48.4%', borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.md, alignItems: 'center' },
   bar: { height: 4, borderRadius: 2, marginTop: SPACE.md, overflow: 'hidden' },
   sigVal: { fontFamily: fonts.mono, fontSize: SIZE.lg, fontWeight: '700', marginTop: -8 }, // marginTop: own geometry, tucks under the arc

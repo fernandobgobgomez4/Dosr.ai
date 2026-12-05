@@ -80,8 +80,8 @@ export function PanelDivider() {
 export function PlateChips({ label, weights, newest }: { label: string; weights: string[]; newest?: number }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: SPACE.xs, flexWrap: 'wrap' }}>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5 /* own geometry: matches the plate chips */, color: colors.muted, fontFamily: fonts.mono, fontWeight: '700', marginRight: 3 }}>{label}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, marginTop: SPACE.xs, flexWrap: 'wrap' }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5 /* own geometry: matches the plate chips */, color: colors.muted, fontFamily: fonts.mono, fontWeight: '700', marginRight: 3 /* own geometry: matches the plate chips */ }}>{label}</Text>
       {weights.map((w, i) => (
         <View
           key={`${w}-${i}`}
@@ -115,7 +115,7 @@ export function PlateTiles({
   const { colors } = useTheme();
   const fmt = (n: number) => String(Math.round(n * 100) / 100);
   return (
-    <View style={{ flexDirection: 'row', gap: 5 }}>
+    <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
       {plates.map((p) => {
         const d = Math.round(16 + (p.halfHeight / 57) * 26);
         return (
@@ -191,7 +191,7 @@ export function MiniSegment<T extends string | number>({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: 3, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.sm, padding: 2 }}>
+    <View style={{ flexDirection: 'row', gap: SPACE.xs, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.sm, padding: 2 }}>
       {options.map((o) => {
         const sel = o.value === value;
         return (

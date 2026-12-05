@@ -48,7 +48,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { A, useOnAccent } from './nutrition/kit';
 import { useOpenMount } from '../lib/useOpenMount';
 import { CARD_DEPTH, heroGlow } from '../lib/depth';
-import { ACCENTS, PICKABLE_THEMES, SIZE, THEMES, fonts, type AccentKey } from '../lib/theme';
+import { ACCENTS, PICKABLE_THEMES, SIZE, THEMES, fonts, type AccentKey, SPACE } from '../lib/theme';
 import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
@@ -244,7 +244,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
         {(revealed || !unlocking) && (
           <Animated.View key={screen} entering={slideIn} exiting={slideOut} style={{ flex: 1 }}>
             <ScrollView
-              contentContainerStyle={{ paddingHorizontal: 16 * k, paddingTop: 10 * k, paddingBottom: 22 * k, gap: 12 * k, flexGrow: 1 }}
+              contentContainerStyle={{ paddingHorizontal: 16 * k, paddingTop: SPACE.md * k, paddingBottom: SPACE.xl * k, gap: 12 * k, flexGrow: 1 }}
               showsVerticalScrollIndicator={false}
             >
               {screen === 'pro' && (
@@ -252,7 +252,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                   <Animated.View entering={enter(80)}>
                     <Brand colors={colors} k={k} />
                   </Animated.View>
-                  <View style={{ alignItems: 'center', gap: 6 * k, paddingTop: 6 * k }}>
+                  <View style={{ alignItems: 'center', gap: SPACE.sm * k, paddingTop: SPACE.sm * k }}>
                     <Animated.View entering={enter(135)}>
                       <Dash text={`Unlocked · ${dateLabel(new Date())}`} colors={colors} k={k} />
                     </Animated.View>
@@ -269,7 +269,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                   {entry && (
                     <Animated.View
                       entering={enter(300)}
-                      style={[card, heroGlow(colors.em), { borderColor: colors.emLine, paddingHorizontal: 13 * k, paddingTop: 11 * k, paddingBottom: 10 * k, gap: 5 * k }]}
+                      style={[card, heroGlow(colors.em), { borderColor: colors.emLine, paddingHorizontal: SPACE.md * k, paddingTop: SPACE.md * k, paddingBottom: SPACE.md * k, gap: SPACE.xs * k }]}
                     >
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                         <Dash text="Entry #1" colors={colors} k={k} />
@@ -313,8 +313,8 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                         style={{
                           flexDirection: 'row',
                           alignItems: 'center',
-                          gap: 10 * k,
-                          paddingVertical: 9 * k,
+                          gap: SPACE.md * k,
+                          paddingVertical: SPACE.sm * k,
                           paddingHorizontal: 12 * k,
                           borderTopWidth: i ? 1 : 0,
                           borderTopColor: colors.sub,
@@ -344,7 +344,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
 
               {screen === 'accent' && (
                 <>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 * k }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md * k }}>
                     <Back colors={colors} k={k} onPress={() => go('pro', -1)} />
                     <Dash text="Pro · make it yours" colors={colors} k={k} />
                   </View>
@@ -361,13 +361,13 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     reduced={reduced}
                   />
 
-                  <View style={{ flexDirection: 'row', gap: 6 * k }}>
+                  <View style={{ flexDirection: 'row', gap: SPACE.sm * k }}>
                     {(Object.keys(ACCENTS) as AccentKey[]).map((key) => (
                       <AccentDot key={key} accentKey={key} sel={key === tryKey} k={k} onPick={pick} />
                     ))}
                   </View>
 
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 * k }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md * k }}>
                     <Dash text="Look" colors={colors} k={k} />
                     <View style={{ flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderHi, borderRadius: 9 * k, padding: 2 * k }}>
                       {PICKABLE_THEMES.map((key) => {
@@ -379,7 +379,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                               haptic('tick');
                               setThemeKey(key);
                             }}
-                            style={{ paddingVertical: 6 * k, paddingHorizontal: 10 * k, borderRadius: 7 * k, backgroundColor: on ? colors.em : 'transparent' }}
+                            style={{ paddingVertical: SPACE.sm * k, paddingHorizontal: SPACE.md * k, borderRadius: 7 * k, backgroundColor: on ? colors.em : 'transparent' }}
                           >
                             <Text style={{ fontSize: 11.5 * k, fontWeight: '700', fontFamily: fonts.bold, color: on ? onAccent : colors.mutedHi }}>
                               {key === 'dark' ? 'Dark' : THEMES[key].name}
@@ -425,7 +425,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                   {/* Lifts — the one hero (free for everyone) */}
                   <Animated.View
                     entering={enter(230)}
-                    style={[card, heroGlow(colors.em), { borderColor: colors.emLine, backgroundColor: colors.cardHi, paddingHorizontal: 14 * k, paddingTop: 13 * k, paddingBottom: 12 * k, gap: 6 * k }]}
+                    style={[card, heroGlow(colors.em), { borderColor: colors.emLine, backgroundColor: colors.cardHi, paddingHorizontal: SPACE.lg * k, paddingTop: SPACE.md * k, paddingBottom: 12 * k, gap: SPACE.sm * k }]}
                   >
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       {/* Lifting is free (no Pro gate), so the card never says Pro (C4 #5). */}
@@ -445,13 +445,13 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                   </Animated.View>
 
                   {/* Tomorrow's entry, on the map */}
-                  <Animated.View entering={enter(275)} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 12 * k, paddingVertical: 10 * k, paddingHorizontal: 12 * k }]}>
+                  <Animated.View entering={enter(275)} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 12 * k, paddingVertical: SPACE.md * k, paddingHorizontal: 12 * k }]}>
                     <View style={{ width: 30 * k, height: 60 * k }} pointerEvents="none">
                       {next && (
                         <BodyMap view={next.view} gender={gender} sites={positionedSites} statuses={statuses} selectedId={next.id} height={60 * k} />
                       )}
                     </View>
-                    <View style={{ flex: 1, minWidth: 0, gap: 3 * k }}>
+                    <View style={{ flex: 1, minWidth: 0, gap: SPACE.xs * k }}>
                       <Dash text="Entry #2 · tomorrow" colors={colors} k={k} />
                       <Text style={{ fontSize: SIZE.sm * k, fontFamily: fonts.regular, color: colors.mutedHi }} numberOfLines={1}>
                         <Text style={{ fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>{time12(reminderTime)}</Text>
@@ -469,7 +469,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                   </Animated.View>
 
                   {/* The Coach's one line */}
-                  <Animated.View entering={enter(320)} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 * k, paddingVertical: 10 * k, paddingHorizontal: 12 * k }]}>
+                  <Animated.View entering={enter(320)} style={[card, { flexDirection: 'row', alignItems: 'center', gap: SPACE.md * k, paddingVertical: SPACE.md * k, paddingHorizontal: 12 * k }]}>
                     <Mascot pose="happy" size={34 * k} />
                     <View style={{ flex: 1, minWidth: 0, gap: 2 * k }}>
                       <Text style={[kicker, { fontSize: 9 * k, letterSpacing: 1.4 * k, color: colors.muted, fontFamily: fonts.regular }]}>COACH</Text>
@@ -478,12 +478,12 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                       </Text>
                     </View>
                     {rotation ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 * k }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs * k }}>
                         <Icon name="check" size={12 * k} color={colors.em} strokeWidth={2.6} />
                         <Text style={{ fontSize: 10 * k, fontWeight: '700', fontFamily: fonts.mono, letterSpacing: 1 * k, color: colors.em }}>GOT IT</Text>
                       </View>
                     ) : (
-                      <Bounce onPress={() => go('rotation')} style={{ backgroundColor: colors.em, borderRadius: 9 * k, paddingVertical: 8 * k, paddingHorizontal: 11 * k }}>
+                      <Bounce onPress={() => go('rotation')} style={{ backgroundColor: colors.em, borderRadius: 9 * k, paddingVertical: 8 * k, paddingHorizontal: SPACE.md * k }}>
                         <Text style={{ fontSize: 11.5 * k, fontWeight: '700', fontFamily: fonts.bold, color: onAccent }}>Set it up</Text>
                       </Bounce>
                     )}
@@ -498,7 +498,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
               )}
               {screen === 'rotation' && (
                 <>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 * k }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md * k }}>
                     <Back colors={colors} k={k} onPress={() => go('done', -1)} />
                     <Dash text="Coach · site rotation" colors={colors} k={k} />
                   </View>
@@ -508,18 +508,18 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                   </Text>
 
                   {/* The map: today's site red, the next one selected */}
-                  <View style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 * k, paddingVertical: 10 * k, paddingHorizontal: 12 * k }]}>
+                  <View style={[card, { flexDirection: 'row', alignItems: 'center', gap: SPACE.md * k, paddingVertical: SPACE.md * k, paddingHorizontal: 12 * k }]}>
                     <View style={{ width: 112 * k, height: 224 * k }} pointerEvents="none">
                       <BodyMap view="front" gender={gender} sites={positionedSites.filter((s) => proposed.some((p) => p.id === s.id))} statuses={statuses} selectedId={plan[0]?.id ?? null} height={224 * k} />
                     </View>
-                    <View style={{ flex: 1, gap: 7 * k }}>
+                    <View style={{ flex: 1, gap: SPACE.sm * k }}>
                       {[
                         ['USED TODAY', SITE_STATE_COLOR.today],
                         ['NEXT', colors.em],
                         ['FRESH', SITE_STATE_COLOR.fresh],
                         ['RESTING', SITE_STATE_COLOR.resting],
                       ].map(([label, c]) => (
-                        <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 * k }}>
+                        <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm * k }}>
                           <View style={{ width: 9 * k, height: 9 * k, borderRadius: 4.5 * k, backgroundColor: c }} />
                           <Text style={[kicker, { letterSpacing: 0.8 * k, color: colors.mutedHi }]}>{label}</Text>
                         </View>
@@ -534,12 +534,12 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                       when.setDate(when.getDate() + 1 + n);
                       const day = n === 0 ? 'TOMORROW' : `${DAYS[when.getDay()]} ${when.getDate()}`.toUpperCase();
                       return (
-                        <View key={`${site.id}-${n}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 * k, paddingVertical: 8 * k, paddingHorizontal: 12 * k, borderTopWidth: n ? 1 : 0, borderTopColor: colors.sub }}>
+                        <View key={`${site.id}-${n}`} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md * k, paddingVertical: 8 * k, paddingHorizontal: 12 * k, borderTopWidth: n ? 1 : 0, borderTopColor: colors.sub }}>
                           <Text style={{ width: 34 * k, fontSize: SIZE.xs * k, fontWeight: '700', fontFamily: fonts.mono, color: n === 0 ? colors.em : colors.muted }}>{`#${n + 2}`}</Text>
-                          <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7 * k }}>
+                          <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm * k }}>
                             <Text style={rowText} numberOfLines={1}>{stripRoute(site.name)}</Text>
                             {n === 0 && (
-                              <View style={[chip, { borderRadius: 5 * k, paddingVertical: 2 * k, paddingHorizontal: 5 * k }]}>
+                              <View style={[chip, { borderRadius: 5 * k, paddingVertical: 2 * k, paddingHorizontal: SPACE.xs * k }]}>
                                 <Text style={[chipText, { fontSize: 8.5 * k, letterSpacing: 1 * k, fontFamily: fonts.regular }]}>NEXT</Text>
                               </View>
                             )}
@@ -599,7 +599,7 @@ function ProWord({ color, glow, reduced, k }: { color: string; glow: string; red
             letterSpacing: 7.7 * k,
             lineHeight: 68 * k,
             color,
-            paddingLeft: 7.7 * k,
+            paddingLeft: SPACE.sm * k,
             textAlign: 'center',
             textShadowColor: glow,
             textShadowRadius: 36 * k,
@@ -618,7 +618,7 @@ function ProWord({ color, glow, reduced, k }: { color: string; glow: string; red
 
 function Dash({ text, colors, k = 1 }: { text: string; colors: Colors; k?: number }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 * k, flexShrink: 1 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm * k, flexShrink: 1 }}>
       <View style={{ width: 14 * k, height: 2 * k, borderRadius: 1 * k, backgroundColor: colors.em }} />
       <Text numberOfLines={1} style={{ fontSize: 10.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 1.4 * k, textTransform: 'uppercase', color: colors.mutedHi }}>
         {text}
@@ -702,11 +702,11 @@ const Preview = React.memo(function Preview({
   // No dip on a pick (Fernando 10-13): the card just takes the new colours.
   return (
     <Animated.View
-      style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: 14 * k, padding: 12 * k, gap: 10 * k }}
+      style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: 14 * k, padding: 12 * k, gap: SPACE.md * k }}
       accessibilityLabel={`Preview in ${a.name}`}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 * k }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm * k }}>
           <LogoMark px={Math.round(18 * k)} accent={a.base} blade={themeKey === 'light' ? '#cfd8d2' : '#e6efe8'} disc="#0c0f0c" dot={a.hi} />
           <Text style={{ fontSize: 12 * k, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.4 * k, color: colors.white }}>
             DOSR<Text style={{ color: a.base }}>-AI</Text>
@@ -718,12 +718,12 @@ const Preview = React.memo(function Preview({
       </View>
       <View style={{ gap: 4 * k }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 * k }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm * k }}>
             <View style={{ width: 14 * k, height: 2 * k, borderRadius: 1 * k, backgroundColor: a.base }} />
             <Text style={{ fontSize: 10.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 1.4 * k, color: colors.mutedHi }}>ENTRY #1</Text>
           </View>
           {!!nextName && (
-            <View style={{ backgroundColor: a.dim, borderWidth: 1, borderColor: a.line, borderRadius: 6 * k, paddingVertical: 3 * k, paddingHorizontal: 8 * k }}>
+            <View style={{ backgroundColor: a.dim, borderWidth: 1, borderColor: a.line, borderRadius: 6 * k, paddingVertical: SPACE.xs * k, paddingHorizontal: 8 * k }}>
               <Text style={{ fontSize: 9.5 * k, fontWeight: '700', fontFamily: fonts.mono, color: a.base }}>{`NEXT · ${nextName.toUpperCase()}`}</Text>
             </View>
           )}

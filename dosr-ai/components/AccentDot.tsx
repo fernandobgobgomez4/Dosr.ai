@@ -25,7 +25,7 @@ import Animated, {
 import { Pressable } from './Pressable';
 import { AccentMark } from './AccentIcon';
 import { useTheme } from '../lib/ThemeContext';
-import { ACCENTS, fonts, type AccentKey } from '../lib/theme';
+import { ACCENTS, fonts, type AccentKey, SPACE } from '../lib/theme';
 import { useCalmMotion } from '../lib/useCalmMotion';
 
 const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
@@ -141,7 +141,7 @@ export const AccentDot = React.memo(function AccentDot({
       accessibilityRole="button"
       accessibilityLabel={`${a.name} accent`}
       accessibilityState={{ selected: sel }}
-      style={{ flex: 1, alignItems: 'center', gap: 8 * k, paddingTop: 10 * k, paddingBottom: 8 * k, paddingHorizontal: 2, borderRadius: 12 * k }}
+      style={{ flex: 1, alignItems: 'center', gap: 8 * k, paddingTop: SPACE.md * k, paddingBottom: 8 * k, paddingHorizontal: 2, borderRadius: 12 * k }}
     >
       <View style={{ width: stage, height: stage, alignItems: 'center', justifyContent: 'center' }}>
         {/* halo behind the chosen mark: a soft disc of the accent, blurred by its own shadow */}

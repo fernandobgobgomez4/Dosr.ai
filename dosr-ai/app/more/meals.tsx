@@ -58,7 +58,7 @@ export default function MealsScreen() {
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <View style={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: SPACE.lg }}>
+      <View style={{ paddingHorizontal: 20 /* own geometry: screen gutter 20 */, paddingTop: SPACE.md, paddingBottom: SPACE.lg }}>
         <HeaderB
           title="Today's meals"
           sub={
@@ -84,7 +84,7 @@ export default function MealsScreen() {
           }
         />
       </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 110 /* own geometry: scroll-end clearance */ }} showsVerticalScrollIndicator={false}>
         {/* DAY RAIL + MEALS */}
         <View style={{ flexDirection: 'row', gap: SPACE.md }}>
           {/* time rail */}
@@ -122,7 +122,7 @@ export default function MealsScreen() {
             </View>
           </View>
 
-          <View style={{ flex: 1, gap: SPACE.md, paddingBottom: 90 }} onLayout={(e) => setListH(e.nativeEvent.layout.height)}>
+          <View style={{ flex: 1, gap: SPACE.md, paddingBottom: 90 /* own geometry: scroll-end clearance */ }} onLayout={(e) => setListH(e.nativeEvent.layout.height)}>
             {n.meals.map((m) => {
               // DONE · collapsed, with what you ate
               if (m.status === 'done') {
@@ -181,7 +181,7 @@ export default function MealsScreen() {
                           </Text>
                         </View>
                         {n.hasTargets && gap.g > 2 && (
-                          <View style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: gap.x.color }}>
+                          <View style={{ paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: gap.x.color }}>
                             <Text style={{ fontSize: 11.5 /* own geometry: gap pill */, ...BOLD, color: A.ink }}>
                               {round(gap.g)} g {gap.x.l.toLowerCase()} to go
                             </Text>
@@ -224,7 +224,7 @@ export default function MealsScreen() {
                     style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderLeftWidth: tint ? 6 : 2, borderLeftColor: tint ?? k.line, opacity: missed ? 0.55 : 1 }}
                   >
                     {recipe ? <Sticker id="bowl" size={44} /> : <PlateMini target={n.hasTargets ? m.target : m.eaten} dashed={!n.hasTargets && !m.items.length} width={48} />}
-                    <View style={{ flex: 1, gap: 3 }}>
+                    <View style={{ flex: 1, gap: SPACE.xs }}>
                       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: SPACE.sm }}>
                         <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white, flexShrink: 1 }} numberOfLines={1}>
                           {m.label}
@@ -255,11 +255,11 @@ export default function MealsScreen() {
                       )}
                     </View>
                     {planned.length ? (
-                      <View style={{ paddingVertical: 5, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: k.accent }}>
+                      <View style={{ paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: k.accent }}>
                         <Text style={{ fontSize: 10.5 /* own geometry: status pill */, ...BOLD, color: k.onAccent }}>Ready</Text>
                       </View>
                     ) : (
-                      <View style={{ paddingVertical: 5, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+                      <View style={{ paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
                         <Text style={{ fontSize: 10.5 /* own geometry: status pill */, ...BOLD, color: k.white }}>Plan</Text>
                       </View>
                     )}
@@ -283,7 +283,7 @@ export default function MealsScreen() {
       </ScrollView>
 
       {/* bottom actions */}
-      <Footer style={{ paddingBottom: 28 }}>
+      <Footer style={{ paddingBottom: 28 /* own geometry: scroll-end clearance */ }}>
         <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
           <Btn label="+ Add a meal" size="md" flex={1} onPress={() => router.push('/more/nutrition-goals')} style={{ height: 46 }} />
           <Btn

@@ -15,6 +15,7 @@ import { MOTION } from '../lib/motion';
 import { View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView, type GestureType } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { SPACE } from '../lib/theme';
 
 const CLOSE_PX = 110;
 const CLOSE_VELOCITY = 900;
@@ -123,7 +124,7 @@ export function SheetGrip({ drag, color, children, style }: { drag: SheetDrag; c
   return (
     <GestureDetector gesture={drag.grip}>
       <View collapsable={false} style={style} accessibilityHint="Swipe down to close">
-        <View style={{ paddingTop: 10, paddingBottom: 6, alignItems: 'center' }}>
+        <View style={{ paddingTop: SPACE.md, paddingBottom: SPACE.sm, alignItems: 'center' }}>
           <View style={{ width: 48, height: 5, borderRadius: 3, backgroundColor: color }} />
         </View>
         {children}

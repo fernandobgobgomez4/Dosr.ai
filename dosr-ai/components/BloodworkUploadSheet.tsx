@@ -436,7 +436,7 @@ export function BloodworkUploadSheet({
           >
             <ScrollView
               // own geometry: 20 side gutter and 28 bottom are the sheet's frame (4 off the scale either way)
-              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -562,7 +562,7 @@ export function BloodworkUploadSheet({
 
                   {/* Photo capture — snap or pick a lab report image */}
                   {/* own geometry: two-up photo buttons, gap 10 and label size kept */}
-                  <View style={{ flexDirection: 'row', gap: 10, marginBottom: SPACE.md }}>
+                  <View style={{ flexDirection: 'row', gap: SPACE.md, marginBottom: SPACE.md }}>
                     <Bounce
                       onPress={() => pickPhoto(true)}
                       style={{
@@ -932,8 +932,8 @@ export function BloodworkUploadSheet({
                                 borderColor: `${sColor}55`,
                                 // own geometry: the fixed-width value box; lab values never shrink
                                 borderRadius: RADIUS.sm,
-                                paddingVertical: 5,
-                                paddingHorizontal: 7,
+                                paddingVertical: SPACE.xs,
+                                paddingHorizontal: SPACE.sm,
                                 color: sColor,
                                 fontSize: 12.5,
                                 fontWeight: '700',
@@ -1039,7 +1039,7 @@ export function BloodworkUploadSheet({
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     // own geometry: the panel chips keep their size, corners and 5 gap
-                    contentContainerStyle={{ gap: 5, paddingBottom: 2 }}
+                    contentContainerStyle={{ gap: SPACE.xs, paddingBottom: 2 }}
                     style={{ marginBottom: SPACE.md }}
                   >
                     {BLOODWORK_PANELS.map((p) => {
@@ -1057,7 +1057,7 @@ export function BloodworkUploadSheet({
                             borderWidth: 1,
                             borderColor: active ? `${p.color}55` : colors.border,
                             borderRadius: 8,
-                            paddingVertical: 9,
+                            paddingVertical: SPACE.sm,
                             paddingHorizontal: 12,
                           }}
                         >
@@ -1166,8 +1166,8 @@ export function BloodworkUploadSheet({
                                 borderColor: colors.border,
                                 // own geometry: the fixed-width value box; lab values never shrink
                                 borderRadius: RADIUS.sm,
-                                paddingVertical: 5,
-                                paddingHorizontal: 7,
+                                paddingVertical: SPACE.xs,
+                                paddingHorizontal: SPACE.sm,
                                 color: sColor,
                                 fontSize: 12.5,
                                 fontWeight: '700',

@@ -251,8 +251,8 @@ export function RecoveryChart({ input }: { input: ScoreInput }) {
   if (!weeks.some((w) => w.feel)) return <Empty text="Your weekly check-ins fill these tiles." />;
   return (
     <View>
-      {/* own geometry: eight week tiles share the row; gap and the 9 px labels under them are kept */}
-      <View style={{ flexDirection: 'row', gap: 5 }}>
+      {/* Eight week tiles share the row; the 9 px labels under them are kept. */}
+      <View style={{ flexDirection: 'row', gap: 5 /* own geometry: eight week tiles share the row */ }}>
         {weeks.map((w) => {
           const fill = w.feel ? mixHex(c, colors.card, 0.25 + 0.75 * (w.feel / 5)) : colors.sub;
           return (
@@ -261,7 +261,7 @@ export function RecoveryChart({ input }: { input: ScoreInput }) {
               {w.starts.length > 0 && <View style={{ width: 0, height: 0, borderLeftWidth: 4, borderRightWidth: 4, borderTopWidth: 6, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: colors.amber }} />}
             </View>
             {/* The depth is in the fill only, so the numeral stays full strength on low weeks (C6 #30). */}
-            <View style={{ width: '100%', aspectRatio: 0.7, borderRadius: RADIUS.sm, marginTop: 3, backgroundColor: fill, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: '100%', aspectRatio: 0.7, borderRadius: RADIUS.sm, marginTop: SPACE.xs, backgroundColor: fill, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: w.feel ? tileInk(fill) : colors.muted, fontFamily: fonts.mono, fontSize: SIZE.sm, fontWeight: '700' }}>{w.feel ?? '·'}</Text>
             </View>
             <Text style={[cs.mono(colors.muted), { fontSize: 9, marginTop: SPACE.xs }]}>{shortDay(w.start).split(' ')[1] ?? ''}</Text>
@@ -292,7 +292,7 @@ export function ConsistencyChart({ input }: { input: ScoreInput }) {
   return (
     <View>
       {weeks.map((wk, wi) => ( // index key: static list (week rows)
-        <View key={wi} style={{ flexDirection: 'row', gap: 5, marginBottom: 5 }}>{/* own geometry: seven day pills per row, gaps kept */}
+        <View key={wi} style={{ flexDirection: 'row', gap: 5 /* own geometry: seven day pills per row, gaps kept */, marginBottom: 5 /* own geometry: matches the pill gap */ }}>
           {wk.map((d) => {
             const dose = doseDays.has(d), any = anyDays.has(d), ck = ckDays.has(d);
             return (
@@ -340,7 +340,7 @@ export function HealthChart({ input }: { input: ScoreInput }) {
               <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{m.name}</Text>
               <Text style={{ color: ok ? colors.mutedHi : colors.amber, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{v} {m.unit}</Text>
             </View>
-            <View style={{ height: 16, justifyContent: 'center', marginTop: 3 }}>
+            <View style={{ height: 16, justifyContent: 'center', marginTop: SPACE.xs }}>
               <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.sub }} />
               <View style={{ position: 'absolute', height: 4, borderRadius: 2, left: pos(a), width: `${(span / (hi - lo)) * 100}%`, backgroundColor: colors.emLine }} />
               {pv != null && <View style={[cs.dot, { left: pos(pv), borderColor: colors.mutedHi, backgroundColor: colors.card }]} />}
@@ -367,6 +367,6 @@ export function HealthChart({ input }: { input: ScoreInput }) {
 const cs = {
   rowBetween: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const },
   plate: { position: 'absolute' as const, width: 8, height: 20, marginLeft: -4, borderRadius: 2, borderWidth: 1.5 },
-  dot: { position: 'absolute' as const, width: 10, height: 10, marginLeft: -5, borderRadius: 5, borderWidth: 1.5 },
+  dot: { position: 'absolute' as const, width: 10, height: 10, marginLeft: -5 /* own geometry: centres the 10 px dot */, borderRadius: 5, borderWidth: 1.5 },
   mono: (c: string) => ({ color: c, fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.4 }),
 };

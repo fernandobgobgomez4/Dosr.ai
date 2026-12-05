@@ -24,7 +24,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
-import { ACCENTS, C } from '../lib/theme';
+import { ACCENTS, C, SPACE } from '../lib/theme';
 import { stopLoop, useCalmMotion } from '../lib/useCalmMotion';
 
 // Maps a compound to its mechanism-diagram type. Ported from App.jsx.txt:12950
@@ -985,7 +985,7 @@ export function MechanismAnim({ type, accent, seed }: { type: string | null; acc
       style={{
         width: '100%',
         aspectRatio: 240 / 88,
-        marginBottom: 10,
+        marginBottom: SPACE.md,
         backgroundColor: 'rgba(0,0,0,0.18)',
         borderWidth: 1,
         borderColor: colors.sub,

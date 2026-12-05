@@ -305,7 +305,7 @@ export function StreakDetailModal({
             <View style={[styles.nextCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.nextHeader}>
                 <Text style={[styles.statLabel, { color: colors.mutedHi }]}>FREEZES</Text>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
+                <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                   {Array.from({ length: MAX_FREEZES }, (_, i) => ( // index key: static list (freeze slots)
                     <View key={i} style={{ width: 14, height: 14, borderRadius: 4, borderWidth: 1.5, borderColor: C.cyan, backgroundColor: i < detail.freezes ? C.cyan : 'transparent' }} />
                   ))}
@@ -341,13 +341,13 @@ export function StreakDetailModal({
 }
 
 const styles = StyleSheet.create({
-  zeroPill: { borderWidth: 1, borderRadius: 7, paddingVertical: 4, paddingHorizontal: 10, marginTop: 3 },
+  zeroPill: { borderWidth: 1, borderRadius: RADIUS.sm, paddingVertical: 4, paddingHorizontal: SPACE.md, marginTop: SPACE.xs },
   zeroLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', textAlign: 'center', fontFamily: fonts.bold },
-  countRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 3, marginTop: 2 },
+  countRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: SPACE.xs, marginTop: 2 },
   countNum: { fontSize: SIZE.lg, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.extrabold },
   countUnit: { fontSize: 10, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', fontFamily: fonts.semibold },
   backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: 20, paddingTop: SPACE.xl, paddingBottom: 28 },
+  sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.xl, paddingBottom: 28 /* own geometry: scroll-end clearance */ },
   grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: SPACE.lg },
   sheetConfetti: { position: 'absolute', left: '50%', top: 80, width: 0, height: 0 },
   flameWrap: { alignItems: 'center', marginBottom: SPACE.lg },

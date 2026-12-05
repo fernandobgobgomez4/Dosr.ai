@@ -111,7 +111,7 @@ export default function ProgressPhotos() {
       {photos.length === 0 ? (
         <View style={[st.empty, { borderColor: colors.border, backgroundColor: colors.card, width: W, height: H * 0.6 }]}>
           <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.md }}>No photos yet</Text>
-          <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.sm, textAlign: 'center', marginTop: 6, paddingHorizontal: 30 }}>Your first one starts the time-lapse. In 4 weeks you will be glad you took it.</Text>
+          <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.sm, textAlign: 'center', marginTop: SPACE.sm, paddingHorizontal: 30 /* own geometry: above the scale */ }}>Your first one starts the time-lapse. In 4 weeks you will be glad you took it.</Text>
         </View>
       ) : (
         <>
@@ -129,7 +129,7 @@ export default function ProgressPhotos() {
             maxToRenderPerBatch={2}
             getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
             onMomentumScrollEnd={(e) => setIdx(Math.round(e.nativeEvent.contentOffset.x / width))}
-            style={{ flexGrow: 0, marginTop: 14 }}
+            style={{ flexGrow: 0, marginTop: SPACE.lg }}
             renderItem={({ item, index }) => (
               <Pressable onPress={() => setFull(index)} feel="none" style={{ width, paddingHorizontal: 16 }}>
                 <SignedImage path={item.dataUrl} style={{ width: W, height: H, borderRadius: RADIUS.lg, backgroundColor: colors.card }} contentFit="cover" />
@@ -164,7 +164,7 @@ export default function ProgressPhotos() {
         </>
       )}
 
-      <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: SPACE.lg, marginTop: 18 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.md, paddingHorizontal: SPACE.lg, marginTop: SPACE.lg }}>
         {(['camera', 'library'] as const).map((src) => (
           <Pressable key={src} onPress={() => add(src)} style={[st.btn, { borderColor: colors.border, backgroundColor: colors.card }]}>
             <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{src === 'camera' ? 'Take photo' : 'From library'}</Text>
@@ -216,12 +216,12 @@ export default function ProgressPhotos() {
 const st = StyleSheet.create({
   empty: { alignSelf: 'center', marginTop: SPACE.lg, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, marginTop: SPACE.md, zIndex: 1 },
-  play: { borderRadius: RADIUS.pill, paddingHorizontal: 18, paddingVertical: 9 },
+  play: { borderRadius: RADIUS.pill, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.sm },
   // own geometry: 44 px targets, the bar stays where it was. The meta row sits above (zIndex) so Play keeps its taps.
-  strip: { flexDirection: 'row', gap: 3, paddingHorizontal: SPACE.lg, marginTop: SPACE.md - 20, marginBottom: -20 },
+  strip: { flexDirection: 'row', gap: 3 /* own geometry: the photo strip's tile gap */, paddingHorizontal: SPACE.lg, marginTop: SPACE.md - 20, marginBottom: -20 /* own geometry: the strip overlaps the photo by 20 */ },
   save: { marginTop: SPACE.lg, height: 50, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
   btn: { flex: 1, height: 46, borderWidth: 1, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
   fullBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm },
-  fullBtn: { backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: RADIUS.pill, paddingHorizontal: 14, paddingVertical: SPACE.sm },
+  fullBtn: { backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: RADIUS.pill, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.sm },
   fullTxt: { color: C.white, fontFamily: fonts.semibold, fontSize: SIZE.sm },
 });

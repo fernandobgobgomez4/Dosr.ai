@@ -37,7 +37,7 @@ import { CARD_DEPTH } from '../../lib/depth';
 import { useAppData, type ChatMessage } from '../../lib/AppDataContext';
 import { uploadImage } from '../../lib/storageUploads';
 import { haptic } from '../../lib/haptics';
-import { fonts, TYPE } from '../../lib/theme';
+import { fonts, TYPE, SPACE } from '../../lib/theme';
 import { DOSR_BOT, SAMPLE_CREATORS, type Creator } from '../../lib/creators';
 import { Avatar } from '../../components/Avatar';
 import { Icon } from '../../components/Icon';
@@ -89,15 +89,15 @@ function TypingDots() {
       <View
         style={{
           flexDirection: 'row',
-          gap: 5,
+          gap: SPACE.xs,
           backgroundColor: colors.card,
           ...CARD_DEPTH,
           borderWidth: 1,
           borderColor: colors.border,
           borderRadius: 18,
           borderBottomLeftRadius: 5,
-          paddingVertical: 13,
-          paddingHorizontal: 15,
+          paddingVertical: SPACE.md,
+          paddingHorizontal: SPACE.lg,
         }}
       >
         <Animated.View style={[dot, s1]} />
@@ -319,8 +319,8 @@ function MessageThread() {
             alignItems: 'center',
             gap: 12,
             paddingHorizontal: 16,
-            paddingTop: 10,
-            paddingBottom: 13,
+            paddingTop: SPACE.md,
+            paddingBottom: SPACE.md,
             borderBottomWidth: 1,
             borderBottomColor: colors.sub,
             backgroundColor: colors.bg,
@@ -348,7 +348,7 @@ function MessageThread() {
               haptic('tick');
               setShowProfile(true);
             }}
-            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11 }}
+            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}
           >
             <View>
               <Avatar creator={creator} size={42} radius={13} />
@@ -421,11 +421,11 @@ function MessageThread() {
         <ScrollView
           ref={scrollRef}
           style={{ flex: 1 }}
-          contentContainerStyle={{ gap: 12, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 12 }}
+          contentContainerStyle={{ gap: 12, paddingHorizontal: SPACE.lg, paddingTop: 16, paddingBottom: 12 }}
           keyboardShouldPersistTaps="handled"
         >
           {thread.length === 0 ? (
-            <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 48 }}>
+            <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 48 /* own geometry: above the scale */ }}>
               <Avatar creator={creator} size={56} radius={16} />
               <Text
                 style={{
@@ -434,7 +434,7 @@ function MessageThread() {
                   fontWeight: '800',
                   fontFamily: fonts.extrabold,
                   letterSpacing: -0.3,
-                  marginTop: 14,
+                  marginTop: SPACE.lg,
                   marginBottom: 4,
                 }}
               >
@@ -471,8 +471,8 @@ function MessageThread() {
                       borderLeftWidth: 2,
                       borderLeftColor: colors.em,
                       borderRadius: 9,
-                      paddingVertical: 5,
-                      paddingHorizontal: 9,
+                      paddingVertical: SPACE.xs,
+                      paddingHorizontal: SPACE.sm,
                     }}
                   >
                     <Text
@@ -491,15 +491,15 @@ function MessageThread() {
                       style={{
                         position: 'absolute',
                         bottom: '100%',
-                        marginBottom: 5,
+                        marginBottom: SPACE.xs,
                         [m.fromSelf ? 'right' : 'left']: 0,
                         flexDirection: 'row',
-                        gap: 3,
+                        gap: SPACE.xs,
                         backgroundColor: colors.surface,
                         borderWidth: 1,
                         borderColor: colors.borderHi,
                         borderRadius: 20,
-                        paddingVertical: 6,
+                        paddingVertical: SPACE.sm,
                         paddingHorizontal: 8,
                         zIndex: 20,
                       }}
@@ -527,7 +527,7 @@ function MessageThread() {
                           </Pressable>
                         );
                       })}
-                      <View style={{ width: 1, backgroundColor: colors.border, marginVertical: 5 }} />
+                      <View style={{ width: 1, backgroundColor: colors.border, marginVertical: SPACE.xs }} />
                       <Pressable
                         onPress={() => {
                           haptic('tick');
@@ -585,7 +585,7 @@ function MessageThread() {
                   <Text
                     style={{
                       fontSize: 9.5,
-                      marginTop: 3,
+                      marginTop: SPACE.xs,
                       fontFamily: fonts.mono,
                       fontWeight: '500',
                       color: colors.muted,
@@ -609,7 +609,7 @@ function MessageThread() {
                             borderColor: colors.emLine,
                             borderRadius: 11,
                             paddingVertical: 2,
-                            paddingHorizontal: 7,
+                            paddingHorizontal: SPACE.sm,
                             flexDirection: 'row',
                             alignItems: 'center',
                             gap: 4,
@@ -642,10 +642,10 @@ function MessageThread() {
               borderLeftWidth: 3,
               borderLeftColor: colors.em,
               borderRadius: 10,
-              paddingVertical: 7,
-              paddingHorizontal: 10,
+              paddingVertical: SPACE.sm,
+              paddingHorizontal: SPACE.md,
               marginHorizontal: 16,
-              marginBottom: 7,
+              marginBottom: SPACE.sm,
               flexDirection: 'row',
               alignItems: 'center',
               gap: 8,
@@ -670,7 +670,7 @@ function MessageThread() {
 
         {/* ── Pending image ──────────────────────────────────────────── */}
         {pendingImage && (
-          <View style={{ marginBottom: 7, marginRight: 16, alignSelf: 'flex-end' }}>
+          <View style={{ marginBottom: SPACE.sm, marginRight: 16, alignSelf: 'flex-end' }}>
             <SignedImage
               path={pendingImage}
               style={{ width: 120, height: 120, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}
@@ -703,7 +703,7 @@ function MessageThread() {
             flexDirection: 'row',
             gap: 8,
             alignItems: 'center',
-            paddingTop: 10,
+            paddingTop: SPACE.md,
             paddingHorizontal: 16,
             paddingBottom: kbVisible ? 10 : 12,
             borderTopWidth: 1,
@@ -781,13 +781,13 @@ function MessageThread() {
                 borderTopRightRadius: 24,
                 borderWidth: 1,
                 borderColor: colors.border,
-                paddingHorizontal: 20,
-                paddingTop: 14,
-                paddingBottom: 36,
+                paddingHorizontal: 20, // own geometry: screen gutter 20
+                paddingTop: SPACE.lg,
+                paddingBottom: 36, // own geometry: scroll-end clearance
                 alignItems: 'center',
               }}
             >
-              <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 18 }} />
+              <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: SPACE.lg }} />
               <Avatar creator={creator} size={64} radius={18} />
               <Text
                 style={{

@@ -108,7 +108,7 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
               <Text style={{ fontSize: SIZE.xs, color: A.muted, ...BOLD }}> rest</Text>
             </Text>
           </View>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <Chip label="Set for me" on={!manual} height={38} onPress={() => setPlan((p) => ({ ...p, goalMode: 'auto' }))} />
             <Chip label="I'll set it" on={manual} height={38} onPress={() => setPlan((p) => ({ ...p, goalMode: 'manual', manualOz: p.manualOz || goalTraining, restOz: p.restOz ?? goalRest }))} />
           </View>
@@ -157,7 +157,7 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
               </View>
             }
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
               {i > 0 && (
                 <Pressable onPress={() => { haptic('light'); moveButton(b.id, -1); }} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Move ${b.label} up`}>
                   <View style={{ transform: [{ rotate: '90deg' }] }}>
@@ -202,7 +202,7 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
           rangeEditor(plan.wake ?? DEFAULT_WAKE, plan.wakeTo, (v) => setPlan((p) => ({ ...p, wake: v })), (v) => setPlan((p) => ({ ...p, wakeTo: v })), 'Same time twice = an exact time. The pace line starts from the middle.')}
         <Row title="Bed">{timePill(rangeLabel(plan.bed, plan.bedTo, DEFAULT_BED), 'bed')}</Row>
         {edit === 'bed' && rangeEditor(plan.bed ?? DEFAULT_BED, plan.bedTo, (v) => setPlan((p) => ({ ...p, bed: v })), (v) => setPlan((p) => ({ ...p, bedTo: v })), 'Same time twice = an exact time.')}
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
           <Chip label="Weekends: same" on={!plan.weekend} color="white" height={38} onPress={() => setPlan((p) => ({ ...p, weekend: undefined }))} />
           <Chip
             label="Set weekends"
@@ -226,7 +226,7 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
 
       {/* Coffee & tea */}
       <Row title="Coffee & tea count as">
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
           {(['half', 'no', 'full'] as CoffeeCount[]).map((c) => (
             <Chip key={c} label={c === 'half' ? 'Half' : c === 'no' ? 'No' : 'Full'} on={(plan.coffee ?? 'half') === c} color="white" height={38} onPress={() => setPlan((p) => ({ ...p, coffee: c }))} />
           ))}
@@ -240,7 +240,7 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
           <Toggle on={plan.nudge} onToggle={toggleNudge} />
         </Row>
         <Row title="Notify every">
-          <View style={{ flexDirection: 'row', gap: 6 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             {NUDGE_INTERVALS.map((min) => (
               <Chip key={min} label={everyLabel(min)} on={plan.nudgeEveryMin === min} color="white" height={38} onPress={() => setPlan((p) => ({ ...p, nudgeEveryMin: min }))} />
             ))}

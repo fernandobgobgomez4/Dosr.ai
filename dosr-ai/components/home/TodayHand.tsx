@@ -449,7 +449,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         </Animated.View>
       </Pressable>
       {part.live && !done && (
-        <View pointerEvents="none" style={{ position: 'absolute', top: -8, right: -6, zIndex: 5, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, paddingVertical: 3, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: color }}>
+        <View pointerEvents="none" style={{ position: 'absolute', top: -8, right: -6, zIndex: 5, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: color }}>
           <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff' }} />
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.black, color: '#fff', letterSpacing: 0.8 }}>LIVE</Text>
         </View>

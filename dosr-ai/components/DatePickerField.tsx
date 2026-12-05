@@ -162,7 +162,7 @@ export function DatePickerField({
       {open && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable
-            style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'center', paddingHorizontal: 28 }}
+            style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'center', paddingHorizontal: 28 /* own geometry: above the scale */ }}
             onPress={() => setOpen(false)}
           >
             <Pressable
@@ -176,7 +176,7 @@ export function DatePickerField({
               }}
             >
               {/* Quick chips */}
-              <View style={{ flexDirection: 'row', gap: SPACE.sm, marginBottom: 14 }}>
+              <View style={{ flexDirection: 'row', gap: SPACE.sm, marginBottom: SPACE.lg }}>
                 {quick.map((q) => {
                   const active = value === q.k;
                   const disabled = q.k > maxDate;
@@ -206,7 +206,7 @@ export function DatePickerField({
               </View>
 
               {/* Month nav */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACE.md }}>
                 <Pressable
                   onPress={() => step(-1)}
                   hitSlop={6}
@@ -229,7 +229,7 @@ export function DatePickerField({
               {/* Day grid (7 columns) */}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
                 {DOW.map((d, i) => ( // index key: static list (weekday header)
-                  <View key={`h${i}`} style={{ width: `${100 / 7}%`, alignItems: 'center', paddingBottom: 6 }}>
+                  <View key={`h${i}`} style={{ width: `${100 / 7}%`, alignItems: 'center', paddingBottom: SPACE.sm }}>
                     <Text style={{ fontSize: 10, /* own geometry: weekday header in a 1/7 cell */ color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
                       {d}
                     </Text>

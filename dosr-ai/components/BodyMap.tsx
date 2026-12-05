@@ -11,7 +11,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { updatePersistentValue, usePersistentState } from '../lib/storage';
 import { useLocalUserId, scopedKey } from '../lib/localUserId';
 import { haptic } from '../lib/haptics';
-import { SIZE, fonts } from '../lib/theme';
+import { SIZE, fonts, SPACE } from '../lib/theme';
 import { INJECTION_SITES, SITE_STATE_COLOR, type InjectionSite, type SiteStatus } from '../lib/sites';
 import { MALE_FRONT_PATHS, MALE_BACK_PATHS } from '../lib/maleBody';
 import {
@@ -228,7 +228,7 @@ export function BodyMap({
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
-            { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 26 },
+            { justifyContent: 'center', alignItems: 'center', paddingHorizontal: SPACE.xl },
           ]}
         >
           <Text

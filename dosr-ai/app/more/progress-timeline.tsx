@@ -92,7 +92,7 @@ export default function StackTimeline() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 120, gap: SPACE.md }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 120 /* own geometry: scroll-end clearance */, gap: SPACE.md }} showsVerticalScrollIndicator={false}>
         <Pressable onPress={() => router.back()} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: SPACE.xs }} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
         </Pressable>
@@ -169,7 +169,7 @@ export default function StackTimeline() {
                     </View>
                   );
                 })}
-                <Text style={[st.body, { color: colors.muted, fontSize: SIZE.xs, marginTop: 10 }]}>
+                <Text style={[st.body, { color: colors.muted, fontSize: SIZE.xs, marginTop: SPACE.md }]}>
                   {after ? (after.days < 28 ? `After = the ${after.days} days since. ` : '') : 'After fills in a week past the change. '}
                   This shows what happened around a change, not what caused it. Many things move at once.
                 </Text>
@@ -184,11 +184,11 @@ export default function StackTimeline() {
 }
 
 const st = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: 14 },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: 14 /* own geometry: pairs with the chart width math (width - 32 - 28) */ },
   body: { fontFamily: fonts.regular, fontSize: SIZE.sm, lineHeight: 19 },
-  scrub: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: RADIUS.lg, paddingVertical: 10, paddingHorizontal: 6 },
+  scrub: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: RADIUS.lg, paddingVertical: SPACE.md, paddingHorizontal: SPACE.sm },
   arrow: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  tr: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9 },
+  tr: { flexDirection: 'row', alignItems: 'center', paddingVertical: SPACE.sm },
   th: { flex: 1, fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.8, textAlign: 'right' },
   td: { flex: 1, fontFamily: fonts.mono, fontSize: SIZE.xs, textAlign: 'right' },
 });

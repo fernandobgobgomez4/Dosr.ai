@@ -133,7 +133,7 @@ export function PlanOption({
                 borderRadius: RADIUS.sm,
                 // own geometry: the BEST VALUE / SAVE x% pill keeps its size
                 paddingVertical: 2,
-                paddingHorizontal: 7,
+                paddingHorizontal: SPACE.sm,
               }}
             >
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}

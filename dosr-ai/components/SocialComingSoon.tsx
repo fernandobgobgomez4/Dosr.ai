@@ -13,7 +13,7 @@ export function SocialComingSoon() {
   const { colors } = useTheme();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 }}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 /* own geometry: above the scale */ }}>
         <Text
           style={{
             fontSize: SIZE.lg,

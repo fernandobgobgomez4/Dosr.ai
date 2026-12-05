@@ -313,8 +313,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACE.md,
     paddingVertical: 9, // own geometry: toast pill insets around the 9 px-inset mark
-    paddingLeft: 9,
-    paddingRight: 18,
+    paddingLeft: SPACE.sm,
+    paddingRight: SPACE.lg,
     borderRadius: RADIUS.pill,
     borderWidth: 1,
     maxWidth: 340,

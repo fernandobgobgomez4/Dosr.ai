@@ -283,7 +283,7 @@ export function StackCard({
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={`More for ${protocol.name}`}
-            style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginTop: -6 }}
+            style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginTop: -6 /* own geometry: lifts the 36 px menu target onto the title line */ }}
           >
             <Icon name="moreH" size={18} color={colors.mutedHi} />
           </Pressable>

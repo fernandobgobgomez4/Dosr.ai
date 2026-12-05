@@ -268,7 +268,7 @@ export function Btn({
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 7,
+          gap: SPACE.sm,
           opacity: disabled ? 0.5 : 1,
           flex,
         },
@@ -417,7 +417,7 @@ export function Chip({
 
 /** A row of chips that wraps (the canvas's "flex-wrap" groups). */
 export function Chips({ children, style, wrap = true }: { children: React.ReactNode; style?: ViewStyle; wrap?: boolean }) {
-  return <View style={[{ flexDirection: 'row', flexWrap: wrap ? 'wrap' : 'nowrap', gap: 6 }, style]}>{children}</View>;
+  return <View style={[{ flexDirection: 'row', flexWrap: wrap ? 'wrap' : 'nowrap', gap: SPACE.sm }, style]}>{children}</View>;
 }
 
 /** The Today / Plan switch: 1 px border, RADIUS.lg, 3 px padding, accent pill. */
@@ -426,7 +426,7 @@ export function Seg<T extends string>({ options, value, onChange, color, style }
   const fill = color === 'white' ? A.white : k.accent;
   const onText = color === 'white' ? A.ink : k.onAccent;
   return (
-    <View style={[{ flexDirection: 'row', backgroundColor: k.card, borderWidth: 1, borderColor: k.line, borderRadius: RADIUS.lg, padding: 3 }, style]}>
+    <View style={[{ flexDirection: 'row', backgroundColor: k.card, borderWidth: 1, borderColor: k.line, borderRadius: RADIUS.lg, padding: SPACE.xs }, style]}>
       {options.map((o) => {
         const on = o.id === value;
         return (
@@ -438,7 +438,7 @@ export function Seg<T extends string>({ options, value, onChange, color, style }
             }}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            style={{ paddingVertical: SPACE.sm, paddingHorizontal: 14, borderRadius: RADIUS.md, backgroundColor: on ? fill : 'transparent' }}
+            style={{ paddingVertical: SPACE.sm, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.md, backgroundColor: on ? fill : 'transparent' }}
           >
             <Text style={{ fontSize: SIZE.sm, ...BOLD, color: on ? onText : A.muted }}>{o.label}</Text>
           </Pressable>
@@ -712,7 +712,7 @@ export function CornerBtn({ name, label, onPress, children }: { name?: React.Com
 export function StepBars({ step, total }: { step: number; total: number }) {
   const k = useKit();
   return (
-    <View style={{ flex: 1, flexDirection: 'row', gap: 5 }}>
+    <View style={{ flex: 1, flexDirection: 'row', gap: SPACE.xs }}>
       {Array.from({ length: total }, (_, i) => ( // index key: static list (step dots)
         <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: i < step ? k.accent : k.card }} />
       ))}
@@ -750,15 +750,15 @@ export function Sheet({
           <Animated.View style={[{ backgroundColor: k.card, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderBottomWidth: 0, borderColor: k.line, maxHeight: maxH as ViewStyle['maxHeight'] }, drag.style]}>
             <SheetGrip drag={drag} color={k.line} />
             {scroll ? (
-              <SheetScroll drag={drag} contentContainerStyle={{ paddingTop: SPACE.sm, paddingHorizontal: 20, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
+              <SheetScroll drag={drag} contentContainerStyle={{ paddingTop: SPACE.sm, paddingHorizontal: 20 /* own geometry: screen gutter 20 */, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
                 {children}
               </SheetScroll>
             ) : (
               <GestureDetector gesture={drag.grip}>
-                <View collapsable={false} style={{ paddingTop: SPACE.sm, paddingHorizontal: 20, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }}>{children}</View>
+                <View collapsable={false} style={{ paddingTop: SPACE.sm, paddingHorizontal: 20 /* own geometry: screen gutter 20 */, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }}>{children}</View>
               </GestureDetector>
             )}
-            {footer ? <View style={{ paddingHorizontal: 20, paddingBottom: 34, paddingTop: SPACE.xs, gap: SPACE.sm }}>{footer}</View> : null}
+            {footer ? <View style={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 34 /* own geometry: scroll-end clearance */, paddingTop: SPACE.xs, gap: SPACE.sm }}>{footer}</View> : null}
           </Animated.View>
         </View>
       </KeyboardAvoidingView>
@@ -786,7 +786,7 @@ export function SheetTitle({ title, sub, onClose }: { title: string; sub?: strin
 /** The fixed bottom action area every full screen ends with. */
 export function Footer({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
   const k = useKit();
-  return <View style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 34, backgroundColor: k.bg, gap: SPACE.sm }, style]}>{children}</View>;
+  return <View style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 34 /* own geometry: scroll-end clearance */, backgroundColor: k.bg, gap: SPACE.sm }, style]}>{children}</View>;
 }
 
 /** Screen padding as the canvas has it: 20 px sides. */

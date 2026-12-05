@@ -255,7 +255,7 @@ export function UpdateCard({
           </Pressable>
 
           {onLater ? (
-            <Pressable onPress={onLater} hitSlop={8} style={{ paddingVertical: 14, paddingHorizontal: SPACE.xl }}>
+            <Pressable onPress={onLater} hitSlop={8} style={{ paddingVertical: SPACE.lg, paddingHorizontal: SPACE.xl }}>
               <Text style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, fontWeight: '600', color: colors.mutedHi }}>
                 Not now
               </Text>

@@ -119,7 +119,7 @@ export default function NutritionGoalsScreen() {
       accessibilityRole="button"
       accessibilityState={{ selected: !!on }}
       hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }}
-      style={{ paddingVertical: 6, paddingHorizontal: 10 /* own geometry: small toggle pill */, borderRadius: RADIUS.sm, backgroundColor: on ? A.white : k.tile, borderWidth: on ? 0 : 2, borderColor: k.line }}
+      style={{ paddingVertical: 6 /* own geometry: small toggle pill */, paddingHorizontal: 10 /* own geometry: small toggle pill */, borderRadius: RADIUS.sm, backgroundColor: on ? A.white : k.tile, borderWidth: on ? 0 : 2, borderColor: k.line }}
     >
       <Text style={{ fontSize: 12 /* own geometry: small toggle pill */, ...BOLD, color: on ? A.ink : k.white }}>{label}</Text>
     </Pressable>
@@ -133,7 +133,7 @@ export default function NutritionGoalsScreen() {
       <Pressable onPress={() => router.back()} accessibilityLabel="Close goals" feel="none" style={{ height: 30 }} />
       <View style={{ flex: 1, backgroundColor: k.card, borderWidth: 1, borderBottomWidth: 0, borderColor: k.line, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet }}>
         <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: k.line, alignSelf: 'center', marginTop: SPACE.md }} />
-        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 40, gap: SPACE.lg }} keyboardShouldPersistTaps="handled">
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 40 /* own geometry: scroll-end clearance */, gap: SPACE.lg }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.7 }}>Goals</Text>
             <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={{ width: 38, height: 38, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
@@ -175,7 +175,7 @@ export default function NutritionGoalsScreen() {
               <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
                 Started {new Date(draft.startDate + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · <Text style={{ color: k.white }}>week {weeks}</Text>
               </Text>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
+              <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                 {totalWeeks ? smallPill(`${totalWeeks} wk`) : null}
                 {smallPill('Reset', () => set((d) => ({ ...d, startDate: localDateStr() })))}
               </View>
@@ -325,7 +325,7 @@ export default function NutritionGoalsScreen() {
                 <View key={m.id} style={{ flex: Math.max(1, perMeal[m.id]?.cal ?? 1), backgroundColor: mealColor(m) }} />
               ))}
             </View>
-            <View style={{ gap: 6 }}>
+            <View style={{ gap: SPACE.sm }}>
               {onMeals.map((m, i) => {
                 const mt = perMeal[m.id] ?? { cal: 0, p: 0, c: 0, f: 0 };
                 const optional = m.kind === 'snack';
@@ -405,7 +405,7 @@ export default function NutritionGoalsScreen() {
             </Text>
             {draft.training && (
               <>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
+                <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                   {WEEKDAYS.map((l, day) => { // index key: static list (weekdays)
                     const on = draft.training!.days.includes(day);
                     return (

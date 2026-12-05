@@ -19,8 +19,8 @@ export function EvidenceBadge({ evidence }: { evidence: Evidence }) {
       style={{
         borderRadius: RADIUS.sm,
         // own geometry: a small badge pill beside the caption
-        paddingVertical: 3,
-        paddingHorizontal: 6,
+        paddingVertical: SPACE.xs,
+        paddingHorizontal: SPACE.sm,
         backgroundColor: strong ? colors.em : 'transparent',
         borderWidth: strong ? 0 : 1,
         borderStyle: early ? 'dashed' : 'solid',

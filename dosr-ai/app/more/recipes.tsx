@@ -60,7 +60,7 @@ export default function RecipesScreen() {
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 130, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 130 /* own geometry: scroll-end clearance */, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
           <View style={{ alignItems: 'center', gap: 2 }}>
@@ -79,7 +79,7 @@ export default function RecipesScreen() {
           <AppTextInput maxLength={80} value={q} onChangeText={setQ} placeholder="Search recipes" placeholderTextColor={A.muted} style={{ flex: 1, fontSize: SIZE.md, ...BOLD, color: k.white }} />
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SPACE.sm, paddingRight: 20 }} style={{ marginRight: -20 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SPACE.sm, paddingRight: 20 /* own geometry: pairs with the -20 edge bleed */ }} style={{ marginRight: -20 /* own geometry: edge bleed, pairs with paddingRight 20 */ }}>
           {['All', 'Makeable now', ...RECIPE_TAGS].map((l) => (
             <Chip key={l} label={l} on={filter === l} color="white" height={38} onPress={() => setFilter(l)} />
           ))}

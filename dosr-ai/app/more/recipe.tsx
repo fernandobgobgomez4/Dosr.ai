@@ -67,7 +67,7 @@ export default function RecipeScreen() {
       <View style={{ flex: 1, backgroundColor: k.bg }}>
       <Backdrop />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 140, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 140 /* own geometry: scroll-end clearance */, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <IconBtn name="chevL" label="Back" onPress={() => (saved ? setDraft(null) : router.back())} iconSize={16} />
             <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.6 }}>{saved ? 'Edit recipe' : 'New recipe'}</Text>
@@ -142,7 +142,7 @@ export default function RecipeScreen() {
           <Pressable
             onPress={() => setAdding(true)}
             accessibilityRole="button"
-            style={{ height: 46, borderRadius: RADIUS.lg, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+            style={{ height: 46, borderRadius: RADIUS.lg, borderWidth: 2, borderStyle: 'dashed', borderColor: k.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm }}
           >
             <Icon name="plus" size={13} color={A.muted} strokeWidth={2.6} />
             <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Add ingredient</Text>
@@ -182,7 +182,7 @@ export default function RecipeScreen() {
             </Pressable>
           )}
         </ScrollView>
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 34, backgroundColor: k.bg }}>
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 34 /* own geometry: scroll-end clearance */, backgroundColor: k.bg }}>
           <Btn label="Save recipe" onPress={save} kind="primary" size="xl" disabled={!draft.ingredients.length} />
         </View>
         {adding && (
@@ -213,10 +213,10 @@ export default function RecipeScreen() {
       <View style={{ flex: 1, backgroundColor: k.bg }}>
       <Backdrop />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <View style={{ paddingHorizontal: 20, paddingTop: SPACE.md }}>
+        <View style={{ paddingHorizontal: 20 /* own geometry: screen gutter 20 */, paddingTop: SPACE.md }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
         </View>
-        <Text style={{ color: A.muted, ...BOLD, padding: 20 }}>This recipe was deleted.</Text>
+        <Text style={{ color: A.muted, ...BOLD, padding: SPACE.xl }}>This recipe was deleted.</Text>
       </SafeAreaView>
       </View>
     );
@@ -259,7 +259,7 @@ export default function RecipeScreen() {
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 40, gap: SPACE.md }}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 40 /* own geometry: scroll-end clearance */, gap: SPACE.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
           <IconBtn name="edit" label="Edit recipe" onPress={startEdit} iconSize={16} />
@@ -268,7 +268,7 @@ export default function RecipeScreen() {
         <Card style={{ paddingVertical: SPACE.lg, gap: SPACE.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
             <Sticker id="bowl" size={58} />
-            <View style={{ flex: 1, gap: 6 }}>
+            <View style={{ flex: 1, gap: SPACE.sm }}>
               <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 24 }}>{r.name}</Text>
               <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{meta}</Text>
               <View style={{ flexDirection: 'row' }}>
@@ -336,7 +336,7 @@ export default function RecipeScreen() {
                     <Icon name="check" size={11} color={k.onAccent} strokeWidth={3.5} />
                   </View>
                 ) : state === 'low' ? (
-                  <Tag text="low" color={A.amber} style={{ paddingVertical: 3, paddingHorizontal: 7, borderRadius: RADIUS.sm }} />
+                  <Tag text="low" color={A.amber} style={{ paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }} />
                 ) : (
                   <View style={{ paddingVertical: 2, paddingHorizontal: 6 /* own geometry: status pill */, borderRadius: RADIUS.sm, borderWidth: 2, borderColor: k.line }}>
                     <Text style={{ fontSize: 10 /* own geometry: status pill */, ...BOLD, color: A.muted }}>need</Text>
@@ -355,7 +355,7 @@ export default function RecipeScreen() {
                 <View style={{ width: 26, height: 26, borderRadius: RADIUS.pill, backgroundColor: A.white, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ fontSize: 12 /* own geometry: 26 px step circle */, ...BOLD, color: A.ink }}>{i + 1}</Text>
                 </View>
-                <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: A.gray, lineHeight: 19, paddingTop: 3 }}>{s}</Text>
+                <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: A.gray, lineHeight: 19, paddingTop: SPACE.xs }}>{s}</Text>
               </View>
             ))}
           </View>

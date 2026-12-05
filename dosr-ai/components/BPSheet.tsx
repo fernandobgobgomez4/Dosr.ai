@@ -93,7 +93,7 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
               <>
                 <Text style={[TYPE.kicker, { color: colors.mutedHi, marginTop: SPACE.lg }]}>Recent</Text>
                 {/* own geometry: gap 6 is the reading rhythm of the history list */}
-                <View style={{ gap: 6, marginTop: SPACE.sm }}>
+                <View style={{ gap: SPACE.sm, marginTop: SPACE.sm }}>
                   {entries.slice(0, 5).map((e) => (
                     <View key={e.id} style={[styles.hist, { borderColor: colors.border }]}>
                       <Text style={[styles.histT, { color: colors.text, flexShrink: 1 }]}>
@@ -116,7 +116,7 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
-  sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 }, // own geometry: bottom clears the home indicator
+  sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 /* own geometry: bottom clears the home indicator */ },
   sub: { fontSize: SIZE.sm, fontFamily: fonts.regular, marginTop: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.lg },
   box: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, alignItems: 'center' },

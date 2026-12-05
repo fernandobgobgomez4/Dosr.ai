@@ -105,9 +105,9 @@ export function FeelSheet({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
-  sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 }, // own geometry: bottom clears the home indicator
+  sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 /* own geometry: bottom clears the home indicator */ },
   sub: { fontSize: SIZE.sm, fontFamily: fonts.regular, marginTop: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginTop: SPACE.lg },
-  chip: { borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: 10, paddingHorizontal: 13 }, // own geometry: chips keep their size
+  chip: { borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: 10 /* own geometry: chips keep their size */, paddingHorizontal: 13 /* own geometry: chips keep their size */ },
   btn: { marginTop: SPACE.lg, height: 48, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
 });

@@ -77,7 +77,7 @@ export default function GroceryScreen() {
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 130, gap: SPACE.md }}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 130 /* own geometry: scroll-end clearance */, gap: SPACE.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
           <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.6 }}>Grocery run</Text>
@@ -146,7 +146,7 @@ export default function GroceryScreen() {
                   </Text>
                 </View>
                 {shelves.map((shelf, si) => ( // index key: items have no identity (shelf rows)
-                  <View key={si} style={{ flexDirection: 'row', gap: 6, paddingHorizontal: SPACE.sm }}>
+                  <View key={si} style={{ flexDirection: 'row', gap: SPACE.sm, paddingHorizontal: SPACE.sm }}>
                     <View style={{ position: 'absolute', left: 10, right: 10, top: 44, height: 8, borderRadius: 4, backgroundColor: k.line }} />
                     <View style={{ position: 'absolute', left: 10, right: 10, top: 44, height: 3, borderRadius: 2, backgroundColor: A.hair }} />
                     {shelf.map((item) => {

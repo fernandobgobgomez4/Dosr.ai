@@ -131,7 +131,7 @@ export function MachineSetupCard({
           {fields.map((f) => {
             const v = settings[f.key];
             return (
-              <View key={f.key} style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.sm, paddingVertical: 3, paddingHorizontal: SPACE.sm }}>
+              <View key={f.key} style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9 /* own geometry: tiny chip */, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase' }}>{f.label}</Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '800', color: v != null ? colors.white : colors.muted }}>{v != null ? String(v) : '–'}</Text>
               </View>

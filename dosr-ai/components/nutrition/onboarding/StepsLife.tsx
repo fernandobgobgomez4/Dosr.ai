@@ -70,12 +70,12 @@ export function TrainingStep({ a, set, next, back }: StepProps) {
                     return (
                       <View key={s.id} style={{ gap: SPACE.sm }}>
                         {/* own geometry: a fixed 40 px row of four controls, gaps and sizes kept */}
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 40, paddingLeft: 5, paddingRight: 8, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: editing === s.id ? k.accent : k.line }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, height: 40, paddingLeft: SPACE.xs, paddingRight: 8, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: editing === s.id ? k.accent : k.line }}>
                           <Pressable
                             onPress={() => setSession(i, s.id, (x) => ({ ...x, type: SESSION_TYPES[(SESSION_TYPES.indexOf(x.type) + 1) % SESSION_TYPES.length] }))}
                             accessibilityRole="button"
                             accessibilityLabel={`${s.type}. Change type`}
-                            style={{ height: 26, paddingHorizontal: 9, borderRadius: RADIUS.md, backgroundColor: look.bg, borderBottomWidth: 3, borderBottomColor: look.edge, justifyContent: 'center' }}
+                            style={{ height: 26, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.md, backgroundColor: look.bg, borderBottomWidth: 3, borderBottomColor: look.edge, justifyContent: 'center' }}
                           >
                             <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.ink }}>{s.type} ▾</Text>
                           </Pressable>
@@ -178,7 +178,7 @@ export function MealsStep({ a, set, next, back }: StepProps) {
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={`${m.label} time, ${timeText(m)}`}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, height: 30, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: editing === m.id ? k.accent : k.line }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, height: 30, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: editing === m.id ? k.accent : k.line }}
                   >
                     <Text style={{ fontSize: SIZE.xs, ...MONO, color: k.white }}>{timeText(m)}</Text>
                     {m.kind !== 'snack' && <Icon name="chevD" size={10} color={A.muted} strokeWidth={3} />}
@@ -322,7 +322,7 @@ export function PantryStep({ a, set, next, back }: StepProps) {
           ].map((b) => (
             <View key={b.l} style={{ flex: 1 }}>
               <Btn label={b.l} onPress={b.on} size="xl" left={b.icon} style={{ height: 52 }} />
-              {b.pro && <Tag text="Pro" style={{ position: 'absolute', top: -9, right: 10, paddingVertical: 3, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }} />}
+              {b.pro && <Tag text="Pro" style={{ position: 'absolute', top: -9, right: 10, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }} />}
             </View>
           ))}
         </View>
@@ -396,9 +396,9 @@ export function WaterStep({ a, set, next, back }: StepProps) {
   };
   const timeTile = (label: string, text: string, which: typeof edit) => (
     // own geometry: two of these share a row, so the label, padding and gaps stay as they are
-    <Pressable onPress={() => setEdit(edit === which ? null : which)} accessibilityRole="button" style={{ flex: 1, height: 54, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: edit === which ? k.accent : k.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 }}>
+    <Pressable onPress={() => setEdit(edit === which ? null : which)} accessibilityRole="button" style={{ flex: 1, height: 54, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: edit === which ? k.accent : k.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg }}>
       <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>{label}</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingHorizontal: 10, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
         <Text style={{ fontSize: SIZE.xs, ...MONO, color: k.white }}>{text}</Text>
         <Icon name="chevD" size={10} color={A.muted} strokeWidth={3} />
       </View>
@@ -440,7 +440,7 @@ export function WaterStep({ a, set, next, back }: StepProps) {
 
         <View style={{ gap: SPACE.sm }}>
           <Q text="Roughly when are you up?" />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.md }}>
             {timeTile('wake ~', short(rangeLabel(w.wake, w.wakeTo, '07:00')), 'wake')}
             {timeTile('bed ~', short(rangeLabel(w.bed, w.bedTo, '22:30')), 'bed')}
           </View>
@@ -454,7 +454,7 @@ export function WaterStep({ a, set, next, back }: StepProps) {
           </Text>
           {w.weekend && (
             <>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flexDirection: 'row', gap: SPACE.md }}>
                 {timeTile('wknd up', short(rangeLabel(w.weekend.wake, w.weekend.wakeTo, '08:00')), 'wkWake')}
                 {timeTile('wknd bed', short(rangeLabel(w.weekend.bed, w.weekend.bedTo, '23:30')), 'wkBed')}
               </View>
@@ -471,7 +471,7 @@ export function WaterStep({ a, set, next, back }: StepProps) {
           </View>
           <View style={{ flex: 1, gap: SPACE.sm }}>
             <Q text="Coffee / tea counts?" />
-            <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
               {(['half', 'no', 'full'] as CoffeeCount[]).map((c) => (
                 <Chip key={c} label={c === 'half' ? 'Half' : c === 'no' ? 'No' : 'Yes'} color="white" on={w.coffee === c} onPress={() => setW({ coffee: c })} />
               ))}

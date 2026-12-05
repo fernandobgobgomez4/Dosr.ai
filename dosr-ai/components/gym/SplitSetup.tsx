@@ -154,7 +154,7 @@ function StepReview({ split, days, live }: { split: Fixed; days: boolean[]; live
       <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
         {week.map((d, k) =>
           !d ? null : (
-            <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k === week.findIndex(Boolean) ? 0 : 1, borderTopColor: colors.border }}>
+            <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight list row */, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k === week.findIndex(Boolean) ? 0 : 1, borderTopColor: colors.border }}>
               <Text style={{ width: 32, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted }}>{DN[k]}</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{DAY_NAME[d]} day</Text>

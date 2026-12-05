@@ -153,7 +153,7 @@ function InlineBadge({ event }: { event: QueuedEvent }) {
           borderColor: colors.emLine,
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 5,
+          gap: SPACE.xs,
         },
         animatedStyle,
       ]}
@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACE.xl,
     alignItems: 'center',
   },
-  kicker: { borderWidth: 1, borderRadius: RADIUS.pill, paddingHorizontal: 11, paddingVertical: SPACE.xs, marginBottom: SPACE.sm },
+  kicker: { borderWidth: 1, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.md, paddingVertical: SPACE.xs, marginBottom: SPACE.sm },
   kickerText: { fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1.3, textTransform: 'uppercase' },
   bigArt: { width: 150, height: 136, alignItems: 'center', justifyContent: 'center', marginBottom: SPACE.sm },
   ring: { position: 'absolute', width: 120, height: 120, borderRadius: 60, borderWidth: 2 },
@@ -374,8 +374,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   inline: {
     position: 'absolute',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.xs,
     borderRadius: RADIUS.pill,
     borderWidth: 1,
   },
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: RADIUS.lg,
     paddingHorizontal: SPACE.xl,
-    paddingTop: 28,
+    paddingTop: 28, // own geometry: above the scale
     paddingBottom: SPACE.xl,
     alignItems: 'center',
   },
@@ -431,7 +431,7 @@ const styles = StyleSheet.create({
   modalBody: { fontSize: SIZE.sm, lineHeight: 18, textAlign: 'center', marginBottom: SPACE.lg, fontFamily: fonts.regular },
   modalButton: {
     borderRadius: RADIUS.md,
-    paddingHorizontal: 28,
+    paddingHorizontal: 28, // own geometry: above the scale
     paddingVertical: SPACE.lg,
     minHeight: 52,
     alignItems: 'center',

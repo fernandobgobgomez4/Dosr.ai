@@ -89,10 +89,10 @@ export default function PlateScreen() {
       <View style={{ flex: 1, backgroundColor: k.bg }}>
       <Backdrop />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <View style={{ paddingHorizontal: 20, paddingTop: SPACE.md }}>
+        <View style={{ paddingHorizontal: 20 /* own geometry: screen gutter 20 */, paddingTop: SPACE.md }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
         </View>
-        <Text style={{ color: A.muted, ...BOLD, padding: 20 }}>No meals in your plan. Add one in Goals.</Text>
+        <Text style={{ color: A.muted, ...BOLD, padding: SPACE.xl }}>No meals in your plan. Add one in Goals.</Text>
       </SafeAreaView>
       </View>
     );
@@ -113,7 +113,7 @@ export default function PlateScreen() {
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <Animated.View ref={drop.rootRef} style={{ flex: 1 }}>
-        <GestureScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 150, gap: SPACE.lg }} showsVerticalScrollIndicator={false} scrollEnabled={!drop.dragging}>
+        <GestureScrollView contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 150 /* own geometry: scroll-end clearance */, gap: SPACE.lg }} showsVerticalScrollIndicator={false} scrollEnabled={!drop.dragging}>
           {/* Header: back · time over the meal name (tap to switch meal) · options */}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
@@ -148,7 +148,7 @@ export default function PlateScreen() {
 
             {/* Calories + the three macro tiles; the selected one is outlined in its colour */}
             <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-              <View style={{ flex: 1.3, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 10 /* own geometry: four-up tile row */, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
+              <View style={{ flex: 1.3, justifyContent: 'center', paddingVertical: 10 /* own geometry: four-up tile row */, paddingHorizontal: 10 /* own geometry: four-up tile row */, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.8, lineHeight: 24 }}>
                   {r0(meal.eaten.cal)}
                   {n.hasTargets && <Text style={{ fontSize: 12 /* own geometry: four-up tile */, color: A.muted, letterSpacing: 0, fontFamily: fonts.regular }}> / {r0(meal.target.cal)}</Text>}
@@ -167,7 +167,7 @@ export default function PlateScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
                     accessibilityLabel={n.hasTargets ? `${x.l}, ${r0(meal.eaten[x.k])} of ${r0(meal.target[x.k])} grams` : `${x.l}, ${r0(meal.eaten[x.k])} grams`}
-                    style={{ flex: 1, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 10 /* own geometry: four-up tile row */, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: on ? x.color : 'transparent', opacity: on ? 1 : 0.55 }}
+                    style={{ flex: 1, justifyContent: 'center', paddingVertical: 10 /* own geometry: four-up tile row */, paddingHorizontal: 10 /* own geometry: four-up tile row */, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: on ? x.color : 'transparent', opacity: on ? 1 : 0.55 }}
                   >
                     <Text style={{ fontSize: 16 /* own geometry: four-up tile, macro grams never shrink */, ...MONO, color: x.color, lineHeight: 20 }}>
                       {r0(meal.eaten[x.k])}
@@ -183,7 +183,7 @@ export default function PlateScreen() {
           </Card>
 
           {/* The selected macro's foods */}
-          <Card style={{ paddingVertical: SPACE.lg, paddingHorizontal: 20, gap: SPACE.md }}>
+          <Card style={{ paddingVertical: SPACE.lg, paddingHorizontal: 20 /* own geometry: screen gutter 20 */, gap: SPACE.md }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                 <MacroDot k={sel} size={34} />

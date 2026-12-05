@@ -157,7 +157,7 @@ export function CalendarView() {
   const LEGEND_PCTS = [0.15, 0.35, 0.55, 0.75, 0.95];
 
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: SPACE.lg }}>
       {/* Month summary banner */}
       <View
         style={{
@@ -165,7 +165,7 @@ export function CalendarView() {
           borderWidth: 1,
           borderColor: colors.border,
           borderRadius: RADIUS.lg,
-          paddingVertical: 14,
+          paddingVertical: SPACE.lg,
           paddingHorizontal: SPACE.lg,
           flexDirection: 'row',
           justifyContent: 'space-between',
@@ -176,14 +176,14 @@ export function CalendarView() {
         <View>
           <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>This month</Text>
           {monthLocked ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: SPACE.xs }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.xs }}>
               <Icon name="lock" size={SIZE.md} color={colors.mutedHi} />
               <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
                 Locked
               </Text>
             </View>
           ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm, marginTop: 2 }}>
               <Text
                 maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
@@ -263,7 +263,7 @@ export function CalendarView() {
             </Pressable>
           )}
         </View>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
           {(['chevL', 'chevR'] as const).map((n) => (
             <Pressable
               key={n}
@@ -389,11 +389,11 @@ export function CalendarView() {
             borderWidth: 1,
             borderColor: selDoses.length > 0 || selWeight != null ? colors.emLine : colors.border,
             borderRadius: RADIUS.lg,
-            paddingVertical: 14,
+            paddingVertical: SPACE.lg,
             paddingHorizontal: SPACE.lg,
           }}
         >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: SPACE.sm }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACE.md, gap: SPACE.sm }}>
             <Text
               style={{
                 flex: 1,
@@ -410,14 +410,14 @@ export function CalendarView() {
                 day: 'numeric',
               })}
             </Text>
-            <View style={{ flexDirection: 'row', gap: 5 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
               {selWeight != null && (
                 <View
                   style={{
                     backgroundColor: 'rgba(34,211,238,0.12)',
                     borderWidth: 1,
                     borderColor: 'rgba(34,211,238,0.32)',
-                    paddingVertical: 3,
+                    paddingVertical: SPACE.xs,
                     paddingHorizontal: 8,
                     borderRadius: 5,
                   }}
@@ -436,7 +436,7 @@ export function CalendarView() {
                     backgroundColor: colors.emDim,
                     borderWidth: 1,
                     borderColor: colors.emLine,
-                    paddingVertical: 3,
+                    paddingVertical: SPACE.xs,
                     paddingHorizontal: 8,
                     borderRadius: 5,
                   }}

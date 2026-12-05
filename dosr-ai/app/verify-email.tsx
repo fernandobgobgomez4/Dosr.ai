@@ -110,7 +110,7 @@ export default function VerifyEmail() {
           contentContainerStyle={{ flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={{ flex: 1, paddingHorizontal: SPACE.xl, paddingTop: 34, paddingBottom: 28 }}>
+          <View style={{ flex: 1, paddingHorizontal: SPACE.xl, paddingTop: 34 /* own geometry: above the scale */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}>
             <Text
               style={{
                 fontSize: SIZE.xs,
@@ -153,7 +153,7 @@ export default function VerifyEmail() {
             </Text>
 
             {!known && (
-              <View style={{ marginTop: 20 }}>
+              <View style={{ marginTop: SPACE.xl }}>
                 <Text
                   style={{
                     fontSize: SIZE.xs,

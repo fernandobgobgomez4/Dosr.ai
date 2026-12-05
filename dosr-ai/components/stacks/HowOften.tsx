@@ -7,6 +7,7 @@ import React from 'react';
 import { ScrollView } from 'react-native';
 import { Btn, Chip, Chips, Sheet, SheetTitle } from '../nutrition/kit';
 import type { Protocol } from '../../lib/AppDataContext';
+import { SPACE } from '../../lib/theme';
 
 export const HOW_OFTEN: { freq: string; label: string }[] = [
   { freq: 'Daily', label: 'Daily' },
@@ -51,7 +52,7 @@ export function HowOftenRow({
   );
   if (!scroll) return <Chips>{chips}</Chips>;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: SPACE.sm }}>
       {chips}
     </ScrollView>
   );

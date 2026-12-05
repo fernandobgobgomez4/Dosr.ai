@@ -52,7 +52,7 @@ export function RedFlagSheet({ onClose }: { onClose: () => void }) {
             <Text style={[TYPE.sheetTitle, { color: colors.white }]}>Something feels wrong?</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>Tap what&apos;s happening. If any of these is happening now, don&apos;t wait.</Text>
             {/* own geometry: gap 6 keeps the flag list one tight block */}
-            <View style={{ marginTop: SPACE.md, gap: 6 }}>
+            <View style={{ marginTop: SPACE.md, gap: SPACE.sm }}>
               {RED_FLAGS.map((f) => (
                 <Pressable
                   key={f.l}
@@ -135,7 +135,7 @@ export function RedFlagSheet({ onClose }: { onClose: () => void }) {
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
-  sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 }, // own geometry: bottom clears the home indicator
+  sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 /* own geometry: bottom clears the home indicator */ },
   sub: { fontSize: SIZE.sm, fontFamily: fonts.regular, marginTop: 2, lineHeight: 18 },
   flag: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, padding: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md },
   flagText: { flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold },

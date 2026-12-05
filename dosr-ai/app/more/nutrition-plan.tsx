@@ -174,7 +174,7 @@ export default function NutritionPlanScreen() {
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
     <View style={{ flex: 1, paddingTop: insets.top }}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.md, paddingBottom: 138, gap: SPACE.lg }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.md, paddingBottom: 138 /* own geometry: scroll-end clearance */, gap: SPACE.lg }} showsVerticalScrollIndicator={false}>
         <SplitHeader
           kicker={kicker}
           title="Nutrition"
@@ -190,7 +190,7 @@ export default function NutritionPlanScreen() {
 
         {/* STAGE 0: one first step, and a look at what fills in as they go */}
         {stage === 0 && (
-          <Card style={{ paddingTop: 20, gap: SPACE.lg }}>
+          <Card style={{ paddingTop: SPACE.xl, gap: SPACE.lg }}>
             <View style={{ gap: SPACE.sm }}>
               <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Your plan</Text>
               <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.6, lineHeight: 29 }}>Start with one step</Text>
@@ -314,7 +314,7 @@ export default function NutritionPlanScreen() {
             <View style={{ height: 78 }}>
               <View style={{ position: 'absolute', left: 14, right: 14, top: 0, height: 56, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line2 }} />
               <View style={{ position: 'absolute', left: 7, right: 7, top: 8, height: 56, borderRadius: RADIUS.md, backgroundColor: '#111115', borderWidth: 2, borderColor: k.line }} />
-              <View style={{ position: 'absolute', left: 0, right: 0, top: 16, height: 62, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 /* own geometry: 62 px card in a two-up tile */ }}>
+              <View style={{ position: 'absolute', left: 0, right: 0, top: 16, height: 62, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: 62 px card in a two-up tile */, paddingHorizontal: 12 /* own geometry: 62 px card in a two-up tile */ }}>
                 <Svg width={34} height={30} viewBox="0 0 40 34">
                   <G transform="translate(20 18)">{STICKERS.bowl()}</G>
                 </Svg>
@@ -351,14 +351,14 @@ export default function NutritionPlanScreen() {
             </View>
             {goalsBtn('Week', () => router.push('/more/week'))}
           </View>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             {week.map((d, i) => {
               const has = d.hasLogs || d.hasPlanned;
               const text = d.isToday ? k.white : A.muted;
               return (
                 <View
                   key={d.date}
-                  style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: SPACE.sm, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: d.isToday ? k.white : 'transparent' }}
+                  style={{ flex: 1, alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.sm, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: d.isToday ? k.white : 'transparent' }}
                 >
                   <Text style={{ fontSize: 12 /* own geometry: seven-up day tile */, ...BOLD, color: text }}>{DAY_LETTERS[i]}</Text>
                   {has ? (

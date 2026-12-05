@@ -127,7 +127,7 @@ export function GymModeCard() {
               {plan.map((p, k) => {
                 const ex = all.find((e) => e.id === p.exerciseId);
                 return (
-                  <View key={`${p.exerciseId}${k}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
+                  <View key={`${p.exerciseId}${k}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight list row */, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
                     <Text style={{ width: 18, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted }}>{k + 1}</Text>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{ex?.l ?? p.exerciseId}</Text>

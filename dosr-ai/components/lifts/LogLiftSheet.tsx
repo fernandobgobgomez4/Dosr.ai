@@ -124,7 +124,7 @@ function CustomExerciseSheet({
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -801,7 +801,7 @@ export function LogLiftSheet({
         gap: SPACE.xs,
         backgroundColor: colors.em,
         borderRadius: RADIUS.pill,
-        paddingVertical: 3,
+        paddingVertical: SPACE.xs,
         paddingHorizontal: SPACE.sm,
       }}
     >
@@ -850,7 +850,7 @@ export function LogLiftSheet({
             <SheetGrip drag={drag} color={colors.border} />
             <SheetScroll
               drag={drag}
-              contentContainerStyle={{ paddingTop: SPACE.sm, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.sm, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -1022,7 +1022,7 @@ export function LogLiftSheet({
                                       borderColor: colors.border,
                                       borderRadius: 5,
                                       paddingVertical: 2,
-                                      paddingHorizontal: 6,
+                                      paddingHorizontal: SPACE.sm,
                                     }}
                                   >
                                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>
@@ -1110,7 +1110,7 @@ export function LogLiftSheet({
                                     borderWidth: 1,
                                     borderColor: 'rgba(167,139,250,0.35)',
                                     paddingVertical: 1,
-                                    paddingHorizontal: 5,
+                                    paddingHorizontal: SPACE.xs,
                                     borderRadius: 3,
                                   }}
                                 >
@@ -1610,7 +1610,7 @@ export function LogLiftSheet({
                                 borderColor: colors.emLine,
                                 borderRadius: 4,
                                 paddingVertical: 1,
-                                paddingHorizontal: 5,
+                                paddingHorizontal: SPACE.xs,
                               }}
                             >
                               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 8.5 /* own geometry: tiny PR badge */, color: colors.em, fontFamily: fonts.extrabold, fontWeight: '800' }}>PR</Text>
@@ -1661,7 +1661,7 @@ export function LogLiftSheet({
                           >
                             {t.l}
                           </Text>
-                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 14 /* own geometry: three tiles across, "12,345 lb" has to fit */, color: t.c, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 }}>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 14 /* own geometry: three tiles across, "12,345 lb" has to fit */, color: t.c, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 /* own geometry: three tiles across, "12,345 lb" has to fit */ }}>
                             {t.v}
                           </Text>
                         </View>

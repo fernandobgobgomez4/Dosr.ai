@@ -301,7 +301,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
                   }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
-                  style={{ height: 36, paddingHorizontal: 14, borderRadius: RADIUS.md, backgroundColor: on ? A.white : k.tile, borderWidth: on ? 0 : 2, borderColor: k.line, justifyContent: 'center' }}
+                  style={{ height: 36, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.md, backgroundColor: on ? A.white : k.tile, borderWidth: on ? 0 : 2, borderColor: k.line, justifyContent: 'center' }}
                 >
                   <Text style={{ fontSize: SIZE.sm, ...BOLD, color: on ? A.ink : k.white }}>{l}</Text>
                 </Pressable>
@@ -530,7 +530,7 @@ function SizeCard({
         {fillsIt ? <Tag text="Fills it" color={m.color} textColor={A.ink} /> : null}
       </Pressable>
 
-      <View style={{ flexDirection: 'row', gap: 6 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
         {quick.map((x) => {
           const on = !custom && Math.abs(servings - x.s) < 1e-6;
           return (
@@ -700,7 +700,7 @@ function GramSlider({ grams, max, fill, color, onChange }: { grams: number; max:
         <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct * 100}%`, borderRadius: RADIUS.pill, backgroundColor: color }} />
         <View style={{ position: 'absolute', left: 0, top: 0, width: `${pct * 100}%`, height: 3, borderTopLeftRadius: RADIUS.pill, borderTopRightRadius: RADIUS.pill, backgroundColor: 'rgba(255,255,255,0.25)' }} />
         {fill && fill <= max ? <View style={{ position: 'absolute', left: `${(fill / max) * 100}%`, top: -3, width: 2, height: 20, marginLeft: -1, backgroundColor: A.muted, borderRadius: 1 }} /> : null}
-        <View pointerEvents="none" style={{ position: 'absolute', left: `${pct * 100}%`, top: -8, width: 26, height: 26, marginLeft: -13, borderRadius: RADIUS.pill, backgroundColor: A.white, borderWidth: 3, borderColor: A.ink }} />
+        <View pointerEvents="none" style={{ position: 'absolute', left: `${pct * 100}%`, top: -8, width: 26, height: 26, marginLeft: -13 /* own geometry: centres the 26 px knob */, borderRadius: RADIUS.pill, backgroundColor: A.white, borderWidth: 3, borderColor: A.ink }} />
       </View>
     </View>
   );

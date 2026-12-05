@@ -66,12 +66,12 @@ function Seg({
     <View
       style={{
         flexDirection: 'row',
-        gap: 3,
+        gap: SPACE.xs,
         backgroundColor: colors.bg,
         borderWidth: 1,
         borderColor: colors.border,
         borderRadius: RADIUS.md,
-        padding: 3,
+        padding: SPACE.xs,
         flex,
       }}
     >
@@ -226,7 +226,7 @@ function InputRow({
         keyboardType="decimal-pad"
         placeholderTextColor={colors.muted}
         {...input}
-        style={[IS, { width: 84, textAlign: 'right', fontSize: SIZE.md, paddingVertical: 9, paddingHorizontal: 10, fontFamily: fonts.regular }]}
+        style={[IS, { width: 84, textAlign: 'right', fontSize: SIZE.md, paddingVertical: SPACE.sm, paddingHorizontal: 10 /* own geometry: fixed 84 px number field */, fontFamily: fonts.regular }]}
       />
       <View style={{ width: trailingWidth }}>{trailing}</View>
     </View>
@@ -237,7 +237,7 @@ function InputRow({
 function UnitTag({ children }: { children: string }) {
   const { colors } = useTheme();
   return (
-    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontSize: SIZE.sm, fontWeight: '600', fontFamily: fonts.semibold, paddingLeft: 10 }}>
+    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontSize: SIZE.sm, fontWeight: '600', fontFamily: fonts.semibold, paddingLeft: SPACE.md }}>
       {children}
     </Text>
   );
@@ -284,8 +284,8 @@ const SyringeRow = React.memo(function SyringeRow({
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      style={{ alignSelf: 'stretch', marginHorizontal: -14 /* own geometry: bleeds through the hero's paddingHorizontal 14; change both together */, marginTop: 10 }}
-      contentContainerStyle={{ gap: 6, paddingHorizontal: 14 }}
+      style={{ alignSelf: 'stretch', marginHorizontal: -14 /* own geometry: bleeds through the hero's paddingHorizontal 14; change both together */, marginTop: SPACE.md }}
+      contentContainerStyle={{ gap: SPACE.sm, paddingHorizontal: SPACE.lg }}
     >
       {SYRINGES.map((s) => {
         const sel = s.id === value;
@@ -304,8 +304,8 @@ const SyringeRow = React.memo(function SyringeRow({
               borderWidth: 1,
               borderColor: sel ? colors.em : !ok && valid ? colors.redLine : colors.border,
               borderRadius: RADIUS.sm,
-              paddingVertical: 6,
-              paddingHorizontal: 10,
+              paddingVertical: SPACE.sm,
+              paddingHorizontal: SPACE.md,
               opacity: !ok && valid && !sel ? 0.55 : 1,
             }}
           >
@@ -367,8 +367,8 @@ function PinnedAnswer({ pin }: { pin: PinInfo }) {
         borderColor: pin.over ? colors.redLine : colors.emLine,
         ...heroGlow(pin.over ? colors.red : colors.em),
         borderRadius: RADIUS.lg,
-        paddingVertical: 10,
-        paddingHorizontal: 14,
+        paddingVertical: SPACE.md,
+        paddingHorizontal: SPACE.lg,
       }}
     >
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>
@@ -417,7 +417,7 @@ function CostCard({
   const costPerMonth = costPerWeek * 4.33;
   const costPerCycle = cycleWeeks > 0 ? costPerWeek * cycleWeeks : 0;
   const daysPerVial = dosesPerVial > 0 && dosesPerWeek > 0 ? dosesPerVial / (dosesPerWeek / 7) : 0;
-  const inputStyle = [IS, { paddingVertical: 9, paddingHorizontal: 10 }];
+  const inputStyle = [IS, { paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }];
 
   const stats = [
     { l: 'Per dose', v: `$${costPerDose.toFixed(2)}`, c: colors.white },
@@ -445,7 +445,7 @@ function CostCard({
         }}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: 14 }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg }}
       >
         <Icon name="chart" size={14} color={colors.em} />
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.white, flex: 1 }}>Cost</Text>
@@ -478,7 +478,7 @@ function CostCard({
         </View>
       </Pressable>
       {open && (
-        <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: SPACE.md }}>
+        <View style={{ paddingHorizontal: SPACE.lg, paddingBottom: SPACE.lg, gap: SPACE.md }}>
           <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <View style={{ flex: 1.2 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Vial price $</Text>
@@ -518,7 +518,7 @@ function CostCard({
             </View>
           </View>
           {valid ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
               {stats.map((s) => (
                 <View
                   key={s.l}
@@ -529,7 +529,7 @@ function CostCard({
                     borderWidth: 1,
                     borderColor: colors.border,
                     borderRadius: RADIUS.md,
-                    paddingVertical: 9,
+                    paddingVertical: SPACE.sm,
                     paddingHorizontal: SPACE.md,
                   }}
                 >
@@ -620,11 +620,11 @@ function ReconCalc({
     borderColor: sel ? colors.emLine : colors.border,
     borderRadius: RADIUS.md,
     paddingVertical: 8,
-    paddingLeft: 11,
+    paddingLeft: SPACE.md,
     paddingRight: 8,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 6,
+    gap: SPACE.sm,
   });
 
   // Pin the answer to the top while a number is being typed.
@@ -650,7 +650,7 @@ function ReconCalc({
           // The screen's hero: the answer glows, red when it won't fit.
           ...heroGlow(valid && !fits ? colors.red : colors.em),
           borderRadius: RADIUS.lg,
-          paddingTop: 14,
+          paddingTop: SPACE.lg,
           paddingHorizontal: 14, // own geometry: pairs with SyringeRow's -14 bleed
           paddingBottom: SPACE.md,
           alignItems: 'center',
@@ -661,7 +661,7 @@ function ReconCalc({
         >
           Draw to
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
           {valid ? (
             <AnimatedNumber value={reading} format={(n) => fmtReading(spec, n)} style={bigNum} />
           ) : (
@@ -706,11 +706,11 @@ function ReconCalc({
       <Animated.View entering={stagger(1)}>
         <InputCard
           header={
-            <View style={{ paddingTop: 6, paddingBottom: SPACE.xs }}>
+            <View style={{ paddingTop: SPACE.sm, paddingBottom: SPACE.xs }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingLeft: SPACE.md }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...LS, marginBottom: 0 }}>Your vial</Text>
                 {/* Wraps, never scrolls sideways ("annoying and buggy", Fernando 11-03) */}
-                <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingRight: SPACE.md }}>
+                <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, paddingRight: SPACE.md }}>
                   {presets.map((p, i) => (
                     <Pressable
                       key={occurrenceKey(presets, i, (x) => x.name)}
@@ -761,7 +761,7 @@ function ReconCalc({
                     }}
                     style={{
                       backgroundColor: name && valid ? colors.em : colors.sub,
-                      paddingHorizontal: 18,
+                      paddingHorizontal: SPACE.lg,
                       borderRadius: RADIUS.md,
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -908,7 +908,7 @@ function BlendCalc() {
       {/* Quick load */}
       <Animated.View entering={stagger(0)}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Quick load</Text>
-        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.sm, flexWrap: 'wrap' }}>
           {Object.keys(BLEND_PRESETS).map((name) => (
             <Pressable
               key={name}
@@ -918,7 +918,7 @@ function BlendCalc() {
                 backgroundColor: 'rgba(167,139,250,0.1)',
                 borderWidth: 1,
                 borderColor: 'rgba(167,139,250,0.35)',
-                paddingVertical: 9,
+                paddingVertical: SPACE.sm,
                 paddingHorizontal: SPACE.md,
                 borderRadius: RADIUS.sm,
               }}
@@ -940,7 +940,7 @@ function BlendCalc() {
       </Animated.View>
 
       {/* Vial config */}
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: SPACE.md }}>
         <View style={{ flex: 1 }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Bac Water (mL)</Text>
           <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
@@ -970,7 +970,7 @@ function BlendCalc() {
       {/* Components */}
       <View>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Compounds in vial · up to 4</Text>
-        <View style={{ gap: 7 }}>
+        <View style={{ gap: SPACE.sm }}>
           {comps.map((c, i) => { // index key: static list (four fixed slots)
             const mgN = parseNum(c.mg);
             const dosePerInjMcg = mgN > 0 && valid ? ((mgN * 1000) / bacN) * drawN : 0;
@@ -983,11 +983,11 @@ function BlendCalc() {
                   borderWidth: 1,
                   borderColor: isPrimary && c.n ? colors.emLine : colors.border,
                   borderRadius: RADIUS.md,
-                  paddingVertical: 10,
+                  paddingVertical: SPACE.md,
                   paddingHorizontal: SPACE.md,
                 }}
               >
-                <View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', gap: SPACE.sm, alignItems: 'center' }}>
                   <View
                     style={{
                       width: 18,
@@ -1015,7 +1015,7 @@ function BlendCalc() {
                     onChangeText={(v) => setComp(i, 'n', v)}
                     placeholder={isPrimary ? 'Primary compound' : `Compound ${i + 1}`}
                     placeholderTextColor={colors.muted}
-                    style={[IS, { flex: 2, fontFamily: fonts.regular, paddingVertical: SPACE.sm, paddingHorizontal: 10, fontSize: SIZE.sm }]}
+                    style={[IS, { flex: 2, fontFamily: fonts.regular, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, fontSize: SIZE.sm }]}
                   />
                   <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     maxLength={8}
@@ -1024,14 +1024,14 @@ function BlendCalc() {
                     placeholder="mg"
                     placeholderTextColor={colors.muted}
                     keyboardType="decimal-pad"
-                    style={[IS, { flex: 1, paddingVertical: SPACE.sm, paddingHorizontal: 10, fontSize: SIZE.sm, fontFamily: fonts.regular }]}
+                    style={[IS, { flex: 1, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, fontSize: SIZE.sm, fontFamily: fonts.regular }]}
                   />
                 </View>
                 {!!c.n && mgN > 0 && valid && (
                   <View
                     style={{
-                      marginTop: 7,
-                      paddingTop: 7,
+                      marginTop: SPACE.sm,
+                      paddingTop: SPACE.sm,
                       borderTopWidth: 1,
                       borderTopColor: colors.sub,
                       flexDirection: 'row',
@@ -1079,7 +1079,7 @@ function BlendCalc() {
             borderWidth: 1,
             borderColor: 'rgba(167,139,250,0.35)',
             borderRadius: RADIUS.lg,
-            paddingVertical: 14,
+            paddingVertical: SPACE.lg,
             paddingHorizontal: SPACE.lg,
           }}
         >
@@ -1088,7 +1088,7 @@ function BlendCalc() {
           >
             Single Injection Delivers
           </Text>
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: SPACE.sm }}>
             {filled.map((c, i) => { // index key: items have no identity (filled slots, names can repeat)
               const mgN = parseNum(c.mg);
               const mcg = ((mgN * 1000) / bacN) * drawN;
@@ -1154,12 +1154,12 @@ function ConvertCalc() {
   const heroLabel = {
     ...TYPE.kicker,
     color: colors.em,
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   };
   const heroSub = {
     fontSize: SIZE.sm,
     color: colors.mutedHi,
-    marginTop: 6,
+    marginTop: SPACE.sm,
     fontWeight: '600' as const,
     fontFamily: fonts.semibold,
     letterSpacing: 0.72,
@@ -1180,7 +1180,7 @@ function ConvertCalc() {
         entering={stagger(0)}
         style={{
           flexDirection: 'row',
-          gap: 5,
+          gap: SPACE.xs,
           backgroundColor: colors.card,
           ...CARD_DEPTH,
           padding: SPACE.xs,
@@ -1200,7 +1200,7 @@ function ConvertCalc() {
                 flex: 1,
                 backgroundColor: sel ? colors.em : 'transparent',
                 borderRadius: RADIUS.sm,
-                paddingVertical: 9,
+                paddingVertical: SPACE.sm,
                 alignItems: 'center',
               }}
             >
@@ -1446,10 +1446,10 @@ function ConvertCalc() {
               borderWidth: 1,
               borderColor: colors.amberLine,
               borderRadius: RADIUS.md,
-              paddingVertical: 10,
+              paddingVertical: SPACE.md,
               paddingHorizontal: SPACE.md,
               flexDirection: 'row',
-              gap: 9,
+              gap: SPACE.sm,
               alignItems: 'flex-start',
             }}
           >
@@ -1545,7 +1545,7 @@ function PremixCalc({
           borderColor: valid && !fits ? colors.redLine : colors.emLine,
           ...heroGlow(valid && !fits ? colors.red : colors.em),
           borderRadius: RADIUS.lg,
-          paddingTop: 14,
+          paddingTop: SPACE.lg,
           paddingHorizontal: 14, // own geometry: pairs with SyringeRow's -14 bleed
           paddingBottom: SPACE.md,
           alignItems: 'center',
@@ -1556,7 +1556,7 @@ function PremixCalc({
         >
           Draw to
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
           {valid ? (
             <AnimatedNumber
               value={reading}
@@ -1603,14 +1603,14 @@ function PremixCalc({
       <Animated.View entering={stagger(1)}>
         <InputCard
           header={
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingLeft: SPACE.md, paddingTop: 6, paddingBottom: SPACE.xs }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingLeft: SPACE.md, paddingTop: SPACE.sm, paddingBottom: SPACE.xs }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...LS, marginBottom: 0 }}>Common</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
                 style={{ flex: 1 }}
-                contentContainerStyle={{ gap: 6, paddingRight: SPACE.md }}
+                contentContainerStyle={{ gap: SPACE.sm, paddingRight: SPACE.md }}
               >
                 {PREMIX_QUICK.map((q) => (
                   <Pressable
@@ -1624,8 +1624,8 @@ function PremixCalc({
                       backgroundColor: 'rgba(34,211,238,0.08)',
                       borderWidth: 1,
                       borderColor: 'rgba(34,211,238,0.3)',
-                      paddingVertical: 7,
-                      paddingHorizontal: 11,
+                      paddingVertical: SPACE.sm,
+                      paddingHorizontal: SPACE.md,
                       borderRadius: RADIUS.sm,
                     }}
                   >
@@ -1763,13 +1763,13 @@ export default function CalcScreen() {
       >
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 138 }}
+          contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 138 /* own geometry: scroll-end clearance */ }}
           automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {/* Header */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: SPACE.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginBottom: SPACE.md }}>
             <Pressable
               onPress={() => router.back()}
               hitSlop={6}
@@ -1816,7 +1816,7 @@ export default function CalcScreen() {
             <MyVials onAddVial={() => goTab('calc')} />
           ) : (
             <>
-              <View style={{ marginBottom: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ marginBottom: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...LS, marginBottom: 0 }}>Vial</Text>
                 <View style={{ flex: 1 }}>
                   <Seg
@@ -1858,14 +1858,14 @@ export default function CalcScreen() {
               {mode === 'blend' && <BlendCalc />}
 
               {/* Convert, folded into a drawer instead of its own page */}
-              <View style={{ marginTop: 14, backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg }}>
+              <View style={{ marginTop: SPACE.lg, backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg }}>
                 <Pressable
                   onPress={() => {
                     haptic('light');
                     setConvertOpen((o) => !o);
                   }}
                   accessibilityLabel="Quick convert"
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.md, paddingHorizontal: 14 }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg }}
                 >
                   <Icon name="calc" size={13} color={colors.em} />
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white, flex: 1 }}>Quick convert</Text>
@@ -1873,7 +1873,7 @@ export default function CalcScreen() {
                   <Icon name={convertOpen ? 'chevU' : 'chevD'} size={13} color={colors.mutedHi} />
                 </Pressable>
                 {convertOpen && (
-                  <View style={{ paddingHorizontal: 10, paddingBottom: SPACE.md }}>
+                  <View style={{ paddingHorizontal: SPACE.md, paddingBottom: SPACE.md }}>
                     <ConvertCalc />
                   </View>
                 )}

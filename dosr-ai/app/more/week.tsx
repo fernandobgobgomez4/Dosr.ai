@@ -201,7 +201,7 @@ export default function WeekScreen() {
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.sm, paddingBottom: 130, gap: SPACE.lg }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.sm, paddingBottom: 130 /* own geometry: scroll-end clearance */, gap: SPACE.lg }} showsVerticalScrollIndicator={false}>
         <HeaderB
           title="This week"
           sub={sub}
@@ -217,17 +217,17 @@ export default function WeekScreen() {
         />
 
         {/* SKYLINE */}
-        <Card pad={18} style={{ paddingBottom: 14, gap: SPACE.md }}>
+        <Card pad={18} style={{ paddingBottom: SPACE.lg, gap: SPACE.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ gap: 2 }}>
               <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Average so far</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
                 {/* own geometry: the hero numeral, tuned with its 32 lineHeight */}
                 <Text style={{ fontSize: 30, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 32 }}>{avg === null ? '—' : avg.toLocaleString()}</Text>
                 {n.hasTargets && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>/ {Math.round(targets.cal).toLocaleString()}</Text>}
               </View>
             </View>
-            {!!pill && <View style={{ paddingVertical: 9, paddingHorizontal: 13, borderRadius: RADIUS.md, backgroundColor: k.accent }}>
+            {!!pill && <View style={{ paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.accent }}>
               <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.onAccent }}>{pill}</Text>
             </View>}
           </View>
@@ -327,7 +327,7 @@ export default function WeekScreen() {
         </Card>
 
         {/* SELECTED DAY */}
-        <Card border={k.white} pad={20} style={{ paddingVertical: 18, borderBottomWidth: 5, gap: SPACE.md }} onPress={openDay} accessibilityLabel={`${dayName}, open`}>
+        <Card border={k.white} pad={20} style={{ paddingVertical: SPACE.lg, borderBottomWidth: 5, gap: SPACE.md }} onPress={openDay} accessibilityLabel={`${dayName}, open`}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ gap: 2, flexShrink: 1 }}>
               <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
@@ -344,13 +344,13 @@ export default function WeekScreen() {
               }}
               accessibilityRole="button"
               accessibilityLabel={selected.when === 'future' ? 'Plan this day' : 'Open this day'}
-              style={{ height: 42, paddingLeft: SPACE.lg, paddingRight: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              style={{ height: 42, paddingLeft: SPACE.lg, paddingRight: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}
             >
               <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>Open</Text>
               <Chev size={14} />
             </Pressable>
           </View>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             {selected.meals.map((m) => {
               const target = selected.perMeal[m.id]?.cal ?? 0;
               const done = selected.when !== 'future' && (T ? target > 0 && (selected.eatenBy[m.id]?.cal ?? 0) >= target * 0.85 : selected.eatenBy[m.id] != null);

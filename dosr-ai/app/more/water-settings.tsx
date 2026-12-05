@@ -23,7 +23,7 @@ export default function WaterSettingsScreen() {
       <Pressable onPress={() => router.back()} accessibilityLabel="Close water settings" feel="none" style={{ height: 30 }} />
       <View style={{ flex: 1, backgroundColor: k.card, borderWidth: 2, borderBottomWidth: 0, borderColor: k.line, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet }}>
         <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: k.line, alignSelf: 'center', marginTop: SPACE.md }} />
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 40, gap: SPACE.lg }}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 40 /* own geometry: scroll-end clearance */, gap: SPACE.lg }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ gap: 2 }}>
               <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.7 }}>Water settings</Text>

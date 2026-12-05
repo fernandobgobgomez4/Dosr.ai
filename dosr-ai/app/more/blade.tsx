@@ -83,7 +83,7 @@ export default function BladePage() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 120, gap: SPACE.md }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 120 /* own geometry: scroll-end clearance */, gap: SPACE.md }} showsVerticalScrollIndicator={false}>
         <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" style={{ alignSelf: 'flex-start', paddingVertical: SPACE.xs }}>
           <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
         </Pressable>
@@ -165,7 +165,7 @@ export default function BladePage() {
           </View>
         )}
 
-        <Text style={[s.kicker, { color: colors.mutedHi, marginTop: 6 }]}>MISSING SOMETHING?</Text>
+        <Text style={[s.kicker, { color: colors.mutedHi, marginTop: SPACE.sm }]}>MISSING SOMETHING?</Text>
         {fixes.map((f) => (
           <Pressable key={f.label} onPress={() => { haptic('light'); setFix(f.go); }} style={[s.card, s.rowBetween, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>{f.label}</Text>
@@ -206,7 +206,7 @@ export default function BladePage() {
       )}
       {fix === 'meal' && (
         <PSheet title="Add a past meal" sub="Pick the day, then log it like any meal." onClose={() => setFix(null)}>
-          <View style={{ marginTop: 14 }}>
+          <View style={{ marginTop: SPACE.lg }}>
             <DatePickerField value={mealDate} onChange={setMealDate} />
           </View>
           <Pressable onPress={() => { setFix(null); router.push({ pathname: '/more/quick-log', params: { date: mealDate } }); }} style={[s.btn, { backgroundColor: colors.em }]}>
@@ -220,10 +220,10 @@ export default function BladePage() {
 }
 
 const s = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: 14 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  card: { borderWidth: 1, borderRadius: RADIUS.lg, padding: 14 /* own geometry: pairs with the chart width math (width - 32 - 28) */ },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md },
   kicker: { fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1.1 },
   body: { fontFamily: fonts.regular, fontSize: SIZE.sm, lineHeight: 19, marginTop: SPACE.xs },
-  bar: { height: 4, borderRadius: 2, marginTop: 6, overflow: 'hidden' },
-  btn: { marginTop: 18, height: 50, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
+  bar: { height: 4, borderRadius: 2, marginTop: SPACE.sm, overflow: 'hidden' },
+  btn: { marginTop: SPACE.lg, height: 50, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
 });

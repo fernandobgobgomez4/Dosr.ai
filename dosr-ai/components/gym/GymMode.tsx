@@ -612,7 +612,7 @@ export function LiftPickerList({ exclude, prefer, actionLabel, onPick }: { exclu
       />
       <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
         {list.map((e, k) => (
-          <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
+          <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight list row */, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{e.l}</Text>
               <Text numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{e.muscle} · {LIFT_EQUIP_LABEL[e.equip] ?? e.equip}{logged.has(e.id) ? ' · logged before' : ''}</Text>
@@ -708,7 +708,7 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
           // While a row is dragged, the rows it passes slide one slot to make room.
           const shift = !drag || k === drag.from ? 0 : drag.from < drag.to && k > drag.from && k <= drag.to ? -1 : drag.from > drag.to && k >= drag.to && k < drag.from ? 1 : 0;
           return (
-            <DragRow key={`${r.id}${k}`} active={drag?.from === k} shift={shift} dy={dy} rowH={rowH} onLayoutH={k === 0 ? (h) => { rowH.value = h; } : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11 /* own geometry: tight queue row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : finished ? colors.emDim : colors.card }}>
+            <DragRow key={`${r.id}${k}`} active={drag?.from === k} shift={shift} dy={dy} rowH={rowH} onLayoutH={k === 0 ? (h) => { rowH.value = h; } : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight queue row */, paddingVertical: 11 /* own geometry: tight queue row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : finished ? colors.emDim : colors.card }}>
               {editing && r.done === 0 && rows.length > 1 ? (
                 <Pressable onPress={() => { haptic('tick'); removeLift(k, day); }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 10 }} accessibilityLabel={`Remove ${ex?.l}`} style={{ width: 22, alignItems: 'center' }}>
                   <Icon name="x" size={13} color={colors.mutedHi} strokeWidth={2.4} />
@@ -858,7 +858,7 @@ function Summary({ w }: { w: GymWorkout }) {
   return (
     <>
       <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingBottom: SPACE.lg, gap: SPACE.md, alignItems: 'stretch' }}>
-        <Image source={POSE.flex} style={{ width: 150, height: 150, alignSelf: 'center', marginBottom: -6 }} accessibilityIgnoresInvertColors />
+        <Image source={POSE.flex} style={{ width: 150, height: 150, alignSelf: 'center', marginBottom: -6 /* own geometry: tucks the pose onto the card below */ }} accessibilityIgnoresInvertColors />
         <View style={{ alignItems: 'center' }}>
           <Text style={[TYPE.kicker, { color: lift }]}>Gym Mode</Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontFamily: fonts.black, color: colors.white, letterSpacing: -1.3, marginTop: SPACE.xs }}>{full ? `${dayName(gymPlan, w.day)} day done.` : 'Workout saved.'}</Text>
@@ -882,7 +882,7 @@ function Summary({ w }: { w: GymWorkout }) {
         ))}
         <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
           {done.map((l, k) => (
-            <View key={`${l.exerciseId}${k}`} style={{ flexDirection: 'row', gap: 10, paddingVertical: 11 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
+            <View key={`${l.exerciseId}${k}`} style={{ flexDirection: 'row', gap: 10 /* own geometry: tight list row */, paddingVertical: 11 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
               <Text style={{ width: 18, color: colors.emHi, fontFamily: fonts.bold }}>✓</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{all.find((e) => e.id === l.exerciseId)?.l}</Text>

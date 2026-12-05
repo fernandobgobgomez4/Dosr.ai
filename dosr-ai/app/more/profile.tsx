@@ -91,7 +91,7 @@ import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 // helper (App.jsx:2749).
 function SectionLabel({ text, colors }: { text: string; colors: Palette }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: 10 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.md }}>
       <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
       <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>
         {text}
@@ -321,7 +321,7 @@ function EditProfileModal({
             }}
           >
             <ScrollView
-              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: SPACE.xl, paddingBottom: 32 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: SPACE.xl, paddingBottom: 32 /* own geometry: scroll-end clearance */ }}
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -331,7 +331,7 @@ function EditProfileModal({
                   borderRadius: 2,
                   backgroundColor: colors.border,
                   alignSelf: 'center',
-                  marginBottom: 18,
+                  marginBottom: SPACE.lg,
                 }}
               />
 
@@ -341,7 +341,7 @@ function EditProfileModal({
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
-                  marginBottom: 20,
+                  marginBottom: SPACE.xl,
                   gap: SPACE.md,
                 }}
               >
@@ -361,7 +361,7 @@ function EditProfileModal({
                     style={{
                       fontSize: SIZE.sm,
                       color: colors.mutedHi,
-                      marginTop: 3,
+                      marginTop: SPACE.xs,
                       fontFamily: fonts.regular,
                       lineHeight: 17,
                     }}
@@ -450,7 +450,7 @@ function EditProfileModal({
                   style={{
                     fontSize: SIZE.xs,
                     color: colors.mutedHi,
-                    marginTop: 10,
+                    marginTop: SPACE.md,
                     fontFamily: fonts.regular,
                   }}
                 >
@@ -459,7 +459,7 @@ function EditProfileModal({
               </View>
 
               {/* Username */}
-              <View style={{ marginBottom: 18 }}>
+              <View style={{ marginBottom: SPACE.lg }}>
                 <Text style={labelStyle}>Username (optional)</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <View
@@ -512,8 +512,8 @@ function EditProfileModal({
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      gap: 6,
-                      marginTop: 7,
+                      gap: SPACE.sm,
+                      marginTop: SPACE.sm,
                     }}
                   >
                     <Icon name="clock" size={11} color={colors.amber} strokeWidth={2} />
@@ -528,7 +528,7 @@ function EditProfileModal({
                     style={{
                       fontSize: SIZE.xs,
                       color: colors.mutedHi,
-                      marginTop: 7,
+                      marginTop: SPACE.sm,
                       fontFamily: fonts.regular,
                       lineHeight: 14,
                     }}
@@ -539,7 +539,7 @@ function EditProfileModal({
               </View>
 
               {/* Nickname */}
-              <View style={{ marginBottom: 18 }}>
+              <View style={{ marginBottom: SPACE.lg }}>
                 <Text style={labelStyle}>Nickname</Text>
                 <AppTextInput
                   maxLength={80}
@@ -998,7 +998,7 @@ export default function ProfileScreen() {
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: RADIUS.lg,
-    paddingVertical: 14,
+    paddingVertical: SPACE.lg,
     paddingHorizontal: SPACE.lg,
   } as const;
 
@@ -1008,7 +1008,7 @@ export default function ProfileScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: 10, paddingBottom: 100, gap: SPACE.md }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 100 /* own geometry: scroll-end clearance */, gap: SPACE.md }}>
         {/* Back + Settings. Since 11-05 Profile is the wheel's "You" wedge (Progress
             took its tab), and Settings, which lost its own wedge, opens from here. */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1038,7 +1038,7 @@ export default function ProfileScreen() {
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 6,
+              gap: SPACE.sm,
               height: 36,
               paddingHorizontal: SPACE.md,
               borderRadius: RADIUS.md,
@@ -1073,7 +1073,7 @@ export default function ProfileScreen() {
               fontWeight: '800',
               color: colors.white,
               lineHeight: 31,
-              marginTop: 3,
+              marginTop: SPACE.xs,
               letterSpacing: -0.8,
             }}
           >
@@ -1095,7 +1095,7 @@ export default function ProfileScreen() {
             overflow: 'hidden',
           }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.lg }}>
             {profilePic ? (
               <SignedImage
                 path={profilePic}
@@ -1169,13 +1169,13 @@ export default function ProfileScreen() {
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 5,
+                gap: SPACE.xs,
                 backgroundColor: colors.emDim,
                 borderWidth: 1,
                 borderColor: colors.emLine,
                 borderRadius: RADIUS.md,
                 paddingVertical: SPACE.md,
-                paddingHorizontal: 14,
+                paddingHorizontal: SPACE.lg,
                 minHeight: 44,
               }}
             >
@@ -1197,8 +1197,8 @@ export default function ProfileScreen() {
           <View
             style={{
               flexDirection: 'row',
-              gap: 18,
-              paddingTop: 6,
+              gap: SPACE.lg,
+              paddingTop: SPACE.sm,
               borderTopWidth: 1,
               borderTopColor: colors.sub,
             }}
@@ -1207,7 +1207,7 @@ export default function ProfileScreen() {
               { v: followersCount, l: 'Followers' },
               { v: followingCount, l: 'Following' },
             ].map((s) => (
-              <View key={s.l} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5 }}>
+              <View key={s.l} style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs }}>
                 <AnimatedNumber
                   value={s.v}
                   style={{
@@ -1252,11 +1252,11 @@ export default function ProfileScreen() {
                   borderWidth: 1,
                   borderColor: b.unlocked ? b.c + '55' : colors.border,
                   borderRadius: RADIUS.md,
-                  paddingTop: 14,
+                  paddingTop: SPACE.lg,
                   paddingBottom: SPACE.md,
-                  paddingHorizontal: 6,
+                  paddingHorizontal: SPACE.sm,
                   alignItems: 'center',
-                  gap: 7,
+                  gap: SPACE.sm,
                   opacity: b.unlocked ? 1 : 0.45,
                 }}
               >
@@ -1315,7 +1315,7 @@ export default function ProfileScreen() {
               sensitive compounds, and rival trackers headline privacy. Every line
               here must stay true: rows are owner-only (RLS, audited 11-03), there
               are no ad/tracking SDKs, AI features go to Anthropic only to answer. */}
-          <View style={{ gap: 6, marginBottom: SPACE.md }}>
+          <View style={{ gap: SPACE.sm, marginBottom: SPACE.md }}>
             {[
               'Your logs live on your phone and in your private account, so they sync. Only you can read them.',
               "We never sell your data or share it with advertisers.",
@@ -1472,7 +1472,7 @@ export default function ProfileScreen() {
             borderColor: colors.redLine,
             borderRadius: RADIUS.md,
             paddingVertical: SPACE.md,
-            paddingHorizontal: 14,
+            paddingHorizontal: SPACE.lg,
           }}
         >
           <Icon name="warn" size={14} color={colors.red} strokeWidth={2} />
@@ -1482,9 +1482,9 @@ export default function ProfileScreen() {
         </Pressable>
 
         {/* Brand footer */}
-        <View style={{ alignItems: 'center', paddingBottom: SPACE.xs, gap: 6 }}>
+        <View style={{ alignItems: 'center', paddingBottom: SPACE.xs, gap: SPACE.sm }}>
           <DosrLogo size={28} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
             <DosrWordmark size={11} color={colors.muted} accent={colors.em} />
             <Text
               style={{
@@ -1533,7 +1533,7 @@ export default function ProfileScreen() {
               borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
-              paddingHorizontal: 20,
+              paddingHorizontal: 20, // own geometry: screen gutter 20
               paddingTop: SPACE.xl,
               paddingBottom: SPACE.xl,
             }}
@@ -1545,10 +1545,10 @@ export default function ProfileScreen() {
                 borderRadius: 2,
                 backgroundColor: colors.border,
                 alignSelf: 'center',
-                marginBottom: 18,
+                marginBottom: SPACE.lg,
               }}
             />
-            <View style={{ alignItems: 'center', gap: 10, marginBottom: SPACE.lg }}>
+            <View style={{ alignItems: 'center', gap: SPACE.md, marginBottom: SPACE.lg }}>
               <View
                 style={{
                   width: 54,
@@ -1599,7 +1599,7 @@ export default function ProfileScreen() {
                 color: colors.mutedHi,
                 fontWeight: '700',
                 letterSpacing: 0.4,
-                marginBottom: 6,
+                marginBottom: SPACE.sm,
                 textAlign: 'center',
               }}
             >
@@ -1620,14 +1620,14 @@ export default function ProfileScreen() {
                 borderColor: colors.border,
                 borderRadius: RADIUS.md,
                 paddingVertical: SPACE.md,
-                paddingHorizontal: 13,
+                paddingHorizontal: SPACE.md,
                 color: colors.white,
                 fontSize: SIZE.md,
                 fontFamily: fonts.mono,
                 fontWeight: '600',
                 textAlign: 'center',
                 letterSpacing: 2,
-                marginBottom: 18,
+                marginBottom: SPACE.lg,
               }}
             />
 
@@ -1721,7 +1721,7 @@ export default function ProfileScreen() {
               borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
-              paddingHorizontal: 20,
+              paddingHorizontal: 20, // own geometry: screen gutter 20
               paddingTop: SPACE.xl,
               paddingBottom: SPACE.xl,
             }}
@@ -1733,10 +1733,10 @@ export default function ProfileScreen() {
                 borderRadius: 2,
                 backgroundColor: colors.border,
                 alignSelf: 'center',
-                marginBottom: 18,
+                marginBottom: SPACE.lg,
               }}
             />
-            <View style={{ alignItems: 'center', gap: 10, marginBottom: 18 }}>
+            <View style={{ alignItems: 'center', gap: SPACE.md, marginBottom: SPACE.lg }}>
               <View
                 style={{
                   width: 54,

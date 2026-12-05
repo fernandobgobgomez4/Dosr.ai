@@ -323,7 +323,7 @@ export default function PlanWeekScreen() {
       <View style={{ flex: 1, backgroundColor: k.bg }}>
       <Backdrop />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.sm, paddingBottom: 230, gap: SPACE.md }}>
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.sm, paddingBottom: 230 /* own geometry: scroll-end clearance */, gap: SPACE.md }}>
           <HeaderRow title="Your week" sub={`${range} · ${sub}`} onBack={leaveProposal} />
 
           <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
@@ -353,7 +353,7 @@ export default function PlanWeekScreen() {
             const regular = d.meals.filter((m) => m.kind === 'regular');
             const last = regular[regular.length - 1]?.id;
             return (
-              <View key={d.date} style={{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: RADIUS.lg, paddingTop: SPACE.lg, paddingHorizontal: 14 /* own geometry: room for the meal tiles row */, paddingBottom: SPACE.md, gap: SPACE.md }}>
+              <View key={d.date} style={{ backgroundColor: k.card, borderWidth: 1, borderColor: k.line, borderRadius: RADIUS.lg, paddingTop: SPACE.lg, paddingHorizontal: 14 /* own geometry: room for the meal tiles row */, paddingBottom: SPACE.md, gap: SPACE.md }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, flex: 1 }}>
                     <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: k.tile, alignItems: 'center', justifyContent: 'center' }}>
@@ -368,7 +368,7 @@ export default function PlanWeekScreen() {
                       <Text style={{ fontSize: SIZE.xs, ...BOLD, color: line.color }} numberOfLines={1}>{line.text}</Text>
                     </View>
                   </View>
-                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                     {n.hasTargets && (
                       <IconBtn size={36} label={`Redo ${dayLong(d.date)}`} onPress={() => run(d.date)}>
                         {busy === d.date ? <ShutterLoader size={16} /> : <Refresh size={14} color={k.white} />}
@@ -381,7 +381,7 @@ export default function PlanWeekScreen() {
                     )}
                   </View>
                 </View>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
+                <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                   {d.meals.map((m) => {
                     const xs = dm[m.id] ?? [];
                     const isOut = m.id === d.eatOut;
@@ -390,7 +390,7 @@ export default function PlanWeekScreen() {
                     const bordered = isOut || m.kind === 'pre' || m.kind === 'post' || recipe || (m.id === last && m.id !== d.eatOut && !isOut && false);
                     const names = isOut ? `Eating out · aim ~${fmtCal(m.target.cal)}` : xs.length ? xs.map(sizedLabel).join(', ') : 'Nothing picked';
                     return (
-                      <View key={m.id} style={{ flex: 1, minWidth: 0, paddingVertical: SPACE.sm, paddingHorizontal: 9 /* own geometry: multi-up meal tile */, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: bordered ? color : k.line2, gap: 1 }}>
+                      <View key={m.id} style={{ flex: 1, minWidth: 0, paddingVertical: SPACE.sm, paddingHorizontal: 9 /* own geometry: multi-up meal tile */, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 1, borderColor: bordered ? color : k.line2, gap: 1 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 /* own geometry: multi-up meal tile */ }}>
                           <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />
                           <Text style={{ fontSize: 11.5 /* own geometry: multi-up meal tile */, ...BOLD, color: k.white, flex: 1 }} numberOfLines={1}>{shortMeal(m.label)}</Text>
@@ -411,7 +411,7 @@ export default function PlanWeekScreen() {
               accessibilityRole="button"
               accessibilityLabel="Open recipes"
               feel="dim"
-              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.accent }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 1, borderColor: k.accent }}
             >
               <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name="clock" size={18} color={k.onAccent} strokeWidth={2.6} />
@@ -509,12 +509,12 @@ export default function PlanWeekScreen() {
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.sm, paddingBottom: 190, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.sm, paddingBottom: 190 /* own geometry: scroll-end clearance */, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
         <HeaderRow title="Plan the week" sub={`${range} · ${count} day${count === 1 ? '' : 's'} open`} onBack={() => router.back()} />
 
         <View style={{ gap: SPACE.sm }}>
           <Label text="Which days" />
-          <View style={{ flexDirection: 'row', gap: 6 }}>
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             {dates.map((d) => {
               const past = d < today;
               const on = picked.includes(d);
@@ -589,7 +589,7 @@ export default function PlanWeekScreen() {
         <View style={{ gap: SPACE.sm }}>
           <Label text="Days that are different" />
           {diffRows.map((r) => (
-            <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+            <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 1, borderColor: k.line }}>
               <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: r.dot }} />
               <View style={{ flex: 1, gap: 1 }}>
                 <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>{r.title}</Text>
@@ -687,7 +687,7 @@ function HeaderRow({ title, sub, onBack }: { title: string; sub: string; onBack:
 function StatTile({ value, unit, label, color }: { value: string; unit?: string; label: string; color?: string }) {
   const k = useKit();
   return (
-    <View style={{ flex: 1, gap: 2, paddingVertical: SPACE.md, paddingHorizontal: 14 /* own geometry: three-up stat tile */, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+    <View style={{ flex: 1, gap: 2, paddingVertical: SPACE.md, paddingHorizontal: 14 /* own geometry: three-up stat tile */, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 1, borderColor: k.line }}>
       <Text style={{ fontSize: 17 /* own geometry: three-up stat tile, calories never shrink */, ...MONO, color: color ?? k.white }} numberOfLines={1}>
         {value}
         {unit ? <Text style={{ fontSize: 10.5 /* own geometry: three-up stat tile */, ...BOLD, color: A.muted }}> {unit}</Text> : null}
@@ -719,14 +719,14 @@ function WeekSkeleton({ dates }: { dates: string[] }) {
     <View style={{ gap: SPACE.md }} accessibilityRole="progressbar" accessibilityLabel="Building your week">
       <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
         {(['70%', '50%', '40%'] as const).map((w) => (
-          <Animated.View key={w} style={[{ flex: 1, gap: SPACE.sm, paddingVertical: SPACE.md, paddingHorizontal: 14 /* own geometry: three-up stat tile */, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }, pulse]}>
+          <Animated.View key={w} style={[{ flex: 1, gap: SPACE.sm, paddingVertical: SPACE.md, paddingHorizontal: 14 /* own geometry: three-up stat tile */, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 1, borderColor: k.line }, pulse]}>
             {bar(w)}
             {bar('85%', false)}
           </Animated.View>
         ))}
       </View>
       {dates.map((d, i) => (
-        <View key={d} style={{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: RADIUS.lg, paddingTop: SPACE.lg, paddingHorizontal: 14 /* own geometry: room for the meal tiles row */, paddingBottom: SPACE.md, gap: SPACE.md }}>
+        <View key={d} style={{ backgroundColor: k.card, borderWidth: 1, borderColor: k.line, borderRadius: RADIUS.lg, paddingTop: SPACE.lg, paddingHorizontal: 14 /* own geometry: room for the meal tiles row */, paddingBottom: SPACE.md, gap: SPACE.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
             <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: k.tile, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontSize: 9.5 /* own geometry: 40 px day badge */, ...BOLD, color: A.muted }}>{dayShort(d).toUpperCase()}</Text>
@@ -739,7 +739,7 @@ function WeekSkeleton({ dates }: { dates: string[] }) {
           </View>
           <Animated.View style={[{ flexDirection: 'row', gap: 6 /* own geometry: the proposal's meal tile row */ }, pulse]}>
             {[0, 1, 2].map((m) => (
-              <View key={m} style={{ flex: 1, height: 54 /* own geometry: a meal tile's height */, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line2 }} />
+              <View key={m} style={{ flex: 1, height: 54 /* own geometry: a meal tile's height */, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 1, borderColor: k.line2 }} />
             ))}
           </Animated.View>
         </View>

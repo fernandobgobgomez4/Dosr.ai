@@ -47,10 +47,10 @@ export default function TrackedLiftsScreen() {
   );
 
   const tile = (label: string, value: string | number, accent = false) => (
-    <View style={{ flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: 9, paddingHorizontal: SPACE.sm, alignItems: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.sm, alignItems: 'center' }}>
       {/* own geometry: kicker inside the three-up stat tiles; 'PRS · 30D' at 11 crowds a 375pt phone */}
       <Text style={{ fontSize: 9, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.72, textTransform: 'uppercase' }}>{label}</Text>
-      <Text style={{ fontSize: SIZE.md, color: accent ? colors.em : colors.white, fontWeight: '800', fontFamily: fonts.mono, marginTop: 3 }}>{value}</Text>
+      <Text style={{ fontSize: SIZE.md, color: accent ? colors.em : colors.white, fontWeight: '800', fontFamily: fonts.mono, marginTop: SPACE.xs }}>{value}</Text>
     </View>
   );
 
@@ -59,12 +59,12 @@ export default function TrackedLiftsScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 120 }}>
+      <ScrollView contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 120 /* own geometry: scroll-end clearance */ }}>
         <Pressable
           onPress={() => router.back()}
           hitSlop={6}
           accessibilityRole="button"
-          style={{ alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingLeft: 10, paddingRight: 14, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}
+          style={{ alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingLeft: SPACE.md, paddingRight: SPACE.lg, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}
         >
           <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
           <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>Back</Text>
@@ -72,19 +72,19 @@ export default function TrackedLiftsScreen() {
 
         <View style={{ alignItems: 'center', marginTop: 2 }}>
           <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1.1, textTransform: 'uppercase' }}>Your lifts</Text>
-          <Text style={{ fontSize: SIZE.xxl, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.84, lineHeight: 31, marginTop: 3 }}>Tracked lifts</Text>
+          <Text style={{ fontSize: SIZE.xxl, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.84, lineHeight: 31, marginTop: SPACE.xs }}>Tracked lifts</Text>
         </View>
 
         {/* Gym Mode: split, settings and the week (11-17). Tracked lifts below are unchanged. */}
         <GymModeCard />
 
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
           {tile('Lifts', rows.length)}
           {tile('Sessions', sessions)}
           {tile('PRs · 30d', prs, true)}
         </View>
 
-        <View style={{ flexDirection: 'row', gap: 5, justifyContent: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: SPACE.xs, justifyContent: 'center' }}>
           {(
             [
               ['recent', 'Recent'],
@@ -111,13 +111,13 @@ export default function TrackedLiftsScreen() {
         </View>
 
         {sorted.length === 0 ? (
-          <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: 18, paddingHorizontal: SPACE.lg, alignItems: 'center' }}>
+          <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, alignItems: 'center' }}>
             <Text style={{ fontSize: SIZE.sm, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold, textAlign: 'center' }}>
               Log a lift and it shows up here with its trend.
             </Text>
           </View>
         ) : (
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: SPACE.sm }}>
             {sorted.map((s) => {
               const e = ex(s.exerciseId);
               // Top weight, or most reps for a lift only ever done at body weight.
@@ -129,15 +129,15 @@ export default function TrackedLiftsScreen() {
                   onPress={() => router.push({ pathname: '/more/lift', params: { id: s.exerciseId } })}
                   accessibilityRole="button"
                   accessibilityLabel={`${e?.l ?? s.exerciseId}, best ${v(s.best)}${vUnit === unit ? ` ${unit}` : vUnit}${s.stalling ? ', stalling' : ''}`}
-                  style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: 11, paddingHorizontal: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 64 }}
+                  style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 64 }}
                 >
-                  <View style={{ flex: 1, gap: 3, minWidth: 0 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ flex: 1, gap: SPACE.xs, minWidth: 0 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                       <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.2 }}>
                         {e?.l ?? s.exerciseId}
                       </Text>
                       {s.stalling && (
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', borderRadius: 5, paddingVertical: 2, paddingLeft: 4, paddingRight: 5 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', borderRadius: 5, paddingVertical: 2, paddingLeft: 4, paddingRight: SPACE.xs }}>
                           <View style={{ flexDirection: 'row', gap: 2 }}>
                             <View style={{ width: 2, height: 6, borderRadius: 0.5, backgroundColor: '#d4d4d8' }} />
                             <View style={{ width: 2, height: 6, borderRadius: 0.5, backgroundColor: '#d4d4d8' }} />

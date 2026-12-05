@@ -246,7 +246,7 @@ export default function TourCard({
                 borderRadius: RADIUS.md,
                 paddingHorizontal: SPACE.md,
                 paddingTop: 9, // own geometry: optical centring of the bubble text
-                paddingBottom: 10,
+                paddingBottom: SPACE.md,
               }}
             >
               {/* Tail aims at the jar inside the card — never at the page. */}
@@ -255,7 +255,7 @@ export default function TourCard({
                   position: 'absolute',
                   left: -5.5,
                   top: '50%',
-                  marginTop: -5,
+                  marginTop: -5 /* own geometry: centres the 10 px tail */,
                   width: 10,
                   height: 10,
                   backgroundColor: colors.cardHi,
@@ -415,7 +415,7 @@ export default function TourCard({
               justifyContent: 'space-between',
               alignItems: 'center',
               paddingHorizontal: PAD_H,
-              paddingBottom: 6,
+              paddingBottom: SPACE.sm,
             }}
           >
             <Pressable

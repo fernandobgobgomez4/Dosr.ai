@@ -178,7 +178,7 @@ export function SplitHeader<T extends string>({
         ) : (
           slot
         )}
-        <View style={{ flex: 1, alignItems: 'center', gap: 3, minWidth: 0 }}>
+        <View style={{ flex: 1, alignItems: 'center', gap: SPACE.xs, minWidth: 0 }}>
           {typeof kicker === 'string' ? (
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>
               {kicker}

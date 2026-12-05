@@ -51,7 +51,7 @@ import { useLocalUserId } from '../../lib/localUserId';
 // Small uppercase section title with the short accent rule to its left.
 function SectionTitle({ text, colors }: { text: string; colors: Palette }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: 6, marginBottom: 10 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.sm, marginBottom: SPACE.md }}>
       <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
       <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>{text}</Text>
     </View>
@@ -173,7 +173,7 @@ export default function SettingsScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <View style={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: SPACE.xs }}>
+      <View style={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: SPACE.xs }}>
         <Pressable
           onPress={() => router.back()}
           hitSlop={6}
@@ -193,7 +193,7 @@ export default function SettingsScreen() {
           <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 138, gap: SPACE.md }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 138 /* own geometry: scroll-end clearance */, gap: SPACE.md }}>
         {/* Header — centered per request (the web original is left-aligned) */}
         <View style={{ marginBottom: 2, alignItems: 'center' }}>
           <Text
@@ -215,7 +215,7 @@ export default function SettingsScreen() {
               fontWeight: '800',
               color: colors.white,
               lineHeight: 31,
-              marginTop: 3,
+              marginTop: SPACE.xs,
               letterSpacing: -0.8,
             }}
           >
@@ -246,15 +246,15 @@ export default function SettingsScreen() {
                 borderWidth: 1,
                 borderColor: colors.emLine,
                 borderRadius: RADIUS.lg,
-                paddingVertical: 14,
-                paddingHorizontal: 14,
+                paddingVertical: SPACE.lg,
+                paddingHorizontal: SPACE.lg,
                 minHeight: 44,
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flex: 1 }}>
                 <Icon name="spark" size={15} color={colors.em} strokeWidth={2} />
                 <View style={{ flex: 1 }}>
                   <Text
@@ -302,14 +302,14 @@ export default function SettingsScreen() {
                 borderWidth: 1,
                 borderColor: colors.border,
                 borderRadius: RADIUS.lg,
-                paddingVertical: 14,
-                paddingHorizontal: 14,
+                paddingVertical: SPACE.lg,
+                paddingHorizontal: SPACE.lg,
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                 <Icon name="flask" size={15} color={colors.em} strokeWidth={2} />
                 <Text
                   style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}
@@ -355,7 +355,7 @@ export default function SettingsScreen() {
                     backgroundColor: sel ? colors.em : 'transparent',
                     borderRadius: RADIUS.md,
                     paddingVertical: SPACE.md,
-                    paddingHorizontal: 6,
+                    paddingHorizontal: SPACE.sm,
                     minHeight: 44,
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -413,10 +413,10 @@ export default function SettingsScreen() {
               borderWidth: 1,
               borderColor: colors.border,
               borderRadius: RADIUS.lg,
-              padding: 14,
+              padding: SPACE.lg,
             }}
           >
-            <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
               {(Object.keys(ACCENTS) as AccentKey[]).map((k) => (
                 <AccentDot key={k} accentKey={k} sel={accentKey === k} onPick={pickAccent} />
               ))}

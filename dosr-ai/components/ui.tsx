@@ -21,7 +21,7 @@ export function TextField({
       <AppTextInput
         maxLength={props.multiline ? 1000 : 80}
         {...props}
-        style={[fieldStyle(colors), { paddingVertical: 14 }, props.style]}
+        style={[fieldStyle(colors), { paddingVertical: SPACE.lg }, props.style]}
       />
     </View>
   );

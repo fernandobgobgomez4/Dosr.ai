@@ -67,7 +67,7 @@ function AgeSlider({
       >
         <View
           style={{
-            marginHorizontal: 11,
+            marginHorizontal: 11, // own geometry: the thumb radius (trackW = w - 22, x - 11)
             height: 6,
             borderRadius: 3,
             backgroundColor: trackColor,
@@ -129,12 +129,12 @@ function GenderChip({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 6,
+        gap: SPACE.sm,
       }}
     >
       <Animated.View
         style={[
-          { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+          { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm },
           popStyle,
         ]}
       >
@@ -176,7 +176,7 @@ function UnitPill({
         // own geometry: the unit pill keeps its size
         borderRadius: 5,
         paddingVertical: 4,
-        paddingHorizontal: 9,
+        paddingHorizontal: SPACE.sm,
       }}
     >
       <Animated.View style={popStyle}>
@@ -298,7 +298,7 @@ function GoalChip({
         borderColor: selected ? 'transparent' : colors.border,
         borderRadius: RADIUS.md,
         paddingVertical: 10, // own geometry: three-up tile, padding and sizes kept
-        paddingHorizontal: 6,
+        paddingHorizontal: SPACE.sm,
         alignItems: 'center',
       }}
     >
@@ -435,7 +435,7 @@ export function DemographicsSheet({
           >
             <ScrollView
               // own geometry: 20 side gutter and 28 bottom are the sheet's frame (4 off the scale either way)
-              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20, paddingBottom: 28 }}
+              contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
             >
@@ -583,7 +583,7 @@ export function DemographicsSheet({
               <View style={{ marginBottom: SPACE.lg }}>
                 <Text style={LS}>Gender</Text>
                 {/* own geometry: gap 7 between the two-up chips */}
-                <View style={{ flexDirection: 'row', gap: 7 }}>
+                <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                   {(
                     [
                       { id: 'male' as const, l: 'Male', e: '♂' },
@@ -617,12 +617,12 @@ export function DemographicsSheet({
                     style={{
                       // own geometry: the unit switch wraps two 5-radius pills with 3 of padding
                       flexDirection: 'row',
-                      gap: 3,
+                      gap: SPACE.xs,
                       backgroundColor: colors.card,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 8,
-                      padding: 3,
+                      padding: SPACE.xs,
                     }}
                   >
                     {(['ft', 'cm'] as const).map((u) => (
@@ -697,12 +697,12 @@ export function DemographicsSheet({
                     style={{
                       // own geometry: the unit switch wraps two 5-radius pills with 3 of padding
                       flexDirection: 'row',
-                      gap: 3,
+                      gap: SPACE.xs,
                       backgroundColor: colors.card,
                       borderWidth: 1,
                       borderColor: colors.border,
                       borderRadius: 8,
-                      padding: 3,
+                      padding: SPACE.xs,
                     }}
                   >
                     {(['lb', 'kg'] as const).map((u) => (
@@ -742,7 +742,7 @@ export function DemographicsSheet({
               <View style={{ marginBottom: SPACE.lg }}>
                 <Text style={LS}>Activity level</Text>
                 {/* own geometry: gap 6 between the stacked activity rows */}
-                <View style={{ gap: 6 }}>
+                <View style={{ gap: SPACE.sm }}>
                   {(Object.entries(ACTIVITY_FACTORS) as [ActivityId, (typeof ACTIVITY_FACTORS)[ActivityId]][]).map(
                     ([id, a]) => (
                       <ActivityChip
@@ -763,7 +763,7 @@ export function DemographicsSheet({
               <View style={{ marginBottom: SPACE.xl }}>
                 <Text style={LS}>Goal</Text>
                 {/* own geometry: gap 7 between the three-up goal tiles */}
-                <View style={{ flexDirection: 'row', gap: 7 }}>
+                <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                   {(Object.entries(GOAL_FACTORS) as [GoalId, (typeof GOAL_FACTORS)[GoalId]][]).map(([id, g]) => (
                     <GoalChip
                       key={id}

@@ -25,7 +25,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts } from '../lib/theme';
+import { fonts, SPACE } from '../lib/theme';
 import { BLADE, DIM, DISC } from './onboarding/Shutter';
 
 const CYCLE_MS = 900; // one full turn of the lit blade
@@ -86,7 +86,7 @@ export function BusyRow({ lines, color, height = 54 }: { lines: string[]; color:
   }, [lines.length]);
   const line = lines[Math.min(i, lines.length - 1)] ?? '';
   return (
-    <View style={{ height, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }}>
+    <View style={{ height, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: SPACE.md }}>
       <ShutterLoader size={20} label={line} />
       <Animated.Text key={line} entering={FadeIn.duration(MOTION.duration.nav)} exiting={FadeOut.duration(MOTION.duration.fast)} style={{ fontSize: 13.5, fontFamily: fonts.bold, fontWeight: '700', color }}>
         {line}

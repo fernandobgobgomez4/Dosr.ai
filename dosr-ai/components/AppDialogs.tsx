@@ -210,7 +210,7 @@ function UndoToast({ label }: { label: string }) {
         entering={FadeInDown.duration(MOTION.duration.nav).easing(EASE)}
         exiting={FadeOutDown.duration(MOTION.duration.fast)}
         accessibilityLiveRegion="polite"
-        style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: 7, paddingLeft: 10, paddingRight: 7, borderRadius: RADIUS.pill, backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.sm, paddingLeft: SPACE.md, paddingRight: SPACE.sm, borderRadius: RADIUS.pill, backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi }}
       >
         <View style={{ width: 22, height: 22, alignItems: 'center', justifyContent: 'center' }}>
           <Svg width={22} height={22} viewBox="0 0 22 22" style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
@@ -228,7 +228,7 @@ function UndoToast({ label }: { label: string }) {
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`Undo: ${label}`}
-          style={{ minHeight: 32, paddingHorizontal: 13, borderRadius: RADIUS.pill, backgroundColor: colors.emDim, alignItems: 'center', justifyContent: 'center' }}
+          style={{ minHeight: 32, paddingHorizontal: SPACE.md, borderRadius: RADIUS.pill, backgroundColor: colors.emDim, alignItems: 'center', justifyContent: 'center' }}
         >
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}>Undo</Text>
         </Pressable>

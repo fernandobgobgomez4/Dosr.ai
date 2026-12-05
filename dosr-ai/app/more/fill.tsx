@@ -162,7 +162,7 @@ export default function FillScreen() {
       <View style={{ flex: 1, backgroundColor: k.bg }}>
       <Backdrop />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 190, gap: SPACE.md }}>
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 190 /* own geometry: scroll-end clearance */, gap: SPACE.md }}>
           {header('Your fill', `${ids.length} plate${ids.length === 1 ? '' : 's'} · ${from === 'anything' ? 'from your foods' : 'from your pantry'}`, () => setProposal(null))}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
             <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white, flexShrink: 1 }}>
@@ -210,9 +210,9 @@ export default function FillScreen() {
                     {!!note && <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted, lineHeight: 15 }}>{note}</Text>}
                   </View>
                 </View>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
                   {xs.map((x, i) => ( // index key: items have no identity (proposal chips, a food can repeat)
-                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 10 /* own geometry: 30 px food chip */, borderRadius: RADIUS.md, backgroundColor: k.tile }}>
+                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 /* own geometry: 30 px food chip */, height: 30, paddingHorizontal: 10 /* own geometry: 30 px food chip */, borderRadius: RADIUS.md, backgroundColor: k.tile }}>
                       <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: x.food ? MACROS.find((mm) => mm.k === dominantMacro(x.food!))!.color : k.accent }} />
                       <Text style={{ fontSize: 12 /* own geometry: 30 px food chip */, ...BOLD, color: k.white }}>{sizedLabel(x)}</Text>
                       <Text style={{ fontSize: 12 /* own geometry: 30 px food chip */, ...MONO, color: A.muted }}>{x.food ? amountLabel(x.food, x.servings, true) : `${x.servings} serving`}</Text>
@@ -254,7 +254,7 @@ export default function FillScreen() {
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 170, gap: SPACE.lg }} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 170 /* own geometry: scroll-end clearance */, gap: SPACE.lg }} keyboardShouldPersistTaps="handled">
         {header('Fill the rest', `today · ${open.length} meal${open.length === 1 ? '' : 's'} left`, () => router.back())}
 
         <Card style={{ paddingVertical: SPACE.lg, gap: SPACE.md }}>
@@ -276,7 +276,7 @@ export default function FillScreen() {
               </View>
             ))}
           </View>
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: SPACE.sm }}>
             {open.length === 0 && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Every meal is covered. Nothing left to fill today.</Text>}
             {open.map((m) => {
               const inc = isOn(m);

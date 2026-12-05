@@ -50,7 +50,7 @@ export function Frame({
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: SPACE.xl, gap: SPACE.lg }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter 20 */, paddingTop: SPACE.md, paddingBottom: SPACE.xl, gap: SPACE.lg }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
             <IconBtn name="chevL" label="Back" onPress={onBack} iconSize={16} />
             <StepBars step={step} total={TOTAL} />
@@ -66,7 +66,7 @@ export function Frame({
           </View>
           {children}
         </ScrollView>
-        <View style={{ paddingHorizontal: 20, paddingTop: SPACE.md, paddingBottom: 30, gap: SPACE.sm, backgroundColor: k.bg }}>
+        <View style={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 30 /* own geometry: scroll-end clearance */, gap: SPACE.sm, backgroundColor: k.bg }}>
           <Btn label={cta} onPress={onNext} kind="primary" size="xl" disabled={ctaDisabled} style={{ height: 52 }} />
           {below ? <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>{below}</Text> : null}
         </View>

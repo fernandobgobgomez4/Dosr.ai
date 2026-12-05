@@ -160,7 +160,7 @@ export function PlateTray({ items, drop, scrollEnabled }: { items: TrayItem[]; d
                 onAccessibilityTap={() => drop.tapAdd(item.key)}
                 style={{ width: 140, minHeight: 62, paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, borderRadius: RADIUS.lg, backgroundColor: '#0b0b0e', borderWidth: 2, borderColor: item.fills ? m.color : C.borderHi, gap: 2, justifyContent: 'center' }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                   <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: m.color }} />
                   <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.white }} numberOfLines={1}>{item.food.name.replace(/\s*\(.*?\)/g, '')}</Text>
                 </View>

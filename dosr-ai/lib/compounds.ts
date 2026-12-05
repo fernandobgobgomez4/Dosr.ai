@@ -45,6 +45,9 @@ export const CATEGORIES: Category[] = [
   { id: 'other', l: 'Other', c: '#71717a' },
 ];
 
+/** A real half-life to show. Customs and onboarding save an empty one as '—' (lib/pk treats that as none too). */
+export const hasHl = (h?: string | null): h is string => !!h && h.trim() !== '' && h.trim() !== '—';
+
 export const LIBRARY: Compound[] = [
   // ── PEPTIDES ──
   { id: 1, name: 'BPC-157', cat: 'peptide', cls: 'Stable peptide', hl: '~4h', risk: 'Low', unit: 'mcg', route: 'SubQ',

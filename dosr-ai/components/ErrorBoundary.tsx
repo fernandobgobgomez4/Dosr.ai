@@ -104,12 +104,12 @@ export function RouteErrorFallback({ error, retry }: { error: Error; retry: () =
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: FB.bg, alignItems: 'center', justifyContent: 'center', padding: 28 },
-  card: { width: '100%', maxWidth: 360, backgroundColor: FB.card, borderColor: FB.border, borderWidth: 1, borderRadius: RADIUS.lg, padding: 20, gap: SPACE.md },
+  root: { flex: 1, backgroundColor: FB.bg, alignItems: 'center', justifyContent: 'center', padding: 28 /* own geometry: above the scale */ },
+  card: { width: '100%', maxWidth: 360, backgroundColor: FB.card, borderColor: FB.border, borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.xl, gap: SPACE.md },
   title: { color: FB.text, fontSize: SIZE.lg, fontWeight: '800', fontFamily: fonts.extrabold },
   body: { color: FB.muted, fontSize: SIZE.sm, lineHeight: 19, fontFamily: fonts.regular },
   detail: { color: FB.muted, fontSize: SIZE.xs, fontStyle: 'italic', marginTop: 2, fontFamily: fonts.regular },
-  button: { backgroundColor: FB.em, borderRadius: RADIUS.md, paddingVertical: 13, alignItems: 'center', marginTop: SPACE.sm },
+  button: { backgroundColor: FB.em, borderRadius: RADIUS.md, paddingVertical: SPACE.md, alignItems: 'center', marginTop: SPACE.sm },
   buttonText: { color: '#000', fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold },
   quiet: { paddingVertical: SPACE.md, alignItems: 'center' },
   quietText: { color: FB.muted, fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },

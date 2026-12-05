@@ -102,7 +102,7 @@ export function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () =
     // No fill: the route (app/learn/guide/[id].tsx) paints colors.bg + the Backdrop behind it.
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 120 }}
+        contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 120 /* own geometry: scroll-end clearance */ }}
         showsVerticalScrollIndicator={false}
       >
         <Pressable

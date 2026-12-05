@@ -486,12 +486,12 @@ export function LogModal({
             style={[
               styles.sheet,
               screen === 'form' && styles.sheetShrink,
-              screen !== 'form' && { flex: 1, paddingBottom: 18 },
+              screen !== 'form' && { flex: 1, paddingBottom: SPACE.lg },
               { backgroundColor: colors.surface, borderColor: colors.border },
             ]}
             onPress={(e) => e.stopPropagation()}
           >
-            <SheetGrip drag={drag} color={colors.border} style={{ marginHorizontal: -16, marginTop: -12, marginBottom: 6 }} />
+            <SheetGrip drag={drag} color={colors.border} style={{ marginHorizontal: -16, marginTop: -12, marginBottom: SPACE.sm }} />
 
             {screen === 'compounds' ? (
               <View style={{ flex: 1 }}>
@@ -704,7 +704,7 @@ export function LogModal({
                         accessibilityLabel={`Fill ${t.compound} ${t.dose} ${t.unit}`}
                         style={[styles.presetTile, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
                       >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
                           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipName, { color: colors.white, flex: 1 }]} numberOfLines={1}>
                             {t.compound}
                           </Text>
@@ -1022,7 +1022,7 @@ export function LogModal({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 28 },
+  sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 28 /* own geometry: scroll-end clearance */ },
   // Picker and map: a tall sheet so search stays pinned at the top and a long
   // list of compounds is visible above the keyboard (KeyboardAvoidingView lifts
   // it clear).
@@ -1036,30 +1036,30 @@ const styles = StyleSheet.create({
   title: { ...TYPE.sheetTitle },
   subtitle: { fontSize: SIZE.sm, marginTop: 1, fontFamily: fonts.regular },
   closeX: { width: 40, height: 40, borderRadius: RADIUS.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  pickerHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
+  pickerHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginBottom: SPACE.lg },
   pickerBack: { width: 40, height: 44, borderRadius: RADIUS.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, minHeight: 44 },
   searchInput: { flex: 1, paddingVertical: SPACE.md, fontSize: SIZE.md, fontFamily: fonts.regular },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.md, marginBottom: SPACE.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.md, marginBottom: SPACE.sm },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
   rowName: { fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold },
   rowMeta: { fontSize: SIZE.xs, marginTop: 2, fontFamily: fonts.regular },
   rowDose: { fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700' }, // a dose never shrinks: 11.5 goes up to 13
   sectionLabel: { ...TYPE.kicker, marginTop: SPACE.sm, marginBottom: SPACE.sm },
   empty: { padding: SPACE.xl, textAlign: 'center', fontSize: SIZE.sm, fontFamily: fonts.regular },
-  chips: { gap: 6, paddingRight: SPACE.xs },
+  chips: { gap: SPACE.sm, paddingRight: SPACE.xs },
   chip: { borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, minHeight: 44, justifyContent: 'center', maxWidth: 170 },
-  chipSearch: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  chipSearch: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm },
   chipName: { fontSize: 12.5 /* own geometry: names in 3-up chips and 2-up preset tiles */, fontWeight: '700', fontFamily: fonts.bold },
   chipSub: { fontSize: 10, marginTop: 1, fontFamily: fonts.regular }, // own geometry: small label in 3-up chips and 2-up preset tiles
-  doseRow: { flexDirection: 'row', gap: SPACE.sm, marginTop: 10 },
-  doseField: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: 6 },
+  doseRow: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.md },
+  doseField: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm },
   doseInput: { fontSize: SIZE.xl, fontWeight: '700', paddingVertical: 2, fontFamily: fonts.mono, letterSpacing: -0.5 },
   doseHint: { fontSize: 10 /* own geometry: one line inside the dose field */, fontFamily: fonts.regular },
-  unitGroup: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: RADIUS.md, padding: 3 },
+  unitGroup: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.xs },
   unitPill: { borderRadius: RADIUS.sm, paddingHorizontal: 8, justifyContent: 'center', minWidth: 30, alignItems: 'center' },
   unitText: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold },
-  presetGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
+  presetGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: SPACE.md },
   // flexGrow: a lone tile (or the odd last one) fills the row, no dead half.
   presetTile: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, gap: 2 },
   presetDose: { fontSize: 20, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.5 }, // own geometry: dose in a 2-up tile, never shrinks
@@ -1067,53 +1067,53 @@ const styles = StyleSheet.create({
   // picks stack down the left edge (11-09). Tiles grow to fill each row.
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
   chipFill: { flexGrow: 1, flexBasis: '30%', maxWidth: undefined },
-  lockOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: 14 }, // own geometry: 14 lines the locked number up with the input's
-  fromVial: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, marginTop: 10 },
+  lockOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: 14 /* own geometry: 14 lines the locked number up with the input's */ },
+  fromVial: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, marginTop: SPACE.md },
   vialCount: { fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.mono },
-  calcLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10 },
-  kRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 14, marginBottom: 7 },
+  calcLink: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, alignSelf: 'flex-start', marginTop: SPACE.md },
+  kRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: SPACE.lg, marginBottom: SPACE.sm },
   link: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold },
-  routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: SPACE.sm },
-  routePill: { width: '23.5%', borderWidth: 1, borderRadius: RADIUS.sm, paddingVertical: 10, alignItems: 'center' },
+  routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 /* own geometry: four 23.5% pills */, marginBottom: SPACE.sm },
+  routePill: { width: '23.5%', borderWidth: 1, borderRadius: RADIUS.sm, paddingVertical: SPACE.md, alignItems: 'center' },
   routeText: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold },
-  where: { flexDirection: 'row', gap: 10, borderWidth: 1, borderRadius: RADIUS.lg, padding: 10 },
-  mapBox: { width: 108, borderWidth: 1, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', paddingTop: 6, paddingBottom: 6, gap: 4 },
+  where: { flexDirection: 'row', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.md },
+  mapBox: { width: 108, borderWidth: 1, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', paddingTop: SPACE.sm, paddingBottom: SPACE.sm, gap: 4 },
   expand: { position: 'absolute', right: 5, top: 5, width: 22, height: 22, borderRadius: RADIUS.sm, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   flip: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: RADIUS.sm, padding: 2 },
   flipItem: { borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm },
   flipText: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold }, // own geometry: Front/Back switch inside the 108-wide mini map
-  seg: { flexDirection: 'row', gap: 3, borderWidth: 1, borderRadius: RADIUS.md, padding: 3 },
-  segItem: { flex: 1, borderRadius: RADIUS.sm, paddingVertical: 10, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
+  seg: { flexDirection: 'row', gap: SPACE.xs, borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.xs },
+  segItem: { flex: 1, borderRadius: RADIUS.sm, paddingVertical: SPACE.md, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
   segText: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
-  siteList: { flex: 1, minWidth: 0, gap: 5 },
-  siteRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: 6, paddingHorizontal: 9, minHeight: 44 },
+  siteList: { flex: 1, minWidth: 0, gap: SPACE.xs },
+  siteRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.sm, minHeight: 44 },
   siteDot: { width: 9, height: 9, borderRadius: 4.5 },
   nextTag: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1 }, // own geometry: inline tag in the site list, the tightest row in the app
-  fullRow: { borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: 9, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
+  fullRow: { borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: SPACE.sm, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
   fullText: { fontSize: 12, fontWeight: '700', fontFamily: fonts.bold }, // own geometry: last row of the site list, which keeps its sizes
-  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, rowGap: 4, marginTop: 9 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACE.md, rowGap: 4, marginTop: SPACE.sm },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs },
   legendDot: { width: 7, height: 7, borderRadius: 3.5 },
   legendText: { fontSize: SIZE.xs, fontFamily: fonts.regular },
-  bigMap: { borderWidth: 1, borderRadius: RADIUS.lg, marginTop: 10, paddingVertical: SPACE.sm, alignItems: 'center' },
+  bigMap: { borderWidth: 1, borderRadius: RADIUS.lg, marginTop: SPACE.md, paddingVertical: SPACE.sm, alignItems: 'center' },
   mapHint: { textAlign: 'center', marginTop: SPACE.md },
-  pickCard: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.md, marginTop: 10 },
-  pill: { borderRadius: RADIUS.sm, paddingVertical: 3, paddingHorizontal: 7 },
+  pickCard: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.md, marginTop: SPACE.md },
+  pill: { borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm },
   pillText: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, color: '#000' }, // own geometry: status pill
-  facts: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  facts: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.md },
   fact: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.sm },
   factValue: { fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.mono },
-  whenRow: { flexDirection: 'row', gap: SPACE.sm, marginTop: 14 },
-  whenBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: 10, minHeight: 46 },
+  whenRow: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.lg },
+  whenBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, minHeight: 46 },
   whenText: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
-  label: { ...TYPE.kicker, marginBottom: 6, marginTop: 10 },
+  label: { ...TYPE.kicker, marginBottom: SPACE.sm, marginTop: SPACE.md },
   dtRow: { flexDirection: 'row', gap: SPACE.sm },
   notes: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.md, fontSize: SIZE.sm, minHeight: 56, textAlignVertical: 'top', fontFamily: fonts.regular, marginTop: SPACE.sm },
-  saveBtn: { alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.lg, paddingVertical: SPACE.md, minHeight: 54, marginTop: 14 },
+  saveBtn: { alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.lg, paddingVertical: SPACE.md, minHeight: 54, marginTop: SPACE.lg },
   saveText: { fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2 },
   skip: { alignItems: 'center', paddingTop: SPACE.md, paddingBottom: 2 },
   skipText: { fontSize: SIZE.sm, fontFamily: fonts.regular },
-  doneWrap: { alignItems: 'center', paddingVertical: 32, gap: 14 },
+  doneWrap: { alignItems: 'center', paddingVertical: 32 /* own geometry: above the scale */, gap: SPACE.lg },
   confetti: { position: 'absolute', top: 60, left: '50%', width: 0, height: 0 },
   checkCircle: { width: 64, height: 64, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   doneTitle: { fontSize: SIZE.lg, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.extrabold },

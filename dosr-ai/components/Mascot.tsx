@@ -29,7 +29,7 @@ import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
 import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
 import { useTourFlags } from '../lib/tourFlags';
 import { SOCIAL_ENABLED } from '../lib/featureFlags';
-import { fonts } from '../lib/theme';
+import { fonts, SPACE } from '../lib/theme';
 import { Icon } from './Icon';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
@@ -416,8 +416,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 13,
     paddingHorizontal: 12,
-    paddingTop: 9,
-    paddingBottom: 10,
+    paddingTop: SPACE.sm,
+    paddingBottom: SPACE.md,
   },
   bubbleText: {
     fontSize: 11.5,

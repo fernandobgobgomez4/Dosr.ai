@@ -111,7 +111,7 @@ export function LibraryLifts({ switcher, hidden = false }: { switcher: React.Rea
             borderColor: colors.border,
             borderRadius: RADIUS.md,
             paddingVertical: SPACE.md,
-            paddingLeft: 36,
+            paddingLeft: 36, // own geometry: above the scale
             paddingRight: SPACE.md,
             color: colors.white,
             fontSize: SIZE.sm,
@@ -159,13 +159,13 @@ export function LibraryLifts({ switcher, hidden = false }: { switcher: React.Rea
         data={list}
         keyExtractor={(e) => e.id}
         ListHeaderComponent={header}
-        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 120, gap: SPACE.sm }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 120 /* own geometry: scroll-end clearance */, gap: SPACE.sm }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         initialNumToRender={14}
         renderItem={({ item }) => <LiftRow lift={item} logged={logged.get(item.id) ?? 0} onPress={() => openLift(item.id)} />}
         ListEmptyComponent={
-          <Text style={{ fontSize: SIZE.sm, color: colors.muted, textAlign: 'center', paddingVertical: 32, fontFamily: fonts.regular }}>No lifts match that</Text>
+          <Text style={{ fontSize: SIZE.sm, color: colors.muted, textAlign: 'center', paddingVertical: 32 /* own geometry: above the scale */, fontFamily: fonts.regular }}>No lifts match that</Text>
         }
       />
     </SafeAreaView>
@@ -224,7 +224,7 @@ function LiftRow({ lift, logged, onPress }: { lift: LiftExercise; logged: number
         </Text>
       </View>
       {logged > 0 && (
-        <View style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, paddingVertical: 3, paddingHorizontal: SPACE.sm }}>
+        <View style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
           <Text style={{ fontSize: 9.5 /* own geometry: small badge */, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>
             {logged}× logged
           </Text>

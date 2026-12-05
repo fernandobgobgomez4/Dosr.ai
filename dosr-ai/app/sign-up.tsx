@@ -202,7 +202,7 @@ export default function SignUp() {
           keyboardShouldPersistTaps="handled"
         >
           <View
-            style={{ flex: 1, paddingHorizontal: SPACE.xl, paddingTop: SPACE.xl, paddingBottom: 28 }}
+            style={{ flex: 1, paddingHorizontal: SPACE.xl, paddingTop: SPACE.xl, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
           >
             {/* Email + password */}
             <>

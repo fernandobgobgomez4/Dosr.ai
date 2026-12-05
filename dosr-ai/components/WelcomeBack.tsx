@@ -129,7 +129,7 @@ export function WelcomeBack() {
             borderColor: colors.sub,
             paddingHorizontal: SPACE.xl,
             paddingTop: SPACE.sm,
-            paddingBottom: 34,
+            paddingBottom: 34, // own geometry: scroll-end clearance
             alignItems: 'center',
           }}
         >
@@ -173,7 +173,7 @@ export function WelcomeBack() {
           >
             <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: onAccent, letterSpacing: -0.2 }}>Log today</Text>
           </Bounce>
-          <Pressable onPress={close} hitSlop={10} style={{ paddingVertical: 14 }}>
+          <Pressable onPress={close} hitSlop={10} style={{ paddingVertical: SPACE.lg }}>
             <Text style={{ fontSize: SIZE.md, fontFamily: fonts.medium, fontWeight: '500', color: body }}>Just looking</Text>
           </Pressable>
         </Pressable>
@@ -196,7 +196,7 @@ function FlameMark({ ink, heart }: { ink?: string; heart?: string }) {
 
 const sb = StyleSheet.create({
   // own geometry: the two-up scoreboard tiles keep their label and number sizes.
-  lab: { fontSize: 10, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1.3, marginTop: 6 },
+  lab: { fontSize: 10, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 1.3, marginTop: SPACE.sm },
   big: { fontSize: 38, lineHeight: 42, fontFamily: fonts.mono, letterSpacing: -2 },
   tier: { fontSize: 11.5, fontFamily: fonts.semibold, fontWeight: '600', marginTop: 1 },
   when: { fontSize: 10, fontFamily: fonts.mono, marginTop: 1 },

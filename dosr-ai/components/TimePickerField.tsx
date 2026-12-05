@@ -111,14 +111,14 @@ export function TimePickerField({
       {open && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable
-            style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'center', paddingHorizontal: 32 }}
+            style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'center', paddingHorizontal: 32 /* own geometry: above the scale */ }}
             onPress={() => setOpen(false)}
           >
             <Pressable
               onPress={(e) => e.stopPropagation()}
-              style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, padding: 18 }}
+              style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, padding: SPACE.lg }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACE.lg }}>
                 <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>
                   {fmt12(h, m)}
                 </Text>
@@ -131,9 +131,9 @@ export function TimePickerField({
                 </Pressable>
               </View>
 
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md }}>
                 {/* Hour */}
-                <View style={{ alignItems: 'center', gap: 6 }}>
+                <View style={{ alignItems: 'center', gap: SPACE.sm }}>
                   {stepperBtn('+', () => stepH(1))}
                   <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 36, textAlign: 'center' }}>
                     {h % 12 || 12}
@@ -142,7 +142,7 @@ export function TimePickerField({
                 </View>
                 <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.mutedHi, marginBottom: 2 }}>:</Text>
                 {/* Minute (5-min steps) */}
-                <View style={{ alignItems: 'center', gap: 6 }}>
+                <View style={{ alignItems: 'center', gap: SPACE.sm }}>
                   {stepperBtn('+', () => stepM(5))}
                   <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 36, textAlign: 'center' }}>
                     {pad(m)}

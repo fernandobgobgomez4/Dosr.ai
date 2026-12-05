@@ -100,10 +100,10 @@ export function ThisWeekHero({
           <View
             accessible
             accessibilityLabel={`Training days, last 12 weeks: ${grid.flat().filter((c) => c.level > 0).length} days trained`}
-            style={{ flexDirection: 'row', gap: 3 }}
+            style={{ flexDirection: 'row', gap: SPACE.xs }}
           >
             {grid.map((col, w) => (
-              <View key={w} style={{ gap: 3 }}>
+              <View key={w} style={{ gap: SPACE.xs }}>
                 {col.map((c) => (
                   <View
                     key={c.date}
