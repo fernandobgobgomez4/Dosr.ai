@@ -28,6 +28,7 @@ import { AnchorChips } from './AnchorChips';
 import { anchorLead, type AnchorKey } from '../lib/habit';
 import { useReminderSetting } from '../lib/reminderSettings';
 import { useGymBusy } from '../lib/gymSession';
+import { useLiteSheetOpen } from '../lib/liteSheetOpen';
 import { useWater } from '../lib/water';
 import { useProfile, type Pillar } from '../lib/profile';
 import { loggedKindAfter, type StepKey } from '../lib/firstWeek';
@@ -92,7 +93,9 @@ export function ReminderAsk() {
   const [time, setPicked] = useState('09:00');
   const [kind, setKind] = useState<AskKind>('dose');
   const pending = useRef<StepKey | null>(null);
-  const covered = paywallVisible || welcomeVisible || gymBusy;
+  // A Home lite sheet still open (the water sheet stays up until Done): wait, the ask stays pending.
+  const liteOpen = useLiteSheetOpen();
+  const covered = paywallVisible || welcomeVisible || gymBusy || liteOpen;
   const coveredRef = useRef(covered);
   coveredRef.current = covered;
 
