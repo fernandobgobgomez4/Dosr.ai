@@ -15,7 +15,7 @@ import type { Protocol } from './AppDataContext';
 import { localDateStr } from './dates';
 import { getScheduledOn, type Dose, type ScheduledItem } from './streak';
 import { isQuietHour } from './notifyBudget';
-import { dayName, daysToNextLift, isRestDay, liftsFor, nextDay, type GymPlan } from './gymPlan';
+import { dayName, isRestDay, liftsFor, nextDay, type GymPlan } from './gymPlan';
 import { LIFT_EXERCISES, type LiftExercise } from './lifts';
 import { openLessonFor, weekDay as weekDayOf } from './firstWeek';
 import type { Pillar } from './profile';
@@ -245,10 +245,11 @@ export function planReminders(
     if (!cards) continue;
     const due = cards.order.filter((c) => c !== 'lift' || cards.liftOn(at));
     const openCards = i === 0 ? due.filter((c) => !cards.doneToday[c]) : due;
-    // The first training day ahead that's still open names its session; later ones don't.
+    if (at <= now) continue;
+    // The first training day ahead that's still open names its session; later ones don't. Today's
+    // session missed after its time is still the next one served, so a past reminder never uses it up.
     const namesLift = !liftNamed && openCards.includes('lift');
     if (namesLift) liftNamed = true;
-    if (at <= now) continue;
     const wk = cards.weekDay(at);
     if (openCards.length) {
       const card = openCards[0];
@@ -272,8 +273,6 @@ export function cardPlanFrom(input: {
   focus: Pillar[];
   openedAt: string | null;
   gymPlan: GymPlan;
-  /** Onboarding's training days (0 = Monday), for a plan that has no rest days of its own. */
-  trainingDays: number[];
   has: Record<CardKey, boolean>;
   doneToday: Record<CardKey, boolean>;
   customExercises?: Pick<LiftExercise, 'id' | 'l'>[];
@@ -295,9 +294,8 @@ export function cardPlanFrom(input: {
   }
   if (!input.focus.length) (['lift', 'food', 'water'] as CardKey[]).forEach((c) => input.has[c] && add(c));
   const plan = input.gymPlan;
-  const planRests = daysToNextLift(plan) != null;
-  const weekdayOf = (d: Date) => (d.getDay() + 6) % 7;
-  const liftOn = (d: Date) => (planRests ? !isRestDay(plan, d) : input.trainingDays.length ? input.trainingDays.includes(weekdayOf(d)) : true);
+  // The same one rule as the K card and Today's plan (12-03): no rest days in the plan = every day.
+  const liftOn = (d: Date) => !isRestDay(plan, d);
   const day = nextDay(plan);
   const firstId = day ? liftsFor(plan, day)[0]?.exerciseId : undefined;
   const first = firstId ? ([...LIFT_EXERCISES, ...(input.customExercises ?? [])].find((e) => e.id === firstId)?.l ?? null) : null;

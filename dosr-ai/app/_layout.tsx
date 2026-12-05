@@ -338,7 +338,6 @@ function ReminderRearm() {
         focus: profile.focus,
         openedAt: profile.openedAt,
         gymPlan,
-        trainingDays: profile.trainingDays,
         has,
         doneToday,
         customExercises,

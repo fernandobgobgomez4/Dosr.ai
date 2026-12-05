@@ -118,7 +118,6 @@ const lifter = cardPlanFrom({
   focus: ['lift'],
   openedAt: new Date(2026, 10, 29, 9).toISOString(),
   gymPlan: { ...defaultPlan(), split: 'fb', days: [true, false, true, false, true, false, false], daysChosen: true, updatedAt: new Date(1).toISOString() },
-  trainingDays: [0, 2, 4],
   has: { lift: true, food: false, water: true },
   doneToday: { lift: false, food: false, water: false },
   lessons: [],

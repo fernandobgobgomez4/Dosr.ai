@@ -29,18 +29,23 @@ import { anchorLead, type AnchorKey } from '../lib/habit';
 import { useReminderSetting } from '../lib/reminderSettings';
 import { useGymBusy } from '../lib/gymSession';
 import { useWater } from '../lib/water';
-import { useProfile } from '../lib/profile';
+import { useProfile, type Pillar } from '../lib/profile';
 import { loggedKindAfter, type StepKey } from '../lib/firstWeek';
 import { daysToNextLift, type GymPlan } from '../lib/gymPlan';
 
 type AskKind = StepKey | 'multi';
 
 const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-// "Mon, Wed, Fri": the plan's own weekdays when it has rest days, else onboarding's; null = every day.
-const liftDays = (plan: GymPlan, trainingDays: number[]) => {
-  const on = daysToNextLift(plan) != null ? plan.days.map((d, i) => (d ? i : -1)).filter((i) => i >= 0) : trainingDays.slice().sort();
-  return on.length && on.length < 7 ? on.map((i) => WEEKDAY_SHORT[i]).join(', ') : null;
+// "Mon, Wed, Fri": the plan's weekdays when it has rest days (the same rule as the K card); null = every day.
+const liftDays = (plan: GymPlan) => {
+  if (daysToNextLift(plan) == null) return null;
+  return plan.days.map((d, i) => (d ? WEEKDAY_SHORT[i] : null)).filter(Boolean).join(', ');
 };
+
+// The words must promise what the plan sends: the plan names the cards they came for, so the sheet
+// speaks for those. Only an account with no picks (its plan follows what it logs) uses the log's words.
+const askKindFor = (focus: Pillar[], logged: StepKey): AskKind =>
+  focus.length >= 2 ? 'multi' : focus.length === 1 ? (focus[0] === 'cmpd' ? 'dose' : focus[0]) : logged;
 
 // The sheet's words per pillar (proposal table, queue #61). Buttons stay "Turn on reminders" / "Not now".
 const ASK: Record<AskKind, { title: string; after: (days: string | null) => string; toast: string }> = {
@@ -119,7 +124,7 @@ export function ReminderAsk() {
     setTime(t);
     setAsked(true);
     setEnabled(true);
-    const said: AskKind = profile.focus.length === 1 ? (profile.focus[0] === 'cmpd' ? 'dose' : profile.focus[0]) : 'multi';
+    const said: AskKind = profile.focus.length ? askKindFor(profile.focus, 'dose') : 'multi';
     celebrate({ level: 'toast', title: 'Reminders on', body: `${label12(t)}, ${ASK[said].toast}. Change it in Settings.`, icon: 'bell' });
   }, [ready, covered, asked, enabled, setTime, setAsked, setEnabled, celebrate, profile.focus]);
 
@@ -130,12 +135,12 @@ export function ReminderAsk() {
       if (!pending.current || coveredRef.current || isTourEventsActive()) return;
       const logged = pending.current;
       pending.current = null;
-      setKind(profile.focus.length >= 2 ? 'multi' : logged);
+      setKind(askKindFor(profile.focus, logged));
       setPicked(hhmm(new Date()));
       setOpen(true);
     }, AFTER_LOG_MS);
     return () => clearTimeout(t);
-  }, [justLogged, covered, open, profile.focus.length]);
+  }, [justLogged, covered, open, profile.focus]);
 
   const close = (said: 'yes' | 'no') => {
     setOpen(false);
@@ -181,7 +186,7 @@ export function ReminderAsk() {
             {ASK[kind].title}
           </Text>
           <Text style={{ fontSize: SIZE.md, lineHeight: 21, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.sm, maxWidth: 320 }}>
-            One reminder at <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}>{label12(time)}</Text>{ASK[kind].after(kind === 'lift' ? liftDays(gymPlan, profile.trainingDays) : null)}
+            One reminder at <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}>{label12(time)}</Text>{ASK[kind].after(kind === 'lift' ? liftDays(gymPlan) : null)}
           </Text>
           <Text style={{ ...TYPE.kicker, color: body, marginTop: SPACE.lg, marginBottom: SPACE.sm }}>
             Tie it to
