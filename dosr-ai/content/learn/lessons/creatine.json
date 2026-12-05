@@ -1,6 +1,7 @@
 {
   "id": "creatine",
   "path": "nutrition",
+  "family": "food",
   "order": 5,
   "title": "Creatine, plainly",
   "summary": "The most studied supplement in the gym, and what it really does.",

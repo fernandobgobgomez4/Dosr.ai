@@ -1,6 +1,7 @@
 {
   "id": "does-coffee-count",
   "path": "hydration",
+  "family": "water",
   "order": 4,
   "title": "Does coffee count?",
   "summary": "Coffee, tea and the dehydration myth.",

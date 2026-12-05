@@ -1,6 +1,7 @@
 {
   "id": "seed-oils",
   "path": "nutrition",
+  "family": "food",
   "order": 7,
   "title": "Seed oils: what the evidence says",
   "summary": "Why a lot of people skip them, and what the research actually shows.",

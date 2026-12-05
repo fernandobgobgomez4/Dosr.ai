@@ -1,6 +1,7 @@
 {
   "id": "how-much-water",
   "path": "hydration",
+  "family": "water",
   "order": 2,
   "title": "How much water?",
   "summary": "What the guidelines say, and how your goal is built.",

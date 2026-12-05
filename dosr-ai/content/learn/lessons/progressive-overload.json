@@ -1,6 +1,7 @@
 {
   "id": "progressive-overload",
   "path": "lifting",
+  "family": "lift",
   "order": 3,
   "title": "Progressive overload",
   "summary": "The one rule behind every program: ask for a little more over time.",

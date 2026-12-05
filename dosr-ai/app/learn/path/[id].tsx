@@ -2,6 +2,10 @@
 // leans on the one before. Nothing is locked (safe to explore); the next
 // lesson is simply the lit one. Lessons that found you earlier count here, so
 // nothing is read twice.
+//
+// A home (dose, lift, food, water: lib/learn/families.ts) opens here too: its guided path
+// as the trail, in its Hand card's colour, then a shelf with the rest of its lessons.
+// The old path ids still open, so a saved link keeps working.
 import React, { useRef } from 'react';
 import { MOTION } from '../../../lib/motion';
 import { ScrollView, Text, View } from 'react-native';
@@ -15,28 +19,37 @@ import { LessonDot } from '../../../components/learn/LessonDot';
 import { useTheme } from '../../../lib/ThemeContext';
 import { useOnAccent } from '../../../components/nutrition/kit';
 import { haptic } from '../../../lib/haptics';
-import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../../lib/theme';
+import { CARD_DEPTH } from '../../../lib/depth';
+import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../../lib/theme';
 import { Backdrop } from '../../../components/Backdrop';
 import { lessonsInPath, PATHS, useLessons } from '../../../lib/learn/content';
+import { familyById, familyLessons } from '../../../lib/learn/families';
+import type { Lesson } from '../../../lib/learn/types';
 import { pathScore, useLearnProgress } from '../../../lib/learn/progress';
 
 export default function PathScreen() {
-  const { colors } = useTheme();
+  const { colors, accentKey } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C5 #3)
   const router = useRouter();
   // One push per 800 ms: a double tap opened the lesson twice (LearnHome does the same).
   const lastPush = useRef(0);
   const { id } = useLocalSearchParams<{ id: string }>();
-  const path = PATHS.find((p) => p.id === id);
-  const lessons = lessonsInPath(useLessons(), id ?? '');
+  const fam = familyById(id);
+  const path = fam ? undefined : PATHS.find((p) => p.id === id);
+  const all = useLessons();
+  const split = fam ? familyLessons(all, fam) : null;
+  const lessons = split ? split.guided : lessonsInPath(all, id ?? '');
+  const shelf: Lesson[] = split ? split.shelf : [];
+  const ringLessons = split ? split.all : lessons;
+  const tint = fam ? partColors(accentKey)[fam.id] : colors.em;
   const { stateOf } = useLearnProgress();
-  const score = pathScore(lessons, stateOf);
+  const score = pathScore(ringLessons, stateOf);
   const nextIdx = lessons.findIndex((l) => stateOf(l) !== 'done');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/social'));
 
   // An unknown id (a stale or deep link) or a held path: say so instead of an empty
   // "Path" page with a 0/0 ring (C5 #25). Same shape as the player's "Lesson not found".
-  if (!path || path.held) {
+  if (!fam && (!path || path.held)) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Backdrop />
@@ -68,15 +81,15 @@ export default function PathScreen() {
         </Pressable>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
-          <AnimatedRing pct={lessons.length ? (score / lessons.length) * 100 : 0} size={66} stroke={6} color={colors.em}>
+          <AnimatedRing pct={ringLessons.length ? (score / ringLessons.length) * 100 : 0} size={66} stroke={6} color={tint}>
             <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: colors.white }}>
-              {Math.floor(score)}/{lessons.length}
+              {Math.floor(score)}/{ringLessons.length}
             </Text>
           </AnimatedRing>
           <View style={{ flex: 1, gap: SPACE.xs }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Path</Text>
-            <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, letterSpacing: -0.5, color: colors.white }}>{path?.title ?? 'Path'}</Text>
-            <Text style={{ ...TYPE.caption, fontSize: SIZE.sm, lineHeight: 18, color: colors.mutedHi }}>{path?.blurb}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: tint }}>{fam ? `${fam.rank} · Home` : 'Path'}</Text>
+            <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, letterSpacing: -0.5, color: colors.white }}>{fam?.title ?? path?.title ?? 'Path'}</Text>
+            <Text style={{ ...TYPE.caption, fontSize: SIZE.sm, lineHeight: 18, color: colors.mutedHi }}>{fam?.blurb ?? path?.blurb}</Text>
           </View>
         </View>
 
@@ -141,6 +154,50 @@ export default function PathScreen() {
             );
           })}
         </View>
+
+        {shelf.length && fam ? (
+          <View style={{ gap: SPACE.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+              <View style={{ width: 10, height: 3, borderRadius: 2, backgroundColor: colors.em }} />
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>{`More in ${fam.title}`}</Text>
+            </View>
+            <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg }}>
+              {shelf.map((l, k) => {
+                const st = stateOf(l);
+                return (
+                  <Pressable
+                    key={l.id}
+                    feel="dim"
+                    onPress={() => {
+                      if (Date.now() - lastPush.current < 800) return;
+                      lastPush.current = Date.now();
+                      haptic('light');
+                      router.push({ pathname: '/learn/[id]', params: st === 'half' ? { id: l.id, at: 'end' } : { id: l.id } });
+                    }}
+                    accessibilityLabel={st === 'done' ? `${l.title}, done` : `${l.title}, ${l.minutes} min`}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: SPACE.md,
+                      minHeight: 44,
+                      paddingVertical: SPACE.md,
+                      paddingHorizontal: SPACE.lg,
+                      borderTopWidth: k === 0 ? 0 : 1,
+                      borderColor: colors.border,
+                    }}
+                  >
+                    <Text style={{ ...TYPE.body, flex: 1, color: colors.text }}>{l.title}</Text>
+                    {st === 'done' ? (
+                      <Icon name="check" size={14} color={colors.em} strokeWidth={2.6} />
+                    ) : (
+                      <Icon name="chevR" size={14} color={colors.muted} strokeWidth={2.2} />
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
     </View>

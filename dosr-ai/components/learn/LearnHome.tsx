@@ -1,8 +1,9 @@
 // Learn tab home (lab v2 section 09, v3 sections 02-06). Top to bottom, smallest
 // ask first: today's minute (with Surprise me), lessons that found you from
-// your own logs, the paths, then the older app guides and the disclaimer.
+// your own logs, the four homes, then the older app guides and the disclaimer.
 //
-// Colour is accent only (decision 09): paths are told apart by icon and name.
+// The homes wear their Hand card's part colour (his 12-05 pick, lab LYKKjTaKaaqDZcWgHntrL6;
+// this replaces decision 09's accent-only rule for these tiles). Everything else stays accent.
 // No red dots or counters anywhere on Learn (clutter budget, lab section 08).
 import React, { useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
@@ -11,7 +12,8 @@ import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { AnimatedRing } from '../AnimatedRing';
-import { Icon, type IconName } from '../Icon';
+import { Icon } from '../Icon';
+import { Pip } from '../home/TodayHand';
 import { Pressable } from '../Pressable';
 import { Toggle } from '../Toggle';
 import { useTheme } from '../../lib/ThemeContext';
@@ -20,10 +22,11 @@ import { CARD_DEPTH } from '../../lib/depth';
 import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
 import { haptic } from '../../lib/haptics';
 import { LEARN_GUIDES } from '../../lib/learnGuides';
-import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../Backdrop';
 import { useOnAccent } from '../nutrition/kit';
-import { lessonsInPath, PATHS, useLessons } from '../../lib/learn/content';
+import { PATHS, useLessons } from '../../lib/learn/content';
+import { FAMILIES, familyById, familyLessons, familyOf } from '../../lib/learn/families';
 import { pathScore, useLearnProgress } from '../../lib/learn/progress';
 import { foundYou } from '../../lib/learn/triggers';
 import { useProfile, type Pillar } from '../../lib/profile';
@@ -51,7 +54,8 @@ function Kicker({ children }: { children: string }) {
 }
 
 export function LearnHome() {
-  const { colors } = useTheme();
+  const { colors, accentKey } = useTheme();
+  const part = partColors(accentKey);
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C5 #3)
   const router = useRouter();
   // A double tap pushed the lesson twice (the slide-in takes ~350 ms), so Done landed on a second
@@ -162,7 +166,7 @@ export function LearnHome() {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: inkAt(onAccent, 0.62) }}>Today&apos;s minute</Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: inkAt(onAccent, 0.62) }}>
-                  {PATHS.find((p) => p.id === minute.path)?.title}
+                  {familyById(familyOf(minute))?.title}
                 </Text>
               </View>
               <Animated.View key={minute.id} entering={FadeIn.duration(MOTION.duration.fast)} style={{ minHeight: 48, gap: SPACE.xs }}>
@@ -241,23 +245,22 @@ export function LearnHome() {
           </Animated.View>
         ) : null}
 
-        {/* Paths */}
+        {/* Homes: one per Hand card, each in its card's part colour (his 12-05 pick) */}
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(150)} style={{ gap: SPACE.sm }}>
-          <Kicker>Paths</Kicker>
+          <Kicker>Homes</Kicker>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
-            {PATHS.map((p) => {
-              const ls = lessonsInPath(lessons, p.id);
+            {FAMILIES.map((f) => {
+              const ls = familyLessons(lessons, f).all;
               const score = pathScore(ls, stateOf);
-              const held = !!p.held;
+              const tint = part[f.id];
               return (
                 <Pressable
-                  key={p.id}
-                  feel={held ? 'none' : 'scale'}
-                  disabled={held}
+                  key={f.id}
+                  feel="scale"
                   onPress={() => {
-                    go({ pathname: '/learn/path/[id]', params: { id: p.id } });
+                    go({ pathname: '/learn/path/[id]', params: { id: f.id } });
                   }}
-                  accessibilityLabel={held ? `${p.title}, ${p.held}` : `${p.title}, ${Math.floor(score)} of ${ls.length} lessons`}
+                  accessibilityLabel={`${f.title}, ${Math.floor(score)} of ${ls.length} lessons`}
                   style={{
                     width: '48.6%',
                     flexGrow: 1,
@@ -265,42 +268,24 @@ export function LearnHome() {
                     gap: SPACE.md,
                     borderRadius: RADIUS.lg,
                     borderWidth: 1,
-                    borderStyle: held ? 'dashed' : 'solid',
-                    borderColor: held ? colors.borderHi : colors.border,
-                    ...(held ? { backgroundColor: 'transparent' } : { backgroundColor: colors.card, ...CARD_DEPTH }),
+                    borderColor: colors.border,
+                    backgroundColor: colors.card,
+                    ...CARD_DEPTH,
                   }}
                 >
-                  {held ? (
-                    <View
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: RADIUS.pill,
-                        borderWidth: 2,
-                        borderStyle: 'dashed',
-                        borderColor: colors.borderHi,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Icon name={p.icon as IconName} size={14} color={colors.muted} strokeWidth={2} />
-                    </View>
-                  ) : (
-                    <AnimatedRing pct={ls.length ? (score / ls.length) * 100 : 0} size={38} stroke={3.5} color={colors.em}>
-                      <View style={{ width: 24, height: 24, borderRadius: RADIUS.pill, backgroundColor: colors.emDim, alignItems: 'center', justifyContent: 'center' }}>
-                        <Icon name={p.icon as IconName} size={13} color={colors.em} strokeWidth={2.2} />
-                      </View>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <AnimatedRing pct={ls.length ? (score / ls.length) * 100 : 0} size={38} stroke={3.5} color={tint}>
+                      <Pip k={f.id} size={15} filled color={tint} />
                     </AnimatedRing>
-                  )}
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.extrabold, fontSize: SIZE.xl, lineHeight: 22, letterSpacing: -0.5, color: tint }}>
+                      {f.rank}
+                    </Text>
+                  </View>
                   <View style={{ gap: SPACE.xs }}>
-                    <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: held ? colors.mutedHi : colors.white }}>{p.title}</Text>
-                    {held ? (
-                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: colors.mutedHi }}>{p.held}</Text>
-                    ) : (
-                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: colors.mutedHi }}>
-                        <Text style={{ color: colors.em }}>{Math.floor(score)}</Text> of {ls.length} lessons
-                      </Text>
-                    )}
+                    <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white }}>{f.title}</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: colors.mutedHi }}>
+                      <Text style={{ color: tint }}>{Math.floor(score)}</Text> of {ls.length} lessons
+                    </Text>
                   </View>
                 </Pressable>
               );

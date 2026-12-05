@@ -1,6 +1,7 @@
 {
   "id": "heart-rate-zones",
   "path": "cardio",
+  "family": "lift",
   "order": 1,
   "title": "Heart-rate zones",
   "summary": "What zones 1 to 5 mean, and how to breathe through each one.",

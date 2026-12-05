@@ -1,6 +1,7 @@
 {
   "id": "anabolics-blood-work",
   "path": "anabolics",
+  "family": "dose",
   "order": 1,
   "title": "Blood work 101",
   "summary": "Most of the harm is silent at first. Here's what to test, and when.",
