@@ -41,6 +41,7 @@ import { LogEvents } from '../lib/analytics';
 import { TrialReminderWatcher } from '../lib/trialReminder';
 import { ReminderAsk } from '../components/ReminderAsk';
 import { ProgressCloudSync } from '../components/ProgressCloudSync';
+import { LearnCloudSync } from '../components/LearnCloudSync';
 import { WelcomeBack } from '../components/WelcomeBack';
 import { StreakGuard } from '../components/StreakGuard';
 import { Splash } from '../components/Splash';
@@ -469,6 +470,7 @@ function RootLayout() {
                           <WelcomeBack />
                           <StreakGuard />
                           <ProgressCloudSync />
+                          <LearnCloudSync />
                           <UpdateNudge ready={splashDone} />
                           <StartupGate onDecided={decide} />
                           <LegacyDataMigration />

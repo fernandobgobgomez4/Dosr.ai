@@ -1,5 +1,6 @@
 // Learn progress — what this user has read, done and learned. Per account
-// (scopedKey, same as AppDataContext) and on the phone only for now.
+// (scopedKey, same as AppDataContext), on the phone first and mirrored to the
+// account by components/LearnCloudSync.tsx (migration 0035, 12-05).
 //
 // Mastery (decision 06): a lesson is DONE once it's read AND done. Done means
 // the user pressed its action, or already did the thing on their own
@@ -24,13 +25,41 @@ export type LearnProgress = {
 };
 
 const EMPTY: LearnProgress = { read: {}, did: {}, known: {}, termsOff: false };
+const LEARN_KEY = 'learnProgress';
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const dates = (v: unknown): Record<string, string> =>
+  isObj(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === 'string')) : {};
+
+/** A cloud row's jsonb back as progress, dropping anything malformed. */
+export function reviveLearnProgress(v: unknown): LearnProgress {
+  if (!isObj(v)) return EMPTY;
+  const known = isObj(v.known) ? Object.fromEntries(Object.keys(v.known).map((k) => [k, true as const])) : {};
+  return { read: dates(v.read), did: dates(v.did), known, termsOff: v.termsOff === true };
+}
+
+/**
+ * The phone's progress with the account's folded in. A union: a lesson read on either phone
+ * stays read (the earlier date wins, so the flame's past days don't move), a done one stays
+ * done, a learned word stays learned. The underline switch is the phone's own.
+ */
+export function mergeLearnProgress(phone: LearnProgress, cloud: LearnProgress): LearnProgress {
+  const read = { ...cloud.read };
+  for (const [id, at] of Object.entries(phone.read)) read[id] = read[id] && read[id] < at ? read[id] : at;
+  return {
+    read,
+    did: { ...cloud.did, ...phone.did },
+    known: { ...cloud.known, ...phone.known },
+    termsOff: phone.termsOff,
+  };
+}
 
 export type LessonState = 'done' | 'half' | 'new';
 
 export function useLearnProgress() {
   const { userId } = useLocalUserId();
   const [progress, setProgress, hydrated] = usePersistentState<LearnProgress>(
-    scopedKey('learnProgress', userId),
+    scopedKey(LEARN_KEY, userId),
     EMPTY,
   );
   const { liftSessions } = useAppData();
@@ -110,10 +139,26 @@ export function useLearnProgress() {
     };
   }, [p, liftSessions]);
 
-  return useMemo(
-    () => ({ progress: p, hydrated, markRead, setDid, learnTerm, setTermsOff, resetTerms, stateOf }),
-    [p, hydrated, markRead, setDid, learnTerm, setTermsOff, resetTerms, stateOf],
+  /** Account sync only (components/LearnCloudSync.tsx): fold the account's copy in. */
+  const mergeCloud = useCallback(
+    (cloud: LearnProgress) => setProgress((prev) => mergeLearnProgress({ ...EMPTY, ...prev }, cloud)),
+    [setProgress],
   );
+
+  return useMemo(
+    () => ({ progress: p, hydrated, userId, markRead, setDid, learnTerm, setTermsOff, resetTerms, stateOf, mergeCloud }),
+    [p, hydrated, userId, markRead, setDid, learnTerm, setTermsOff, resetTerms, stateOf, mergeCloud],
+  );
+}
+
+/**
+ * The dates lessons were finished, for the habit flame (F1, his 12-05 pick): a finished lesson
+ * counts as a log that day. Light on purpose (no lift history): useStreak reads it on Home.
+ */
+export function useLessonReadDates(): string[] {
+  const { userId } = useLocalUserId();
+  const [progress] = usePersistentState<LearnProgress>(scopedKey(LEARN_KEY, userId), EMPTY);
+  return useMemo(() => Object.values(progress?.read ?? {}), [progress]);
 }
 
 export type LearnProgressApi = ReturnType<typeof useLearnProgress>;
