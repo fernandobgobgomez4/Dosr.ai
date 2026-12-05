@@ -41,6 +41,7 @@ import { VoiceButton, VoiceStatus } from '../../components/nutrition/VoiceButton
 import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition, type MealState, mealLogged } from '../../lib/nutritionPlan';
 import { fonts, RADIUS, SPACE, SIZE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
+import { FamilyLessonRow } from '../../components/learn/FamilyLessonRow';
 
 import { AppTextInput } from '../../components/Input';
 /** "4:30" — the artboard's chip time, without the a/p suffix timeLabel adds. */
@@ -447,6 +448,8 @@ export default function QuickLogScreen() {
               )}
             </>
           )}
+          {/* The Eat home's next lesson, last and quiet (Learn families B, 12-05) */}
+          <FamilyLessonRow family="food" />
         </ScrollView>
         <Footer style={{ backgroundColor: k.card, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}>
           {matched.length > 0 && <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} />}

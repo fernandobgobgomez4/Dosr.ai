@@ -45,6 +45,7 @@ import { BarbellLoader, type LoadedPlate } from './BarbellLoader';
 import { DumbbellLoader } from './DumbbellLoader';
 import { HornLoader } from './HornLoader';
 import { MachineDrawing } from './MachineDrawing';
+import { FamilyLessonRow } from '../learn/FamilyLessonRow';
 import { StackLoader, STACK_STEPS, stackFor } from './StackLoader';
 import { parseNum } from '../../lib/numericField';
 import { startRest } from '../../lib/restTimer';
@@ -1721,6 +1722,8 @@ export function LogLiftSheet({
                       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700' }}>Delete session</Text>
                     </Pressable>
                   )}
+                  {/* The Lift home's next lesson, last and quiet (Learn families B, 12-05). New logs only. */}
+                  {!initial ? <FamilyLessonRow family="lift" onLeave={dismiss} /> : null}
                 </View>
               )}
             </SheetScroll>

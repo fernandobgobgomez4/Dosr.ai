@@ -8,6 +8,7 @@ import { Text, View } from 'react-native';
 import { Pressable } from '../../Pressable';
 import { BarbellLoader, type LoadedPlate } from '../../lifts/BarbellLoader';
 import { LiteSheet } from '../LiteSheet';
+import { FamilyLessonRow } from '../../learn/FamilyLessonRow';
 import { useWinFeedback } from '../../winFeedback';
 import { useTheme } from '../../../lib/ThemeContext';
 import { RADIUS, SIZE, SPACE, fonts, TEXT_SCALE_CAP } from '../../../lib/theme';
@@ -294,6 +295,8 @@ export function LiftLite({ exerciseId, subtitle, onClose, onFull, above }: { exe
           })}
         </View>
       )}
+      {/* The Lift home's next lesson, last and quiet (Learn families B, 12-05) */}
+      <FamilyLessonRow family="lift" onLeave={onClose} />
     </LiteSheet>
   );
 }

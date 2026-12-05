@@ -45,6 +45,7 @@ import {
 import { Icon } from './Icon';
 import { Sparkles } from './Sparkles';
 import { DatePickerField } from './DatePickerField';
+import { FamilyLessonRow } from './learn/FamilyLessonRow';
 import { TimePickerField, nowHHMM } from './TimePickerField';
 import { BodyMap, useSitePositions } from './BodyMap';
 import { rotationPlan, rotationSites, useSiteRotation } from '../lib/siteRotation';
@@ -1001,6 +1002,9 @@ export function LogModal({
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.skipText, { color: colors.mutedHi }]}>No site this time</Text>
                 </Pressable>
               )}
+
+              {/* The Dose home's next lesson, last and quiet (Learn families B, 12-05) */}
+              <FamilyLessonRow family="dose" onLeave={closeNow} style={{ marginTop: SPACE.md }} />
             </SheetScroll>
             {/* Save pinned under the scroll, like the lite loggers' footer (C1 #6): always in
                 reach, and above the keyboard (the sheet shrinks, the scroll gives way). */}
