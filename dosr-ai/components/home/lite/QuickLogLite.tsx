@@ -62,12 +62,43 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
   }, [nutritionLogs, n.recentFoods, n.favorites]);
   const pickedIds = new Set(picked.map((p) => p.food?.id));
   // Say it (11-10): dictates into the box, parsed like typing (lib/voice.ts).
-  const voice = useDictation((t) => {
-    setText(t.slice(0, 1000));
-    setEdits({});
-  });
+  const voice = useDictation((t) => setTextKeep(t.slice(0, 1000)));
 
-  const parsed = useMemo(() => parseQuickLog(text, nutritionCustomFoods), [text, nutritionCustomFoods]);
+  // New text keeps each − / + fix on the same item (the full Quick log's rule, audit 11-18; C1 #13):
+  // picks carry over by the chunk's own words, so typing ", banana" no longer resets the rice.
+  // The same textNow ref + parseOnce as app/more/quick-log.tsx: `before` is the text as last typed,
+  // not as last rendered, and a keystroke parses once.
+  const textNow = useRef(text);
+  const lastParse = useRef<{ text: string; foods: typeof nutritionCustomFoods; out: Parsed[] } | null>(null);
+  const parseOnce = (t: string) => {
+    const c = lastParse.current;
+    if (c && c.text === t && c.foods === nutritionCustomFoods) return c.out;
+    const out = parseQuickLog(t, nutritionCustomFoods);
+    lastParse.current = { text: t, foods: nutritionCustomFoods, out };
+    return out;
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- parseOnce reads the same two inputs
+  const parsed = useMemo(() => parseOnce(text), [text, nutritionCustomFoods]);
+  const setTextKeep = (next: string) => {
+    const before = parseOnce(textNow.current).map((p) => p.text.toLowerCase());
+    const after = parseOnce(next).map((p) => p.text.toLowerCase());
+    textNow.current = next;
+    setText(next);
+    setEdits((prev) => {
+      const out: Record<number, Partial<Parsed> | null> = {};
+      const used = new Set<number>();
+      for (const [key, v] of Object.entries(prev)) {
+        const words = before[Number(key)];
+        if (words == null) continue;
+        const j = after.findIndex((w, idx) => w === words && !used.has(idx));
+        if (j >= 0) {
+          used.add(j);
+          out[j] = v;
+        }
+      }
+      return out;
+    });
+  };
   const items: Item[] = [
     ...picked.map((p, j) => ({ ...p, i: PICK + j })),
     ...parsed.map((p, i) => (edits[i] === null ? null : { ...p, ...(edits[i] ?? {}), i })).filter((x): x is Item => !!x),
@@ -139,10 +170,7 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
         <AppTextInput
           maxLength={1000}
           value={text}
-          onChangeText={(v) => {
-            setText(v);
-            setEdits({});
-          }}
+          onChangeText={setTextKeep}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           multiline

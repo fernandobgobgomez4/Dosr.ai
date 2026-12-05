@@ -65,6 +65,8 @@ const FREE_CUSTOM_COMPOUND_LIMIT = 5;
 // Enforced below on the "New stack" branch of handlePick only; adding a compound to
 // an EXISTING stack is never capped.
 const FREE_STACK_LIMIT = 2;
+// iOS won't present a Modal while another is still dismissing (Home uses the same beat).
+const MODAL_HANDOFF_MS = 450;
 
 // FormSubmit endpoint — POSTs forward straight to the support inbox. Uses the
 // hashed alias, NOT the plaintext address: anything here ships inside the app
@@ -440,7 +442,9 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
       if (!isPaid && protocols.length >= FREE_STACK_LIMIT) {
         haptic('light');
         setPickerOpen(false);
-        presentPaywall();
+        // The paywall is a Modal too: iOS won't present it while the picker is still closing, so
+        // the free user's tap closed the sheet and showed nothing. It waits for the drop.
+        setTimeout(() => presentPaywall(), MODAL_HANDOFF_MS);
         return;
       }
       stackName = `Stack ${protocols.length + 1}`;

@@ -11,7 +11,8 @@ import { fonts, MACRO, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../l
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useNutrition } from '../../lib/nutritionPlan';
-import { localDateStr } from '../../lib/dates';
+import { localDateStr, parseLocalDate } from '../../lib/dates';
+import { useToday } from '../../lib/useToday';
 import { modesOf, trtLabsDue, TRT_MARKERS } from '../../lib/compoundModes';
 import { BP_TONE, bpCategory, useBloodPressure } from '../../lib/bloodPressure';
 import { useAASMode } from '../../lib/aasMode';
@@ -27,11 +28,13 @@ export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onL
   const { latest } = useBloodPressure();
   const modes = useMemo(() => modesOf(protocols, doses, customCompounds as { name: string; cat?: string }[]), [protocols, doses, customCompounds]);
 
+  // Follows the day (C1 #16): frozen at mount, "Lifts this week" kept counting from launch day.
+  const today = useToday();
   const weekFrom = useMemo(() => {
-    const d = new Date();
+    const d = parseLocalDate(today);
     d.setDate(d.getDate() - 6);
     return localDateStr(d);
-  }, []);
+  }, [today]);
   const liftDays = useMemo(() => new Set((liftSessions || []).filter((s) => s.date >= weekFrom).map((s) => s.date)).size, [liftSessions, weekFrom]);
   const drawDates = useMemo(() => (bloodworkDraws || []).map((d) => d.date), [bloodworkDraws]);
   // Steroid/SARM mode (11-04) takes over from the TRT card: same BP, more labs.

@@ -4,10 +4,10 @@
 //
 // Colour is accent only (decision 09): paths are told apart by icon and name.
 // No red dots or counters anywhere on Learn (clutter budget, lab section 08).
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { AnimatedRing } from '../AnimatedRing';
@@ -54,6 +54,15 @@ export function LearnHome() {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C5 #3)
   const router = useRouter();
+  // A double tap pushed the lesson twice (the slide-in takes ~350 ms), so Done landed on a second
+  // copy of the same lesson. One push per 800 ms.
+  const lastPush = useRef(0);
+  const go = (href: Href) => {
+    if (Date.now() - lastPush.current < 800) return;
+    lastPush.current = Date.now();
+    haptic('light');
+    router.push(href);
+  };
   const lessons = useLessons();
   const { liftSessions } = useAppData();
   const { progress, stateOf, setTermsOff, resetTerms } = useLearnProgress();
@@ -97,8 +106,7 @@ export function LearnHome() {
   const knownCount = Object.keys(progress.known).length;
 
   const open = (l: Lesson) => {
-    haptic('light');
-    router.push({ pathname: '/learn/[id]', params: { id: l.id } });
+    go({ pathname: '/learn/[id]', params: { id: l.id } });
   };
 
   return (
@@ -247,8 +255,7 @@ export function LearnHome() {
                   feel={held ? 'none' : 'scale'}
                   disabled={held}
                   onPress={() => {
-                    haptic('light');
-                    router.push({ pathname: '/learn/path/[id]', params: { id: p.id } });
+                    go({ pathname: '/learn/path/[id]', params: { id: p.id } });
                   }}
                   accessibilityLabel={held ? `${p.title}, ${p.held}` : `${p.title}, ${Math.floor(score)} of ${ls.length} lessons`}
                   style={{
@@ -310,8 +317,7 @@ export function LearnHome() {
                 key={g.id}
                 feel="dim"
                 onPress={() => {
-                  haptic('light');
-                  router.push({ pathname: '/learn/guide/[id]', params: { id: g.id } });
+                  go({ pathname: '/learn/guide/[id]', params: { id: g.id } });
                 }}
                 style={{
                   flexDirection: 'row',

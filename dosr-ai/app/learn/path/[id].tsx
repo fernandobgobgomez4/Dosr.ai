@@ -2,7 +2,7 @@
 // leans on the one before. Nothing is locked (safe to explore); the next
 // lesson is simply the lit one. Lessons that found you earlier count here, so
 // nothing is read twice.
-import React from 'react';
+import React, { useRef } from 'react';
 import { MOTION } from '../../../lib/motion';
 import { ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -24,6 +24,8 @@ export default function PathScreen() {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C5 #3)
   const router = useRouter();
+  // One push per 800 ms: a double tap opened the lesson twice (LearnHome does the same).
+  const lastPush = useRef(0);
   const { id } = useLocalSearchParams<{ id: string }>();
   const path = PATHS.find((p) => p.id === id);
   const lessons = lessonsInPath(useLessons(), id ?? '');
@@ -88,6 +90,8 @@ export default function PathScreen() {
                 <Pressable
                   feel="dim"
                   onPress={() => {
+                    if (Date.now() - lastPush.current < 800) return;
+                    lastPush.current = Date.now();
                     haptic('light');
                     router.push({ pathname: '/learn/[id]', params: st === 'half' ? { id: l.id, at: 'end' } : { id: l.id } });
                   }}

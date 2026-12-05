@@ -382,6 +382,12 @@ export function LogModal({
     setF((p) => ({ ...p, route: r, siteId: undefined }));
     setSiteTouched(false);
     setRouteOpen(false);
+    // Only an injection draws from a vial: off one, the vial's lock no longer applies, so the dose
+    // and unit can be typed again (it stayed locked "from your vial" with nothing taken from it).
+    if (!SITE_ROUTES.includes(r)) {
+      setDoseLocked(false);
+      setDoseHint('');
+    }
   };
 
   // The dose is recorded when the celebration ends (2 s) — or the moment the sheet closes before
