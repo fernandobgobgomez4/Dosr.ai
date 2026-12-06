@@ -133,13 +133,13 @@ export function SheetGrip({ drag, color, children, style }: { drag: SheetDrag; c
   );
 }
 
-/** The sheet's scrolling body: pulling down once it's at the top drags the sheet. */
-export function SheetScroll({ drag, children, ...props }: ScrollViewProps & { drag: SheetDrag; children: React.ReactNode }) {
+/** The sheet's scrolling body: pulling down once it's at the top drags the sheet. `scrollRef` scrolls it from code. */
+export function SheetScroll({ drag, children, scrollRef, ...props }: ScrollViewProps & { drag: SheetDrag; children: React.ReactNode; scrollRef?: React.Ref<Animated.ScrollView> }) {
   return (
     <GestureDetector gesture={drag.body}>
       <View collapsable={false} style={{ flexShrink: 1 }}>
         <GestureDetector gesture={drag.native}>
-          <Animated.ScrollView {...props} bounces={false} onScroll={drag.onScroll} scrollEventThrottle={16}>
+          <Animated.ScrollView ref={scrollRef} {...props} bounces={false} onScroll={drag.onScroll} scrollEventThrottle={16}>
             {children}
           </Animated.ScrollView>
         </GestureDetector>

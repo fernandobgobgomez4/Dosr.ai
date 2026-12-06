@@ -1,15 +1,13 @@
-// The full sheets the Hand hands off to (11-09): the food panel (Quick log
-// lite's Scan) and the full Log a lift sheet (LiftLite's Change, or a first lift
-// with no split yet), plus currentMeal, the meal a food log belongs to now.
-// The lite loggers themselves live in ./lite.
-import React, { useState } from 'react';
-import { FoodSheet } from '../nutrition/FoodSheet';
+// The full sheet the Hand hands off to (11-09): Log a lift, compact from the K card
+// ("Log one lift") or full for a first lift with no split yet, plus currentMeal, the meal a
+// food log belongs to now. Food logs open the one Quick log sheet
+// (components/nutrition/QuickLogSheet.tsx).
+import React from 'react';
 import { LogLiftSheet } from '../lifts/LogLiftSheet';
 import { useWinFeedback } from '../winFeedback';
-import { timeLabel, useNutrition, type MealState, ZERO } from '../../lib/nutritionPlan';
+import type { MealState } from '../../lib/nutritionPlan';
 import { useAppData } from '../../lib/AppDataContext';
-import { LIFT_EXERCISES, sessionBest1RM, type LiftSession } from '../../lib/lifts';
-import { summarise } from '../../lib/liftStats';
+import { LIFT_EXERCISES, type LiftSession } from '../../lib/lifts';
 
 /** The meal a food log belongs to right now: the current one, else the next unfinished, else the last. */
 export function currentMeal(meals: MealState[], isToday = true): MealState | undefined {
@@ -25,52 +23,25 @@ export function currentMeal(meals: MealState[], isToday = true): MealState | und
   );
 }
 
-export function FoodLogSheet({ onClose, startOnScan, mealId }: { onClose: () => void; startOnScan?: boolean; mealId?: string }) {
-  const n = useNutrition();
+export function LiftLogSheet({ startExerciseId, onClose, compact, subtitle, above }: { startExerciseId?: string; onClose: () => void; compact?: boolean; subtitle?: string; above?: React.ReactNode }) {
   const win = useWinFeedback();
-  // Locked for as long as the sheet is open: the meal they picked, else the current one when it opened.
-  const [lockedId] = useState(() => mealId ?? currentMeal(n.meals)?.id);
-  const meal = n.meals.find((m) => m.id === lockedId) ?? currentMeal(n.meals);
-  if (!meal) return null;
-  return (
-    <FoodSheet
-      startOnScan={startOnScan}
-      mealLabel={meal.label}
-      macro="p"
-      target={n.hasTargets ? meal.target : ZERO}
-      eaten={meal.eaten}
-      recent={n.recentFoods}
-      favorites={n.favorites}
-      onClose={onClose}
-      oneShot
-      // From Home a food log is one-and-done: the one Add button saves, says so, and closes (logger audit 11-18:
-      // the big button used to save silently and leave the sheet up). A toast can't show over an open sheet.
-      onAdd={(food, servings) => {
-        n.addFood(food, meal.id, servings);
-        win.small({ title: `${food.name} on ${meal.label.toLowerCase()}`, body: timeLabel(meal.time) });
-        onClose();
-      }}
-    />
-  );
-}
-
-export function LiftLogSheet({ startExerciseId, onClose }: { startExerciseId?: string; onClose: () => void }) {
-  const win = useWinFeedback();
-  const { liftSessions, setLiftSessions, customExercises, setCustomExercises, unitSystem } = useAppData();
+  const { liftSessions, customExercises, setCustomExercises, unitSystem } = useAppData();
   const all = [...LIFT_EXERCISES, ...customExercises];
   const show = (kg: number) => Math.round(unitSystem === 'imperial' ? kg * 2.20462 : kg);
   const unit = unitSystem === 'imperial' ? 'lb' : 'kg';
-  const save = (session: Omit<LiftSession, 'id'>) => {
-    const priorBest = summarise(liftSessions).get(session.exerciseId)?.best1RM ?? 0;
-    const newBest = sessionBest1RM(session.sets);
-    setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) => a.date.localeCompare(b.date)));
+  // A new log: the sheet already saved every set as it was added; this only says so.
+  const save = (session: Omit<LiftSession, 'id'>, done: { pr: boolean; best1RM: number }) => {
     onClose();
     const name = all.find((e) => e.id === session.exerciseId)?.l ?? 'Lift';
-    if (priorBest > 0 && newBest > priorBest) win.milestone({ title: 'New PR', body: `${name} · est. 1RM ${show(newBest)} ${unit}`, pose: 'celebrating' });
+    // A lift's first session is a PR too (lib/lifts sessionIsPR); bodyweight-only has no 1RM to show.
+    if (done.pr) win.milestone({ title: 'New PR', body: done.best1RM > 0 ? `${name} · est. 1RM ${show(done.best1RM)} ${unit}` : `${name} · first session`, pose: 'celebrating' });
     else win.small({ title: 'Lift logged', body: `${name} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
   };
   return (
     <LogLiftSheet
+      compact={compact}
+      subtitle={subtitle}
+      above={above}
       unitSystem={unitSystem}
       customExercises={customExercises}
       addCustomExercise={(ex) => setCustomExercises((prev) => [...prev, ex])}

@@ -18,7 +18,7 @@ import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { Icon } from '../../components/Icon';
 import { useAppData } from '../../lib/AppDataContext';
-import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, fmtLiftSet, sessionBest1RM, type LiftSession } from '../../lib/lifts';
+import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, fmtLiftSet, type LiftSession } from '../../lib/lifts';
 import {
   agoLabel,
   milestonePlates,
@@ -115,15 +115,15 @@ export default function LiftDetailScreen() {
   const pace = pacePerWeek(summary, byReps ? (v) => v : toDisplay);
   const recent = [...all].reverse().slice(0, showAll ? undefined : 3);
 
-  const save = (session: Omit<LiftSession, 'id'>) => {
-    const priorBest = summary.best1RM;
-    const newBest = sessionBest1RM(session.sets);
-    setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) => a.date.localeCompare(b.date)));
+  // A new log: the sheet saved it set by set (one lift logger, 12-06); `done.pr` is the one PR rule.
+  const save = (session: Omit<LiftSession, 'id'>, done: { pr: boolean; best1RM: number; prior: number }) => {
     setLogging(false);
-    if (session.exerciseId === exercise.id && newBest > priorBest) {
-      win.milestone({ title: 'New PR', body: `${exercise.l} · est. 1RM ${Math.round(toDisplay(newBest))} ${unit}`, pose: 'celebrating' });
+    if (done.pr) {
+      const prName = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === session.exerciseId)?.l ?? exercise.l;
+      // A lift's first session is a PR too (lib/lifts sessionIsPR); bodyweight-only has no 1RM to show.
+      win.milestone({ title: 'New PR', body: done.best1RM > 0 ? `${prName} · est. 1RM ${Math.round(toDisplay(done.best1RM))} ${unit}` : `${prName} · first session`, pose: 'celebrating' });
       // A real PR (beat an earlier best, not the first log): a happy moment to ask for a rating.
-      if (priorBest > 0) void askReview('pr');
+      if (done.prior > 0) void askReview('pr');
     } else {
       // "Change" in the sheet can log a different lift: name the one that was logged (C2 #24).
       const logged = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === session.exerciseId)?.l ?? exercise.l;

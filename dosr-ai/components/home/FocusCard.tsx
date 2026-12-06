@@ -20,7 +20,8 @@ import { AASFocusCard } from './AASFocusCard';
 
 const LIFT_NUDGE = 2;
 
-export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onLogBP: () => void }) {
+// onLogFood opens the one food logger (Quick log) on Home, in place.
+export function FocusCard({ onShowLift, onLogBP, onLogFood }: { onShowLift: () => void; onLogBP: () => void; onLogFood: () => void }) {
   const { colors } = useTheme();
   const router = useRouter();
   const { protocols, doses, customCompounds, liftSessions, bloodworkDraws } = useAppData();
@@ -79,7 +80,7 @@ export function FocusCard({ onShowLift, onLogBP }: { onShowLift: () => void; onL
               </Text>
               {n.hasTargets && bar(proteinGoal > 0 ? protein / proteinGoal : 0, MACRO.p)}
             </View>
-            {btn('+ Log food', () => router.push('/more/quick-log' as never))}
+            {btn('+ Log food', onLogFood)}
           </View>
           <View style={[styles.row, { borderTopWidth: 1, borderTopColor: colors.border }]}>
             <View style={{ flex: 1 }}>

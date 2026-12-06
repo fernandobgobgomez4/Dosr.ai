@@ -5,7 +5,7 @@
 import { useCallback, useRef } from 'react';
 import { flushPersistentWrites } from '../../lib/storage';
 import { useAppData } from '../../lib/AppDataContext';
-import { LIFT_EXERCISES, estimate1RM, sessionBest1RM, type LiftExercise, type LiftSession } from '../../lib/lifts';
+import { LIFT_EXERCISES, priorBest1RM, sessionIsPR, type LiftExercise, type LiftSession } from '../../lib/lifts';
 import { routeFor } from '../../lib/liftLoaders';
 import { plateUnit, barsFor } from '../../lib/plates';
 import { STACK_STEPS } from '../lifts/StackLoader';
@@ -130,8 +130,12 @@ export function useGymActions() {
     const kg = s.assist != null && bwK != null ? Math.max(0, bwK - s.assist) : s.kg;
     const set = { weight: Math.round(kg * 100) / 100, reps: s.reps, ...(s.assist != null ? { assist: Math.round(s.assist * 100) / 100 } : {}) };
     const sessionId = L.sessionId ?? `ls_${Date.now()}`;
-    const priorBest = sessionBest1RM(liftSessions.filter((x) => x.exerciseId === L.exerciseId && x.id !== sessionId).flatMap((x) => x.sets));
-    const pr = priorBest > 0 && estimate1RM(set.weight, set.reps) > priorBest && !w.prs.includes(L.exerciseId);
+    // The one PR rule (lib/lifts sessionIsPR), once per lift per workout: a lift's first session ever counts.
+    // The account's very first WORKOUT is no PR (his 12-06 pick): MilestoneMoments' "First workout" is its
+    // one celebration, so this workout's own sessions don't count as history.
+    const thisWorkout = new Set([sessionId, ...w.lifts.map((l) => l.sessionId).filter(Boolean)]);
+    const firstEver = !liftSessions.some((x) => !thisWorkout.has(x.id) && x.sets.length > 0);
+    const pr = !firstEver && sessionIsPR(liftSessions, L.exerciseId, [set], [sessionId]) && !w.prs.includes(L.exerciseId);
     // The buzz first: it confirms the tap, so it can't wait behind the history write below, which
     // grows with every set ever logged (C2 #7). The save itself stays immediate.
     haptic(pr ? 'success' : 'light');
@@ -211,6 +215,8 @@ export function useGymActions() {
   // in its closure, and the ask must still see the current gates.
   const askReviewRef = useRef(askReview);
   askReviewRef.current = askReview;
+  const sessionsRef = useRef(liftSessions);
+  sessionsRef.current = liftSessions;
 
   /** End (Finish or End workout): the plan moves on only if something was logged. */
   const finish = useCallback(
@@ -226,7 +232,9 @@ export function useGymActions() {
       track('gym_mode', { action: allDone(w) ? 'finish' : logged ? 'end_early' : 'end_empty' });
       // A PR this workout: the store rating ask, the same one the Log a lift sheet makes. It waits for
       // the end (nothing pops up mid-workout) and lands after the summary; its own gates decide if it shows.
-      if (logged && w.prs.length && !quiet) void askReviewRef.current('pr');
+      // Only a PR that beat a real earlier best asks (a lift's first session is a PR too, but not this moment).
+      const realPr = w.prs.some((id) => priorBest1RM(sessionsRef.current, id, [w.lifts.find((l) => l.exerciseId === id)?.sessionId]) > 0);
+      if (logged && realPr && !quiet) void askReviewRef.current('pr');
     },
     [setGymPlan],
   );

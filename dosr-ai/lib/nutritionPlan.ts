@@ -290,7 +290,7 @@ export function useNutrition(dateArg?: string) {
     demographics,
     liftSessions,
   } = useAppData();
-  const [plan, setPlan] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, userId), DEFAULT_PLAN);
+  const [plan, setPlan, planReady] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, userId), DEFAULT_PLAN);
   // Real targets = a built food plan, or goals they set themselves. A fresh account's goals are the
   // app's built-in defaults (2,200 cal / 165 P…): never show those as theirs (Fernando 11-18).
   const [foodPlanBuilt, setFoodPlanBuilt] = usePersistentState<boolean>(scopedKey(NUTRITION_ONBOARDED_KEY, userId), false);
@@ -428,6 +428,8 @@ export function useNutrition(dateArg?: string) {
     date,
     isToday,
     plan,
+    /** The saved plan has loaded (until then `meals` are the default plan's). */
+    planReady,
     savePlan,
     targets,
     /** False until they built a plan or set goals: show what they ate, never a target. */

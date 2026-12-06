@@ -1,7 +1,7 @@
 // One part of Progress (tab v2): /more/blade?id=body|strength|fuel|recovery|consistency|health.
 // Score + what it's made of, its own chart, and "Missing something?" that opens
 // the app's real log sheet so a back-dated entry counts on its real day.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -28,8 +28,11 @@ import { LogModal } from '../../components/LogModal';
 import { BPSheet } from '../../components/BPSheet';
 import { DatePickerField } from '../../components/DatePickerField';
 import type { LiftSession } from '../../lib/lifts';
+import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
 
 type Fix = null | 'weigh' | 'lift' | 'meal' | 'checkin' | 'dose' | 'bp' | 'measures' | 'stats';
+// iOS won't present a Modal while another is still dismissing: the day picker drops, then Quick log opens.
+const MODAL_HANDOFF_MS = 450;
 
 export default function BladePage() {
   const { colors, accentKey } = useTheme();
@@ -43,6 +46,12 @@ export default function BladePage() {
   const win = useWinFeedback();
   const [fix, setFix] = useState<Fix>(null);
   const [mealDate, setMealDate] = useState(localDateStr());
+  // The one Quick log sheet, on the past day picked above.
+  const [quickDate, setQuickDate] = useState<string | null>(null);
+  const handoff = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (handoff.current) clearTimeout(handoff.current);
+  }, []);
   const b = P.now.blades.find((x) => x.id === id)!;
   const delta = P.blades[id];
   const on = b.state !== 'off' && b.score != null;
@@ -72,8 +81,8 @@ export default function BladePage() {
     : id === 'consistency' ? [{ label: FIX_LABEL.consistency, go: 'dose' }, { label: 'Do a check-in', go: 'checkin' }]
     : [{ label: 'Add a blood-pressure reading', go: 'bp' }];
 
+  // The sheet saved the lift set by set (one lift logger, 12-06); this only confirms it.
   const saveLift = (session: Omit<LiftSession, 'id'>) => {
-    app.setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((x, y) => x.date.localeCompare(y.date)));
     win.small({ title: 'Lift logged', body: session.date });
     setFix(null);
   };
@@ -209,11 +218,12 @@ export default function BladePage() {
           <View style={{ marginTop: SPACE.lg }}>
             <DatePickerField value={mealDate} onChange={setMealDate} />
           </View>
-          <Pressable onPress={() => { setFix(null); router.push({ pathname: '/more/quick-log', params: { date: mealDate } }); }} style={[s.btn, { backgroundColor: colors.em }]}>
+          <Pressable onPress={() => { setFix(null); if (handoff.current) clearTimeout(handoff.current); handoff.current = setTimeout(() => setQuickDate(mealDate), MODAL_HANDOFF_MS); }} style={[s.btn, { backgroundColor: colors.em }]}>
             <Text style={{ color: onAccent, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>Continue</Text>
           </Pressable>
         </PSheet>
       )}
+      {quickDate && <QuickLogSheet date={quickDate} onClose={() => setQuickDate(null)} />}
     </SafeAreaView>
     </View>
   );

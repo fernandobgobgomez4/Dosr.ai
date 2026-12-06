@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAppData } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { useNutrition } from '../lib/nutritionPlan';
-import { LIFT_EXERCISES, sessionBest1RM, topSetOf, type LiftSession } from '../lib/lifts';
+import { LIFT_EXERCISES, beatsPR, priorBest1RM, sessionBest1RM, topSetOf, type LiftSession } from '../lib/lifts';
 import { localDateStr } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { usePersistentState } from '../lib/storage';
@@ -161,11 +161,10 @@ export function MilestoneMoments() {
       fire('workout', liftStat(fresh[0]));
       return;
     }
-    const pr = fresh.find((s) => {
-      const prior = liftSessions.filter((x) => x.exerciseId === s.exerciseId && !fresh.includes(x));
-      const best = Math.max(0, ...prior.map((x) => sessionBest1RM(x.sets)));
-      return best > 0 && sessionBest1RM(s.sets) > best;
-    });
+    // The once-ever big moment needs a REAL beat (lib/lifts beatsPR, fresh rows left out of the bar).
+    // A lift's first session gets only the logger's small "New PR · first session" (verifier 12-06).
+    const freshIds = fresh.map((x) => x.id);
+    const pr = fresh.find((s) => beatsPR(priorBest1RM(liftSessions, s.exerciseId, freshIds), sessionBest1RM(s.sets)));
     if (pr) {
       const priorTop = Math.max(
         0,

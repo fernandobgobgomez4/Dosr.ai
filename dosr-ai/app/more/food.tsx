@@ -27,6 +27,7 @@ import { useWinFeedback } from '../../components/winFeedback';
 import { SplitHeader } from '../../components/SplitHeader';
 import { RADIUS, TYPE, SPACE, SIZE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
+import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
 
 export default function NutritionToday() {
   const router = useRouter();
@@ -35,6 +36,8 @@ export default function NutritionToday() {
   // The day being viewed — today by default, back through past days with the arrows.
   const todayStr = localDateStr();
   const [viewDate, setViewDate] = useState(todayStr);
+  // Log food opens the one Quick log sheet here, on the day being viewed.
+  const [logging, setLogging] = useState(false);
   // Left open past midnight: whoever was on "today" moves to the new today when the app comes back
   // (a past day being looked at stays put). Coming back also re-renders, so the pace line catches up.
   const lastToday = useRef(todayStr);
@@ -200,7 +203,7 @@ export default function NutritionToday() {
 
         {/* Log food, right under the numbers (Fernando 11-18): people open Food to log. Inside, they type, snap, scan or say it. */}
         <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-          <Btn label="Log food" size="lg" flex={1} left={<Icon name="edit" size={15} color={k.accent} strokeWidth={2.4} />} onPress={() => router.push({ pathname: '/more/quick-log', params: withDate({}) })} />
+          <Btn label="Log food" size="lg" flex={1} left={<Icon name="edit" size={15} color={k.accent} strokeWidth={2.4} />} onPress={() => setLogging(true)} />
         </View>
 
         {/* Build your plan: a suggestion under the numbers, not the first thing on the page (11-18). Gone once the plan is built or the card is closed; Plan › Goals still links to it. */}
@@ -351,6 +354,7 @@ export default function NutritionToday() {
 
       </ScrollView>
     </View>
+    {logging && <QuickLogSheet date={past ? viewDate : undefined} onClose={() => setLogging(false)} />}
     </View>
   );
 }
