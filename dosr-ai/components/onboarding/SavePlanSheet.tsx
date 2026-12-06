@@ -1,0 +1,192 @@
+// "Save your plan" (12-06, lab 1GuXqoitMzYK85mf9fYtEh): the account ask, moved from the first
+// screen to the last. Your plan's first tap opens it, so the account protects something they
+// already built instead of being the price of getting in.
+//
+// Apple and Google are the one-tap way (components/SocialSignIn, staying on this screen). Email is
+// a link that opens the same two fields the sign-up screen has (lib/emailSignUp, same bookkeeping,
+// so the confirmation email and /verify-email work exactly as before). An email that already has
+// an account offers to sign in with it right here. Continuing under the agree line accepts the
+// disclaimer, as on the sign-in and sign-up screens.
+//
+// `onAccount` runs once an account exists (a session, or an email sign-up waiting on its link);
+// app/onboarding.tsx then saves the plan onto it and carries on to where they were headed.
+import React, { useState } from 'react';
+import { Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Pressable } from '../Pressable';
+import { SocialSignIn, socialShown } from '../SocialSignIn';
+import { AppTextInput, fieldLabel, fieldStyle } from '../Input';
+import { Btn, Sheet, SheetTitle } from '../nutrition/kit';
+import { useTheme } from '../../lib/ThemeContext';
+import { useEmailSignUp } from '../../lib/emailSignUp';
+import { usePersistentState } from '../../lib/storage';
+import { supabase } from '../../lib/supabase';
+import { track } from '../../lib/analytics';
+import { authMessage } from '../../lib/authErrors';
+import { haptic } from '../../lib/haptics';
+import { clearPendingInviteCode, getPendingInviteCode, normalizeInviteCode, redeemInviteCode } from '../../lib/referrals';
+import { fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
+
+export function SavePlanSheet({ onClose, onAccount }: { onClose: () => void; onAccount: () => void }) {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const emailSignUp = useEmailSignUp('save_plan');
+  const [disclaimerAccepted, setDisclaimerAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
+  const social = socialShown();
+  const [emailOpen, setEmailOpen] = useState(!social);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [exists, setExists] = useState(false);
+
+  const emailOk = /\S+@\S+\.\S+/.test(email.trim());
+  const passwordOk = password.length >= 6;
+  const canSubmit = emailOk && passwordOk && !busy;
+
+  const create = async () => {
+    if (!canSubmit) return;
+    setError('');
+    setBusy(true);
+    // A friend's invite link (app/invite/[code].tsx) rides along, as on the sign-up screen.
+    const invite = normalizeInviteCode(await getPendingInviteCode());
+    const res = await emailSignUp(email, password, invite);
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error);
+      setExists(!!res.exists);
+      return;
+    }
+    onAccount();
+  };
+
+  // The email already has an account: sign in with what they typed. Their account wins
+  // (app/onboarding.tsx decides that once the session lands).
+  const signIn = async () => {
+    if (!canSubmit) return;
+    setError('');
+    setBusy(true);
+    // Accepted on the tap, before the session lands, so the launch gate never jumps to /disclaimer
+    // and takes the plan with it (same order as SocialSignIn).
+    const hadAccepted = disclaimerAccepted;
+    if (!hadAccepted) setDisclaimerAccepted(true);
+    const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    setBusy(false);
+    if (authError) {
+      if (!hadAccepted) setDisclaimerAccepted(false);
+      haptic('error');
+      track('auth', { screen: 'save_plan', method: 'email', result: 'failed' });
+      setError(/not confirmed/i.test(authError.message) ? 'Confirm your email first: tap the link we sent you.' : authMessage(authError));
+      return;
+    }
+    track('auth', { screen: 'save_plan', method: 'email', result: 'ok' });
+    haptic('success');
+    onAccount();
+  };
+
+  // Apple / Google can't carry an invite code in sign-up, so it's filed right after (as sign-up does).
+  // Fire and forget: saving the plan never waits on it.
+  const afterSocial = () => {
+    getPendingInviteCode().then((raw) => {
+      const code = normalizeInviteCode(raw);
+      if (!code) return;
+      return redeemInviteCode(code).then(({ result }) => {
+        if (result !== 'offline') clearPendingInviteCode();
+      });
+    }).catch(() => {
+      // kept for a retry later; saving the plan never waits on it
+    });
+    onAccount();
+  };
+
+  const field = fieldStyle(colors);
+  const lab = fieldLabel(colors);
+
+  return (
+    <Sheet onClose={busy ? () => {} : onClose} top="full">
+      <SheetTitle
+        title="Save your plan"
+        sub="One tap. Your plan, logs and streak live on your account, so a new phone never loses them."
+        onClose={onClose}
+      />
+      <SocialSignIn mode="save-plan" stay divider={false} onBusyChange={setBusy} onSignedIn={afterSocial} />
+      {emailOpen ? (
+        <View style={{ gap: SPACE.md }}>
+          <View>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={lab}>Email</Text>
+            <AppTextInput
+              value={email}
+              onChangeText={(t) => {
+                setEmail(t);
+                setExists(false);
+              }}
+              placeholder="you@example.com"
+              placeholderTextColor={colors.muted}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              textContentType="username"
+              autoCorrect={false}
+              maxLength={254}
+              style={field}
+            />
+          </View>
+          <View>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={lab}>Password</Text>
+            <AppTextInput
+              value={password}
+              onChangeText={setPassword}
+              placeholder="At least 6 characters"
+              placeholderTextColor={colors.muted}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              textContentType={exists ? 'password' : 'newPassword'}
+              maxLength={72}
+              returnKeyType="go"
+              onSubmitEditing={() => void (exists ? signIn() : create())}
+              style={field}
+            />
+          </View>
+          {!!error && (
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.red, fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.semibold, textAlign: 'center' }}>
+              {error}
+            </Text>
+          )}
+          <Btn
+            label={busy ? 'One sec…' : exists ? 'Sign in with this email' : 'Create account'}
+            onPress={() => void (exists ? signIn() : create())}
+            disabled={!canSubmit}
+            kind="primary"
+            size="xl"
+          />
+        </View>
+      ) : (
+        <Pressable
+          onPress={() => {
+            haptic('light');
+            setEmailOpen(true);
+          }}
+          accessibilityRole="button"
+          style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.mutedHi }}>Use email instead</Text>
+        </Pressable>
+      )}
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 17, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
+        By continuing you agree to the{' '}
+        <Text
+          onPress={() => {
+            // The sheet is a modal: close it so the disclaimer shows. Their plan stays put underneath.
+            onClose();
+            router.push('/disclaimer?view=1' as never);
+          }}
+          style={{ color: colors.em, fontFamily: fonts.semibold }}
+        >
+          disclaimer
+        </Text>
+        : a tracking and education tool, not medical advice.
+      </Text>
+    </Sheet>
+  );
+}

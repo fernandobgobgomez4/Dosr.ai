@@ -24,15 +24,9 @@ import { Pressable } from '../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ShutterLoader } from '../components/ShutterLoader';
+import { useEmailSignUp } from '../lib/emailSignUp';
 import { useTheme } from '../lib/ThemeContext';
-import { track } from '../lib/analytics';
-import { authMessage } from '../lib/authErrors';
 import { useOnAccent } from '../components/nutrition/kit';
-import { usePersistentState } from '../lib/storage';
-import { supabase } from '../lib/supabase';
-import { usePendingSignupUserId } from '../lib/onboardingFlag';
-import { useLastAuthLink, usePendingEmail, useConfirmationSentAt } from '../lib/pendingEmail';
-import { getAuthRedirectUri } from '../lib/authDeepLink';
 import { haptic } from '../lib/haptics';
 import { ACCENTS, fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { Backdrop } from '../components/Backdrop';
@@ -45,11 +39,7 @@ export default function SignUp() {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
   const router = useRouter();
-  const [, setDisclaimerAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
-  const [, setPendingSignupUserId] = usePendingSignupUserId();
-  const [, setPendingEmail] = usePendingEmail();
-  const [, setLastLink] = useLastAuthLink();
-  const [, setConfirmSentAt] = useConfirmationSentAt();
+  const emailSignUp = useEmailSignUp('sign_up');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -86,48 +76,12 @@ export default function SignUp() {
     }
     setError('');
     setBusy(true);
-    const { data, error: authError } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      // Confirmation email links back into the app via the dosrai:// scheme.
-      // The friend's code rides in the sign-up metadata; the server files the
-      // referral when the account is created (migration 0030 trigger).
-      options: { emailRedirectTo: getAuthRedirectUri(), ...(inviteCode ? { data: { referral_code: inviteCode } } : {}) },
-    });
+    const res = await emailSignUp(email, password, inviteCode);
     setBusy(false);
-    if (authError) {
-      haptic('error');
-      track('auth', { screen: 'sign_up', method: 'email', result: 'failed' });
-      setError(authMessage(authError));
+    if (!res.ok) {
+      setError(res.error);
       return;
     }
-    // An email that already has an account: Supabase answers with a stand-in user that has no
-    // identities and sends no email (scripts/rls-audit/phase1-create-users.mjs). Going on would
-    // run onboarding under a fake id and promise an email that never comes (audit 11-18 #1).
-    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-      haptic('error');
-      track('auth', { screen: 'sign_up', method: 'email', result: 'failed' });
-      setError('That email already has an account. Sign in instead.');
-      return;
-    }
-    // Email confirmation is on, so this returns a user but NO session. Keep the
-    // id: it's the only thing identifying this account until the user confirms,
-    // and it's what onboarding completion gets filed under in the meantime
-    // (lib/onboardingFlag.ts).
-    if (data.user?.id) setPendingSignupUserId(data.user.id);
-    if (inviteCode) clearPendingInviteCode();
-    // The address itself, kept for the whole pre-confirmation window: it is the
-    // only way to name the inbox or to call resend() before a session exists.
-    setPendingEmail(email.trim());
-    setLastLink('signup');
-    // signUp sends the first confirmation email itself, so Supabase's per-user
-    // interval starts NOW. Record it or the first Resend the user reaches —
-    // on /verify-email, after onboarding — would be enabled and fail.
-    setConfirmSentAt(Date.now());
-    // Tapping "Agree and create account" is the disclaimer acceptance.
-    setDisclaimerAccepted(true);
-    track('auth', { screen: 'sign_up', method: 'email', result: 'ok' });
-    haptic('success');
     router.replace('/onboarding');
   };
 

@@ -17,6 +17,17 @@
 // "Go to Home" is a quiet link under it (C4 #1). A Compounds-only signup (no goal) can skip
 // About you (11-29).
 //
+// 12-06 (lab 1GuXqoitMzYK85mf9fYtEh, his picks): no account before onboarding. A new phone opens
+// here signed out; Welcome has "I already have an account · Sign in" for returning users. Your
+// plan's first tap (either button, or the Pro rows) opens "Save your plan" (Apple, Google or
+// email, components/onboarding/SavePlanSheet). Until then the answers live in the signed-out bucket
+// (lib/signedOutPlan.ts), never the database; once an account lands they are saved again onto it
+// and the signed-out copy is forgotten. An account that already finished onboarding wins: its own
+// data stays, the new answers are dropped, and they land on Home. About you is on rulers that start
+// at US averages (tagged "avg" until dragged), with "Skip, use averages" for everyone; Your plan
+// marks numbers built on an average "avg body". The goal weight is a ruler too. Their name pops in
+// letter by letter, in emerald, as they type it.
+//
 // What it saves: name (setUserName), body stats + activity + goal
 // (setDemographics, which Nutrition and the 3D player read), picked compounds
 // into "Stack 1" with NO dose (Home asks for it), any typed compound as a
@@ -86,7 +97,11 @@ import { track } from '../lib/analytics';
 import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { PlanProRows } from '../components/FirstDosePaywall';
-import { goTab } from '../lib/navigation';
+import { enterApp, goTab } from '../lib/navigation';
+import { forgetSignedOutPlan } from '../lib/signedOutPlan';
+import { Ruler } from '../components/onboarding/Ruler';
+import { NamePop } from '../components/onboarding/NamePop';
+import { SavePlanSheet } from '../components/onboarding/SavePlanSheet';
 
 import { AppTextInput, FocusBox } from '../components/Input';
 import { HowOftenRow, freqId } from '../components/stacks/HowOften';
@@ -159,6 +174,22 @@ function activityOf(dayType: string | null, days: number): ActivityId {
   return (['sedentary', 'light', 'moderate', 'active', 'athlete'] as const)[Math.min(score, 4)];
 }
 
+// Where About you's rulers start (12-06). US adult means from CDC NHANES 2015-2018 (Fryar et al.,
+// Anthropometric Reference Data, Vital Health Stat 3(46), 2021): men 69.0 in and 199.8 lb, women
+// 63.5 in and 170.8 lb, rounded to a ruler step. The report gives no single mean age; 30 is a
+// round starting point, not a statistic. Before they pick Male or Female, the men's row is shown.
+const AVG = {
+  male: { age: 30, in: 69, cm: 175, lb: 200, kg: 91 },
+  female: { age: 30, in: 64, cm: 161, lb: 171, kg: 77 },
+} as const;
+// Ruler ends, inside the ranges the plan math accepts.
+const RANGE = { age: [13, 100], in: [54, 84], cm: [137, 213], lb: [90, 400], kg: [41, 181] } as const;
+const inchesOf = (v: string): number | null => {
+  const cm = imperialToCm(v);
+  return cm === null ? null : Math.round(cm / 2.54);
+};
+const feet = (inches: number) => `${Math.floor(inches / 12)}'${inches % 12}`;
+
 /** "5'10", 5'10", "5 10", "510" or "5" → cm; "70" (digits only, two of them) = 70 inches. */
 function imperialToCm(v: string): number | null {
   const t = v.trim();
@@ -182,13 +213,15 @@ export default function Onboarding() {
   const router = useRouter();
   const reduced = useReducedMotion();
   const {
-    nickname, setNickname, setUserName, protocols, addProtocol, customCompounds, addCustomCompound,
+    nickname, setNickname, setUserName, protocols, setProtocols, addProtocol, customCompounds, setCustomCompounds, addCustomCompound,
+    demographics,
     setDemographics, unitSystem, setUnitSystem, gymPlan, setGymPlan, nutritionGoals, setNutritionGoals,
+    hydrated: dataHydrated,
   } = useAppData();
   // Food targets they already have (a plan built, or their own goals) are never overwritten.
   const hadTargets = useHasTargets();
   const { setOnboarded } = useOnboarded();
-  const { session } = useSession();
+  const { session, profileReady } = useSession();
   const [pendingEmail] = usePendingEmail();
   const [, setPendingFirstStep] = usePendingFirstStep();
   const proOffer = useOnboardingPaywall();
@@ -227,10 +260,8 @@ export default function Onboarding() {
 
   const focus = useMemo(() => focusOf(direction, doses), [direction, doses]);
   // About you is asked of everyone (his 11-29 call: onboarding sets every user up with what
-  // they need). Compounds with no goal = Compounds-only: a "Skip for now" under the button
-  // (kept 12-05). A skip clears that step's answers, so nothing is saved and nothing is made up.
-  // Everything that reads demographics already handles none.
-  const bodyOptional = doses && !direction;
+  // they need). Since 12-06 everyone can "Skip, use averages" under the button (it replaced the
+  // Compounds-only "Skip for now"): the rulers' averages are used and Your plan says "avg body".
   const steps = useMemo<Step[]>(() => {
     const s: Step[] = ['welcome', 'goal', 'level', 'body'];
     if (doses) s.push('stack');
@@ -292,9 +323,16 @@ export default function Onboarding() {
   const lit = step === 'done' ? 6 : Math.round((Math.max(0, index - 1) / questions) * 6);
 
   // ── Validation ─────────────────────────────────────────────────────────────
-  const heightCm = metric ? (+height >= 120 && +height <= 230 ? +height : null) : imperialToCm(height);
+  // The rulers: an empty answer means "not dragged yet", which reads as the average for the sex
+  // they picked. `avgBody` = some of the body is an average, so Your plan can say so.
+  const avg = AVG[sex ?? 'male'];
+  const ageV = age || String(avg.age);
+  const heightV = height || (metric ? String(avg.cm) : feet(avg.in));
+  const weightV = weight || String(metric ? avg.kg : avg.lb);
+  const avgBody = !age || !height || !weight;
+  const heightCm = metric ? (+heightV >= 120 && +heightV <= 230 ? +heightV : null) : imperialToCm(heightV);
   const weightKg = (() => {
-    const n = +weight;
+    const n = +weightV;
     if (!n) return null;
     const kg = metric ? n : n / 2.205;
     return kg >= 30 && kg <= 300 ? Math.round(kg) : null;
@@ -308,11 +346,11 @@ export default function Onboarding() {
   };
   const bodyRange = (() => {
     if (step !== 'body') return '';
-    if (out(age, 13, 100)) return 'Age should be between 13 and 100.';
-    if (metric ? out(height, 120, 230) : height.trim().length >= 2 && heightCm === null) {
+    if (out(ageV, 13, 100)) return 'Age should be between 13 and 100.';
+    if (metric ? out(heightV, 120, 230) : heightV.trim().length >= 2 && heightCm === null) {
       return metric ? 'Height should be between 120 and 230 cm.' : "Height should be between 3'0\" and 8'11\". Like 5'10 or 70 (inches).";
     }
-    if (metric ? out(weight, 30, 300) : out(weight, 67, 661)) return metric ? 'Weight should be between 30 and 300 kg.' : 'Weight should be between 67 and 661 lb.';
+    if (metric ? out(weightV, 30, 300) : out(weightV, 67, 661)) return metric ? 'Weight should be between 30 and 300 kg.' : 'Weight should be between 67 and 661 lb.';
     return '';
   })();
   // The last screen's buttons wake once the hand is dealt (C4 #11): a double tap on the last
@@ -331,7 +369,7 @@ export default function Onboarding() {
       case 'welcome': return name.trim().length > 0;
       case 'goal': return !!direction || doses;
       case 'level': return focus.every((f) => level[f] != null) && (!focus.includes('lift') || days.length > 0);
-      case 'body': return !!sex && +age >= 13 && +age <= 100 && heightCm !== null && weightKg !== null && !!dayType;
+      case 'body': return !!sex && +ageV >= 13 && +ageV <= 100 && heightCm !== null && weightKg !== null && !!dayType;
       case 'done': return doneReady;
       default: return true;
     }
@@ -405,8 +443,11 @@ export default function Onboarding() {
   const lifts = focus.includes('lift');
   const eats = focus.includes('food');
   const trainingDays = useMemo(() => (lifts ? days : []), [lifts, days]);
-  const goalWeightKg = +goalWeight ? Math.round(metric ? +goalWeight : +goalWeight / 2.205) : null;
-  const ageN = +age;
+  // The goal ruler comes before About you, so an accidental drag can land on the wrong side of the
+  // weight they give later: a lose-fat goal above it, or a build-muscle one below, isn't kept.
+  const goalSideOk = direction === 'fat' ? +goalWeight < +weightV : direction === 'muscle' ? +goalWeight > +weightV : true;
+  const goalWeightKg = +goalWeight && goalSideOk ? Math.round(metric ? +goalWeight : +goalWeight / 2.205) : null;
+  const ageN = +ageV;
   const bodyDemo = useMemo<Demographics | null>(
     () =>
       sex && heightCm !== null && weightKg !== null && ageN
@@ -430,11 +471,18 @@ export default function Onboarding() {
   const planTargets = useMemo(() => (foodPlan ? dayTargets(foodPlan, bodyDemo, nutritionGoals) : null), [foodPlan, bodyDemo, nutritionGoals]);
 
   // ── Save (entering the last screen) and leave ──────────────────────────────
-  const saved = useRef(false);
+  // Which bucket the plan was saved into: '' = signed out (lib/signedOutPlan.ts), else the account.
+  // Saved once per bucket: on reaching this screen, and again onto the account "Save your plan" lands.
+  const savedFor = useRef<string | null>(null);
+  const unitsAtSave = useRef<typeof unitSystem | null>(null);
   const save = useCallback(() => {
-    if (saved.current) return;
-    saved.current = true;
+    if (savedFor.current === localId) return;
+    savedFor.current = localId;
+    if (!unitsAtSave.current) unitsAtSave.current = unitSystem;
     finished.current = true;
+    // Signed out, the bucket may still hold an earlier run's plan (killed on Your plan, then redone):
+    // this run's answers replace it instead of deferring to it as if it were theirs.
+    const fresh = !localId;
     // The draft stays until they tap out (leave): `onboarded` is only set there, so a kill on
     // this screen brings them back to their last question, not question one (C4 #9).
     if (name.trim()) {
@@ -443,6 +491,7 @@ export default function Onboarding() {
       if (!nickname.trim()) setNickname(name.trim());
     }
     if (bodyDemo) setDemographics(bodyDemo);
+    else if (fresh) setDemographics(null);
     // Only a Home answer counts; 'Nothing' and no answer both save as nothing.
     const homeGear = lifts && trainsAt === 'home' ? gear.filter((g): g is HomeGear => g !== 'none') : [];
     const ownLevel = Object.fromEntries(focus.flatMap((f) => (level[f] != null ? [[f, level[f]]] : []))) as Profile['level'];
@@ -454,16 +503,20 @@ export default function Onboarding() {
       openedAt: new Date().toISOString(),
     });
     // Gym Mode starts on the split their days + Gym/Home (+ what they have at home) suit, unless they already have a plan.
-    if (trainingDays.length) setGymPlan((p) => (isUntouched(p) ? planFromAnswers(trainingDays, trainsAt, homeGear, level.lift) : p));
+    if (trainingDays.length) setGymPlan((p) => (fresh || isUntouched(p) ? planFromAnswers(trainingDays, trainsAt, homeGear, level.lift) : p));
     // Their food targets, from the plan (replaces the 9-screen builder in onboarding, 12-05). Written
     // as the builder's savePlan does (plan + the synced goals), minus the "builder done" flag, so
     // Food still offers "Fine-tune your meals". Targets they already have are left alone.
-    if (foodPlan && planTargets && !hadTargets) {
+    if (foodPlan && planTargets && (fresh || !hadTargets)) {
       updatePersistentValue<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, localId), () => foodPlan, NUTRITION_DEFAULT_PLAN);
       setNutritionGoals((g) => ({ ...g, cal: planTargets.cal, p: planTargets.p, c: planTargets.c, f: planTargets.f }));
     }
+    if (fresh) {
+      setProtocols([]);
+      setCustomCompounds([]);
+    }
     // Typed-in compounds join the library as customs so logging and the stack can find them.
-    const known = new Set([...LIBRARY.map((c) => c.name.toLowerCase()), ...customCompounds.map((c) => c.name.toLowerCase())]);
+    const known = new Set([...LIBRARY.map((c) => c.name.toLowerCase()), ...(fresh ? [] : customCompounds).map((c) => c.name.toLowerCase())]);
     stack
       .filter((c) => !known.has(c.toLowerCase()))
       .forEach((c, i) =>
@@ -474,7 +527,7 @@ export default function Onboarding() {
       );
     // Stack 1 with no doses: we never invent one (C8 verifier). The frequency is only the one they
     // picked on the compound step; none = "No schedule set" until Home's button or Stacks sets it.
-    if (stack.length && !protocols.some((p) => p.name === 'Stack 1')) {
+    if (stack.length && (fresh || !protocols.some((p) => p.name === 'Stack 1'))) {
       addProtocol({
         name: 'Stack 1',
         items: stack.map((compound) => ({ compound, dose: '', freq: freqs[compound] ?? '' })),
@@ -485,8 +538,8 @@ export default function Onboarding() {
       });
     }
   }, [name, bodyDemo, trainingDays, direction, goalWeightKg, focus, level, lifts, eats, doses, trainsAt, gear, avoid,
-    mixes, stack, freqs, protocols, customCompounds, nickname, foodPlan, planTargets, hadTargets, localId, setNickname, setUserName,
-    setDemographics, setProfile, addCustomCompound, addProtocol, setGymPlan, setNutritionGoals]);
+    mixes, stack, freqs, protocols, customCompounds, nickname, foodPlan, planTargets, hadTargets, localId, unitSystem, setNickname, setUserName,
+    setDemographics, setProfile, addCustomCompound, addProtocol, setProtocols, setCustomCompounds, setGymPlan, setNutritionGoals]);
 
   // A tap in the first moment after a step change is the second half of a double tap (C4 #11).
   const movedAt = useRef(0);
@@ -497,9 +550,19 @@ export default function Onboarding() {
     setHint('');
     setIndex(Math.max(0, Math.min(i, steps.length - 1)));
   };
+  // Reaching Your plan saves it, once (signed out, into the signed-out bucket). The save onto an
+  // account is the claim effect's, after that account's data has loaded.
   useEffect(() => {
-    if (step === 'done') save();
+    if (step === 'done' && savedFor.current === null) save();
   }, [step, save]);
+
+  // Back on onboarding signed out (sign-in's "Create one" returns to this same screen): the
+  // Welcome link stopped draft writes, so they start again.
+  useFocusEffect(
+    useCallback(() => {
+      if (!localId && step !== 'done') finished.current = false;
+    }, [localId, step]),
+  );
 
   // Android back walks to the previous question instead of leaving the app (C4 #10), like the
   // food builder. Welcome falls through to the system (nothing before it); the last screen stays put.
@@ -532,6 +595,59 @@ export default function Onboarding() {
     goTab('/');
     if (to) setTimeout(() => router.push(to), 60);
   };
+
+  // ── Save your plan (12-06): the account ask, on the last screen ────────────
+  // An account = a session, or an email sign-up waiting on its link (lib/localUserId).
+  const hasAccount = !!localId;
+  type Exit = { kind: 'leave'; to: Route | undefined; exit: 'first_step' | 'home' } | { kind: 'pro' };
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [pendingExit, setPendingExit] = useState<Exit | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  const askAccount = (ex: Exit) => {
+    haptic('light');
+    setPendingExit(ex);
+    setSaveOpen(true);
+    track('save_plan_shown', { from: ex.kind === 'pro' ? 'pro' : ex.exit });
+  };
+  const openPro = () => (hasAccount ? proOffer.openFromPlan() : askAccount({ kind: 'pro' }));
+  // The account landed: wait for its own data (and its profile pull) to load, then put the plan
+  // on it and forget the signed-out copy. Runs once per account (savedFor).
+  useEffect(() => {
+    if (!claiming || !localId || savedFor.current === localId) return;
+    if (!dataHydrated || !draftHydrated || (session && !profileReady)) return;
+    // An account that already finished onboarding wins (his 12-06 call): its data stays as it is,
+    // the answers from this run are dropped, and they land on Home. Older accounts may lack the
+    // server flag, so any body or stack already on the account counts too. (Not the phone's own
+    // onboarded flag: on an upgraded phone it can carry over to a brand-new account.)
+    const existing = session?.user?.user_metadata?.onboarded === true || !!demographics || protocols.length > 0;
+    if (existing) {
+      savedFor.current = localId;
+      forgetSignedOutPlan();
+      setDraft(null);
+      setSaveOpen(false);
+      track('onboarding_exit', { to: 'account', skipped: skipped.current });
+      enterApp();
+      return;
+    }
+    // Their answers are strings in the units they picked; the account starts on its own default.
+    if (unitsAtSave.current && unitSystem !== unitsAtSave.current) {
+      setUnitSystem(unitsAtSave.current);
+      return;
+    }
+    const ex = pendingExit;
+    if (ex?.kind === 'pro' && !proOffer.ready) return;
+    save();
+    forgetSignedOutPlan();
+    setSaveOpen(false);
+    setClaiming(false);
+    setPendingExit(null);
+    if (ex?.kind === 'leave') exitDeal(ex.to, ex.exit);
+    // The Pro rows' tap: the sheet opens now; an email sign-up's waits for its link like everyone's.
+    else if (ex?.kind === 'pro' && session && entitlementsKnown && !isPaid) proOffer.openFromPlan();
+    // exitDeal / proOffer change identity every render; the inputs that matter are listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claiming, localId, dataHydrated, draftHydrated, session, profileReady, demographics,
+    protocols.length, unitSystem, pendingExit, proOffer.ready, entitlementsKnown, isPaid, save]);
 
   // ── The last screen: the shutter finale, then their hand (Your plan) ───────
   const [finale, setFinale] = useState(false);
@@ -662,6 +778,7 @@ export default function Onboarding() {
               ))}
             </View>
             {label('First, what do we call you?')}
+            <NamePop name={name} reduced={reduced} />
             <AppTextInput
               value={name}
               onChangeText={ruled(TEXT_RULES.name, setName)}
@@ -680,6 +797,7 @@ export default function Onboarding() {
       case 'goal': {
         // Folds in the old "Here for" screen (lab 12-05, option B): one direction, plus compounds.
         const showGw = direction === 'fat' || direction === 'muscle';
+        // Against their own weight only: an average would make the difference up.
         const delta = +goalWeight && +weight ? +goalWeight - +weight : null;
         const unit = metric ? 'kg' : 'lb';
         return (
@@ -704,21 +822,19 @@ export default function Onboarding() {
               })}
             </View>
             {showGw && (
-              <FocusBox style={[s.gw, { backgroundColor: colors.card, borderColor: colors.borderHi }]}>
-                <Text style={[s.optSub, { color: colors.mutedHi }]}>Goal weight</Text>
-                <AppTextInput
-                  value={goalWeight}
-                  onChangeText={ruled(TEXT_RULES.digits3, setGoalWeight)}
-                  maxLength={3}
-                  keyboardType="number-pad"
-                  placeholderTextColor={colors.muted}
-                  style={[s.gwInput, { color: colors.white }]}
-                />
-                <Text style={[s.optSub, { color: colors.mutedHi }]}>{unit}</Text>
-                <Text style={[s.gwDelta, { color: colors.em }]}>
-                  {delta !== null ? `${delta > 0 ? '+' : ''}${delta} ${unit}` : 'optional'}
-                </Text>
-              </FocusBox>
+              // A ruler (12-06): starts at their weight (or the average), optional until dragged.
+              <Ruler
+                label="Goal weight"
+                value={+goalWeight || +weightV}
+                min={RANGE[metric ? 'kg' : 'lb'][0]}
+                max={RANGE[metric ? 'kg' : 'lb'][1]}
+                touched={!!goalWeight}
+                tag="optional"
+                big={String(+goalWeight || +weightV)}
+                unit={unit}
+                trailing={delta !== null ? `${delta > 0 ? '+' : ''}${delta} ${unit}` : undefined}
+                onChange={(v) => setGoalWeight(String(v))}
+              />
             )}
             {label('Anything you dose?')}
             <Pressable
@@ -794,14 +910,9 @@ export default function Onboarding() {
           </>
         );
       case 'body': {
-        const fields = [
-          { k: 'Age', v: age, set: setAge, rule: TEXT_RULES.digits3, ph: '28', kb: 'number-pad' as const },
-          {
-            k: 'Height', v: height, set: setHeight, rule: metric ? TEXT_RULES.digits3 : TEXT_RULES.height,
-            ph: metric ? '178' : "5'10", kb: metric ? ('number-pad' as const) : ('numbers-and-punctuation' as const),
-          },
-          { k: metric ? 'Kg' : 'Lb', v: weight, set: setWeight, rule: TEXT_RULES.digits3, ph: metric ? '82' : '180', kb: 'number-pad' as const },
-        ];
+        const inches = inchesOf(heightV) ?? avg.in;
+        const hRange = RANGE[metric ? 'cm' : 'in'];
+        const wRange = RANGE[metric ? 'kg' : 'lb'];
         return (
           <>
             {title('About you')}
@@ -812,8 +923,9 @@ export default function Onboarding() {
                 onPress={() => {
                   haptic('tick');
                   setUnitSystem(metric ? 'imperial' : 'metric');
-                  setHeight('');
-                  setWeight('');
+                  // A dragged ruler keeps its number in the other unit; an untouched one stays the average.
+                  if (height && heightCm !== null) setHeight(metric ? feet(Math.round(heightCm / 2.54)) : String(heightCm));
+                  if (weight && +weight) setWeight(String(Math.round(metric ? +weight * 2.205 : +weight / 2.205)));
                   // The goal weight was typed a screen or two back: convert it instead of losing it.
                   setGoalWeight((g) => (+g ? String(Math.round(metric ? +g * 2.205 : +g / 2.205)) : g));
                 }}
@@ -823,21 +935,21 @@ export default function Onboarding() {
               </Pressable>
             </View>
             {seg([{ id: 'male', l: 'Male' }, { id: 'female', l: 'Female' }] as const, sex, setSex)}
-            <View style={s.nums}>
-              {fields.map((f) => (
-                <FocusBox key={f.k} style={[s.num, { backgroundColor: colors.card, borderColor: colors.borderHi }]}>
-                  <Text style={[s.numLabel, { color: colors.mutedHi }]}>{f.k}</Text>
-                  <AppTextInput
-                    value={f.v}
-                    onChangeText={ruled(f.rule, f.set)}
-                    maxLength={f.rule.max}
-                    placeholder={f.ph}
-                    placeholderTextColor={colors.muted}
-                    keyboardType={f.kb}
-                    style={[s.numInput, { color: colors.white }]}
-                  />
-                </FocusBox>
-              ))}
+            {/* Rulers (12-06): drag, no typing. Each starts at the average for the sex picked. */}
+            <View style={s.rulers}>
+              <Ruler
+                label="Age" value={+ageV} min={RANGE.age[0]} max={RANGE.age[1]} touched={!!age} tag="avg"
+                big={ageV} unit="yrs" onChange={(v) => setAge(String(v))}
+              />
+              <Ruler
+                label="Height" value={metric ? +heightV : inches} min={hRange[0]} max={hRange[1]} touched={!!height} tag="avg"
+                big={metric ? heightV : `${feet(inches)}"`} unit={metric ? 'cm' : undefined}
+                onChange={(v) => setHeight(metric ? String(v) : feet(v))}
+              />
+              <Ruler
+                label="Weight" value={+weightV} min={wRange[0]} max={wRange[1]} touched={!!weight} tag="avg"
+                big={weightV} unit={metric ? 'kg' : 'lb'} onChange={(v) => setWeight(String(v))}
+              />
             </View>
             {label('Outside the gym, your day is mostly')}
             {seg(DAY_TYPES, dayType, setDayType)}
@@ -949,14 +1061,15 @@ export default function Onboarding() {
           ...(parseLocalDate(planTargets.projected).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' as const } : {}),
         })
       : null;
-    const promise: PlanPromise | null = !direction || !bodyDemo || !+weight
+    const promise: PlanPromise | null = !direction || !bodyDemo || !+weightV
       ? null
       : direction === 'fat' || direction === 'muscle'
-        ? until && +goalWeight ? { lead: '', bold: `${+weight} → ${+goalWeight} ${unit}`, tail: ` by ${until}` } : null
-        : { lead: 'Hold about ', bold: `${+weight} ${unit}`, tail: direction === 'both' ? ' while fat drops' : ', stronger each week' };
+        ? until && +goalWeight ? { lead: '', bold: `${+weightV} → ${+goalWeight} ${unit}`, tail: ` by ${until}` } : null
+        : { lead: 'Hold about ', bold: `${+weightV} ${unit}`, tail: direction === 'both' ? ' while fat drops' : ', stronger each week' };
     // "Pro adds to this plan" (12-06, option B): free users with a known entitlement, never an
     // email sign-up still waiting on the link (their sheet waits for an account, app/_layout.tsx).
-    const showPro = entitlementsKnown && !isPaid && !(!session && !!pendingEmail);
+    // No account yet = can't be paying yet, so they show (his 12-06 call); a tap asks for the account first.
+    const showPro = (!hasAccount || (entitlementsKnown && !isPaid)) && !(!session && !!pendingEmail);
     return (
       <>
         <Reveal delay={base && base - 150}>
@@ -964,9 +1077,9 @@ export default function Onboarding() {
           {title(name.trim() ? <>{name.trim()}, here&apos;s {em('your plan')}</> : <>Here&apos;s {em('your plan')}</>)}
         </Reveal>
         <TheDeal
-          base={base} focus={focus} stack={stack} firstKey={firstKey} weightKg={weightKg}
-          direction={direction} planTargets={planTargets} metric={metric} promise={promise}
-          onPro={showPro ? proOffer.openFromPlan : undefined}
+          base={base} focus={focus} stack={stack} firstKey={firstKey} weightKg={bodyDemo ? weightKg : null} avgWeight={!weight}
+          direction={direction} planTargets={planTargets} metric={metric} promise={promise} avgBody={!!bodyDemo && avgBody}
+          onPro={showPro ? openPro : undefined}
         />
       </>
     );
@@ -977,7 +1090,7 @@ export default function Onboarding() {
   if (direction) strip.push(GOAL_NAME[direction].toUpperCase());
   if (doses) strip.push(stack.length ? `CMPD ${stack.length}` : 'CMPD');
   if (trainingDays.length) strip.push(`${trainingDays.length}×/WK`);
-  if (sex) strip.push(`${sex[0].toUpperCase()} ${age || '?'}`);
+  if (sex) strip.push(`${sex[0].toUpperCase()} ${ageV}`);
   if (weight) strip.push(`${weight}${metric ? 'KG' : 'LB'}`);
 
   const ctaLabel =
@@ -1006,23 +1119,26 @@ export default function Onboarding() {
   const onCta = () => {
     if (!ready || tooSoon()) return;
     if (step === 'done') {
-      exitDeal(first.to, 'first_step');
+      if (!hasAccount) askAccount({ kind: 'leave', to: first.to, exit: 'first_step' });
+      else exitDeal(first.to, 'first_step');
       return;
     }
     go(index + 1);
   };
-  // Compounds-only: About you skipped. Its answers are cleared (a half-typed body is never
-  // saved as theirs), then on to the next step.
-  const skipStep = () => {
+  // "Skip, use averages" (12-06, everyone): whatever they dragged stays theirs, the rest is the
+  // rulers' averages. No sex or day picked yet = the men's row and "On my feet", as the rulers show.
+  const skipToAverages = () => {
     if (tooSoon()) return;
     haptic('light');
-    setSex(null); setAge(''); setHeight(''); setWeight(''); setDayType(null);
+    if (!sex) setSex('male');
+    if (!dayType) setDayType('light');
     go(index + 1);
   };
   const goHome = () => {
     if (!ready || tooSoon()) return;
     haptic('light');
-    exitDeal(undefined, 'home');
+    if (!hasAccount) askAccount({ kind: 'leave', to: undefined, exit: 'home' });
+    else exitDeal(undefined, 'home');
   };
   // The last screen's button is their first step, in that card's colour.
   const doneColor = partColor[firstKey];
@@ -1098,9 +1214,27 @@ export default function Onboarding() {
             color={step === 'done' && !doneAccent ? doneColor : undefined}
             textColor={step === 'done' && !doneAccent ? onPartColor(doneColor) : undefined}
           />
-          {bodyOptional && step === 'body' && (
-            <Pressable onPress={skipStep} accessibilityRole="button" style={s.homeLink}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.homeLinkText, { color: colors.mutedHi }]}>Skip for now</Text>
+          {step === 'welcome' && !hasAccount && (
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                // A half-typed name never waits for the next person on this phone, and never follows
+                // them into the account they sign in to (the draft key moves with the account).
+                finished.current = true;
+                setDraft(null);
+                router.push('/sign-in');
+              }}
+              accessibilityRole="link"
+              style={s.homeLink}
+            >
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.homeLinkText, { color: colors.mutedHi }]}>
+                I already have an account · <Text style={{ color: colors.em }}>Sign in</Text>
+              </Text>
+            </Pressable>
+          )}
+          {step === 'body' && (
+            <Pressable onPress={skipToAverages} accessibilityRole="button" style={s.homeLink}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.homeLinkText, { color: colors.mutedHi }]}>Skip, use averages</Text>
             </Pressable>
           )}
           {step === 'done' && (
@@ -1112,6 +1246,16 @@ export default function Onboarding() {
       </KeyboardAvoidingView>
       {step === 'level' && <PandaPeek name={name.trim()} reduced={reduced} />}
       {finale && <ShutterFinale onDone={endFinale} />}
+      {saveOpen && (
+        <SavePlanSheet
+          onClose={() => {
+            if (claiming) return; // the account is landing: the claim closes it
+            setSaveOpen(false);
+            setPendingExit(null);
+          }}
+          onAccount={() => setClaiming(true)}
+        />
+      )}
     </SafeAreaView>
     </View>
   );
@@ -1154,16 +1298,20 @@ function perMuscle(plan: GymPlan, days: number): number | null {
   }
 }
 
-function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTargets, metric, promise, onPro }: {
+function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction, planTargets, metric, promise, avgBody, onPro }: {
   base: number;
   focus: Pillar[];
   stack: string[];
   firstKey: HandKey;
   weightKg: number | null;
+  /** The weight is the ruler's average, not dragged. */
+  avgWeight: boolean;
   direction: GoalDirection | null;
   planTargets: DayTargets | null;
   metric: boolean;
   promise: PlanPromise | null;
+  /** Some of the body behind these numbers is an average (About you's rulers, 12-06). */
+  avgBody: boolean;
   /** Opens the Pro sheet from the quiet rows under the plan; undefined = no rows. */
   onPro?: () => void;
 }) {
@@ -1217,7 +1365,7 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTarget
           `${n0(food.cal)} kcal · ${n0(food.p)} g protein`,
           !food.fromBody
             ? 'Your own numbers'
-            : `${phaseName()} · ${food.delta === 0 ? 'at maintenance' : `${n0(Math.abs(food.delta))} ${food.delta < 0 ? 'under' : 'over'} maintenance`}`,
+            : `${phaseName()} · ${food.delta === 0 ? 'at maintenance' : `${n0(Math.abs(food.delta))} ${food.delta < 0 ? 'under' : 'over'} maintenance`}${avgBody ? ' · avg body' : ''}`,
         ]
       : ['Your food plan', 'Set it on Food whenever you want'],
     dose: stack.length
@@ -1225,7 +1373,9 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTarget
       : ['Your stack', 'Add one anytime from Library'],
     water: [
       `${fmtWater(water.goalRest, units)} a day`,
-      autoWater ? `+${fmtWater(TRAINING_BONUS_OZ, units)} on lift days · from your weight` : 'A starting goal · one tap per glass',
+      autoWater
+        ? `+${fmtWater(TRAINING_BONUS_OZ, units)} on lift days · ${avgBody ? 'avg body' : 'from your weight'}`
+        : 'A starting goal · one tap per glass',
     ],
   };
 
@@ -1303,7 +1453,7 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTarget
     why.water = {
       title: `Why ${fmtWater(water.goalRest, units)}`,
       rows: [
-        ['Your weight', metric ? `${weightKg} kg` : `${Math.round(weightKg * LB_PER_KG)} lb`],
+        [avgWeight ? 'Avg weight' : 'Your weight', metric ? `${weightKg} kg` : `${Math.round(weightKg * LB_PER_KG)} lb`],
         [metric ? '33 ml per kg' : '½ oz per lb', fmtWater(water.goalRest, units)],
         ['Lift days', `+${fmtWater(TRAINING_BONUS_OZ, units)}`],
       ],
@@ -1502,15 +1652,9 @@ const s = StyleSheet.create({
   chip: { borderWidth: 1, borderRadius: RADIUS.pill, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
   chipText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  nums: { flexDirection: 'row', gap: SPACE.sm, marginBottom: SPACE.lg },
-  num: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
-  numLabel: { fontSize: SIZE.xs, letterSpacing: 1, textTransform: 'uppercase', fontFamily: fonts.mono },
-  numInput: { fontSize: SIZE.lg, fontFamily: fonts.mono, fontWeight: '700', paddingVertical: 2, paddingHorizontal: 0 },
+  rulers: { marginBottom: SPACE.sm },
   dirs: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginBottom: SPACE.lg },
   dir: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.md, gap: SPACE.xs },
-  gw: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, marginBottom: SPACE.md },
-  gwInput: { width: 64, fontSize: SIZE.lg, fontFamily: fonts.mono, fontWeight: '700', paddingVertical: 2 },
-  gwDelta: { marginLeft: 'auto', fontSize: SIZE.xs, fontFamily: fonts.mono },
   search: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, marginBottom: SPACE.sm },
   searchInput: { flex: 1, fontSize: SIZE.md, fontFamily: fonts.regular, paddingVertical: SPACE.md },
   res: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, gap: SPACE.sm },

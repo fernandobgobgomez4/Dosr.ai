@@ -46,15 +46,26 @@ const availOnce: Promise<Avail> = socialAvailable()
   .catch(() => ({ apple: false, google: false }))
   .then((a) => (availCache = a));
 
+/** Whether either provider button will show (known once the launch check above resolves). */
+export function socialShown(): boolean {
+  return !!availCache && (availCache.apple || availCache.google);
+}
+
 export function SocialSignIn({
   mode,
   onBusyChange,
   onSignedIn,
+  stay = false,
+  divider = true,
 }: {
-  mode: 'sign-in' | 'sign-up';
+  mode: 'sign-in' | 'sign-up' | 'save-plan';
   onBusyChange?: (busy: boolean) => void;
   // Runs after the session lands, before navigation (sign-up files an invite code).
   onSignedIn?: () => Promise<void> | void;
+  /** Stay on this screen once signed in (onboarding's "Save your plan" carries on itself). */
+  stay?: boolean;
+  /** The "or with email" rule under the buttons. */
+  divider?: boolean;
 }) {
   const { colors } = useTheme();
   const [disclaimerAccepted, setDisclaimerAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
@@ -91,7 +102,7 @@ export function SocialSignIn({
       res = { status: 'error', message: e instanceof Error ? e.message : 'Sign-in did not finish. Try again.' };
     }
     track('auth', {
-      screen: mode === 'sign-up' ? 'sign_up' : 'sign_in',
+      screen: mode === 'sign-up' ? 'sign_up' : mode === 'save-plan' ? 'save_plan' : 'sign_in',
       method: which,
       result: res.status === 'ok' ? 'ok' : res.status === 'error' ? 'failed' : 'cancelled',
     });
@@ -104,7 +115,7 @@ export function SocialSignIn({
       haptic('success');
       setBusy('');
       onBusyChange?.(false);
-      enterApp();
+      if (!stay) enterApp();
       return;
     }
     if (!hadAccepted) setDisclaimerAccepted(false); // cancelled or failed: nothing was accepted
@@ -180,6 +191,7 @@ export function SocialSignIn({
         </Text>
       )}
       {/* "or" rule between the providers and the email form */}
+      {divider && (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginTop: SPACE.sm }}>
         <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
         <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.semibold, fontWeight: '600', letterSpacing: 1.1, textTransform: 'uppercase' }}>
@@ -187,6 +199,7 @@ export function SocialSignIn({
         </Text>
         <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
       </View>
+      )}
     </View>
   );
 }
