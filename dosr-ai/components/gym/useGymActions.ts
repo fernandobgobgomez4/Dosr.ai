@@ -131,8 +131,10 @@ export function useGymActions() {
     const set = { weight: Math.round(kg * 100) / 100, reps: s.reps, ...(s.assist != null ? { assist: Math.round(s.assist * 100) / 100 } : {}) };
     const sessionId = L.sessionId ?? `ls_${Date.now()}`;
     // The one PR rule (lib/lifts sessionIsPR), once per lift per workout: a lift's first session ever counts.
-    // The account's very first lift ever is no PR: MilestoneMoments' "First workout" is its one celebration.
-    const firstEver = !liftSessions.some((x) => x.id !== sessionId && x.sets.length > 0);
+    // The account's very first WORKOUT is no PR (his 12-06 pick): MilestoneMoments' "First workout" is its
+    // one celebration, so this workout's own sessions don't count as history.
+    const thisWorkout = new Set([sessionId, ...w.lifts.map((l) => l.sessionId).filter(Boolean)]);
+    const firstEver = !liftSessions.some((x) => !thisWorkout.has(x.id) && x.sets.length > 0);
     const pr = !firstEver && sessionIsPR(liftSessions, L.exerciseId, [set], [sessionId]) && !w.prs.includes(L.exerciseId);
     // The buzz first: it confirms the tap, so it can't wait behind the history write below, which
     // grows with every set ever logged (C2 #7). The save itself stays immediate.
