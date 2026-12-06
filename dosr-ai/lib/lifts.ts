@@ -336,12 +336,20 @@ export const sessionVolume = (sets: LiftSet[]): number =>
 export const sessionBest1RM = (sets: LiftSet[]): number =>
   Math.max(0, ...sets.map((s) => estimate1RM(s.weight, s.reps)));
 
-// The one PR rule (12-06, Gym Mode's): a set is a PR when its est. 1RM beats the best est. 1RM of
-// every OTHER session of the same lift. The session being logged (saved set by set) or edited is
-// left out, so its own sets never become the bar to beat. No history yet = nothing to beat, no PR.
+// The one PR rule (12-06), used by every lift logger, Gym Mode, the panda and the milestone moments.
+// The bar is the best est. 1RM of every OTHER session of the same lift: the session being logged
+// (saved set by set) or edited is left out, so its own sets never become the bar to beat.
+//   · per set (the "PR" tag, "PR pace"): beatsPR, which needs a real prior best to beat.
+//   · per session, at Done/save (the toast, the celebration, the lift page's "New PR"): sessionIsPR,
+//     which also counts the lift's FIRST session ever (Fernando 12-06: "it's a celebratory moment").
 export const priorBest1RM = (sessions: LiftSession[], exerciseId: string, ownIds: (string | undefined)[] = []): number =>
   sessionBest1RM(sessions.filter((x) => x.exerciseId === exerciseId && !ownIds.includes(x.id)).flatMap((x) => x.sets));
 export const beatsPR = (prior: number, e1rm: number): boolean => prior > 0 && e1rm > prior;
+export const sessionIsPR = (sessions: LiftSession[], exerciseId: string, sets: LiftSet[], ownIds: (string | undefined)[] = []): boolean => {
+  if (!sets.length) return false;
+  const first = !sessions.some((x) => x.exerciseId === exerciseId && !ownIds.includes(x.id) && x.sets.length > 0);
+  return first || beatsPR(priorBest1RM(sessions, exerciseId, ownIds), sessionBest1RM(sets));
+};
 
 // The heaviest weight moved in a set list (kg): what a lift's history charts and
 // what a PR has to beat. 0 for a bodyweight-only session.

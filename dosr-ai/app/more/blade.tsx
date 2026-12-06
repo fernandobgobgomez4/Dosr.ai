@@ -1,7 +1,7 @@
 // One part of Progress (tab v2): /more/blade?id=body|strength|fuel|recovery|consistency|health.
 // Score + what it's made of, its own chart, and "Missing something?" that opens
 // the app's real log sheet so a back-dated entry counts on its real day.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -48,6 +48,10 @@ export default function BladePage() {
   const [mealDate, setMealDate] = useState(localDateStr());
   // The one Quick log sheet, on the past day picked above.
   const [quickDate, setQuickDate] = useState<string | null>(null);
+  const handoff = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (handoff.current) clearTimeout(handoff.current);
+  }, []);
   const b = P.now.blades.find((x) => x.id === id)!;
   const delta = P.blades[id];
   const on = b.state !== 'off' && b.score != null;
@@ -214,7 +218,7 @@ export default function BladePage() {
           <View style={{ marginTop: SPACE.lg }}>
             <DatePickerField value={mealDate} onChange={setMealDate} />
           </View>
-          <Pressable onPress={() => { setFix(null); setTimeout(() => setQuickDate(mealDate), MODAL_HANDOFF_MS); }} style={[s.btn, { backgroundColor: colors.em }]}>
+          <Pressable onPress={() => { setFix(null); if (handoff.current) clearTimeout(handoff.current); handoff.current = setTimeout(() => setQuickDate(mealDate), MODAL_HANDOFF_MS); }} style={[s.btn, { backgroundColor: colors.em }]}>
             <Text style={{ color: onAccent, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>Continue</Text>
           </Pressable>
         </PSheet>

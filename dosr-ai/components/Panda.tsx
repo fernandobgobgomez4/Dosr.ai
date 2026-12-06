@@ -33,7 +33,7 @@ import { useAppData } from '../lib/AppDataContext';
 import { useWater } from '../lib/water';
 import { useNutrition } from '../lib/nutritionPlan';
 import { localDateStr } from '../lib/dates';
-import { sessionBest1RM } from '../lib/lifts';
+import { sessionIsPR } from '../lib/lifts';
 import { playSound, setSoundsEnabled, type SoundName } from '../lib/sound';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { useCalmMotion } from '../lib/useCalmMotion';
@@ -291,11 +291,9 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent) => void; 
     const fromWorkout = heldGym.current;
     heldGym.current = false;
     if (!todays.length || (!fromWorkout && fresh.length > 3)) return; // a sync, not a log
-    const isPr = todays.some((s) => {
-      const prior = liftSessions.filter((x) => x.exerciseId === s.exerciseId && x.id !== s.id && !fresh.includes(x));
-      const best = Math.max(0, ...prior.map((x) => sessionBest1RM(x.sets)));
-      return best > 0 && sessionBest1RM(s.sets) > best;
-    });
+    // The one PR rule (lib/lifts sessionIsPR): every fresh row is left out of the bar; a lift's first session counts.
+    const freshIds = fresh.map((x) => x.id);
+    const isPr = todays.some((s) => sessionIsPR(liftSessions, s.exerciseId, s.sets, freshIds));
     if (isPr) onEvent('pr');
     else if (Date.now() - lastWorkout.current > 45 * 60 * 1000) {
       lastWorkout.current = Date.now();

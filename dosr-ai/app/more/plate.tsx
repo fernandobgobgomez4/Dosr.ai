@@ -40,7 +40,12 @@ export default function PlateScreen() {
   const n = useNutrition(params.date || undefined);
   const kitchen = useKitchen();
   // Opens on the meal they're on now (the same pick as Quick log), not the day's first (12-06).
-  const [mealId, setMealId] = useState(params.meal);
+  // Locked when the Plate opens, so it doesn't jump meals while it's up; if the saved plan is still
+  // loading then, it locks once it has.
+  const [mealId, setMealId] = useState<string | undefined>(() => params.meal ?? (n.planReady ? currentMeal(n.meals, n.isToday)?.id : undefined));
+  useEffect(() => {
+    if (!mealId && n.planReady) setMealId(currentMeal(n.meals, n.isToday)?.id);
+  }, [mealId, n.planReady, n.meals, n.isToday]);
   const meal = n.meals.find((m) => m.id === mealId) ?? currentMeal(n.meals, n.isToday);
   const [sel, setSel] = useState<Macro>(() => {
     if (!meal || !n.hasTargets) return 'p';

@@ -32,6 +32,7 @@ import {
   LIFT_EXERCISES,
   LIFT_EQUIP_LABEL,
   beatsPR,
+  sessionIsPR,
   estimate1RM,
   fmtLiftSet,
   priorBest1RM,
@@ -744,6 +745,13 @@ export function LogLiftSheet({
   const wrote = useRef(false);
   const saved = useRef(false);
   type Built = { weight: number; reps: number; assist?: number };
+  // The row in place when it's there on the same date (no re-sort of the whole history per set);
+  // a sort only when it's new or its date moved.
+  const upsertOwn = (prev: LiftSession[], row: LiftSession) => {
+    const at = prev.findIndex((x) => x.id === row.id);
+    if (at >= 0 && prev[at].date === row.date) return prev.map((x, i) => (i === at ? row : x));
+    return [...prev.filter((x) => x.id !== row.id), row].sort((a, b) => a.date.localeCompare(b.date));
+  };
   function persist(next: Built[], id = exerciseId, d = date) {
     if (initial || saved.current) return;
     if (!next.length) {
@@ -753,9 +761,7 @@ export function LogLiftSheet({
     }
     const row: LiftSession = { id: ownId, date: d, exerciseId: id, sets: next.map(toStored), ...(notes ? { notes } : {}) };
     wrote.current = true;
-    setLiftSessions((prev) =>
-      (prev.some((x) => x.id === ownId) ? prev.map((x) => (x.id === ownId ? row : x)) : [...prev, row]).sort((a, b) => a.date.localeCompare(b.date)),
-    );
+    setLiftSessions((prev) => upsertOwn(prev, row));
     flushPersistentWrites(); // an app kill right after the tap still keeps the set (as Gym Mode's Done)
   }
   function commitSets(next: Built[]) {
@@ -810,13 +816,12 @@ export function LogLiftSheet({
     if (!initial) {
       // The row is already there set by set; this writes its final form (notes, or the builder's one set).
       const row: LiftSession = { id: ownId, ...session };
-      setLiftSessions((prev) =>
-        (prev.some((x) => x.id === ownId) ? prev.map((x) => (x.id === ownId ? row : x)) : [...prev, row]).sort((a, b) => a.date.localeCompare(b.date)),
-      );
+      setLiftSessions((prev) => upsertOwn(prev, row));
       flushPersistentWrites();
       saved.current = true;
     }
-    onSave(session, { pr: !initial && beatsPR(priorBestKg, best1RM), best1RM, prior: priorBestKg });
+    // At Done: the one session rule (a lift's first session ever counts too); per-set tags stay beatsPR.
+    onSave(session, { pr: !initial && sessionIsPR(sessions, exerciseId, out, [ownId]), best1RM, prior: priorBestKg });
   };
 
   const dismiss = () => {

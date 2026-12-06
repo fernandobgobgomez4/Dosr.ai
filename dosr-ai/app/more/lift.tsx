@@ -116,13 +116,14 @@ export default function LiftDetailScreen() {
   const recent = [...all].reverse().slice(0, showAll ? undefined : 3);
 
   // A new log: the sheet saved it set by set (one lift logger, 12-06); `done.pr` is the one PR rule.
-  const save = (session: Omit<LiftSession, 'id'>, done: { pr: boolean; best1RM: number }) => {
+  const save = (session: Omit<LiftSession, 'id'>, done: { pr: boolean; best1RM: number; prior: number }) => {
     setLogging(false);
     if (done.pr) {
       const prName = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === session.exerciseId)?.l ?? exercise.l;
-      win.milestone({ title: 'New PR', body: `${prName} · est. 1RM ${Math.round(toDisplay(done.best1RM))} ${unit}`, pose: 'celebrating' });
-      // A real PR (beat an earlier best): a happy moment to ask for a rating.
-      void askReview('pr');
+      // A lift's first session is a PR too (lib/lifts sessionIsPR); bodyweight-only has no 1RM to show.
+      win.milestone({ title: 'New PR', body: done.best1RM > 0 ? `${prName} · est. 1RM ${Math.round(toDisplay(done.best1RM))} ${unit}` : `${prName} · first session`, pose: 'celebrating' });
+      // A real PR (beat an earlier best, not the first log): a happy moment to ask for a rating.
+      if (done.prior > 0) void askReview('pr');
     } else {
       // "Change" in the sheet can log a different lift: name the one that was logged (C2 #24).
       const logged = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === session.exerciseId)?.l ?? exercise.l;

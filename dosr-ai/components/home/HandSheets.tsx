@@ -33,7 +33,8 @@ export function LiftLogSheet({ startExerciseId, onClose, compact, subtitle, abov
   const save = (session: Omit<LiftSession, 'id'>, done: { pr: boolean; best1RM: number }) => {
     onClose();
     const name = all.find((e) => e.id === session.exerciseId)?.l ?? 'Lift';
-    if (done.pr) win.milestone({ title: 'New PR', body: `${name} · est. 1RM ${show(done.best1RM)} ${unit}`, pose: 'celebrating' });
+    // A lift's first session is a PR too (lib/lifts sessionIsPR); bodyweight-only has no 1RM to show.
+    if (done.pr) win.milestone({ title: 'New PR', body: done.best1RM > 0 ? `${name} · est. 1RM ${show(done.best1RM)} ${unit}` : `${name} · first session`, pose: 'celebrating' });
     else win.small({ title: 'Lift logged', body: `${name} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
   };
   return (

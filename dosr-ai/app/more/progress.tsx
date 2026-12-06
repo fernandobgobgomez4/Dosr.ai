@@ -643,12 +643,13 @@ export function ProgressScreen() {
             if (done.pr) {
               const unit = isImperial ? 'lb' : 'kg';
               const fmt = (v: number) => (isImperial ? v * 2.20462 : v).toFixed(1);
+              // A lift's first session is a PR too (lib/lifts sessionIsPR); its panda line is the "First" one below.
               win.milestone({
                 title: 'New PR',
-                body: `${liftName} · est. 1RM ${fmt(newBest)} ${unit}`,
+                body: newBest > 0 ? `${liftName} · est. 1RM ${fmt(newBest)} ${unit}` : `${liftName} · first session`,
                 pose: 'celebrating',
               });
-              say(`New PR on ${ex?.l || session.exerciseId} — est. 1RM ${fmt(newBest)} ${unit}.`, {
+              if (priorBest > 0) say(`New PR on ${ex?.l || session.exerciseId} — est. 1RM ${fmt(newBest)} ${unit}.`, {
                 duration: 6000,
                 pose: 'celebrating',
                 urgent: true,

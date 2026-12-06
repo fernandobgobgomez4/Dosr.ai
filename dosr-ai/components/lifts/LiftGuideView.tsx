@@ -80,7 +80,7 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
   const save = (session: Omit<LiftSession, 'id'>, done: { pr: boolean; best1RM: number }) => {
     setLogging(false);
     if (session.exerciseId === lift.id && done.pr) {
-      win.milestone({ title: 'New PR', body: `${lift.l} · est. 1RM ${show(done.best1RM)} ${unit}`, pose: 'celebrating' });
+      win.milestone({ title: 'New PR', body: done.best1RM > 0 ? `${lift.l} · est. 1RM ${show(done.best1RM)} ${unit}` : `${lift.l} · first session`, pose: 'celebrating' });
     } else {
       win.small({ title: 'Lift logged', body: `${lift.l} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
     }

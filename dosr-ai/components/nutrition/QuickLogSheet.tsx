@@ -105,6 +105,7 @@ function ModeSquare({ label, onPress, children }: { label: string; onPress: () =
  * `meal` opens on that plan meal (else the one that's up now); `date` logs into a past day.
  * `onPlate` replaces "Open on the plate instead" when the sheet already sits on the Plate.
  * `above` is Home's played card, drawn lifted over the shade.
+ * No keyboard on open, from any entry point (Fernando 12-06): the Recent row stays in view.
  */
 export function QuickLogSheet({
   onClose,
@@ -264,6 +265,7 @@ export function QuickLogSheet({
     }
   };
   const snapIt = () => {
+    if (snap === 'busy') return; // one photo at a time
     // A new try starts clean: an old "can't reach your camera" goes once access is back.
     setSnap((s) => (typeof s === 'object' ? 'idle' : s));
     stepAside(() => void runSnap());
