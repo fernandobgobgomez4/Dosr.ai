@@ -131,7 +131,9 @@ export function useGymActions() {
     const set = { weight: Math.round(kg * 100) / 100, reps: s.reps, ...(s.assist != null ? { assist: Math.round(s.assist * 100) / 100 } : {}) };
     const sessionId = L.sessionId ?? `ls_${Date.now()}`;
     // The one PR rule (lib/lifts sessionIsPR), once per lift per workout: a lift's first session ever counts.
-    const pr = sessionIsPR(liftSessions, L.exerciseId, [set], [sessionId]) && !w.prs.includes(L.exerciseId);
+    // The account's very first lift ever is no PR: MilestoneMoments' "First workout" is its one celebration.
+    const firstEver = !liftSessions.some((x) => x.id !== sessionId && x.sets.length > 0);
+    const pr = !firstEver && sessionIsPR(liftSessions, L.exerciseId, [set], [sessionId]) && !w.prs.includes(L.exerciseId);
     // The buzz first: it confirms the tap, so it can't wait behind the history write below, which
     // grows with every set ever logged (C2 #7). The save itself stays immediate.
     haptic(pr ? 'success' : 'light');
