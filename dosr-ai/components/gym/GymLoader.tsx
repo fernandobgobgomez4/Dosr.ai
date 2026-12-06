@@ -53,16 +53,26 @@ export const GymLoader = memo(function GymLoader({
   const ex = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === exerciseId);
   const { loader, family } = routeFor(ex, machineSetups[exerciseId]?.loader);
   const ids = useRef(1);
+  // Rebuilt plate lists keep the id of every plate that stays (matched by weight, in order), so only
+  // the plates that are actually new slide on; plates are keyed by id (remount audit #3).
+  const keepIds = (prev: LoadedPlate[], ws: number[]): LoadedPlate[] => {
+    const pool = [...prev];
+    return ws.map((w) => {
+      const k = pool.findIndex((p) => p.w === w);
+      return k >= 0 ? pool.splice(k, 1)[0] : { id: ids.current++, w };
+    });
+  };
   const drawing = family ? <MachineDrawing family={family} name={ex?.l ?? ''} caption={false} /> : null;
 
   // ── barbell ──
   const [bar, setBar] = useState(() => rememberedBar(exerciseId, unit, machineSetups[exerciseId]));
-  const asPlates = (total: number, b: number): LoadedPlate[] | null => {
+  // Pure: the plate weights for a total, or null if the plates can't make it. Mints no ids.
+  const barWeights = (total: number, b: number): number[] | null => {
     if (!(total >= b)) return total === 0 ? [] : null;
     const { plates, remainder } = splitBarbell(unit, total, b);
-    return remainder > 0.001 ? null : plates.map((w) => ({ id: ids.current++, w }));
+    return remainder > 0.001 ? null : plates;
   };
-  const [plates, setPlates] = useState<LoadedPlate[]>(() => asPlates(weight, bar) ?? []);
+  const [plates, setPlates] = useState<LoadedPlate[]>(() => keepIds([], barWeights(weight, bar) ?? []));
   // ── pin stack ──
   const stepFor = () => {
     const saved = machineSetups[exerciseId]?.stackStep;
@@ -71,12 +81,12 @@ export const GymLoader = memo(function GymLoader({
   const [stack, setStack] = useState(() => stackFor(unit, weight, stepFor()) ?? { pin: 1, step: stepFor(), addon: 0 });
   // ── plate-loaded horns ──
   const SLED = unit === 'lb' ? 100 : 45; // shown only; never in the set's weight (C2 #23)
-  const asHorn = (total: number): LoadedPlate[] | null => {
+  const hornWeights = (total: number): number[] | null => {
     if (!(total > 0)) return [];
     const { plates: p, remainder } = splitPerSide(unit, total / 2);
-    return remainder > 0.001 ? null : p.map((w) => ({ id: ids.current++, w }));
+    return remainder > 0.001 ? null : p;
   };
-  const [horn, setHorn] = useState<LoadedPlate[]>(() => asHorn(weight) ?? []);
+  const [horn, setHorn] = useState<LoadedPlate[]>(() => keepIds([], hornWeights(weight) ?? []));
   const [sledOn, setSledOn] = useState(false);
   const [newest, setNewest] = useState<number | null>(null);
 
@@ -90,14 +100,14 @@ export const GymLoader = memo(function GymLoader({
   useEffect(() => {
     if (Math.abs(shown - weight) < 0.01) return;
     if (loader === 'barbell') {
-      const p = asPlates(weight, bar);
-      if (p) setPlates(p);
+      const p = barWeights(weight, bar);
+      if (p) setPlates(keepIds(plates, p));
     } else if (loader === 'stack') {
       const s = stackFor(unit, weight, stack.step);
       if (s) setStack(s);
     } else if (loader === 'plates') {
-      const h = asHorn(weight);
-      if (h) setHorn(h);
+      const h = hornWeights(weight);
+      if (h) setHorn(keepIds(horn, h));
     }
     setNewest(null);
     // Only an outside weight change rebuilds; the loader's own taps already match.
@@ -107,9 +117,9 @@ export const GymLoader = memo(function GymLoader({
   // A weight the plates or the stack can't make (last time's 202.5 on 2.5 lb plates): typed, like
   // the log sheet, with one tap to round it to something you can load.
   const makeable =
-    loader === 'barbell' ? asPlates(weight, bar) !== null
+    loader === 'barbell' ? barWeights(weight, bar) !== null
       : loader === 'stack' ? stackFor(unit, weight, stack.step) !== null
-        : loader === 'plates' ? asHorn(weight) !== null
+        : loader === 'plates' ? hornWeights(weight) !== null
           : true;
   if (!makeable && weight > 0) {
     const inc = unit === 'lb' ? 5 : 2.5;
