@@ -11,17 +11,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../lib/ThemeContext';
 import { TEXT_SCALE_CAP, TYPE, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
 
-export function InSheet({ title, sub, onClose, onBack, footer, children }: { title: string; sub?: string; onClose: () => void; onBack?: () => void; footer?: React.ReactNode; children: React.ReactNode }) {
+// `enter={false}` when this sheet replaces another open one (a hop inside Gym Mode): the scrim and
+// sheet are already on screen, so they appear in place instead of fading and sliding in again.
+export function InSheet({ title, sub, enter = true, onClose, onBack, footer, children }: { title: string; sub?: string; enter?: boolean; onClose: () => void; onBack?: () => void; footer?: React.ReactNode; children: React.ReactNode }) {
   const { colors } = useTheme();
   const drag = useSheetDrag(onClose);
   const insets = useSafeAreaInsets();
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
-      <Animated.View entering={FadeIn.duration(MOTION.duration.fast)} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: SCRIM }}>
+      <Animated.View entering={enter ? FadeIn.duration(MOTION.duration.fast) : undefined} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: SCRIM }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
       </Animated.View>
       <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
-        <Animated.View entering={FadeInDown.duration(MOTION.duration.nav)} style={[{ maxHeight: '86%', backgroundColor: colors.surface, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderBottomWidth: 0, borderColor: colors.border }, drag.style]}>
+        <Animated.View entering={enter ? FadeInDown.duration(MOTION.duration.nav) : undefined} style={[{ maxHeight: '86%', backgroundColor: colors.surface, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderBottomWidth: 0, borderColor: colors.border }, drag.style]}>
           <SheetGrip drag={drag} color={colors.border}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: SPACE.xs }}>
               <View style={{ flex: 1 }}>

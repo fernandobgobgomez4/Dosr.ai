@@ -25,9 +25,9 @@ const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // The card reads only the live workout's day (C2 #2): a rep tap in Gym Mode doesn't redraw the
 // Tracked lifts page under it. The day editor reads the whole workout, and only while it's open.
 const selLiveDay = (s: GymState) => s.workout?.day ?? null;
-function LivePlanEditor({ day, onAdd }: { day: DayKey; onAdd: () => void }) {
+function LivePlanEditor({ day, editing, onEditing, onAdd }: { day: DayKey; editing: boolean; onEditing: (on: boolean) => void; onAdd: () => void }) {
   const w = useGymWorkout();
-  return <PlanEditor day={day} live={w?.day === day ? w : null} onAdd={onAdd} />;
+  return <PlanEditor day={day} live={w?.day === day ? w : null} editing={editing} onEditing={onEditing} onAdd={onAdd} />;
 }
 
 export function GymModeCard() {
@@ -49,6 +49,8 @@ export function GymModeCard() {
     prevToday.current = todayIdx;
   }, [todayIdx]);
   const [sheet, setSheet] = useState<null | 'split' | 'edit' | 'add'>(null);
+  // The day editor's Edit mode lives here, so "Add a lift" and back keeps it (remount audit #1).
+  const [editing, setEditing] = useState(false);
   const next = nextDay(gymPlan);
   const selDay = week[sel];
   const plan = selDay !== 'rest' ? liftsFor(gymPlan, selDay) : [];
@@ -139,7 +141,7 @@ export function GymModeCard() {
               })}
             </View>
             <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-              <Btn label="Edit day" size="md" flex={1} onPress={() => setSheet('edit')} />
+              <Btn label="Edit day" size="md" flex={1} onPress={() => { setEditing(false); setSheet('edit'); }} />
               {liveDay ? (
                 <Btn kind="primary" size="md" flex={1} label="Back to Gym Mode" onPress={openGym} />
               ) : (
@@ -161,7 +163,7 @@ export function GymModeCard() {
           {sheet === 'add' ? (
             <LiftPickerList exclude={plan.map((p) => p.exerciseId)} actionLabel="Add" onPick={(e) => addDayLift(e.id)} />
           ) : (
-            <LivePlanEditor day={editDay} onAdd={() => setSheet('add')} />
+            <LivePlanEditor day={editDay} editing={editing} onEditing={setEditing} onAdd={() => setSheet('add')} />
           )}
         </LiteSheet>
       )}

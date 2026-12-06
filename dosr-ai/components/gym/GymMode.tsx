@@ -127,16 +127,26 @@ export function GymHost() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+type GymSheet = null | 'swap' | 'plan' | 'end' | 'pick' | 'add' | 'split';
 function GymScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const g = useGym();
   const drag = useSheetDrag(() => (g.ended ? closeSummary() : minimizeGym()));
-  const [sheet, setSheet] = useState<null | 'swap' | 'plan' | 'end' | 'pick' | 'add' | 'split'>(null);
+  // `hop` = this sheet replaced another open one (Plan → Add → back, Swap → Pick my own): it shows
+  // in place instead of fading the scrim in and sliding up again (remount audit #4).
+  const [{ name: sheet, hop }, setSheetState] = useState<{ name: GymSheet; hop: boolean }>({ name: null, hop: false });
+  const setSheet = useCallback((next: GymSheet) => setSheetState((s) => ({ name: next, hop: s.name !== null && next !== null })), []);
+  // The plan editor's Edit mode lives here, so a trip to "Add a lift" and back keeps it (audit #1).
+  // A fresh open of the Plan sheet starts out of Edit, as before.
+  const [planEditing, setPlanEditing] = useState(false);
   const w = g.workout;
-  const openPlan = useCallback(() => setSheet('plan'), []);
-  const openSwap = useCallback(() => setSheet('swap'), []);
-  const openEnd = useCallback(() => setSheet('end'), []);
+  const openPlan = useCallback(() => {
+    setPlanEditing(false);
+    setSheet('plan');
+  }, [setSheet]);
+  const openSwap = useCallback(() => setSheet('swap'), [setSheet]);
+  const openEnd = useCallback(() => setSheet('end'), [setSheet]);
   // Android back: an open sheet closes first; then Gym Mode minimises (never ends).
   const back = () => (sheet ? setSheet(sheet === 'pick' ? 'swap' : sheet === 'add' ? 'plan' : null) : g.ended ? closeSummary() : minimizeGym());
   return (
@@ -147,12 +157,12 @@ function GymScreen() {
             {g.ended ? <SummaryTop /> : w ? <TopBar day={w.day} startedAt={w.startedAt} onPlan={openPlan} onEnd={openEnd} /> : null}
           </SheetGrip>
           {g.ended ? <Summary w={g.ended} /> : w ? <SetScreen w={w} onSwap={openSwap} /> : null}
-          {w && sheet === 'swap' && <SwapSheet w={w} onClose={() => setSheet(null)} onPickOwn={() => setSheet('pick')} />}
-          {w && sheet === 'pick' && <PickSheet w={w} mode="swap" onClose={() => setSheet(null)} onBack={() => setSheet('swap')} />}
-          {w && sheet === 'add' && <PickSheet w={w} mode="add" onClose={() => setSheet('plan')} onBack={() => setSheet('plan')} />}
-          {w && sheet === 'plan' && <PlanSheet w={w} onClose={() => setSheet(null)} onEnd={() => setSheet('end')} onAdd={() => setSheet('add')} onSplit={() => setSheet('split')} />}
-          {w && sheet === 'end' && <EndSheet w={w} onClose={() => setSheet(null)} />}
-          {sheet === 'split' && <SplitSetupSheet inline onClose={() => setSheet(null)} />}
+          {w && sheet === 'swap' && <SwapSheet w={w} enter={!hop} onClose={() => setSheet(null)} onPickOwn={() => setSheet('pick')} />}
+          {w && sheet === 'pick' && <PickSheet w={w} mode="swap" enter={!hop} onClose={() => setSheet(null)} onBack={() => setSheet('swap')} />}
+          {w && sheet === 'add' && <PickSheet w={w} mode="add" enter={!hop} onClose={() => setSheet('plan')} onBack={() => setSheet('plan')} />}
+          {w && sheet === 'plan' && <PlanSheet w={w} enter={!hop} editing={planEditing} onEditing={setPlanEditing} onClose={() => setSheet(null)} onEnd={() => setSheet('end')} onAdd={() => setSheet('add')} onSplit={() => setSheet('split')} />}
+          {w && sheet === 'end' && <EndSheet w={w} enter={!hop} onClose={() => setSheet(null)} />}
+          {sheet === 'split' && <SplitSetupSheet inline enter={!hop} onClose={() => setSheet(null)} />}
         </Animated.View>
       </SheetRoot>
     </Modal>
@@ -646,7 +656,7 @@ function DeltaTag({ delta, unit }: { delta: number | 'new'; unit: string }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-function SwapSheet({ w, onClose, onPickOwn }: { w: GymWorkout; onClose: () => void; onPickOwn: () => void }) {
+function SwapSheet({ w, enter, onClose, onPickOwn }: { w: GymWorkout; enter: boolean; onClose: () => void; onPickOwn: () => void }) {
   const { colors } = useTheme();
   const k = useKit();
   const { liftSessions } = useAppData();
@@ -657,7 +667,7 @@ function SwapSheet({ w, onClose, onPickOwn }: { w: GymWorkout; onClose: () => vo
   const left = L.sets.filter((s) => !s.done).length;
   const opts = ex ? swapOptions(ex, all, liftSessions, w.lifts.map((l) => l.exerciseId)) : [];
   return (
-    <InSheet title={`Swap ${ex?.l ?? 'lift'}`} sub={`Taken or too busy? Same muscle, same movement. Your ${left} ${left === 1 ? 'set stays' : 'sets stay'}.`} onClose={onClose}>
+    <InSheet title={`Swap ${ex?.l ?? 'lift'}`} sub={`Taken or too busy? Same muscle, same movement. Your ${left} ${left === 1 ? 'set stays' : 'sets stay'}.`} enter={enter} onClose={onClose}>
       {opts.map((o, i) => (
         <Pressable
           key={o.ex.id}
@@ -728,12 +738,12 @@ export function LiftPickerList({ exclude, prefer, actionLabel, onPick }: { exclu
   );
 }
 
-function PickSheet({ w, mode, onClose, onBack }: { w: GymWorkout; mode: 'swap' | 'add'; onClose: () => void; onBack: () => void }) {
+function PickSheet({ w, mode, enter, onClose, onBack }: { w: GymWorkout; mode: 'swap' | 'add'; enter: boolean; onClose: () => void; onBack: () => void }) {
   const { swap, addLift, all } = useGymActions();
   const L = w.lifts[w.li];
   const ex = all.find((e) => e.id === L.exerciseId);
   return (
-    <InSheet title={mode === 'swap' ? 'Pick my own lift' : 'Add a lift'} sub={mode === 'swap' ? `Replaces ${ex?.l ?? 'this lift'} for the sets left today` : 'It comes in with 3 sets at your last weight'} onClose={onClose} onBack={onBack}>
+    <InSheet title={mode === 'swap' ? 'Pick my own lift' : 'Add a lift'} sub={mode === 'swap' ? `Replaces ${ex?.l ?? 'this lift'} for the sets left today` : 'It comes in with 3 sets at your last weight'} enter={enter} onClose={onClose} onBack={onBack}>
       <LiftPickerList
         exclude={w.lifts.map((l) => l.exerciseId)}
         prefer={ex?.muscle}
@@ -749,7 +759,7 @@ function PickSheet({ w, mode, onClose, onBack }: { w: GymWorkout; mode: 'swap' |
   );
 }
 
-function PlanSheet({ w, onClose, onEnd, onAdd, onSplit }: { w: GymWorkout; onClose: () => void; onEnd: () => void; onAdd: () => void; onSplit: () => void }) {
+function PlanSheet({ w, enter, editing, onEditing, onClose, onEnd, onAdd, onSplit }: { w: GymWorkout; enter: boolean; editing: boolean; onEditing: (on: boolean) => void; onClose: () => void; onEnd: () => void; onAdd: () => void; onSplit: () => void }) {
   const { gymPlan } = useAppData();
   const lift = partColors(useTheme().accentKey).lift;
   const onLift = useOnLift();
@@ -757,6 +767,7 @@ function PlanSheet({ w, onClose, onEnd, onAdd, onSplit }: { w: GymWorkout; onClo
     <InSheet
       title="Today's plan"
       sub={`${dayName(gymPlan, w.day)} day · saved to your account`}
+      enter={enter}
       onClose={onClose}
       footer={
         <>
@@ -765,18 +776,19 @@ function PlanSheet({ w, onClose, onEnd, onAdd, onSplit }: { w: GymWorkout; onClo
         </>
       }
     >
-      <PlanEditor day={w.day} live={w} onAdd={onAdd} onSplit={onSplit} />
+      <PlanEditor day={w.day} live={w} editing={editing} onEditing={onEditing} onAdd={onAdd} onSplit={onSplit} />
     </InSheet>
   );
 }
 
 /** A day's lifts with set counts, remove and add. Live = today's workout (its done sets are kept). */
-export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: GymWorkout | null; onAdd: () => void; onSplit?: () => void }) {
+// `editing` is owned by the host: the host swaps this editor for the lift picker on "Add a lift", and
+// state kept in here would be lost on the way back (remount audit #1).
+export function PlanEditor({ day, live, editing, onEditing, onAdd, onSplit }: { day: DayKey; live?: GymWorkout | null; editing: boolean; onEditing: (on: boolean) => void; onAdd: () => void; onSplit?: () => void }) {
   const { colors } = useTheme();
   const { gymPlan } = useAppData();
   const { all, removeLift, setCount, moveLift } = useGymActions();
   const { shown, unit } = useUnits();
-  const [editing, setEditing] = useState(false);
   // Drag to reorder (handle on the right while editing). Live workout = today only; planner = the plan.
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const dy = useSharedValue(0);
@@ -801,7 +813,7 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
       )}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>{rows.length} lifts · {rows.reduce((t, r) => t + r.sets, 0)} sets</Text>
-        <Btn size="sm" label={editing ? 'Done' : 'Edit'} onPress={() => setEditing((e) => !e)} />
+        <Btn size="sm" label={editing ? 'Done' : 'Edit'} onPress={() => onEditing(!editing)} />
       </View>
       <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
         {rows.map((r, k) => {
@@ -917,7 +929,7 @@ function MiniBtn({ label, text, onPress }: { label: string; text: string; onPres
   );
 }
 
-function EndSheet({ w, onClose }: { w: GymWorkout; onClose: () => void }) {
+function EndSheet({ w, enter, onClose }: { w: GymWorkout; enter: boolean; onClose: () => void }) {
   const { colors } = useTheme();
   const { finish } = useGymActions();
   const n = doneSets(w);
@@ -925,6 +937,7 @@ function EndSheet({ w, onClose }: { w: GymWorkout; onClose: () => void }) {
     <InSheet
       title="End today's workout?"
       sub={n ? `${n} of ${totalSets(w)} sets logged. They're already saved.` : 'Nothing logged yet.'}
+      enter={enter}
       onClose={onClose}
       footer={
         <>
