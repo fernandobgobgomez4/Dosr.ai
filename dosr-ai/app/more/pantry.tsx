@@ -8,6 +8,7 @@
 import React, { useMemo, useState } from 'react';
 import { useHasTargets } from '../../lib/nutritionPlan';
 import {
+  Keyboard,
   ScrollView,
   Text,
   View,
@@ -170,7 +171,7 @@ export default function PantryScreen() {
                       {shelf.id === 'veg' ? 'VEG & EXTRAS' : shelf.l.toUpperCase()} · {total}
                     </Text>
                   </View>
-                  <Pressable onPress={() => setList(shelf.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`See all ${shelf.l}`}>
+                  <Pressable onPress={() => { Keyboard.dismiss(); setOwn(null); setList(shelf.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={`See all ${shelf.l}`}>
                     <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>see all ›</Text>
                   </Pressable>
                 </View>
