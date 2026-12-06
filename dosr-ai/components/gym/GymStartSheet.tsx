@@ -19,6 +19,9 @@ export function GymStartSheet({ above, onClose, onLogOne }: { above?: React.Reac
   const { gymPlan } = useAppData();
   const { start, addLift } = useGymActions();
   const [adding, setAdding] = useState(false);
+  // Edit mode lives here, not in PlanEditor: "Add a lift" swaps the editor out, and this keeps the
+  // user in Edit when they come back (remount audit #1).
+  const [editing, setEditing] = useState(false);
   const [split, setSplit] = useState(false);
   const day = nextDay(gymPlan);
   if (split) return <SplitSetupSheet onClose={() => setSplit(false)} />;
@@ -46,7 +49,7 @@ export function GymStartSheet({ above, onClose, onLogOne }: { above?: React.Reac
         <LiftPickerList exclude={lifts.map((p) => p.exerciseId)} actionLabel="Add" onPick={(e) => addLift(e.id)} />
       ) : (
         <>
-          <PlanEditor day={day} onAdd={() => setAdding(true)} onSplit={() => setSplit(true)} />
+          <PlanEditor day={day} editing={editing} onEditing={setEditing} onAdd={() => setAdding(true)} onSplit={() => setSplit(true)} />
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, textAlign: 'center' }}>
             Weights start from your last time · saved to your account
           </Text>

@@ -25,7 +25,7 @@ function weekOf(split: SplitKey, days: boolean[]) {
   return days.map((on) => (on && seq.length ? seq[n++ % seq.length] : null));
 }
 
-export function SplitSetupSheet({ inline, onClose }: { inline?: boolean; onClose: () => void }) {
+export function SplitSetupSheet({ inline, enter, onClose }: { inline?: boolean; enter?: boolean; onClose: () => void }) {
   const { colors } = useTheme();
   const { gymPlan, setGymPlan } = useAppData();
   const gymLive = useGymLive();
@@ -80,7 +80,7 @@ export function SplitSetupSheet({ inline, onClose }: { inline?: boolean; onClose
     </View>
   );
   const sub = `Step ${step + 1} of 3 · saved to your account`;
-  if (inline) return <InSheet title="Set up your split" sub={sub} onClose={onClose} footer={footer}>{body}</InSheet>;
+  if (inline) return <InSheet title="Set up your split" sub={sub} enter={enter} onClose={onClose} footer={footer}>{body}</InSheet>;
   return <LiteSheet title="Set up your split" sub={sub} onClose={onClose} footer={footer}>{body}</LiteSheet>;
 }
 

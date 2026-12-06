@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -201,6 +202,9 @@ export function LogModal({
   const [doseHint, setDoseHint] = useState('');
   const [done, setDone] = useState(false);
   const [screen, setScreen] = useState<'form' | 'compounds' | 'map'>('form');
+  const formShown = screen === 'form';
+  // The form's last height on screen, so it keeps the same scroll frame while hidden.
+  const [formH, setFormH] = useState<number | undefined>(undefined);
   const [search, setSearch] = useState('');
   const [routeOpen, setRouteOpen] = useState(false);
   const [whenOpen, setWhenOpen] = useState(false);
@@ -289,7 +293,10 @@ export function LogModal({
     if (s) setMiniView(s.view);
   };
 
+  // The form stays mounted while hidden, so a focused dose or note field would keep the keyboard
+  // (and the typing) on the invisible form: leaving the form always drops focus first.
   const openFullMap = () => {
+    Keyboard.dismiss();
     haptic('light');
     setMapPick(siteId ?? null);
     setFullView(site?.view ?? 'front');
@@ -515,7 +522,7 @@ export function LogModal({
           >
             <SheetGrip drag={drag} color={colors.border} style={{ marginHorizontal: -16, marginTop: -12, marginBottom: SPACE.sm }} />
 
-            {screen === 'compounds' ? (
+            {screen === 'compounds' && (
               <View style={{ flex: 1 }}>
                 <View style={styles.pickerHeader}>
                   <Pressable
@@ -612,7 +619,8 @@ export function LogModal({
                 ) : null}
               </ScrollView>
             </View>
-          ) : screen === 'map' ? (
+          )}
+          {screen === 'map' && (
             // ── Full body map: tap a dot, see its last use, use it ──────────────
             <View style={{ flex: 1 }}>
               <View style={styles.pickerHeader}>
@@ -694,7 +702,8 @@ export function LogModal({
                 </Text>
               </Pressable>
             </View>
-          ) : done ? (
+          )}
+          {done ? (
             <View style={styles.doneWrap}>
               <View style={styles.confetti} pointerEvents="none">
                 <Sparkles count={20} duration={1800} colors={[colors.em, colors.emHi, '#fbbf24', colors.cyan]} />
@@ -714,7 +723,17 @@ export function LogModal({
               )}
             </View>
           ) : (
-            <>
+            // The form stays mounted while the compound search or the full body map shows (remount
+            // audit #2): unmounting it dropped its scroll, so after "Full body map" → "Use this site"
+            // the form came back at the top with the picked site out of view. Hidden, it keeps its last
+            // laid-out size (not display: 'none', which zeroes the scroll's size and clamps its offset).
+            <View
+              onLayout={formShown ? (e) => setFormH(e.nativeEvent.layout.height) : undefined}
+              pointerEvents={formShown ? 'auto' : 'none'}
+              accessibilityElementsHidden={!formShown}
+              importantForAccessibility={formShown ? 'auto' : 'no-hide-descendants'}
+              style={formShown ? styles.formShown : [styles.formHidden, { height: formH }]}
+            >
             <SheetScroll drag={drag} keyboardShouldPersistTaps="handled" style={{ maxHeight: 620 }}>
               <View style={styles.header}>
                 <View>
@@ -781,7 +800,10 @@ export function LogModal({
                   );
                 })}
                 <Pressable
-                  onPress={() => setScreen('compounds')}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setScreen('compounds');
+                  }}
                   style={[styles.chip, styles.chipSearch, styles.chipFill, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
                   <Icon name="search" size={13} color={colors.mutedHi} />
@@ -1049,7 +1071,7 @@ export function LogModal({
                 label={!f.peptide ? 'Pick a compound first' : !amountOk ? 'Enter a dose' : site ? `Save dose · ${shortName(site)}` : 'Save dose'}
               />
             </View>
-            </>
+            </View>
           )}
           </Pressable>
           </Animated.View>
@@ -1071,6 +1093,9 @@ const styles = StyleSheet.create({
   // scroll gives way and the pinned Save stays on screen above it.
   sheetFit: { maxHeight: '86%' },
   sheetShrink: { flexShrink: 1 },
+  formShown: { flexShrink: 1 },
+  // Hidden form: out of the flow, same width as the sheet's content (inside its padding), invisible.
+  formHidden: { position: 'absolute', top: 0, left: SPACE.lg, right: SPACE.lg, opacity: 0 },
   footer: { paddingTop: SPACE.sm },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACE.md },
   title: { ...TYPE.sheetTitle },
