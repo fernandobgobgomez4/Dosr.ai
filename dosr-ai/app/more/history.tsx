@@ -995,9 +995,10 @@ export default function DoseLogScreen() {
   const listRef = useRef<SectionList<Dose, DaySection>>(null);
   const historyY = useRef(0);
   const restoreY = useRef<number | null>(null);
+  const listH = useRef(0);
   const pickTab = (t: 'history' | 'calendar') => {
     if (t === tab) return;
-    restoreY.current = t === 'history' && historyY.current > 0 ? historyY.current : null;
+    restoreY.current = t === 'history' ? historyY.current : null;
     setTab(t);
   };
 
@@ -1349,12 +1350,16 @@ export default function DoseLogScreen() {
           if (tab === 'history' && restoreY.current === null) historyY.current = e.nativeEvent.contentOffset.y;
         }}
         scrollEventThrottle={64}
+        onLayout={(e) => {
+          listH.current = e.nativeEvent.layout.height;
+        }}
         onScrollBeginDrag={() => {
           restoreY.current = null;
         }}
         onContentSizeChange={(_, h) => {
           const y = restoreY.current;
-          if (tab !== 'history' || y === null || h < y) return;
+          // Wait until there's enough list under the offset to scroll to it, or it lands short.
+          if (tab !== 'history' || y === null || (y > 0 && h < y + listH.current)) return;
           restoreY.current = null;
           listRef.current?.getScrollResponder()?.scrollTo({ y, animated: false });
         }}
