@@ -1359,7 +1359,8 @@ export default function DoseLogScreen() {
         onContentSizeChange={(_, h) => {
           const y = restoreY.current;
           // Wait until there's enough list under the offset to scroll to it, or it lands short.
-          if (tab !== 'history' || y === null || (y > 0 && h < y + listH.current)) return;
+          // 2px of slack: an offset saved mid-bounce can sit just past the true bottom.
+          if (tab !== 'history' || y === null || (y > 0 && h + 2 < y + listH.current)) return;
           restoreY.current = null;
           listRef.current?.getScrollResponder()?.scrollTo({ y, animated: false });
         }}
