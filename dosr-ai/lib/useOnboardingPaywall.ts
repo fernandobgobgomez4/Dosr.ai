@@ -124,8 +124,26 @@ export function useOnboardingPaywall() {
     if (ready && !shown && !isPaid) setAfterLogAt(Date.now());
   }, [ready, shown, isPaid, setAfterLogAt]);
 
+  /**
+   * Your plan's "Pro adds to this plan" (Fernando 12-06, paywall-after-plan lab, option B): a tap
+   * opens the sheet now. It counts as their onboarding sheet (one per account, the lab's
+   * recommended call) and as today's automatic one, so their first log stays quiet afterwards.
+   */
+  const openFromPlan = useCallback(() => {
+    if (ready && !shown) {
+      offeredThisRun.add(scopedKey('onboardingPaywallShown', userId));
+      setPendingAt(0);
+      setAfterVerify(false);
+      setAfterLogAt(0);
+      setShown(true);
+      budget.spend();
+      track('onboarding_paywall', { placement: 'plan_rows' });
+    }
+    presentPaywall('onboarding', { placement: 'plan_rows' });
+  }, [ready, shown, userId, setPendingAt, setAfterVerify, setAfterLogAt, setShown, budget, presentPaywall]);
+
   const pending = ready && !shown && pendingAt > 0 && Date.now() - pendingAt < PENDING_FOR_MS;
   // firstLogSince = when they left The Deal (ms) while the first-log offer waits, else 0.
   const firstLogSince = ready && !shown ? afterLogAt : 0;
-  return { offer, defer, deferUntilVerified, deferUntilFirstLog, pending, verifyPending: ready && !shown && afterVerify, firstLogSince };
+  return { offer, openFromPlan, defer, deferUntilVerified, deferUntilFirstLog, pending, verifyPending: ready && !shown && afterVerify, firstLogSince };
 }

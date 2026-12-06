@@ -84,6 +84,8 @@ import { haptic } from '../lib/haptics';
 import { providerFirstName } from '../lib/socialAuth';
 import { track } from '../lib/analytics';
 import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
+import { useRevenueCat } from '../lib/RevenueCatContext';
+import { PlanProRows } from '../components/FirstDosePaywall';
 import { goTab } from '../lib/navigation';
 
 import { AppTextInput, FocusBox } from '../components/Input';
@@ -190,6 +192,7 @@ export default function Onboarding() {
   const [pendingEmail] = usePendingEmail();
   const [, setPendingFirstStep] = usePendingFirstStep();
   const proOffer = useOnboardingPaywall();
+  const { isPaid, entitlementsKnown } = useRevenueCat();
   const [, setProfile] = useProfile();
   const metric = unitSystem === 'metric';
 
@@ -951,6 +954,9 @@ export default function Onboarding() {
       : direction === 'fat' || direction === 'muscle'
         ? until && +goalWeight ? { lead: '', bold: `${+weight} → ${+goalWeight} ${unit}`, tail: ` by ${until}` } : null
         : { lead: 'Hold about ', bold: `${+weight} ${unit}`, tail: direction === 'both' ? ' while fat drops' : ', stronger each week' };
+    // "Pro adds to this plan" (12-06, option B): free users with a known entitlement, never an
+    // email sign-up still waiting on the link (their sheet waits for an account, app/_layout.tsx).
+    const showPro = entitlementsKnown && !isPaid && !(!session && !!pendingEmail);
     return (
       <>
         <Reveal delay={base && base - 150}>
@@ -960,6 +966,7 @@ export default function Onboarding() {
         <TheDeal
           base={base} focus={focus} stack={stack} firstKey={firstKey} weightKg={weightKg}
           direction={direction} planTargets={planTargets} metric={metric} promise={promise}
+          onPro={showPro ? proOffer.openFromPlan : undefined}
         />
       </>
     );
@@ -985,6 +992,8 @@ export default function Onboarding() {
   // sheet opens right after their first log instead (lib/useOnboardingPaywall.ts). Leaving it by
   // either button goes straight to their first log (or Home). Email sign-ups have no account
   // until they confirm, so theirs waits for their first Home after that (app/_layout.tsx).
+  // 12-06 (paywall-after-plan lab, option B): Your plan also shows quiet Pro rows under the plan;
+  // only a tap on them opens the sheet, and that tap counts as this once-per-account sheet.
   const verifying = !session && !!pendingEmail;
   const dealLeft = useRef(false); // a double tap on the way out leaves once
   const exitDeal = (to: Route | undefined, exit: 'first_step' | 'home') => {
@@ -1145,7 +1154,7 @@ function perMuscle(plan: GymPlan, days: number): number | null {
   }
 }
 
-function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTargets, metric, promise }: {
+function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTargets, metric, promise, onPro }: {
   base: number;
   focus: Pillar[];
   stack: string[];
@@ -1155,6 +1164,8 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTarget
   planTargets: DayTargets | null;
   metric: boolean;
   promise: PlanPromise | null;
+  /** Opens the Pro sheet from the quiet rows under the plan; undefined = no rows. */
+  onPro?: () => void;
 }) {
   const { colors, accentKey } = useTheme();
   const { gymPlan } = useAppData();
@@ -1370,6 +1381,11 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTarget
           </Reveal>
         ))}
       </Card>
+      {onPro && (
+        <Reveal delay={base && base + 900 + order.length * 120 + 120} style={{ marginTop: SPACE.lg }}>
+          <PlanProRows focus={focus} onPress={onPro} />
+        </Reveal>
+      )}
       {sheet && open && (
         <Sheet onClose={close} scroll={false} footer={<Btn label="Got it" size="lg" onPress={close} />}>
           <SheetTitle title={sheet.title} onClose={close} />
