@@ -160,7 +160,8 @@ function GymScreen() {
           {w && sheet === 'swap' && <SwapSheet w={w} enter={!hop} onClose={() => setSheet(null)} onPickOwn={() => setSheet('pick')} />}
           {w && sheet === 'pick' && <PickSheet w={w} mode="swap" enter={!hop} onClose={() => setSheet(null)} onBack={() => setSheet('swap')} />}
           {w && sheet === 'add' && <PickSheet w={w} mode="add" enter={!hop} onClose={() => setSheet('plan')} onBack={() => setSheet('plan')} />}
-          {w && sheet === 'plan' && <PlanSheet w={w} enter={!hop} editing={planEditing} onEditing={setPlanEditing} onClose={() => setSheet(null)} onEnd={() => setSheet('end')} onAdd={() => setSheet('add')} onSplit={() => setSheet('split')} />}
+          {/* Plan stays mounted (hidden) under Add a lift, so it comes back at the same scroll (audit #1). */}
+          {w && (sheet === 'plan' || sheet === 'add') && <PlanSheet w={w} hidden={sheet === 'add'} enter={!hop} editing={planEditing} onEditing={setPlanEditing} onClose={() => setSheet(null)} onEnd={() => setSheet('end')} onAdd={() => setSheet('add')} onSplit={() => setSheet('split')} />}
           {w && sheet === 'end' && <EndSheet w={w} enter={!hop} onClose={() => setSheet(null)} />}
           {sheet === 'split' && <SplitSetupSheet inline enter={!hop} onClose={() => setSheet(null)} />}
         </Animated.View>
@@ -759,7 +760,7 @@ function PickSheet({ w, mode, enter, onClose, onBack }: { w: GymWorkout; mode: '
   );
 }
 
-function PlanSheet({ w, enter, editing, onEditing, onClose, onEnd, onAdd, onSplit }: { w: GymWorkout; enter: boolean; editing: boolean; onEditing: (on: boolean) => void; onClose: () => void; onEnd: () => void; onAdd: () => void; onSplit: () => void }) {
+function PlanSheet({ w, hidden, enter, editing, onEditing, onClose, onEnd, onAdd, onSplit }: { w: GymWorkout; hidden: boolean; enter: boolean; editing: boolean; onEditing: (on: boolean) => void; onClose: () => void; onEnd: () => void; onAdd: () => void; onSplit: () => void }) {
   const { gymPlan } = useAppData();
   const lift = partColors(useTheme().accentKey).lift;
   const onLift = useOnLift();
@@ -768,6 +769,7 @@ function PlanSheet({ w, enter, editing, onEditing, onClose, onEnd, onAdd, onSpli
       title="Today's plan"
       sub={`${dayName(gymPlan, w.day)} day · saved to your account`}
       enter={enter}
+      hidden={hidden}
       onClose={onClose}
       footer={
         <>

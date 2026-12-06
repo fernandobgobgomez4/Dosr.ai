@@ -13,12 +13,19 @@ import { TEXT_SCALE_CAP, TYPE, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/them
 
 // `enter={false}` when this sheet replaces another open one (a hop inside Gym Mode): the scrim and
 // sheet are already on screen, so they appear in place instead of fading and sliding in again.
-export function InSheet({ title, sub, enter = true, onClose, onBack, footer, children }: { title: string; sub?: string; enter?: boolean; onClose: () => void; onBack?: () => void; footer?: React.ReactNode; children: React.ReactNode }) {
+// `hidden`: kept mounted but invisible while another sheet covers it (Plan under Add a lift), so its
+// scroll and state are still there on the way back.
+export function InSheet({ title, sub, enter = true, hidden = false, onClose, onBack, footer, children }: { title: string; sub?: string; enter?: boolean; hidden?: boolean; onClose: () => void; onBack?: () => void; footer?: React.ReactNode; children: React.ReactNode }) {
   const { colors } = useTheme();
   const drag = useSheetDrag(onClose);
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
+    <View
+      pointerEvents={hidden ? 'none' : 'auto'}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+      style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: hidden ? 0 : 1 }}
+    >
       <Animated.View entering={enter ? FadeIn.duration(MOTION.duration.fast) : undefined} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: SCRIM }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
       </Animated.View>
