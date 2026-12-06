@@ -12,6 +12,7 @@ import { Vessel } from '../../water/parts';
 import { A, BOLD, MONO, Rule, useKit } from '../../nutrition/kit';
 import { PourBar, PourCount, useDrinkPress, type Pour } from '../../water/pour';
 import { LiteSheet } from '../LiteSheet';
+import { FamilyLessonRow } from '../../learn/FamilyLessonRow';
 import { haptic } from '../../../lib/haptics';
 import { RADIUS, SIZE, SPACE } from '../../../lib/theme';
 import { DEFAULT_BED, DEFAULT_WAKE, dayFraction, fmt, shapeFor, shortClock, useWater } from '../../../lib/water';
@@ -136,6 +137,8 @@ export function WaterLite({ onClose, above, pour }: { onClose: () => void; above
           ))}
         </View>
       )}
+      {/* The Water / Recover home's next lesson, last and quiet (Learn families B, 12-05) */}
+      <FamilyLessonRow family="water" onLeave={onClose} />
     </LiteSheet>
   );
 }

@@ -1,6 +1,7 @@
 {
   "id": "order-your-workout",
   "path": "lifting",
+  "family": "lift",
   "order": 6,
   "title": "Order your workout",
   "summary": "Big before small, and what you care about most goes first.",

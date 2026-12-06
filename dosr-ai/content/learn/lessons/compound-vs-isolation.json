@@ -1,6 +1,7 @@
 {
   "id": "compound-vs-isolation",
   "path": "lifting",
+  "family": "lift",
   "order": 4,
   "title": "Compound vs isolation",
   "summary": "Every lift is joints moving. Count them and you know the lift.",

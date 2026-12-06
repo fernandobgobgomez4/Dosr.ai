@@ -18,6 +18,7 @@ import { A, BOLD, Chip, MONO, NoteBox, Tag, round, useKit } from '../../nutritio
 import { PlateCard, Sticker, stickerFor } from '../../nutrition/plate';
 import { amountLabel, stepOf } from '../../nutrition/amount';
 import { LiteSheet } from '../LiteSheet';
+import { FamilyLessonRow } from '../../learn/FamilyLessonRow';
 import { currentMeal } from '../HandSheets';
 import { useWinFeedback } from '../../winFeedback';
 import { haptic } from '../../../lib/haptics';
@@ -308,6 +309,8 @@ export function QuickLogLite({ onClose, onScan, above }: { onClose: () => void; 
           )}
         </>
       )}
+      {/* The Eat home's next lesson, last and quiet (Learn families B, 12-05) */}
+      <FamilyLessonRow family="food" onLeave={onClose} />
     </LiteSheet>
   );
 }

@@ -1,6 +1,7 @@
 {
   "id": "hard-sets",
   "path": "lifting",
+  "family": "lift",
   "order": 5,
   "title": "How many sets a week?",
   "summary": "The weekly number that matters most for growth.",

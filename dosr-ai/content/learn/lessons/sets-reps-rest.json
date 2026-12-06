@@ -1,6 +1,7 @@
 {
   "id": "sets-reps-rest",
   "path": "lifting",
+  "family": "lift",
   "order": 1,
   "title": "Sets, reps and rest",
   "summary": "What each rep range builds, and how hard a set should feel.",

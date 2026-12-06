@@ -55,9 +55,14 @@ export type Condition =
   | { kind: 'noPr'; weeks: number };
 export type Trigger = Condition & { why: string };
 
+/** The four homes, one per Hand card (lab LYKKjTaKaaqDZcWgHntrL6, his picks 12-05). */
+export type Family = 'dose' | 'lift' | 'food' | 'water';
+
 export type Lesson = {
   id: string;
   path: string;
+  /** Its home. Missing on an older remote row: lib/learn/families.ts falls back to the bundled copy, then the path. */
+  family?: Family;
   order: number;
   title: string;
   summary: string;
@@ -77,6 +82,18 @@ export type LearnPath = {
   blurb: string;
   /** Set when the path isn't open yet: shown dashed, with this line. */
   held?: string;
+  /** The home its lessons live in unless a lesson says otherwise. */
+  family: Family;
+};
+
+/** A home (content/learn/families.json): its Hand rank, and the guided path it opens on. */
+export type LearnFamily = {
+  id: Family;
+  rank: 'A' | 'K' | 'Q' | 'J';
+  title: string;
+  blurb: string;
+  /** Lesson ids in teaching order. Every other lesson in the home sits on its shelf. */
+  guided: string[];
 };
 
 export type Term = { meaning: string; lesson?: string };

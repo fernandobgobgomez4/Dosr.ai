@@ -1,6 +1,7 @@
 {
   "id": "choosing-a-split",
   "path": "splits",
+  "family": "lift",
   "order": 2,
   "title": "Choosing a split",
   "summary": "Start from what you train and the days you can make. Your split can be your own.",

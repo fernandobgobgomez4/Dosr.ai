@@ -131,7 +131,8 @@ export function handColors(accentKey: AccentKey): Record<HandKey, string> {
   return partColors(accentKey);
 }
 
-function Pip({ k, size, filled, color }: { k: HandKey; size: number; filled: boolean; color: string }) {
+/** The card's suit pip (Learn's home tiles wear it too). */
+export function Pip({ k, size, filled, color }: { k: HandKey; size: number; filled: boolean; color: string }) {
   const ic = ICON[k];
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">

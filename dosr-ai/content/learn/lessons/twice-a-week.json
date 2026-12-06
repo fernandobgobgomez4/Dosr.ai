@@ -1,6 +1,7 @@
 {
   "id": "twice-a-week",
   "path": "splits",
+  "family": "lift",
   "order": 1,
   "title": "Why twice a week works",
   "summary": "How often to train each muscle, and why it's flexible.",

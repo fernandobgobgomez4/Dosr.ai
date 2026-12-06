@@ -8,6 +8,8 @@
 // never from taps, so logging from anywhere counts. Pure; no React.
 import type { Pillar } from './profile';
 import { localDateStr, parseLocalDate } from './dates';
+import { routeInfo } from './routeInfo';
+import { LIBRARY } from './compounds';
 
 export type StepKey = 'dose' | 'food' | 'lift' | 'water';
 
@@ -20,6 +22,24 @@ const LESSONS: Record<Pillar | 'water', string[]> = {
   lift: ['progressive-overload', 'sets-reps-rest', 'hard-sets'],
   water: ['how-much-water'],
 };
+
+export type PinLesson = 'how-to-pin' | 'how-to-pin-im';
+
+/**
+ * Which pinning lesson fits their stack (12-05): into the muscle when what they inject goes into
+ * the muscle (lib/routeInfo.ts, from the labels), under the skin otherwise. A compound that can go
+ * either way leans on its library route (testosterone cypionate and enanthate are IM there). A
+ * stack with any under-the-skin compound keeps under the skin, the one most stacks need first.
+ */
+export function pinLessonFor(compounds: string[], custom: { name: string; route?: string }[] = []): PinLesson {
+  const lib = [...(LIBRARY as { name: string; route?: string }[]), ...custom];
+  const libRoute = (c: string) => lib.find((x) => x.name.toLowerCase().trim() === c.toLowerCase().trim())?.route;
+  const kinds = compounds.map((c) => {
+    const k = routeInfo(c, custom)?.kind;
+    return k === 'either' ? (libRoute(c) === 'IM' ? 'IM' : 'SubQ') : k;
+  });
+  return kinds.includes('IM') && !kinds.includes('SubQ') ? 'how-to-pin-im' : 'how-to-pin';
+}
 
 /** Fillers when the pillars they picked don't have five lessons between them. */
 const GENERAL = ['why-water-matters', 'protein-per-day', 'build-a-plate', 'sets-reps-rest'];
@@ -92,11 +112,12 @@ export function primaryDone(focus: Pillar[], done: Record<StepKey, boolean>): bo
 }
 
 /** The lesson for a day 2-6, interleaving the pillars they came for (first pick first). */
-export function lessonFor(day: number, focus: Pillar[]): string | null {
+export function lessonFor(day: number, focus: Pillar[], pin: PinLesson = 'how-to-pin'): string | null {
   if (day < 2 || day > 6) return null;
   const pillars: (Pillar | 'water')[] = [...(focus.length ? focus : (['cmpd', 'food', 'lift'] as Pillar[])), 'water'];
   const queue: string[] = [];
-  for (let i = 0; queue.length < 5 && i < 4; i++) for (const p of pillars) if (LESSONS[p][i] && !queue.includes(LESSONS[p][i])) queue.push(LESSONS[p][i]);
+  const list = (p: Pillar | 'water') => (p === 'cmpd' ? LESSONS.cmpd.map((id) => (id === 'how-to-pin' ? pin : id)) : LESSONS[p]);
+  for (let i = 0; queue.length < 5 && i < 4; i++) for (const p of pillars) if (list(p)[i] && !queue.includes(list(p)[i])) queue.push(list(p)[i]);
   // Not enough for five days (one pillar): fill from lessons that suit anyone.
   for (const id of GENERAL) if (queue.length < 5 && !queue.includes(id)) queue.push(id);
   return queue[day - 2] ?? null;

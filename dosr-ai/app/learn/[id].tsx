@@ -20,7 +20,8 @@ import { useOnAccent } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
-import { PATHS, useLessonsCache } from '../../lib/learn/content';
+import { useLessonsCache } from '../../lib/learn/content';
+import { familyById, familyOf } from '../../lib/learn/families';
 import { LearnProgressContext, useLearnProgress } from '../../lib/learn/progress';
 import type { LessonCard } from '../../lib/learn/types';
 
@@ -114,7 +115,8 @@ export default function LessonScreen() {
     );
   }
 
-  const path = PATHS.find((p) => p.id === lesson.path);
+  // Its home's name (Eat, Lift, ...): the kicker and the "counts toward" line.
+  const path = familyById(familyOf(lesson));
   const total = cards.length + 1; // + the end screen
 
   return (

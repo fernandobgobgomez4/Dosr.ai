@@ -1,6 +1,7 @@
 {
   "id": "lift-chart",
   "path": "lifting",
+  "family": "lift",
   "order": 2,
   "title": "How your lift chart reads",
   "summary": "Why one more rep at the same weight still counts as progress.",

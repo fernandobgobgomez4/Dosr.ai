@@ -1,6 +1,7 @@
 {
   "id": "deload-weeks",
   "path": "lifting",
+  "family": "water",
   "order": 8,
   "title": "Deload weeks: when to back off",
   "summary": "A planned easy week, so the hard ones keep working.",

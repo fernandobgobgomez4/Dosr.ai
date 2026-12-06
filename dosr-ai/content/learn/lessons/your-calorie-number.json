@@ -1,6 +1,7 @@
 {
   "id": "your-calorie-number",
   "path": "nutrition",
+  "family": "food",
   "order": 1,
   "title": "Where your calorie number comes from",
   "summary": "Your maintenance, the gap for your goal, and why it's a starting point.",

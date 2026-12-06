@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import * as Notifications from 'expo-notifications';
 import { useAppData } from '../lib/AppDataContext';
 import { useStreak } from '../lib/useStreak';
+import { useLessonReadDates } from '../lib/learn/progress';
 import { localDateStr, parseLocalDate } from '../lib/dates';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
@@ -44,6 +45,7 @@ export function StreakGuard() {
   const [freezeSeen, setFreezeSeen, freezeSeenHydrated] = usePersistentState<string>(scopedKey('freezeSeen', userId), '');
 
   const today = localDateStr();
+  const lessonDays = useLessonReadDates(); // a finished lesson keeps the day too (F1, 12-05)
   // Anything that keeps the streak (the same sources lib/useStreak.ts counts).
   const loggedToday = useMemo(() => {
     const days = [
@@ -54,8 +56,8 @@ export function StreakGuard() {
       ...(symptomEntries || []).map((l) => l.date),
       ...(siteLogs || []).map((l) => l.date),
     ];
-    return days.some((d) => (d || '').slice(0, 10) === today) || (water > 0 && waterDate === today);
-  }, [doses, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water, waterDate, today]);
+    return days.some((d) => (d || '').slice(0, 10) === today) || (water > 0 && waterDate === today) || lessonDays.includes(today);
+  }, [doses, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water, waterDate, lessonDays, today]);
 
   // 1. The evening nudges.
   useEffect(() => {

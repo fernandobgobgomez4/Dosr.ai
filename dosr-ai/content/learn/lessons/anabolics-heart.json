@@ -1,6 +1,7 @@
 {
   "id": "anabolics-heart",
   "path": "anabolics",
+  "family": "dose",
   "order": 3,
   "title": "Your heart",
   "summary": "Blood pressure, cholesterol and the heart muscle, and why years of use matter.",

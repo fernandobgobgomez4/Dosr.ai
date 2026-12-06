@@ -1,6 +1,7 @@
 {
   "id": "anabolics-fertility",
   "path": "anabolics",
+  "family": "dose",
   "order": 6,
   "title": "Fertility",
   "summary": "Why sperm takes much longer to recover than testosterone.",

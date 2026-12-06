@@ -1,10 +1,13 @@
 // useStreak — the one place the streak is read from app data, so Home, Profile
 // and the coach can never disagree. The rule itself lives in streak.ts
 // (computeStreak): any log keeps a day alive, an overdue scheduled dose breaks it.
+// A finished Learn lesson is a log too (F1, his 12-05 pick): it keeps its day alive, and since
+// days are counted once, two lessons in a day still count once. No separate lesson streak.
 import { useCallback, useMemo } from 'react';
 import { useAppData } from './AppDataContext';
 import { localDateStr } from './dates';
 import { useToday } from './useToday';
+import { useLessonReadDates } from './learn/progress';
 import { computeStreak, computeStreakDetail, type Dose, type StreakDetail, type StreakExtras } from './streak';
 
 export function useStreak(): { streak: number; detail: StreakDetail; streakWith: (dose: Dose) => number } {
@@ -12,6 +15,7 @@ export function useStreak(): { streak: number; detail: StreakDetail; streakWith:
     useAppData();
   // A new day re-reads the streak even when no data changed (Home audit 11-21 #1).
   const today = useToday();
+  const lessonDays = useLessonReadDates();
 
   const extras = useMemo<StreakExtras>(
     () => ({
@@ -24,10 +28,11 @@ export function useStreak(): { streak: number; detail: StreakDetail; streakWith:
         ...(siteLogs || []).map((l) => l.date),
         // Water keeps only today's count, so it can only keep today alive.
         ...(water > 0 && waterDate === localDateStr() ? [waterDate] : []),
+        ...lessonDays,
       ],
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- today re-runs it on a new day
-    [protocols, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water, waterDate, today],
+    [protocols, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water, waterDate, lessonDays, today],
   );
 
   const detail = useMemo(() => computeStreakDetail(doses || [], extras), [doses, extras]);

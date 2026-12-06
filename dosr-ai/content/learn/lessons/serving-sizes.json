@@ -1,6 +1,7 @@
 {
   "id": "serving-sizes",
   "path": "nutrition",
+  "family": "food",
   "order": 4,
   "title": "Serving sizes and labels",
   "summary": "Why the label's serving and your spoonful are rarely the same.",

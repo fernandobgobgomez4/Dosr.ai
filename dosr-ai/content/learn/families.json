@@ -1,0 +1,30 @@
+[
+  {
+    "id": "dose",
+    "rank": "A",
+    "title": "Dose",
+    "blurb": "Mixing a vial, pinning, and staying healthy.",
+    "guided": ["how-to-reconstitute", "how-to-pin", "how-to-pin-im"]
+  },
+  {
+    "id": "lift",
+    "rank": "K",
+    "title": "Lift",
+    "blurb": "Sets, effort, progress, and splitting up your week.",
+    "guided": ["sets-reps-rest", "progressive-overload", "hard-sets", "twice-a-week"]
+  },
+  {
+    "id": "food",
+    "rank": "Q",
+    "title": "Eat",
+    "blurb": "Calories, protein, plates, and reading a label.",
+    "guided": ["your-calorie-number", "protein-per-day", "build-a-plate", "serving-sizes"]
+  },
+  {
+    "id": "water",
+    "rank": "J",
+    "title": "Water / Recover",
+    "blurb": "How much to drink, and when to back off.",
+    "guided": ["why-water-matters", "how-much-water", "too-much-water"]
+  }
+]

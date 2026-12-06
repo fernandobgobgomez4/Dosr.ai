@@ -1,6 +1,7 @@
 {
   "id": "bench-setup",
   "path": "lifting",
+  "family": "lift",
   "order": 9,
   "title": "Bench setup: arch and leg drive",
   "summary": "The four setup steps that make the bench press stronger and kinder to your shoulders.",

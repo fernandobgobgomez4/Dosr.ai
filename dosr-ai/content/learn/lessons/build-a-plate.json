@@ -1,6 +1,7 @@
 {
   "id": "build-a-plate",
   "path": "nutrition",
+  "family": "food",
   "order": 3,
   "title": "Building a plate",
   "summary": "Protein, carbs and fat, and how a meal fills its share of the day.",

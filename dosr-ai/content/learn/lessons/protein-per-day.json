@@ -1,6 +1,7 @@
 {
   "id": "protein-per-day",
   "path": "nutrition",
+  "family": "food",
   "order": 2,
   "title": "How much protein?",
   "summary": "The daily range that supports muscle when you lift.",

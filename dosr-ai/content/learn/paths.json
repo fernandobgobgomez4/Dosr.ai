@@ -1,24 +1,28 @@
 [
   {
     "id": "lifting",
+    "family": "lift",
     "title": "Lifting",
     "icon": "activity",
     "blurb": "Reps, effort, progress and how to read your own chart."
   },
   {
     "id": "splits",
+    "family": "lift",
     "title": "Splits",
     "icon": "cal",
     "blurb": "Spread your training across the week, whatever you train."
   },
   {
     "id": "peptides",
+    "family": "dose",
     "title": "Compound literacy",
     "icon": "flask",
     "blurb": "Mixing and storing a vial, what is studied, and how to read a headline."
   },
   {
     "id": "bloodwork",
+    "family": "dose",
     "title": "Bloodwork basics",
     "icon": "droplet",
     "blurb": "Reading a reference range before your results come back.",
@@ -26,24 +30,28 @@
   },
   {
     "id": "nutrition",
+    "family": "food",
     "title": "Nutrition",
     "icon": "heart",
     "blurb": "Your calorie number, protein, building a plate and reading a label."
   },
   {
     "id": "hydration",
+    "family": "water",
     "title": "Hydration",
     "icon": "droplet",
     "blurb": "Why water matters, how much to drink, and when it's too much."
   },
   {
     "id": "cardio",
+    "family": "lift",
     "title": "Cardio",
     "icon": "trend",
     "blurb": "Heart-rate zones, breathing, and how much cardio a lifter needs."
   },
   {
     "id": "anabolics",
+    "family": "dose",
     "title": "Health on anabolics",
     "icon": "shield",
     "blurb": "What steroids and SARMs do to your body, what to watch, and when to get help. No judgment, nothing about what to take."
