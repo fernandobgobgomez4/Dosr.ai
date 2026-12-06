@@ -861,20 +861,28 @@ const DoseRow = React.memo(function DoseRow({
   hero,
   onEdit,
   onDelete,
+  seen,
 }: {
   dose: Dose;
   first: boolean;
   hero: boolean;
   onEdit: (d: Dose) => void;
   onDelete: (d: Dose) => void;
+  seen: Set<number>;
 }) {
   const { colors } = useTheme();
+  // A row fades up only the first time it shows on this screen. Coming back from Calendar, or
+  // scrolling back to rows the list had dropped, doesn't replay it (remount audit #5, #11).
+  const [enter] = useState(() => !seen.has(d.id));
+  useEffect(() => {
+    seen.add(d.id);
+  }, [seen, d.id]);
   const compound = LIBRARY.find((c) => c.name === d.peptide);
   const barColor = compound ? CATEGORIES.find((c) => c.id === compound.cat)?.c ?? colors.muted : colors.muted;
   const siteName = d.site ? INJECTION_SITES.find((s) => s.id === d.site)?.name : null;
   return (
     <Animated.View
-      entering={FadeInDown.duration(MOTION.duration.base)}
+      entering={enter ? FadeInDown.duration(MOTION.duration.base) : undefined}
       exiting={FadeOut.duration(MOTION.duration.fast)}
       layout={listLayout()}
       style={{
@@ -980,6 +988,18 @@ export default function DoseLogScreen() {
   const [editing, setEditing] = useState<Dose | null>(null);
   const [showImport, setShowImport] = useState(false);
   const [tab, setTab] = useState<'history' | 'calendar'>('history');
+  // Dose ids whose row has already shown (rows fade in once, see DoseRow).
+  const [seen] = useState(() => new Set<number>());
+  // History → Calendar → History comes back where you were (remount audit #5): the calendar empties
+  // the list, so the offset is kept here and put back once the rows are drawn again.
+  const listRef = useRef<SectionList<Dose, DaySection>>(null);
+  const historyY = useRef(0);
+  const restoreY = useRef<number | null>(null);
+  const pickTab = (t: 'history' | 'calendar') => {
+    if (t === tab) return;
+    restoreY.current = t === 'history' && historyY.current > 0 ? historyY.current : null;
+    setTab(t);
+  };
 
   const grouped = useMemo(() => {
     return doses.reduce<Record<string, Dose[]>>((acc, d) => {
@@ -1053,6 +1073,8 @@ export default function DoseLogScreen() {
               .map((v) => ({ id: v.id, emptied: v.emptied, count: v.drew!.filter((k) => k === drawKey).length }))
           : [{ id: fromVial.id, emptied: fromVial.emptied, count: 1 }];
       removeDose(d.id);
+      // If Undo brings it back, it fades in again like before.
+      seen.delete(d.id);
       // A dose drawn from a vial goes back into it.
       giveBackDose(d);
       // Its injection site goes too, so rotation doesn't skip a site never used (audit 11-18 #6).
@@ -1067,7 +1089,7 @@ export default function DoseLogScreen() {
         },
       });
     },
-    [removeDose, giveBackDose, setSiteLogs, addDose, retakeDraw],
+    [removeDose, giveBackDose, setSiteLogs, addDose, retakeDraw, seen],
   );
 
   // entitlementsKnown: never redact a Pro user's own history during the
@@ -1092,10 +1114,10 @@ export default function DoseLogScreen() {
       if (isLocked(section.date)) return <LockedDoseRow first={index === 0} onPress={openPaywall} />;
       // The top entry is the screen's one hero.
       return (
-        <DoseRow dose={item} first={index === 0} hero={section.first && index === 0} onEdit={setEditing} onDelete={onDelete} />
+        <DoseRow dose={item} first={index === 0} hero={section.first && index === 0} onEdit={setEditing} onDelete={onDelete} seen={seen} />
       );
     },
-    [isLocked, openPaywall, onDelete],
+    [isLocked, openPaywall, onDelete, seen],
   );
 
   const renderSectionFooter = useCallback(
@@ -1206,7 +1228,7 @@ export default function DoseLogScreen() {
                 key={t}
                 onPress={() => {
                   haptic('tick');
-                  setTab(t);
+                  pickTab(t);
                 }}
                 style={{
                   flex: 1,
@@ -1321,7 +1343,21 @@ export default function DoseLogScreen() {
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <SectionList<Dose, DaySection>
+        ref={listRef}
         sections={tab === 'history' ? sections : NO_SECTIONS}
+        onScroll={(e) => {
+          if (tab === 'history' && restoreY.current === null) historyY.current = e.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={64}
+        onScrollBeginDrag={() => {
+          restoreY.current = null;
+        }}
+        onContentSizeChange={(_, h) => {
+          const y = restoreY.current;
+          if (tab !== 'history' || y === null || h < y) return;
+          restoreY.current = null;
+          listRef.current?.getScrollResponder()?.scrollTo({ y, animated: false });
+        }}
         keyExtractor={(d) => String(d.id)}
         CellRendererComponent={LayoutCell}
         renderItem={renderItem}
@@ -1344,6 +1380,8 @@ export default function DoseLogScreen() {
           onClose={() => setEditing(null)}
           onSave={(patch) => {
             editDose(editing.id, patch);
+            // A re-dated dose moves to another day and fades in there, as before.
+            if (patch.date && patch.date !== editing.date) seen.delete(editing.id);
             // Its site entry follows the edit (audit C8 #17), as the Sites page does: re-dated and
             // re-routed with the dose, or dropped when the new route doesn't take that site.
             const after = { ...editing, ...patch };
