@@ -121,7 +121,9 @@ export default function PantryScreen() {
     />
   );
 
-  if (list) return <ShelfList shelf={list} color={shelfColor(list)} onBack={() => (params.shelf ? router.back() : setList(null))} onAdd={() => setAdding({ shelf: list })} sheet={foodSheet} />;
+  // "See all" draws the shelf list over the pantry, which stays mounted underneath, so Back lands
+  // where you were instead of at the top (remount audit #6; Library's DetailView pattern).
+  const shelfList = list ? <ShelfList shelf={list} color={shelfColor(list)} onBack={() => (params.shelf ? router.back() : setList(null))} onAdd={() => setAdding({ shelf: list })} sheet={foodSheet} /> : null;
 
   const shelvesShown = SHELVES.filter((s) => !(['protein', 'carbs', 'fats', 'veg'] as Filter[]).includes(filter) || filter === s.id);
   const itemsOf = (s: Shelf) => kitchen.pantry.filter((i) => i.shelf === s && (filter === 'low' ? i.status === 'low' : filter === 'out' ? i.status === 'out' : true)).sort((a, b) => a.name.localeCompare(b.name));
@@ -129,7 +131,7 @@ export default function PantryScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
-    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1 }} edges={['top']} accessibilityElementsHidden={!!list} importantForAccessibility={list ? 'no-hide-descendants' : 'auto'}>
       <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 130 /* own geometry: scroll-end clearance */, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
@@ -286,8 +288,9 @@ export default function PantryScreen() {
         <Btn label={`Grocery · ${kitchen.grocery.length}`} onPress={() => router.push('/more/grocery')} size="xl" flex={1} left={<CartIcon color={k.white} />} style={{ height: 50 }} />
         <Btn label="Fill today from this" onPress={() => router.push(hasTargets ? '/more/fill' : '/more/nutrition-onboarding')} kind="primary" size="xl" flex={1.3} left={<SparkIcon color={k.onAccent} />} style={{ height: 50 }} />
       </Footer>
-      {foodSheet}
+      {!list && foodSheet}
     </SafeAreaView>
+    {shelfList && <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>{shelfList}</View>}
     </View>
   );
 }
