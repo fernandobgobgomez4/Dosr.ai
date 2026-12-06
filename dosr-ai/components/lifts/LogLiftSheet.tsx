@@ -458,6 +458,15 @@ export function LogLiftSheet({
     const { plates: p, remainder } = splitBarbell(unitP, total, b);
     return remainder > 0.001 ? null : p.map((w) => ({ id: plateId.current++, w }));
   };
+  // A rebuilt plate list keeps the id of every plate that stays (matched by weight, in order), so
+  // only the plates that are actually new slide on (remount audit #8, same as GymLoader's keepIds).
+  const keepIds = (prev: LoadedPlate[], next: LoadedPlate[]): LoadedPlate[] => {
+    const pool = [...prev];
+    return next.map((p) => {
+      const k = pool.findIndex((q) => q.w === p.w);
+      return k >= 0 ? pool.splice(k, 1)[0] : p;
+    });
+  };
   const startEx = initial?.exerciseId ?? exerciseId;
   const startW = parseNum(firstSeed.weight) || 0;
   const [bar, setBar] = useState(() => barFor(startEx));
@@ -646,7 +655,7 @@ export function LogLiftSheet({
     const kind = loaderFor(id);
     if (kind === 'barbell') {
       const p = w > 0 ? asPlates(w, b) : [];
-      if (p) setPlates(p);
+      if (p) setPlates((prev) => keepIds(prev, p));
       setTyped(!p);
     } else if (kind === 'stack') {
       const st = stepFor(id);
@@ -655,7 +664,7 @@ export function LogLiftSheet({
       setTyped(!next);
     } else if (kind === 'plates') {
       const h = w > 0 ? asHorn(w) : [];
-      if (h) setHorn(h);
+      if (h) setHorn((prev) => keepIds(prev, h));
       setSledOn(false);
       setTyped(!h);
     } else if (kind === 'assisted') {
