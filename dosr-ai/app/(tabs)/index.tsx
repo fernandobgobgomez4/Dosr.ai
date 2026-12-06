@@ -66,7 +66,7 @@ import { PlayedCard, TodayHand, handColors, type CardRect, type HandKey, type Ha
 import { plateOf } from '../../components/home/HandFaces';
 import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
 import { TodayPlan, todayPlan } from '../../components/home/TodayPlan';
-import { FoodLogSheet, LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
+import { LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
 import { GymStartSheet } from '../../components/gym/GymStartSheet';
 import { useGymToday } from '../../components/gym/GymMode';
 import { gymState, openGym, useGymBusy } from '../../lib/gymSession';
@@ -74,8 +74,7 @@ import { DAY_SHORT, dayName as planDayName, daysToNextLift, liftsFor } from '../
 import { firstPlanLift } from '../../lib/liftAnim';
 import { WaterLite } from '../../components/home/lite/WaterLite';
 import { usePour } from '../../components/water/pour';
-import { QuickLogLite } from '../../components/home/lite/QuickLogLite';
-import { LiftLite } from '../../components/home/lite/LiftLite';
+import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
 import { usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { fmt as fmtWater, toUnit as waterUnit, useWater } from '../../lib/water';
@@ -493,11 +492,7 @@ export default function HomeScreen() {
   const [playing, setPlaying] = useState<HandKey | null>(null);
   // Where the played card sits, so its sheet can draw it lifted above the shade.
   const [playRect, setPlayRect] = useState<{ key: HandKey; rect: CardRect } | null>(null);
-  // The lite loggers hand off to the full tools: the barcode panel, the full lift sheet.
-  // The scan sheet, and the meal picked in the quick log before Scan (true = none picked).
-  const [foodScan, setFoodScan] = useState<string | boolean>(false);
-  const [liftFull, setLiftFull] = useState(false);
-  // Gym Mode (components/gym): the K card plays today's planned day; "Log one lift" keeps the lite logger.
+  // Gym Mode (components/gym): the K card plays today's planned day; "Log one lift" opens the lift logger compact.
   const [liftOne, setLiftOne] = useState(false);
   // Frozen when the quick logger opens: its first set writes today's row, which moves the plan's
   // "next lift" on; the open sheet must keep logging the lift it opened with.
@@ -823,7 +818,7 @@ export default function HomeScreen() {
   const { paywallVisible, entitlementsKnown } = useRevenueCat();
   const tour = useTour();
   const homeClear =
-    profileReady && pathname === '/' && !paywallVisible && !sheetComing && !proAfterVerify && !gymToday.live && !showLog && !playing && !foodScan && !liftFull && !liftOne &&
+    profileReady && pathname === '/' && !paywallVisible && !sheetComing && !proAfterVerify && !gymToday.live && !showLog && !playing && !liftOne &&
     !bpOpen && !feelFor && !showStreakDetail;
   const tourAutoStart = tour.autoStart;
   const hasLit = lit != null;
@@ -959,7 +954,7 @@ export default function HomeScreen() {
         <GoalReachedCard />
         <WeekRecapCard streak={streak} />
         {/* Waits for the first log in week 1 (first-run inspection #3), like the streak chip. */}
-        {profileReady && !(inFirstWeek && !firstLogDone) && <FocusCard onShowLift={() => showCard('lift')} onLogBP={() => setBpOpen(true)} />}
+        {profileReady && !(inFirstWeek && !firstLogDone) && <FocusCard onShowLift={() => showCard('lift')} onLogBP={() => setBpOpen(true)} onLogFood={() => play('food')} />}
       </ScrollView>
 
       {howOftenOpen && unschedFirst && (
@@ -1006,23 +1001,23 @@ export default function HomeScreen() {
       )}
 
       {playing === 'water' && <WaterLite onClose={endPlay} above={playedCard} pour={waterPour} />}
-      {playing === 'food' && <QuickLogLite onClose={endPlay} onScan={(mealId) => { endPlay(); setTimeout(() => setFoodScan(mealId ?? true), MODAL_HANDOFF_MS); }} above={playedCard} />}
+      {playing === 'food' && <QuickLogSheet onClose={endPlay} above={playedCard} />}
       {playing === 'lift' && !liftOne && (
         <GymStartSheet above={playedCard} onClose={endPlay} onLogOne={() => { setLiftOneId(liftLiftId ?? null); setLiftOne(true); }} />
       )}
+      {/* One lift logger (12-06): compact on Home, "More" opens the full sheet in place; Change stays on this lift. */}
       {playing === 'lift' && liftOne && liftOneId && (
-        <LiftLite
-          exerciseId={liftOneId}
+        <LiftLogSheet
+          compact
+          startExerciseId={liftOneId}
           subtitle={gymToday.day ? `${planDayName(gymPlan, gymToday.day)} day · one quick lift` : undefined}
           onClose={() => { setLiftOne(false); endPlay(); }}
-          onFull={() => { setLiftOne(false); endPlay(); setTimeout(() => setLiftFull(true), MODAL_HANDOFF_MS); }}
           above={playedCard}
         />
       )}
-      {(liftFull || (playing === 'lift' && liftOne && !liftOneId)) && (
-        <LiftLogSheet startExerciseId={planFirst?.id ?? firstLift?.ex.id} onClose={() => { setLiftFull(false); setLiftOne(false); endPlay(); }} />
+      {playing === 'lift' && liftOne && !liftOneId && (
+        <LiftLogSheet startExerciseId={planFirst?.id ?? firstLift?.ex.id} onClose={() => { setLiftOne(false); endPlay(); }} />
       )}
-      {foodScan && <FoodLogSheet startOnScan mealId={typeof foodScan === 'string' ? foodScan : undefined} onClose={() => setFoodScan(false)} />}
 
       {showLog && (
         <LogModal

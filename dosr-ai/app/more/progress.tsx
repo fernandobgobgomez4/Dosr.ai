@@ -29,7 +29,6 @@ import {
   LIFT_EXERCISES,
   fmtLiftSet,
   sessionVolume,
-  sessionBest1RM,
   sessionTopWeight,
   type CustomExercise,
   type LiftSession,
@@ -618,7 +617,7 @@ export function ProgressScreen() {
             setShowLiftLog(false);
             setEditingSession(null);
           }}
-          onSave={(session) => {
+          onSave={(session, done) => {
             if (editingSession) {
               // Editing an existing session — replace in place, keep the
               // same id, skip the PR-detection mascot messages below.
@@ -630,17 +629,10 @@ export function ProgressScreen() {
               haptic('medium');
               return;
             }
-            // PR detection — compare the new session's best 1RM against the
-            // prior max for the same exercise, then fire the mascot.
-            const prior = liftSessions.filter((s) => s.exerciseId === session.exerciseId);
-            const priorBest =
-              prior.length > 0 ? Math.max(...prior.map((s) => sessionBest1RM(s.sets))) : 0;
-            const newBest = sessionBest1RM(session.sets);
-            setLiftSessions((prev) =>
-              [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) =>
-                a.date.localeCompare(b.date),
-              ),
-            );
+            // A new log: the sheet saved it set by set (one lift logger, 12-06). PR = the one rule
+            // (lib/lifts beatsPR), judged by the sheet against every other session of the lift.
+            const priorBest = done.prior;
+            const newBest = done.best1RM;
             setShowLiftLog(false);
             const allEx = allLiftExercises;
             const ex = allEx.find((e) => e.id === session.exerciseId);
@@ -648,7 +640,7 @@ export function ProgressScreen() {
             const setCount = `${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}`;
             // Log confirmation: a PR gets Ring → Shutter, every other session the
             // Shutter. Either owns the success haptic, on the frame it completes.
-            if (newBest > priorBest && priorBest > 0) {
+            if (done.pr) {
               const unit = isImperial ? 'lb' : 'kg';
               const fmt = (v: number) => (isImperial ? v * 2.20462 : v).toFixed(1);
               win.milestone({

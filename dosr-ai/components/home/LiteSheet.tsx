@@ -21,6 +21,8 @@ export function LiteSheet({
   look = 'modal',
   above,
   footer,
+  overlay,
+  scrollRef,
   children,
 }: {
   onClose: () => void;
@@ -29,6 +31,9 @@ export function LiteSheet({
   look?: 'kit' | 'modal';
   above?: React.ReactNode;
   footer?: React.ReactNode;
+  /** A full-cover layer drawn over the sheet inside the same Modal (iOS won't stack a second Modal). */
+  overlay?: React.ReactNode;
+  scrollRef?: React.Ref<Animated.ScrollView>;
   children: React.ReactNode;
 }) {
   const { colors } = useTheme();
@@ -83,13 +88,14 @@ export function LiteSheet({
               </Pressable>
             </View>
           </SheetGrip>
-          <SheetScroll drag={drag} automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }}>
+          <SheetScroll drag={drag} scrollRef={scrollRef} automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }}>
             {children}
           </SheetScroll>
           {footer ? <View style={{ paddingHorizontal: SPACE.lg, paddingBottom: 30 /* own geometry: scroll-end clearance */, paddingTop: SPACE.sm, gap: SPACE.sm }}>{footer}</View> : <View style={{ height: 0 }} />}
         </Animated.View>
         </Animated.View>
       </KeyboardAvoidingView>
+      {overlay}
       </SheetRoot>
     </Modal>
   );

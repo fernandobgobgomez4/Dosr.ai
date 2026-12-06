@@ -25,7 +25,7 @@ import { fonts, partAccents, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TY
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useLocalUserId, scopedKey } from '../../lib/localUserId';
-import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, estimate1RM, sessionBest1RM, type LiftExercise } from '../../lib/lifts';
+import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, beatsPR, estimate1RM, priorBest1RM, type LiftExercise } from '../../lib/lifts';
 import { liftAnim } from '../../lib/liftAnim';
 import { routeFor } from '../../lib/liftLoaders';
 import { fmtClock, secondsLeft, useRest } from '../../lib/restTimer';
@@ -237,10 +237,10 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   const reps = fix ? fix.reps : s.reps;
   const kgNow = fix ? (unit === 'lb' ? fix.display / LB : fix.display) : s.kg;
   const prior = useMemo(
-    () => sessionBest1RM(liftSessions.filter((x) => x.exerciseId === L.exerciseId && x.id !== L.sessionId).flatMap((x) => x.sets)),
+    () => priorBest1RM(liftSessions, L.exerciseId, [L.sessionId]),
     [liftSessions, L.exerciseId, L.sessionId],
   );
-  const pr = prior > 0 && estimate1RM(kgNow, reps) > prior;
+  const pr = beatsPR(prior, estimate1RM(kgNow, reps));
   const lastRef = useMemo(() => {
     const sx = liftSessions.filter((x) => x.exerciseId === L.exerciseId && x.id !== L.sessionId && x.date < w.date).sort((a, b) => b.date.localeCompare(a.date))[0];
     return sx;

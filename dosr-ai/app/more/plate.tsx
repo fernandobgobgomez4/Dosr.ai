@@ -25,6 +25,8 @@ import { useWinFeedback } from '../../components/winFeedback';
 import { MACROS, ZERO, dominantMacro, macroOf, timeLabel, useNutrition, type Macro } from '../../lib/nutritionPlan';
 import { fonts, SPACE, SIZE, RADIUS } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
+import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
+import { currentMeal } from '../../components/home/HandSheets';
 
 const r0 = (n: number) => Math.round(n);
 // iOS won't present a Modal while another is still dismissing (Home uses the same beat).
@@ -37,14 +39,15 @@ export default function PlateScreen() {
   const params = useLocalSearchParams<{ meal?: string; date?: string }>();
   const n = useNutrition(params.date || undefined);
   const kitchen = useKitchen();
-  const [mealId, setMealId] = useState(params.meal ?? (n.meals.find((m) => m.status === 'now') ?? n.meals[0])?.id);
-  const meal = n.meals.find((m) => m.id === mealId) ?? n.meals[0];
+  // Opens on the meal they're on now (the same pick as Quick log), not the day's first (12-06).
+  const [mealId, setMealId] = useState(params.meal);
+  const meal = n.meals.find((m) => m.id === mealId) ?? currentMeal(n.meals, n.isToday);
   const [sel, setSel] = useState<Macro>(() => {
     if (!meal || !n.hasTargets) return 'p';
     return MACROS.map((m) => ({ k: m.k, g: meal.target[m.k] - meal.eaten[m.k] })).sort((a, b) => b.g - a.g)[0].k;
   });
-  const [sheet, setSheet] = useState<'food' | 'scan' | 'meals' | 'options' | null>(null);
-  // The options -> scanner handoff waits a beat; a screen that closes first never opens it.
+  const [sheet, setSheet] = useState<'food' | 'scan' | 'meals' | 'options' | 'quick' | null>(null);
+  // The options -> scanner (or Quick log) handoff waits a beat; a screen that closes first never opens it.
   const handoff = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (handoff.current) clearTimeout(handoff.current);
@@ -331,7 +334,11 @@ export default function PlateScreen() {
           <Sheet onClose={() => setSheet(null)}>
             <SheetTitle title={meal.label} sub={`${meal.items.length} food${meal.items.length === 1 ? '' : 's'} on this plate`} onClose={() => setSheet(null)} />
             {[
-              { l: 'Quick log into this meal', icon: 'edit' as const, on: () => router.push({ pathname: '/more/quick-log', params: n.isToday ? { meal: meal.id } : { date: n.date, meal: meal.id } }) },
+              // The one Quick log sheet, on this meal; it's a Modal too, so it follows the options sheet down.
+              { l: 'Quick log into this meal', icon: 'edit' as const, on: () => {
+                  if (handoff.current) clearTimeout(handoff.current);
+                  handoff.current = setTimeout(() => setSheet((s) => s ?? 'quick'), MODAL_HANDOFF_MS);
+                } },
               // The scanner is its own Modal: iOS won't present it while this one is still closing,
               // so the options sheet drops first and the scanner follows (it never opened before).
               { l: 'Scan a barcode', icon: 'camera' as const, on: () => {
@@ -369,6 +376,19 @@ export default function PlateScreen() {
               </Pressable>
             ))}
           </Sheet>
+        )}
+
+        {sheet === 'quick' && (
+          <QuickLogSheet
+            date={n.isToday ? undefined : n.date}
+            meal={meal.id}
+            onClose={() => setSheet(null)}
+            // Already on the plate: "Open on the plate instead" just shows the meal it was on.
+            onPlate={(id) => {
+              if (id) setMealId(id);
+              setSheet(null);
+            }}
+          />
         )}
 
         {drop.ghost}

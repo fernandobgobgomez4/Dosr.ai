@@ -1,4 +1,4 @@
-// The Home quick lift logger (LiftLite) saves each set as it's added, so its session row
+// A new lift log (components/lifts/LogLiftSheet.tsx, compact on Home or full) saves each set as it's added, so its session row
 // changes while the sheet is open. Celebrations (first workout, PR) and the panda wait
 // until it closes, then judge the finished row: the same hold Gym Mode gets.
 import { useSyncExternalStore } from 'react';

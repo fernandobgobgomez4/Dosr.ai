@@ -21,7 +21,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
-import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, sessionBest1RM, type LiftSession } from '../../lib/lifts';
+import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, type LiftSession } from '../../lib/lifts';
 import { summarise, shortDate } from '../../lib/liftStats';
 import { liftAnim, liftMuscles, liftPoster } from '../../lib/liftAnim';
 
@@ -31,7 +31,7 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
   const onAccent = accentKey === 'rose' ? '#fff' : '#000';
   const router = useRouter();
   const win = useWinFeedback();
-  const { liftSessions, setLiftSessions, customExercises, setCustomExercises, unitSystem } = useAppData();
+  const { liftSessions, customExercises, setCustomExercises, unitSystem } = useAppData();
   const [body, setBody] = useState<'m' | 'f'>('m');
   const [phase, setPhase] = useState<string | null>(null);
   const [logging, setLogging] = useState(false);
@@ -76,13 +76,11 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
   }
 
   const muscles = liftMuscles(lift.id, lift.muscle);
-  const save = (session: Omit<LiftSession, 'id'>) => {
-    const priorBest = summary?.best1RM ?? 0;
-    const newBest = sessionBest1RM(session.sets);
-    setLiftSessions((prev) => [...prev, { id: `ls_${Date.now()}`, ...session }].sort((a, b) => a.date.localeCompare(b.date)));
+  // The sheet saved the lift set by set (one lift logger, 12-06); `done.pr` is the one PR rule.
+  const save = (session: Omit<LiftSession, 'id'>, done: { pr: boolean; best1RM: number }) => {
     setLogging(false);
-    if (session.exerciseId === lift.id && priorBest > 0 && newBest > priorBest) {
-      win.milestone({ title: 'New PR', body: `${lift.l} · est. 1RM ${show(newBest)} ${unit}`, pose: 'celebrating' });
+    if (session.exerciseId === lift.id && done.pr) {
+      win.milestone({ title: 'New PR', body: `${lift.l} · est. 1RM ${show(done.best1RM)} ${unit}`, pose: 'celebrating' });
     } else {
       win.small({ title: 'Lift logged', body: `${lift.l} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
     }

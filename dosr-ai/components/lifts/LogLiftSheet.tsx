@@ -2,7 +2,11 @@
 // the custom-exercise sheet it opens. Moved out of app/more/progress.tsx
 // (2026-09-24). The picker leads with Recent; sets are built one at a time
 // (weight, centred reps, Add set) with Last time, Go ↑ and live PR pace.
-import React, { useMemo, useRef, useState } from 'react';
+// One lift logger (12-06, lab "One logger per pillar"): `compact` is Home's quick layout (what
+// LiftLite was) on this same sheet and state; "More" opens the full sheet in place, scrolled to
+// the sets. A new log saves each set the moment it's added (as Gym Mode does), so closing the app
+// never loses one; Done just finishes the row. PRs follow lib/lifts priorBest1RM + beatsPR.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -15,6 +19,7 @@ import {
 import { Pressable } from '../Pressable';
 import Animated from 'react-native-reanimated';
 import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
+import { LiteSheet } from '../home/LiteSheet';
 import { useTheme } from '../../lib/ThemeContext';
 import { useOnAccent } from '../nutrition/kit';
 import { CARD_DEPTH } from '../../lib/depth';
@@ -26,8 +31,10 @@ import { Bounce } from '../Bounce';
 import {
   LIFT_EXERCISES,
   LIFT_EQUIP_LABEL,
+  beatsPR,
   estimate1RM,
   fmtLiftSet,
+  priorBest1RM,
   sessionVolume,
   sessionBest1RM,
   topSetOf,
@@ -50,6 +57,8 @@ import { StackLoader, STACK_STEPS, stackFor } from './StackLoader';
 import { parseNum } from '../../lib/numericField';
 import { startRest } from '../../lib/restTimer';
 import { RestPill } from './RestPill';
+import { setLiteLiftOpen } from '../../lib/liteLift';
+import { flushPersistentWrites } from '../../lib/storage';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../Input';
 const kgToLb = (kg: number) => kg * 2.20462;
@@ -344,6 +353,9 @@ export function LogLiftSheet({
   onClose,
   onSave,
   onDelete,
+  compact,
+  subtitle,
+  above,
 }: {
   unitSystem: string;
   customExercises: CustomExercise[];
@@ -354,13 +366,21 @@ export function LogLiftSheet({
   // Open straight on this lift (the lift detail's "Log <lift>" button).
   startExerciseId?: string;
   onClose: () => void;
-  onSave: (session: Omit<LiftSession, 'id'>) => void;
+  // A new log is already in the list when this fires (saved set by set): the caller only confirms it.
+  // An edit (`initial`) is the caller's to write. `pr` uses the one PR rule (lib/lifts beatsPR).
+  // `prior` is the best it had to beat (0 = the first session of this lift).
+  onSave: (session: Omit<LiftSession, 'id'>, done: { pr: boolean; best1RM: number; prior: number }) => void;
   // Editing only: offers "Delete session" under Save (the caller confirms).
   onDelete?: () => void;
+  // Home's quick layout (the K card's "Log one lift"): one lift, 1-2 taps, "More" for the rest.
+  compact?: boolean;
+  subtitle?: string;
+  // Home's played card, drawn lifted over the shade (compact only).
+  above?: React.ReactNode;
 }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
-  const { machineSetups, setMachineSetups, weights, setWeights } = useAppData();
+  const { machineSetups, setMachineSetups, weights, setWeights, setLiftSessions } = useAppData();
   // Swipe down closes (Alex 1.0.5), from the log and the exercise picker alike.
   // Sets added here are never thrown away by a stray tap, a swipe or Android back: closing a new
   // log that has sets saves it (same rule as Gym Mode and the Home quick logger). Edits still cancel.
@@ -379,7 +399,16 @@ export function LogLiftSheet({
   // Worked out once per change to the logged sessions, not on every stepper tap or keystroke
   // (B2 #3, 11-26): this sheet re-renders constantly mid-workout and the history only grows.
   const editingId = initial?.id;
-  const history = useMemo(() => sessions.filter((s) => s.id !== editingId), [sessions, editingId]);
+  // A new log's own row (written set by set): never part of "before", so it can't be its own PR bar.
+  const [ownId] = useState(() => `ls_${Date.now()}`);
+  const history = useMemo(() => sessions.filter((s) => s.id !== editingId && s.id !== ownId), [sessions, editingId, ownId]);
+  // Celebrations and the panda wait while a new log is open: its row changes with every set
+  // (the same hold Gym Mode gets, lib/liteLift.ts).
+  useEffect(() => {
+    if (initial) return;
+    setLiteLiftOpen(true);
+    return () => setLiteLiftOpen(false);
+  }, [initial]);
   const newest = useMemo(() => history.slice().sort(byNewest), [history]);
   const lastById = useMemo(() => {
     const m = new Map<string, LiftSession>();
@@ -560,6 +589,8 @@ export function LogLiftSheet({
     } else {
       applyWeight(onBar ? barbellTotal(bar, plates.map((p) => p.w)) : parseNum(weightText) || 0, id, b);
     }
+    // Sets already saved move with the lift they're now on.
+    if (sets.length) persist(sets, id);
   };
 
   const isBodyweight = exercise?.equip === 'bw';
@@ -597,15 +628,12 @@ export function LogLiftSheet({
   const assistedSet = (bwDisplay: number) => ({ weight: Math.max(0, Math.round((bwDisplay - assist) * 100) / 100), reps, assist });
 
   // PRs are judged against every other session of this exercise.
-  const priorBestKg = useMemo(
-    () => Math.max(0, ...history.filter((s) => s.exerciseId === exerciseId).map((s) => sessionBest1RM(s.sets))),
-    [history, exerciseId],
-  );
+  const priorBestKg = useMemo(() => priorBest1RM(history, exerciseId), [history, exerciseId]);
   const est = (x: { weight: number; reps: number }) => estimate1RM(toKg(x.weight), x.reps);
   const builderEst = builderOk ? est(builderSet) : 0;
   // Plate-loaded sets are already plates only (the sled never counts), so the pace reads the set.
   const prEst = builderEst;
-  const prPace = priorBestKg > 0 && prEst > priorBestKg;
+  const prPace = beatsPR(priorBestKg, prEst);
 
   const lastTime = lastSessionOf(exerciseId);
   const lastTop = topSet(lastTime);
@@ -664,16 +692,16 @@ export function LogLiftSheet({
     haptic('light');
     if (editing != null && editing < sets.length) {
       const at = editing;
-      setSets((prev) => prev.map((x, idx) => (idx === at ? set : x)));
+      commitSets(sets.map((x, idx) => (idx === at ? set : x)));
       setEditing(null);
       return;
     }
-    setSets((prev) => [...prev, set]);
+    commitSets([...sets, set]);
     // Rest starts by itself (lib/restTimer.ts), only when logging today, not when editing an old session.
     if (!initial && date === todayStr()) startRest(exerciseId, sets.length + 2, customExercises);
   };
   const removeSet = (i: number) => {
-    setSets((prev) => prev.filter((_, idx) => idx !== i));
+    commitSets(sets.filter((_, idx) => idx !== i));
     setEditing((e) => (e == null || e === i ? null : e > i ? e - 1 : e));
   };
   const tapSet = (i: number) => {
@@ -710,7 +738,39 @@ export function LogLiftSheet({
     return { ...x, pr };
   });
 
+  // A new log saves as it goes (port of LiftLite's persist, the same thing Gym Mode's Done does):
+  // the row is created on the first set, rewritten on every change, removed when the last set goes.
+  // An edit (`initial`) still saves only on Save, so closing it cancels.
+  const wrote = useRef(false);
+  const saved = useRef(false);
+  type Built = { weight: number; reps: number; assist?: number };
+  function persist(next: Built[], id = exerciseId, d = date) {
+    if (initial || saved.current) return;
+    if (!next.length) {
+      if (wrote.current) setLiftSessions((prev) => prev.filter((x) => x.id !== ownId));
+      wrote.current = false;
+      return;
+    }
+    const row: LiftSession = { id: ownId, date: d, exerciseId: id, sets: next.map(toStored), ...(notes ? { notes } : {}) };
+    wrote.current = true;
+    setLiftSessions((prev) =>
+      (prev.some((x) => x.id === ownId) ? prev.map((x) => (x.id === ownId ? row : x)) : [...prev, row]).sort((a, b) => a.date.localeCompare(b.date)),
+    );
+    flushPersistentWrites(); // an app kill right after the tap still keeps the set (as Gym Mode's Done)
+  }
+  function commitSets(next: Built[]) {
+    setSets(next);
+    persist(next);
+  }
+  const pickDate = (d: string) => {
+    setDate(d);
+    if (sets.length) persist(sets, exerciseId, d);
+  };
+
+  // A new log's button: its sets are already in, so it only finishes.
+  const doneLabel = `Done · ${sets.length} set${sets.length === 1 ? '' : 's'} saved`;
   const save = () => {
+    if (saved.current) return;
     // A body weight still in the box: commit it now (the press didn't blur it). With no set on the
     // list, it also makes the builder's assisted set loggable.
     let out = validSets;
@@ -745,7 +805,18 @@ export function LogLiftSheet({
       const kg = parseNum(toKg(bwSave).toFixed(2));
       setWeights((prev) => [...prev.filter((w) => w.date !== date), { date, kg }].sort((a, b) => a.date.localeCompare(b.date)));
     }
-    onSave({ date, exerciseId, sets: out, notes });
+    const session = { date, exerciseId, sets: out, notes };
+    const best1RM = sessionBest1RM(out);
+    if (!initial) {
+      // The row is already there set by set; this writes its final form (notes, or the builder's one set).
+      const row: LiftSession = { id: ownId, ...session };
+      setLiftSessions((prev) =>
+        (prev.some((x) => x.id === ownId) ? prev.map((x) => (x.id === ownId ? row : x)) : [...prev, row]).sort((a, b) => a.date.localeCompare(b.date)),
+      );
+      flushPersistentWrites();
+      saved.current = true;
+    }
+    onSave(session, { pr: !initial && beatsPR(priorBestKg, best1RM), best1RM, prior: priorBestKg });
   };
 
   const dismiss = () => {
@@ -832,82 +903,7 @@ export function LogLiftSheet({
   };
   const stepTxt = { fontSize: SIZE.xl, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' as const };
 
-  return (
-    <Modal visible transparent animationType="slide" onRequestClose={showCustom ? () => setShowCustom(false) : dismiss}>
-      <SheetRoot>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
-          <Pressable style={{ flex: 1 }} onPress={dismiss} />
-          <Animated.View
-            style={[{
-              backgroundColor: colors.surface,
-              borderTopLeftRadius: RADIUS.sheet,
-              borderTopRightRadius: RADIUS.sheet,
-              borderWidth: 1,
-              borderColor: colors.border,
-              maxHeight: '92%',
-            }, drag.style]}
-          >
-            <SheetGrip drag={drag} color={colors.border} />
-            <SheetScroll
-              drag={drag}
-              contentContainerStyle={{ paddingTop: SPACE.sm, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
-              keyboardShouldPersistTaps="handled"
-            >
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-start',
-                  marginBottom: SPACE.md,
-                }}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                    style={{
-                      fontSize: SIZE.xs,
-                      color: colors.mutedHi,
-                      fontWeight: '600',
-                      fontFamily: fonts.semibold,
-                      letterSpacing: 1.1,
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    {initial ? 'Edit lift' : 'Log lift'}
-                  </Text>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                    style={{
-                      fontSize: SIZE.lg,
-                      fontWeight: '800',
-                      color: colors.white,
-                      fontFamily: fonts.extrabold,
-                      letterSpacing: -0.475,
-                      marginTop: 2,
-                    }}
-                  >
-                    {pickerOpen ? 'Choose exercise' : exercise?.l || 'Pick an exercise'}
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={dismiss}
-                  hitSlop={6}
-                  accessibilityLabel="Close"
-                  style={{
-                    backgroundColor: colors.sub,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: RADIUS.md,
-                    width: 36,
-                    height: 36,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Icon name="x" size={13} color={colors.muted} />
-                </Pressable>
-              </View>
-
-              {pickerOpen ? (
+  const content = pickerOpen ? (
                 <>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.sm }}>
                     <Pressable
@@ -1218,7 +1214,7 @@ export function LogLiftSheet({
 
                   <View>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Date</Text>
-                    <DatePickerField value={date} onChange={setDate} />
+                    <DatePickerField value={date} onChange={pickDate} />
                   </View>
 
                   {/* The set being built. Barbell, dumbbell, pin-stack and
@@ -1528,6 +1524,12 @@ export function LogLiftSheet({
 
                   <Pressable
                     onPress={addSet}
+                    onLayout={(e) => {
+                      if (!scrollToSets.current) return;
+                      scrollToSets.current = false;
+                      const y = Math.max(0, bodyY.current + e.nativeEvent.layout.y - SPACE.xl);
+                      requestAnimationFrame(() => scrollRef.current?.scrollTo({ y, animated: true }));
+                    }}
                     disabled={!builderOk && !bwWaiting}
                     style={{
                       minHeight: 48,
@@ -1707,9 +1709,11 @@ export function LogLiftSheet({
                         letterSpacing: -0.13,
                       }}
                     >
-                      {saveLive
-                        ? `Save session · ${Math.max(1, validSets.length)} ${validSets.length > 1 ? 'sets' : 'set'}`
-                        : 'Add at least one set'}
+                      {!initial && sets.length > 0
+                        ? doneLabel
+                        : saveLive
+                          ? `Save session · ${Math.max(1, validSets.length)} ${validSets.length > 1 ? 'sets' : 'set'}`
+                          : 'Add at least one set'}
                     </Text>
                   </Bounce>
                   {initial && onDelete && (
@@ -1725,14 +1729,8 @@ export function LogLiftSheet({
                   {/* The Lift home's next lesson, last and quiet (Learn families B, 12-05). New logs only. */}
                   {!initial ? <FamilyLessonRow family="lift" onLeave={dismiss} /> : null}
                 </View>
-              )}
-            </SheetScroll>
-          </Animated.View>
-        </View>
-      </KeyboardAvoidingView>
-      </SheetRoot>
-
-      {showCustom && (
+              );
+  const customEl = showCustom && (
         <CustomExerciseSheet
           onClose={() => setShowCustom(false)}
           onSave={(ex) => {
@@ -1741,7 +1739,281 @@ export function LogLiftSheet({
             pickExercise(ex.id);
           }}
         />
+      );
+  // ── Compact: Home's quick layout (was components/home/lite/LiftLite.tsx), on this sheet's state ──
+  const [more, setMore] = useState(false);
+  const scrollRef = useRef<Animated.ScrollView>(null);
+  // "More": the full sheet opens in place (same sets), scrolled down to Add set and the sets,
+  // once the full body has laid out (Add set's onLayout).
+  const bodyY = useRef(0);
+  const scrollToSets = useRef(false);
+  // Assisted lifts need the body-weight box, which only the full sheet has.
+  const showCompact = !!compact && !more && !pickerOpen && loader !== 'assisted';
+  const cw = isNaN(builderWeight) ? 0 : builderWeight;
+  const nudgeCompact = (dir: 1 | -1) => {
+    haptic('tick');
+    applyWeight(Math.max(0, Math.round((cw + dir * goStep) * 100) / 100));
+  };
+  const cStep = { width: 46, height: 46, borderRadius: RADIUS.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center' as const, justifyContent: 'center' as const };
+  const cStepTxt = { fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: colors.white };
+  const cLS = { fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, letterSpacing: 1, textTransform: 'uppercase' as const };
+  const prTag = prPace ? noteEl : undefined;
+  const compactEl = (
+    <>
+      <Pressable
+        onPress={() => setPickerOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Pick another lift"
+        style={{ backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontSize: SIZE.md, fontFamily: fonts.extrabold, letterSpacing: -0.2 }}>{exercise?.l ?? 'Lift'}</Text>
+          {exercise && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 1 }}>{exercise.muscle} · {LIFT_EQUIP_LABEL[exercise.equip] || exercise.equip}</Text>}
+        </View>
+        <View style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, minHeight: 34, paddingHorizontal: SPACE.md, justifyContent: 'center' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.em }}>Change</Text>
+        </View>
+      </Pressable>
+
+      {onBar ? (
+        <BarbellLoader
+          unit={unitP}
+          plates={plates}
+          bar={bar}
+          barOptions={barOptionsFor(exerciseId)}
+          newestId={newestPlate}
+          note={prTag}
+          onChange={(next, added) => {
+            setPlates(next);
+            setNewestPlate(added);
+          }}
+          onBar={setBar}
+        />
+      ) : (
+        <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, padding: SPACE.md, gap: SPACE.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cLS}>{isBodyweight ? 'Added weight' : 'Weight'}</Text>
+            {prTag}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.lg }}>
+            <Pressable onPress={() => nudgeCompact(-1)} accessibilityLabel={`${goStep} ${weightUnit} lighter`} style={cStep}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cStepTxt}>−</Text>
+            </Pressable>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ minWidth: 90, textAlign: 'center', fontSize: SIZE.display, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>
+              {cw || 'bw'}
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi }}> {weightUnit}</Text>
+            </Text>
+            <Pressable onPress={() => nudgeCompact(1)} accessibilityLabel={`${goStep} ${weightUnit} heavier`} style={cStep}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cStepTxt}>+</Text>
+            </Pressable>
+          </View>
+        </View>
       )}
+
+      {lastTime && lastTop && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingLeft: SPACE.md, paddingRight: SPACE.sm }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[cLS, { marginBottom: 1 }]}>Last time</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>{lastTime.sets.map(fmtSet).join(' · ')}</Text>
+          </View>
+          <Pressable onPress={() => load(shown(lastTop.weight), lastTop.reps)} style={{ minHeight: 44, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.text }}>{lastTop.weight > 0 ? `Load ${shown(lastTop.weight)}` : `Load ×${lastTop.reps}`}</Text>
+          </Pressable>
+          {lastTop.weight > 0 && (
+            <Pressable onPress={() => load(Math.round((shown(lastTop.weight) + goStep) * 100) / 100, lastTop.reps)} style={{ minHeight: 44, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: colors.em }}>Go {Math.round((shown(lastTop.weight) + goStep) * 100) / 100} ↑</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+
+      <View style={{ alignItems: 'center', gap: SPACE.sm }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cLS}>Reps</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.lg }}>
+          <Pressable onPress={() => { haptic('tick'); setReps((r) => Math.max(1, r - 1)); }} accessibilityLabel="One rep fewer" style={cStep}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cStepTxt}>−</Text>
+          </Pressable>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.display, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 50, textAlign: 'center' }}>{reps}</Text>
+          <Pressable onPress={() => { haptic('tick'); setReps((r) => Math.min(100, r + 1)); }} accessibilityLabel="One rep more" style={cStep}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cStepTxt}>+</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Rest counts down here while the sheet is up (the floating pill sits under this Modal). */}
+      <RestPill />
+      <Pressable
+        onPress={addSet}
+        disabled={!builderOk}
+        accessibilityRole="button"
+        style={{ height: 48, borderRadius: RADIUS.md, backgroundColor: colors.emDim, borderWidth: 1, borderColor: builderOk ? colors.emLine : colors.border, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: builderOk ? colors.em : colors.muted }}>
+          {builderOk ? `${editing != null ? `Update set ${editing + 1}` : 'Add set'} · ${builderSet.weight > 0 ? builderSet.weight : 'bw'} × ${reps}` : `Enter a weight in ${weightUnit}`}
+        </Text>
+      </Pressable>
+
+      {setRows.length > 0 && (
+        <View style={{ gap: SPACE.sm }}>
+          {setRows.map((x, i) => { // index key: items have no identity (sets; editing tracks the position)
+            const on = editing === i;
+            return (
+              <Pressable
+                key={i}
+                onPress={() => tapSet(i)}
+                accessibilityRole="button"
+                accessibilityHint={on ? 'Stops editing this set' : 'Edit this set'}
+                accessibilityState={{ selected: on }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, backgroundColor: on ? colors.emDim : colors.card, borderWidth: 1, borderColor: on ? colors.em : colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}
+              >
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted, width: 14 }}>{i + 1}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>{x.weight > 0 ? x.weight : 'bw'}×{x.reps}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>est. 1RM {Math.round(toDisplay(est(x)))}</Text>
+                {x.pr && (
+                  <View style={{ backgroundColor: colors.em, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: onAccent }}>PR</Text>
+                  </View>
+                )}
+                <Pressable onPress={() => removeSet(i)} hitSlop={12} accessibilityLabel={`Remove set ${i + 1}`}>
+                  <Icon name="x" size={11} color={colors.muted} />
+                </Pressable>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+      {/* The Lift home's next lesson, last and quiet (Learn families B, 12-05) */}
+      <FamilyLessonRow family="lift" onLeave={dismiss} />
+    </>
+  );
+
+  if (compact) {
+    return (
+      <LiteSheet
+        title={pickerOpen ? 'Choose exercise' : 'Log a lift'}
+        sub={pickerOpen ? undefined : subtitle}
+        onClose={showCustom ? () => setShowCustom(false) : dismiss}
+        above={above}
+        scrollRef={scrollRef}
+        overlay={customEl}
+        footer={
+          showCompact ? (
+            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+              <Pressable
+                onPress={() => {
+                  haptic('tick');
+                  scrollToSets.current = true;
+                  setMore(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="More: date, machine setup, notes"
+                style={{ height: 52, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}
+              >
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.text }}>More</Text>
+                <Icon name="chevU" size={12} color={colors.mutedHi} strokeWidth={2.4} />
+              </Pressable>
+              <Pressable
+                onPress={save}
+                disabled={!saveLive}
+                accessibilityRole="button"
+                style={{ flex: 1, height: 52, borderRadius: RADIUS.lg, backgroundColor: saveLive ? colors.em : colors.card, borderWidth: saveLive ? 0 : 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.black, color: saveLive ? onAccent : colors.mutedHi }}>
+                  {sets.length ? doneLabel : saveLive ? `Save lift · ${builderSet.weight > 0 ? builderSet.weight : 'bw'} × ${reps}` : 'Add at least one set'}
+                </Text>
+              </Pressable>
+            </View>
+          ) : undefined
+        }
+      >
+        {showCompact ? compactEl : <View onLayout={(e) => { bodyY.current = e.nativeEvent.layout.y; }}>{content}</View>}
+      </LiteSheet>
+    );
+  }
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={showCustom ? () => setShowCustom(false) : dismiss}>
+      <SheetRoot>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={dismiss} />
+          <Animated.View
+            style={[{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: RADIUS.sheet,
+              borderTopRightRadius: RADIUS.sheet,
+              borderWidth: 1,
+              borderColor: colors.border,
+              maxHeight: '92%',
+            }, drag.style]}
+          >
+            <SheetGrip drag={drag} color={colors.border} />
+            <SheetScroll
+              drag={drag}
+              contentContainerStyle={{ paddingTop: SPACE.sm, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  marginBottom: SPACE.md,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                    style={{
+                      fontSize: SIZE.xs,
+                      color: colors.mutedHi,
+                      fontWeight: '600',
+                      fontFamily: fonts.semibold,
+                      letterSpacing: 1.1,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {initial ? 'Edit lift' : 'Log lift'}
+                  </Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                    style={{
+                      fontSize: SIZE.lg,
+                      fontWeight: '800',
+                      color: colors.white,
+                      fontFamily: fonts.extrabold,
+                      letterSpacing: -0.475,
+                      marginTop: 2,
+                    }}
+                  >
+                    {pickerOpen ? 'Choose exercise' : exercise?.l || 'Pick an exercise'}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={dismiss}
+                  hitSlop={6}
+                  accessibilityLabel="Close"
+                  style={{
+                    backgroundColor: colors.sub,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: RADIUS.md,
+                    width: 36,
+                    height: 36,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="x" size={13} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              {content}
+            </SheetScroll>
+          </Animated.View>
+        </View>
+      </KeyboardAvoidingView>
+      </SheetRoot>
+
+      {customEl}
     </Modal>
   );
 }

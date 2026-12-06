@@ -1,0 +1,582 @@
+// Quick log, the one food logger (lab "One logger per pillar", 12-06): what used to be
+// three (Home's lite sheet, the full Quick log screen, the Plate's quick log) is this
+// one sheet, built to Alex's "Quick log" artboard (QuickLog.dc.html): the meal chips,
+// the big text box, the three input modes (snap · say · scan), the Recent row (tap to
+// add, favourites starred), the parsed items with their stickers and tags, the "after
+// this" tile, Log / Open on the plate instead. Every food entry point opens it on the
+// right meal: Hand Q card, Next up, FocusCard, the Food page, the Plate's ⋯ menu, the
+// Blade and the lesson (through app/more/quick-log.tsx).
+// Matching runs on the phone (lib/quickParse.ts). Snap it sends a photo to the AI, which
+// only NAMES the foods and guesses grams; that comes back as a line of text and goes
+// through the same matcher, so the user sees and fixes it like anything typed. Scan opens
+// the food panel's barcode scanner and ADDS the food to the list, keeping what's typed.
+// Say it (11-10): the mic dictates into the same text box (lib/voice.ts).
+// The camera, the scanner and the swap panel are their own presented views: iOS won't
+// present one over this sheet, so the sheet steps aside a beat first and comes back after.
+// Its state lives here, above the sheet, so nothing typed is lost on the way.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, ScrollView, Text, View } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
+import { useRouter } from 'expo-router';
+import { Pressable } from '../Pressable';
+import { Icon } from '../Icon';
+import { ShutterLoader } from '../ShutterLoader';
+import { A, BOLD, Btn, Chip, MONO, NoteBox, Tag, round, useKit } from './kit';
+import { Sticker, stickerFor } from './plate';
+import { FoodSheet } from './FoodSheet';
+import { amountLabel, stepOf } from './amount';
+import { VoiceButton, VoiceStatus } from './VoiceButton';
+import { LiteSheet } from '../home/LiteSheet';
+import { currentMeal } from '../home/HandSheets';
+import { FamilyLessonRow } from '../learn/FamilyLessonRow';
+import { useWinFeedback } from '../winFeedback';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { aiFail, photoToText } from '../../lib/nutritionAi';
+import { haptic } from '../../lib/haptics';
+import { useAppData } from '../../lib/AppDataContext';
+import { useKitchen } from '../../lib/kitchen';
+import type { Food } from '../../lib/foods';
+import { parseQuickLog, type Parsed } from '../../lib/quickParse';
+import { useDictation } from '../../lib/voice';
+import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition, type MealState, mealLogged } from '../../lib/nutritionPlan';
+import { fonts, RADIUS, SPACE, SIZE } from '../../lib/theme';
+import { AppTextInput } from '../Input';
+
+/** "4:30" — the artboard's chip time, without the a/p suffix timeLabel adds. */
+const clock = (hhmm: string) => timeLabel(hhmm).replace(/[ap]$/, '');
+// iOS won't present a Modal while another is still dismissing (Home and the Plate use the same beat).
+const MODAL_HANDOFF_MS = 450;
+// Items added from the scanner or the Recent row sit after the parsed chunks, keyed from 1000 up so
+// the per-index edits apply to both the same way. Each one keeps its own number for life, so
+// taking one off never shifts another's edits.
+const EXTRA_BASE = 1000;
+const RECENT_CHIPS = 12;
+
+type Item = Parsed & { i: number };
+type Extra = { n: number; food: Food; servings: number };
+
+// ── The artboard's own icons (Icon has none of these shapes) ─────────────────
+function SnapIcon({ color }: { color: string }) {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round">
+      <Path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2" />
+      <Circle cx={12} cy={12} r={3.5} />
+    </Svg>
+  );
+}
+function ScanIcon({ color }: { color: string }) {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round">
+      <Path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 9v6M12 9v6M16 9v6" />
+    </Svg>
+  );
+}
+function Dumbbell({ color }: { color: string }) {
+  return (
+    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={3} strokeLinecap="round">
+      <Path d="M7 12h10" />
+      <Rect x={3} y={8.5} width={4} height={7} rx={1.5} fill={color} />
+      <Rect x={17} y={8.5} width={4} height={7} rx={1.5} fill={color} />
+    </Svg>
+  );
+}
+
+/** The 54 px square mode button (snap, scan): card fill, 2 px border, 5 px bottom edge, 18 px radius. */
+function ModeSquare({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
+  const k = useKit();
+  return (
+    <Pressable
+      onPress={() => {
+        haptic('light');
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{ width: 54, height: 54, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center' }}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+/**
+ * `meal` opens on that plan meal (else the one that's up now); `date` logs into a past day.
+ * `onPlate` replaces "Open on the plate instead" when the sheet already sits on the Plate.
+ * `above` is Home's played card, drawn lifted over the shade.
+ */
+export function QuickLogSheet({
+  onClose,
+  date,
+  meal: mealParam,
+  above,
+  onPlate,
+}: {
+  onClose: () => void;
+  date?: string;
+  meal?: string;
+  above?: React.ReactNode;
+  onPlate?: (mealId?: string) => void;
+}) {
+  const router = useRouter();
+  const k = useKit();
+  const win = useWinFeedback();
+  const n = useNutrition(date || undefined);
+  const { nutritionCustomFoods, nutritionLogs } = useAppData();
+  const kitchen = useKitchen();
+  const { isPaid, presentPaywall } = useRevenueCat();
+
+  const [text, setText] = useState('');
+  const [focused, setFocused] = useState(false);
+  // The meal you picked, else the one that's up now (follows the plan once it loads).
+  const [picked, setMeal] = useState<string | undefined>(mealParam);
+  const meal = picked && n.meals.some((m) => m.id === picked) ? picked : currentMeal(n.meals, n.isToday)?.id;
+  // Edits on top of the parse, keyed by the chunk's position (null = removed).
+  const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
+  // New text: carry each pick over to the same item in the new parse (audit 11-18), matched by
+  // the chunk's own words (first unused copy, in order), instead of wiping every swap and serving on
+  // each keystroke. A chunk whose words changed starts fresh; scanned and Recent extras are kept as is.
+  const textNow = useRef(text);
+  // The last parse, reused: a keystroke parses the new text once, not three times (C3 #14).
+  const lastParse = useRef<{ text: string; foods: typeof nutritionCustomFoods; out: Parsed[] } | null>(null);
+  const parseOnce = (t: string) => {
+    const c = lastParse.current;
+    if (c && c.text === t && c.foods === nutritionCustomFoods) return c.out;
+    const out = parseQuickLog(t, nutritionCustomFoods);
+    lastParse.current = { text: t, foods: nutritionCustomFoods, out };
+    return out;
+  };
+  const setTextKeep = (next: string) => {
+    const before = parseOnce(textNow.current).map((p) => p.text.toLowerCase());
+    const after = parseOnce(next).map((p) => p.text.toLowerCase());
+    textNow.current = next;
+    setText(next);
+    setEdits((prev) => {
+      const out: Record<number, Partial<Parsed> | null> = {};
+      const used = new Set<number>();
+      for (const [key, v] of Object.entries(prev)) {
+        const i = Number(key);
+        if (i >= EXTRA_BASE) {
+          out[i] = v;
+          continue;
+        }
+        const words = before[i];
+        if (words == null) continue;
+        // Edits come in index order, so the first unused copy keeps "egg, egg" picks in order.
+        const j = after.findIndex((w, idx) => w === words && !used.has(idx));
+        if (j >= 0) {
+          used.add(j);
+          out[j] = v;
+        }
+      }
+      return out;
+    });
+  };
+  // Foods the scanner or the Recent row added, after the typed ones.
+  const [extras, setExtras] = useState<Extra[]>([]);
+  const extraN = useRef(0);
+  const addExtra = (food: Food, servings: number) => {
+    const no = extraN.current++;
+    setExtras((xs) => [...xs, { n: no, food, servings }]);
+  };
+
+  // Recent row (11-11): favourites first, then what you logged last, each at the amount you had
+  // last time. Tapping one adds it to the list below; Log saves.
+  const recentRow = useMemo(() => {
+    const lastServings = new Map<string, number>();
+    for (const l of nutritionLogs) if (l.servings > 0) lastServings.set(l.foodId, l.servings);
+    const byId = new Map(n.recentFoods.map((f) => [f.id, f]));
+    const favs = n.favorites.map((id) => byId.get(id)).filter((f): f is NonNullable<typeof f> => !!f);
+    const seen = new Set<string>();
+    return [...favs, ...n.recentFoods]
+      .filter((f) => (seen.has(f.id) ? false : (seen.add(f.id), true)))
+      .slice(0, RECENT_CHIPS)
+      .map((food) => ({ food, servings: lastServings.get(food.id) ?? 1, fav: n.favorites.includes(food.id) }));
+  }, [nutritionLogs, n.recentFoods, n.favorites]);
+
+  // The sheet steps aside for the camera, the scanner and the swap panel, then comes back.
+  const [shown, setShown] = useState(true);
+  const [panel, setPanel] = useState<'scan' | number | null>(null);
+  const beat = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (beat.current) clearTimeout(beat.current);
+  }, []);
+  const stepAside = (then: () => void) => {
+    setShown(false);
+    if (beat.current) clearTimeout(beat.current);
+    beat.current = setTimeout(then, MODAL_HANDOFF_MS);
+  };
+  const comeBack = () => {
+    if (beat.current) clearTimeout(beat.current);
+    beat.current = setTimeout(() => setShown(true), MODAL_HANDOFF_MS);
+  };
+  const closePanel = () => {
+    setPanel(null);
+    comeBack();
+  };
+
+  const [snap, setSnap] = useState<'idle' | 'busy' | { error: string; paywall?: boolean; settings?: boolean } | 'done'>('idle');
+  // Say it: what you say lands in the box after anything already typed, live, and parses like typing.
+  const voice = useDictation((t) => {
+    setTextKeep(t.slice(0, 1000));
+  });
+
+  // Camera first; no camera permission falls back to the photo library.
+  const runSnap = async () => {
+    try {
+      const cam = await ImagePicker.requestCameraPermissionsAsync();
+      const res = cam.granted
+        ? await ImagePicker.launchCameraAsync({ quality: 0.7, mediaTypes: ['images'] })
+        : (await ImagePicker.requestMediaLibraryPermissionsAsync()).granted
+          ? await ImagePicker.launchImageLibraryAsync({ quality: 0.7, mediaTypes: ['images'] })
+          : null;
+      comeBack();
+      // No camera and no photo access: say so (it used to do nothing, a dead button).
+      if (!res) {
+        setSnap({ error: "DOSR-AI can't reach your camera or photos. Turn access on in Settings, or type it.", settings: true });
+        return;
+      }
+      if (res.canceled || !res.assets?.[0]) return;
+      setSnap('busy');
+      // 1024 px wide is plenty to tell rice from quinoa, and keeps the upload small.
+      const small = await ImageManipulator.manipulateAsync(res.assets[0].uri, [{ resize: { width: 1024 } }], {
+        compress: 0.7,
+        format: ImageManipulator.SaveFormat.JPEG,
+        base64: true,
+      });
+      const r = await photoToText(small.base64 ?? '', 'image/jpeg');
+      if (!r.ok) {
+        const f = aiFail(r.reason, isPaid);
+        setSnap({ error: f.text, paywall: f.paywall });
+        return;
+      }
+      if (!r.data) {
+        setSnap({ error: "Couldn't spot any food in that photo. Try again closer up, or type it." });
+        return;
+      }
+      haptic('success');
+      setTextKeep(textNow.current.trim() ? `${textNow.current.trim()}, ${r.data}` : r.data);
+      setSnap('done');
+    } catch {
+      comeBack();
+      setSnap({ error: 'Something went wrong with that photo. Try again, or type it.' });
+    }
+  };
+  const snapIt = () => {
+    // A new try starts clean: an old "can't reach your camera" goes once access is back.
+    setSnap((s) => (typeof s === 'object' ? 'idle' : s));
+    stepAside(() => void runSnap());
+  };
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- parseOnce reads the same two inputs
+  const parsed = useMemo(() => parseOnce(text), [text, nutritionCustomFoods]);
+  const items: Item[] = [
+    ...parsed.map((p, i) => ({ p, i })),
+    ...extras.map((e) => ({ p: { text: e.food.name, food: e.food, servings: e.servings, guessedSize: false } as Parsed, i: EXTRA_BASE + e.n })),
+  ]
+    .map(({ p, i }) => (edits[i] === null ? null : { ...p, ...(edits[i] ?? {}), i }))
+    .filter((x): x is Item => !!x);
+  const matched = items.filter((x) => x.food && x.servings > 0);
+  const onList = new Set(items.filter((x) => x.i >= EXTRA_BASE && x.food).map((x) => x.food!.id));
+  const target: MealState | undefined = n.meals.find((m) => m.id === meal);
+  const after = matched.reduce((s, x) => addTotals(s, totalsOf(x.food!, x.servings)), target?.eaten ?? ZERO);
+  const fit = target && target.target.cal > 0 ? after.cal / target.target.cal : 1;
+  const verdict = fit > 1.1 ? { text: 'Over', color: A.amber } : fit < 0.9 ? { text: 'Under', color: A.gray } : { text: 'On target', color: k.accent };
+
+  const step = (x: Item, dir: 1 | -1) => {
+    const s = stepOf(x.food!);
+    const next = x.servings + dir * s;
+    // Stepping below half a portion takes the item off the list (the plate does the same).
+    if (next < s * 0.5) setEdits((e) => ({ ...e, [x.i]: null }));
+    else setEdits((e) => ({ ...e, [x.i]: { ...(e[x.i] ?? {}), servings: next, guessedSize: false } }));
+  };
+
+  const logged = useRef(false);
+  const logAll = () => {
+    if (!meal || !matched.length || logged.current) return;
+    logged.current = true;
+    for (const x of matched) n.addFood(x.food!, meal, x.servings);
+    win.small({ title: `${matched.length} logged`, body: target ? `on ${target.label.toLowerCase()}` : undefined, icon: 'flame' });
+    onClose();
+  };
+  // Leaving for another screen: the sheet closes first, then the screen opens.
+  const leave = (go: () => void) => {
+    onClose();
+    setTimeout(go, MODAL_HANDOFF_MS);
+  };
+  const openPlate = () => {
+    if (onPlate) return onPlate(meal);
+    leave(() => router.push({ pathname: '/more/plate', params: { ...(meal ? { meal } : {}), ...(date ? { date } : {}) } } as never));
+  };
+
+  const swapItem = typeof panel === 'number' ? items.find((x) => x.i === panel) : undefined;
+  const itemCount = `${items.length} item${items.length === 1 ? '' : 's'}`;
+  const logLabel = `Log ${matched.length} item${matched.length === 1 ? '' : 's'}`;
+
+  return (
+    <>
+      {shown && (
+        <LiteSheet
+          look="kit"
+          title="Quick log"
+          sub={target ? (n.hasTargets ? `${target.label} · ${round(target.target.cal).toLocaleString()} kcal planned` : target.label) : 'Say it, type it, snap it. We sort it out.'}
+          onClose={onClose}
+          above={above}
+          footer={
+            <>
+              {matched.length > 0 && <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} />}
+              <Btn label="Open on the plate instead" kind="secondary" size="lg" onPress={openPlate} />
+            </>
+          }
+        >
+          {/* which meal */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginRight: -SPACE.lg }} contentContainerStyle={{ gap: SPACE.sm, paddingRight: SPACE.lg }}>
+            {n.meals.map((m) => {
+              const on = m.id === meal;
+              const label =
+                m.status === 'now' && !mealLogged(m) ? `${m.label} · now` : mealLogged(m) ? `${m.label} ✓` : m.kind === 'snack' ? m.label : `${m.label} · ${clock(m.time)}`;
+              const lifts = m.kind === 'pre' || m.kind === 'post';
+              if (!on && m.status === 'done')
+                return (
+                  <Pressable
+                    key={m.id}
+                    onPress={() => {
+                      haptic('light');
+                      setMeal(m.id);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: false }}
+                    style={{ height: 38, paddingHorizontal: 14 /* own geometry: matches the kit Chip at 38 */, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line2, justifyContent: 'center' }}
+                  >
+                    <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.dim }}>{label}</Text>
+                  </Pressable>
+                );
+              return (
+                <Chip
+                  key={m.id}
+                  label={label}
+                  on={on}
+                  color="white"
+                  height={38}
+                  onPress={() => setMeal(m.id)}
+                  left={lifts ? <Dumbbell color={on ? A.ink : k.white} /> : undefined}
+                  style={{ gap: SPACE.sm }}
+                />
+              );
+            })}
+            <Chip label="+ New" height={38} onPress={() => leave(() => router.push('/more/nutrition-goals' as never))} accessibilityLabel="Add a meal in Goals" />
+          </ScrollView>
+
+          {/* input */}
+          <NoteBox minHeight={92} style={{ borderRadius: RADIUS.lg, borderColor: focused || text ? k.white : k.line }}>
+            <AppTextInput
+              maxLength={1000}
+              value={text}
+              onChangeText={setTextKeep}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              multiline
+              placeholder="“two scoops of rice, a banana and a scoop of whey”"
+              placeholderTextColor={A.muted}
+              style={{ fontSize: SIZE.md, ...BOLD, color: k.white, lineHeight: 22, padding: 0, minHeight: 66, textAlignVertical: 'top' }}
+            />
+          </NoteBox>
+
+          {/* input modes: snap · say · scan */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md }}>
+            <ModeSquare label="Snap it: take a photo of your food" onPress={snapIt}>
+              {snap === 'busy' ? <ShutterLoader size={16} /> : <SnapIcon color={k.white} />}
+            </ModeSquare>
+            {voice.available && <VoiceButton listening={voice.listening} onPress={() => (voice.listening ? voice.stop() : void voice.start(text))} />}
+            <ModeSquare label="Scan a barcode" onPress={() => stepAside(() => setPanel('scan'))}>
+              <ScanIcon color={k.white} />
+            </ModeSquare>
+          </View>
+          <VoiceStatus listening={voice.listening} error={voice.error} />
+          {snap === 'busy' && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>Looking…</Text>}
+          {snap === 'done' && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>From your photo. Sizes are estimates, so check them.</Text>}
+          {typeof snap === 'object' && (
+            <View style={{ alignItems: 'center', gap: SPACE.sm }}>
+              <Text style={{ fontSize: SIZE.sm, lineHeight: 16, ...BOLD, color: k.text, textAlign: 'center' }}>{snap.error}</Text>
+              {snap.paywall && <Btn label="See Pro" kind="primary" size="md" onPress={() => void presentPaywall()} style={{ alignSelf: 'stretch' }} />}
+              {snap.settings && <Btn label="Open Settings" size="md" onPress={() => void Linking.openSettings()} style={{ alignSelf: 'stretch' }} />}
+            </View>
+          )}
+
+          {/* Recent · tap to add (the Home sheet's row, 11-11) */}
+          {recentRow.length > 0 && (
+            <View style={{ gap: SPACE.sm }}>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Recent · tap to add</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginRight: -SPACE.lg }} contentContainerStyle={{ gap: SPACE.sm, paddingRight: SPACE.lg }}>
+                {recentRow.map(({ food, servings, fav }) => {
+                  const on = onList.has(food.id);
+                  return (
+                    <Chip
+                      key={food.id}
+                      label={food.name.length > 24 ? `${food.name.slice(0, 23).trimEnd()}…` : food.name}
+                      on={on}
+                      color="white"
+                      height={38}
+                      accessibilityLabel={on ? `${food.name}, added` : `Add ${food.name}, ${amountLabel(food, servings)}`}
+                      left={<Sticker id={stickerFor(food)} size={22} />}
+                      right={fav ? <Icon name="star" size={10} color={on ? A.ink : A.amber} strokeWidth={2.6} /> : undefined}
+                      onPress={() => {
+                        if (on) setExtras((xs) => xs.filter((x) => x.food.id !== food.id));
+                        else addExtra(food, servings);
+                      }}
+                    />
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
+
+          {/* parsed */}
+          {items.length > 0 && (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{text.trim() ? 'We heard' : 'Adding'} · tap anything to fix</Text>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{itemCount}</Text>
+              </View>
+              {items.map((x) => {
+                const food = x.food;
+                const pantry = food ? !!kitchen.inPantry(food) : false;
+                const t = food ? totalsOf(food, x.servings) : null;
+                return (
+                  <View key={x.i} style={{ marginTop: SPACE.xs, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+                    {food && (pantry || x.guessedSize || x.unsure) && (
+                      <Tag
+                        text={x.unsure ? 'check this · tap' : x.guessedSize ? 'guessed size · tap' : 'from pantry'}
+                        color={x.unsure || x.guessedSize ? A.amber : k.accent}
+                        textColor={A.ink}
+                        style={{ position: 'absolute', top: -12, right: 12, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }}
+                      />
+                    )}
+                    <Pressable onPress={() => stepAside(() => setPanel(x.i))} accessibilityRole="button" accessibilityLabel={food ? `Change ${food.name}` : `Pick a food for ${x.text}`} feel="dim" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+                      {food ? <Sticker id={stickerFor(food)} size={40} /> : <View style={{ width: 40, height: 40 }} />}
+                      <View style={{ flex: 1, gap: SPACE.xs }}>
+                        {food && t ? (
+                          <>
+                            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
+                              {food.name}
+                            </Text>
+                            <Text style={{ fontSize: 11.5 /* own geometry: one-line amount beside steppers, the cal number must not truncate */, ...MONO, color: A.muted }} numberOfLines={1}>
+                              {amountLabel(food, x.servings)} · {round(t.cal)} cal ·{' '}
+                              {MACROS.map((m) => (
+                                <Text key={m.k} style={{ color: m.color }}>
+                                  {m.letter} {round(t[m.k])}
+                                  {m.k === 'f' ? '' : ' '}
+                                </Text>
+                              ))}
+                            </Text>
+                          </>
+                        ) : (
+                          <>
+                            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
+                              “{x.text}”
+                            </Text>
+                            <Text style={{ fontSize: SIZE.xs, ...MONO, color: k.accent }}>No match · tap to pick it</Text>
+                          </>
+                        )}
+                      </View>
+                    </Pressable>
+                    {food ? (
+                      <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+                        {([-1, 1] as const).map((dir) => (
+                          <Pressable
+                            key={dir}
+                            onPress={() => {
+                              haptic('light');
+                              step(x, dir);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={dir === 1 ? 'More' : 'Less'}
+                            hitSlop={4}
+                            style={{ width: 34, height: 34, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
+                          >
+                            <Text style={{ fontSize: 16 /* own geometry: glyph in the 34 px stepper */, ...BOLD, color: k.white }}>{dir === 1 ? '+' : '−'}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    ) : (
+                      <Pressable onPress={() => setEdits((e) => ({ ...e, [x.i]: null }))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove" style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>
+                        <Icon name="x" size={14} color={A.muted} strokeWidth={2.6} />
+                      </Pressable>
+                    )}
+                  </View>
+                );
+              })}
+
+              {/* effect on the meal */}
+              {/* "after this" compares with targets: only when they're real (11-18). */}
+              {target && n.hasTargets && matched.length > 0 && (
+                <View style={{ gap: SPACE.md, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>{target.label} after this</Text>
+                    <Tag text={verdict.text} color={verdict.color} textColor={A.ink} style={{ borderRadius: RADIUS.sm }} />
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+                    <View style={{ flex: 1.1, gap: 1 }}>
+                      <Text style={{ fontSize: 16 /* own geometry: four-up columns, calories never shrink */, ...MONO, color: k.white }}>
+                        {round(after.cal)}
+                        <Text style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular }}> / {round(target.target.cal)}</Text>
+                      </Text>
+                      <Text style={{ fontSize: 10.5 /* own geometry: four-up columns */, ...BOLD, color: A.muted }}>calories</Text>
+                    </View>
+                    {MACROS.map((m) => (
+                      <View key={m.k} style={{ flex: 1, gap: 1 }}>
+                        <Text style={{ fontSize: 16 /* own geometry: four-up columns, macro grams never shrink */, ...MONO, color: m.color }}>
+                          {round(after[m.k])}
+                          <Text style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular }}> / {round(target.target[m.k])}</Text>
+                        </Text>
+                        <Text style={{ fontSize: 10.5 /* own geometry: four-up columns */, ...BOLD, color: A.muted }}>{m.l.toLowerCase()}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+            </>
+          )}
+          {/* The Eat home's next lesson, last and quiet (Learn families B, 12-05) */}
+          <FamilyLessonRow family="food" onLeave={onClose} />
+        </LiteSheet>
+      )}
+
+      {typeof panel === 'number' && (
+        <FoodSheet
+          mealLabel={target?.label ?? 'Meal'}
+          macro={swapItem?.food ? dominantMacro(swapItem.food) : 'p'}
+          target={n.hasTargets ? target?.target ?? ZERO : ZERO}
+          eaten={target?.eaten ?? ZERO}
+          recent={n.recentFoods}
+          favorites={n.favorites}
+          addLabel="Use this"
+          onClose={closePanel}
+          onAdd={(food, servings) => {
+            setEdits((e) => ({ ...e, [panel]: { food, servings, guessedSize: false, unsure: false } }));
+            closePanel();
+          }}
+        />
+      )}
+      {panel === 'scan' && (
+        <FoodSheet
+          mealLabel={target?.label ?? 'Meal'}
+          macro="p"
+          target={n.hasTargets ? target?.target ?? ZERO : ZERO}
+          eaten={target?.eaten ?? ZERO}
+          recent={n.recentFoods}
+          favorites={n.favorites}
+          startOnScan
+          addLabel="Add to the list"
+          onClose={closePanel}
+          onAdd={(food, servings) => {
+            haptic('success');
+            addExtra(food, servings);
+            closePanel();
+          }}
+        />
+      )}
+    </>
+  );
+}

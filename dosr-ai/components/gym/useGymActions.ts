@@ -5,7 +5,7 @@
 import { useCallback, useRef } from 'react';
 import { flushPersistentWrites } from '../../lib/storage';
 import { useAppData } from '../../lib/AppDataContext';
-import { LIFT_EXERCISES, estimate1RM, sessionBest1RM, type LiftExercise, type LiftSession } from '../../lib/lifts';
+import { LIFT_EXERCISES, beatsPR, estimate1RM, priorBest1RM, type LiftExercise, type LiftSession } from '../../lib/lifts';
 import { routeFor } from '../../lib/liftLoaders';
 import { plateUnit, barsFor } from '../../lib/plates';
 import { STACK_STEPS } from '../lifts/StackLoader';
@@ -130,8 +130,7 @@ export function useGymActions() {
     const kg = s.assist != null && bwK != null ? Math.max(0, bwK - s.assist) : s.kg;
     const set = { weight: Math.round(kg * 100) / 100, reps: s.reps, ...(s.assist != null ? { assist: Math.round(s.assist * 100) / 100 } : {}) };
     const sessionId = L.sessionId ?? `ls_${Date.now()}`;
-    const priorBest = sessionBest1RM(liftSessions.filter((x) => x.exerciseId === L.exerciseId && x.id !== sessionId).flatMap((x) => x.sets));
-    const pr = priorBest > 0 && estimate1RM(set.weight, set.reps) > priorBest && !w.prs.includes(L.exerciseId);
+    const pr = beatsPR(priorBest1RM(liftSessions, L.exerciseId, [sessionId]), estimate1RM(set.weight, set.reps)) && !w.prs.includes(L.exerciseId);
     // The buzz first: it confirms the tap, so it can't wait behind the history write below, which
     // grows with every set ever logged (C2 #7). The save itself stays immediate.
     haptic(pr ? 'success' : 'light');

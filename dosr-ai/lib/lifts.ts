@@ -336,6 +336,13 @@ export const sessionVolume = (sets: LiftSet[]): number =>
 export const sessionBest1RM = (sets: LiftSet[]): number =>
   Math.max(0, ...sets.map((s) => estimate1RM(s.weight, s.reps)));
 
+// The one PR rule (12-06, Gym Mode's): a set is a PR when its est. 1RM beats the best est. 1RM of
+// every OTHER session of the same lift. The session being logged (saved set by set) or edited is
+// left out, so its own sets never become the bar to beat. No history yet = nothing to beat, no PR.
+export const priorBest1RM = (sessions: LiftSession[], exerciseId: string, ownIds: (string | undefined)[] = []): number =>
+  sessionBest1RM(sessions.filter((x) => x.exerciseId === exerciseId && !ownIds.includes(x.id)).flatMap((x) => x.sets));
+export const beatsPR = (prior: number, e1rm: number): boolean => prior > 0 && e1rm > prior;
+
 // The heaviest weight moved in a set list (kg): what a lift's history charts and
 // what a PR has to beat. 0 for a bodyweight-only session.
 export const sessionTopWeight = (sets: LiftSet[]): number => Math.max(0, ...sets.map((s) => s.weight || 0));
