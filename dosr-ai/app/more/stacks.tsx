@@ -616,6 +616,11 @@ function CreateProtocolSheet({
   // instead of closing it, so the draft is still here on the way back.
   const [away, setAway] = useState(false);
   useFocusEffect(useCallback(() => setAway(false), []));
+  // Hiding the Modal unmounts its ScrollView, so it came back at the top. The offset is kept here
+  // and put back once on the way back (remount audit #7).
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollY = useRef(0);
+  const restoreScroll = useRef(false);
 
   // Never a made-up dose or schedule (audit C8 #1): a new compound starts blank and the
   // user enters both before Save, like Library "Add to stack" and the templates.
@@ -661,6 +666,16 @@ function CreateProtocolSheet({
             }}
           >
             <ScrollView
+              ref={scrollRef}
+              onScroll={(e) => {
+                if (!restoreScroll.current) scrollY.current = e.nativeEvent.contentOffset.y;
+              }}
+              scrollEventThrottle={64}
+              onContentSizeChange={() => {
+                if (!restoreScroll.current) return;
+                restoreScroll.current = false;
+                scrollRef.current?.scrollTo({ y: scrollY.current, animated: false });
+              }}
               contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
               keyboardShouldPersistTaps="handled"
             >
@@ -817,7 +832,13 @@ function CreateProtocolSheet({
                             <Icon name="x" size={12} color={colors.muted} />
                           </Pressable>
                         </View>
-                        <RouteNote compound={it.compound} onLeave={() => setAway(true)} />
+                        <RouteNote
+                          compound={it.compound}
+                          onLeave={() => {
+                            restoreScroll.current = true;
+                            setAway(true);
+                          }}
+                        />
                         <AppTextInput
                           maxLength={80}
                           value={it.dose}
