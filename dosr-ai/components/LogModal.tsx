@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -292,7 +293,10 @@ export function LogModal({
     if (s) setMiniView(s.view);
   };
 
+  // The form stays mounted while hidden, so a focused dose or note field would keep the keyboard
+  // (and the typing) on the invisible form: leaving the form always drops focus first.
   const openFullMap = () => {
+    Keyboard.dismiss();
     haptic('light');
     setMapPick(siteId ?? null);
     setFullView(site?.view ?? 'front');
@@ -796,7 +800,10 @@ export function LogModal({
                   );
                 })}
                 <Pressable
-                  onPress={() => setScreen('compounds')}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setScreen('compounds');
+                  }}
                   style={[styles.chip, styles.chipSearch, styles.chipFill, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
                   <Icon name="search" size={13} color={colors.mutedHi} />
