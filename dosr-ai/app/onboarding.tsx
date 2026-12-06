@@ -626,7 +626,17 @@ export default function Onboarding() {
     seg(
       LEVELS[p].map((l, i) => ({ id: i as 0 | 1 | 2, l })),
       level[p],
-      (v) => setLevel({ ...level, [p]: v }),
+      (v) => {
+        setLevel({ ...level, [p]: v });
+        // A new lifter has no training days yet, so Continue would wait on a guess.
+        // Start them on Mon/Wed/Fri (his 12-06 call, a placeholder until the lift rework
+        // with Alex); they can still change them. Never overwrites days already tapped.
+        if (p === 'lift' && v === 0 && days.length === 0) {
+          const start = [0, 2, 4];
+          setDays(start);
+          setQuip(DAYS_QUIP[start.length] ?? '');
+        }
+      },
     );
 
   // ── Screens ────────────────────────────────────────────────────────────────
