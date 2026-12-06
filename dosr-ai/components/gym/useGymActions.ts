@@ -5,7 +5,7 @@
 import { useCallback, useRef } from 'react';
 import { flushPersistentWrites } from '../../lib/storage';
 import { useAppData } from '../../lib/AppDataContext';
-import { LIFT_EXERCISES, sessionIsPR, type LiftExercise, type LiftSession } from '../../lib/lifts';
+import { LIFT_EXERCISES, priorBest1RM, sessionIsPR, type LiftExercise, type LiftSession } from '../../lib/lifts';
 import { routeFor } from '../../lib/liftLoaders';
 import { plateUnit, barsFor } from '../../lib/plates';
 import { STACK_STEPS } from '../lifts/StackLoader';
@@ -211,6 +211,8 @@ export function useGymActions() {
   // in its closure, and the ask must still see the current gates.
   const askReviewRef = useRef(askReview);
   askReviewRef.current = askReview;
+  const sessionsRef = useRef(liftSessions);
+  sessionsRef.current = liftSessions;
 
   /** End (Finish or End workout): the plan moves on only if something was logged. */
   const finish = useCallback(
@@ -226,7 +228,9 @@ export function useGymActions() {
       track('gym_mode', { action: allDone(w) ? 'finish' : logged ? 'end_early' : 'end_empty' });
       // A PR this workout: the store rating ask, the same one the Log a lift sheet makes. It waits for
       // the end (nothing pops up mid-workout) and lands after the summary; its own gates decide if it shows.
-      if (logged && w.prs.length && !quiet) void askReviewRef.current('pr');
+      // Only a PR that beat a real earlier best asks (a lift's first session is a PR too, but not this moment).
+      const realPr = w.prs.some((id) => priorBest1RM(sessionsRef.current, id, [w.lifts.find((l) => l.exerciseId === id)?.sessionId]) > 0);
+      if (logged && realPr && !quiet) void askReviewRef.current('pr');
     },
     [setGymPlan],
   );

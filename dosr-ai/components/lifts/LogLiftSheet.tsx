@@ -821,7 +821,10 @@ export function LogLiftSheet({
       saved.current = true;
     }
     // At Done: the one session rule (a lift's first session ever counts too); per-set tags stay beatsPR.
-    onSave(session, { pr: !initial && sessionIsPR(sessions, exerciseId, out, [ownId]), best1RM, prior: priorBestKg });
+    // The account's very first lift log is not a PR: MilestoneMoments' "First workout" is its one celebration,
+    // so every caller shows its plain "Lift logged" toast then.
+    const firstEver = !sessions.some((x) => x.id !== ownId && x.sets.length > 0);
+    onSave(session, { pr: !initial && !firstEver && sessionIsPR(sessions, exerciseId, out, [ownId]), best1RM, prior: priorBestKg });
   };
 
   const dismiss = () => {

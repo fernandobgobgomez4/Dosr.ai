@@ -293,7 +293,9 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent) => void; 
     if (!todays.length || (!fromWorkout && fresh.length > 3)) return; // a sync, not a log
     // The one PR rule (lib/lifts sessionIsPR): every fresh row is left out of the bar; a lift's first session counts.
     const freshIds = fresh.map((x) => x.id);
-    const isPr = todays.some((s) => sessionIsPR(liftSessions, s.exerciseId, s.sets, freshIds));
+    // The account's very first lift is the first workout, not a PR (MilestoneMoments has the one big moment).
+    const firstEver = !liftSessions.some((s) => !freshIds.includes(s.id) && s.sets.length > 0);
+    const isPr = !firstEver && todays.some((s) => sessionIsPR(liftSessions, s.exerciseId, s.sets, freshIds));
     if (isPr) onEvent('pr');
     else if (Date.now() - lastWorkout.current > 45 * 60 * 1000) {
       lastWorkout.current = Date.now();
