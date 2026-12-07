@@ -19,7 +19,8 @@ import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { haptic } from '../../lib/haptics';
 import { FOOD_DB, portionMult, portionOf, servGrams, type Food } from '../../lib/foods';
-import { isBarcode, lookupBarcodeFood, searchFoodDatabase, searchUsda } from '../../lib/foodSearch';
+import { isBarcode, lookupBarcode, ownFoodForBarcode, searchFoods, type FoodSourceId } from '../../lib/foodSearch';
+import { LabelFoodForm } from './LabelFoodForm';
 import { MACROS, dominantMacro, macroOf, type Macro, type Totals } from '../../lib/nutritionPlan';
 import { recipeTotals, useKitchen, type Recipe } from '../../lib/kitchen';
 import { useAppData } from '../../lib/AppDataContext';
@@ -69,9 +70,13 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   const [scanned, setScanned] = useState<Food | null>(null);
   // Back from a barcode the database didn't have: the search box opens ready to type.
   const [searchFocus, setSearchFocus] = useState(false);
-  const [usda, setUsda] = useState<Food[]>([]);
-  const [off, setOff] = useState<Food[]>([]);
+  // Food search v2: one ranked list from USDA + Open Food Facts, and which source didn't answer.
+  const [found, setFound] = useState<Food[]>([]);
+  const [down, setDown] = useState<FoodSourceId[]>([]);
   const [online, setOnline] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [retry, setRetry] = useState(0);
+  // A barcode nobody had: the label form, prefilled with the code.
+  const [labelCode, setLabelCode] = useState<string | null>(null);
   const m = macroOf(macro);
   const gap = Math.max(0, target[macro] - eaten[macro]);
   const expanded = full || !!q || !!open;
@@ -80,25 +85,32 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   useEffect(() => {
     const text = q.trim();
     if (text.length < 2) {
-      setUsda([]);
-      setOff([]);
+      setFound([]);
+      setDown([]);
       setOnline('idle');
       return;
     }
     let cancelled = false;
     setOnline('loading');
     const timer = setTimeout(async () => {
-      const [u, o] = await Promise.allSettled([searchUsda(text), searchFoodDatabase(text)]);
-      if (cancelled) return;
-      setUsda(u.status === 'fulfilled' ? u.value.slice(0, 10) : []);
-      setOff(o.status === 'fulfilled' ? o.value.slice(0, 15) : []);
-      setOnline(u.status === 'rejected' && o.status === 'rejected' ? 'error' : 'idle');
+      try {
+        const r = await searchFoods(text);
+        if (cancelled) return;
+        setFound(r.foods.slice(0, 25));
+        setDown(r.down);
+        setOnline('idle');
+      } catch {
+        if (cancelled) return;
+        setFound([]);
+        setDown([]);
+        setOnline('error');
+      }
     }, 700); // a typing pause, not every letter: Open Food Facts rate-limits name search (C3 #12)
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [q]);
+  }, [q, retry]);
 
   const inMacro = (f: Food) => dominantMacro(f) === macro && f[macro] > 0;
   // The user's own foods (scans, USDA and Open Food Facts picks) count everywhere FOOD_DB does,
@@ -163,24 +175,48 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
       <FoodRow key={key} food={food} sub={sub} tag={fillsIt ? m.color : undefined} onPress={() => tap(food, servings, key)} />
     );
 
+  const pickFound = (food: Food) => {
+    setScan(false);
+    setLabelCode(null);
+    setScanned(food);
+    setFull(true);
+    if (pickOnly) onAdd(food, portionMult(food));
+    else setOpen({ food, servings: portionMult(food), key: `scan-${food.id}` });
+  };
+
+  // ── A missed barcode, added from the label ──
+  if (labelCode !== null) {
+    return (
+      <Sheet onClose={onClose} top="full">
+        <LabelFoodForm
+          code={labelCode}
+          onBack={() => {
+            setLabelCode(null);
+            setScan(true);
+          }}
+          onSave={(food) => {
+            // Saved now, not on add: backing out of the size card still leaves it tied to the barcode.
+            kitchen.keepFood(food);
+            pickFound(food);
+          }}
+        />
+      </Sheet>
+    );
+  }
+
   // ── Scan ──
   if (scan) {
     return (
       <Sheet onClose={onClose} top="full">
         <Scanner
           onBack={() => setScan(false)}
+          onAddFromLabel={(code) => setLabelCode(code)}
           onSearch={() => {
             setScan(false);
             setFull(true);
             setSearchFocus(true);
           }}
-          onFound={(food) => {
-            setScan(false);
-            setScanned(food);
-            setFull(true);
-            if (pickOnly) onAdd(food, portionMult(food));
-            else setOpen({ food, servings: portionMult(food), key: `scan-${food.id}` });
-          }}
+          onFound={pickFound}
         />
       </Sheet>
     );
@@ -379,15 +415,17 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
           {matches.map((f) => row(f, `${sizeWords(f, portionMult(f))} · ${r0(f.cal * portionMult(f))} cal${f.source === 'usda' ? ' · USDA' : ''}`, `q-${f.id}`, portionMult(f)))}
           {q.trim().length >= 2 && (
             <>
-              <Label text="From USDA" right={<Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>{online === 'loading' ? 'searching…' : `${usda.length}`}</Text>} />
-              {usda.map((f) => row(f, `generic (USDA) · ${r0(f.cal)} cal per 100 g`, `u-${f.id}`, 1))}
-              <Label text="Packaged foods" right={<Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>{online === 'loading' ? 'searching…' : online === 'error' ? 'offline' : `${off.length}`}</Text>} />
+              <Label text="Food databases" right={<Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>{online === 'loading' ? 'searching…' : online === 'error' ? 'offline' : `${found.length}`}</Text>} />
               {online === 'error' && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Couldn&apos;t reach the food databases. Check your connection.</Text>}
-              {off.map((f) => row(f, `${f.brand} · ${r0(f.cal)} cal per 100 g`, `o-${f.id}`, portionMult(f)))}
+              {online === 'idle' && down.length > 0 && <SourceDown down={down} onRetry={() => setRetry((n) => n + 1)} />}
+              {found.map((f) => row(f, onlineSub(f), `o-${f.id}`, portionMult(f)))}
+              {found.some((f) => f.source === 'off') && (
+                <Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>Packaged-food data partly from Open Food Facts (ODbL).</Text>
+              )}
             </>
           )}
-          {/* Nothing anywhere: the package's barcode is the way in (no add-your-own food exists yet). */}
-          {q.trim().length >= 2 && online === 'idle' && matches.length === 0 && usda.length === 0 && off.length === 0 && (
+          {/* Nothing anywhere: the package's barcode is the way in. */}
+          {q.trim().length >= 2 && online !== 'loading' && matches.length === 0 && found.length === 0 && (
             <Pressable
               onPress={() => {
                 haptic('light');
@@ -419,6 +457,30 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
 }
 
 /** "1 medium", "½ cup dry", "3 scoops" — the portion in words; grams when there's no portion. */
+/** A search row's second line: whose it is, the numbers, and where they come from. */
+function onlineSub(f: Food) {
+  const who = f.source === 'usda' && !f.branded ? 'generic' : f.brand;
+  const per = f.portion ? `${r0(f.cal * portionMult(f))} cal per ${f.portion.label}` : `${r0(f.cal)} cal per 100 g`;
+  return `${who} · ${per} · ${f.source === 'off' ? 'Open Food Facts' : 'USDA'}`;
+}
+
+/** One source didn't answer: say which, and that the list may be short, never a silent gap. */
+function SourceDown({ down, onRetry }: { down: FoodSourceId[]; onRetry: () => void }) {
+  const k = useKit();
+  const what =
+    down.length > 1
+      ? "The food databases aren't answering right now"
+      : down[0] === 'off'
+        ? 'Brand search is down right now'
+        : "USDA isn't answering right now";
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+      <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: k.text }}>{what}, so some foods may be missing. Try again, or scan the barcode.</Text>
+      <Btn label="Try again" onPress={() => { haptic('light'); onRetry(); }} size="sm" />
+    </View>
+  );
+}
+
 function sizeWords(f: Food, servings: number) {
   const p = portionOf(f);
   if (p) {
@@ -747,8 +809,10 @@ function BarcodeIcon({ color, size = 26 }: { color: string; size?: number }) {
 }
 
 /** Live camera scan plus a typed-number fallback. Hands back the looked-up food. */
-function Scanner({ onBack, onSearch, onFound }: { onBack: () => void; onSearch: () => void; onFound: (food: Food) => void }) {
+function Scanner({ onBack, onSearch, onFound, onAddFromLabel }: { onBack: () => void; onSearch: () => void; onFound: (food: Food) => void; onAddFromLabel: (code: string) => void }) {
   const k = useKit();
+  // Their own foods first: a barcode they added from the label (or scanned before) is found offline.
+  const { nutritionCustomFoods } = useAppData();
   const [permission, requestPermission] = useCameraPermissions();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -775,14 +839,26 @@ function Scanner({ onBack, onSearch, onFound }: { onBack: () => void; onSearch: 
     setBusy(true);
     setError('');
     setNotFound(false);
+    const own = ownFoodForBarcode(nutritionCustomFoods, digits);
+    if (own) {
+      if (fromCamera) haptic('success');
+      setBusy(false);
+      setTimeout(() => (lock.current = false), 1200);
+      onFound(own);
+      return;
+    }
     try {
-      const food = await lookupBarcodeFood(digits);
+      const { food, down } = await lookupBarcode(digits);
       if (food) {
         if (fromCamera) haptic('success'); // the buzz means "found", not just "read"
         onFound(food);
       } else {
         missed.current = digits;
-        setError(`${digits} isn't in the food database.`);
+        setError(
+          down
+            ? `${digits} wasn't found, but one food database isn't answering. Try again in a minute, or add it from the label.`
+            : `${digits} isn't in the food databases yet.`,
+        );
         setNotFound(true);
       }
     } catch {
@@ -849,7 +925,12 @@ function Scanner({ onBack, onSearch, onFound }: { onBack: () => void; onSearch: 
         <Btn label={busy ? '…' : 'Look up'} onPress={() => void look(code)} disabled={!code.trim() || busy} kind="primary" size="lg" style={{ width: 110 }} />
       </View>
       {!!error && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.red }}>{error}</Text>}
-      {notFound && <Btn label="Search by name" onPress={onSearch} left={<Icon name="search" size={16} color={k.white} strokeWidth={2.6} />} size="lg" />}
+      {notFound && (
+        <>
+          <Btn label="Add it from the label" onPress={() => { haptic('light'); onAddFromLabel(missed.current); }} kind="primary" size="lg" left={<BarcodeIcon color={k.onAccent} size={18} />} />
+          <Btn label="Search by name" onPress={onSearch} left={<Icon name="search" size={16} color={k.white} strokeWidth={2.6} />} size="lg" />
+        </>
+      )}
     </>
   );
 }
