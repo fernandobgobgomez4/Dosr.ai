@@ -8,6 +8,12 @@
 //     that isn't deployed yet, fall back to USDA's public DEMO_KEY (~30/hour per IP).
 // Used by the Plate's food panel (components/nutrition/FoodSheet.tsx). A picked result isn't in FOOD_DB, so
 // the caller persists it as a custom food on save (useNutrition → addFood does).
+//
+// Food search v2 (12-07): searchFoods() and lookupBarcode() ask the food-search function's v2 first:
+// USDA (whole foods AND Branded) + Open Food Facts, merged and ranked brand-first on the server,
+// with each source's health, so the sheet can say which one is down instead of showing nothing.
+// When v2 isn't there (signed out, not deployed yet, a blip) they fall back to the v1 routes below,
+// which are what every build before did.
 import { FOOD_DB, type Food, type Portion } from './foods';
 import { supabase } from './supabase';
 
@@ -17,7 +23,7 @@ const r1 = (v: unknown) => Math.round((Number(v) || 0) * 10) / 10;
 
 /** Where a food's numbers come from, for the UI's source line. */
 export function foodSourceLabel(f: Food): string {
-  if (f.source === 'usda') return 'generic (USDA)';
+  if (f.source === 'usda') return f.branded ? `${f.brand} (USDA)` : 'generic (USDA)';
   if (f.source === 'off' || f.id.startsWith('off_')) return 'Open Food Facts';
   return f.brand;
 }
@@ -157,6 +163,7 @@ function toUsdaFood(r: any): Food | null {
   // so without these most Foundation rows were dropped (C3 #11). 268 is kJ.
   const cal = n.cal ?? energy['957'] ?? energy['958'] ?? (energy['268'] !== undefined ? energy['268'] / 4.184 : undefined);
   if (cal === undefined) return null;
+  if (r.dataType === 'Branded') return brandedFood(r, fdcId, cal, n);
   return {
     id: `usda_${fdcId}`,
     name: cleanUsdaName(String(r.description || '')),
@@ -170,6 +177,41 @@ function toUsdaFood(r: any): Food | null {
     cat: guessCat(String(r.foodCategory || '')),
     fdcId,
     source: 'usda',
+  };
+}
+
+// A USDA Branded row (v2 only): the label's own numbers, per 100 g like every search row, plus the
+// package's serving as the natural portion. Names come in capitals ("HIGH PROTEIN SHAKE, CHOCOLATE").
+function sentence(s: string) {
+  const t = s.trim().toLowerCase().replace(/\s+/g, ' ');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+function titleBrand(s: string) {
+  const t = s.trim();
+  // "PREMIER PROTEIN" → "Premier Protein"; a brand already in mixed case stays as written.
+  return t === t.toUpperCase() ? t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : t;
+}
+function brandedFood(r: any, fdcId: number, cal: number, n: Record<string, number>): Food {
+  const unit = String(r.servingSizeUnit || '').toLowerCase();
+  const grams = Number(r.servingSize);
+  const inGrams = unit === 'g' || unit === 'grm' || unit === 'ml' || unit === 'mlt';
+  const label = String(r.householdServingFullText || '').trim();
+  const portion = inGrams && grams > 0 && grams <= 1000 ? { label: label && label.length <= 24 ? (/^\d/.test(label) ? label : `1 ${label}`) : '1 serving', grams } : undefined;
+  return {
+    id: `usda_${fdcId}`,
+    name: sentence(String(r.description || '')),
+    brand: titleBrand(String(r.brandName || r.brandOwner || 'Packaged')),
+    serv: '100g',
+    cal: Math.round(cal),
+    p: r1(n.p),
+    c: r1(n.c),
+    f: r1(n.f),
+    fib: r1(n.fib),
+    cat: 'search',
+    fdcId,
+    source: 'usda',
+    branded: true,
+    ...(portion ? { portion } : {}),
   };
 }
 
@@ -215,4 +257,105 @@ async function viaDemoKey(q: string): Promise<any[]> {
   if (!res.ok) throw new Error(`USDA search failed (${res.status})`);
   const data = await res.json();
   return data.foods || [];
+}
+
+// ── Food search v2 ───────────────────────────────────────────────────────────
+export type FoodSourceId = 'usda' | 'off';
+/** down = sources that didn't answer; blocked = USDA is over its hourly key limit (retrying won't help yet). */
+export type FoodSearchResult = { foods: Food[]; down: FoodSourceId[]; blocked: boolean };
+
+type V2 = { v: 2; results?: any[]; result?: any; sources?: Record<string, string> };
+
+/** The function's v2 answer, the v1 rows an older deploy sends back, or null (use the phone's own routes). */
+async function askServer(body: Record<string, unknown>): Promise<V2 | { v1: any[] } | null> {
+  try {
+    const { data: s } = await supabase.auth.getSession();
+    if (!s.session) return null;
+    const { data, error } = await supabase.functions.invoke('food-search', { body: { v: 2, ...body }, timeout: 12_000 });
+    if (error) return null;
+    if (data?.v === 2) return data as V2;
+    if (Array.isArray(data?.foods)) return { v1: data.foods }; // v2 not deployed yet: still a USDA answer
+    return null; // 'limit' / 'off' / 'auth' / 'bad_query'
+  } catch {
+    return null;
+  }
+}
+
+function fromItem(i: any): Food | null {
+  if (!i?.row) return null;
+  if (i.source === 'usda') return toUsdaFood(i.row);
+  if (i.source === 'off') return toFood(i.row, String(i.row.code || i.code || ''), 'search');
+  return null;
+}
+
+const down = (sources: Record<string, string> | undefined): FoodSourceId[] =>
+  (['usda', 'off'] as const).filter((k) => sources?.[k] && sources[k] !== 'ok');
+
+/**
+ * Name search for the food sheet: one ranked list across USDA and Open Food Facts, plus which
+ * sources didn't answer. Throws only when nothing answered at all (the sheet shows "offline").
+ */
+export async function searchFoods(q: string, fresh = false): Promise<FoodSearchResult> {
+  const pinnedIds = new Set(FOOD_DB.map((f) => f.fdcId).filter(Boolean));
+  const pinnedNames = new Set(FOOD_DB.map((f) => f.name.toLowerCase()));
+  // A bundled row with the same name wins over a generic one; a brand's product always shows.
+  const keep = (f: Food | null): f is Food =>
+    !!f && f.cal > 0 && !(f.fdcId && pinnedIds.has(f.fdcId)) && (f.branded || !pinnedNames.has(f.name.toLowerCase()));
+  const demoWhole = async () => (await viaDemoKey(q)).map(toUsdaFood);
+  const srv = await askServer({ query: q, ...(fresh ? { fresh: true } : {}) });
+  if (srv && 'v' in srv) {
+    let foods = (srv.results ?? []).map(fromItem).filter(keep);
+    let gone = down(srv.sources);
+    const blocked = srv.sources?.usda === 'blocked';
+    // USDA didn't answer the server: the phone's own DEMO_KEY route still has the whole foods,
+    // as every build before v2 did. A query that names a brand keeps its brand rows on top.
+    // Only when no whole food came back: a USDA 'busy' can mean just the Branded call failed.
+    if (gone.includes('usda') && !foods.some((f) => f.source === 'usda' && !f.branded)) {
+      try {
+        const have = new Set(foods.map((f) => f.id));
+        const whole = (await demoWhole()).filter(keep).filter((f) => !have.has(f.id)).slice(0, 8);
+        const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+        const brandFirst = !!foods[0] && words.some((w) => foods[0].brand.toLowerCase().includes(w) && !foods[0].name.toLowerCase().includes(w));
+        if (whole.length) {
+          foods = brandFirst ? [...foods, ...whole] : [...whole, ...foods];
+          gone = gone.filter((s) => s !== 'usda');
+          return { foods, down: gone, blocked: false };
+        }
+      } catch {
+        // DEMO_KEY is limited too: say so below.
+      }
+    }
+    return { foods, down: gone, blocked: blocked && gone.includes('usda') };
+  }
+  // The phone's own routes: USDA whole foods (v1 rows already in hand, or DEMO_KEY straight away:
+  // the function just said no, so asking it again would only cost another call) + Open Food Facts.
+  const usda = srv && 'v1' in srv ? Promise.resolve(srv.v1.map(toUsdaFood)) : demoWhole();
+  const [u, o] = await Promise.allSettled([usda, searchFoodDatabase(q)]);
+  if (u.status === 'rejected' && o.status === 'rejected') throw new Error('Food search failed');
+  const foods = [...(o.status === 'fulfilled' ? o.value : []), ...(u.status === 'fulfilled' ? u.value : [])].filter(keep);
+  return { foods, down: [...(u.status === 'rejected' ? ['usda' as const] : []), ...(o.status === 'rejected' ? ['off' as const] : [])], blocked: false };
+}
+
+/** Barcodes compare without leading zeros: USDA pads to 14 digits, scanners read 12 or 13. */
+export const barcodeKey = (code: string) => code.replace(/\D/g, '').replace(/^0+/, '');
+
+/** A food the user already has for this barcode: one they added from the label, or an earlier scan. */
+export function ownFoodForBarcode(foods: Food[], code: string): Food | null {
+  const key = barcodeKey(code);
+  if (!key) return null;
+  return foods.find((f) => f.id === `bc_${key}` || (f.id.startsWith('off_') && barcodeKey(f.id.slice(4)) === key)) ?? null;
+}
+
+/**
+ * Barcode lookup: the server asks Open Food Facts, then USDA by UPC. `down` = a source didn't
+ * answer, so "not found" may only mean "not found yet". Throws when nothing could be asked.
+ */
+export async function lookupBarcode(code: string): Promise<{ food: Food | null; down: boolean }> {
+  const srv = await askServer({ barcode: code });
+  if (srv && 'v' in srv) {
+    const food = srv.result ? fromItem(srv.result) : null;
+    if (food && srv.result?.source === 'off') food.cat = 'scanned';
+    return { food, down: !food && down(srv.sources).length > 0 };
+  }
+  return { food: await lookupBarcodeFood(code), down: false };
 }

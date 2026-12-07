@@ -17,6 +17,8 @@ export type Food = {
   /** USDA FoodData Central id, when this row's numbers come from USDA. */
   fdcId?: number;
   source?: 'usda' | 'off' | 'custom';
+  /** A USDA Branded product (label data), not a whole-food reference row. */
+  branded?: boolean;
   /** A packaged product's own serving (Open Food Facts serving_quantity), on a per-100 g row. Local only: the custom-food table has no column for it yet. */
   portion?: Portion;
 };
