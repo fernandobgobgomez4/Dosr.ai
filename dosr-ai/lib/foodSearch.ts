@@ -309,9 +309,11 @@ export async function searchFoods(q: string, fresh = false): Promise<FoodSearchR
     const blocked = srv.sources?.usda === 'blocked';
     // USDA didn't answer the server: the phone's own DEMO_KEY route still has the whole foods,
     // as every build before v2 did. A query that names a brand keeps its brand rows on top.
-    if (gone.includes('usda')) {
+    // Only when no whole food came back: a USDA 'busy' can mean just the Branded call failed.
+    if (gone.includes('usda') && !foods.some((f) => f.source === 'usda' && !f.branded)) {
       try {
-        const whole = (await demoWhole()).filter(keep).slice(0, 8);
+        const have = new Set(foods.map((f) => f.id));
+        const whole = (await demoWhole()).filter(keep).filter((f) => !have.has(f.id)).slice(0, 8);
         const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
         const brandFirst = !!foods[0] && words.some((w) => foods[0].brand.toLowerCase().includes(w) && !foods[0].name.toLowerCase().includes(w));
         foods = brandFirst ? [...foods, ...whole] : [...whole, ...foods];

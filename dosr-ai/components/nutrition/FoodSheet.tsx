@@ -80,6 +80,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   const [labelCode, setLabelCode] = useState<string | null>(null);
   // Back from the label form: the scanner opens on the same code and its "not found" line.
   const [resumeCode, setResumeCode] = useState('');
+  const [resumeError, setResumeError] = useState('');
   const m = macroOf(macro);
   const gap = Math.max(0, target[macro] - eaten[macro]);
   const expanded = full || !!q || !!open;
@@ -225,7 +226,11 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
             setScan(false);
           }}
           resume={resumeCode}
-          onAddFromLabel={(code) => setLabelCode(code)}
+          resumeError={resumeError}
+          onAddFromLabel={(code, why) => {
+            setResumeError(why);
+            setLabelCode(code);
+          }}
           onSearch={() => {
             setScan(false);
             setFull(true);
@@ -823,7 +828,22 @@ function BarcodeIcon({ color, size = 26 }: { color: string; size?: number }) {
 }
 
 /** Live camera scan plus a typed-number fallback. Hands back the looked-up food. */
-function Scanner({ onBack, onSearch, onFound, onAddFromLabel, resume = '' }: { onBack: () => void; onSearch: () => void; onFound: (food: Food) => void; onAddFromLabel: (code: string) => void; resume?: string }) {
+function Scanner({
+  onBack,
+  onSearch,
+  onFound,
+  onAddFromLabel,
+  resume = '',
+  resumeError = '',
+}: {
+  onBack: () => void;
+  onSearch: () => void;
+  onFound: (food: Food) => void;
+  /** The code, and the line it was missed with (kept for the way back). */
+  onAddFromLabel: (code: string, why: string) => void;
+  resume?: string;
+  resumeError?: string;
+}) {
   const k = useKit();
   // Their own foods first: a barcode they added from the label (or scanned before) is found offline.
   const { nutritionCustomFoods } = useAppData();
@@ -831,7 +851,7 @@ function Scanner({ onBack, onSearch, onFound, onAddFromLabel, resume = '' }: { o
   // Back from the label form (resume): the same code, its "not found" line, and the camera ignores it.
   const [code, setCode] = useState(resume);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(resume ? `${resume} isn't in the food databases yet.` : '');
+  const [error, setError] = useState(resume ? resumeError || `${resume} isn't in the food databases yet.` : '');
   // The last code wasn't in the database: offer the name search right under it.
   const [notFound, setNotFound] = useState(!!resume);
   // onBarcodeScanned fires on every frame; one read at a time.
@@ -942,7 +962,7 @@ function Scanner({ onBack, onSearch, onFound, onAddFromLabel, resume = '' }: { o
       {!!error && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.red }}>{error}</Text>}
       {notFound && (
         <>
-          <Btn label="Add it from the label" onPress={() => { haptic('light'); onAddFromLabel(missed.current); }} kind="primary" size="lg" left={<BarcodeIcon color={k.onAccent} size={18} />} />
+          <Btn label="Add it from the label" onPress={() => { haptic('light'); onAddFromLabel(missed.current, error); }} kind="primary" size="lg" left={<BarcodeIcon color={k.onAccent} size={18} />} />
           <Btn label="Search by name" onPress={onSearch} left={<Icon name="search" size={16} color={k.white} strokeWidth={2.6} />} size="lg" />
         </>
       )}
