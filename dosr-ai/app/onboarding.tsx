@@ -720,8 +720,6 @@ export default function Onboarding() {
   const away = useSharedValue(0);
   const scrollRef = useRef<ScrollView>(null);
   const stripRef = useRef<ScrollView>(null);
-  // The footer's height: the panda peeks out above it, never over Continue.
-  const [footH, setFootH] = useState(0);
   const awayStyle = useAnimatedStyle(() => ({ opacity: 1 - away.value, transform: [{ translateY: -6 * away.value }] }));
   const move = (apply: () => void, hold = false) => {
     if (moving.current) return;
@@ -1663,7 +1661,8 @@ export default function Onboarding() {
           key={screenKey}
           ref={scrollRef}
           style={{ flex: 1 }}
-          contentContainerStyle={s.body}
+          // Room under the last answer for the peeking panda, so it can always scroll clear of it.
+          contentContainerStyle={[s.body, step === 'level' && { paddingBottom: PEEK_H - PEEK_TUCK + SPACE.sm }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -1678,15 +1677,19 @@ export default function Onboarding() {
             )}
           </Animated.View>
         </ScrollView>
-        <View style={s.foot} onLayout={(e) => setFootH(e.nativeEvent.layout.height)}>
+        <View style={s.foot}>
           {/* The kit's edge button (the 11-21 standard pick), the same on every step. */}
+          {/* The panda lives in the footer, so it rides on the footer's top edge: above Continue on
+              every phone (home-bar inset included) and up with the keyboard (run-through 12-07). */}
+          {step === 'level' && <PandaPeek name={name.trim()} reduced={reduced} />}
+          {/* Not ready = grey (secondary), not a half-faded green that still reads as "go" (run-through 12-07). */}
           <Btn
             label={ctaLabel}
             lines={1}
             onPress={onCta}
             disabled={!ready}
             size="xl"
-            kind={step === 'done' && !doneAccent ? 'color' : 'primary'}
+            kind={!ready && step !== 'done' ? 'secondary' : step === 'done' && !doneAccent ? 'color' : 'primary'}
             color={step === 'done' && !doneAccent ? doneColor : undefined}
             textColor={step === 'done' && !doneAccent ? onPartColor(doneColor) : undefined}
           />
@@ -1715,7 +1718,6 @@ export default function Onboarding() {
           )}
         </View>
       </KeyboardAvoidingView>
-      {step === 'level' && <PandaPeek name={name.trim()} reduced={reduced} above={footH} />}
       {finale && <ShutterFinale onDone={endFinale} />}
       {saveOpen && (
         <SavePlanSheet
@@ -2055,8 +2057,9 @@ const PEEK_H = 99;
 const PEEK_TUCK = 30;
 
 // The panda's visit: peeks up from behind the footer's top edge on "your level", says hi, ducks
-// away by itself. v8: clipped at that edge (`above` = the footer's height), so it never covers Continue.
-function PandaPeek({ name, reduced, above }: { name: string; reduced: boolean; above: number }) {
+// away by itself. Drawn inside the footer and clipped at its top edge (the footer's top padding is the
+// gap above Continue), so it never covers Continue: not on a home-bar iPhone, not with the keyboard up.
+function PandaPeek({ name, reduced }: { name: string; reduced: boolean }) {
   const { colors } = useTheme();
   const [frame, setFrame] = useState<keyof typeof PANDA>('neutral');
   const y = useSharedValue(PEEK_H + 20);
@@ -2079,13 +2082,13 @@ function PandaPeek({ name, reduced, above }: { name: string; reduced: boolean; a
   const bubble = useAnimatedStyle(() => ({ opacity: say.value, transform: [{ translateY: 6 * (1 - say.value) }] }));
   if (reduced) return null;
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Animated.View style={[s.peekBubble, { bottom: above + (PEEK_H - PEEK_TUCK) / 2, backgroundColor: colors.cardHi, borderColor: colors.borderHi }, bubble]}>
+    <View pointerEvents="none" style={s.peekWrap}>
+      <Animated.View style={[s.peekBubble, { bottom: (PEEK_H - PEEK_TUCK) / 2, backgroundColor: colors.cardHi, borderColor: colors.borderHi }, bubble]}>
         <Text style={[s.bubbleText, { color: colors.text }]}>
           Psst{name ? `, ${name}` : ''}. I&apos;m the coach. You&apos;ll see me around.
         </Text>
       </Animated.View>
-      <View style={[s.peekClip, { bottom: above }]}>
+      <View style={s.peekClip}>
         <Animated.View style={[s.peek, body]}>
           <Image source={PANDA[frame]} style={{ width: 104, height: PEEK_H }} resizeMode="contain" />
         </Animated.View>
@@ -2176,7 +2179,9 @@ const s = StyleSheet.create({
   homeLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   homeLinkText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
   bubbleText: { fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.regular },
-  peekClip: { position: 'absolute', left: 0, right: 0, height: 99 /* own geometry: PEEK_H, the panda art */, overflow: 'hidden' },
+  // A zero-height strip on the footer's top edge: everything in it hangs upward from there.
+  peekWrap: { position: 'absolute', left: 0, right: 0, bottom: '100%', height: 0, zIndex: 2 },
+  peekClip: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 99 /* own geometry: PEEK_H, the panda art */, overflow: 'hidden' },
   peek: { position: 'absolute', right: 18, bottom: 0 },
   peekBubble: { position: 'absolute', right: 112, maxWidth: 180, borderWidth: 1, borderRadius: RADIUS.lg, borderBottomRightRadius: 4, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
 });
