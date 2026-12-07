@@ -125,7 +125,10 @@ const PUBLIC_AUTH_ROUTES = new Set([
 
 // First-launch routing — session-aware. Once the local flags hydrate AND the
 // Supabase session has resolved (plus the profile pull, if signed in), route:
-//   disclaimer → sign-up/sign-in → onboarding → app.
+//   new phone → onboarding (signed out) → "Save your plan" → app
+//   returning signed-out phone → sign-in → app (or onboarding, for an account that never finished it)
+// Since 12-06 (lab 1GuXqoitMzYK85mf9fYtEh) the account is asked for on Your plan, not before
+// onboarding: two of every three installs never got past the sign-in screen.
 //
 // A live Supabase session is the source of truth for authentication: if a
 // session exists the user is let into the app regardless of whether a local
@@ -208,14 +211,16 @@ function StartupGate({ onDecided }: { onDecided: () => void }) {
       // sign-up that's pending email confirmation (no session yet, but an id
       // already persisted) inside the app.
       // deviceOnboarded ⇒ a returning signed-out user → sign-in; else new →
-      // sign-up. The device marker, not the per-user flag: with no session and
+      // onboarding, signed out (12-06): the account is asked for on its last
+      // screen. The device marker, not the per-user flag: with no session and
       // no handle there is no user to look one up for.
       //
-      // ...but only if they're not already sitting on a public auth route. A
-      // signed-out user navigating sign-in → /forgot-password (or /reset-password,
-      // /sign-up) is where they're meant to be; don't yank them back to /sign-in.
-      if (!PUBLIC_AUTH_ROUTES.has(pathname) && pathname !== '/disclaimer') {
-        go(deviceOnboarded ? '/sign-in' : '/sign-up');
+      // ...but only if they're not already sitting on a public auth route or in
+      // onboarding. A signed-out user navigating sign-in → /forgot-password (or
+      // /reset-password, /sign-up, or "Create one" back to onboarding) is where
+      // they're meant to be; don't yank them back to /sign-in.
+      if (!PUBLIC_AUTH_ROUTES.has(pathname) && pathname !== '/disclaimer' && pathname !== '/onboarding') {
+        go(deviceOnboarded ? '/sign-in' : '/onboarding');
       }
     } else if (!disclaimerAccepted) {
       go('/disclaimer');

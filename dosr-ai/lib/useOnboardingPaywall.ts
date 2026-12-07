@@ -145,5 +145,5 @@ export function useOnboardingPaywall() {
   const pending = ready && !shown && pendingAt > 0 && Date.now() - pendingAt < PENDING_FOR_MS;
   // firstLogSince = when they left The Deal (ms) while the first-log offer waits, else 0.
   const firstLogSince = ready && !shown ? afterLogAt : 0;
-  return { offer, openFromPlan, defer, deferUntilVerified, deferUntilFirstLog, pending, verifyPending: ready && !shown && afterVerify, firstLogSince };
+  return { ready, offer, openFromPlan, defer, deferUntilVerified, deferUntilFirstLog, pending, verifyPending: ready && !shown && afterVerify, firstLogSince };
 }

@@ -1,8 +1,8 @@
 // Onboarding — 1.0.4 (lab EyViHUJiWgYTe1H4xQ95uR, v5, approved 10-29), reshaped 12-05 to
-// "goal → plan" (lab WVVZpbZvfs9zSWB5VW9Fv9, option B, Fernando's picks). Up to 6 screens:
-//   welcome+name → goal (+ "anything you dose?") → your level → about you → [stack] → your plan
+// "goal → plan" (lab WVVZpbZvfs9zSWB5VW9Fv9, option B, Fernando's picks), then v8 (12-06, below):
+//   welcome+name → goal (+ weight) → your level (a screen per pillar) → about you → anything you dose? → your plan
 // The goal screen folds in the old "Here for" screen: what they came for is worked out from the
-// goal (every goal = lifting + food) and the Compounds toggle. "Stack" shows only with Compounds.
+// goal (every goal = lifting + food) and the "Anything you dose?" answer.
 // The 9-screen food builder is no longer part of onboarding: the plan sets their food targets
 // from the app's own math (lib/nutritionPlan dayTargets), and the builder waits on Food as
 // "Fine-tune your meals".
@@ -14,21 +14,43 @@
 // the shutter opens, their hand is dealt, already set up from their answers. START HERE:
 // compounds → Dose, lose fat → Food, anything else → Lift. One row per card, and every number
 // on it opens a "why" sheet with the sum behind it. The pinned button is their first log;
-// "Go to Home" is a quiet link under it (C4 #1). A Compounds-only signup (no goal) can skip
-// About you (11-29).
+// "Go to Home" is a quiet link under it (C4 #1).
+//
+// 12-06 (lab 1GuXqoitMzYK85mf9fYtEh, his picks): no account before onboarding. A new phone opens
+// here signed out; Welcome has "I already have an account · Sign in" for returning users. Your
+// plan's first tap (either button, or the Pro rows) opens "Save your plan" (Apple, Google or
+// email, components/onboarding/SavePlanSheet). Until then the answers live in the signed-out bucket
+// (lib/signedOutPlan.ts), never the database; once an account lands they are saved again onto it
+// and the signed-out copy is forgotten. An account that already finished onboarding wins: its own
+// data stays, the new answers are dropped, and they land on Home. About you is on rulers that start
+// at US averages (tagged "avg" until set): a flick spins them, a tap on the number types it, and
+// Continue waits until all three are their own (no skip, round 2). The goal weight is a ruler too. Their name pops in
+// letter by letter, in emerald, as they type it.
+//
+// 12-06 v8 (same lab, his picks after running v7): welcome → goal → your level → about you →
+// anything you dose? → your plan. The goal screen sets the goal up where it's picked: their weight
+// now, then the goal's own target (goal weight for Lose fat / Build muscle, an optional "stay
+// within" band for Maintain, an optional "how long" for Recomp), plus "Not sure? Build it for me"
+// (what they want most → 2-3 suggested goals, one recommended). Your level is one screen per
+// pillar and moves on by itself once it's answered (days are presets; "Pick days" waits for
+// Continue). "Foods you skip" and "mix your own vials" left onboarding (the food builder asks the
+// first; the vial math doesn't need the second). Compounds moved off the goal screen to the end.
+// Moving on: the picked card holds for a beat, its answer drops into the strip, the screen lifts
+// away and the next one's rows rise in. Reduce Motion: a cross-fade.
 //
 // What it saves: name (setUserName), body stats + activity + goal
 // (setDemographics, which Nutrition and the 3D player read), picked compounds
 // into "Stack 1" with NO dose (Home asks for it), any typed compound as a
 // custom compound, the food plan + targets (only if they have none yet), and the rest
 // (lib/profile.ts).
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { updatePersistentValue, usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { MOTION } from '../lib/motion';
 import {
   BackHandler,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -40,6 +62,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import Animated, {
   FadeIn,
+  Keyframe,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -86,7 +109,11 @@ import { track } from '../lib/analytics';
 import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { PlanProRows } from '../components/FirstDosePaywall';
-import { goTab } from '../lib/navigation';
+import { enterApp, goTab } from '../lib/navigation';
+import { forgetSignedOutPlan } from '../lib/signedOutPlan';
+import { Ruler } from '../components/onboarding/Ruler';
+import { NamePop } from '../components/onboarding/NamePop';
+import { SavePlanSheet } from '../components/onboarding/SavePlanSheet';
 
 import { AppTextInput, FocusBox } from '../components/Input';
 import { HowOftenRow, freqId } from '../components/stacks/HowOften';
@@ -96,10 +123,13 @@ const PANDA = {
   blink: require('../assets/mascot/peek-blink.png'),
 };
 
-type Step = 'welcome' | 'goal' | 'level' | 'body' | 'stack' | 'done';
+type Step = 'welcome' | 'goal' | 'level' | 'body' | 'dose' | 'done';
 // Funnel names (onboarding_step). 'done' is Your plan, tracked as onboarding_done.
+// v8 (12-06): the order is fixed, so every step keeps one index: goal 1, your level 2, about you 3,
+// compounds 4 (was 'stack', shown only with Compounds), done 5.
+const STEPS: Step[] = ['welcome', 'goal', 'level', 'body', 'dose', 'done'];
 const STEP_NAME: Record<Step, string> = {
-  welcome: 'welcome', goal: 'goal', level: 'your level', body: 'about you', stack: 'stack', done: 'done',
+  welcome: 'welcome', goal: 'goal', level: 'your level', body: 'about you', dose: 'compounds', done: 'done',
 };
 
 // Counted from the catalog and the 3D export, so they never drift (C4 #36).
@@ -116,11 +146,92 @@ const DAYS_QUIP = [
 ];
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const SKIP = ['Nothing', 'Seed oils', 'Meat', 'Dairy', 'Gluten', 'Seafood', 'Nuts'];
-// Asked only of Home trainers: what the plan can use. Nothing (or no answer) = a bodyweight day.
-const GEAR: { id: HomeGear | 'none'; l: string }[] = [
-  { id: 'none', l: 'Nothing' }, { id: 'bar', l: 'Pull-up bar' }, { id: 'weights', l: 'Dumbbells or kettlebells' },
+// Your level, one screen per pillar (v8).
+const LEVEL_SUB: Record<Pillar, [string, string, string]> = {
+  lift: ['Learning the lifts', 'Know the basics', 'Run your own program'],
+  food: ['Starting fresh', 'Logged before, fell off', 'Already a habit'],
+  cmpd: ['First cycle', 'Know the basics', 'Run your own protocols'],
+};
+const PILLAR_NAME: Record<Pillar, string> = { lift: 'Lifting', food: 'Food', cmpd: 'Compounds' };
+// Days a week as one tap (v8). "Pick days" opens the seven letters.
+const DAY_PRESETS: { id: '3' | '4' | '5' | 'pick'; l: string; sub: string; days: number[] | null }[] = [
+  { id: '3', l: '3 days', sub: 'Mon · Wed · Fri', days: [0, 2, 4] },
+  { id: '4', l: '4 days', sub: 'Mon · Tue · Thu · Fri', days: [0, 1, 3, 4] },
+  { id: '5', l: '5 days', sub: 'Mon – Fri', days: [0, 1, 2, 3, 4] },
+  { id: 'pick', l: 'Pick days', sub: '', days: null },
 ];
+const sameDays = (a: number[], b: number[]) => a.length === b.length && a.every((d, i) => d === b[i]);
+const sameGear = (a: string[], b: string[]) => a.length === b.length && a.every((g) => b.includes(g));
+// Asked only of Home trainers: what the plan can use, one pick. Nothing = a bodyweight day.
+const GEAR: { id: 'none' | 'bar' | 'weights' | 'all'; l: string; gear: (HomeGear | 'none')[] }[] = [
+  { id: 'none', l: 'Nothing', gear: ['none'] },
+  { id: 'bar', l: 'Pull-up bar', gear: ['bar'] },
+  { id: 'weights', l: 'Dumbbells or kettlebells', gear: ['weights'] },
+  { id: 'all', l: 'Both', gear: ['bar', 'weights'] },
+];
+// The goal's own target (v8), optional: Maintain's band (shown ±2/3/5 lb or ±1/1.5/2 kg) and Recomp's length.
+const BAND_LB = [2, 3, 5] as const;
+const BAND_KG = [1, 1.5, 2] as const;
+const WEEKS = [8, 12, 16] as const;
+// "Not sure? Build it for me" (v8): what they want most → 2-3 goals, the first one recommended.
+type Want = 'belly' | 'strong' | 'muscle' | 'health';
+const WANTS: { id: Want; l: string; sub: string }[] = [
+  { id: 'belly', l: 'Lose the belly', sub: 'Leaner, lighter' },
+  { id: 'strong', l: 'Get stronger', sub: 'More on the bar' },
+  { id: 'muscle', l: 'Look more muscular', sub: 'Size and shape' },
+  { id: 'health', l: 'Feel healthier', sub: 'Energy and habits' },
+];
+/** `heavy` = their weight is 15+ lb over the average for their sex: size comes with a recomp first. */
+function suggestGoals(want: Want, heavy: boolean): [GoalDirection, string][] {
+  if (want === 'belly') {
+    return [
+      ['fat', 'A steady cut is what moves belly fat. High protein keeps your muscle.'],
+      ['both', 'Slower, but you build muscle while fat drops. Good if lifting is new.'],
+    ];
+  }
+  if (want === 'strong') {
+    return [
+      ['muscle', 'Strength climbs fastest with a small surplus.'],
+      ['maintain', 'Same weight, more on the bar each week.'],
+      ['both', 'Stay lean while you get stronger, a bit slower.'],
+    ];
+  }
+  if (want === 'muscle') {
+    return heavy
+      ? [
+          ['both', 'Above average weight: build muscle and lose fat at the same time.'],
+          ['muscle', 'A lean surplus adds size faster, with a little fat.'],
+        ]
+      : [
+          ['muscle', 'A lean surplus adds size without much fat.'],
+          ['both', 'Slower size, but you stay lean the whole way.'],
+        ];
+  }
+  return [
+    ['maintain', 'No diet. Hold your weight and build the habits.'],
+    ['fat', 'If your weight is part of it, a gentle cut.'],
+  ];
+}
+const shortDate = (d: Date) =>
+  d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' as const } : {}) });
+const inDays = (n: number) => {
+  const t = new Date();
+  return new Date(t.getFullYear(), t.getMonth(), t.getDate() + n);
+};
+// Moving on (v8): the next screen's rows rise in one after another; a new answer drops into the strip.
+// A new Keyframe per row: .delay() sets it on the instance, so one shared instance can't stagger.
+const riseAt = (delayMs: number) =>
+  new Keyframe({
+    0: { opacity: 0, transform: [{ translateY: 10 }] },
+    100: { opacity: 1, transform: [{ translateY: 0 }] },
+  })
+    .duration(MOTION.duration.nav)
+    .delay(delayMs);
+const RISE = riseAt(0);
+const DROP = new Keyframe({
+  0: { opacity: 0, transform: [{ translateY: -8 }, { scale: 0.7 }] },
+  100: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] },
+}).duration(MOTION.duration.base);
 const DIRECTIONS: { id: GoalDirection; l: string; sub: string }[] = [
   { id: 'fat', l: 'Lose fat', sub: 'Cut, keep muscle' },
   { id: 'muscle', l: 'Build muscle', sub: 'Lean surplus' },
@@ -159,6 +270,22 @@ function activityOf(dayType: string | null, days: number): ActivityId {
   return (['sedentary', 'light', 'moderate', 'active', 'athlete'] as const)[Math.min(score, 4)];
 }
 
+// Where About you's rulers start (12-06). US adult means from CDC NHANES 2015-2018 (Fryar et al.,
+// Anthropometric Reference Data, Vital Health Stat 3(46), 2021): men 69.0 in and 199.8 lb, women
+// 63.5 in and 170.8 lb, rounded to a ruler step. The report gives no single mean age; 30 is a
+// round starting point, not a statistic. Before they pick Male or Female, the men's row is shown.
+const AVG = {
+  male: { age: 30, in: 69, cm: 175, lb: 200, kg: 91 },
+  female: { age: 30, in: 64, cm: 161, lb: 171, kg: 77 },
+} as const;
+// Ruler ends, inside the ranges the plan math accepts.
+const RANGE = { age: [13, 100], in: [54, 84], cm: [137, 213], lb: [90, 400], kg: [41, 181] } as const;
+const inchesOf = (v: string): number | null => {
+  const cm = imperialToCm(v);
+  return cm === null ? null : Math.round(cm / 2.54);
+};
+const feet = (inches: number) => `${Math.floor(inches / 12)}'${inches % 12}`;
+
 /** "5'10", 5'10", "5 10", "510" or "5" → cm; "70" (digits only, two of them) = 70 inches. */
 function imperialToCm(v: string): number | null {
   const t = v.trim();
@@ -182,13 +309,15 @@ export default function Onboarding() {
   const router = useRouter();
   const reduced = useReducedMotion();
   const {
-    nickname, setNickname, setUserName, protocols, addProtocol, customCompounds, addCustomCompound,
+    nickname, setNickname, setUserName, protocols, setProtocols, addProtocol, customCompounds, setCustomCompounds, addCustomCompound,
+    demographics,
     setDemographics, unitSystem, setUnitSystem, gymPlan, setGymPlan, nutritionGoals, setNutritionGoals,
+    hydrated: dataHydrated,
   } = useAppData();
   // Food targets they already have (a plan built, or their own goals) are never overwritten.
   const hadTargets = useHasTargets();
   const { setOnboarded } = useOnboarded();
-  const { session } = useSession();
+  const { session, profileReady } = useSession();
   const [pendingEmail] = usePendingEmail();
   const [, setPendingFirstStep] = usePendingFirstStep();
   const proOffer = useOnboardingPaywall();
@@ -204,14 +333,16 @@ export default function Onboarding() {
   // An Apple / Google account arrives with the provider's first name (when it
   // gave one); it only pre-fills the field, they can change or clear it.
   const [name, setName] = useState(() => nickname || providerFirstName(session?.user?.user_metadata));
-  // "Anything you dose?" on the goal screen.
-  const [doses, setDoses] = useState(false);
+  // "Anything you dose?", the last question (v8): null = not answered yet.
+  const [doseAnswer, setDoseAnswer] = useState<'yes' | 'no' | null>(null);
+  const doses = doseAnswer === 'yes';
   const [level, setLevel] = useState<Partial<Record<Pillar, 0 | 1 | 2>>>({});
   const [days, setDays] = useState<number[]>([]);
+  // "Pick days" tapped: the seven letters show, and the screen waits for Continue.
+  const [picking, setPicking] = useState(false);
   const [trainsAt, setTrainsAt] = useState<'gym' | 'home' | 'both' | null>(null);
+  // Empty = not answered yet; ['none'] = Nothing.
   const [gear, setGear] = useState<(HomeGear | 'none')[]>([]);
-  const [avoid, setAvoid] = useState<string[]>([]);
-  const [mixes, setMixes] = useState<'yes' | 'premixed' | 'notyet' | null>(null);
   const [sex, setSex] = useState<'male' | 'female' | null>(null);
   const [age, setAge] = useState('');
   const [height, setHeight] = useState('');
@@ -219,6 +350,15 @@ export default function Onboarding() {
   const [dayType, setDayType] = useState<'sedentary' | 'light' | 'active' | null>(null);
   const [direction, setDirection] = useState<GoalDirection | null>(null);
   const [goalWeight, setGoalWeight] = useState('');
+  // The goal's own target, optional (v8): Maintain's band (an index into BAND_LB / BAND_KG), Recomp's weeks.
+  const [band, setBand] = useState<0 | 1 | 2 | null>(null);
+  const [weeks, setWeeks] = useState<(typeof WEEKS)[number] | null>(null);
+  // "Not sure? Build it for me": open, what they want most, and the want a picked suggestion came from.
+  const [helpMode, setHelpMode] = useState(false);
+  const [want, setWant] = useState<Want | null>(null);
+  const [helped, setHelped] = useState<Want | null>(null);
+  // Your level: which pillar's screen (one per pillar, v8).
+  const [levelSub, setLevelSub] = useState(0);
   const [stack, setStack] = useState<string[]>([]);
   // How often each picked compound is taken (the Stacks strings); missing = later ("No schedule set").
   const [freqs, setFreqs] = useState<Record<string, string>>({});
@@ -227,17 +367,15 @@ export default function Onboarding() {
   const [hint, setHint] = useState('');
 
   const focus = useMemo(() => focusOf(direction, doses), [direction, doses]);
+  // Your level's screens: the goal's pillars, in its order (compounds are asked on "Anything you dose?").
+  const levelPillars = useMemo(() => focusOf(direction, false), [direction]);
+  // The pillar screen showing (a restored draft or a changed goal can leave levelSub past the end).
+  const levelAt = Math.max(0, Math.min(levelSub, levelPillars.length - 1));
   // About you is asked of everyone (his 11-29 call: onboarding sets every user up with what
-  // they need). Compounds with no goal = Compounds-only: a "Skip for now" under the button
-  // (kept 12-05). A skip clears that step's answers, so nothing is saved and nothing is made up.
-  // Everything that reads demographics already handles none.
-  const bodyOptional = doses && !direction;
-  const steps = useMemo<Step[]>(() => {
-    const s: Step[] = ['welcome', 'goal', 'level', 'body'];
-    if (doses) s.push('stack');
-    s.push('done');
-    return s;
-  }, [doses]);
+  // they need). 12-06 round 2: About you has no skip link of its own any more (the Compounds-only
+  // "Skip for now" became "Skip, use averages" for everyone, then went). The header Skip (his 12-05
+  // pick) still jumps straight to Your plan, on the rulers' averages: that's the "avg body" path.
+  const steps = STEPS;
   const [index, setIndex] = useState(0);
   const step = steps[Math.min(index, steps.length - 1)];
 
@@ -246,12 +384,15 @@ export default function Onboarding() {
   // confirm doesn't send them back to question one. Restored once, on the first hydrated
   // render; cleared when they leave the last screen. The finale ('done') is never restored into.
   // v2 = the goal-first order (12-05). A v1 draft (focus + "Here for" first) keeps its answers and
-  // goes back to the goal screen, since its step positions no longer line up.
+  // goes back to the goal screen, since its step positions no longer line up. v3 = the v8 order
+  // (12-06): positions 0-4 are the same as v2's, so a v2 draft restores in place; its avoid/mixes
+  // answers are simply no longer read.
   type Draft = {
-    v?: 2; name: string; doses?: boolean; focus?: Pillar[]; level: Partial<Record<Pillar, 0 | 1 | 2>>; days: number[];
-    trainsAt: typeof trainsAt; gear?: typeof gear; avoid: string[]; mixes: typeof mixes; sex: typeof sex; age: string;
+    v?: 2 | 3; name: string; doses?: boolean; dose?: 'yes' | 'no' | null; focus?: Pillar[]; level: Partial<Record<Pillar, 0 | 1 | 2>>; days: number[];
+    trainsAt: typeof trainsAt; gear?: typeof gear; sex: typeof sex; age: string;
     height: string; weight: string; dayType: typeof dayType; direction: GoalDirection | null;
-    goalWeight: string; stack: string[]; freqs?: Record<string, string>; index: number;
+    goalWeight: string; band?: 0 | 1 | 2 | null; weeks?: (typeof WEEKS)[number] | null; levelSub?: number;
+    stack: string[]; freqs?: Record<string, string>; index: number;
   };
   // Per local user (lib/localUserId: same id before and after an email confirm), so a
   // half-finished draft never restores into another account on this phone.
@@ -263,27 +404,27 @@ export default function Onboarding() {
     if (!draftHydrated || restored.current) return;
     restored.current = true;
     if (!draft) return;
-    const v2 = draft.v === 2;
-    const d = v2 ? !!draft.doses : (draft.focus ?? []).includes('cmpd');
-    setName(draft.name || name); setDoses(d); setLevel(draft.level ?? {}); setDays(draft.days ?? []);
-    setTrainsAt(draft.trainsAt ?? null); setGear(draft.gear ?? []); setAvoid(draft.avoid ?? []); setMixes(draft.mixes ?? null); setSex(draft.sex ?? null);
+    const placed = draft.v === 2 || draft.v === 3;
+    const d = draft.v === 3 ? draft.dose ?? null : (placed ? !!draft.doses : (draft.focus ?? []).includes('cmpd')) ? 'yes' : null;
+    setName(draft.name || name); setDoseAnswer(d); setLevel(draft.level ?? {}); setDays(draft.days ?? []);
+    setTrainsAt(draft.trainsAt ?? null); setGear(draft.gear ?? []); setSex(draft.sex ?? null);
     setAge(draft.age ?? ''); setHeight(draft.height ?? ''); setWeight(draft.weight ?? ''); setDayType(draft.dayType ?? null);
     setDirection(draft.direction ?? null); setGoalWeight(draft.goalWeight ?? '');
+    setBand(draft.band ?? null); setWeeks(draft.weeks ?? null); setLevelSub(Math.max(0, draft.levelSub ?? 0));
     setStack(draft.stack ?? []); setFreqs(draft.freqs ?? {});
     // Stop one short of the finale: 'done' saves on arrival, so they confirm it themselves.
-    const count = 4 + (d ? 1 : 0) + 1; // = steps.length
-    setIndex(Math.max(0, Math.min(v2 ? draft.index ?? 0 : Math.min(draft.index ?? 0, 1), count - 2)));
+    setIndex(Math.max(0, Math.min(placed ? draft.index ?? 0 : Math.min(draft.index ?? 0, 1), STEPS.length - 2)));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on hydrate
   }, [draftHydrated]);
   const finished = useRef(false);
   useEffect(() => {
     if (!restored.current || finished.current || step === 'done') return;
     setDraft({
-      v: 2, name, doses, level, days, trainsAt, gear, avoid, mixes, sex, age, height, weight, dayType,
-      direction, goalWeight, stack, freqs, index,
+      v: 3, name, dose: doseAnswer, level, days, trainsAt, gear, sex, age, height, weight, dayType,
+      direction, goalWeight, band, weeks, levelSub, stack, freqs, index,
     });
-  }, [name, doses, level, days, trainsAt, gear, avoid, mixes, sex, age, height, weight, dayType,
-    direction, goalWeight, stack, freqs, index, step, setDraft]);
+  }, [name, doseAnswer, level, days, trainsAt, gear, sex, age, height, weight, dayType,
+    direction, goalWeight, band, weeks, levelSub, stack, freqs, index, step, setDraft]);
   // Funnel: which screen people reach (step name + position only, never an answer).
   useEffect(() => {
     if (step === 'done') track('onboarding_done');
@@ -293,9 +434,18 @@ export default function Onboarding() {
   const lit = step === 'done' ? 6 : Math.round((Math.max(0, index - 1) / questions) * 6);
 
   // ── Validation ─────────────────────────────────────────────────────────────
-  const heightCm = metric ? (+height >= 120 && +height <= 230 ? +height : null) : imperialToCm(height);
+  // The rulers: an empty answer means "not dragged yet", which reads as the average for the sex
+  // they picked: it's only where the needle starts. About you needs all three set (dragged or typed)
+  // before Continue lights (his 12-06 round 2: the "Skip, use averages" link is gone). `avgBody` is
+  // still live for the header Skip, which reaches Your plan on averages and labels them "avg body".
+  const avg = AVG[sex ?? 'male'];
+  const ageV = age || String(avg.age);
+  const heightV = height || (metric ? String(avg.cm) : feet(avg.in));
+  const weightV = weight || String(metric ? avg.kg : avg.lb);
+  const avgBody = !age || !height || !weight;
+  const heightCm = metric ? (+heightV >= 120 && +heightV <= 230 ? +heightV : null) : imperialToCm(heightV);
   const weightKg = (() => {
-    const n = +weight;
+    const n = +weightV;
     if (!n) return null;
     const kg = metric ? n : n / 2.205;
     return kg >= 30 && kg <= 300 ? Math.round(kg) : null;
@@ -309,13 +459,18 @@ export default function Onboarding() {
   };
   const bodyRange = (() => {
     if (step !== 'body') return '';
-    if (out(age, 13, 100)) return 'Age should be between 13 and 100.';
-    if (metric ? out(height, 120, 230) : height.trim().length >= 2 && heightCm === null) {
+    if (out(ageV, 13, 100)) return 'Age should be between 13 and 100.';
+    if (metric ? out(heightV, 120, 230) : heightV.trim().length >= 2 && heightCm === null) {
       return metric ? 'Height should be between 120 and 230 cm.' : "Height should be between 3'0\" and 8'11\". Like 5'10 or 70 (inches).";
     }
-    if (metric ? out(weight, 30, 300) : out(weight, 67, 661)) return metric ? 'Weight should be between 30 and 300 kg.' : 'Weight should be between 67 and 661 lb.';
     return '';
   })();
+  // Your level's screen for a pillar is answered: Food = its level; Lifting = level, days, where,
+  // and (Home only) what they have there.
+  const pillarAnswered = (p: Pillar) =>
+    p === 'lift'
+      ? level.lift != null && days.length > 0 && !!trainsAt && (trainsAt !== 'home' || gear.length > 0)
+      : level[p] != null;
   // The last screen's buttons wake once the hand is dealt (C4 #11): a double tap on the last
   // Continue can't skip past it. 1150 + 1100 = the shutter opening + the deal and the lit card.
   const [doneReady, setDoneReady] = useState(false);
@@ -330,9 +485,14 @@ export default function Onboarding() {
   const ready = (() => {
     switch (step) {
       case 'welcome': return name.trim().length > 0;
-      case 'goal': return !!direction || doses;
-      case 'level': return focus.every((f) => level[f] != null) && (!focus.includes('lift') || days.length > 0);
-      case 'body': return !!sex && +age >= 13 && +age <= 100 && heightCm !== null && weightKg !== null && !!dayType;
+      // v8: the goal and their weight now, set on the same screen.
+      case 'goal': return !!direction && !!weight && weightKg !== null;
+      case 'level': {
+        const p = levelPillars[levelAt];
+        return !!p && pillarAnswered(p);
+      }
+      case 'body': return !!sex && !!age && !!height && +ageV >= 13 && +ageV <= 100 && heightCm !== null && !!dayType;
+      case 'dose': return doseAnswer === 'no' || (doses && level.cmpd != null);
       case 'done': return doneReady;
       default: return true;
     }
@@ -347,21 +507,57 @@ export default function Onboarding() {
 
   // ── Toggles ────────────────────────────────────────────────────────────────
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  // A goal tapped again clears it (a Compounds-only signup can undo a stray tap).
+  // A goal's own target belongs to that goal: switching goals drops the others'.
+  const keepTargetsOf = (d: GoalDirection | null) => {
+    if (d !== 'fat' && d !== 'muscle') setGoalWeight('');
+    if (d !== 'maintain') setBand(null);
+    if (d !== 'both') setWeeks(null);
+  };
+  // A goal tapped again clears it.
   const pickDirection = (d: GoalDirection) => {
+    if (busy()) return;
     const on = direction === d;
     haptic(on ? 'soft' : 'medium');
-    setDirection(on ? null : d);
-    if (on || (d !== 'fat' && d !== 'muscle')) setGoalWeight('');
+    const next = on ? null : d;
+    setDirection(next);
+    setHelpMode(false);
+    setHelped(null);
+    keepTargetsOf(next);
   };
-  // Turning Compounds off drops its answers, so the file strip and the saved profile never keep them.
-  const toggleDoses = () => {
-    const on = !doses;
-    haptic(on ? 'medium' : 'soft');
-    setDoses(on);
-    if (!on) {
+  // "Not sure? Build it for me": opens the two quick picks in place of a goal.
+  const pickHelp = () => {
+    if (busy()) return;
+    haptic('medium');
+    setHelpMode(true);
+    setDirection(null);
+    setHelped(null);
+    keepTargetsOf(null);
+  };
+  const pickWant = (w: Want) => {
+    if (busy()) return;
+    haptic('tick');
+    setWant(w);
+    // The suggestions land under the weight ruler: bring them up.
+    if (wantTimer.current) clearTimeout(wantTimer.current);
+    wantTimer.current = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: !reduced }), MOTION.duration.fast);
+  };
+  const pickSuggestion = (d: GoalDirection) => {
+    if (busy()) return;
+    haptic('medium');
+    setDirection(d);
+    setHelped(want);
+    setHelpMode(false);
+    keepTargetsOf(d);
+  };
+  // "Anything you dose?": No drops every compound answer and moves on; Yes opens the picker here.
+  const pickDose = (v: 'yes' | 'no') => {
+    if (busy()) return;
+    haptic(v === 'yes' ? 'medium' : 'soft');
+    setDoseAnswer(v);
+    if (v === 'no') {
       setLevel((l) => { const { cmpd: _gone, ...rest } = l; return rest; });
-      setStack([]); setFreqs({}); setMixes(null); setQuery('');
+      setStack([]); setFreqs({}); setQuery('');
+      goStep(index + 1, true);
     }
   };
   const pickDay = (d: number) => {
@@ -369,16 +565,6 @@ export default function Onboarding() {
     const next = toggle(days, d).sort((a, b) => a - b);
     setDays(next);
     setQuip(DAYS_QUIP[next.length] ?? '');
-  };
-  const pickGear = (v: HomeGear | 'none') => {
-    haptic(gear.includes(v) ? 'soft' : 'tick');
-    if (v === 'none') return setGear(gear.includes('none') ? [] : ['none']);
-    setGear(toggle(gear.filter((x) => x !== 'none'), v));
-  };
-  const pickAvoid = (v: string) => {
-    haptic(avoid.includes(v) ? 'soft' : 'tick');
-    if (v === 'Nothing') return setAvoid(avoid.includes('Nothing') ? [] : ['Nothing']);
-    setAvoid(toggle(avoid.filter((x) => x !== 'Nothing'), v));
   };
   const pickCompound = (v: string) => {
     haptic(stack.includes(v) ? 'soft' : 'light');
@@ -406,8 +592,14 @@ export default function Onboarding() {
   const lifts = focus.includes('lift');
   const eats = focus.includes('food');
   const trainingDays = useMemo(() => (lifts ? days : []), [lifts, days]);
-  const goalWeightKg = +goalWeight ? Math.round(metric ? +goalWeight : +goalWeight / 2.205) : null;
-  const ageN = +age;
+  // A lose-fat goal above their weight, or a build-muscle one below it (a drag the wrong way, or the
+  // weight changed after), isn't kept.
+  const goalSideOk = direction === 'fat' ? +goalWeight < +weightV : direction === 'muscle' ? +goalWeight > +weightV : true;
+  const goalWeightKg = +goalWeight && goalSideOk ? Math.round(metric ? +goalWeight : +goalWeight / 2.205) : null;
+  // Maintain's band, kept in kg (one decimal) like every weight the app stores.
+  const bandKg = direction === 'maintain' && band !== null ? Math.round((metric ? BAND_KG[band] : BAND_LB[band] / 2.20462) * 10) / 10 : null;
+  const recompWeeks = direction === 'both' ? weeks : null;
+  const ageN = +ageV;
   const bodyDemo = useMemo<Demographics | null>(
     () =>
       sex && heightCm !== null && weightKg !== null && ageN
@@ -431,11 +623,18 @@ export default function Onboarding() {
   const planTargets = useMemo(() => (foodPlan ? dayTargets(foodPlan, bodyDemo, nutritionGoals) : null), [foodPlan, bodyDemo, nutritionGoals]);
 
   // ── Save (entering the last screen) and leave ──────────────────────────────
-  const saved = useRef(false);
+  // Which bucket the plan was saved into: '' = signed out (lib/signedOutPlan.ts), else the account.
+  // Saved once per bucket: on reaching this screen, and again onto the account "Save your plan" lands.
+  const savedFor = useRef<string | null>(null);
+  const unitsAtSave = useRef<typeof unitSystem | null>(null);
   const save = useCallback(() => {
-    if (saved.current) return;
-    saved.current = true;
+    if (savedFor.current === localId) return;
+    savedFor.current = localId;
+    if (!unitsAtSave.current) unitsAtSave.current = unitSystem;
     finished.current = true;
+    // Signed out, the bucket may still hold an earlier run's plan (killed on Your plan, then redone):
+    // this run's answers replace it instead of deferring to it as if it were theirs.
+    const fresh = !localId;
     // The draft stays until they tap out (leave): `onboarded` is only set there, so a kill on
     // this screen brings them back to their last question, not question one (C4 #9).
     if (name.trim()) {
@@ -444,27 +643,36 @@ export default function Onboarding() {
       if (!nickname.trim()) setNickname(name.trim());
     }
     if (bodyDemo) setDemographics(bodyDemo);
+    else if (fresh) setDemographics(null);
+    // Water follows the body units, as Settings › Units does (S10, d933dfd). Set here, not on the
+    // ⇄ tap, so it also lands on the account when "Save your plan" re-saves onto it.
+    setWaterPlan((p) => ({ ...p, units: unitSystem === 'metric' ? 'ml' : 'oz' }));
     // Only a Home answer counts; 'Nothing' and no answer both save as nothing.
     const homeGear = lifts && trainsAt === 'home' ? gear.filter((g): g is HomeGear => g !== 'none') : [];
     const ownLevel = Object.fromEntries(focus.flatMap((f) => (level[f] != null ? [[f, level[f]]] : []))) as Profile['level'];
     setProfile({
       focus, level: ownLevel, trainingDays, trainsAt: lifts ? trainsAt : null, homeGear,
-      avoid: eats ? avoid.filter((x) => x !== 'Nothing') : [],
+      // v8: "Foods you skip" and "mix your own vials" left onboarding (the food builder asks the first).
+      avoid: [], mixesOwn: null,
       // "Also" extras were cut with the old goal screen (read nowhere, lab 12-05).
-      mixesOwn: doses ? mixes : null, direction, extras: [], goalWeightKg,
+      direction, extras: [], goalWeightKg, maintainBandKg: bandKg, recompWeeks,
       openedAt: new Date().toISOString(),
     });
     // Gym Mode starts on the split their days + Gym/Home (+ what they have at home) suit, unless they already have a plan.
-    if (trainingDays.length) setGymPlan((p) => (isUntouched(p) ? planFromAnswers(trainingDays, trainsAt, homeGear, level.lift) : p));
+    if (trainingDays.length) setGymPlan((p) => (fresh || isUntouched(p) ? planFromAnswers(trainingDays, trainsAt, homeGear, level.lift) : p));
     // Their food targets, from the plan (replaces the 9-screen builder in onboarding, 12-05). Written
     // as the builder's savePlan does (plan + the synced goals), minus the "builder done" flag, so
     // Food still offers "Fine-tune your meals". Targets they already have are left alone.
-    if (foodPlan && planTargets && !hadTargets) {
+    if (foodPlan && planTargets && (fresh || !hadTargets)) {
       updatePersistentValue<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, localId), () => foodPlan, NUTRITION_DEFAULT_PLAN);
       setNutritionGoals((g) => ({ ...g, cal: planTargets.cal, p: planTargets.p, c: planTargets.c, f: planTargets.f }));
     }
+    if (fresh) {
+      setProtocols([]);
+      setCustomCompounds([]);
+    }
     // Typed-in compounds join the library as customs so logging and the stack can find them.
-    const known = new Set([...LIBRARY.map((c) => c.name.toLowerCase()), ...customCompounds.map((c) => c.name.toLowerCase())]);
+    const known = new Set([...LIBRARY.map((c) => c.name.toLowerCase()), ...(fresh ? [] : customCompounds).map((c) => c.name.toLowerCase())]);
     stack
       .filter((c) => !known.has(c.toLowerCase()))
       .forEach((c, i) =>
@@ -475,7 +683,7 @@ export default function Onboarding() {
       );
     // Stack 1 with no doses: we never invent one (C8 verifier). The frequency is only the one they
     // picked on the compound step; none = "No schedule set" until Home's button or Stacks sets it.
-    if (stack.length && !protocols.some((p) => p.name === 'Stack 1')) {
+    if (stack.length && (fresh || !protocols.some((p) => p.name === 'Stack 1'))) {
       addProtocol({
         name: 'Stack 1',
         items: stack.map((compound) => ({ compound, dose: '', freq: freqs[compound] ?? '' })),
@@ -485,22 +693,151 @@ export default function Onboarding() {
         if (freqs[c]) track('schedule_set', { source: 'onboarding', freq: freqId(freqs[c]) });
       });
     }
-  }, [name, bodyDemo, trainingDays, direction, goalWeightKg, focus, level, lifts, eats, doses, trainsAt, gear, avoid,
-    mixes, stack, freqs, protocols, customCompounds, nickname, foodPlan, planTargets, hadTargets, localId, setNickname, setUserName,
-    setDemographics, setProfile, addCustomCompound, addProtocol, setGymPlan, setNutritionGoals]);
+  }, [name, bodyDemo, trainingDays, direction, goalWeightKg, bandKg, recompWeeks, focus, level, lifts, trainsAt, gear,
+    stack, freqs, protocols, customCompounds, nickname, foodPlan, planTargets, hadTargets, localId, unitSystem, setNickname, setUserName,
+    setDemographics, setProfile, addCustomCompound, addProtocol, setProtocols, setCustomCompounds, setGymPlan, setNutritionGoals, setWaterPlan]);
 
+  // ── Moving on (v8) ─────────────────────────────────────────────────────────
   // A tap in the first moment after a step change is the second half of a double tap (C4 #11).
   const movedAt = useRef(0);
   const tooSoon = () => Date.now() - movedAt.current < 350;
-  const go = (i: number) => {
-    movedAt.current = Date.now();
-    setQuip('');
-    setHint('');
-    setIndex(Math.max(0, Math.min(i, steps.length - 1)));
+  // The picked card holds for a beat (fast), the screen lifts away (fast), then the next screen's
+  // rows rise in (RISE, staggered) and its answer drops into the strip (DROP). One move at a time.
+  // Reduce Motion: straight to the next screen, which cross-fades in.
+  const moving = useRef(false);
+  // Answer taps wait too: a tap during a move, or the second half of a double tap, never changes an
+  // answer behind the screen that's leaving (or answers the next one).
+  const busy = () => moving.current || tooSoon();
+  // Each Your level screen moves on by itself the first time it's complete only: coming back to
+  // change an answer, they stay until Continue.
+  const advanced = useRef(new Set<string>());
+  const wantTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const moveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (moveTimer.current) clearTimeout(moveTimer.current);
+    if (wantTimer.current) clearTimeout(wantTimer.current);
+  }, []);
+  const away = useSharedValue(0);
+  const scrollRef = useRef<ScrollView>(null);
+  const stripRef = useRef<ScrollView>(null);
+  // The footer's height: the panda peeks out above it, never over Continue.
+  const [footH, setFootH] = useState(0);
+  const awayStyle = useAnimatedStyle(() => ({ opacity: 1 - away.value, transform: [{ translateY: -6 * away.value }] }));
+  const move = (apply: () => void, hold = false) => {
+    if (moving.current) return;
+    // A ruler being typed into blurs (and clamps) before the screen changes under it.
+    Keyboard.dismiss();
+    const land = () => {
+      moving.current = false;
+      movedAt.current = Date.now();
+      setQuip('');
+      setHint('');
+      apply();
+    };
+    if (reduced) return land();
+    moving.current = true;
+    const wait = hold ? MOTION.duration.fast : 0;
+    away.value = withDelay(wait, withTiming(1, { duration: MOTION.duration.fast }));
+    moveTimer.current = setTimeout(land, wait + MOTION.duration.fast);
   };
+  const goStep = (i: number, hold = false) =>
+    move(() => {
+      const to = Math.max(0, Math.min(i, steps.length - 1));
+      // Into Your level: its first pillar from the goal, its last one coming back from About you.
+      if (steps[to] === 'level' && step !== 'level') {
+        setLevelSub(index > to ? Math.max(0, levelPillars.length - 1) : 0);
+        setPicking(false);
+      }
+      setIndex(to);
+    }, hold);
+  // Your level, a completed screen: on by itself the first time only.
+  const autoNext = () => {
+    const key = levelPillars[levelAt];
+    if (advanced.current.has(key)) return;
+    advanced.current.add(key);
+    nextLevel(true);
+  };
+  // Your level: the next pillar's screen, or on to About you.
+  const nextLevel = (hold = false) => {
+    if (levelAt < levelPillars.length - 1) {
+      return move(() => {
+        setLevelSub(levelAt + 1);
+        setPicking(false);
+      }, hold);
+    }
+    goStep(index + 1, hold);
+  };
+  const back = () => {
+    if (step === 'level' && levelAt > 0) {
+      return move(() => {
+        setLevelSub(levelAt - 1);
+        setPicking(false);
+      });
+    }
+    goStep(index - 1);
+  };
+  // Your level's taps. A tap that completes the screen moves on by itself, except while "Pick days"
+  // is open (they may tap more days, so that one waits for Continue).
+  const liftDoneWith = (o: { lvl?: 0 | 1 | 2; d?: number[]; at?: typeof trainsAt; g?: typeof gear }) => {
+    const lv = o.lvl ?? level.lift;
+    const d = o.d ?? days;
+    const at = o.at !== undefined ? o.at : trainsAt;
+    const g = o.g ?? gear;
+    return lv != null && d.length > 0 && !!at && (at !== 'home' || g.length > 0);
+  };
+  const pickLiftLevel = (v: 0 | 1 | 2) => {
+    if (busy()) return;
+    setLevel((l) => ({ ...l, lift: v }));
+    if (!picking && liftDoneWith({ lvl: v })) autoNext();
+  };
+  const pickPreset = (id: (typeof DAY_PRESETS)[number]['id']) => {
+    if (busy()) return;
+    haptic('tick');
+    const preset = DAY_PRESETS.find((d) => d.id === id);
+    if (!preset?.days) {
+      setPicking(true);
+      setQuip(DAYS_QUIP[days.length] ?? '');
+      return;
+    }
+    const d = [...preset.days];
+    setDays(d);
+    setPicking(false);
+    setQuip(DAYS_QUIP[d.length] ?? '');
+    if (liftDoneWith({ d })) autoNext();
+  };
+  const pickAt = (v: 'gym' | 'home' | 'both') => {
+    if (busy()) return;
+    const g = v === 'home' ? gear : [];
+    setTrainsAt(v);
+    if (v !== 'home') setGear([]);
+    if (!picking && liftDoneWith({ at: v, g })) autoNext();
+  };
+  const pickGear = (id: (typeof GEAR)[number]['id']) => {
+    if (busy()) return;
+    haptic('tick');
+    const g = [...(GEAR.find((x) => x.id === id)?.gear ?? [])];
+    setGear(g);
+    if (!picking && liftDoneWith({ g })) autoNext();
+  };
+  const pickLevelOf = (p: Pillar, v: 0 | 1 | 2) => {
+    if (busy()) return;
+    haptic('tick');
+    setLevel((l) => ({ ...l, [p]: v }));
+    autoNext();
+  };
+  // Reaching Your plan saves it, once (signed out, into the signed-out bucket). The save onto an
+  // account is the claim effect's, after that account's data has loaded.
   useEffect(() => {
-    if (step === 'done') save();
+    if (step === 'done' && savedFor.current === null) save();
   }, [step, save]);
+
+  // Back on onboarding signed out (sign-in's "Create one" returns to this same screen): the
+  // Welcome link stopped draft writes, so they start again.
+  useFocusEffect(
+    useCallback(() => {
+      if (!localId && step !== 'done') finished.current = false;
+    }, [localId, step]),
+  );
 
   // Android back walks to the previous question instead of leaving the app (C4 #10), like the
   // food builder. Welcome falls through to the system (nothing before it); the last screen stays put.
@@ -508,13 +845,13 @@ export default function Onboarding() {
     useCallback(() => {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
         if (index === 0) return false;
-        if (step !== 'done') go(index - 1);
+        if (step !== 'done') back();
         return true;
       });
       return () => sub.remove();
-      // go only reads `steps`, which moves with index/step
+      // back only reads index/step/levelSub
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [index, step]),
+    }, [index, step, levelAt]),
   );
 
   // A signup still waiting on its email confirmation goes to /verify-email first (see the gate in _layout).
@@ -533,6 +870,59 @@ export default function Onboarding() {
     goTab('/');
     if (to) setTimeout(() => router.push(to), 60);
   };
+
+  // ── Save your plan (12-06): the account ask, on the last screen ────────────
+  // An account = a session, or an email sign-up waiting on its link (lib/localUserId).
+  const hasAccount = !!localId;
+  type Exit = { kind: 'leave'; to: Route | undefined; exit: 'first_step' | 'home' } | { kind: 'pro' };
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [pendingExit, setPendingExit] = useState<Exit | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  const askAccount = (ex: Exit) => {
+    haptic('light');
+    setPendingExit(ex);
+    setSaveOpen(true);
+    track('save_plan_shown', { from: ex.kind === 'pro' ? 'pro' : ex.exit });
+  };
+  const openPro = () => (hasAccount ? proOffer.openFromPlan() : askAccount({ kind: 'pro' }));
+  // The account landed: wait for its own data (and its profile pull) to load, then put the plan
+  // on it and forget the signed-out copy. Runs once per account (savedFor).
+  useEffect(() => {
+    if (!claiming || !localId || savedFor.current === localId) return;
+    if (!dataHydrated || !draftHydrated || (session && !profileReady)) return;
+    // An account that already finished onboarding wins (his 12-06 call): its data stays as it is,
+    // the answers from this run are dropped, and they land on Home. Older accounts may lack the
+    // server flag, so any body or stack already on the account counts too. (Not the phone's own
+    // onboarded flag: on an upgraded phone it can carry over to a brand-new account.)
+    const existing = session?.user?.user_metadata?.onboarded === true || !!demographics || protocols.length > 0;
+    if (existing) {
+      savedFor.current = localId;
+      forgetSignedOutPlan();
+      setDraft(null);
+      setSaveOpen(false);
+      track('onboarding_exit', { to: 'account', skipped: skipped.current });
+      enterApp();
+      return;
+    }
+    // Their answers are strings in the units they picked; the account starts on its own default.
+    if (unitsAtSave.current && unitSystem !== unitsAtSave.current) {
+      setUnitSystem(unitsAtSave.current);
+      return;
+    }
+    const ex = pendingExit;
+    if (ex?.kind === 'pro' && !proOffer.ready) return;
+    save();
+    forgetSignedOutPlan();
+    setSaveOpen(false);
+    setClaiming(false);
+    setPendingExit(null);
+    if (ex?.kind === 'leave') exitDeal(ex.to, ex.exit);
+    // The Pro rows' tap: the sheet opens now; an email sign-up's waits for its link like everyone's.
+    else if (ex?.kind === 'pro' && session && entitlementsKnown && !isPaid) proOffer.openFromPlan();
+    // exitDeal / proOffer change identity every render; the inputs that matter are listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claiming, localId, dataHydrated, draftHydrated, session, profileReady, demographics,
+    protocols.length, unitSystem, pendingExit, proOffer.ready, entitlementsKnown, isPaid, save]);
 
   // ── The last screen: the shutter finale, then their hand (Your plan) ───────
   const [finale, setFinale] = useState(false);
@@ -562,9 +952,7 @@ export default function Onboarding() {
               // Their first log, not a settings screen: the first dose also fills Stack 1's blank amount.
               title: `Log your last ${stack[0]} dose`,
               short: 'Log your last dose',
-              sub: mixes === 'yes'
-                ? 'Today or earlier. The calculator does the draw for you'
-                : 'Today or earlier. Your streak and site rotation start here',
+              sub: 'Today or earlier. Your streak and site rotation start here',
               to: { pathname: '/', params: { openLog: '1', compound: stack[0] } },
             }
           : { title: 'Log your first dose', sub: 'The calculator does the draw for you', to: '/?openLog=1' };
@@ -581,7 +969,7 @@ export default function Onboarding() {
   const sub = (t: string) => <Text style={[s.sub, { color: colors.mutedHi }]}>{t}</Text>;
   const label = (t: string) => <Text style={[s.label, { color: colors.mutedHi }]}>{t}</Text>;
   const note = (t: string, warn = false) => <Text style={[s.note, { color: warn ? colors.amber : colors.muted }]}>{t}</Text>;
-  const quipLine = quip ? <Text style={[s.quip, { color: colors.em }]}>{quip}</Text> : <View style={{ height: 18 }} />;
+  const wRange = RANGE[metric ? 'kg' : 'lb'];
 
   function seg<T extends string | number>(options: readonly { id: T; l: string }[], value: T | null | undefined, onPick: (v: T) => void) {
     return (
@@ -592,6 +980,7 @@ export default function Onboarding() {
             <Pressable
               key={String(o.id)}
               onPress={() => {
+                if (busy()) return;
                 haptic('tick');
                 onPick(o.id);
               }}
@@ -610,6 +999,8 @@ export default function Onboarding() {
     <Pressable
       key={text}
       onPress={onPress}
+      // ~34pt tall: the slop takes the touch target to 44 (days, gear, band and weeks are answers now).
+      hitSlop={{ top: SPACE.xs, bottom: SPACE.xs }}
       style={[s.chip, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
     >
       <Text style={[s.chipText, { color: on ? colors.em : colors.text }]}>{text}</Text>
@@ -620,28 +1011,46 @@ export default function Onboarding() {
       {on && <Icon name="check" size={12} color={onAccent} strokeWidth={3} />}
     </View>
   );
-  const block = (heading: string, children: React.ReactNode) => (
-    <View style={[s.block, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Text style={[s.blockTitle, { color: colors.white }]}>{heading}</Text>
-      {children}
+  // A big answer card with a check (Your level, Anything you dose?).
+  const option = (t: string, subText: string, on: boolean, onPress: () => void) => (
+    <Pressable
+      key={t}
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: on }}
+      style={[s.opt, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
+    >
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{t}</Text>
+        <Text style={[s.optSub, { color: colors.mutedHi }]}>{subText}</Text>
+      </View>
+      {check(on)}
+    </Pressable>
+  );
+  // A goal's own optional target (Maintain's band, Recomp's length): a label, what it reads as, chips.
+  const targetBox = (t: string, value: string, chips: React.ReactNode) => (
+    <View style={[s.target, { backgroundColor: colors.card, borderColor: colors.borderHi }]}>
+      <View style={s.rowBetween}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.label, { color: colors.mutedHi }]}>{t}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.label, { color: colors.em }]}>{value}</Text>
+      </View>
+      <View style={[s.chips, { marginBottom: 0 }]}>{chips}</View>
     </View>
   );
-  const levelSeg = (p: Pillar) =>
-    seg(
-      LEVELS[p].map((l, i) => ({ id: i as 0 | 1 | 2, l })),
-      level[p],
-      (v) => {
-        setLevel({ ...level, [p]: v });
-        // A new lifter has no training days yet, so Continue would wait on a guess.
-        // Start them on Mon/Wed/Fri (his 12-06 call, a placeholder until the lift rework
-        // with Alex); they can still change them. Never overwrites days already tapped.
-        if (p === 'lift' && v === 0 && days.length === 0) {
-          const start = [0, 2, 4];
-          setDays(start);
-          setQuip(DAYS_QUIP[start.length] ?? '');
-        }
-      },
-    );
+  // ft · lb ⇄ cm · kg, on the goal screen (their weight) and About you. A number they set keeps
+  // its value in the other unit; an untouched ruler stays the average.
+  const flipUnits = () => {
+    haptic('tick');
+    setUnitSystem(metric ? 'imperial' : 'metric');
+    if (height && heightCm !== null) setHeight(metric ? feet(Math.round(heightCm / 2.54)) : String(heightCm));
+    if (weight && +weight) setWeight(String(Math.round(metric ? +weight * 2.205 : +weight / 2.205)));
+    setGoalWeight((g) => (+g ? String(Math.round(metric ? +g * 2.205 : +g / 2.205)) : g));
+  };
+  const unitToggle = () => (
+    <Pressable onPress={flipUnits} hitSlop={8} accessibilityRole="button" accessibilityLabel={metric ? 'Switch to feet and pounds' : 'Switch to centimetres and kilograms'}>
+      <Text style={[s.label, { color: colors.em }]}>{metric ? 'cm · kg' : 'ft · lb'} ⇄</Text>
+    </Pressable>
+  );
 
   // ── Screens ────────────────────────────────────────────────────────────────
   const screen = () => {
@@ -663,6 +1072,7 @@ export default function Onboarding() {
               ))}
             </View>
             {label('First, what do we call you?')}
+            <NamePop name={name} reduced={reduced} />
             <AppTextInput
               value={name}
               onChangeText={ruled(TEXT_RULES.name, setName)}
@@ -672,17 +1082,37 @@ export default function Onboarding() {
               autoComplete="given-name"
               autoCorrect={false}
               returnKeyType="next"
-              onSubmitEditing={() => ready && go(index + 1)}
+              onSubmitEditing={() => ready && goStep(index + 1)}
               style={[s.field, { backgroundColor: colors.card, borderColor: name ? colors.em : colors.border, color: colors.white }]}
             />
             {note(hint || "Your name is what the coach calls you. That's it.", !!hint)}
           </>
         );
       case 'goal': {
-        // Folds in the old "Here for" screen (lab 12-05, option B): one direction, plus compounds.
+        // v8: the goal is set up where it's picked. Their weight now first (the plan's numbers and the
+        // goal's target both start from it), then the goal's own target, all optional but the weight.
         const showGw = direction === 'fat' || direction === 'muscle';
-        const delta = +goalWeight && +weight ? +goalWeight - +weight : null;
         const unit = metric ? 'kg' : 'lb';
+        // Against their own weight only: the average would make the difference up.
+        const delta = +goalWeight && +weight ? +goalWeight - +weight : null;
+        const helping = helpMode && !direction;
+        // 15+ lb over the average for their sex (men's row until they pick): size comes with a recomp first.
+        const heavy = !!weight && (metric ? +weight * 2.20462 : +weight) >= avg.lb + 15;
+        const weightRuler = (
+          <>
+            <View style={s.rowBetween}>
+              {label('Your weight')}
+              {unitToggle()}
+            </View>
+            <Ruler
+              label="Weight now" value={+weightV} min={wRange[0]} max={wRange[1]} touched={!!weight} tag="avg" typeable
+              big={weightV} unit={unit} onChange={(v) => setWeight(String(v))}
+            />
+          </>
+        );
+        const bandText = band === null
+          ? 'optional'
+          : `${Math.round(+weightV - (metric ? BAND_KG[band] : BAND_LB[band]))}–${Math.round(+weightV + (metric ? BAND_KG[band] : BAND_LB[band]))} ${unit}`;
         return (
           <>
             {title(<>What are you going for, {em(firstName)}?</>)}
@@ -703,237 +1133,338 @@ export default function Onboarding() {
                   </Pressable>
                 );
               })}
+              <Pressable
+                onPress={pickHelp}
+                accessibilityRole="button"
+                accessibilityState={{ selected: helping }}
+                style={[
+                  s.dir, s.dirWide,
+                  helping
+                    ? { backgroundColor: colors.emDim, borderColor: colors.em }
+                    : { backgroundColor: 'transparent', borderColor: colors.borderHi, borderStyle: 'dashed' },
+                ]}
+              >
+                <Text style={[s.optTitle, { color: helping ? colors.em : colors.white }]}>Not sure? Build it for me</Text>
+                <Text style={[s.optSub, { color: colors.mutedHi }]}>Two quick picks and we suggest one</Text>
+              </Pressable>
             </View>
-            {showGw && (
-              <FocusBox style={[s.gw, { backgroundColor: colors.card, borderColor: colors.borderHi }]}>
-                <Text style={[s.optSub, { color: colors.mutedHi }]}>Goal weight</Text>
-                <AppTextInput
-                  value={goalWeight}
-                  onChangeText={ruled(TEXT_RULES.digits3, setGoalWeight)}
-                  maxLength={3}
-                  keyboardType="number-pad"
-                  placeholderTextColor={colors.muted}
-                  style={[s.gwInput, { color: colors.white }]}
-                />
-                <Text style={[s.optSub, { color: colors.mutedHi }]}>{unit}</Text>
-                <Text style={[s.gwDelta, { color: colors.em }]}>
-                  {delta !== null ? `${delta > 0 ? '+' : ''}${delta} ${unit}` : 'optional'}
-                </Text>
-              </FocusBox>
-            )}
-            {label('Anything you dose?')}
-            <Pressable
-              onPress={toggleDoses}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: doses }}
-              style={[s.opt, { backgroundColor: doses ? colors.emDim : colors.card, borderColor: doses ? colors.em : colors.border }]}
-            >
-              <PillarArt pillar="cmpd" on={doses} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[s.optTitle, { color: doses ? colors.em : colors.white }]}>Compounds</Text>
-                <Text style={[s.optSub, { color: colors.mutedHi }]}>Doses, sites, the math.</Text>
+            {helping && (
+              <View>
+                {label('What do you want most?')}
+                <View style={s.dirs}>
+                  {WANTS.map((w) => {
+                    const on = want === w.id;
+                    return (
+                      <Pressable
+                        key={w.id}
+                        onPress={() => pickWant(w.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: on }}
+                        style={[s.dir, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
+                      >
+                        <Text style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{w.l}</Text>
+                        <Text style={[s.optSub, { color: colors.mutedHi }]}>{w.sub}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {weightRuler}
+                {want && (
+                  <Animated.View entering={reduced ? undefined : RISE}>
+                    {label('Built for you · tap one')}
+                    <View style={s.sgs}>
+                      {suggestGoals(want, heavy).map(([id, why], i) => (
+                        <Pressable
+                          key={id}
+                          onPress={() => pickSuggestion(id)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${i === 0 ? 'Recommended: ' : ''}${GOAL_NAME[id]}. ${why}`}
+                          style={[s.sg, { backgroundColor: colors.card, borderColor: i === 0 ? colors.em : colors.border }]}
+                        >
+                          {i === 0 && (
+                            <View style={[s.rtag, { backgroundColor: colors.em }]}>
+                              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.rtagText, { color: onAccent }]}>Recommended</Text>
+                            </View>
+                          )}
+                          <Text style={[s.optTitle, { color: i === 0 ? colors.em : colors.white }]}>{GOAL_NAME[id]}</Text>
+                          <Text style={[s.optSub, { color: colors.mutedHi }]}>{why}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </Animated.View>
+                )}
               </View>
-              {check(doses)}
-            </Pressable>
+            )}
+            {!!direction && (
+              <View>
+                {helped && (
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.built, { color: colors.em }]}>
+                    Built for you from “{WANTS.find((w) => w.id === helped)?.l}”
+                  </Text>
+                )}
+                {weightRuler}
+                {showGw && !!weight && (
+                  // Shown once their weight is set, never on a made-up number. Starts at their weight; the difference shows once it's dragged, against a weight they set.
+                  <Ruler
+                    label="Goal weight"
+                    value={+goalWeight || +weightV}
+                    min={wRange[0]}
+                    max={wRange[1]}
+                    touched={!!goalWeight}
+                    typeable
+                    tag="optional"
+                    big={String(+goalWeight || +weightV)}
+                    unit={unit}
+                    trailing={delta !== null ? `${delta > 0 ? '+' : ''}${delta} ${unit}` : undefined}
+                    onChange={(v) => setGoalWeight(String(v))}
+                  />
+                )}
+                {direction === 'maintain' && !!weight &&
+                  targetBox(
+                    'Stay within',
+                    bandText,
+                    BAND_LB.map((b, i) => chip(metric ? `±${BAND_KG[i]} kg` : `±${b} lb`, band === i, () => {
+                      haptic('tick');
+                      setBand(band === i ? null : (i as 0 | 1 | 2));
+                    })),
+                  )}
+                {direction === 'both' &&
+                  targetBox(
+                    'How long',
+                    weeks ? `to ${shortDate(inDays(weeks * 7))}` : 'optional',
+                    WEEKS.map((w) => chip(`${w} weeks`, weeks === w, () => {
+                      haptic('tick');
+                      setWeeks(weeks === w ? null : w);
+                    })),
+                  )}
+              </View>
+            )}
+            {!direction && !helping && note('Your weight and goal go right here once you pick.')}
+            {!!direction && !weight && note('Set your weight: drag the ruler, or tap the number.')}
+            {!!weight && !!goalWeight && !goalSideOk &&
+              note(direction === 'fat' ? "A lose-fat goal sits under your weight now. This one won't be used." : "A build-muscle goal sits above your weight now. This one won't be used.", true)}
           </>
         );
       }
-      case 'level':
+      case 'level': {
+        // One screen per pillar (v8), in the goal's order; moves on by itself once it's answered.
+        const p = levelPillars[levelAt];
+        if (!p) return null;
+        const head = (
+          <View style={s.qhead}>
+            <PillarArt pillar={p} on />
+            <View style={{ gap: SPACE.xs }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.label, { color: colors.mutedHi, marginBottom: 0 }]}>{PILLAR_NAME[p]}</Text>
+              {levelPillars.length > 1 && (
+                <View style={s.qdots}>
+                  {levelPillars.map((q, i) => (
+                    <View key={q} style={[s.qdot, { backgroundColor: i <= levelAt ? colors.em : colors.borderHi }]} />
+                  ))}
+                </View>
+              )}
+            </View>
+          </View>
+        );
+        if (p !== 'lift') {
+          return (
+            <>
+              {head}
+              {title('Ever tracked your food?')}
+              {sub('So Learn starts at your level, not at zero.')}
+              <View style={{ gap: SPACE.sm }}>
+                {LEVELS[p].map((l, i) => option(l, LEVEL_SUB[p][i], level[p] === i, () => pickLevelOf(p, i as 0 | 1 | 2)))}
+              </View>
+            </>
+          );
+        }
+        const preset = DAY_PRESETS.find((d) => d.days && days.length > 0 && sameDays(d.days, days));
+        const showDays = picking || (days.length > 0 && !preset);
         return (
           <>
-            {title('Where are you starting?')}
-            {sub('So Learn starts at your level, not at zero.')}
-            {quipLine}
-            {focus.includes('lift') &&
-              block(
-                'Lifting',
-                <>
-                  {levelSeg('lift')}
-                  {label('Days you train · tap them')}
-                  <View style={s.days}>
-                    {DAY_LETTERS.map((d, i) => {
-                      const on = days.includes(i);
-                      return (
-                        <Pressable
-                          key={DAY_NAMES[i]}
-                          onPress={() => pickDay(i)}
-                          accessibilityLabel={DAY_NAMES[i]}
-                          style={[s.day, { backgroundColor: on ? colors.em : colors.card, borderColor: on ? colors.em : colors.border }]}
-                        >
-                          <Text style={[s.dayText, { color: on ? onAccent : colors.mutedHi }]}>{d}</Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  {seg([{ id: 'gym', l: 'Gym' }, { id: 'home', l: 'Home' }, { id: 'both', l: 'Both' }] as const, trainsAt, setTrainsAt)}
-                  {trainsAt === 'home' && (
-                    <>
-                      {label('What do you have at home?')}
-                      <View style={s.chips}>{GEAR.map((g) => chip(g.l, gear.includes(g.id), () => pickGear(g.id)))}</View>
-                    </>
-                  )}
-                </>,
-              )}
-            {focus.includes('food') &&
-              block(
-                'Nutrition',
-                <>
-                  {levelSeg('food')}
-                  {label('Foods you skip')}
-                  <View style={s.chips}>{SKIP.map((v) => chip(v, avoid.includes(v), () => pickAvoid(v)))}</View>
-                </>,
-              )}
-            {focus.includes('cmpd') &&
-              block(
-                'Compounds',
-                <>
-                  {levelSeg('cmpd')}
-                  {label('Do you mix your own vials?')}
-                  {seg([{ id: 'yes', l: 'Yes' }, { id: 'premixed', l: 'Pre-mixed' }, { id: 'notyet', l: 'Not yet' }] as const, mixes, setMixes)}
-                </>,
-              )}
+            {head}
+            {title('Your lifting')}
+            {sub('Three quick picks. Your split is built from them.')}
+            {label('How long have you lifted?')}
+            {seg(LEVELS.lift.map((l, i) => ({ id: i as 0 | 1 | 2, l })), level.lift, pickLiftLevel)}
+            {label('Days a week')}
+            <View style={s.chips}>
+              {DAY_PRESETS.map((d) => chip(d.l, d.id === 'pick' ? showDays : preset?.id === d.id, () => pickPreset(d.id)))}
+            </View>
+            {showDays ? (
+              <View>
+                <View style={s.days}>
+                  {DAY_LETTERS.map((d, i) => {
+                    const on = days.includes(i);
+                    return (
+                      <Pressable
+                        key={DAY_NAMES[i]}
+                        onPress={() => pickDay(i)}
+                        accessibilityLabel={DAY_NAMES[i]}
+                        accessibilityState={{ selected: on }}
+                        style={[s.day, { backgroundColor: on ? colors.em : colors.card, borderColor: on ? colors.em : colors.border }]}
+                      >
+                        <Text style={[s.dayText, { color: on ? onAccent : colors.mutedHi }]}>{d}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={[s.quip, { color: colors.em }]}>{quip || 'Tap the days you train.'}</Text>
+              </View>
+            ) : preset ? (
+              <Text style={[s.quip, { color: colors.em }]}>{preset.sub}{quip ? ` · ${quip}` : ''}</Text>
+            ) : (
+              <View style={{ height: SPACE.sm }} />
+            )}
+            {label('Where do you train?')}
+            {seg([{ id: 'gym', l: 'Gym' }, { id: 'home', l: 'Home' }, { id: 'both', l: 'Both' }] as const, trainsAt, pickAt)}
+            {trainsAt === 'home' && (
+              <View>
+                {label('What do you have at home?')}
+                <View style={s.chips}>
+                  {GEAR.map((g) => chip(g.l, gear.length > 0 && sameGear(gear, g.gear), () => pickGear(g.id)))}
+                </View>
+              </View>
+            )}
           </>
         );
+      }
       case 'body': {
-        const fields = [
-          { k: 'Age', v: age, set: setAge, rule: TEXT_RULES.digits3, ph: '28', kb: 'number-pad' as const },
-          {
-            k: 'Height', v: height, set: setHeight, rule: metric ? TEXT_RULES.digits3 : TEXT_RULES.height,
-            ph: metric ? '178' : "5'10", kb: metric ? ('number-pad' as const) : ('numbers-and-punctuation' as const),
-          },
-          { k: metric ? 'Kg' : 'Lb', v: weight, set: setWeight, rule: TEXT_RULES.digits3, ph: metric ? '82' : '180', kb: 'number-pad' as const },
-        ];
+        const inches = inchesOf(heightV) ?? avg.in;
+        const hRange = RANGE[metric ? 'cm' : 'in'];
         return (
           <>
             {title('About you')}
             {sub("Asked once. Your plan's numbers come from this, and the 3D player shows the matching body.")}
             <View style={s.rowBetween}>
               {label('Body')}
-              <Pressable
-                onPress={() => {
-                  haptic('tick');
-                  setUnitSystem(metric ? 'imperial' : 'metric');
-                  // Water follows the body units, as Settings › Units does (S10).
-                  setWaterPlan((p) => ({ ...p, units: metric ? 'oz' : 'ml' }));
-                  setHeight('');
-                  setWeight('');
-                  // The goal weight was typed a screen or two back: convert it instead of losing it.
-                  setGoalWeight((g) => (+g ? String(Math.round(metric ? +g * 2.205 : +g / 2.205)) : g));
-                }}
-                hitSlop={8}
-              >
-                <Text style={[s.label, { color: colors.em }]}>{metric ? 'cm · kg' : 'ft · lb'} ⇄</Text>
-              </Pressable>
+              {unitToggle()}
             </View>
             {seg([{ id: 'male', l: 'Male' }, { id: 'female', l: 'Female' }] as const, sex, setSex)}
-            <View style={s.nums}>
-              {fields.map((f) => (
-                <FocusBox key={f.k} style={[s.num, { backgroundColor: colors.card, borderColor: colors.borderHi }]}>
-                  <Text style={[s.numLabel, { color: colors.mutedHi }]}>{f.k}</Text>
-                  <AppTextInput
-                    value={f.v}
-                    onChangeText={ruled(f.rule, f.set)}
-                    maxLength={f.rule.max}
-                    placeholder={f.ph}
-                    placeholderTextColor={colors.muted}
-                    keyboardType={f.kb}
-                    style={[s.numInput, { color: colors.white }]}
-                  />
-                </FocusBox>
-              ))}
+            {/* Rulers (12-06): drag or flick, or tap the number. Each starts at the average for the sex picked. */}
+            <View style={s.rulers}>
+              <Ruler
+                label="Age" value={+ageV} min={RANGE.age[0]} max={RANGE.age[1]} touched={!!age} tag="avg" typeable
+                big={ageV} unit="yrs" onChange={(v) => setAge(String(v))}
+              />
+              <Ruler
+                label="Height" value={metric ? +heightV : inches} min={hRange[0]} max={hRange[1]} touched={!!height} tag="avg"
+                // Typing feet and inches as one number is a puzzle: type it in cm only.
+                typeable={metric}
+                big={metric ? heightV : `${feet(inches)}"`} unit={metric ? 'cm' : undefined}
+                onChange={(v) => setHeight(metric ? String(v) : feet(v))}
+              />
             </View>
             {label('Outside the gym, your day is mostly')}
             {seg(DAY_TYPES, dayType, setDayType)}
             {dayType ? <Text style={[s.quip, { color: colors.em }]}>activity → {activityOf(dayType, trainingDays.length)}</Text> : null}
-            {note(hint || bodyRange || 'Your plan does the math on the last screen.', !!(hint || bodyRange))}
+            {note(
+              hint || bodyRange || (!age || !height ? 'Drag each ruler to your number, or tap the number.' : 'Your plan does the math on the last screen.'),
+              !!(hint || bodyRange),
+            )}
           </>
         );
       }
-      case 'stack': {
+      case 'dose': {
+        // v8: the last question, right before Your plan. No moves on; Yes opens the picker here.
         const q = query.trim().toLowerCase();
         const hits = q ? LIBRARY.map((c) => c.name).filter((n) => n.toLowerCase().includes(q)).slice(0, 5) : POPULAR;
         const exact = !q || LIBRARY.some((c) => c.name.toLowerCase() === q) || stack.some((c) => c.toLowerCase() === q);
         return (
           <>
-            {title('Running anything now?')}
-            {sub('Optional. Search the library, or add your own. You set each dose on Home.')}
-            {/* The privacy promise where people decide whether to trust us with it (research #6). */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.md }}>
-              <Icon name="shield" size={12} color={colors.em} />
-              <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular }}>Private to you. Never sold. Name them however you like.</Text>
+            <View style={s.qhead}>
+              <PillarArt pillar="cmpd" on={doses} />
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.label, { color: colors.mutedHi, marginBottom: 0 }]}>Compounds</Text>
             </View>
-            <FocusBox style={[s.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Icon name="search" size={16} color={colors.mutedHi} />
-              <AppTextInput
-                value={query}
-                onChangeText={ruled(TEXT_RULES.compound, setQuery)}
-                maxLength={TEXT_RULES.compound.max}
-                placeholder={`Search ${LIBRARY.length} compounds`}
-                placeholderTextColor={colors.muted}
-                autoCorrect={false}
-                autoCapitalize="none"
-                returnKeyType="done"
-                onSubmitEditing={() => {
-                  if (!exact) addOwn();
-                }}
-                style={[s.searchInput, { color: colors.white }]}
-              />
-            </FocusBox>
-            {hint ? note(hint, true) : null}
-            {!q && label('Most logged')}
-            <View style={{ gap: SPACE.xs, marginBottom: SPACE.md }}>
-              {hits.map((c) => {
-                const on = stack.includes(c);
-                return (
-                  <Pressable
-                    key={c}
-                    onPress={() => pickCompound(c)}
-                    style={[s.res, { backgroundColor: colors.card, borderColor: on ? colors.em : colors.border }]}
-                  >
-                    <Text style={[s.resText, { color: on ? colors.em : colors.text }]}>{c}</Text>
-                    <Text style={[s.resMeta, { color: colors.mutedHi }]}>{on ? 'added' : '+ add'}</Text>
-                  </Pressable>
-                );
-              })}
-              {!exact && (
-                <Pressable onPress={addOwn} style={[s.res, { borderColor: colors.em, borderStyle: 'dashed', backgroundColor: 'transparent' }]}>
-                  <Text style={[s.resText, { color: colors.em }]} numberOfLines={1}>
-                    + Add “{query.trim()}”
-                  </Text>
-                  <Text style={[s.resMeta, { color: colors.mutedHi }]}>custom</Text>
-                </Pressable>
-              )}
+            {title('Anything you dose?')}
+            {sub('Peptides, GLP-1s, anything you track by the dose.')}
+            <View style={{ gap: SPACE.sm }}>
+              {option('Not right now', 'Straight to your plan', doseAnswer === 'no', () => pickDose('no'))}
+              {option('Yes', 'Doses, sites, the math', doses, () => pickDose('yes'))}
             </View>
-            <View style={[s.stack, { borderColor: colors.borderHi }]}>
-              <View style={[s.stackHead, { backgroundColor: colors.surface }]}>
-                <Text style={[s.label, { color: colors.mutedHi, marginBottom: 0 }]}>Stack 1</Text>
-                <Text style={[s.label, { color: colors.mutedHi, marginBottom: 0 }]}>{stack.length}</Text>
-              </View>
-              {stack.length ? (
-                stack.map((c) => (
-                  <Animated.View
-                    key={c}
-                    entering={reduced ? undefined : FadeIn.duration(MOTION.duration.fast)}
-                    style={[s.stackRow, { borderTopColor: colors.border }]}
-                  >
-                    <View style={s.rowBetween}>
-                      <Text style={[s.resText, { color: colors.white, flex: 1 }]} numberOfLines={1}>
-                        {c}
-                      </Text>
-                      <Text style={[s.resMeta, { color: freqs[c] ? colors.mutedHi : colors.amber }]}>
-                        {freqs[c] ? 'dose · set on Home' : 'how often? · or later'}
-                      </Text>
-                      <Pressable onPress={() => pickCompound(c)} hitSlop={10} accessibilityLabel={`Remove ${c}`} style={{ marginLeft: SPACE.md }}>
-                        <Icon name="x" size={14} color={colors.muted} />
+            {doses && (
+              <Animated.View entering={reduced ? undefined : RISE} style={{ marginTop: SPACE.lg }}>
+                {label('How far in are you?')}
+                {seg(LEVELS.cmpd.map((l, i) => ({ id: i as 0 | 1 | 2, l })), level.cmpd, (v) => setLevel((l) => ({ ...l, cmpd: v })))}
+                {label('What are you running?')}
+                {/* The privacy promise where people decide whether to trust us with it (research #6). */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.md }}>
+                  <Icon name="shield" size={12} color={colors.em} />
+                  <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular }}>Private to you. Never sold. Name them however you like.</Text>
+                </View>
+                <FocusBox style={[s.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Icon name="search" size={16} color={colors.mutedHi} />
+                  <AppTextInput
+                    value={query}
+                    onChangeText={ruled(TEXT_RULES.compound, setQuery)}
+                    maxLength={TEXT_RULES.compound.max}
+                    placeholder={`Search ${LIBRARY.length} compounds`}
+                    placeholderTextColor={colors.muted}
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                    returnKeyType="done"
+                    onSubmitEditing={() => {
+                      if (!exact) addOwn();
+                    }}
+                    style={[s.searchInput, { color: colors.white }]}
+                  />
+                </FocusBox>
+                {hint ? note(hint, true) : null}
+                {!q && label('Most logged')}
+                <View style={{ gap: SPACE.xs, marginBottom: SPACE.md }}>
+                  {hits.map((c) => {
+                    const on = stack.includes(c);
+                    return (
+                      <Pressable
+                        key={c}
+                        onPress={() => pickCompound(c)}
+                        style={[s.res, { backgroundColor: colors.card, borderColor: on ? colors.em : colors.border }]}
+                      >
+                        <Text style={[s.resText, { color: on ? colors.em : colors.text }]}>{c}</Text>
+                        <Text style={[s.resMeta, { color: colors.mutedHi }]}>{on ? 'added' : '+ add'}</Text>
                       </Pressable>
-                    </View>
-                    <HowOftenRow scroll height={34} value={freqs[c] ?? ''} onPick={(f) => pickFreq(c, f)} />
-                  </Animated.View>
-                ))
-              ) : (
-                <Text style={[s.empty, { color: colors.muted, borderTopColor: colors.border }]}>Nothing yet. That&apos;s fine.</Text>
-              )}
-            </View>
+                    );
+                  })}
+                  {!exact && (
+                    <Pressable onPress={addOwn} style={[s.res, { borderColor: colors.em, borderStyle: 'dashed', backgroundColor: 'transparent' }]}>
+                      <Text style={[s.resText, { color: colors.em }]} numberOfLines={1}>
+                        + Add “{query.trim()}”
+                      </Text>
+                      <Text style={[s.resMeta, { color: colors.mutedHi }]}>custom</Text>
+                    </Pressable>
+                  )}
+                </View>
+                <View style={[s.stack, { borderColor: colors.borderHi }]}>
+                  <View style={[s.stackHead, { backgroundColor: colors.surface }]}>
+                    <Text style={[s.label, { color: colors.mutedHi, marginBottom: 0 }]}>Stack 1</Text>
+                    <Text style={[s.label, { color: colors.mutedHi, marginBottom: 0 }]}>{stack.length}</Text>
+                  </View>
+                  {stack.length ? (
+                    stack.map((c) => (
+                      <Animated.View
+                        key={c}
+                        entering={reduced ? undefined : FadeIn.duration(MOTION.duration.fast)}
+                        style={[s.stackRow, { borderTopColor: colors.border }]}
+                      >
+                        <View style={s.rowBetween}>
+                          <Text style={[s.resText, { color: colors.white, flex: 1 }]} numberOfLines={1}>
+                            {c}
+                          </Text>
+                          <Text style={[s.resMeta, { color: freqs[c] ? colors.mutedHi : colors.amber }]}>
+                            {freqs[c] ? 'dose · set on Home' : 'how often? · or later'}
+                          </Text>
+                          <Pressable onPress={() => pickCompound(c)} hitSlop={10} accessibilityLabel={`Remove ${c}`} style={{ marginLeft: SPACE.md }}>
+                            <Icon name="x" size={14} color={colors.muted} />
+                          </Pressable>
+                        </View>
+                        <HowOftenRow scroll height={34} value={freqs[c] ?? ''} onPick={(f) => pickFreq(c, f)} />
+                      </Animated.View>
+                    ))
+                  ) : (
+                    <Text style={[s.empty, { color: colors.muted, borderTopColor: colors.border }]}>Nothing yet. You can add them later too.</Text>
+                  )}
+                </View>
+              </Animated.View>
+            )}
           </>
         );
       }
@@ -946,20 +1477,26 @@ export default function Onboarding() {
     const base = reduced ? 0 : 1150; // the hand is dealt as the shutter opens
     // The goal in one line, from their own numbers: where the weight goes, and by when at this pace.
     const unit = metric ? 'kg' : 'lb';
-    const until = planTargets?.projected
-      ? parseLocalDate(planTargets.projected).toLocaleDateString(undefined, {
-          month: 'short', day: 'numeric',
-          ...(parseLocalDate(planTargets.projected).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' as const } : {}),
-        })
-      : null;
-    const promise: PlanPromise | null = !direction || !bodyDemo || !+weight
+    const until = planTargets?.projected ? shortDate(parseLocalDate(planTargets.projected)) : null;
+    // v8: Maintain with a band reads it back; Recomp with a length says until when.
+    const bandW = direction === 'maintain' && band !== null ? (metric ? BAND_KG[band] : BAND_LB[band]) : null;
+    const promise: PlanPromise | null = !direction || !bodyDemo || !+weightV
       ? null
       : direction === 'fat' || direction === 'muscle'
-        ? until && +goalWeight ? { lead: '', bold: `${+weight} → ${+goalWeight} ${unit}`, tail: ` by ${until}` } : null
-        : { lead: 'Hold about ', bold: `${+weight} ${unit}`, tail: direction === 'both' ? ' while fat drops' : ', stronger each week' };
+        ? until && goalWeightKg ? { lead: '', bold: `${+weightV} → ${+goalWeight} ${unit}`, tail: ` by ${until}` } : null
+        : bandW !== null
+          ? { lead: 'Stay within ', bold: `${Math.round(+weightV - bandW)}–${Math.round(+weightV + bandW)} ${unit}`, tail: ', stronger each week' }
+          : {
+              lead: 'Hold about ',
+              bold: `${+weightV} ${unit}`,
+              tail: direction === 'both'
+                ? ` while fat drops${recompWeeks ? `, ${recompWeeks} weeks to ${shortDate(inDays(recompWeeks * 7))}` : ''}`
+                : ', stronger each week',
+            };
     // "Pro adds to this plan" (12-06, option B): free users with a known entitlement, never an
     // email sign-up still waiting on the link (their sheet waits for an account, app/_layout.tsx).
-    const showPro = entitlementsKnown && !isPaid && !(!session && !!pendingEmail);
+    // No account yet = can't be paying yet, so they show (his 12-06 call); a tap asks for the account first.
+    const showPro = (!hasAccount || (entitlementsKnown && !isPaid)) && !(!session && !!pendingEmail);
     return (
       <>
         <Reveal delay={base && base - 150}>
@@ -967,28 +1504,51 @@ export default function Onboarding() {
           {title(name.trim() ? <>{name.trim()}, here&apos;s {em('your plan')}</> : <>Here&apos;s {em('your plan')}</>)}
         </Reveal>
         <TheDeal
-          base={base} focus={focus} stack={stack} firstKey={firstKey} weightKg={weightKg}
-          direction={direction} planTargets={planTargets} metric={metric} promise={promise}
-          onPro={showPro ? proOffer.openFromPlan : undefined}
+          base={base} focus={focus} stack={stack} firstKey={firstKey} weightKg={bodyDemo ? weightKg : null} avgWeight={!weight}
+          direction={direction} planTargets={planTargets} metric={metric} promise={promise} avgBody={!!bodyDemo && avgBody}
+          onPro={showPro ? openPro : undefined}
         />
       </>
     );
   }
 
   // ── Frame ──────────────────────────────────────────────────────────────────
-  const strip = [(name.trim() || '—').toUpperCase()];
-  if (direction) strip.push(GOAL_NAME[direction].toUpperCase());
-  if (doses) strip.push(stack.length ? `CMPD ${stack.length}` : 'CMPD');
-  if (trainingDays.length) strip.push(`${trainingDays.length}×/WK`);
-  if (sex) strip.push(`${sex[0].toUpperCase()} ${age || '?'}`);
-  if (weight) strip.push(`${weight}${metric ? 'KG' : 'LB'}`);
+  // Their file, one answer per chip, in the order they're asked. A new chip drops in (DROP).
+  const strip: [string, string][] = [['name', (name.trim() || '—').toUpperCase()]];
+  if (direction) strip.push(['goal', GOAL_NAME[direction].toUpperCase()]);
+  if (weight) strip.push(['w', `${weight}${metric ? 'KG' : 'LB'}`]);
+  if (eats && level.food != null) strip.push(['food', `FOOD ${['NEW', 'TRIED', 'DAILY'][level.food]}`]);
+  if (trainingDays.length) strip.push(['days', `${trainingDays.length}×/WK`]);
+  if (lifts && trainsAt) strip.push(['at', trainsAt.toUpperCase()]);
+  if (sex) strip.push(['sex', `${sex[0].toUpperCase()} ${ageV}`]);
+  if (doses) strip.push(['cmpd', stack.length ? `CMPD ${stack.length}` : 'CMPD']);
+
+  // The screen showing: a step, or one of Your level's pillar screens.
+  const screenKey = step === 'level' ? `level:${levelAt}` : step;
+  // The new screen mounts under the lifted-away one's fade: bring it back before it's drawn.
+  useLayoutEffect(() => {
+    away.value = 0;
+  }, [screenKey, away]);
+  // Rows rise in one after another as a screen arrives (the stagger only right after it lands, so a
+  // row revealed later, like the goal's target, rises in at once).
+  function rise(el: React.ReactNode) {
+    if (!React.isValidElement(el)) return el;
+    const kids = (el.props as { children?: React.ReactNode }).children;
+    const list = Array.isArray(kids) ? kids : [kids];
+    const fresh = Date.now() - movedAt.current < MOTION.duration.base;
+    return list.map((k, i) =>
+      k ? (
+        <Animated.View key={`${screenKey}:${i}`} entering={fresh ? riseAt(Math.min(i, MOTION.staggerCap) * MOTION.stagger) : RISE}>
+          {k}
+        </Animated.View>
+      ) : null,
+    );
+  }
 
   const ctaLabel =
     step === 'welcome'
       ? name.trim() ? `Let's go, ${name.trim()}` : "Let's go"
-      : step === 'stack'
-        ? stack.length ? 'Continue' : 'Skip for now'
-        : step === 'done'
+      : step === 'done'
           ? first.short && first.title.length > 26 ? first.short : first.title
           : 'Continue';
   // The Pro sheet (queue #49, his 12-03 pick, option B): onboarding ends on Your plan, and the
@@ -1009,23 +1569,19 @@ export default function Onboarding() {
   const onCta = () => {
     if (!ready || tooSoon()) return;
     if (step === 'done') {
-      exitDeal(first.to, 'first_step');
+      if (!hasAccount) askAccount({ kind: 'leave', to: first.to, exit: 'first_step' });
+      else exitDeal(first.to, 'first_step');
       return;
     }
-    go(index + 1);
-  };
-  // Compounds-only: About you skipped. Its answers are cleared (a half-typed body is never
-  // saved as theirs), then on to the next step.
-  const skipStep = () => {
-    if (tooSoon()) return;
-    haptic('light');
-    setSex(null); setAge(''); setHeight(''); setWeight(''); setDayType(null);
-    go(index + 1);
+    // move() dismisses the keyboard first, so a ruler being typed into blurs (and clamps).
+    if (step === 'level') nextLevel();
+    else goStep(index + 1);
   };
   const goHome = () => {
     if (!ready || tooSoon()) return;
     haptic('light');
-    exitDeal(undefined, 'home');
+    if (!hasAccount) askAccount({ kind: 'leave', to: undefined, exit: 'home' });
+    else exitDeal(undefined, 'home');
   };
   // The last screen's button is their first step, in that card's colour.
   const doneColor = partColor[firstKey];
@@ -1043,7 +1599,7 @@ export default function Onboarding() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={s.head}>
           <Pressable
-            onPress={() => go(index - 1)}
+            onPress={back}
             disabled={index === 0 || step === 'done'}
             hitSlop={10}
             style={{ width: 56, opacity: index === 0 || step === 'done' ? 0 : 1 }}
@@ -1053,14 +1609,23 @@ export default function Onboarding() {
           <View style={s.prog}>
             {step !== 'welcome' && <ShutterMark size={30} lit={lit} />}
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.progText, { color: colors.mutedHi }]}>
-              {step === 'welcome' ? '' : step === 'done' ? 'done' : `${index} of ${questions} · ${STEP_NAME[step]}`}
+              {step === 'welcome'
+                ? ''
+                : step === 'done'
+                  ? 'done'
+                  : `${index} of ${questions} · ${STEP_NAME[step]}${step === 'level' && levelPillars.length > 1 ? ` · ${levelAt + 1}/${levelPillars.length}` : ''}`}
             </Text>
           </View>
           <Pressable
             onPress={() => {
               haptic('soft');
+              if (moving.current) return;
               skipped.current = true;
-              go(steps.length - 1);
+              // Your plan on the averages (the "avg body" path): what the rulers show, as the lab does.
+              if (!sex) setSex('male');
+              if (!dayType) setDayType('light');
+              if (!direction) setDirection('maintain');
+              goStep(steps.length - 1);
             }}
             disabled={!chrome}
             hitSlop={10}
@@ -1071,25 +1636,49 @@ export default function Onboarding() {
         </View>
         {chrome && (
           <View style={[s.strip, { borderColor: colors.borderHi }]}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.stripText, { color: colors.mutedHi }]} numberOfLines={1}>
-              FILE · <Text style={{ color: colors.em, fontFamily: fonts.bold }}>{strip[0]}</Text>
-              {strip
-                .slice(1)
-                .map((b) => ` · ${b}`)
-                .join('')}
-            </Text>
+            {/* Newest answer at the right edge; older ones slide off the left. */}
+            <ScrollView
+              ref={stripRef}
+              horizontal
+              scrollEnabled={false}
+              showsHorizontalScrollIndicator={false}
+              onContentSizeChange={() => stripRef.current?.scrollToEnd({ animated: !reduced })}
+              contentContainerStyle={s.stripRow}
+            >
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.stripText, { color: colors.mutedHi }]}>FILE · </Text>
+              {strip.map(([k, l], i) => (
+                <Animated.Text
+                  key={k}
+                  entering={reduced ? undefined : DROP}
+                  maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                  style={[s.stripText, i === 0 ? { color: colors.em, fontFamily: fonts.bold } : { color: colors.mutedHi }]}
+                >
+                  {i ? ` · ${l}` : l}
+                </Animated.Text>
+              ))}
+            </ScrollView>
           </View>
         )}
         <ScrollView
-          key={step}
+          key={screenKey}
+          ref={scrollRef}
           style={{ flex: 1 }}
           contentContainerStyle={s.body}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Animated.View entering={reduced ? undefined : FadeIn.duration(MOTION.duration.nav)}>{screen()}</Animated.View>
+          <Animated.View style={awayStyle}>
+            {reduced ? (
+              <Animated.View entering={FadeIn.duration(MOTION.duration.fast)}>{screen()}</Animated.View>
+            ) : step === 'done' ? (
+              // Your plan keeps its own entrance (the shutter opens, then the hand is dealt).
+              screen()
+            ) : (
+              rise(screen())
+            )}
+          </Animated.View>
         </ScrollView>
-        <View style={s.foot}>
+        <View style={s.foot} onLayout={(e) => setFootH(e.nativeEvent.layout.height)}>
           {/* The kit's edge button (the 11-21 standard pick), the same on every step. */}
           <Btn
             label={ctaLabel}
@@ -1101,9 +1690,22 @@ export default function Onboarding() {
             color={step === 'done' && !doneAccent ? doneColor : undefined}
             textColor={step === 'done' && !doneAccent ? onPartColor(doneColor) : undefined}
           />
-          {bodyOptional && step === 'body' && (
-            <Pressable onPress={skipStep} accessibilityRole="button" style={s.homeLink}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.homeLinkText, { color: colors.mutedHi }]}>Skip for now</Text>
+          {step === 'welcome' && !hasAccount && (
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                // A half-typed name never waits for the next person on this phone, and never follows
+                // them into the account they sign in to (the draft key moves with the account).
+                finished.current = true;
+                setDraft(null);
+                router.push('/sign-in');
+              }}
+              accessibilityRole="link"
+              style={s.homeLink}
+            >
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.homeLinkText, { color: colors.mutedHi }]}>
+                I already have an account · <Text style={{ color: colors.em }}>Sign in</Text>
+              </Text>
             </Pressable>
           )}
           {step === 'done' && (
@@ -1113,8 +1715,18 @@ export default function Onboarding() {
           )}
         </View>
       </KeyboardAvoidingView>
-      {step === 'level' && <PandaPeek name={name.trim()} reduced={reduced} />}
+      {step === 'level' && <PandaPeek name={name.trim()} reduced={reduced} above={footH} />}
       {finale && <ShutterFinale onDone={endFinale} />}
+      {saveOpen && (
+        <SavePlanSheet
+          onClose={() => {
+            if (claiming) return; // the account is landing: the claim closes it
+            setSaveOpen(false);
+            setPendingExit(null);
+          }}
+          onAccount={() => setClaiming(true)}
+        />
+      )}
     </SafeAreaView>
     </View>
   );
@@ -1157,16 +1769,20 @@ function perMuscle(plan: GymPlan, days: number): number | null {
   }
 }
 
-function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTargets, metric, promise, onPro }: {
+function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction, planTargets, metric, promise, avgBody, onPro }: {
   base: number;
   focus: Pillar[];
   stack: string[];
   firstKey: HandKey;
   weightKg: number | null;
+  /** The weight is the ruler's average, not dragged. */
+  avgWeight: boolean;
   direction: GoalDirection | null;
   planTargets: DayTargets | null;
   metric: boolean;
   promise: PlanPromise | null;
+  /** Some of the body behind these numbers is an average (About you's rulers, 12-06). */
+  avgBody: boolean;
   /** Opens the Pro sheet from the quiet rows under the plan; undefined = no rows. */
   onPro?: () => void;
 }) {
@@ -1220,7 +1836,7 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTarget
           `${n0(food.cal)} kcal · ${n0(food.p)} g protein`,
           !food.fromBody
             ? 'Your own numbers'
-            : `${phaseName()} · ${food.delta === 0 ? 'at maintenance' : `${n0(Math.abs(food.delta))} ${food.delta < 0 ? 'under' : 'over'} maintenance`}`,
+            : `${phaseName()} · ${food.delta === 0 ? 'at maintenance' : `${n0(Math.abs(food.delta))} ${food.delta < 0 ? 'under' : 'over'} maintenance`}${avgBody ? ' · avg body' : ''}`,
         ]
       : ['Your food plan', 'Set it on Food whenever you want'],
     dose: stack.length
@@ -1228,7 +1844,9 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTarget
       : ['Your stack', 'Add one anytime from Library'],
     water: [
       `${fmtWater(water.goalRest, units)} a day`,
-      autoWater ? `+${fmtWater(TRAINING_BONUS_OZ, units)} on lift days · from your weight` : 'A starting goal · one tap per glass',
+      autoWater
+        ? `+${fmtWater(TRAINING_BONUS_OZ, units)} on lift days · ${avgBody ? 'avg body' : 'from your weight'}`
+        : 'A starting goal · one tap per glass',
     ],
   };
 
@@ -1306,7 +1924,7 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, direction, planTarget
     why.water = {
       title: `Why ${fmtWater(water.goalRest, units)}`,
       rows: [
-        ['Your weight', metric ? `${weightKg} kg` : `${Math.round(weightKg * LB_PER_KG)} lb`],
+        [avgWeight ? 'Avg weight' : 'Your weight', metric ? `${weightKg} kg` : `${Math.round(weightKg * LB_PER_KG)} lb`],
         [metric ? '33 ml per kg' : '½ oz per lb', fmtWater(water.goalRest, units)],
         ['Lift days', `+${fmtWater(TRAINING_BONUS_OZ, units)}`],
       ],
@@ -1432,17 +2050,22 @@ function Later({ ms, children }: { ms: number; children: React.ReactNode }) {
   return on ? <>{children}</> : null;
 }
 
-// The panda's visit: peeks up over the button on "your level", says hi, ducks away by itself.
-function PandaPeek({ name, reduced }: { name: string; reduced: boolean }) {
+// The peek's art height, and how much of it stays tucked under the footer's edge at the top of the peek.
+const PEEK_H = 99;
+const PEEK_TUCK = 30;
+
+// The panda's visit: peeks up from behind the footer's top edge on "your level", says hi, ducks
+// away by itself. v8: clipped at that edge (`above` = the footer's height), so it never covers Continue.
+function PandaPeek({ name, reduced, above }: { name: string; reduced: boolean; above: number }) {
   const { colors } = useTheme();
   const [frame, setFrame] = useState<keyof typeof PANDA>('neutral');
-  const y = useSharedValue(140);
+  const y = useSharedValue(PEEK_H + 20);
   const say = useSharedValue(0);
   const shown = useRef(false);
   useEffect(() => {
     if (shown.current || reduced) return;
     shown.current = true;
-    y.value = withDelay(450, withSequence(withSpring(42, MOTION.character.peek), withDelay(3700, withTiming(160, { duration: 380 }))));
+    y.value = withDelay(450, withSequence(withSpring(PEEK_TUCK, MOTION.character.peek), withDelay(3700, withTiming(PEEK_H + 20, { duration: 380 }))));
     say.value = withDelay(900, withSequence(withTiming(1, { duration: 280 }), withDelay(3100, withTiming(0, { duration: 280 }))));
     const timers = [
       setTimeout(() => haptic('soft'), 500),
@@ -1457,14 +2080,16 @@ function PandaPeek({ name, reduced }: { name: string; reduced: boolean }) {
   if (reduced) return null;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Animated.View style={[s.peekBubble, { backgroundColor: colors.cardHi, borderColor: colors.borderHi }, bubble]}>
+      <Animated.View style={[s.peekBubble, { bottom: above + (PEEK_H - PEEK_TUCK) / 2, backgroundColor: colors.cardHi, borderColor: colors.borderHi }, bubble]}>
         <Text style={[s.bubbleText, { color: colors.text }]}>
           Psst{name ? `, ${name}` : ''}. I&apos;m the coach. You&apos;ll see me around.
         </Text>
       </Animated.View>
-      <Animated.View style={[s.peek, body]}>
-        <Image source={PANDA[frame]} style={{ width: 104, height: 99 }} resizeMode="contain" />
-      </Animated.View>
+      <View style={[s.peekClip, { bottom: above }]}>
+        <Animated.View style={[s.peek, body]}>
+          <Image source={PANDA[frame]} style={{ width: 104, height: PEEK_H }} resizeMode="contain" />
+        </Animated.View>
+      </View>
     </View>
   );
 }
@@ -1477,6 +2102,7 @@ const s = StyleSheet.create({
   // 22 side gutter kept: the three-up segments ("A cycle or two") already run edge to edge at 375pt.
   strip: { marginHorizontal: SPACE.xl, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
   stripText: { fontSize: SIZE.xs, fontFamily: fonts.mono, letterSpacing: 0.4 },
+  stripRow: { flexDirection: 'row', alignItems: 'center' },
   body: { paddingHorizontal: SPACE.xl, paddingTop: SPACE.lg, paddingBottom: SPACE.xl },
   foot: { paddingHorizontal: SPACE.xl, paddingTop: SPACE.sm, paddingBottom: SPACE.sm },
   title: { fontSize: SIZE.xl, lineHeight: 28, letterSpacing: -0.7, fontFamily: fonts.bold, marginBottom: SPACE.sm },
@@ -1492,8 +2118,6 @@ const s = StyleSheet.create({
   optTitle: { fontSize: SIZE.md, fontFamily: fonts.bold },
   optSub: { fontSize: SIZE.sm, lineHeight: 16, fontFamily: fonts.regular },
   check: { width: 20, height: 20, borderRadius: RADIUS.pill, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  block: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.md, paddingBottom: 2, marginBottom: SPACE.md },
-  blockTitle: { fontSize: SIZE.sm, fontFamily: fonts.bold, marginBottom: SPACE.sm },
   seg: { flexDirection: 'row', borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.xs, gap: SPACE.xs, marginBottom: SPACE.md },
   segBtn: { flex: 1, borderRadius: RADIUS.sm, paddingVertical: SPACE.sm, alignItems: 'center', borderWidth: 1, borderColor: 'transparent' },
   // own geometry: three-up cells of about 95pt on a 375pt phone; 13 truncates "A cycle or two".
@@ -1505,15 +2129,22 @@ const s = StyleSheet.create({
   chip: { borderWidth: 1, borderRadius: RADIUS.pill, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
   chipText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  nums: { flexDirection: 'row', gap: SPACE.sm, marginBottom: SPACE.lg },
-  num: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
-  numLabel: { fontSize: SIZE.xs, letterSpacing: 1, textTransform: 'uppercase', fontFamily: fonts.mono },
-  numInput: { fontSize: SIZE.lg, fontFamily: fonts.mono, fontWeight: '700', paddingVertical: 2, paddingHorizontal: 0 },
+  rulers: { marginBottom: SPACE.sm },
   dirs: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginBottom: SPACE.lg },
   dir: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.md, gap: SPACE.xs },
-  gw: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, marginBottom: SPACE.md },
-  gwInput: { width: 64, fontSize: SIZE.lg, fontFamily: fonts.mono, fontWeight: '700', paddingVertical: 2 },
-  gwDelta: { marginLeft: 'auto', fontSize: SIZE.xs, fontFamily: fonts.mono },
+  // "Not sure? Build it for me": the fifth card, full width.
+  dirWide: { flexBasis: '100%' },
+  // The goal's own target box (Maintain's band, Recomp's length).
+  target: { borderWidth: 1, borderRadius: RADIUS.md, paddingTop: SPACE.sm, paddingBottom: SPACE.md, paddingHorizontal: SPACE.md, marginBottom: SPACE.sm },
+  sgs: { gap: SPACE.sm, marginBottom: SPACE.md },
+  sg: { borderWidth: 1, borderRadius: RADIUS.lg, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, gap: SPACE.xs },
+  rtag: { alignSelf: 'flex-start', borderRadius: RADIUS.sm, paddingHorizontal: SPACE.xs, paddingVertical: 2 },
+  rtagText: { fontSize: SIZE.xs, fontFamily: fonts.mono, letterSpacing: 1, textTransform: 'uppercase' },
+  built: { fontSize: SIZE.xs, fontFamily: fonts.mono, marginBottom: SPACE.sm },
+  // Your level's pillar head: its drawing, its name, and a dot per pillar screen.
+  qhead: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginBottom: SPACE.md },
+  qdots: { flexDirection: 'row', gap: SPACE.xs },
+  qdot: { width: 16, height: 3, borderRadius: 2 },
   search: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, marginBottom: SPACE.sm },
   searchInput: { flex: 1, fontSize: SIZE.md, fontFamily: fonts.regular, paddingVertical: SPACE.md },
   res: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, gap: SPACE.sm },
@@ -1545,6 +2176,7 @@ const s = StyleSheet.create({
   homeLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   homeLinkText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
   bubbleText: { fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.regular },
-  peek: { position: 'absolute', right: 18, bottom: 60 },
-  peekBubble: { position: 'absolute', right: 112, bottom: 96, maxWidth: 180, borderWidth: 1, borderRadius: RADIUS.lg, borderBottomRightRadius: 4, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
+  peekClip: { position: 'absolute', left: 0, right: 0, height: 99 /* own geometry: PEEK_H, the panda art */, overflow: 'hidden' },
+  peek: { position: 'absolute', right: 18, bottom: 0 },
+  peekBubble: { position: 'absolute', right: 112, maxWidth: 180, borderWidth: 1, borderRadius: RADIUS.lg, borderBottomRightRadius: 4, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
 });

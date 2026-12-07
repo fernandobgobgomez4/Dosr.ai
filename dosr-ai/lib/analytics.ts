@@ -76,12 +76,14 @@ type Events = {
   // variant + placement = the sheet that was open when they bought ('unknown' if none was).
   purchase: { result: 'ok' | 'cancelled' | 'failed'; plan: string; variant: string; placement: PaywallPlacement };
   // How onboarding ended: the first-step card, Go to Home, or the food builder; skipped = header Skip used.
-  onboarding_exit: { to: 'first_step' | 'home'; skipped: boolean };
+  onboarding_exit: { to: 'first_step' | 'home' | 'account'; skipped: boolean };
+  // "Save your plan" opened on Your plan (12-06): what they tapped that asked for the account.
+  save_plan_shown: { from: 'first_step' | 'home' | 'pro' };
   // The trial flow's steps (0 safety, 1 reminder, 2 plans) as they're reached.
   paywall_step: { step: number };
   restore: { result: 'ok' | 'none' | 'cancelled' | 'failed' };
   // Account created / signed in (C4 #23): which screen, which way in, how it ended. No address, ever.
-  auth: { screen: 'sign_up' | 'sign_in'; method: 'email' | 'apple' | 'google'; result: 'ok' | 'cancelled' | 'failed' };
+  auth: { screen: 'sign_up' | 'sign_in' | 'save_plan'; method: 'email' | 'apple' | 'google'; result: 'ok' | 'cancelled' | 'failed' };
   log_added: { kind: 'dose' | 'lift' | 'meal' };
   // Profile › Send feedback tapped (the mail app may or may not open).
   feedback_opened: undefined;
