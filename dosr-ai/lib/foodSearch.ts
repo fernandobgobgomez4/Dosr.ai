@@ -316,9 +316,11 @@ export async function searchFoods(q: string, fresh = false): Promise<FoodSearchR
         const whole = (await demoWhole()).filter(keep).filter((f) => !have.has(f.id)).slice(0, 8);
         const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
         const brandFirst = !!foods[0] && words.some((w) => foods[0].brand.toLowerCase().includes(w) && !foods[0].name.toLowerCase().includes(w));
-        foods = brandFirst ? [...foods, ...whole] : [...whole, ...foods];
-        gone = gone.filter((s) => s !== 'usda');
-        return { foods, down: gone, blocked: false };
+        if (whole.length) {
+          foods = brandFirst ? [...foods, ...whole] : [...whole, ...foods];
+          gone = gone.filter((s) => s !== 'usda');
+          return { foods, down: gone, blocked: false };
+        }
       } catch {
         // DEMO_KEY is limited too: say so below.
       }

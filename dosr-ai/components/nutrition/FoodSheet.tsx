@@ -868,6 +868,7 @@ function Scanner({
     const digits = raw.replace(/\D/g, '');
     if (!isBarcode(digits)) {
       setError('Barcodes are 8 to 14 digits. That one looks off.');
+      setNotFound(false); // "Add it from the label" belongs to a real miss, not a mistyped number
       setTimeout(() => (lock.current = false), 1200);
       return;
     }
