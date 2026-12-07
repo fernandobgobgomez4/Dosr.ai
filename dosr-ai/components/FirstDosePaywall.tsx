@@ -42,7 +42,7 @@ import { ACCENTS, fonts, MACRO, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../l
 import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
 import { TRIAL_REMINDER_TITLE, trialReminderBody } from '../lib/trialReminder';
-import { hasNotificationPermission, requestNotificationPermission } from '../lib/notifications';
+import { hasNotificationPermission, notePaywallGrant, requestNotificationPermission } from '../lib/notifications';
 import { useAppData } from '../lib/AppDataContext';
 import { useFreeTrial, usePaywallPurchase } from '../lib/usePaywallPurchase';
 import { ALL_MARKERS, markerStatus, statusColor, statusLabel } from '../lib/bloodworkPanels';
@@ -203,7 +203,10 @@ function FirstDosePaywallSheet({
     // here, in context, instead of popping the system prompt later out of nowhere.
     if (step === 1) {
       void (async () => {
-        const ok = (await hasNotificationPermission()) || (await requestNotificationPermission());
+        const had = await hasNotificationPermission();
+        const ok = had || (await requestNotificationPermission());
+        // A fresh yes here also turns on the daily reminder (ReminderAsk, once this sheet closes).
+        if (ok && !had) notePaywallGrant();
         setNotifOk(ok);
       })();
     }

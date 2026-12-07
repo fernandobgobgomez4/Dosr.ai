@@ -74,8 +74,11 @@ export function StreakGuard() {
         at.setDate(at.getDate() + d);
         at.setHours(NUDGE_HOUR, 0, 0, 0);
         if (at.getTime() <= now.getTime() + 60_000 || isQuietHour(at)) continue;
+        // Day 2 (queue #61): a one-day streak gets its own line, since "keep your 1-day streak" reads odd.
         const body =
-          d === 0
+          d === 0 && streak === 1
+            ? 'Day 1 is in. One log today makes it two.'
+            : d === 0
             ? detail.freezes > 0
               ? `Keep your ${streak}-day streak going. One log does it.`
               : `Your ${streak}-day streak ends at midnight. One log keeps it.`

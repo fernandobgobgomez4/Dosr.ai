@@ -26,7 +26,11 @@ import {
   scheduleBpReminder,
   cancelSnooze,
 } from '../lib/notifications';
-import { openOn, planReminders } from '../lib/reminderPlan';
+import { CHECK_IN_COPY, NO_STACK_COPY, cardPlanFrom, openOn, planReminders } from '../lib/reminderPlan';
+import { useProfile } from '../lib/profile';
+import { useWater } from '../lib/water';
+import { BUNDLED_LESSONS, PATHS } from '../lib/learn/content';
+import { localDateStr } from '../lib/dates';
 import { anchorLead } from '../lib/habit';
 import { MascotProvider } from '../components/Mascot';
 import { PandaProvider } from '../components/Panda';
@@ -272,14 +276,31 @@ const currentZoneDay = () => {
 };
 
 function ReminderRearm() {
-  const { doses, protocols, hydrated } = useAppData();
+  const { doses, protocols, nutritionLogs, liftSessions, gymPlan, customExercises, hydrated } = useAppData();
   const { userId: rid, hydrated: ridReady } = useLocalUserId();
+  // Queue #61: the one reminder names whichever card is still open, so it reads what they came
+  // for, their training days and what's logged today.
+  const [profile, , profileHydrated] = useProfile();
+  const water = useWater();
   const [reminderEnabled, setReminderEnabled, reminderEnabledHydrated] = useReminderSetting('reminderEnabled', rid, ridReady);
   const [reminderTime, , reminderTimeHydrated] = useReminderSetting('reminderTime', rid, ridReady);
   const [discreet, , discreetHydrated] = useReminderSetting('reminderDiscreet', rid, ridReady);
   const [anchorKey, , anchorHydrated] = useReminderSetting('reminderAnchor', rid, ridReady);
   const [bpReminder, , bpHydrated] = useReminderSetting('bpReminder', rid, ridReady);
-  const ready = hydrated && reminderEnabledHydrated && reminderTimeHydrated && discreetHydrated && anchorHydrated;
+  const ready = hydrated && reminderEnabledHydrated && reminderTimeHydrated && discreetHydrated && anchorHydrated && profileHydrated;
+  // Only what changes the plan, as plain values: a second drink or another set doesn't re-plan.
+  const today = localDateStr();
+  const has = {
+    lift: liftSessions.length > 0,
+    food: (nutritionLogs?.length ?? 0) > 0,
+    water: water.entries.length > 0 || Object.values(water.history).some((oz) => oz > 0),
+  };
+  const doneToday = {
+    lift: liftSessions.some((s) => s.date.slice(0, 10) === today) || gymPlan.lastWorkout?.date === today,
+    food: (nutritionLogs || []).some((l) => l.date === today),
+    water: water.totalOz > 0,
+  };
+  const cardKey = JSON.stringify([profile.focus, profile.openedAt, has, doneToday, gymPlan.days, gymPlan.daysChosen, gymPlan.split, gymPlan.lastDone, gymPlan.updatedAt]);
   // The old device-level reminder keys move into the signed-in account's own, once (C9 #3).
   useClaimFlatReminderKeys(rid, ridReady);
 
@@ -332,14 +353,30 @@ function ReminderRearm() {
       const [h, m] = reminderTime.split(':').map((x) => parseInt(x, 10));
       const hour = Number.isFinite(h) ? h : 9;
       const minute = Number.isFinite(m) ? m : 0;
-      await scheduleReminderPlan(planReminders(protocols, doses, { hour, minute, discreet, anchor: anchorLead(anchorKey) }), { hour, minute });
+      const noStack = !protocols || protocols.length === 0;
+      const cards = cardPlanFrom({
+        focus: profile.focus,
+        openedAt: profile.openedAt,
+        gymPlan,
+        has,
+        doneToday,
+        customExercises,
+        lessons: BUNDLED_LESSONS,
+        heldPaths: PATHS.filter((p) => p.held).map((p) => p.id),
+      });
+      // Week-1 lesson days ride along with a plan that names something (a card, or doses on their
+      // days). With nothing to name at all, the one daily check-in stays, worded for who they are.
+      const base = { hour, minute, discreet, anchor: anchorLead(anchorKey) };
+      const dosesOnly = planReminders(protocols, doses, base);
+      const plan = cards.order.length || dosesOnly.length ? planReminders(protocols, doses, { ...base, cards }) : dosesOnly;
+      await scheduleReminderPlan(plan, { hour, minute, copy: noStack ? CHECK_IN_COPY : NO_STACK_COPY });
       // Everything due today is logged: a pending Snooze has nothing left to remind about.
       if (!openOn(protocols, doses, new Date()).length) await cancelSnooze();
     }, 800);
     return () => clearTimeout(t);
     // setReminderEnabled is stable; everything that changes the plan is listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, reminderEnabled, reminderTime, discreet, anchorKey, doses, protocols, zoneDay]);
+  }, [ready, reminderEnabled, reminderTime, discreet, anchorKey, doses, protocols, zoneDay, cardKey]);
 
   return null;
 }
