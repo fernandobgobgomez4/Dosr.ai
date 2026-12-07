@@ -24,6 +24,10 @@ export type Profile = {
   direction: GoalDirection | null;
   extras: string[];
   goalWeightKg: number | null;
+  /** Maintain's "stay within" band, ± kg around their weight (onboarding v8, 12-06). Optional; missing = none set. */
+  maintainBandKg?: number | null;
+  /** Recomp's "how long", in weeks (onboarding v8, 12-06). Optional; missing = none set. */
+  recompWeeks?: number | null;
   /** ISO date the file was opened (onboarding finished). */
   openedAt: string | null;
 };
