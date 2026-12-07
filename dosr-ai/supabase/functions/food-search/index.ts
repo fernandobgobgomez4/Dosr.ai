@@ -33,7 +33,7 @@
 // email), or mirror the Branded bulk file into the database.
 
 // Deno.serve (built in) instead of std's serve: the bundler fetching the std library got HTTP 429
-// on deploy (12-07), and std's serve is only a wrapper around Deno.serve anyway.
+// on deploy (12-07). Deno.serve is the built-in std deprecated its serve in favour of; same handler.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { rank, type Item } from './rank.ts';
 import { makeSources, slimUsda, type BarcodeResult, type Health, type SearchResult } from './sources.ts';
