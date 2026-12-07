@@ -170,7 +170,7 @@ function scoreAll(phrase: string[], foods: Food[]): { f: Food; score: number } |
       (name.length ? coreHits / name.length : 0.5) +
       (name[0] === want[0] ? 0.3 : 0) -
       (f.brand !== 'Generic' ? 0.05 : 0) +
-      (f.source === 'usda' ? USDA_BONUS : 0);
+      (f.source === 'usda' && !f.branded ? USDA_BONUS : 0);
     if (!best || score > best.score) best = { f, score };
   }
   return best;
@@ -193,7 +193,7 @@ function synonymMatch(phrase: string[], foods: Food[]): Food | null {
   if (!pick) return null;
   const want = pick.toLowerCase();
   const rows = foods.filter((f) => f.name.toLowerCase() === want);
-  return rows.find((f) => f.source === 'usda') ?? rows[0] ?? null;
+  return rows.find((f) => f.source === 'usda' && !f.branded) ?? rows[0] ?? null;
 }
 
 function bestMatch(phrase: string[], foods: Food[]): Food | null {

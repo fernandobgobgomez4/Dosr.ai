@@ -393,7 +393,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
                       {i.name}
                     </Text>
                     <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }} numberOfLines={1}>
-                      {i.note || (food ? (food.source === 'usda' || food.brand === 'Generic' ? 'generic (USDA)' : food.brand) : 'added by you')}
+                      {i.note || (food ? ((food.source === 'usda' && !food.branded) || food.brand === 'Generic' ? 'generic (USDA)' : food.brand) : 'added by you')}
                     </Text>
                   </View>
                   <Pressable onPress={() => { haptic('light'); kitchen.cycleStock(i.id); }} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${i.status}. Change`}>
