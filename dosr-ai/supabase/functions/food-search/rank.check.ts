@@ -30,6 +30,17 @@ check("apostrophes ignored (daves = Dave's)", r[0].brand === "Dave's Killer Brea
 r = rank([[], [branded('off', 'fairlife', '2% Chocolate Milk'), branded('off', 'fairlife', '2% Milk')]], 'fairlife 2% milk', W);
 check('exact variant above a longer name', r[0].name === '2% Milk');
 
+// A brand that contains a food word doesn't win that food (verifier 12-07).
+r = rank([[usdaGeneric('Chicken, broilers or fryers, breast, meat only, cooked, roasted')], [branded('off', 'Chicken of the Sea', 'Chunk Chicken Breast in Water'), branded('off', 'Perdue', 'Chicken Breast Tenderloins'), branded('off', 'Tyson', 'Boneless Skinless Chicken Breasts')]], 'chicken breast', W);
+check('"chicken breast" → generic first, not Chicken of the Sea', r[0].generic);
+r = rank([[usdaGeneric('Oats')], [branded('off', 'Quaker Oats', 'Oatmeal Cookies'), branded('off', 'Bobs Red Mill', 'Rolled Oats')]], 'oats', W);
+check('"oats" → generic first, not Quaker cookies', r[0].generic);
+r = rank([[usdaGeneric('Bread, whole-wheat, commercially prepared')], [branded('off', "Dave's Killer Bread", '21 Whole Grains and Seeds'), branded('off', 'Wonder', 'Classic White Bread'), branded('off', 'Sara Lee', 'Honey Wheat Bread')]], 'bread', W);
+check('"bread" → generic first, not Daves', r[0].generic);
+// With no USDA rows at all (USDA blocked), a food word still isn't a brand.
+r = rank([[], [branded('off', 'Chicken of the Sea', 'Chunk Chicken Breast in Water'), branded('off', 'Perdue', 'Chicken Breast Tenderloins'), branded('off', 'Tyson', 'Chicken Breast Fillets')]], 'chicken breast', W);
+check('"chicken breast", USDA down → Chicken of the Sea not boosted', r[0].brand !== 'Chicken of the Sea');
+
 check('barcodeKey strips padding', barcodeKey('00811620021418') === barcodeKey('811620021418'));
 
 if (fails) {

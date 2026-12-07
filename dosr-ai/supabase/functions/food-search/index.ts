@@ -108,22 +108,26 @@ const sources = makeSources({
   },
 });
 const weights = Object.fromEntries(sources.map((x) => [x.id, x.weight])) as Record<Item['source'], number>;
-// A partial answer (a source was down) is cached briefly, so the next search retries the source.
-const PARTIAL_MS = 5 * 60 * 1000;
-const partial = new Map<string, number>();
+// v2's own cache: separate from v1's (no key can cross between the two shapes, and v2's bigger
+// entries never push v1 rows out). A complete answer lives 24 h; a partial one (a source was
+// down) 60 s, and "Try again" (fresh: true) skips a partial one, so the button really retries.
+const PARTIAL_MS = 60 * 1000;
+const CACHE_V2_MAX = 600; // ~15-20 KB each = ~12 MB at most
+const cacheV2 = new Map<string, { at: number; value: unknown[]; complete: boolean }>();
 function rememberV2(key: string, value: unknown[], complete: boolean) {
-  remember(key, value);
-  if (complete) partial.delete(key);
-  else partial.set(key, Date.now());
+  cacheV2.delete(key);
+  if (cacheV2.size >= CACHE_V2_MAX) cacheV2.delete(cacheV2.keys().next().value as string); // oldest first
+  cacheV2.set(key, { at: Date.now(), value, complete });
 }
-function cachedV2(key: string): unknown[] | null {
-  const at = partial.get(key);
-  if (at !== undefined && Date.now() - at > PARTIAL_MS) {
-    cache.delete(key);
-    partial.delete(key);
+function cachedV2(key: string, fresh: boolean): unknown[] | null {
+  const hit = cacheV2.get(key);
+  if (!hit) return null;
+  const age = Date.now() - hit.at;
+  if (age > (hit.complete ? CACHE_MS : PARTIAL_MS) || (fresh && !hit.complete)) {
+    cacheV2.delete(key);
     return null;
   }
-  return cached(key);
+  return hit.value;
 }
 
 async function searchV2(query: string) {
@@ -167,6 +171,7 @@ serve(async (req) => {
     // fall through to bad_query
   }
   const v2 = body?.v === 2;
+  const fresh = v2 && body?.fresh === true;
   // v1 with no USDA key: exactly as before (the phone then uses its DEMO_KEY fallback).
   if (!v2 && !USDA_API_KEY) return json({ error: 'Food search is off', reason: 'off' });
 
@@ -182,7 +187,7 @@ serve(async (req) => {
     const code = body.barcode.replace(/\D/g, '');
     if (code.length < 8 || code.length > 14) return json({ error: 'Barcodes are 8 to 14 digits', reason: 'bad_query' });
     const key = `v2bc:${code}`;
-    const hit = cachedV2(key);
+    const hit = cachedV2(key, fresh);
     if (hit) return json({ v: 2, result: hit[0] ?? null, sources: hit[1] ?? {} });
     if (overLimit(userId)) return json({ error: 'Too many searches, try again soon', reason: 'limit' });
     const { result, health } = await barcodeV2(code);
@@ -197,7 +202,7 @@ serve(async (req) => {
   // ── v2 search ──
   if (v2) {
     const key = `v2:${query.toLowerCase()}`;
-    const hit = cachedV2(key);
+    const hit = cachedV2(key, fresh);
     if (hit) return json({ v: 2, results: hit[0], sources: hit[1] });
     if (overLimit(userId)) return json({ error: 'Too many searches, try again soon', reason: 'limit' });
     const { results, health } = await searchV2(query);
@@ -222,7 +227,7 @@ serve(async (req) => {
       signal: AbortSignal.timeout(5_000), // the phone still has its DEMO_KEY fallback after this
     });
     const left = res.headers.get('x-ratelimit-remaining');
-    if (left != null && Number(left) < 100) alertOncePerHour('usda_low', `USDA FoodData Central key has ${left} requests left this hour.`, { remaining: Number(left) });
+    if (left != null && left.trim() !== '' && Number.isFinite(Number(left)) && Number(left) < 100) alertOncePerHour('usda_low', `USDA FoodData Central key has ${left} requests left this hour.`, { remaining: Number(left) });
     if (res.status === 429) noteUsda('blocked');
     if (!res.ok) {
       console.error(`food-search: USDA ${res.status}`);

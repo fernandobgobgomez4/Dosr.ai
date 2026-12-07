@@ -261,7 +261,8 @@ async function viaDemoKey(q: string): Promise<any[]> {
 
 // ── Food search v2 ───────────────────────────────────────────────────────────
 export type FoodSourceId = 'usda' | 'off';
-export type FoodSearchResult = { foods: Food[]; down: FoodSourceId[] };
+/** down = sources that didn't answer; blocked = USDA is over its hourly key limit (retrying won't help yet). */
+export type FoodSearchResult = { foods: Food[]; down: FoodSourceId[]; blocked: boolean };
 
 type V2 = { v: 2; results?: any[]; result?: any; sources?: Record<string, string> };
 
@@ -294,20 +295,41 @@ const down = (sources: Record<string, string> | undefined): FoodSourceId[] =>
  * Name search for the food sheet: one ranked list across USDA and Open Food Facts, plus which
  * sources didn't answer. Throws only when nothing answered at all (the sheet shows "offline").
  */
-export async function searchFoods(q: string): Promise<FoodSearchResult> {
+export async function searchFoods(q: string, fresh = false): Promise<FoodSearchResult> {
   const pinnedIds = new Set(FOOD_DB.map((f) => f.fdcId).filter(Boolean));
   const pinnedNames = new Set(FOOD_DB.map((f) => f.name.toLowerCase()));
-  const keep = (f: Food | null): f is Food => !!f && f.cal > 0 && !(f.fdcId && pinnedIds.has(f.fdcId)) && !pinnedNames.has(f.name.toLowerCase());
-  const srv = await askServer({ query: q });
+  // A bundled row with the same name wins over a generic one; a brand's product always shows.
+  const keep = (f: Food | null): f is Food =>
+    !!f && f.cal > 0 && !(f.fdcId && pinnedIds.has(f.fdcId)) && (f.branded || !pinnedNames.has(f.name.toLowerCase()));
+  const demoWhole = async () => (await viaDemoKey(q)).map(toUsdaFood);
+  const srv = await askServer({ query: q, ...(fresh ? { fresh: true } : {}) });
   if (srv && 'v' in srv) {
-    return { foods: (srv.results ?? []).map(fromItem).filter(keep), down: down(srv.sources) };
+    let foods = (srv.results ?? []).map(fromItem).filter(keep);
+    let gone = down(srv.sources);
+    const blocked = srv.sources?.usda === 'blocked';
+    // USDA didn't answer the server: the phone's own DEMO_KEY route still has the whole foods,
+    // as every build before v2 did. A query that names a brand keeps its brand rows on top.
+    if (gone.includes('usda')) {
+      try {
+        const whole = (await demoWhole()).filter(keep).slice(0, 8);
+        const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+        const brandFirst = !!foods[0] && words.some((w) => foods[0].brand.toLowerCase().includes(w) && !foods[0].name.toLowerCase().includes(w));
+        foods = brandFirst ? [...foods, ...whole] : [...whole, ...foods];
+        gone = gone.filter((s) => s !== 'usda');
+        return { foods, down: gone, blocked: false };
+      } catch {
+        // DEMO_KEY is limited too: say so below.
+      }
+    }
+    return { foods, down: gone, blocked: blocked && gone.includes('usda') };
   }
-  // The phone's own routes: USDA whole foods (via v1 rows already in hand, or DEMO_KEY) + Open Food Facts.
-  const usda = srv && 'v1' in srv ? Promise.resolve(srv.v1.map(toUsdaFood)) : searchUsda(q);
+  // The phone's own routes: USDA whole foods (v1 rows already in hand, or DEMO_KEY straight away:
+  // the function just said no, so asking it again would only cost another call) + Open Food Facts.
+  const usda = srv && 'v1' in srv ? Promise.resolve(srv.v1.map(toUsdaFood)) : demoWhole();
   const [u, o] = await Promise.allSettled([usda, searchFoodDatabase(q)]);
   if (u.status === 'rejected' && o.status === 'rejected') throw new Error('Food search failed');
   const foods = [...(o.status === 'fulfilled' ? o.value : []), ...(u.status === 'fulfilled' ? u.value : [])].filter(keep);
-  return { foods, down: [...(u.status === 'rejected' ? ['usda' as const] : []), ...(o.status === 'rejected' ? ['off' as const] : [])] };
+  return { foods, down: [...(u.status === 'rejected' ? ['usda' as const] : []), ...(o.status === 'rejected' ? ['off' as const] : [])], blocked: false };
 }
 
 /** Barcodes compare without leading zeros: USDA pads to 14 digits, scanners read 12 or 13. */

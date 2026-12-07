@@ -71,7 +71,7 @@ function usda(env: SourceEnv): Source {
         signal: AbortSignal.timeout(timeoutMs),
       });
       const left = res.headers.get('x-ratelimit-remaining');
-      env.onUsdaHeaders(left == null ? null : Number(left));
+      env.onUsdaHeaders(left == null || left.trim() === '' || !Number.isFinite(Number(left)) ? null : Number(left));
       if (res.status === 429) return { foods: [], health: 'blocked' };
       if (!res.ok) {
         console.error(`food-search: USDA ${res.status}`);
@@ -111,14 +111,18 @@ function usda(env: SourceEnv): Source {
       return { items, health: worst(whole.health, branded.health) };
     },
     async barcode(code) {
-      // FDC search matches a product's UPC; only an exact barcode match counts.
+      // FDC search matches a product's UPC as a word; FDC stores it as printed (12 digits for a
+      // UPC-A, some 13-14 padded), so try the 12-digit form, then the 14. Only an exact match counts.
       const want = barcodeKey(code);
-      const r = await call({ query: want.padStart(12, '0'), dataType: ['Branded'], pageSize: 10 }, src.timeoutMs);
-      const hit = r.foods.find((f) => f?.gtinUpc && barcodeKey(String(f.gtinUpc)) === want);
-      return {
-        item: hit ? { source: 'usda', generic: false, name: String(hit.description ?? ''), brand: brandOf(hit), code: String(hit.gtinUpc), row: slimBranded(hit) } : null,
-        health: r.health,
-      };
+      let health: Health = 'ok';
+      for (const query of [...new Set([want.padStart(12, '0'), want.padStart(14, '0')])]) {
+        const r = await call({ query, dataType: ['Branded'], pageSize: 10 }, src.timeoutMs);
+        health = r.health;
+        const hit = r.foods.find((f) => f?.gtinUpc && barcodeKey(String(f.gtinUpc)) === want);
+        if (hit) return { item: { source: 'usda', generic: false, name: String(hit.description ?? ''), brand: brandOf(hit), code: String(hit.gtinUpc), row: slimBranded(hit) }, health };
+        if (health !== 'ok') break;
+      }
+      return { item: null, health };
     },
   };
   return src;
@@ -184,15 +188,18 @@ function off(): Source {
       // The new search (search.openfoodfacts.org) first; the old one when it fails or finds nothing.
       const q = encodeURIComponent(query);
       const fresh = await get(`https://search.openfoodfacts.org/search?q=${q}&page_size=25&fields=${OFF_FIELDS}`, src.timeoutMs);
-      let items = ((fresh.data?.hits ?? []) as any[]).map(offItem).filter((i): i is Item => !!i);
-      let health = fresh.health;
+      // A 200 without the list it should carry is an error page, not "nothing found".
+      const freshOk = fresh.health === 'ok' && Array.isArray(fresh.data?.hits);
+      let items = freshOk ? (fresh.data.hits as any[]).map(offItem).filter((i): i is Item => !!i) : [];
+      let health: Health = freshOk ? 'ok' : 'busy';
       if (!items.length) {
         const old = await get(
           `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${q}&search_simple=1&action=process&json=1&page_size=25&fields=${OFF_FIELDS}`,
           src.timeoutMs,
         );
-        items = ((old.data?.products ?? []) as any[]).map(offItem).filter((i): i is Item => !!i);
-        health = old.health === 'ok' || fresh.health === 'ok' ? 'ok' : 'busy';
+        const oldOk = old.health === 'ok' && Array.isArray(old.data?.products);
+        items = oldOk ? (old.data.products as any[]).map(offItem).filter((i): i is Item => !!i) : [];
+        health = freshOk || oldOk ? 'ok' : 'busy';
       }
       return { items, health };
     },

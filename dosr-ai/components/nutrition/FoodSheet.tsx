@@ -73,10 +73,13 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   // Food search v2: one ranked list from USDA + Open Food Facts, and which source didn't answer.
   const [found, setFound] = useState<Food[]>([]);
   const [down, setDown] = useState<FoodSourceId[]>([]);
+  const [blocked, setBlocked] = useState(false);
   const [online, setOnline] = useState<'idle' | 'loading' | 'error'>('idle');
   const [retry, setRetry] = useState(0);
   // A barcode nobody had: the label form, prefilled with the code.
   const [labelCode, setLabelCode] = useState<string | null>(null);
+  // Back from the label form: the scanner opens on the same code and its "not found" line.
+  const [resumeCode, setResumeCode] = useState('');
   const m = macroOf(macro);
   const gap = Math.max(0, target[macro] - eaten[macro]);
   const expanded = full || !!q || !!open;
@@ -87,6 +90,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
     if (text.length < 2) {
       setFound([]);
       setDown([]);
+      setBlocked(false);
       setOnline('idle');
       return;
     }
@@ -94,15 +98,18 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
     setOnline('loading');
     const timer = setTimeout(async () => {
       try {
-        const r = await searchFoods(text);
+        // "Try again" (retry > 0) asks past the server's short cache of a partial answer.
+        const r = await searchFoods(text, retry > 0);
         if (cancelled) return;
         setFound(r.foods.slice(0, 25));
         setDown(r.down);
+        setBlocked(r.blocked);
         setOnline('idle');
       } catch {
         if (cancelled) return;
         setFound([]);
         setDown([]);
+        setBlocked(false);
         setOnline('error');
       }
     }, 700); // a typing pause, not every letter: Open Food Facts rate-limits name search (C3 #12)
@@ -110,7 +117,9 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
       cancelled = true;
       clearTimeout(timer);
     };
+    // retry is read for its value; q changes reset it below.
   }, [q, retry]);
+  useEffect(() => setRetry(0), [q]);
 
   const inMacro = (f: Food) => dominantMacro(f) === macro && f[macro] > 0;
   // The user's own foods (scans, USDA and Open Food Facts picks) count everywhere FOOD_DB does,
@@ -178,6 +187,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   const pickFound = (food: Food) => {
     setScan(false);
     setLabelCode(null);
+    setResumeCode('');
     setScanned(food);
     setFull(true);
     if (pickOnly) onAdd(food, portionMult(food));
@@ -191,6 +201,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
         <LabelFoodForm
           code={labelCode}
           onBack={() => {
+            setResumeCode(labelCode);
             setLabelCode(null);
             setScan(true);
           }}
@@ -209,7 +220,11 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
     return (
       <Sheet onClose={onClose} top="full">
         <Scanner
-          onBack={() => setScan(false)}
+          onBack={() => {
+            setResumeCode('');
+            setScan(false);
+          }}
+          resume={resumeCode}
           onAddFromLabel={(code) => setLabelCode(code)}
           onSearch={() => {
             setScan(false);
@@ -417,7 +432,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
             <>
               <Label text="Food databases" right={<Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>{online === 'loading' ? 'searching…' : online === 'error' ? 'offline' : `${found.length}`}</Text>} />
               {online === 'error' && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Couldn&apos;t reach the food databases. Check your connection.</Text>}
-              {online === 'idle' && down.length > 0 && <SourceDown down={down} onRetry={() => setRetry((n) => n + 1)} />}
+              {online === 'idle' && down.length > 0 && <SourceDown down={down} blocked={blocked} onRetry={() => setRetry((n) => n + 1)} />}
               {found.map((f) => row(f, onlineSub(f), `o-${f.id}`, portionMult(f)))}
               {found.some((f) => f.source === 'off') && (
                 <Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>Packaged-food data partly from Open Food Facts (ODbL).</Text>
@@ -465,18 +480,17 @@ function onlineSub(f: Food) {
 }
 
 /** One source didn't answer: say which, and that the list may be short, never a silent gap. */
-function SourceDown({ down, onRetry }: { down: FoodSourceId[]; onRetry: () => void }) {
+function SourceDown({ down, blocked, onRetry }: { down: FoodSourceId[]; blocked: boolean; onRetry: () => void }) {
   const k = useKit();
-  const what =
-    down.length > 1
-      ? "The food databases aren't answering right now"
-      : down[0] === 'off'
-        ? 'Brand search is down right now'
-        : "USDA isn't answering right now";
+  // USDA over its hourly limit: retrying can't help until it lifts, so no button, and the line says when.
+  const usdaOnlyBlocked = blocked && down.length === 1 && down[0] === 'usda';
+  const what = usdaOnlyBlocked
+    ? 'USDA is over its hourly limit, so some foods may be missing for up to an hour. Scanning the barcode still works.'
+    : `${down.length > 1 ? "The food databases aren't answering" : down[0] === 'off' ? "Open Food Facts isn't answering" : "USDA isn't answering"}, so some foods may be missing. Try again, or scan the barcode.`;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
-      <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: k.text }}>{what}, so some foods may be missing. Try again, or scan the barcode.</Text>
-      <Btn label="Try again" onPress={() => { haptic('light'); onRetry(); }} size="sm" />
+      <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: k.text }}>{what}</Text>
+      {!usdaOnlyBlocked && <Btn label="Try again" onPress={() => { haptic('light'); onRetry(); }} size="sm" />}
     </View>
   );
 }
@@ -809,21 +823,22 @@ function BarcodeIcon({ color, size = 26 }: { color: string; size?: number }) {
 }
 
 /** Live camera scan plus a typed-number fallback. Hands back the looked-up food. */
-function Scanner({ onBack, onSearch, onFound, onAddFromLabel }: { onBack: () => void; onSearch: () => void; onFound: (food: Food) => void; onAddFromLabel: (code: string) => void }) {
+function Scanner({ onBack, onSearch, onFound, onAddFromLabel, resume = '' }: { onBack: () => void; onSearch: () => void; onFound: (food: Food) => void; onAddFromLabel: (code: string) => void; resume?: string }) {
   const k = useKit();
   // Their own foods first: a barcode they added from the label (or scanned before) is found offline.
   const { nutritionCustomFoods } = useAppData();
   const [permission, requestPermission] = useCameraPermissions();
-  const [code, setCode] = useState('');
+  // Back from the label form (resume): the same code, its "not found" line, and the camera ignores it.
+  const [code, setCode] = useState(resume);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(resume ? `${resume} isn't in the food databases yet.` : '');
   // The last code wasn't in the database: offer the name search right under it.
-  const [notFound, setNotFound] = useState(false);
+  const [notFound, setNotFound] = useState(!!resume);
   // onBarcodeScanned fires on every frame; one read at a time.
   const lock = useRef(false);
   // A code the database didn't have: the camera ignores it while it stays in view, instead of
   // buzzing and erroring again every 1.2 s (C3 #34). A different code, or typing, still works.
-  const missed = useRef('');
+  const missed = useRef(resume);
 
   useEffect(() => {
     if (permission && !permission.granted && permission.canAskAgain) void requestPermission();

@@ -2,8 +2,11 @@
 // -----------------------------------------------------------------------------
 // Every source hands back Items. rank() scores them against the query and merges the lists:
 //   · words matched: the share of the query's words found in the name + brand (0-10)
-//   · brand named:   a query word that is in the item's brand (+6), so "fairlife 2% milk" puts
-//                    Fairlife's milk above generic milk and above other brands' 2% milk
+//   · brand named:   a query word that is a BRAND word and is in the item's brand (+6), so
+//                    "fairlife 2% milk" puts Fairlife's milk above generic milk and other brands'.
+//                    A food word is never a brand word, even when a brand contains it: "chicken"
+//                    is in a USDA whole-food name and in several brands' product names, so
+//                    "Chicken of the Sea" gets no bonus on "chicken breast" (verifier 12-07).
 //   · generic:       a USDA whole food (+2) when the query names no brand, so "chicken breast"
 //                    still opens on the plain reference row, not a frozen-meal brand
 //   · source weight: each source's own small nudge (sources.ts), the tie-breaker
@@ -42,7 +45,21 @@ export const words = (q: string) => norm(q).split(' ').filter((w) => w.length > 
 /** Barcodes compare without leading zeros: USDA pads to 14 digits, scanners read 12 (UPC-A) or 13 (EAN). */
 export const barcodeKey = (code: string) => code.replace(/\D/g, '').replace(/^0+/, '');
 
-export function score(item: Item, qWords: string[], weight: number): number {
+/**
+ * The query words that name a brand: in some packaged item's brand, and not a food word. A food
+ * word is in a USDA whole-food name, or in the product names of 2+ brands that don't carry it.
+ */
+export function brandWords(items: Item[], qWords: string[]): string[] {
+  const has = (hay: string, w: string) => ` ${norm(hay)} `.includes(` ${w}`);
+  return qWords.filter((w) => {
+    if (w.length < 3 || !items.some((i) => !i.generic && has(i.brand, w))) return false;
+    if (items.some((i) => i.generic && has(i.name, w))) return false;
+    const others = new Set(items.filter((i) => !i.generic && !has(i.brand, w) && has(i.name, w)).map((i) => norm(i.brand)));
+    return others.size < 2;
+  });
+}
+
+export function score(item: Item, qWords: string[], weight: number, brandQ: string[] = []): number {
   if (!qWords.length) return weight;
   const name = ` ${norm(item.name)} `;
   const brand = ` ${norm(item.brand)} `;
@@ -53,7 +70,7 @@ export function score(item: Item, qWords: string[], weight: number): number {
     if (hay.includes(` ${w} `)) hit += 1;
     else if (hay.includes(` ${w}`)) hit += 0.5;
   }
-  const brandNamed = !item.generic && qWords.some((w) => w.length > 2 && brand.includes(` ${w}`));
+  const brandNamed = !item.generic && brandQ.some((w) => brand.includes(` ${w}`));
   // Tie-breaker: a name that says more than the query ("2% chocolate milk" for "2% milk") sits
   // just under one that says only what was asked.
   const extra = norm(item.name).split(' ').filter((w) => w && !qWords.includes(w)).length;
@@ -67,8 +84,8 @@ export function score(item: Item, qWords: string[], weight: number): number {
 export function rank(lists: Item[][], query: string, weights: Record<SourceId, number>, limit = 25): Ranked[] {
   const qWords = words(query);
   const all = lists.flat();
-  const namesBrand = all.some((i) => !i.generic && qWords.some((w) => w.length > 2 && ` ${norm(i.brand)}`.includes(` ${w}`)));
-  const scored = all.map((i) => ({ ...i, score: score(i, qWords, weights[i.source] ?? 0) + (i.generic && !namesBrand ? 2 : 0) }));
+  const brandQ = brandWords(all, qWords);
+  const scored = all.map((i) => ({ ...i, score: score(i, qWords, weights[i.source] ?? 0, brandQ) + (i.generic && !brandQ.length ? 2 : 0) }));
   scored.sort((a, b) => b.score - a.score);
   const seen = new Set<string>();
   const out: Ranked[] = [];

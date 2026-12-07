@@ -304,7 +304,7 @@ export default function RecipeScreen() {
             if (!f) return null;
             const p = kitchen.inPantry(f);
             const state = !p || p.status === 'out' ? 'missing' : p.status;
-            const generic = f.source === 'usda' || f.brand === 'Generic';
+            const generic = (f.source === 'usda' && !f.branded) || f.brand === 'Generic';
             return (
               <Pressable
                 key={ing.id}
