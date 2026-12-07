@@ -10,6 +10,7 @@
 import { scopedKey } from './localUserId';
 import { forgetPersistentKeys } from './storage';
 import { NUTRITION_PLAN_KEY } from './nutritionPlan';
+import { WATER_KEYS } from './water';
 
 // Every key onboarding's save() writes, plus its draft. Keep in step with save() in app/onboarding.tsx.
 const KEYS = [
@@ -20,6 +21,7 @@ const KEYS = [
   'gymPlan',
   'nutritionGoals',
   NUTRITION_PLAN_KEY,
+  WATER_KEYS.plan, // water units follow the body units (save(), d933dfd)
   'protocols',
   'customCompounds',
   'profile',

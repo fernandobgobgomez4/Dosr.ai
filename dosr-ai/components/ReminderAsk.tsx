@@ -9,6 +9,7 @@
 // logged, rounded to the half hour. Yes asks the OS, then turns the reminder on
 // (ReminderRearm in app/_layout.tsx schedules it from the stack); "Not now" is
 // remembered and the toggle stays in Settings.
+import { useSheetComing } from '../lib/sheetComing';
 import { trackHabit } from '../lib/habitEvents';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Modal, Text, View } from 'react-native';
@@ -123,7 +124,9 @@ export function ReminderAsk() {
   const pending = useRef<StepKey | null>(null);
   // A Home lite sheet still open (the water sheet stays up until Done): wait, the ask stays pending.
   const liteOpen = useLiteSheetOpen();
-  const covered = paywallVisible || welcomeVisible || gymBusy || liteOpen;
+  // A Pro sheet on its way (held first-dose / onboarding offer) wins too: iOS won't stack a second Modal.
+  const sheetComing = useSheetComing();
+  const covered = paywallVisible || welcomeVisible || gymBusy || liteOpen || sheetComing;
   const coveredRef = useRef(covered);
   coveredRef.current = covered;
 

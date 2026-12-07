@@ -17,7 +17,7 @@ import { getScheduledOn, type Dose, type ScheduledItem } from './streak';
 import { isQuietHour } from './notifyBudget';
 import { dayName, isRestDay, liftsFor, nextDay, type GymPlan } from './gymPlan';
 import { LIFT_EXERCISES, type LiftExercise } from './lifts';
-import { openLessonFor, weekDay as weekDayOf } from './firstWeek';
+import { openLessonFor, weekDay as weekDayOf, type PinLesson } from './firstWeek';
 import type { Pillar } from './profile';
 
 export type PlannedReminder = {
@@ -307,6 +307,8 @@ export function cardPlanFrom(input: {
   customExercises?: Pick<LiftExercise, 'id' | 'l'>[];
   lessons: { id: string; title: string; path: string }[];
   heldPaths: string[];
+  /** The stack's pin lesson (SubQ or IM), as Home's Next up picks it (da5196c). */
+  pin?: PinLesson;
 }): CardPlan {
   const order = cardOrder(input.focus, input.has);
   const plan = input.gymPlan;
@@ -334,7 +336,7 @@ export function cardPlanFrom(input: {
     },
     weekDay: (d) => weekDayOf(input.openedAt, localDateStr(d)),
     lessonOn: (wk) => {
-      const id = openLessonFor(wk, input.focus, held);
+      const id = openLessonFor(wk, input.focus, held, input.pin);
       const l = id ? lessonById.get(id) : undefined;
       // Compound lessons name compounds: Discreet keeps the title off the lock screen.
       return l ? { id: l.id, title: l.title, quiet: l.path === 'peptides' } : null;

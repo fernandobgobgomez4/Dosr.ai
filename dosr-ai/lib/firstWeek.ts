@@ -146,10 +146,10 @@ export function lessonFor(day: number, focus: Pillar[], pin: PinLesson = 'how-to
  * already in this week, in the order of the fillers that suit anyone, then water's. None left:
  * null, and the reminder uses plain copy.
  */
-export function openLessonFor(day: number, focus: Pillar[], held: (id: string) => boolean): string | null {
-  const id = lessonFor(day, focus);
+export function openLessonFor(day: number, focus: Pillar[], held: (id: string) => boolean, pin: PinLesson = 'how-to-pin'): string | null {
+  const id = lessonFor(day, focus, pin);
   if (!id || !held(id)) return id;
-  const week = [2, 3, 4, 5, 6].map((d) => lessonFor(d, focus));
+  const week = [2, 3, 4, 5, 6].map((d) => lessonFor(d, focus, pin));
   // The nth held day of the week takes the nth spare, so two held days never share one.
   const nth = [2, 3, 4, 5, 6].filter((d) => d <= day && week[d - 2] != null && held(week[d - 2]!)).length;
   const spares = [...GENERAL, ...LESSONS.water, ...LESSONS.food, ...LESSONS.lift].filter((l, i, all) => all.indexOf(l) === i && !week.includes(l) && !held(l));

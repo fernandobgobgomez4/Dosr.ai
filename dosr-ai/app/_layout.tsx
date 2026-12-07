@@ -27,6 +27,7 @@ import {
   cancelSnooze,
 } from '../lib/notifications';
 import { CHECK_IN_COPY, NO_STACK_COPY, cardPlanFrom, openOn, planReminders } from '../lib/reminderPlan';
+import { pinLessonFor } from '../lib/firstWeek';
 import { useProfile } from '../lib/profile';
 import { useWater } from '../lib/water';
 import { BUNDLED_LESSONS, PATHS } from '../lib/learn/content';
@@ -276,7 +277,7 @@ const currentZoneDay = () => {
 };
 
 function ReminderRearm() {
-  const { doses, protocols, nutritionLogs, liftSessions, gymPlan, customExercises, hydrated } = useAppData();
+  const { doses, protocols, nutritionLogs, liftSessions, gymPlan, customExercises, customCompounds, hydrated } = useAppData();
   const { userId: rid, hydrated: ridReady } = useLocalUserId();
   // Queue #61: the one reminder names whichever card is still open, so it reads what they came
   // for, their training days and what's logged today.
@@ -363,6 +364,8 @@ function ReminderRearm() {
         customExercises,
         lessons: BUNDLED_LESSONS,
         heldPaths: PATHS.filter((p) => p.held).map((p) => p.id),
+        // The week-1 lesson reminder opens the same pin lesson Home's Next up shows (IM stack = IM).
+        pin: pinLessonFor((protocols || []).flatMap((p) => (p.items || []).map((it) => it.compound)), customCompounds || []),
       });
       // Week-1 lesson days ride along with a plan that names something (a card, or doses on their
       // days). With nothing to name at all, the one daily check-in stays, worded for who they are.
@@ -376,7 +379,7 @@ function ReminderRearm() {
     return () => clearTimeout(t);
     // setReminderEnabled is stable; everything that changes the plan is listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, reminderEnabled, reminderTime, discreet, anchorKey, doses, protocols, zoneDay, cardKey]);
+  }, [ready, reminderEnabled, reminderTime, discreet, anchorKey, doses, protocols, customCompounds, zoneDay, cardKey]);
 
   return null;
 }
