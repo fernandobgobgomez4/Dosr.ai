@@ -37,6 +37,7 @@ export type PaywallPlacement =
   | 'no_log_48h'
   | 'after_food_plan'
   | 'after_verify'
+  | 'plan_rows' // a tap on Your plan's "Pro adds to this plan" (12-06, paywall-after-plan lab, option B)
   | 'first_dose'
   | 'milestone_meal'
   | 'milestone_workout'
@@ -71,11 +72,11 @@ type Events = {
   // placement): right after their first log (12-03, option B; 'after_deal' before that), on a Home
   // 48 hours after The Deal with no log, after the food builder saves, or on the first Home after an
   // email confirm. Fires alongside paywall_shown { variant: 'onboarding' }.
-  onboarding_paywall: { placement: 'after_first_log' | 'no_log_48h' | 'after_food_plan' | 'after_verify' };
+  onboarding_paywall: { placement: 'after_first_log' | 'no_log_48h' | 'after_food_plan' | 'after_verify' | 'plan_rows' };
   // variant + placement = the sheet that was open when they bought ('unknown' if none was).
   purchase: { result: 'ok' | 'cancelled' | 'failed'; plan: string; variant: string; placement: PaywallPlacement };
   // How onboarding ended: the first-step card, Go to Home, or the food builder; skipped = header Skip used.
-  onboarding_exit: { to: 'first_step' | 'home' | 'food_builder'; skipped: boolean };
+  onboarding_exit: { to: 'first_step' | 'home'; skipped: boolean };
   // The trial flow's steps (0 safety, 1 reminder, 2 plans) as they're reached.
   paywall_step: { step: number };
   restore: { result: 'ok' | 'none' | 'cancelled' | 'failed' };
