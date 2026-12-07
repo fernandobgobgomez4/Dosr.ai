@@ -720,6 +720,12 @@ export default function Onboarding() {
   const away = useSharedValue(0);
   const scrollRef = useRef<ScrollView>(null);
   const stripRef = useRef<ScrollView>(null);
+  // The panda's peek on Your level: once per onboarding, and only when the screen's answers fit above it.
+  const pandaShown = useRef(false);
+  const scrollH = useRef({ key: '', view: 0, content: 0 });
+  // The screen (screenKey) whose answers were measured to fit; '' = none. Keyed so a screen's old
+  // measurement never lets the panda in on the next screen before that one is measured.
+  const [peekFits, setPeekFits] = useState('');
   const awayStyle = useAnimatedStyle(() => ({ opacity: 1 - away.value, transform: [{ translateY: -6 * away.value }] }));
   const move = (apply: () => void, hold = false) => {
     if (moving.current) return;
@@ -1663,6 +1669,18 @@ export default function Onboarding() {
           style={{ flex: 1 }}
           // Room under the last answer for the peeking panda, so it can always scroll clear of it.
           contentContainerStyle={[s.body, step === 'level' && { paddingBottom: PEEK_H - PEEK_TUCK + SPACE.sm }]}
+          // The panda only peeks when the answers end above it (that padding included): on a small
+          // phone with a long screen it skips the visit rather than sit on an answer.
+          onLayout={(e) => {
+            if (scrollH.current.key !== screenKey) scrollH.current = { key: screenKey, view: 0, content: 0 };
+            scrollH.current.view = e.nativeEvent.layout.height;
+            setPeekFits(scrollH.current.content > 0 && scrollH.current.content <= scrollH.current.view + 1 ? screenKey : '');
+          }}
+          onContentSizeChange={(_, h) => {
+            if (scrollH.current.key !== screenKey) scrollH.current = { key: screenKey, view: 0, content: 0 };
+            scrollH.current.content = h;
+            setPeekFits(h > 0 && scrollH.current.view > 0 && h <= scrollH.current.view + 1 ? screenKey : '');
+          }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -1681,7 +1699,7 @@ export default function Onboarding() {
           {/* The kit's edge button (the 11-21 standard pick), the same on every step. */}
           {/* The panda lives in the footer, so it rides on the footer's top edge: above Continue on
               every phone (home-bar inset included) and up with the keyboard (run-through 12-07). */}
-          {step === 'level' && <PandaPeek name={name.trim()} reduced={reduced} />}
+          {step === 'level' && peekFits === screenKey && <PandaPeek name={name.trim()} reduced={reduced} shown={pandaShown} />}
           {/* Not ready = grey (secondary), not a half-faded green that still reads as "go" (run-through 12-07). */}
           <Btn
             label={ctaLabel}
@@ -2059,12 +2077,12 @@ const PEEK_TUCK = 30;
 // The panda's visit: peeks up from behind the footer's top edge on "your level", says hi, ducks
 // away by itself. Drawn inside the footer and clipped at its top edge (the footer's top padding is the
 // gap above Continue), so it never covers Continue: not on a home-bar iPhone, not with the keyboard up.
-function PandaPeek({ name, reduced }: { name: string; reduced: boolean }) {
+// `shown` is the screen's own flag: once per onboarding, so Back into Your level doesn't replay it.
+function PandaPeek({ name, reduced, shown }: { name: string; reduced: boolean; shown: React.MutableRefObject<boolean> }) {
   const { colors } = useTheme();
   const [frame, setFrame] = useState<keyof typeof PANDA>('neutral');
   const y = useSharedValue(PEEK_H + 20);
   const say = useSharedValue(0);
-  const shown = useRef(false);
   useEffect(() => {
     if (shown.current || reduced) return;
     shown.current = true;
@@ -2077,7 +2095,7 @@ function PandaPeek({ name, reduced }: { name: string; reduced: boolean }) {
       setTimeout(() => setFrame('neutral'), 2650),
     ];
     return () => timers.forEach(clearTimeout);
-  }, [reduced, y, say]);
+  }, [reduced, y, say, shown]);
   const body = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   const bubble = useAnimatedStyle(() => ({ opacity: say.value, transform: [{ translateY: 6 * (1 - say.value) }] }));
   if (reduced) return null;
