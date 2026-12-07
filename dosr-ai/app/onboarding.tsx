@@ -24,8 +24,8 @@
 // (lib/signedOutPlan.ts), never the database; once an account lands they are saved again onto it
 // and the signed-out copy is forgotten. An account that already finished onboarding wins: its own
 // data stays, the new answers are dropped, and they land on Home. About you is on rulers that start
-// at US averages (tagged "avg" until dragged), with "Skip, use averages" for everyone; Your plan
-// marks numbers built on an average "avg body". The goal weight is a ruler too. Their name pops in
+// at US averages (tagged "avg" until set): a flick spins them, a tap on the number types it, and
+// Continue waits until all three are their own (no skip, round 2). The goal weight is a ruler too. Their name pops in
 // letter by letter, in emerald, as they type it.
 //
 // What it saves: name (setUserName), body stats + activity + goal
@@ -40,6 +40,7 @@ import { MOTION } from '../lib/motion';
 import {
   BackHandler,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -260,8 +261,9 @@ export default function Onboarding() {
 
   const focus = useMemo(() => focusOf(direction, doses), [direction, doses]);
   // About you is asked of everyone (his 11-29 call: onboarding sets every user up with what
-  // they need). Since 12-06 everyone can "Skip, use averages" under the button (it replaced the
-  // Compounds-only "Skip for now"): the rulers' averages are used and Your plan says "avg body".
+  // they need). 12-06 round 2: About you has no skip link of its own any more (the Compounds-only
+  // "Skip for now" became "Skip, use averages" for everyone, then went). The header Skip (his 12-05
+  // pick) still jumps straight to Your plan, on the rulers' averages: that's the "avg body" path.
   const steps = useMemo<Step[]>(() => {
     const s: Step[] = ['welcome', 'goal', 'level', 'body'];
     if (doses) s.push('stack');
@@ -324,7 +326,9 @@ export default function Onboarding() {
 
   // ── Validation ─────────────────────────────────────────────────────────────
   // The rulers: an empty answer means "not dragged yet", which reads as the average for the sex
-  // they picked. `avgBody` = some of the body is an average, so Your plan can say so.
+  // they picked: it's only where the needle starts. About you needs all three set (dragged or typed)
+  // before Continue lights (his 12-06 round 2: the "Skip, use averages" link is gone). `avgBody` is
+  // still live for the header Skip, which reaches Your plan on averages and labels them "avg body".
   const avg = AVG[sex ?? 'male'];
   const ageV = age || String(avg.age);
   const heightV = height || (metric ? String(avg.cm) : feet(avg.in));
@@ -369,7 +373,7 @@ export default function Onboarding() {
       case 'welcome': return name.trim().length > 0;
       case 'goal': return !!direction || doses;
       case 'level': return focus.every((f) => level[f] != null) && (!focus.includes('lift') || days.length > 0);
-      case 'body': return !!sex && +ageV >= 13 && +ageV <= 100 && heightCm !== null && weightKg !== null && !!dayType;
+      case 'body': return !!sex && !!age && !!height && !!weight && +ageV >= 13 && +ageV <= 100 && heightCm !== null && weightKg !== null && !!dayType;
       case 'done': return doneReady;
       default: return true;
     }
@@ -829,6 +833,7 @@ export default function Onboarding() {
                 min={RANGE[metric ? 'kg' : 'lb'][0]}
                 max={RANGE[metric ? 'kg' : 'lb'][1]}
                 touched={!!goalWeight}
+                typeable
                 tag="optional"
                 big={String(+goalWeight || +weightV)}
                 unit={unit}
@@ -935,26 +940,31 @@ export default function Onboarding() {
               </Pressable>
             </View>
             {seg([{ id: 'male', l: 'Male' }, { id: 'female', l: 'Female' }] as const, sex, setSex)}
-            {/* Rulers (12-06): drag, no typing. Each starts at the average for the sex picked. */}
+            {/* Rulers (12-06): drag or flick, or tap the number. Each starts at the average for the sex picked. */}
             <View style={s.rulers}>
               <Ruler
-                label="Age" value={+ageV} min={RANGE.age[0]} max={RANGE.age[1]} touched={!!age} tag="avg"
+                label="Age" value={+ageV} min={RANGE.age[0]} max={RANGE.age[1]} touched={!!age} tag="avg" typeable
                 big={ageV} unit="yrs" onChange={(v) => setAge(String(v))}
               />
               <Ruler
                 label="Height" value={metric ? +heightV : inches} min={hRange[0]} max={hRange[1]} touched={!!height} tag="avg"
+                // Typing feet and inches as one number is a puzzle: type it in cm only.
+                typeable={metric}
                 big={metric ? heightV : `${feet(inches)}"`} unit={metric ? 'cm' : undefined}
                 onChange={(v) => setHeight(metric ? String(v) : feet(v))}
               />
               <Ruler
-                label="Weight" value={+weightV} min={wRange[0]} max={wRange[1]} touched={!!weight} tag="avg"
+                label="Weight" value={+weightV} min={wRange[0]} max={wRange[1]} touched={!!weight} tag="avg" typeable
                 big={weightV} unit={metric ? 'kg' : 'lb'} onChange={(v) => setWeight(String(v))}
               />
             </View>
             {label('Outside the gym, your day is mostly')}
             {seg(DAY_TYPES, dayType, setDayType)}
             {dayType ? <Text style={[s.quip, { color: colors.em }]}>activity → {activityOf(dayType, trainingDays.length)}</Text> : null}
-            {note(hint || bodyRange || 'Your plan does the math on the last screen.', !!(hint || bodyRange))}
+            {note(
+              hint || bodyRange || (!age || !height || !weight ? 'Drag each ruler to your number, or tap the number.' : 'Your plan does the math on the last screen.'),
+              !!(hint || bodyRange),
+            )}
           </>
         );
       }
@@ -1118,20 +1128,13 @@ export default function Onboarding() {
   };
   const onCta = () => {
     if (!ready || tooSoon()) return;
+    // A ruler being typed into blurs (and clamps) before the step changes under it.
+    Keyboard.dismiss();
     if (step === 'done') {
       if (!hasAccount) askAccount({ kind: 'leave', to: first.to, exit: 'first_step' });
       else exitDeal(first.to, 'first_step');
       return;
     }
-    go(index + 1);
-  };
-  // "Skip, use averages" (12-06, everyone): whatever they dragged stays theirs, the rest is the
-  // rulers' averages. No sex or day picked yet = the men's row and "On my feet", as the rulers show.
-  const skipToAverages = () => {
-    if (tooSoon()) return;
-    haptic('light');
-    if (!sex) setSex('male');
-    if (!dayType) setDayType('light');
     go(index + 1);
   };
   const goHome = () => {
@@ -1230,11 +1233,6 @@ export default function Onboarding() {
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.homeLinkText, { color: colors.mutedHi }]}>
                 I already have an account · <Text style={{ color: colors.em }}>Sign in</Text>
               </Text>
-            </Pressable>
-          )}
-          {step === 'body' && (
-            <Pressable onPress={skipToAverages} accessibilityRole="button" style={s.homeLink}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.homeLinkText, { color: colors.mutedHi }]}>Skip, use averages</Text>
             </Pressable>
           )}
           {step === 'done' && (
