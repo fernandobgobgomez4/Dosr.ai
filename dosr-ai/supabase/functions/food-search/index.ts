@@ -32,7 +32,8 @@
 // + Branded), a barcode 0-1. Before real growth: ask api.data.gov for a higher limit (free, by
 // email), or mirror the Branded bulk file into the database.
 
-import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
+// Deno.serve (built in) instead of std's serve: the bundler fetching the std library got HTTP 429
+// on deploy (12-07). Deno.serve is the built-in std deprecated its serve in favour of; same handler.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { rank, type Item } from './rank.ts';
 import { makeSources, slimUsda, type BarcodeResult, type Health, type SearchResult } from './sources.ts';
@@ -159,7 +160,7 @@ async function barcodeV2(code: string) {
   return { result: null, health };
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only', reason: 'bad_query' }, 405);
   if (USER_HOURLY === 0) return json({ error: 'Food search is off', reason: 'off' });
