@@ -1667,8 +1667,8 @@ export default function Onboarding() {
           key={screenKey}
           ref={scrollRef}
           style={{ flex: 1 }}
-          // Room under the last answer for the peeking panda, so it can always scroll clear of it.
-          contentContainerStyle={[s.body, step === 'level' && { paddingBottom: PEEK_H - PEEK_TUCK + SPACE.sm }]}
+          // Room under the last answer for the peeking panda and its bubble, so neither sits on it.
+          contentContainerStyle={[s.body, step === 'level' && { paddingBottom: PEEK_ROOM + SPACE.sm }]}
           // The panda only peeks when the answers end above it (that padding included): on a small
           // phone with a long screen it skips the visit rather than sit on an answer.
           onLayout={(e) => {
@@ -1699,7 +1699,7 @@ export default function Onboarding() {
           {/* The kit's edge button (the 11-21 standard pick), the same on every step. */}
           {/* The panda lives in the footer, so it rides on the footer's top edge: above Continue on
               every phone (home-bar inset included) and up with the keyboard (run-through 12-07). */}
-          {step === 'level' && peekFits === screenKey && <PandaPeek name={name.trim()} reduced={reduced} shown={pandaShown} />}
+          {step === 'level' && <PandaPeek name={name.trim()} reduced={reduced} shown={pandaShown} fits={peekFits === screenKey} />}
           {/* Not ready = grey (secondary), not a half-faded green that still reads as "go" (run-through 12-07). */}
           <Btn
             label={ctaLabel}
@@ -2073,18 +2073,30 @@ function Later({ ms, children }: { ms: number; children: React.ReactNode }) {
 // The peek's art height, and how much of it stays tucked under the footer's edge at the top of the peek.
 const PEEK_H = 99;
 const PEEK_TUCK = 30;
+// The tallest the visit gets above the footer: the bubble's top. It starts halfway up the panda's
+// visible part, and holds at most BUBBLE_LINES lines of bubbleText (17 line height) at the text-scale
+// cap, plus its padding and border. Kept free under the last answer on Your level (verifier 12-07).
+const BUBBLE_LINES = 4;
+const PEEK_ROOM = Math.ceil((PEEK_H - PEEK_TUCK) / 2 + BUBBLE_LINES * 17 * TEXT_SCALE_CAP + SPACE.sm * 2 + 2);
 
 // The panda's visit: peeks up from behind the footer's top edge on "your level", says hi, ducks
 // away by itself. Drawn inside the footer and clipped at its top edge (the footer's top padding is the
 // gap above Continue), so it never covers Continue: not on a home-bar iPhone, not with the keyboard up.
 // `shown` is the screen's own flag: once per onboarding, so Back into Your level doesn't replay it.
-function PandaPeek({ name, reduced, shown }: { name: string; reduced: boolean; shown: React.MutableRefObject<boolean> }) {
+// `fits` = this screen's answers end above the panda and its bubble (PEEK_ROOM): it only comes up then.
+function PandaPeek({ name, reduced, shown, fits }: { name: string; reduced: boolean; shown: React.MutableRefObject<boolean>; fits: boolean }) {
   const { colors } = useTheme();
   const [frame, setFrame] = useState<keyof typeof PANDA>('neutral');
   const y = useSharedValue(PEEK_H + 20);
   const say = useSharedValue(0);
+  // The screen stops fitting (it moved on, or grew) mid-visit: duck away instead of vanishing.
   useEffect(() => {
-    if (shown.current || reduced) return;
+    if (fits) return;
+    y.value = withTiming(PEEK_H + 20, { duration: 240 });
+    say.value = withTiming(0, { duration: 160 });
+  }, [fits, y, say]);
+  useEffect(() => {
+    if (shown.current || reduced || !fits) return;
     shown.current = true;
     y.value = withDelay(450, withSequence(withSpring(PEEK_TUCK, MOTION.character.peek), withDelay(3700, withTiming(PEEK_H + 20, { duration: 380 }))));
     say.value = withDelay(900, withSequence(withTiming(1, { duration: 280 }), withDelay(3100, withTiming(0, { duration: 280 }))));
@@ -2095,14 +2107,14 @@ function PandaPeek({ name, reduced, shown }: { name: string; reduced: boolean; s
       setTimeout(() => setFrame('neutral'), 2650),
     ];
     return () => timers.forEach(clearTimeout);
-  }, [reduced, y, say, shown]);
+  }, [reduced, y, say, shown, fits]);
   const body = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   const bubble = useAnimatedStyle(() => ({ opacity: say.value, transform: [{ translateY: 6 * (1 - say.value) }] }));
   if (reduced) return null;
   return (
     <View pointerEvents="none" style={s.peekWrap}>
       <Animated.View style={[s.peekBubble, { bottom: (PEEK_H - PEEK_TUCK) / 2, backgroundColor: colors.cardHi, borderColor: colors.borderHi }, bubble]}>
-        <Text style={[s.bubbleText, { color: colors.text }]}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={BUBBLE_LINES} style={[s.bubbleText, { color: colors.text }]}>
           Psst{name ? `, ${name}` : ''}. I&apos;m the coach. You&apos;ll see me around.
         </Text>
       </Animated.View>
