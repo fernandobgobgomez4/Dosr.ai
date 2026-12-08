@@ -11,10 +11,10 @@ import { Icon } from '../../components/Icon';
 import { Toggle } from '../../components/Toggle';
 import { TimePickerField, nowHHMM } from '../../components/TimePickerField';
 import { Backdrop } from '../../components/Backdrop';
-import { Vessel } from '../../components/water/parts';
-import { PourBar, PourCount, useDrinkPress, usePour } from '../../components/water/pour';
+import { useDrinkPress, usePour } from '../../components/water/pour';
+import { JackTop, OneTapKeys, UndoLine, useDrinksHere } from '../../components/water/WaterJack';
 import { WaterSettingsBody } from '../../components/water/WaterSettings';
-import { A, BOLD, Btn, Card, IconBtn, MONO, Rule, Seg, Sheet, SheetTitle, Tag, useKit } from '../../components/nutrition/kit';
+import { A, BOLD, Btn, Card, IconBtn, MONO, Seg, Sheet, SheetTitle, Tag, useKit } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { localDateStr, shiftDays } from '../../lib/dates';
@@ -48,26 +48,24 @@ export default function WaterScreen() {
   const router = useRouter();
   const k = useKit();
   const w = useWater();
-  const { plan, setPlan, totalOz, goalOz, behindOz, entries, goalFor } = w;
+  const { plan, setPlan, totalOz, goalOz, entries, goalFor } = w;
   const [sheet, setSheet] = useState<'custom' | 'settings' | null>(null);
   const u = plan.units;
 
   const now = new Date();
-  const pace = dayFraction(now, plan);
-  const done = totalOz >= goalOz;
-  const behind = !done && behindOz >= 8;
-  const cover = [...plan.buttons].sort((a, b) => a.oz - b.oz).find((b) => b.oz >= behindOz);
   const shape = shapeFor(plan, now);
   const day = wakingDay(plan, now);
   const hoursAwake = Math.max(1, day.end - day.start);
 
-  const { log } = w;
+  // Drinks logged on this visit get the Undo line (A1); today's chips below still remove any drink.
+  const here = useDrinksHere(w.log, w.remove, entries);
+  const { add } = here;
   const logDrink = useCallback(
     (oz: number) => {
       haptic('medium');
-      log(oz);
+      add(oz);
     },
-    [log],
+    [add],
   );
   // M2 "pour and settle" (12-03): the level leaves as the finger lands, the number counts up with it.
   const pour = usePour(totalOz);
@@ -126,66 +124,19 @@ export default function WaterScreen() {
           </IconBtn>
         </View>
 
-        {/* HERO */}
-        <Card style={{ gap: SPACE.lg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ gap: 2 }}>
-              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Today</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
-                {/* own geometry: the hero numeral, tuned with its 46 lineHeight */}
-                <PourCount level={pour.level} initialOz={totalOz} units={u} style={{ fontSize: 44, ...BOLD, color: A.water, letterSpacing: -2, lineHeight: 46 }} />
-                <Text style={{ fontSize: SIZE.md, ...BOLD, color: A.muted }}>/ {fmt(goalOz, u)}</Text>
-              </View>
-            </View>
-            <View style={{ paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: behind ? A.red : k.accent }}>
-              {/* own geometry: the status word in its badge */}
-              <Text style={{ fontSize: 14, ...BOLD, color: behind ? '#ffffff' : k.onAccent }}>{done ? 'Goal hit' : behind ? `${fmt(behindOz, u)} behind` : 'On pace'}</Text>
-            </View>
-          </View>
-          <View style={{ gap: SPACE.sm }}>
-            <PourBar pour={pour} goalOz={goalOz} color={A.water} height={26} pace={done ? null : pace} done={done} />
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              {/* own geometry: two small labels share this row */}
-              <Text style={{ fontSize: 12, ...BOLD, color: k.accent, flexShrink: 1 }}>
-                {done ? 'Goal hit · nice' : behind ? (cover ? `One ${cover.label.toLowerCase()} puts you back on pace` : `${fmt(behindOz, u)} to catch up`) : 'On pace'}
-              </Text>
-              <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>
-                Awake {shortClock(shape.wake, DEFAULT_WAKE)} → {shortClock(shape.bed, DEFAULT_BED)}
-              </Text>
-            </View>
-          </View>
-          <Rule />
-          <View style={{ gap: SPACE.md }}>
-            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>Log a drink</Text>
-            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-              {plan.buttons.slice(0, 3).map((b) => (
-                <Pressable
-                  key={b.id}
-                  {...pressFor(b.oz)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Log ${b.label}, ${fmt(b.oz, u)}`}
-                  style={{ flex: 1, height: 72, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: SPACE.xs }}
-                >
-                  <Vessel kind={b.kind} size={26} />
-                  {/* own geometry: labels inside the fixed 72 px four-up buttons */}
-                  <Text style={{ fontSize: 12, ...BOLD, color: k.white }}>{b.label}</Text>
-                  <Text style={{ fontSize: 10.5, ...MONO, color: A.water }}>{fmt(b.oz, u)}</Text>
-                </Pressable>
-              ))}
-              <Pressable
-                onPress={() => setSheet('custom')}
-                accessibilityRole="button"
-                accessibilityLabel="Log a custom amount"
-                style={{ flex: 1, height: 72, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderBottomWidth: 4, alignItems: 'center', justifyContent: 'center', gap: SPACE.xs }}
-              >
-                <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, lineHeight: 24 }}>+</Text>
-                {/* own geometry: labels inside the fixed 72 px four-up buttons */}
-                <Text style={{ fontSize: 12, ...BOLD, color: k.white }}>Custom</Text>
-                <Text style={{ fontSize: 10.5, ...MONO, color: A.muted }}>oz · ml</Text>
-              </Pressable>
-            </View>
-          </View>
-        </Card>
+        {/* TOP: the J card opened up (water lab B1), A1's keys under it and the Undo line (Fernando's picks 12-08, D5) */}
+        <JackTop w={w} pour={pour} />
+        <View style={{ gap: SPACE.sm }}>
+          <OneTapKeys plan={plan} press={pressFor} onOther={() => setSheet('custom')} otherLabel="Log another amount, coffee or an earlier drink" />
+          <UndoLine
+            added={here.added}
+            units={u}
+            onUndo={(t) => {
+              haptic('light');
+              here.undo(t);
+            }}
+          />
+        </View>
 
         {/* TODAY'S PACE */}
         <Card style={{ paddingTop: SPACE.lg, paddingBottom: SPACE.lg, gap: SPACE.md }}>
@@ -274,15 +225,16 @@ export default function WaterScreen() {
             <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>This week</Text>
             {logged.length > 0 && <Tag text={`${hits} of ${logged.length} days hit`} style={{ paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md }} />}
           </View>
-          <View style={{ flexDirection: 'row', gap: SPACE.sm, alignItems: 'flex-end', height: 86 }}>
+          {/* Each day's amount as a number, no filled blocks (water lab 12-08): cyan = goal hit (by that day's
+              own goal), white = today, muted = short, a dash = not tracked. The pace for today is the Jack's. */}
+          <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
             {week.map((x) => {
-              const frac = x.oz ? Math.min(1, x.oz / goalFor(x.d)) : 0;
-              const hit = frac >= 1;
+              const hit = !!x.oz && x.oz >= goalFor(x.d);
               return (
-                <View key={x.d} style={{ flex: 1, alignItems: 'center', gap: SPACE.sm, height: '100%', justifyContent: 'flex-end' }}>
-                  <View style={{ width: '100%', flex: 1, borderRadius: RADIUS.md, backgroundColor: k.tile, overflow: 'hidden', borderWidth: x.isToday ? 2 : 0, borderColor: k.white }}>
-                    {frac > 0 && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${frac * 100}%`, borderRadius: x.isToday ? RADIUS.md - 2 : RADIUS.md, backgroundColor: hit || x.isToday ? A.water : A.amber }} />}
-                  </View>
+                <View key={x.d} style={{ flex: 1, alignItems: 'center', gap: SPACE.xs, paddingVertical: SPACE.sm, borderRadius: RADIUS.md, borderWidth: x.isToday ? 1 : 0, borderColor: k.white }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: SIZE.sm, ...MONO, color: hit ? A.water : x.isToday ? k.white : A.muted }}>
+                    {x.oz ? toUnit(x.oz, u).toLocaleString() : '—'}
+                  </Text>
                   <Text style={{ fontSize: SIZE.xs, ...BOLD, color: x.isToday ? k.white : A.muted }}>{x.letter}</Text>
                 </View>
               );
@@ -310,7 +262,7 @@ export default function WaterScreen() {
                     const frac = x.oz ? Math.min(1, x.oz / goalFor(x.d)) : 0;
                     return (
                       <View key={x.d} style={{ flex: 1, height: '100%', borderRadius: 5, backgroundColor: k.tile, overflow: 'hidden' }}>
-                        {frac > 0 && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${frac * 100}%`, backgroundColor: frac >= 1 ? A.water : A.amber }} />}
+                        {frac > 0 && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${frac * 100}%`, backgroundColor: frac >= 1 ? A.water : A.dim }} />}
                       </View>
                     );
                   })}
