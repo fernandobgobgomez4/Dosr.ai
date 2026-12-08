@@ -1,7 +1,7 @@
 // Nutrition v2 Part 4 — one recipe (canvas "Recipe"). View: the recipe card
 // with servings and macros per serving, ingredients against your pantry (tap a
 // generic one to pick your brand, so the macros are exact), steps, then put a
-// serving on a plate or send what's missing to the grocery list. Edit: name,
+// serving to a meal or send what's missing to the grocery list. Edit: name,
 // servings, time, tags, ingredients from the food list, and steps.
 // ?id=new opens a blank recipe in edit mode.
 import React, { useState } from 'react';
@@ -372,7 +372,7 @@ export default function RecipeScreen() {
               </Chips>
             </View>
           ) : (
-            <Btn label="Put 1 serving on a plate" onPress={() => setPicking(true)} kind="primary" size="xl" />
+            <Btn label="Log 1 serving" onPress={() => setPicking(true)} kind="primary" size="xl" />
           )}
           <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <Btn label="Plan for this week" onPress={() => router.push('/more/plan-week')} size="lg" flex={1} />

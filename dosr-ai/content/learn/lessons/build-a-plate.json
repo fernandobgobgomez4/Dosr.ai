@@ -25,9 +25,9 @@
     {
       "type": "text",
       "title": "Fill what's left, not what's easy",
-      "body": "When a meal is open, the plate shows which slice is still empty and suggests foods that fill it."
+      "body": "The Food page leads with the macro you're furthest behind on, in grams to go. Fill that one first."
     }
   ],
-  "action": { "kind": "open", "label": "Build a plate", "route": "/more/plate", "done": "Opened your plate" },
+  "action": { "kind": "open", "label": "Log a meal", "route": "/more/quick-log", "done": "Opened Quick log" },
   "source": "Dietary Guidelines for Americans 2020 to 2025 (USDA and HHS); NASEM 2005 DRIs (4, 4 and 9 calories per gram)"
 }

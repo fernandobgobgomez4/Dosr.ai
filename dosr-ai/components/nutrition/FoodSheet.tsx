@@ -39,8 +39,7 @@ type Props = {
   recent: Food[];
   favorites: string[];
   onClose: () => void;
-  /** `close` is false when the user added with "Add to plate" and may add more. */
-  onAdd: (food: Food, servings: number, close?: boolean) => void;
+  onAdd: (food: Food, servings: number) => void;
   /** Open straight on the barcode scanner. */
   startOnScan?: boolean;
   /** The size step's button. Default "Add to plate". */
@@ -173,11 +172,11 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
         target={target}
         eaten={eaten}
         fillsIt={fillsIt}
-        label={addLabel ?? 'Add to plate'}
+        label={addLabel ?? 'Add'}
         onChange={(s) => setOpen({ ...open, servings: s })}
         onCollapse={() => setOpen(null)}
-        onAdd={(close) => {
-          onAdd(food, open.servings, close);
+        onAdd={() => {
+          onAdd(food, open.servings);
           setOpen(null);
         }}
       />
@@ -596,7 +595,7 @@ function SizeCard({
   label: string;
   onChange: (servings: number) => void;
   onCollapse: () => void;
-  onAdd: (close: boolean) => void;
+  onAdd: () => void;
 }) {
   const k = useKit();
   const m = macroOf(macro);
@@ -740,7 +739,7 @@ function SizeCard({
       )}
 
       <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-        <Btn label={label} onPress={() => onAdd(false)} kind="color" color={m.color} size="lg" flex={1} disabled={!(servings > 0)} />
+        <Btn label={label} onPress={() => onAdd()} kind="color" color={m.color} size="lg" flex={1} disabled={!(servings > 0)} />
       </View>
     </View>
   );
