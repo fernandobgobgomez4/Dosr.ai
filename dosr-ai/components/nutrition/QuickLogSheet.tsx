@@ -16,7 +16,7 @@
 // Its state lives here, above the sheet, so nothing typed is lost on the way.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { useRouter } from 'expo-router';
@@ -32,6 +32,7 @@ import { LiteSheet } from '../home/LiteSheet';
 import { currentMeal } from '../home/HandSheets';
 import { FamilyLessonRow } from '../learn/FamilyLessonRow';
 import { UsualCard } from './UsualCard';
+import { MealRail } from './MealRail';
 import { RowAlternates, type Alt } from './RowAlternates';
 import { useWinFeedback } from '../winFeedback';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
@@ -45,12 +46,10 @@ import { usualFor, usualMissing } from '../../lib/usuals';
 import { parseQuickLog, saidMore, sizeFor, type Parsed } from '../../lib/quickParse';
 import { searchFoods } from '../../lib/foodSearch';
 import { useDictation } from '../../lib/voice';
-import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition, type MealState, mealLogged } from '../../lib/nutritionPlan';
+import { MACROS, ZERO, addTotals, dominantMacro, totalsOf, useNutrition, type MealState } from '../../lib/nutritionPlan';
 import { fonts, RADIUS, SPACE, SIZE } from '../../lib/theme';
 import { AppTextInput } from '../Input';
 
-/** "4:30" — the artboard's chip time, without the a/p suffix timeLabel adds. */
-const clock = (hhmm: string) => timeLabel(hhmm).replace(/[ap]$/, '');
 // iOS won't present a Modal while another is still dismissing (Home and the Plate use the same beat).
 const MODAL_HANDOFF_MS = 450;
 // Items added from the scanner or the Recent row sit after the parsed chunks, keyed from 1000 up so
@@ -85,6 +84,9 @@ function askDb(phrase: string): Promise<Food | null> {
 /** The row's source tag: only on database rows (the built-in list has no tag, as on the Food page). */
 const sourceTag = (f: Food) => (f.id.startsWith('off_') || f.source === 'off' ? 'Open Food Facts' : f.id.startsWith('usda_') ? 'USDA' : null);
 type Extra = { n: number; food: Food; servings: number };
+/** A row's edit on top of the parse. `stepped` = sized by hand (+/− or a pick in search): only then does a
+ *  swap carry the portion count; until then every swap measures what was said ("200 g") on the new food. */
+type Edit = Partial<Parsed> & { stepped?: boolean };
 
 // ── The artboard's own icons (Icon has none of these shapes) ─────────────────
 function SnapIcon({ color }: { color: string }) {
@@ -102,16 +104,6 @@ function ScanIcon({ color }: { color: string }) {
     </Svg>
   );
 }
-function Dumbbell({ color }: { color: string }) {
-  return (
-    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={3} strokeLinecap="round">
-      <Path d="M7 12h10" />
-      <Rect x={3} y={8.5} width={4} height={7} rx={1.5} fill={color} />
-      <Rect x={17} y={8.5} width={4} height={7} rx={1.5} fill={color} />
-    </Svg>
-  );
-}
-
 /** The 54 px square mode button (snap, scan): card fill, 2 px border, 5 px bottom edge, 18 px radius. */
 function ModeSquare({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
   const k = useKit();
@@ -162,27 +154,8 @@ export function QuickLogSheet({
   // The meal you picked, else the one that's up now (follows the plan once it loads).
   const [picked, setMeal] = useState<string | undefined>(mealParam);
   const meal = picked && n.meals.some((m) => m.id === picked) ? picked : currentMeal(n.meals, n.isToday)?.id;
-  // The meal row opens scrolled to the picked meal, so the clock's pick is in view, not past the
-  // screen's edge (12-07). Positions come from each chip's layout.
-  const mealRow = useRef<ScrollView>(null);
-  const chipX = useRef<Record<string, number>>({});
-  const scrolledTo = useRef<string | undefined>(undefined);
-  const showChip = (id: string | undefined, animated: boolean) => {
-    if (!id || chipX.current[id] === undefined || scrolledTo.current === id) return;
-    scrolledTo.current = id;
-    mealRow.current?.scrollTo({ x: Math.max(0, chipX.current[id] - SPACE.lg), animated });
-  };
-  const layChip = (id: string, x: number) => {
-    chipX.current[id] = x;
-    if (picked === undefined || scrolledTo.current === undefined) showChip(meal, false); // first layout: straight to it, no slide on open
-  };
-  // The plan loading (or the clock) moves the pick later: follow it. A tapped chip is already in view,
-  // and a tap never moves the scroll.
-  useEffect(() => {
-    if (picked === undefined) showChip(meal, true);
-  }, [meal, picked]);
   // Edits on top of the parse, keyed by the chunk's position (null = removed).
-  const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
+  const [edits, setEdits] = useState<Record<number, Edit | null>>({});
   // The row showing its alternates (1.0.9, part 4): one at a time, tap again to fold it. Keyed by the
   // row's position like edits, so new text or a removed row folds it rather than opening another.
   const [openRow, setOpenRow] = useState<number | null>(null);
@@ -206,7 +179,7 @@ export function QuickLogSheet({
     setText(next);
     setOpenRow(null);
     setEdits((prev) => {
-      const out: Record<number, Partial<Parsed> | null> = {};
+      const out: Record<number, Edit | null> = {};
       const used = new Set<number>();
       for (const [key, v] of Object.entries(prev)) {
         const i = Number(key);
@@ -388,7 +361,7 @@ export function QuickLogSheet({
       setOpenRow((o) => (o === x.i ? null : o));
     }
     // The food goes with the step, so an item sized by hand stops following a late database answer.
-    else setEdits((e) => ({ ...e, [x.i]: { ...(e[x.i] ?? {}), food: x.food, unsure: x.unsure, servings: next, guessedSize: false } }));
+    else setEdits((e) => ({ ...e, [x.i]: { ...(e[x.i] ?? {}), food: x.food, unsure: x.unsure, servings: next, guessedSize: false, stepped: true } }));
   };
 
   const logged = useRef(false);
@@ -408,10 +381,11 @@ export function QuickLogSheet({
     onClose();
   };
   // A swap keeps the amount the row shows now. A typed row nobody stepped keeps what was said
-  // ("200 g", "2 slices") measured on the new food; anything else keeps its portion count (3 eggs
-  // stepped by hand = 3 of the new one, a Recent chip's 2 portions = 2).
+  // ("200 g", "2 slices") measured on the new food, through any number of swaps (a swap is not a
+  // step: 200 g chicken → Thigh → Drumstick stays 200 g); anything else keeps its portion count
+  // (3 eggs stepped by hand = 3 of the new one, a Recent chip's 2 portions = 2).
   const sizeAlt = (x: Item, food: Food): { servings: number; guessedSize: boolean } => {
-    const stepped = edits[x.i]?.servings !== undefined;
+    const stepped = !!edits[x.i]?.stepped;
     if (x.i < EXTRA_BASE && !stepped) return sizeFor(food, x.qty, x.unit);
     return { servings: (x.servings / portionMult(x.food!)) * portionMult(food), guessedSize: false };
   };
@@ -420,7 +394,7 @@ export function QuickLogSheet({
     x.food ? alternatesFor(x.food, x.phrase || x.text, [...nutritionCustomFoods, ...FOOD_DB]).map((food) => ({ food, servings: sizeAlt(x, food).servings })) : [];
   const swapTo = (x: Item, a: Alt) => {
     const size = sizeAlt(x, a.food);
-    setEdits((e) => ({ ...e, [x.i]: { food: a.food, servings: size.servings, guessedSize: size.guessedSize, unsure: false } }));
+    setEdits((e) => ({ ...e, [x.i]: { food: a.food, servings: size.servings, guessedSize: size.guessedSize, unsure: false, ...(e[x.i]?.stepped ? { stepped: true } : {}) } }));
     setOpenRow(null);
   };
 
@@ -454,45 +428,8 @@ export function QuickLogSheet({
             </>
           }
         >
-          {/* which meal */}
-          <ScrollView ref={mealRow} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginRight: -SPACE.lg }} contentContainerStyle={{ gap: SPACE.sm, paddingRight: SPACE.lg }}>
-            {n.meals.map((m) => {
-              const on = m.id === meal;
-              const label =
-                m.status === 'now' && !mealLogged(m) ? `${m.label} · now` : mealLogged(m) ? `${m.label} ✓` : m.kind === 'snack' ? m.label : `${m.label} · ${clock(m.time)}`;
-              const lifts = m.kind === 'pre' || m.kind === 'post';
-              if (!on && m.status === 'done')
-                return (
-                  <Pressable
-                    key={m.id}
-                    onLayout={(e) => layChip(m.id, e.nativeEvent.layout.x)}
-                    onPress={() => {
-                      haptic('light');
-                      setMeal(m.id);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: false }}
-                    style={{ height: 38, paddingHorizontal: 14 /* own geometry: matches the kit Chip at 38 */, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line2, justifyContent: 'center' }}
-                  >
-                    <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.dim }}>{label}</Text>
-                  </Pressable>
-                );
-              return (
-                <View key={m.id} onLayout={(e) => layChip(m.id, e.nativeEvent.layout.x)}>
-                  <Chip
-                    label={label}
-                    on={on}
-                    color="white"
-                    height={38}
-                    onPress={() => setMeal(m.id)}
-                    left={lifts ? <Dumbbell color={on ? A.ink : k.white} /> : undefined}
-                    style={{ gap: SPACE.sm }}
-                  />
-                </View>
-              );
-            })}
-            <Chip label="+ New" height={38} onPress={() => leave(() => router.push('/more/nutrition-goals' as never))} accessibilityLabel="Add a meal in Goals" />
-          </ScrollView>
+          {/* which meal: the A1 tab rail (12-08) */}
+          <MealRail meals={n.meals} meal={meal} onPick={setMeal} onAdd={() => leave(() => router.push('/more/nutrition-goals' as never))} />
 
           {/* input */}
           <NoteBox minHeight={92} style={{ borderRadius: RADIUS.lg, borderColor: focused || text ? k.white : k.line }}>
@@ -717,7 +654,7 @@ export function QuickLogSheet({
           query={swapItem && swapItem.i < EXTRA_BASE ? swapItem.phrase || swapItem.text : undefined}
           onClose={closePanel}
           onAdd={(food, servings) => {
-            setEdits((e) => ({ ...e, [panel]: { food, servings, guessedSize: false, unsure: false } }));
+            setEdits((e) => ({ ...e, [panel]: { food, servings, guessedSize: false, unsure: false, stepped: true } }));
             closePanel();
           }}
         />
