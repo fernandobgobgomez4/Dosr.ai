@@ -5,6 +5,8 @@
 // judges. A nutrient no food reported shows "—", never 0; one only some foods reported shows
 // "≥ sum" (a partial total). Any term opens a short fact.
 // The last line says where the numbers came from (lib/nutrientFacts.ts nutSourceLine).
+// The whole day (E5, 12-08: tap the Q card on the Food page) is the same sheet, read-only: every
+// log of the day, no food rows or steppers (those stay per meal), no Add button.
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
@@ -13,7 +15,7 @@ import { Sticker, stickerFor } from './plate';
 import { amountLabel, stepOf } from './amount';
 import { NUTRIENTS, NUTRIENT_KEYS, itemsNut, logNut, type NutrientKey } from '../../lib/foodNutrients';
 import { FACT_SOURCE, NUTRIENT_FACTS, NUTRIENT_GROUPS, nutSourceLine } from '../../lib/nutrientFacts';
-import { MACROS, type LoggedItem, type MealState } from '../../lib/nutritionPlan';
+import { MACROS, type LoggedItem, type Totals } from '../../lib/nutritionPlan';
 import { useTheme } from '../../lib/ThemeContext';
 import { partColors, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
@@ -28,12 +30,14 @@ function fmt(v: number) {
 }
 
 type Props = {
-  meal: MealState;
+  /** A meal (MealState fits), or the whole day: its title, its logs and their totals. */
+  meal: { label: string; items: LoggedItem[]; eaten: Totals };
   onClose: () => void;
-  /** "Add to <meal>": the page closes this and opens Quick log on the meal. */
-  onAdd: () => void;
-  setServings: (logId: string, servings: number) => void;
-  restoreLog: (log: FoodLog) => void;
+  /** "Add to <meal>": the page closes this and opens Quick log on the meal. Left out = no footer (the day). */
+  onAdd?: () => void;
+  /** The food rows with − / +. Left out = read-only totals (the day). */
+  setServings?: (logId: string, servings: number) => void;
+  restoreLog?: (log: FoodLog) => void;
 };
 
 export function MealSheet({ meal, onClose, onAdd, setServings, restoreLog }: Props) {
@@ -51,7 +55,7 @@ export function MealSheet({ meal, onClose, onAdd, setServings, restoreLog }: Pro
     <Sheet
       onClose={onClose}
       top="full"
-      footer={<Btn label={`Add to ${meal.label.toLowerCase()}`} size="lg" onPress={onAdd} />}
+      footer={onAdd ? <Btn label={`Add to ${meal.label.toLowerCase()}`} size="lg" onPress={onAdd} /> : undefined}
     >
       <SheetTitle
         title={meal.label}
@@ -59,7 +63,7 @@ export function MealSheet({ meal, onClose, onAdd, setServings, restoreLog }: Pro
         onClose={onClose}
       />
 
-      {meal.items.map((i) => (
+      {setServings && restoreLog && meal.items.map((i) => (
         <FoodRow key={i.log.id} item={i} setServings={setServings} restoreLog={restoreLog} />
       ))}
 
@@ -114,7 +118,7 @@ export function MealSheet({ meal, onClose, onAdd, setServings, restoreLog }: Pro
   );
 }
 
-function FoodRow({ item: i, setServings, restoreLog }: { item: LoggedItem; setServings: Props['setServings']; restoreLog: Props['restoreLog'] }) {
+function FoodRow({ item: i, setServings, restoreLog }: { item: LoggedItem; setServings: NonNullable<Props['setServings']>; restoreLog: NonNullable<Props['restoreLog']> }) {
   const k = useKit();
   const step = (dir: 1 | -1) => {
     haptic('light');
