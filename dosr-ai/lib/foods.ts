@@ -1,6 +1,7 @@
 // Food database — ported verbatim from the web build's FOOD_DB
 // (App.jsx.txt:9499). Pure data, no React.
 import { USDA } from './usdaFoods';
+import type { Nutrients } from './foodNutrients';
 
 export type Food = {
   id: string;
@@ -21,6 +22,8 @@ export type Food = {
   branded?: boolean;
   /** A packaged product's own serving (Open Food Facts serving_quantity), on a per-100 g row. Local only: the custom-food table has no column for it yet. */
   portion?: Portion;
+  /** Full nutrients for ONE `serv` of this row (lib/foodNutrients.ts: keys, units, sources). Absent = not known, never 0. */
+  nut?: Nutrients;
 };
 
 export type FoodLog = {
@@ -29,6 +32,9 @@ export type FoodLog = {
   meal: string;
   foodId: string;
   servings: number;
+  /** The food's nutrients when it was logged, per ONE base serving (× servings = this entry: logNut()).
+   *  Per serving, not pre-scaled, so changing servings never has to touch it. Absent = not known. */
+  nut?: Nutrients;
 };
 
 export type Goals = { cal: number; p: number; c: number; f: number; fib: number; water: number };

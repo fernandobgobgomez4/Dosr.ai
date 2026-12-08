@@ -19,10 +19,38 @@ import type { FoodLog, Food, Goals } from './foods';
 import type { NutritionPlan } from './nutritionPlan';
 import type { WaterDay, WaterHistory, WaterPlan } from './water';
 import type { Kitchen } from './kitchen';
+import { reviveNut } from './foodNutrients';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const opt = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 const numOr0 = (v: unknown): number => (typeof v === 'number' ? v : Number(v) || 0);
+
+// ── Full nutrients (migration 0036) ──────────────────────────────────────────
+// nutrition_logs.nutrients and nutrition_custom_foods.nutrients / fdc_id / source. Until 0036 runs
+// those columns don't exist and an upsert naming them would fail the WHOLE push, so the push only
+// sends them once the column is known to be there: a pull's rows show it (select * carries every
+// column), else one tiny probe per session. Unknown (offline) = send without them this time.
+// Pulls never need it: a missing column is just an absent field. Old app versions never name these
+// columns, so their upserts leave them as they are.
+type NutTable = 'nutrition_logs' | 'nutrition_custom_foods';
+const nutCols: Partial<Record<NutTable, boolean>> = {};
+function noteNutCols(table: NutTable, rows: Record<string, unknown>[]) {
+  if (rows.length) nutCols[table] = 'nutrients' in rows[0];
+}
+/** true / false once known this session, undefined = not known yet. */
+export const nutrientColumns = (table: NutTable): boolean | undefined => nutCols[table];
+async function hasNutCols(table: NutTable): Promise<boolean> {
+  if (nutCols[table] !== undefined) return nutCols[table]!;
+  const { error } = await supabase.from(table).select('nutrients').limit(1);
+  // 42703 = undefined column (Postgres); PGRST204 / 'nutrients' in the message = PostgREST's schema cache.
+  if (!error) nutCols[table] = true;
+  else if (error.code === '42703' || error.code === 'PGRST204' || /nutrients/i.test(error.message)) nutCols[table] = false;
+  return nutCols[table] === true;
+}
+
+/** Fields a pull keeps from the phone when the cloud row lacks them (merge3 keepLocalFields). */
+export const LOG_LOCAL_FIELDS: (keyof FoodLog)[] = ['nut'];
+export const FOOD_LOCAL_FIELDS: (keyof Food)[] = ['nut', 'fdcId', 'source'];
 
 // ── Food log ──────────────────────────────────────────────────────────────────
 export async function pullNutritionLogs(userId: string): Promise<FoodLog[] | null> {
@@ -32,17 +60,23 @@ export async function pullNutritionLogs(userId: string): Promise<FoodLog[] | nul
     return null;
   }
   const rows = (data ?? []) as Record<string, unknown>[];
-  return rows.map((row, i) => ({
-    id: str(row.local_id) || `log_${Date.now()}_${i}`,
-    date: str(row.log_date),
-    meal: str(row.meal),
-    foodId: str(row.food_id),
-    servings: numOr0(row.servings),
-  }));
+  noteNutCols('nutrition_logs', rows);
+  return rows.map((row, i) => {
+    const nut = reviveNut(row.nutrients);
+    return {
+      id: str(row.local_id) || `log_${Date.now()}_${i}`,
+      date: str(row.log_date),
+      meal: str(row.meal),
+      foodId: str(row.food_id),
+      servings: numOr0(row.servings),
+      ...(nut ? { nut } : {}),
+    };
+  });
 }
 
 // Uploads only what changed since `prev` (the last confirmed push): lib/syncRows.ts.
 export async function pushNutritionLogs(userId: string, logs: FoodLog[], prev: FoodLog[] | null = null): Promise<boolean> {
+  const withNut = await hasNutCols('nutrition_logs');
   const toRow = (l: FoodLog) => ({
     user_id: userId,
     local_id: l.id,
@@ -50,6 +84,7 @@ export async function pushNutritionLogs(userId: string, logs: FoodLog[], prev: F
     meal: l.meal || null,
     food_id: l.foodId || null,
     servings: typeof l.servings === 'number' ? l.servings : null,
+    ...(withNut ? { nutrients: l.nut ?? null } : {}),
   });
   const ok = await pushChanged('nutrition_logs', userId, logs.map(toRow), prev ? prev.map(toRow) : null, '[nutritionSync] logs');
   if (!ok) return false;
@@ -67,6 +102,7 @@ export async function pullCustomFoods(userId: string): Promise<Food[] | null> {
     return null;
   }
   const rows = (data ?? []) as Record<string, unknown>[];
+  noteNutCols('nutrition_custom_foods', rows);
   return rows.map((row, i) => ({
     id: str(row.local_id) || `food_${Date.now()}_${i}`,
     name: str(row.name),
@@ -79,11 +115,21 @@ export async function pullCustomFoods(userId: string): Promise<Food[] | null> {
     fib: numOr0(row.fib),
     cat: str(row.cat),
     photo: opt(row.photo),
+    ...foodExtras(row),
   }));
+}
+
+// 0036's columns on a custom food, only when present (a database without them, or an old row = absent).
+function foodExtras(row: Record<string, unknown>): Pick<Food, 'nut' | 'fdcId' | 'source'> {
+  const nut = reviveNut(row.nutrients);
+  const fdcId = Number(row.fdc_id);
+  const source = row.source === 'usda' || row.source === 'off' || row.source === 'custom' ? row.source : undefined;
+  return { ...(nut ? { nut } : {}), ...(Number.isInteger(fdcId) && fdcId > 0 ? { fdcId } : {}), ...(source ? { source } : {}) };
 }
 
 // Uploads only what changed since `prev` (the last confirmed push): lib/syncRows.ts.
 export async function pushCustomFoods(userId: string, foods: Food[], prev: Food[] | null = null): Promise<boolean> {
+  const withNut = await hasNutCols('nutrition_custom_foods');
   const toRow = (food: Food) => ({
     user_id: userId,
     local_id: food.id,
@@ -97,6 +143,7 @@ export async function pushCustomFoods(userId: string, foods: Food[], prev: Food[
     fib: typeof food.fib === 'number' ? food.fib : null,
     cat: food.cat || null,
     photo: food.photo || null,
+    ...(withNut ? { nutrients: food.nut ?? null, fdc_id: food.fdcId ?? null, source: food.source ?? null } : {}),
   });
   const ok = await pushChanged('nutrition_custom_foods', userId, foods.map(toRow), prev ? prev.map(toRow) : null, '[nutritionSync] foods');
   if (!ok) return false;

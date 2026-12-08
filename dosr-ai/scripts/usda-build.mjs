@@ -13,7 +13,8 @@
 //   <dump-dir>/foundation/FoodData_Central_foundation_food_json_*.json
 //
 // What it writes:
-//   lib/usdaFoods.ts  — per-100 g macros + gram-weight portions for every mapped id
+//   lib/usdaFoods.ts  — per-100 g macros + gram-weight portions for every mapped id, and
+//                       nut100: the full nutrients per 100 g (lib/foodNutrients.ts keys/units)
 //   lib/foods.ts      — in place: each mapped row gets fdcId + source 'usda' and its
 //                       cal/p/c/f/fib recomputed as USDA per-100 g × the row's serving
 //                       grams; PORTIONS gains a USDA portion for per-gram rows without one.
@@ -351,6 +352,29 @@ function findJson(dir) {
   return f ? join(dir, f) : null;
 }
 const NUT = { 1008: 'cal', 2048: 'cal2', 1003: 'p', 1005: 'c', 1004: 'f', 1079: 'fib' };
+// Full nutrients: key -> FDC nutrient ids, first match wins. KEEP IN STEP with NUTRIENTS[k].id in
+// lib/foodNutrients.ts (same keys, same order; that file says the unit of each key). Per 100 g,
+// rounded to 3 decimals; a nutrient the dump doesn't list stays absent (never 0).
+const FULL = {
+  sat: [1258], trans: [1257], mono: [1292], poly: [1293], chol: [1253], na: [1093], fib: [1079],
+  sug: [2000, 1063], add: [1235], k: [1092], ca: [1087], fe: [1089], mg: [1090], phos: [1091],
+  zn: [1095], cu: [1098], mn: [1101], se: [1103], vA: [1106], vC: [1162], vD: [1114], vE: [1109],
+  vK: [1185], b1: [1165], b2: [1166], b3: [1167], b5: [1170], b6: [1175], fol: [1177], b12: [1178],
+  cho: [1180], caf: [1057], alc: [1018],
+};
+function fullNutrients(foodNutrients) {
+  const byId = new Map();
+  for (const fn of foodNutrients || []) {
+    const id = fn.nutrient?.id;
+    if (typeof id === 'number' && typeof fn.amount === 'number' && fn.amount >= 0 && !byId.has(id)) byId.set(id, fn.amount);
+  }
+  const out = {};
+  for (const [k, ids] of Object.entries(FULL)) {
+    const hit = ids.find((i) => byId.has(i));
+    if (hit !== undefined) out[k] = Math.round(byId.get(hit) * 1000) / 1000;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 const byId = new Map();
 const releases = [];
 for (const [sub, key] of [['sr_legacy', 'SRLegacyFoods'], ['foundation', 'FoundationFoods']]) {
@@ -377,11 +401,13 @@ for (const [sub, key] of [['sr_legacy', 'SRLegacyFoods'], ['foundation', 'Founda
         const label = `${p.amount ?? ''} ${unit} ${p.modifier ?? p.portionDescription ?? ''}`.replace(/\s+/g, ' ').trim();
         return { label, grams: p.gramWeight };
       });
+    const nut100 = fullNutrients(food.foodNutrients);
     byId.set(food.fdcId, {
       fdcId: food.fdcId,
       desc: String(food.description || '').trim(),
       per100: { cal: r1(cal), p: r1(n.p), c: r1(n.c), f: r1(n.f), fib: r1(n.fib) },
       portions,
+      ...(nut100 ? { nut100 } : {}),
     });
   }
 }
@@ -491,12 +517,16 @@ const header = `// USDA FoodData Central reference data for the generic whole fo
 // Keyed by FOOD_DB id. per100 = FDC nutrients per 100 g (Energy 1008, Protein 1003,
 // Carbohydrate by difference 1005, Total lipid 1004, Fiber 1079), rounded to 1
 // decimal. portions = FDC foodPortions gram weights for that food.
+// nut100 = the full nutrients per 100 g (keys and units: lib/foodNutrients.ts), absent until
+// the script is re-run against the dumps; a nutrient the dump lacks is absent, never 0.
+import type { Nutrients } from './foodNutrients';
 
 export type UsdaRef = {
   fdcId: number;
   desc: string;
   per100: { cal: number; p: number; c: number; f: number; fib: number };
   portions: { label: string; grams: number }[];
+  nut100?: Nutrients;
 };
 
 export const USDA: Record<string, UsdaRef> = {

@@ -15,6 +15,7 @@
 // When v2 isn't there (signed out, not deployed yet, a blip) they fall back to the v1 routes below,
 // which are what every build before did.
 import { FOOD_DB, type Food, type Portion } from './foods';
+import { nutFromFdcSearch, nutFromOff } from './foodNutrients';
 import { supabase } from './supabase';
 
 const OFF = 'https://world.openfoodfacts.org';
@@ -47,6 +48,8 @@ function toPortion(p: any): Portion | undefined {
 function toFood(p: any, code: string, cat: string): Food {
   const n = p.nutriments || {};
   const portion = toPortion(p);
+  // Full nutrients per 100 g = per serving of this row (serv '100g'); absent keys stay absent.
+  const nut = nutFromOff(n);
   const cal = n['energy-kcal_100g'] ?? n['energy-kcal'] ?? (n['energy_100g'] ? n['energy_100g'] / 4.184 : 0);
   return {
     id: `off_${code}`,
@@ -61,6 +64,7 @@ function toFood(p: any, code: string, cat: string): Food {
     cat,
     source: 'off',
     ...(portion ? { portion } : {}),
+    ...(nut ? { nut } : {}),
   };
 }
 
@@ -110,6 +114,7 @@ export const isBarcode = (code: string) => code.length >= 8 && code.length <= 14
 // ── USDA FoodData Central ────────────────────────────────────────────────────
 // FDC nutrient numbers: 208 Energy kcal · 203 Protein · 205 Carbohydrate by
 // difference · 204 Total lipid · 291 Fiber. Search results carry them per 100 g.
+// Everything else (sodium, sugars, vitamins…) maps in lib/foodNutrients.ts.
 const NUTRIENT: Record<string, keyof Pick<Food, 'cal' | 'p' | 'c' | 'f' | 'fib'>> = {
   '208': 'cal', '203': 'p', '205': 'c', '204': 'f', '291': 'fib',
 };
@@ -163,7 +168,10 @@ function toUsdaFood(r: any): Food | null {
   // so without these most Foundation rows were dropped (C3 #11). 268 is kJ.
   const cal = n.cal ?? energy['957'] ?? energy['958'] ?? (energy['268'] !== undefined ? energy['268'] / 4.184 : undefined);
   if (cal === undefined) return null;
-  if (r.dataType === 'Branded') return brandedFood(r, fdcId, cal, n);
+  // Full nutrients, per 100 g = per serving of the row. An older food-search deploy only kept the
+  // macro numbers, so its rows simply have none (absent, never 0) until it's redeployed.
+  const nut = nutFromFdcSearch(r.foodNutrients);
+  if (r.dataType === 'Branded') return brandedFood(r, fdcId, cal, n, nut);
   return {
     id: `usda_${fdcId}`,
     name: cleanUsdaName(String(r.description || '')),
@@ -177,6 +185,7 @@ function toUsdaFood(r: any): Food | null {
     cat: guessCat(String(r.foodCategory || '')),
     fdcId,
     source: 'usda',
+    ...(nut ? { nut } : {}),
   };
 }
 
@@ -191,7 +200,7 @@ function titleBrand(s: string) {
   // "PREMIER PROTEIN" → "Premier Protein"; a brand already in mixed case stays as written.
   return t === t.toUpperCase() ? t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : t;
 }
-function brandedFood(r: any, fdcId: number, cal: number, n: Record<string, number>): Food {
+function brandedFood(r: any, fdcId: number, cal: number, n: Record<string, number>, nut: Food['nut']): Food {
   const unit = String(r.servingSizeUnit || '').toLowerCase();
   const grams = Number(r.servingSize);
   const inGrams = unit === 'g' || unit === 'grm' || unit === 'ml' || unit === 'mlt';
@@ -212,6 +221,7 @@ function brandedFood(r: any, fdcId: number, cal: number, n: Record<string, numbe
     source: 'usda',
     branded: true,
     ...(portion ? { portion } : {}),
+    ...(nut ? { nut } : {}),
   };
 }
 

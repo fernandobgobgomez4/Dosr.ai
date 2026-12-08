@@ -62,7 +62,9 @@ function json(body: unknown, status = 200): Response {
 
 // ── In-memory cache + per-user meter (per warm instance; best effort) ────────
 const CACHE_MS = 24 * 60 * 60 * 1000;
-const CACHE_MAX = 1000; // ~1-2 KB per v1 query, ~10-20 KB per v2 query after slimming = well under the function's memory
+// Sizes are estimates. 1.0.9 rows carry ~35 more nutrient numbers each (whole foods list most of
+// them, Branded / Open Food Facts rows far fewer): ~5-15 KB per v1 query, ~40-60 KB per v2 query.
+const CACHE_MAX = 1000; // v1: ~15 MB at most
 const cache = new Map<string, { at: number; foods: unknown[] }>();
 const meter = new Map<string, { hour: number; n: number }>();
 
@@ -113,7 +115,7 @@ const weights = Object.fromEntries(sources.map((x) => [x.id, x.weight])) as Reco
 // entries never push v1 rows out). A complete answer lives 24 h; a partial one (a source was
 // down) 60 s, and "Try again" (fresh: true) skips a partial one, so the button really retries.
 const PARTIAL_MS = 60 * 1000;
-const CACHE_V2_MAX = 600; // ~15-20 KB each = ~12 MB at most
+const CACHE_V2_MAX = 400; // ~40-60 KB each = ~25 MB at most (was 600 before the full nutrients)
 const cacheV2 = new Map<string, { at: number; value: unknown[]; complete: boolean }>();
 function rememberV2(key: string, value: unknown[], complete: boolean) {
   cacheV2.delete(key);
