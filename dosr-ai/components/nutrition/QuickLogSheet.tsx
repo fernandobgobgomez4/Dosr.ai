@@ -1,10 +1,10 @@
 // Quick log, the one food logger (lab "One logger per pillar", 12-06): what used to be
-// three (Home's lite sheet, the full Quick log screen, the Plate's quick log) is this
+// three (Home's lite sheet, the full Quick log screen, the old Plate's quick log) is this
 // one sheet, built to Alex's "Quick log" artboard (QuickLog.dc.html): the meal chips,
 // the big text box with "the line" under it (B5, 12-08), the three input modes (snap ·
 // say · scan), the Recent row (tap to add, favourites starred), the parsed items with
 // their stickers and tags, the "after this" tile, Log. Every food entry point opens it on the
-// right meal: Hand Q card, Next up, FocusCard, the Food page, the Plate's ⋯ menu, the
+// right meal: Hand Q card, Next up, FocusCard, the Food page, Fill, All meals, the
 // Blade and the lesson (through app/more/quick-log.tsx).
 // Matching runs on the phone (lib/quickParse.ts). Snap it sends a photo to the AI, which
 // only NAMES the foods and guesses grams; that comes back as a line of text and goes
@@ -52,7 +52,7 @@ import { MACROS, ZERO, addTotals, dominantMacro, totalsOf, useNutrition, type Me
 import { fonts, RADIUS, SPACE, SIZE } from '../../lib/theme';
 import { AppTextInput } from '../Input';
 
-// iOS won't present a Modal while another is still dismissing (Home and the Plate use the same beat).
+// iOS won't present a Modal while another is still dismissing (Home uses the same beat).
 const MODAL_HANDOFF_MS = 450;
 // Items added from the scanner or the Recent row sit after the parsed chunks, keyed from 1000 up so
 // the per-index edits apply to both the same way. Each one keeps its own number for life, so
@@ -126,8 +126,6 @@ function ModeSquare({ label, onPress, children }: { label: string; onPress: () =
 
 /**
  * `meal` opens on that plan meal (else the one that's up now); `date` logs into a past day.
- * `onPlate`: only the Plate (being retired, 12-08) passes it, for "Open on the plate instead"; no
- * other entry gets that button any more. Goes with app/more/plate.tsx.
  * `above` is Home's played card, drawn lifted over the shade.
  * No keyboard on open, from any entry point (Fernando 12-06): the Recent row stays in view.
  */
@@ -136,13 +134,11 @@ export function QuickLogSheet({
   date,
   meal: mealParam,
   above,
-  onPlate,
 }: {
   onClose: () => void;
   date?: string;
   meal?: string;
   above?: React.ReactNode;
-  onPlate?: (mealId?: string) => void;
 }) {
   const router = useRouter();
   const k = useKit();
@@ -465,13 +461,7 @@ export function QuickLogSheet({
           above={above}
           footer={
             // No footer until there's something to log (no empty band at the bottom).
-            matched.length > 0 || onPlate ? (
-              <>
-                {matched.length > 0 && <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} />}
-                {/* Only while the Plate still opens this sheet (it's being retired): back to it. No other way in. */}
-                {onPlate && <Btn label="Open on the plate instead" kind="secondary" size="lg" onPress={() => onPlate(meal)} />}
-              </>
-            ) : undefined
+            matched.length > 0 ? <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} /> : undefined
           }
         >
           {/* which meal: the A1 tab rail (12-08) */}
