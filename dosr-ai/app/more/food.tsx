@@ -183,7 +183,7 @@ export default function NutritionToday() {
         />
 
         {/* TOP: the Home Q card, opened up (D5, 12-08) */}
-        <DayTop past={past} eaten={eaten} targets={targets} hasTargets={n.hasTargets} kicker={n.hasTargets ? paceWord : past ? `Calories · ${dayWord}` : 'Calories today'} kickerColor={n.hasTargets ? paceColor : A.muted} onPress={() => setDayOpen(true)} />
+        <DayTop past={past} eaten={eaten} targets={targets} hasTargets={n.hasTargets} kicker={n.hasTargets ? paceWord : past ? `Calories · ${dayWord}` : 'Calories today'} kickerColor={n.hasTargets ? paceColor : A.muted} onPress={() => (n.items.length ? setDayOpen(true) : setLogging({}))} pressLabel={n.items.length ? "Open the day's nutrients" : 'Log food'} />
 
         {/* No targets yet (a new account): what they ate, and where targets come from. Never the app's defaults. */}
         {!n.hasTargets && (
