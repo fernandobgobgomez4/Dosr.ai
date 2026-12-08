@@ -15,9 +15,9 @@
 // #22d3ee. Macros: lib/theme.ts MACRO, all accents (protein Crimson, carbs
 // Amber, fat Violet; Fernando 11-04).
 import React from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Text, View, type TextStyle, type ViewStyle } from 'react-native';
+import { Modal, Text, View, type DimensionValue, type TextStyle, type ViewStyle } from 'react-native';
+import { KeyboardRoom, SheetKeyboard } from '../SheetKeyboard';
 import Svg, { Circle, Path } from 'react-native-svg';
-import Animated from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { Pressable, type PressFeel } from '../Pressable';
@@ -744,10 +744,11 @@ export function Sheet({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <SheetRoot>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+      {/* The keyboard lifts the sheet on iOS and Android, and lets it grow to full height (SheetKeyboard, 12-08). */}
+      <SheetKeyboard style={{ backgroundColor: SCRIM }}>
+        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
-          <Animated.View style={[{ backgroundColor: k.card, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderBottomWidth: 0, borderColor: k.line, maxHeight: maxH as ViewStyle['maxHeight'] }, drag.style]}>
+          <KeyboardRoom closedMax={maxH as DimensionValue} style={[{ backgroundColor: k.card, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderBottomWidth: 0, borderColor: k.line }, drag.style]}>
             <SheetGrip drag={drag} color={k.line} />
             {scroll ? (
               <SheetScroll drag={drag} contentContainerStyle={{ paddingTop: SPACE.sm, paddingHorizontal: 20 /* own geometry: screen gutter 20 */, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
@@ -759,9 +760,9 @@ export function Sheet({
               </GestureDetector>
             )}
             {footer ? <View style={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 34 /* own geometry: scroll-end clearance */, paddingTop: SPACE.xs, gap: SPACE.sm }}>{footer}</View> : null}
-          </Animated.View>
+          </KeyboardRoom>
         </View>
-      </KeyboardAvoidingView>
+      </SheetKeyboard>
       </SheetRoot>
     </Modal>
   );

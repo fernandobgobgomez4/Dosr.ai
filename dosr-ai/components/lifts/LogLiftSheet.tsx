@@ -9,9 +9,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   ScrollView,
   Text,
   View,
@@ -19,6 +17,7 @@ import {
 import { Pressable } from '../Pressable';
 import Animated from 'react-native-reanimated';
 import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
+import { KeyboardRoom, SheetKeyboard } from '../SheetKeyboard';
 import { LiteSheet } from '../home/LiteSheet';
 import { useTheme } from '../../lib/ThemeContext';
 import { useOnAccent } from '../nutrition/kit';
@@ -121,17 +120,17 @@ function CustomExerciseSheet({
   // a half-presented one swallows taps (the "stuck panel" bug, 11-06).
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 20 }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <SheetKeyboard>
         <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
-          <View
+          <KeyboardRoom
+            closedMax="85%"
             style={{
               backgroundColor: colors.surface,
               borderTopLeftRadius: RADIUS.sheet,
               borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
-              maxHeight: '85%',
             }}
           >
             <ScrollView
@@ -325,9 +324,9 @@ function CustomExerciseSheet({
                 </Text>
               </Bounce>
             </ScrollView>
-          </View>
+          </KeyboardRoom>
         </View>
-      </KeyboardAvoidingView>
+      </SheetKeyboard>
     </View>
   );
 }
@@ -1951,17 +1950,17 @@ export function LogLiftSheet({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={showCustom ? () => setShowCustom(false) : dismiss}>
       <SheetRoot>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <SheetKeyboard>
         <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={dismiss} />
-          <Animated.View
+          <KeyboardRoom
+            closedMax="92%"
             style={[{
               backgroundColor: colors.surface,
               borderTopLeftRadius: RADIUS.sheet,
               borderTopRightRadius: RADIUS.sheet,
               borderWidth: 1,
               borderColor: colors.border,
-              maxHeight: '92%',
             }, drag.style]}
           >
             <SheetGrip drag={drag} color={colors.border} />
@@ -2025,9 +2024,9 @@ export function LogLiftSheet({
 
               {content}
             </SheetScroll>
-          </Animated.View>
+          </KeyboardRoom>
         </View>
-      </KeyboardAvoidingView>
+      </SheetKeyboard>
       </SheetRoot>
 
       {customEl}
