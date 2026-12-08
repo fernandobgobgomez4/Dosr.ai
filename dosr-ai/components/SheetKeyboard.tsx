@@ -6,11 +6,12 @@
 // the full height above the keyboard, and the focused field, the rows it makes and the footer button
 // stay visible. Nothing usable sits under the keyboard, on iOS or Android.
 //
-// How: the keyboard's height comes from react-native-keyboard-controller's events (D4, 12-08), not
-// RN's Keyboard module: on Android every sheet is a Modal, its own window, and stock RN may never
-// report the keyboard to it (API 30+). The library's KeyboardProvider (app/_layout.tsx) attaches to
-// each Modal's window as it opens, so the events arrive there too. Native: it needs a store build
-// (not an OTA, not Expo Go). How much of the keyboard actually covers the sheet is measured, not assumed. If the window already shrank for the keyboard (Android resize
+// How: the keyboard's height comes from react-native-keyboard-controller's events (D4, 12-08),
+// not RN's Keyboard module: on Android every sheet is a Modal, its own window, and stock RN may
+// never report the keyboard to it (API 30+). The library's KeyboardProvider (app/_layout.tsx)
+// attaches to each Modal's window as it opens, so the events arrive there too. Native: it needs a
+// store build (not an OTA, not Expo Go). How much of the keyboard actually covers the sheet is
+// measured, not assumed. If the window already shrank for the keyboard (Android resize
 // mode), the sheet's container got shorter by that much and only the rest is padded. So it is right
 // whether or not the OS moved anything itself.
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -31,11 +32,13 @@ const Ctx = createContext<KeyboardSheet>({ open: false, room: null });
 /** Read inside a SheetKeyboard: whether the keyboard is up and how tall the sheet may grow. */
 export const useSheetKeyboard = () => useContext(Ctx);
 
-// "Will" on both platforms: the library reports the keyboard's final height as it starts to move, on
-// Android too, so the footer rises with it instead of after it. A height change (suggestion bar)
-// comes as another show.
+// Show on "will" for both platforms: the library reports the keyboard's final height as it starts
+// to move, on Android too, so the footer rises with it instead of after it. A height change
+// (suggestion bar) comes as another show. Hide on "did" for Android: there is no keyboard curve to
+// animate with there, and dropping the padding at the start would drop the footer under the
+// keyboard while it slides away (verifier, D4).
 const SHOW = 'keyboardWillShow';
-const HIDE = 'keyboardWillHide';
+const HIDE = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
 
 /**
  * Stands in for KeyboardAvoidingView around a sheet. Fills its parent (flex 1); its children lay out
@@ -72,13 +75,11 @@ export function SheetKeyboard({ children, style, pointerEvents }: { children: Re
     if (!kb || !base.current) base.current = next;
     setH(next);
   };
-  // Android reports the keyboard WITHOUT the navigation bar under it (the library, like RN 0.81: ime
-  // minus the navigation bar), and
-  // with edge-to-edge the sheet's window reaches the screen's bottom edge, behind that bar: so the
-  // bar's height goes back in, or a 3-button bar's worth of the footer sits under the keyboard
-  // (verifier 12-08). iOS reports the whole keyboard. A window that really did resize took its
-  // share already (shrunk).
-  const full = kb ? kb + (Platform.OS === 'android' ? insets.bottom : 0) : 0;
+  // The library reports the whole keyboard on both platforms: the app is edge-to-edge, so its
+  // provider runs with a translucent navigation bar and does not take the bar off the IME height
+  // (RN's own Keyboard did, which is why the bar used to be added back here). A window that really
+  // did resize took its share already (shrunk).
+  const full = kb;
   const shrunk = kb && base.current ? Math.max(0, base.current - h) : 0;
   const pad = kb ? Math.max(0, full - shrunk) : 0;
   const open = kb > 0;
