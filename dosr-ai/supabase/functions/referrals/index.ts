@@ -27,7 +27,6 @@
 // SECRET v1 key, the same REVENUECAT_API_KEY the entitlement cache already uses.
 //
 // Deploy: npx supabase functions deploy referrals --project-ref jkyqoatqlfdmfvhnebfj
-import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ENTITLEMENT_ID } from '../_shared/entitlements.ts';
 
@@ -139,7 +138,7 @@ async function settle(admin: SupabaseClient, referrerId: string): Promise<{ coun
   return { counted: typeof counted === 'number' ? counted : 0, grantedNow };
 }
 
-serve(async (req: Request) => {
+Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
