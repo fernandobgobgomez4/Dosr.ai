@@ -23,10 +23,16 @@ export function currentMeal(meals: MealState[], isToday = true): MealState | und
   const open = timed.filter((m) => now >= toMinutes(m.time) - 60 && now <= toMinutes(m.time) + 120);
   if (open.length) return open[open.length - 1];
   if (timed[0] && now < toMinutes(timed[0].time) - 60) return timed[0];
-  const snack = meals.find((m) => m.kind === 'snack');
-  if (snack) return snack;
-  // No snack in the plan: a meal still going, else the day's last meal. Never the earliest
-  // unfinished one, which put a 9 pm snack on Breakfast (audit 11-18 #2).
+  // The snack nearest now (a plan can have Snacks 15:30 and a Snack 20:30).
+  const snacks = meals.filter((m) => m.kind === 'snack');
+  if (snacks.length) return snacks.reduce((a, b) => (Math.abs(toMinutes(b.time) - now) < Math.abs(toMinutes(a.time) - now) ? b : a));
+  return mealByStatus(meals);
+}
+
+/** The meal that's on now by the plan's status (the Food page's "Now / Up next" card): the current
+ *  one, else the next, else a snack still open, else the last. Never the earliest unfinished one,
+ *  which put a 9 pm snack on Breakfast (audit 11-18 #2). */
+export function mealByStatus(meals: MealState[]): MealState | undefined {
   return (
     meals.find((m) => m.status === 'now') ??
     meals.find((m) => m.status === 'next') ??

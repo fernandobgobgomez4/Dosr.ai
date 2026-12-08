@@ -43,6 +43,8 @@ const TSP: Record<string, number> = {
 const UNITS = new Set([
   ...Object.keys(TSP),
   'scoop', 'scoops', 'slice', 'slices', 'piece', 'pieces', 'serving', 'servings',
+  // Containers (12-07): "a glass of milk" is milk, one serving, not a food called glass.
+  'glass', 'glasses', 'bottle', 'bottles', 'mug', 'mugs', 'plate', 'plates',
   'can', 'cans', 'bowl', 'bowls', 'handful', 'g', 'gram', 'grams', 'oz', 'ounce', 'ounces', 'medium', 'large', 'small', 'big',
 ]);
 const FILLER = new Set(['of', 'some', 'the', 'my', 'like', 'about', 'around', 'with', 'had', 'ate', 'i',
@@ -149,7 +151,9 @@ const SYNONYMS: [string, string][] = [
 // word), and everyday words that never name a food. Used only for the "check this" flag.
 const SYN_FOR = new Map<string, Set<string>>();
 for (const [k, target] of SYNONYMS) for (const w of words(k).map(stem)) SYN_FOR.set(w, (SYN_FOR.get(w) ?? new Set()).add(target.toLowerCase()));
-const NOT_FOOD = new Set(['eat', 'eating', 'have', 'having', 'got', 'drank', 'drink', 'drinking', 'always', 'usually', 'add', 'added', 'another', 'today', 'yesterday', 'also', 'then', 'it', 'was', 'were', 'is', 'a', 'an']);
+const NOT_FOOD = new Set(['eat', 'eating', 'have', 'having', 'got', 'drank', 'drink', 'drinking', 'always', 'usually', 'add', 'added', 'another', 'today', 'yesterday', 'also', 'then', 'it', 'was', 'were', 'is', 'a', 'an',
+  // When, not what (12-07): "chicken after my workout" is chicken.
+  'after', 'before', 'during', 'workout', 'gym', 'morning', 'afternoon', 'evening', 'night', 'this', 'last']);
 
 const USDA_BONUS = 0.15;
 const THRESHOLD = 0.9;
@@ -213,41 +217,59 @@ function synonymMatch(phrase: string[], foods: Food[]): Food | null {
 // ── Ranking the built-in list (12-07) ────────────────────────────────────────
 // One order for every place the phone matches its own foods. Lower is better:
 //   0    the name is exactly the words ("egg whites" = Egg Whites)
-//   0.25 the plain-word synonym ("eggs" = Whole Eggs, "toast" = White Bread)
-//   0.5  the name is the words once plain words (cooked, whole, raw…) and brackets drop
-//        ("chicken breast" = Chicken Breast (cooked))
-//   1    the name starts with the words · 2 they're whole words in it · 3 the text is in it
-// Ties: USDA plain rows, then the shorter name. "toast" used to open on Avocado Toast (12-07).
-export function localTier(text: string, f: Food): number {
+//   0.25 the name is the words once plain words (cooked, whole, raw…) and brackets drop
+//        ("chicken breast" = Chicken Breast (cooked), "oats" = Rolled Oats (dry))
+//   0.5  the plain-word synonym, when its words are all that was said ("toast" = White Bread)
+//   1    the name starts with the words · 2 they're whole words in it
+//   2.5  still typing: a name word starts with the last word ("chi" = Chicken…), kept in the list's
+//        own order (most-used foods first, recent ones first), as before
+//   3    the text is somewhere in the name (or a real brand; "Generic" never counts)
+// Ties: the synonym's row ("eggs" = Whole Eggs before Egg White), USDA plain rows, then the shorter
+// name. "toast" used to open on Avocado Toast (12-07).
+type Query = { text: string; want: string[]; q: string[]; last: string; head: string[]; syn: string | null };
+let lastQuery: Query | null = null;
+// Worked out once per search, not once per food (rankLocal runs over ~700 foods per keystroke).
+function queryOf(text: string): Query {
+  if (lastQuery && lastQuery.text === text) return lastQuery;
   const said = words(text).filter((w) => !FILLER.has(w));
   const want = said.map(stem);
-  if (!want.length) return -1;
   const core = want.filter((w) => !PLAIN.has(w));
   const q = core.length ? core : want;
+  const same = (x: string[], y: string[]) => x.length === y.length && x.every((w, i) => w === y[i]);
+  const syn = SYNONYMS.find(([k]) => same(SYN_WORDS.get(k)!, want))?.[1].toLowerCase() ?? null;
+  lastQuery = { text, want, q, last: said[said.length - 1] ?? '', head: want.slice(0, -1), syn };
+  return lastQuery;
+}
+export function localTier(text: string, f: Food): number {
+  const { want, q, last, head, syn } = queryOf(text);
+  if (!want.length) return -1;
   const { name, full } = tokensOf(f);
   const nm = name.length ? name : full;
   const same = (x: string[], y: string[]) => x.length === y.length && x.every((w, i) => w === y[i]);
   if (same(full, want)) return 0;
-  // The synonym only when its words are all that was said: "cheese" = Cheddar Cheese, but "mac and
-  // cheese" isn't cheddar.
-  const syn = SYNONYMS.find(([k]) => same(words(k).map(stem), want));
-  if (syn && syn[1].toLowerCase() === f.name.toLowerCase()) return 0.25;
-  if (same(nm, q)) return 0.5;
+  if (same(nm, q)) return 0.25;
+  if (syn && syn === f.name.toLowerCase()) return 0.5;
   if (q.every((w, i) => nm[i] === w)) return 1;
   if (q.every((w) => full.includes(w))) return 2;
+  const raw = words(f.name.replace(/\(.*?\)/g, ' '));
+  if (last && head.every((w) => full.includes(w)) && raw.some((w) => w.startsWith(last))) return 2.5;
   const t = text.trim().toLowerCase();
-  return f.name.toLowerCase().includes(t) || (f.brand ?? '').toLowerCase().includes(t) ? 3 : -1;
+  const brand = (f.brand ?? '').toLowerCase();
+  return f.name.toLowerCase().includes(t) || (brand !== 'generic' && brand.includes(t)) ? 3 : -1;
 }
-/** Sure enough to skip the database: exact, the synonym, or exact once plain words drop. */
+const SYN_WORDS = new Map(SYNONYMS.map(([k]) => [k, words(k).map(stem)]));
+/** Sure enough to skip the database: exact, exact once plain words drop, or the synonym. */
 export const sureTier = (t: number) => t >= 0 && t <= 0.5;
 const plainness = (f: Food) => (f.source === 'usda' && !f.branded ? 0 : f.brand === 'Generic' ? 1 : 2);
 /** The foods that match `text`, best first (localTier, then plain rows, then shorter names). Keeps the
  *  given order within a tie, so a caller can put recent foods first. */
 export function rankLocal(text: string, foods: Food[]): Food[] {
+  const { syn } = queryOf(text);
+  const isSyn = (f: Food) => (syn && f.name.toLowerCase() === syn ? 0 : 1);
   return foods
     .map((f, i) => ({ f, i, t: localTier(text, f) }))
     .filter((x) => x.t >= 0)
-    .sort((a, b) => a.t - b.t || plainness(a.f) - plainness(b.f) || tokensOf(a.f).name.length - tokensOf(b.f).name.length || a.f.name.length - b.f.name.length || a.i - b.i)
+    .sort((a, b) => a.t - b.t || (a.t >= 2.5 ? a.i - b.i : 0) || isSyn(a.f) - isSyn(b.f) || plainness(a.f) - plainness(b.f) || tokensOf(a.f).name.length - tokensOf(b.f).name.length || a.f.name.length - b.f.name.length || a.i - b.i)
     .map((x) => x.f);
 }
 
@@ -289,7 +311,7 @@ export function sizeFor(food: Food, qty: number | null | undefined, unit: string
     }
   } else {
     servings = n * portionMult(food);
-    if (unit && ['medium', 'large', 'small', 'big', 'handful', 'bowl', 'bowls', 'scoop', 'scoops'].includes(unit) && !/whey|protein/i.test(food.name)) guessedSize = true;
+    if (unit && ['medium', 'large', 'small', 'big', 'handful', 'bowl', 'bowls', 'scoop', 'scoops', 'glass', 'glasses', 'bottle', 'bottles', 'mug', 'mugs', 'plate', 'plates'].includes(unit) && !/whey|protein/i.test(food.name)) guessedSize = true;
     // A count of a per-100 g row with no portion of its own ("2 eggs" of a database row): 2 x 100 g
     // is a guess, so it says so.
     if (!unit && qty != null && !portionOf(food) && /^\d+\s*g$/i.test(food.serv)) guessedSize = true;
@@ -321,11 +343,25 @@ const DISHES = [
 ].map((d) => (d === 'mac' ? /\bmac (?:and|n|&) cheese\b/gi : new RegExp(`\\b${d.replace(' and ', ' (?:and|&) ')}\\b`, 'gi')));
 const protectDishes = (t: string) => DISHES.reduce((s, re) => s.replace(re, (m) => m.replace(/ (?:and|n|&) /i, DISH_JOIN)), t);
 
+// "on" joins two foods only when what follows is a food the phone is sure of ("eggs on toast",
+// "chicken on rice"); "chicken on the side", "syrup on top", "on Monday" stay one item.
+function splitOn(t: string, foods: Food[]): string {
+  const parts = t.split(/\s+on\s+/i);
+  if (parts.length < 2) return t;
+  let out = parts[0];
+  for (let i = 1; i < parts.length; i++) {
+    const next = parts[i].split(/,|\band\b|\bwith\b|\+|\n|;/i)[0];
+    const ws = words(next).filter((w) => !FILLER.has(w) && NUMBER_WORDS[w] === undefined && !UNITS.has(w) && !/^\d/.test(w));
+    const top = ws.length ? rankLocal(ws.join(' '), foods)[0] : undefined;
+    out += top && sureTier(localTier(ws.join(' '), top)) ? `, ${parts[i]}` : ` on ${parts[i]}`;
+  }
+  return out;
+}
+
 export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
   const foods = [...extra, ...FOOD_DB];
-  return protectDishes(text)
-    // "on" too: "two eggs on toast" is eggs + toast (12-07).
-    .split(/,|\band\b|\bwith\b|\bon\b|\+|\n|;/i)
+  return splitOn(protectDishes(text), foods)
+    .split(/,|\band\b|\bwith\b|\+|\n|;/i)
     .map((s) => s.trim())
     .filter(Boolean)
     .map((raw) => {
@@ -333,37 +369,43 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
       const chunk = raw.split(DISH_JOIN).join(' and ');
       // "way protein" / "a scoop of way": what a recognizer writes for whey. "2% milk" is a kind of
       // milk, not 2 of them: the percent stays a word.
-      const heard = (/\b(protein|scoops?|shake)\b/i.test(raw) ? raw.replace(/\bway\b/gi, 'whey') : raw).replace(/(\d+(?:\.\d+)?)\s*%/g, '$1percent');
+      // An "on" that didn't split ("chicken on the side", "on Monday") is context: the food is before it.
+      const food0 = raw.split(/\s+on\s+/i)[0];
+      const heard = (/\b(protein|scoops?|shake)\b/i.test(food0) ? food0.replace(/\bway\b/gi, 'whey') : food0).replace(/(\d+(?:\.\d+)?)\s*%/g, '$1percent');
       const ws = words(fractions(heard));
       let qty: number | null = null;
       let unit: string | null = null;
       const rest: string[] = [];
-      for (const w of ws) {
-        const num = /^\d+(\.\d+)?$/.test(w) ? parseFloat(w) : /^(\d+)g$/.test(w) ? (unit = 'g', parseFloat(w)) : NUMBER_WORDS[w];
+      ws.forEach((w, j) => {
+        // A dish's own words are never an amount: "half and half" is one carton, not half of one.
+        const inDish = ws[j + 1] === 'zzand' || ws[j - 1] === 'zzand';
+        const num = inDish ? undefined : /^\d+(\.\d+)?$/.test(w) ? parseFloat(w) : /^(\d+)g$/.test(w) ? (unit = 'g', parseFloat(w)) : NUMBER_WORDS[w];
         if (num !== undefined && qty === null) qty = num;
-        else if (UNITS.has(w) && !unit) unit = w;
+        else if (!inDish && UNITS.has(w) && !unit) unit = w;
         else if (!FILLER.has(w)) rest.push(w);
-      }
+      });
       if (qty === null) {
         const i = ws.findIndex((w, j) => SOUND_ALIKE[w] !== undefined && j + 1 < ws.length && !MEAL_WORDS.has(ws[j + 1]) && !FILLER.has(ws[j + 1]));
         if (i >= 0) qty = SOUND_ALIKE[ws[i]];
       }
-      // The database gets the words as said ("fairlife 2% milk", "mac and cheese"); the phone's own
-      // matcher gets them without the dish join.
-      const phrase = rest.join(' ').replace(/\bzzand\b/g, 'and').replace(/(\d+(?:\.\d+)?)percent/g, '$1%');
-      const own = rest.filter((w) => w !== 'zzand');
-      const food = bestMatch(own, foods);
+      // The food words alone: no meal or time words, no "after my workout". The database gets them as
+      // said ("fairlife 2% milk", "mac and cheese"); the phone's own matcher without the dish join, and
+      // "2percent" as the "2" that "2% Milk" reads as.
+      const foodWords = rest.filter((w) => !MEAL_WORDS.has(w) && !NOT_FOOD.has(w));
+      const phrase = foodWords.join(' ').replace(/\bzzand\b/g, 'and').replace(/(\d+(?:\.\d+)?)percent/g, '$1%');
+      const own = foodWords.filter((w) => w !== 'zzand').map((w) => w.replace(/^(\d+(?:\.\d+)?)percent$/, '$1'));
+      const food = bestMatch(own.length ? own : rest, foods);
       if (!food) return { text: chunk, food: null, servings: 0, guessedSize: false, phrase, qty, unit, strong: false };
       const { servings, guessedSize } = sizeFor(food, qty, unit);
       const strong = sureTier(localTier(own.join(' '), food)) && !namesBrand(own);
-      // Said words the food doesn't cover (meal words and plain synonyms aside) make the row "check this".
-      const named = new Set(words(food.name).map(stem));
-      const target = food.name.toLowerCase();
-      const unsure = own.some(
-        (w) =>
-          !MEAL_WORDS.has(w) && !NOT_FOOD.has(w) && NUMBER_WORDS[w] === undefined && !/^\d/.test(w) &&
-          !named.has(stem(w)) && !SYN_FOR.get(stem(w))?.has(target),
-      );
-      return { text: chunk, food, servings, guessedSize, unsure, phrase, qty, unit, strong };
+      return { text: chunk, food, servings, guessedSize, unsure: saidMore(own, food), phrase, qty, unit, strong };
     });
+}
+
+/** Said words the food doesn't cover (plain synonyms aside): the row asks to be checked. Also used on
+ *  a database row Quick log swaps in, so a doubtful swap never looks certain. */
+export function saidMore(own: string[], food: Food): boolean {
+  const named = new Set(words(food.name).map(stem));
+  const target = food.name.toLowerCase();
+  return own.some((w) => NUMBER_WORDS[w] === undefined && !/^\d/.test(w) && !named.has(stem(w)) && !SYN_FOR.get(stem(w))?.has(target));
 }

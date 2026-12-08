@@ -38,7 +38,7 @@ import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useKitchen } from '../../lib/kitchen';
 import type { Food } from '../../lib/foods';
-import { parseQuickLog, sizeFor, type Parsed } from '../../lib/quickParse';
+import { parseQuickLog, saidMore, sizeFor, type Parsed } from '../../lib/quickParse';
 import { searchFoods } from '../../lib/foodSearch';
 import { useDictation } from '../../lib/voice';
 import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition, type MealState, mealLogged } from '../../lib/nutritionPlan';
@@ -70,7 +70,8 @@ function askDb(phrase: string): Promise<Food | null> {
   const p = searchFoods(key)
     .then((r) => {
       const top = r.foods[0] ?? null;
-      dbTop.set(key, top);
+      // Kept only when every source answered: an empty answer from a half-down search tries again.
+      if (top || !r.down.length) dbTop.set(key, top);
       return top;
     })
     .finally(() => dbAsking.delete(key));
@@ -169,10 +170,14 @@ export function QuickLogSheet({
   };
   const layChip = (id: string, x: number) => {
     chipX.current[id] = x;
-    showChip(meal, false); // first layout: straight to it, no slide on open
+    if (picked === undefined || scrolledTo.current === undefined) showChip(meal, false); // first layout: straight to it, no slide on open
   };
-  // The plan loading (or the clock) moves the pick later: follow it.
-  useEffect(() => showChip(meal, true), [meal]);
+  // The plan loading (or the clock) moves the pick later: follow it. A tapped chip is already in view,
+  // and a tap never moves the scroll.
+  useEffect(() => {
+    if (picked === undefined) showChip(meal, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- showChip reads refs only
+  }, [meal, picked]);
   // Edits on top of the parse, keyed by the chunk's position (null = removed).
   const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
   // New text: carry each pick over to the same item in the new parse (audit 11-18), matched by
@@ -342,7 +347,9 @@ export function QuickLogSheet({
     const top = db[key];
     if (!top) return p;
     const size = sizeFor(top, p.qty, p.unit);
-    return { ...p, food: top, servings: size.servings, guessedSize: size.guessedSize, unsure: false, fromDb: true };
+    // Said words the row doesn't cover keep it "check this": a doubtful swap never looks certain.
+    const said = p.phrase.split(" ").filter((w) => w && w !== "and");
+    return { ...p, food: top, servings: size.servings, guessedSize: size.guessedSize, unsure: saidMore(said, top), fromDb: true };
   };
   const items: Item[] = [
     ...parsed.map((p, i) => ({ p: withDb(p), i })),
@@ -362,7 +369,8 @@ export function QuickLogSheet({
     const next = x.servings + dir * s;
     // Stepping below half a portion takes the item off the list (the plate does the same).
     if (next < s * 0.5) setEdits((e) => ({ ...e, [x.i]: null }));
-    else setEdits((e) => ({ ...e, [x.i]: { ...(e[x.i] ?? {}), servings: next, guessedSize: false } }));
+    // The food goes with the step, so an item sized by hand stops following a late database answer.
+    else setEdits((e) => ({ ...e, [x.i]: { ...(e[x.i] ?? {}), food: x.food, unsure: x.unsure, servings: next, guessedSize: false } }));
   };
 
   const logged = useRef(false);
