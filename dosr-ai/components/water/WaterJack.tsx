@@ -18,10 +18,10 @@ import { useTheme } from '../../lib/ThemeContext';
 import { useCalmMotion } from '../../lib/useCalmMotion';
 import { MOTION } from '../../lib/motion';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
-import { fmt, toUnit, wakingDay, type WaterEntry, type WaterPlan } from '../../lib/water';
+import { DEFAULT_PLAN, fmt, toUnit, wakingDay, type WaterEntry, type WaterPlan } from '../../lib/water';
 
 /** Behind by this much (oz) reads as behind: the same line the Water screens and the Food card used. */
-export const BEHIND_OZ = 8;
+const BEHIND_OZ = 8;
 
 const timeOf = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 const clockOf = (h: number) => {
@@ -31,37 +31,38 @@ const clockOf = (h: number) => {
 };
 
 /** What useWater gives that these pieces read. */
-export type WaterDayView = { plan: WaterPlan; totalOz: number; goalOz: number; behindOz: number; expected: number; entries: WaterEntry[] };
+type WaterDayView = { plan: WaterPlan; totalOz: number; goalOz: number; behindOz: number; expected: number; entries: WaterEntry[] };
 
-/** Glass / Cup / Bottle: the user's saved sizes (Water settings) by kind, the presets otherwise. */
-export function waterSizes(plan: WaterPlan) {
-  const byKind = (kind: string, d: number) => plan.buttons.find((b) => b.kind === kind)?.oz ?? d;
-  return { glass: byKind('glass', 12), cup: byKind('cup', 8), bottle: byKind('bottle', 24) };
+type Key = { oz: number; word: string };
+/** The log keys, main first: the user's own buttons (Water settings: order, sizes, names; "first =
+ *  main"), up to three. Untouched presets (Bottle, Glass, Cup) lead with the Glass, as picked. */
+function waterKeys(plan: WaterPlan): Key[] {
+  const preset = DEFAULT_PLAN.buttons;
+  const untouched = plan.buttons.length === preset.length && plan.buttons.every((b, i) => b.id === preset[i].id && b.oz === preset[i].oz && b.label === preset[i].label);
+  const order = untouched ? ['glass', 'cup', 'bottle'].map((id) => plan.buttons.find((b) => b.id === id)!) : plan.buttons;
+  return order.slice(0, 3).map((b) => ({ oz: b.oz, word: b.label }));
 }
 
 /** The pace, said plainly: where you stand, then what's next. */
-export function paceOf(w: WaterDayView) {
+function paceOf(w: WaterDayView) {
   const u = w.plan.units;
-  const { glass, cup, bottle } = waterSizes(w.plan);
   if (w.goalOz > 0 && w.totalOz >= w.goalOz) {
     const over = w.totalOz - w.goalOz;
     return { lead: 'Goal hit', sub: over >= 1 ? `${fmt(over, u)} over · keep sipping` : 'Keep sipping', behind: false };
   }
   if (w.behindOz >= BEHIND_OZ) {
     // The smallest size that covers it, as the Water screens said it ("One bottle puts you back on pace").
-    const cover = [
-      { oz: cup, word: 'cup' },
-      { oz: glass, word: 'glass' },
-      { oz: bottle, word: 'bottle' },
-    ]
-      .sort((a, b) => a.oz - b.oz)
-      .find((s) => s.oz >= w.behindOz);
-    return { lead: `${fmt(w.behindOz, u)} behind`, sub: cover ? `One ${cover.word} now puts you back on pace` : 'Next glass: now', behind: true };
+    const cover = [...w.plan.buttons].sort((a, b) => a.oz - b.oz).find((b) => b.oz >= w.behindOz);
+    return { lead: `${fmt(w.behindOz, u)} behind`, sub: cover ? `One ${cover.label.toLowerCase()} now puts you back on pace` : 'Next glass: now', behind: true };
   }
-  // On pace: the next glass is due when the even-sipping line reaches what you've had.
-  const { start, end } = wakingDay(w.plan, new Date());
+  // On pace: the next glass is due when the even-sipping line reaches what you've had. Already
+  // past (a few oz behind, under the behind line, or past bedtime short of the goal): it's now.
+  const now = new Date();
+  const { start, end } = wakingDay(w.plan, now);
   const due = start + (w.goalOz > 0 ? w.totalOz / w.goalOz : 0) * (end - start);
-  return { lead: 'On pace', sub: `Next glass by ${clockOf(due)}`, behind: false };
+  const h = now.getHours() + now.getMinutes() / 60;
+  const nowH = h < start && end > 24 ? h + 24 : h;
+  return { lead: 'On pace', sub: due <= nowH ? 'Next glass: now' : `Next glass by ${clockOf(due)}`, behind: false };
 }
 
 /** An amount: the number in mono, the unit after it. */
@@ -77,7 +78,7 @@ function Amt({ oz, u, size, color }: { oz: number; u: 'oz' | 'ml'; size: number;
 /** Rises in on the app's snappy spring each time `k` changes (still under Reduce Motion). */
 function Rise({ children, k }: { children: React.ReactNode; k: string | number }) {
   const calm = useCalmMotion();
-  const t = useSharedValue(1);
+  const t = useSharedValue(calm ? 1 : 0);
   useEffect(() => {
     if (calm) return;
     t.value = 0;
@@ -140,13 +141,14 @@ function SizeKey({ oz, word, units, press }: { oz: number; word: string; units: 
       style={{ flex: 1, height: 64 /* own geometry: the size keys */, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 1, borderColor: k.line, alignItems: 'center', justifyContent: 'center', gap: 2 }}
     >
       <Text style={{ fontSize: SIZE.lg, ...MONO, color: k.white }}>{toUnit(oz, units).toLocaleString()}</Text>
-      <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>{word}</Text>
+      <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }} numberOfLines={1}>{word}</Text>
     </Pressable>
   );
 }
 
 /** The day's total counting up with the pour, the goal after it, the pace said under it (the J sheet's head). */
 export function PourTotal({ w, pour }: { w: WaterDayView; pour: Pour }) {
+  const k = useKit();
   const u = w.plan.units;
   const p = paceOf(w);
   return (
@@ -156,7 +158,7 @@ export function PourTotal({ w, pour }: { w: WaterDayView; pour: Pour }) {
         <Text style={{ fontSize: SIZE.lg, ...MONO, color: A.muted }}>/{fmt(w.goalOz, u)}</Text>
       </View>
       <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
-        <Text style={{ color: p.behind ? A.amber : A.white }}>{p.lead}</Text> · {p.sub.charAt(0).toLowerCase() + p.sub.slice(1)}
+        <Text style={{ color: p.behind ? A.amber : k.white }}>{p.lead}</Text> · {p.sub.charAt(0).toLowerCase() + p.sub.slice(1)}
       </Text>
     </View>
   );
@@ -166,22 +168,25 @@ export function PourTotal({ w, pour }: { w: WaterDayView; pour: Pour }) {
 export function OneTapKeys({ plan, press, onOther, otherLabel }: { plan: WaterPlan; press: Press; onOther: () => void; otherLabel: string }) {
   const k = useKit();
   const u = plan.units;
-  const s = waterSizes(plan);
+  const [main, ...side] = waterKeys(plan);
   const on = onPartColor(A.water);
   return (
     <View style={{ gap: SPACE.sm }}>
+      {main && (
       <Pressable
-        {...press(s.glass)}
+        {...press(main.oz)}
         accessibilityRole="button"
-        accessibilityLabel={`Log Glass, ${fmt(s.glass, u)}`}
+        accessibilityLabel={`Log ${main.word}, ${fmt(main.oz, u)}`}
         style={{ height: 64 /* own geometry: the size keys */, borderRadius: RADIUS.lg, backgroundColor: A.water, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.xl }}
       >
-        <Text style={{ fontSize: SIZE.lg, ...BOLD, color: on }}>+ Glass</Text>
-        <Amt oz={s.glass} u={u} size={SIZE.lg} color={on} />
+        <Text style={{ fontSize: SIZE.lg, ...BOLD, color: on }} numberOfLines={1}>+ {main.word}</Text>
+        <Amt oz={main.oz} u={u} size={SIZE.lg} color={on} />
       </Pressable>
+      )}
       <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-        <SizeKey oz={s.cup} word="Cup" units={u} press={press} />
-        <SizeKey oz={s.bottle} word="Bottle" units={u} press={press} />
+        {side.map((x, i) => (
+          <SizeKey key={i} oz={x.oz} word={x.word} units={u} press={press} />
+        ))}
         <Pressable
           onPress={onOther}
           accessibilityRole="button"
@@ -228,10 +233,14 @@ export function JackTop({ w, pastDay, pour, onLog, onOpen }: JackProps) {
   const goal = pastDay ? pastDay.goalOz : w.goalOz;
   const untracked = pastDay && pastDay.oz === undefined;
   const left = goal - total;
-  const label = untracked ? 'Water · not tracked' : left > 0 ? `Water · ${fmt(left, u)} ${pastDay ? 'short' : 'left'}` : 'Water · goal hit';
+  // Today's goal hit is said by the pace word under it, so the label doesn't say it twice.
+  const label = untracked ? 'Water · not tracked' : left > 0 ? `Water · ${fmt(left, u)} ${pastDay ? 'short' : 'left'}` : pastDay ? 'Water · goal hit' : 'Water';
   const p = pastDay ? null : paceOf(w);
   const last = w.entries[w.entries.length - 1];
-  const s = waterSizes(w.plan);
+  // The Food page's two keys: the main one and the biggest other (Glass and Bottle by default).
+  const [main, ...rest] = waterKeys(w.plan);
+  const big = [...rest].sort((a, b) => b.oz - a.oz)[0];
+  const keys = [main, big].filter((x): x is Key => !!x);
   const face = { fontFamily: fonts.mono, fontSize: 56 /* own geometry: the card's hero count */, lineHeight: 64, color: k.white, letterSpacing: -2 };
 
   const body = (
@@ -241,6 +250,7 @@ export function JackTop({ w, pastDay, pour, onLog, onOpen }: JackProps) {
       <Corner color={water} />
       <Corner color={water} turned />
 
+      <Open onOpen={onOpen} label={`Water, ${p ? `${p.lead}, ` : ''}open`}>
       <View style={{ alignItems: 'center', gap: SPACE.xs }}>
         <Text numberOfLines={1} adjustsFontSizeToFit style={face}>
           {untracked ? '—' : pour ? <PourCount level={pour.level} initialOz={total} units={u} style={face} /> : toUnit(total, u).toLocaleString()}
@@ -274,15 +284,13 @@ export function JackTop({ w, pastDay, pour, onLog, onOpen }: JackProps) {
           </View>
         </>
       )}
+      </Open>
 
       {onLog && !pastDay && (
         <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.lg }}>
-          {[
-            { oz: s.glass, word: 'Glass' },
-            { oz: s.bottle, word: 'Bottle' },
-          ].map((x, i) => (
+          {keys.map((x, i) => (
             <Pressable
-              key={x.word}
+              key={i}
               onPress={() => onLog(x.oz)}
               accessibilityRole="button"
               accessibilityLabel={`Log ${x.word}, ${fmt(x.oz, u)}`}
@@ -297,10 +305,15 @@ export function JackTop({ w, pastDay, pour, onLog, onOpen }: JackProps) {
     </View>
   );
 
-  if (!onOpen) return body;
+  return body;
+}
+
+/** The face and pace open the Water page (the Food page); the keys under them stay their own buttons. */
+function Open({ onOpen, label, children }: { onOpen?: () => void; label: string; children: React.ReactNode }) {
+  if (!onOpen) return <>{children}</>;
   return (
-    <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Water, ${p ? `${p.lead}, ` : ''}open`}>
-      {body}
+    <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={label}>
+      {children}
     </Pressable>
   );
 }
