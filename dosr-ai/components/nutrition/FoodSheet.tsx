@@ -19,7 +19,7 @@ import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { haptic } from '../../lib/haptics';
 import { FOOD_DB, portionMult, portionOf, servGrams, type Food } from '../../lib/foods';
-import { isBarcode, lookupBarcode, ownFoodForBarcode, searchFoods, type FoodSourceId } from '../../lib/foodSearch';
+import { isBarcode, lookupBarcode, ownFoodForBarcode, searchFoods, searchParts, type FoodSourceId } from '../../lib/foodSearch';
 import { LabelFoodForm } from './LabelFoodForm';
 import { MACROS, dominantMacro, macroOf, type Macro, type Totals } from '../../lib/nutritionPlan';
 import { recipeTotals, useKitchen, type Recipe } from '../../lib/kitchen';
@@ -149,7 +149,10 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   const matches = useMemo(() => {
     const text = q.trim().toLowerCase();
     if (!text) return [];
-    const hit = (f: Food) => f.name.toLowerCase().includes(text) || (f.brand ?? '').toLowerCase().includes(text);
+    // "two eggs on toast" looks for each food on the plate, not the whole line (12-07).
+    const each = searchParts(text);
+    const terms = each.length ? each : [text];
+    const hit = (f: Food) => terms.some((t) => f.name.toLowerCase().includes(t) || (f.brand ?? '').toLowerCase().includes(t));
     // What they've eaten first, then everything else; one row per food.
     const seen = new Set<string>();
     return [...recent, ...allFoods].filter((f) => hit(f) && !seen.has(f.id) && (seen.add(f.id), true)).slice(0, 30);

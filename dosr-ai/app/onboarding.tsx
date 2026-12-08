@@ -2070,18 +2070,24 @@ function Later({ ms, children }: { ms: number; children: React.ReactNode }) {
   return on ? <>{children}</> : null;
 }
 
-// The peek's art height, and how much of it stays tucked under the footer's edge at the top of the peek.
+// The peek's art height. The art (peek-*.png, 300 x 285) is opaque down to its last row: the body and
+// paws end in a flat edge, drawn to rest on a ledge. At rest that edge sits exactly on Continue's top
+// edge (translateY 0), so the whole panda shows, paws on the button (run-through 12-07: the old 30 pt
+// tuck hid the paws and floated the head above a line 8 pt over the button).
 const PEEK_H = 99;
-const PEEK_TUCK = 30;
-// The tallest the visit gets above the footer: the bubble's top. It starts halfway up the panda's
-// visible part, and holds at most BUBBLE_LINES lines of bubbleText (17 line height) at the text-scale
-// cap, plus its padding and border. Kept free under the last answer on Your level (verifier 12-07).
+// Headroom in the clip for the spring's overshoot above the rest line (damping 11 = ~15 pt), so the
+// ears never get cut on the way up.
+const PEEK_OVERSHOOT = 24;
+// The tallest the visit gets above the footer's top (the scroll view's bottom): the bubble's top. It
+// starts halfway up the panda, and holds at most BUBBLE_LINES lines of bubbleText (17 line height) at
+// the text-scale cap, plus its padding and border; the panda stands on Continue, SPACE.sm (the
+// footer's top padding) below the footer's top. Kept free under the last answer on Your level.
 const BUBBLE_LINES = 4;
-const PEEK_ROOM = Math.ceil((PEEK_H - PEEK_TUCK) / 2 + BUBBLE_LINES * 17 * TEXT_SCALE_CAP + SPACE.sm * 2 + 2);
+const PEEK_ROOM = Math.ceil(Math.max(PEEK_H + PEEK_OVERSHOOT, PEEK_H / 2 + BUBBLE_LINES * 17 * TEXT_SCALE_CAP + SPACE.sm * 2 + 2) - SPACE.sm);
 
-// The panda's visit: peeks up from behind the footer's top edge on "your level", says hi, ducks
-// away by itself. Drawn inside the footer and clipped at its top edge (the footer's top padding is the
-// gap above Continue), so it never covers Continue: not on a home-bar iPhone, not with the keyboard up.
+// The panda's visit: rises from behind Continue's top edge on "your level", stands on it, says hi,
+// ducks away by itself. Drawn inside the footer and clipped at Continue's top edge, so it never covers
+// the button: not on a home-bar iPhone, not with the keyboard up.
 // `shown` is the screen's own flag: once per onboarding, so Back into Your level doesn't replay it.
 // `fits` = this screen's answers end above the panda and its bubble (PEEK_ROOM): it only comes up then.
 function PandaPeek({ name, reduced, shown, fits }: { name: string; reduced: boolean; shown: React.MutableRefObject<boolean>; fits: boolean }) {
@@ -2098,7 +2104,7 @@ function PandaPeek({ name, reduced, shown, fits }: { name: string; reduced: bool
   useEffect(() => {
     if (shown.current || reduced || !fits) return;
     shown.current = true;
-    y.value = withDelay(450, withSequence(withSpring(PEEK_TUCK, MOTION.character.peek), withDelay(3700, withTiming(PEEK_H + 20, { duration: 380 }))));
+    y.value = withDelay(450, withSequence(withSpring(0, MOTION.character.peek), withDelay(3700, withTiming(PEEK_H + 20, { duration: 380 }))));
     say.value = withDelay(900, withSequence(withTiming(1, { duration: 280 }), withDelay(3100, withTiming(0, { duration: 280 }))));
     const timers = [
       setTimeout(() => haptic('soft'), 500),
@@ -2113,7 +2119,7 @@ function PandaPeek({ name, reduced, shown, fits }: { name: string; reduced: bool
   if (reduced) return null;
   return (
     <View pointerEvents="none" style={s.peekWrap}>
-      <Animated.View style={[s.peekBubble, { bottom: (PEEK_H - PEEK_TUCK) / 2, backgroundColor: colors.cardHi, borderColor: colors.borderHi }, bubble]}>
+      <Animated.View style={[s.peekBubble, { bottom: PEEK_H / 2, backgroundColor: colors.cardHi, borderColor: colors.borderHi }, bubble]}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={BUBBLE_LINES} style={[s.bubbleText, { color: colors.text }]}>
           Psst{name ? `, ${name}` : ''}. I&apos;m the coach. You&apos;ll see me around.
         </Text>
@@ -2209,9 +2215,10 @@ const s = StyleSheet.create({
   homeLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   homeLinkText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
   bubbleText: { fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.regular },
-  // A zero-height strip on the footer's top edge: everything in it hangs upward from there.
-  peekWrap: { position: 'absolute', left: 0, right: 0, bottom: '100%', height: 0, zIndex: 2 },
-  peekClip: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 99 /* own geometry: PEEK_H, the panda art */, overflow: 'hidden' },
+  // A zero-height strip on Continue's top edge (the footer's top padding down): everything in it hangs
+  // upward from there.
+  peekWrap: { position: 'absolute', left: 0, right: 0, top: SPACE.sm /* foot's paddingTop */, height: 0, zIndex: 2 },
+  peekClip: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 99 + 24 /* own geometry: PEEK_H + PEEK_OVERSHOOT */, overflow: 'hidden' },
   peek: { position: 'absolute', right: 18, bottom: 0 },
   peekBubble: { position: 'absolute', right: 112, maxWidth: 180, borderWidth: 1, borderRadius: RADIUS.lg, borderBottomRightRadius: 4, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
 });
