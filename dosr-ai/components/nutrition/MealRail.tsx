@@ -39,12 +39,17 @@ function TabName({ label, color }: { label: string; color: string }) {
   const scale = w && box ? Math.max(FLOOR, Math.min(1, (box - 1) / w)) : 1;
   return (
     <View onLayout={(e) => setBox(e.nativeEvent.layout.width)}>
-      <Text numberOfLines={1} ellipsizeMode="tail" style={{ ...style, fontSize: SIZE.md * scale }}>
+      {/* hidden until this name is measured, so a long one never flashes at full size first */}
+      <Text numberOfLines={1} ellipsizeMode="tail" style={{ ...style, fontSize: SIZE.md * scale, opacity: w ? 1 : 0 }}>
         {label}
       </Text>
       {/* the measure: the whole name on one line at full size, out of sight */}
       <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, left: 0, width: 1000, opacity: 0 }}>
-        <Text style={{ ...style, alignSelf: 'flex-start' }} onTextLayout={(e) => setFull({ label, w: e.nativeEvent.lines[0]?.width ?? 0 })}>
+        <Text style={{ ...style, alignSelf: 'flex-start' }} onTextLayout={(e) => {
+            const lw = e.nativeEvent.lines[0]?.width ?? 0;
+            // Only a new name or a new width re-renders (onTextLayout fires on every layout).
+            setFull((f) => (f && f.label === label && f.w === lw ? f : { label, w: lw }));
+          }}>
           {label}
         </Text>
       </View>

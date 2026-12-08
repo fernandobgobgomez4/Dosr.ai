@@ -45,6 +45,7 @@ import { FOOD_DB, portionMult, type Food } from '../../lib/foods';
 import { alternatesFor, matchLabel } from '../../lib/alternates';
 import { usualFor, usualMissing } from '../../lib/usuals';
 import { parseQuickLog, saidMore, sizeFor, type Parsed } from '../../lib/quickParse';
+import { NO_CHUNKS, SETTLE_MS, chunkTexts, endsFinished, isSettled, stepChunks, type Chunks } from '../../lib/quickLine';
 import { searchFoods } from '../../lib/foodSearch';
 import { useDictation } from '../../lib/voice';
 import { MACROS, ZERO, addTotals, dominantMacro, totalsOf, useNutrition, type MealState } from '../../lib/nutritionPlan';
@@ -58,11 +59,6 @@ const MODAL_HANDOFF_MS = 450;
 // taking one off never shifts another's edits.
 const EXTRA_BASE = 1000;
 const RECENT_CHIPS = 12;
-// The line (B5): a typed food joins it once its words have sat still this long, or at once when a
-// separator after it (",", "and", "+", a new line) shows it's finished. No flicker through half-words.
-const SETTLE_MS = 400;
-// The chunks the parse found, by position, each in lower case: what "settled" is judged on.
-const chunkTexts = (ps: Parsed[]) => ps.map((p) => p.text.toLowerCase());
 
 type Item = Parsed & { i: number; pending?: boolean; fromDb?: boolean };
 
@@ -179,29 +175,19 @@ export function QuickLogSheet({
     lastParse.current = { text: t, foods: nutritionCustomFoods, out };
     return out;
   };
-  // The line's settled chunks, by position: the words each had when it last settled. A chunk is on the
-  // line while its words still read the same; one being typed keeps showing its last settled food.
-  const [stable, setStable] = useState<Record<number, string>>({});
+  // The line's chunks (B5): ids that follow each chunk through edits, and which have settled (lib/quickLine.ts).
+  const [chunks, setChunks] = useState<Chunks>(NO_CHUNKS);
   const setTextKeep = (next: string) => {
-    const before = chunkTexts(parseOnce(textNow.current));
+    const prevText = textNow.current;
+    const before = chunkTexts(parseOnce(prevText));
     const after = chunkTexts(parseOnce(next));
     textNow.current = next;
     setText(next);
     setOpenRow(null);
-    // A chunk whose words were already there before this keystroke isn't the one being typed (a
-    // separator or another chunk changed): it settles now. First unused copy, as with the edits below.
-    setStable((prev) => {
-      const out: Record<number, string> = {};
-      const used = new Set<number>();
-      after.forEach((w, j) => {
-        const i = before.findIndex((b, idx) => b === w && !used.has(idx));
-        if (i >= 0) {
-          used.add(i);
-          out[j] = w;
-        } else if (prev[j] !== undefined) out[j] = prev[j]; // still being typed: keeps its old words, so it holds
-      });
-      return out;
-    });
+    // A keystroke settles only chunks it finished (a separator after them) and didn't land in; a space never does.
+    // The probe parse asks the splitter itself whether the text ends on a separator.
+    const finished = endsFinished(next, (t) => parseQuickLog(t, nutritionCustomFoods), after.length);
+    setChunks((c) => stepChunks(c, prevText, next, after, 'type', finished));
     setEdits((prev) => {
       const out: Record<number, Edit | null> = {};
       const used = new Set<number>();
@@ -371,28 +357,30 @@ export function QuickLogSheet({
     .filter((x): x is Item => !!x);
   const matched = items.filter((x) => x.food && x.servings > 0);
 
-  // The line (B5). Words that sit still for SETTLE_MS settle, whatever is being typed.
+  // The line (B5). After SETTLE_MS without a keystroke every chunk settles (a space restarts the wait too).
   useEffect(() => {
-    const t = setTimeout(() => setStable(Object.fromEntries(chunkTexts(parseOnce(text)).map((w, j) => [j, w]))), SETTLE_MS);
+    const t = setTimeout(() => setChunks((c) => stepChunks(c, text, text, chunkTexts(parseOnce(text)), 'idle', false)), SETTLE_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- parseOnce reads the same two inputs
   }, [text, nutritionCustomFoods]);
   // A typed food is on the line once its chunk has settled and the database has answered for it (the
   // phone's guess never flashes up before the database's row). Until then the chunk keeps whatever it
   // showed last, so a correction replaces it in place and nothing else moves. Recent and scanned foods
-  // are on it straight away. Keyed by the row's own number: stable for life (rule 10).
-  const chunks = chunkTexts(parsed);
+  // are on it straight away. Keys: a typed food's chunk id (it survives deleting the chunks before it,
+  // so an unchanged food never pops again), an added food's own number: stable for life (rule 10).
+  const lineKey = (x: Item) => (x.i >= EXTRA_BASE ? `x${x.i}` : chunks.ids[x.i] !== undefined ? `c${chunks.ids[x.i]}` : `p${x.i}`);
+  const settledNow = (x: Item) => x.i >= EXTRA_BASE || (chunks.texts[x.i] === parsed[x.i]?.text.toLowerCase() && isSettled(chunks, x.i) && (!x.pending || !!edits[x.i])); // a hand pick doesn't wait for the database
   const [line, setLine] = useState<LineFood[]>([]);
   // What each row would put on the line now: its food, nothing (no match), or "hold" (not settled yet).
   const lineSig = JSON.stringify(
-    items.map((x): [number, LineFood | null | 'hold'] => {
-      const settled = x.i >= EXTRA_BASE || (stable[x.i] === chunks[x.i] && (!x.pending || !!edits[x.i])); // a hand pick doesn't wait for the database
-      if (!settled) return [x.i, 'hold'];
-      return [x.i, x.food && x.servings > 0 ? { key: x.i, name: x.food.name, cal: Math.round(totalsOf(x.food, x.servings).cal) } : null];
+    items.map((x): [string, LineFood | null | 'hold'] => {
+      const key = lineKey(x);
+      if (!settledNow(x)) return [key, 'hold'];
+      return [key, x.food && x.servings > 0 ? { key, name: x.food.name, cal: Math.round(totalsOf(x.food, x.servings).cal) } : null];
     }),
   );
   useEffect(() => {
-    const now = JSON.parse(lineSig) as [number, LineFood | null | 'hold'][];
+    const now = JSON.parse(lineSig) as [string, LineFood | null | 'hold'][];
     setLine((prev) => {
       const held = new Map(prev.map((f) => [f.key, f]));
       const next: LineFood[] = [];

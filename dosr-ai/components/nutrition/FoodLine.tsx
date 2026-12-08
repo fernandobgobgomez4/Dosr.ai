@@ -13,9 +13,11 @@ import { MOTION } from '../../lib/motion';
 import { useTheme } from '../../lib/ThemeContext';
 import { partColors, SIZE, SPACE } from '../../lib/theme';
 
-export type LineFood = { key: number; name: string; cal: number };
+export type LineFood = { key: string; name: string; cal: number };
 
 const ROW_H = 22; // own geometry: one line of SIZE.sm text
+// own geometry: the rule before the calories, a 2 pt stroke as tall as the SIZE.sm cap height (a bar under 6 px keeps its own shape)
+const RULE = { width: 2, height: 14, borderRadius: 1 } as const;
 
 /** One food on the line. Pops when it first lands and again only when its own name changes. */
 function Word({ name, color, reduced }: { name: string; color: string; reduced: boolean }) {
@@ -73,7 +75,7 @@ export function FoodLine({ foods }: { foods: LineFood[] }) {
           </View>
         ))}
       </ScrollView>
-      <View style={{ width: 2, height: 14, borderRadius: 1, backgroundColor: food }} />
+      <View style={{ ...RULE, backgroundColor: food }} />
       <Text numberOfLines={1} style={{ fontSize: SIZE.sm, ...MONO, color: k.white }}>
         {round(cal).toLocaleString()}
         <Text style={{ color: A.muted }}> cal</Text>
