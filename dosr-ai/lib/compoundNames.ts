@@ -14,7 +14,6 @@ const STANDS_FOR: Record<string, string> = {
   'IGF-1 LR3': 'Insulin-like Growth Factor-1, Long R3',
   'LL-37': 'Starts with two leucines (LL), 37 amino acids long',
   DSIP: 'Delta Sleep-Inducing Peptide',
-  'AOD-9604': 'Anti-Obesity Drug 9604',
   '5-Amino-1MQ': '5-amino-1-methylquinolinium',
   'GHK-Cu': 'Glycyl-L-histidyl-L-lysine copper',
   KPV: 'Lysine, proline, valine',
