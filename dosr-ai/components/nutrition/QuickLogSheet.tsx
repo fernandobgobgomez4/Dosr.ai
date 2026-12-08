@@ -39,9 +39,9 @@ import { aiFail, photoToText } from '../../lib/nutritionAi';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useKitchen } from '../../lib/kitchen';
-import { FOOD_DB, type Food } from '../../lib/foods';
+import { FOOD_DB, portionMult, type Food } from '../../lib/foods';
 import { alternatesFor, matchLabel } from '../../lib/alternates';
-import { usualFor, usualLogged } from '../../lib/usuals';
+import { usualFor, usualMissing } from '../../lib/usuals';
 import { parseQuickLog, saidMore, sizeFor, type Parsed } from '../../lib/quickParse';
 import { searchFoods } from '../../lib/foodSearch';
 import { useDictation } from '../../lib/voice';
@@ -183,6 +183,9 @@ export function QuickLogSheet({
   }, [meal, picked]);
   // Edits on top of the parse, keyed by the chunk's position (null = removed).
   const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
+  // The row showing its alternates (1.0.9, part 4): one at a time, tap again to fold it. Keyed by the
+  // row's position like edits, so new text or a removed row folds it rather than opening another.
+  const [openRow, setOpenRow] = useState<number | null>(null);
   // New text: carry each pick over to the same item in the new parse (audit 11-18), matched by
   // the chunk's own words (first unused copy, in order), instead of wiping every swap and serving on
   // each keystroke. A chunk whose words changed starts fresh; scanned and Recent extras are kept as is.
@@ -201,6 +204,7 @@ export function QuickLogSheet({
     const after = parseOnce(next).map((p) => p.text.toLowerCase());
     textNow.current = next;
     setText(next);
+    setOpenRow(null);
     setEdits((prev) => {
       const out: Record<number, Partial<Parsed> | null> = {};
       const used = new Set<number>();
@@ -245,13 +249,12 @@ export function QuickLogSheet({
   }, [nutritionLogs, n.recentFoods, n.favorites]);
 
   // Your usual for the meal being logged (1.0.9, part 3): same foods 3+ days in 14, one tap logs it.
-  // Gone once it's logged in this meal today.
+  // Only the foods not already in this meal today get logged; all of them there = the card is gone.
   const usual = useMemo(() => {
     const u = usualFor(meal, n.date, nutritionLogs, n.findFood);
-    return u && meal && !usualLogged(u, meal, n.date, nutritionLogs) ? u : null;
+    const rest = u && meal ? usualMissing(u, meal, n.date, nutritionLogs) : [];
+    return u && rest.length ? { u, rest } : null;
   }, [meal, n.date, nutritionLogs, n.findFood]);
-  // The row showing its alternates (1.0.9, part 4): one at a time, tap again to fold it.
-  const [openRow, setOpenRow] = useState<number | null>(null);
 
   // The sheet steps aside for the camera, the scanner and the swap panel, then comes back.
   const [shown, setShown] = useState(true);
@@ -380,7 +383,10 @@ export function QuickLogSheet({
     const s = stepOf(x.food!);
     const next = x.servings + dir * s;
     // Stepping below half a portion takes the item off the list (the plate does the same).
-    if (next < s * 0.5) setEdits((e) => ({ ...e, [x.i]: null }));
+    if (next < s * 0.5) {
+      setEdits((e) => ({ ...e, [x.i]: null }));
+      setOpenRow((o) => (o === x.i ? null : o));
+    }
     // The food goes with the step, so an item sized by hand stops following a late database answer.
     else setEdits((e) => ({ ...e, [x.i]: { ...(e[x.i] ?? {}), food: x.food, unsure: x.unsure, servings: next, guessedSize: false } }));
   };
@@ -397,21 +403,24 @@ export function QuickLogSheet({
   const logUsual = () => {
     if (!meal || !usual || logged.current) return;
     logged.current = true;
-    for (const x of usual.items) n.addFood(x.food, meal, x.servings);
-    win.small({ title: 'Your usual, logged', body: target ? `on ${target.label.toLowerCase()}` : undefined, icon: 'flame' });
+    for (const x of usual.rest) n.addFood(x.food, meal, x.servings);
+    win.small({ title: usual.rest.length < usual.u.items.length ? 'The rest of your usual, logged' : 'Your usual, logged', body: target ? `on ${target.label.toLowerCase()}` : undefined, icon: 'flame' });
     onClose();
   };
-  // Three foods of the same kind as the row's, each sized from what was said ("2 slices" stays 2).
+  // A swap keeps the amount the row shows now. A typed row nobody stepped keeps what was said
+  // ("200 g", "2 slices") measured on the new food; anything else keeps its portion count (3 eggs
+  // stepped by hand = 3 of the new one, a Recent chip's 2 portions = 2).
+  const sizeAlt = (x: Item, food: Food): { servings: number; guessedSize: boolean } => {
+    const stepped = edits[x.i]?.servings !== undefined;
+    if (x.i < EXTRA_BASE && !stepped) return sizeFor(food, x.qty, x.unit);
+    return { servings: (x.servings / portionMult(x.food!)) * portionMult(food), guessedSize: false };
+  };
+  // Three foods of the same kind as the row's.
   const altsFor = (x: Item): Alt[] =>
-    x.food
-      ? alternatesFor(x.food, x.phrase || x.text, [...nutritionCustomFoods, ...FOOD_DB]).map((food) => {
-          const size = x.i < EXTRA_BASE ? sizeFor(food, x.qty, x.unit) : sizeFor(food, 1, null);
-          return { food, servings: size.servings };
-        })
-      : [];
+    x.food ? alternatesFor(x.food, x.phrase || x.text, [...nutritionCustomFoods, ...FOOD_DB]).map((food) => ({ food, servings: sizeAlt(x, food).servings })) : [];
   const swapTo = (x: Item, a: Alt) => {
-    const size = x.i < EXTRA_BASE ? sizeFor(a.food, x.qty, x.unit) : { guessedSize: false };
-    setEdits((e) => ({ ...e, [x.i]: { food: a.food, servings: a.servings, guessedSize: size.guessedSize, unsure: false } }));
+    const size = sizeAlt(x, a.food);
+    setEdits((e) => ({ ...e, [x.i]: { food: a.food, servings: size.servings, guessedSize: size.guessedSize, unsure: false } }));
     setOpenRow(null);
   };
 
@@ -521,8 +530,9 @@ export function QuickLogSheet({
             </View>
           )}
 
-          {/* Your usual: above Recent, only before anything is on the list (Log it logs the usual alone). */}
-          {usual && items.length === 0 && <UsualCard usual={usual} mealLabel={target?.label} onLog={logUsual} />}
+          {/* Your usual: above Recent. It keeps its place once the list has items (nothing under your finger
+              moves), dimmed with Log it off: Log it logs the usual alone, never what's on the list. */}
+          {usual && <UsualCard usual={usual.u} rest={usual.rest.length} quiet={items.length > 0} mealLabel={target?.label} onLog={logUsual} />}
 
           {/* Recent · tap to add (the Home sheet's row, 11-11) */}
           {recentRow.length > 0 && (

@@ -69,8 +69,8 @@ export function usualFor(meal: string | undefined, date: string, logs: FoodLog[]
   return items.length ? { items, days: best.dates.length, last: best.last } : null;
 }
 
-/** True when `date`'s slot already holds every food of the usual: it's logged, so the card steps away. */
-export function usualLogged(u: Usual, meal: string, date: string, logs: FoodLog[]): boolean {
-  const have = new Set(logs.filter((l) => l.date === date && l.meal === meal).map((l) => l.foodId));
-  return u.items.every((x) => have.has(x.food.id));
+/** The usual's foods not yet in `date`'s slot: what "Log it" adds. None left = it's logged, the card steps away. */
+export function usualMissing(u: Usual, meal: string, date: string, logs: FoodLog[]): Usual['items'] {
+  const have = new Set(logs.filter((l) => l.date === date && l.meal === meal && l.servings > 0).map((l) => l.foodId));
+  return u.items.filter((x) => !have.has(x.food.id));
 }
