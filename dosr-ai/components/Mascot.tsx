@@ -203,7 +203,6 @@ const HIDDEN_ROUTES = [
   '/reset-password',
   '/more/assistant',
   // Action bars pinned at the bottom right, where he sits ("Fill the rest", the lift page's cues).
-  '/more/meals',
   '/more/lift-guide',
   // Never on the Social feed (mascot spec). While social is off that route renders Learn,
   // where he belongs, so it is only hidden when the feed is on.

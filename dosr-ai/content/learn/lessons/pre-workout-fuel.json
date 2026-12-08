@@ -38,6 +38,6 @@
       "body": "Caffeine before training helps many people push harder; if your pre-workout already has it, skip the extra coffee. Creatine is different: it works daily, so time it whenever you'll remember."
     }
   ],
-  "action": { "kind": "open", "label": "See my meals", "route": "/more/meals", "done": "Opened your meals" },
+  "action": { "kind": "open", "label": "See my meals", "route": "/more/food", "done": "Opened Food" },
   "source": "Kerksick et al., 2017, J Int Soc Sports Nutr (ISSN position stand: nutrient timing); Thomas, Erdman & Burke, 2016, J Acad Nutr Diet (ACSM/AND/DC joint position: nutrition and athletic performance); Guest et al., 2021, J Int Soc Sports Nutr (ISSN position stand: caffeine)"
 }

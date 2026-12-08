@@ -581,11 +581,3 @@ export function PlateMini({ target, width = 26, dashed }: { target: Totals; widt
     </Svg>
   );
 }
-
-/** Stickers for a meal's logged items, biggest calories first. */
-export function stickersOf(items: { food: Food; t: Totals; macro: Macro; log: { id: string } }[], max = 5): PlateSticker[] {
-  return [...items]
-    .sort((a, b) => b.t.cal - a.t.cal)
-    .slice(0, max)
-    .map((i) => ({ id: stickerFor(i.food, i.macro), macro: i.macro, weight: Math.min(1.2, i.t.cal / 350), key: i.log.id }));
-}

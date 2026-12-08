@@ -50,7 +50,12 @@ export default function NutritionToday() {
   // The logged meal whose full picture is open (by id, so it follows the live data).
   const [shown, setShown] = useState<string | null>(null);
   // Another day = another meal list: a sheet left open on the old day must not reopen later.
-  useEffect(() => setShown(null), [viewDate]);
+  // The whole day's nutrients (E5): the Q card opens the meal sheet over every log of the day.
+  const [dayOpen, setDayOpen] = useState(false);
+  useEffect(() => {
+    setShown(null);
+    setDayOpen(false);
+  }, [viewDate]);
   // Quick log waits for the meal sheet to slide away (see onAdd); cancelled if the screen goes.
   const addTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
@@ -178,7 +183,7 @@ export default function NutritionToday() {
         />
 
         {/* TOP: the Home Q card, opened up (D5, 12-08) */}
-        <DayTop past={past} eaten={eaten} targets={targets} hasTargets={n.hasTargets} kicker={n.hasTargets ? paceWord : past ? `Calories · ${dayWord}` : 'Calories today'} kickerColor={n.hasTargets ? paceColor : A.muted} />
+        <DayTop past={past} eaten={eaten} targets={targets} hasTargets={n.hasTargets} kicker={n.hasTargets ? paceWord : past ? `Calories · ${dayWord}` : 'Calories today'} kickerColor={n.hasTargets ? paceColor : A.muted} onPress={() => setDayOpen(true)} />
 
         {/* No targets yet (a new account): what they ate, and where targets come from. Never the app's defaults. */}
         {!n.hasTargets && (
@@ -292,6 +297,7 @@ export default function NutritionToday() {
 
       </ScrollView>
     </View>
+    {dayOpen && <MealSheet meal={{ label: past ? dateLine : 'Today', items: meals.flatMap((m) => m.items), eaten }} onClose={() => setDayOpen(false)} />}
     {shownMeal && (
       <MealSheet
         meal={shownMeal}
