@@ -42,7 +42,7 @@ type Props = {
   onAdd: (food: Food, servings: number) => void;
   /** Open straight on the barcode scanner. */
   startOnScan?: boolean;
-  /** The size step's button. Default "Add to plate". */
+  /** The size step's button. Default "Add". */
   addLabel?: string;
   /** Skip the size step: hand back the food as soon as it's tapped (pantry, grocery). */
   pickOnly?: boolean;
