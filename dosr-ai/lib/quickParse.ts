@@ -9,7 +9,21 @@ import { FOOD_DB, OZ_G, portionMult, portionOf, servGrams, type Food } from './f
 
 /** unsure: words were said that the picked food doesn't cover ("chicken breast rice" -> Chicken Breast,
  *  rice dropped), so the row asks to be checked instead of looking certain (voice, 11-10). */
-export type Parsed = { text: string; food: Food | null; servings: number; guessedSize: boolean; unsure?: boolean };
+export type Parsed = {
+  text: string;
+  food: Food | null;
+  servings: number;
+  guessedSize: boolean;
+  unsure?: boolean;
+  /** The food words alone ("fairlife 2% milk" from "a glass of fairlife 2% milk"): what the database is asked. */
+  phrase?: string;
+  /** The amount said, kept so a database row can be sized the same way (sizeFor). */
+  qty?: number | null;
+  unit?: string | null;
+  /** The phone's own match is sure (its name is the words said, or starts with them) and no brand was named:
+   *  no need to ask the database. Otherwise Quick log asks it, like the Food page does (12-07). */
+  strong?: boolean;
+};
 
 const NUMBER_WORDS: Record<string, number> = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, half: 0.5, '½': 0.5, couple: 2, few: 3,
@@ -196,7 +210,98 @@ function synonymMatch(phrase: string[], foods: Food[]): Food | null {
   return rows.find((f) => f.source === 'usda' && !f.branded) ?? rows[0] ?? null;
 }
 
+// ── Ranking the built-in list (12-07) ────────────────────────────────────────
+// One order for every place the phone matches its own foods. Lower is better:
+//   0    the name is exactly the words ("egg whites" = Egg Whites)
+//   0.25 the plain-word synonym ("eggs" = Whole Eggs, "toast" = White Bread)
+//   0.5  the name is the words once plain words (cooked, whole, raw…) and brackets drop
+//        ("chicken breast" = Chicken Breast (cooked))
+//   1    the name starts with the words · 2 they're whole words in it · 3 the text is in it
+// Ties: USDA plain rows, then the shorter name. "toast" used to open on Avocado Toast (12-07).
+export function localTier(text: string, f: Food): number {
+  const said = words(text).filter((w) => !FILLER.has(w));
+  const want = said.map(stem);
+  if (!want.length) return -1;
+  const core = want.filter((w) => !PLAIN.has(w));
+  const q = core.length ? core : want;
+  const { name, full } = tokensOf(f);
+  const nm = name.length ? name : full;
+  const same = (x: string[], y: string[]) => x.length === y.length && x.every((w, i) => w === y[i]);
+  if (same(full, want)) return 0;
+  // The synonym only when its words are all that was said: "cheese" = Cheddar Cheese, but "mac and
+  // cheese" isn't cheddar.
+  const syn = SYNONYMS.find(([k]) => same(words(k).map(stem), want));
+  if (syn && syn[1].toLowerCase() === f.name.toLowerCase()) return 0.25;
+  if (same(nm, q)) return 0.5;
+  if (q.every((w, i) => nm[i] === w)) return 1;
+  if (q.every((w) => full.includes(w))) return 2;
+  const t = text.trim().toLowerCase();
+  return f.name.toLowerCase().includes(t) || (f.brand ?? '').toLowerCase().includes(t) ? 3 : -1;
+}
+/** Sure enough to skip the database: exact, the synonym, or exact once plain words drop. */
+export const sureTier = (t: number) => t >= 0 && t <= 0.5;
+const plainness = (f: Food) => (f.source === 'usda' && !f.branded ? 0 : f.brand === 'Generic' ? 1 : 2);
+/** The foods that match `text`, best first (localTier, then plain rows, then shorter names). Keeps the
+ *  given order within a tie, so a caller can put recent foods first. */
+export function rankLocal(text: string, foods: Food[]): Food[] {
+  return foods
+    .map((f, i) => ({ f, i, t: localTier(text, f) }))
+    .filter((x) => x.t >= 0)
+    .sort((a, b) => a.t - b.t || plainness(a.f) - plainness(b.f) || tokensOf(a.f).name.length - tokensOf(b.f).name.length || a.f.name.length - b.f.name.length || a.i - b.i)
+    .map((x) => x.f);
+}
+
+// Words that name a brand: a search with one always goes to the database, which has the brand's own
+// rows (the built-in list has a few branded rows at most). Lowercase, apostrophes dropped.
+const BRANDS = new Set([
+  'fairlife', 'quest', 'premier', 'chobani', 'oikos', 'kirkland', 'ghost', 'optimum', 'clif', 'rxbar', 'barebells', 'kodiak',
+  'daves', 'siggis', 'yoplait', 'dannon', 'muscle', 'core', 'think', 'oreo', 'cheerios', 'larabar',
+  'gatorade', 'celsius', 'starbucks', 'mcdonalds', 'chipotle', 'subway', 'wendys', 'chickfila', 'trader', 'costco', 'tyson',
+]);
+const namesBrand = (phrase: string[]) => phrase.some((w) => BRANDS.has(w.replace(/'/g, '')));
+
+/** How many servings `qty` `unit` of `food` is (the parser's own sizing, so a database row sizes the same way). */
+export function sizeFor(food: Food, qty: number | null | undefined, unit: string | null | undefined): { servings: number; guessedSize: boolean } {
+  const g1 = servGrams(food);
+  const n = qty ?? 1;
+  let servings: number;
+  let guessedSize = qty == null;
+  if ((unit === 'g' || unit === 'gram' || unit === 'grams') && g1) servings = n / g1;
+  else if ((unit === 'oz' || unit === 'ounce' || unit === 'ounces') && g1) servings = (n * OZ_G) / g1;
+  else if (unit && ['g', 'gram', 'grams', 'oz', 'ounce', 'ounces'].includes(unit)) {
+    // A weight for a food with no known gram weight ("1 slice"): one serving, flagged, never
+    // 60 slices for "60 g".
+    servings = portionMult(food);
+    guessedSize = true;
+  } else if (unit && TSP[unit]) {
+    // A spoon or cup amount, measured against whichever of the food's servings is a volume:
+    // the base serving ("2 tbsp") or its natural portion ("1/2 cup" of a 100 g row).
+    const want = n * TSP[unit];
+    const base = volumeTsp(food.serv);
+    const p = portionOf(food);
+    const portion = p ? volumeTsp(p.label) : null;
+    if (base) servings = want / base;
+    else if (portion) servings = (want / portion) * portionMult(food);
+    else {
+      // No volume to measure against ("1 tbsp" of chicken): one portion each, flagged.
+      servings = n * portionMult(food);
+      guessedSize = true;
+    }
+  } else {
+    servings = n * portionMult(food);
+    if (unit && ['medium', 'large', 'small', 'big', 'handful', 'bowl', 'bowls', 'scoop', 'scoops'].includes(unit) && !/whey|protein/i.test(food.name)) guessedSize = true;
+    // A count of a per-100 g row with no portion of its own ("2 eggs" of a database row): 2 x 100 g
+    // is a guess, so it says so.
+    if (!unit && qty != null && !portionOf(food) && /^\d+\s*g$/i.test(food.serv)) guessedSize = true;
+  }
+  return { servings, guessedSize };
+}
+
 function bestMatch(phrase: string[], foods: Food[]): Food | null {
+  // A sure match (exact name, the plain synonym, exact once plain words drop) wins outright, in the
+  // shared order: "toast" = White Bread, not Avocado Toast (12-07).
+  const top = rankLocal(phrase.join(' '), foods)[0];
+  if (top && sureTier(localTier(phrase.join(' '), top))) return top;
   const scored = scoreAll(phrase, foods);
   if (scored && scored.score >= THRESHOLD + USDA_BONUS) return scored.f;
   // Weak or no word match: a plain-word synonym decides before a weak USDA row does.
@@ -205,15 +310,30 @@ function bestMatch(phrase: string[], foods: Food[]): Food | null {
   return scored && scored.score >= THRESHOLD ? scored.f : null;
 }
 
+// Dishes with a join in their name stay one item ("mac and cheese" isn't mac + cheese): the join
+// becomes a made-up word the splitter skips ("zzand"), turned back into "and" for the row and the
+// database search, and left out of the phone's own matching.
+const DISH_JOIN = ' zzand ';
+const DISHES = [
+  'mac', 'macaroni and cheese', 'fish and chips', 'rice and beans', 'beans and rice', 'peanut butter and jelly', 'pb and j', 'half and half',
+  'salt and vinegar', 'chips and salsa', 'biscuits and gravy', 'chicken and waffles', 'spaghetti and meatballs', 'sweet and sour',
+  'surf and turf', 'cookies and cream', 'rum and coke', 'gin and tonic', 'beef and broccoli', 'shrimp and grits', 'pork and beans',
+].map((d) => (d === 'mac' ? /\bmac (?:and|n|&) cheese\b/gi : new RegExp(`\\b${d.replace(' and ', ' (?:and|&) ')}\\b`, 'gi')));
+const protectDishes = (t: string) => DISHES.reduce((s, re) => s.replace(re, (m) => m.replace(/ (?:and|n|&) /i, DISH_JOIN)), t);
+
 export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
   const foods = [...extra, ...FOOD_DB];
-  return text
-    .split(/,|\band\b|\bwith\b|\+|\n|;/i)
+  return protectDishes(text)
+    // "on" too: "two eggs on toast" is eggs + toast (12-07).
+    .split(/,|\band\b|\bwith\b|\bon\b|\+|\n|;/i)
     .map((s) => s.trim())
     .filter(Boolean)
-    .map((chunk) => {
-      // "way protein" / "a scoop of way": what a recognizer writes for whey.
-      const heard = /\b(protein|scoops?|shake)\b/i.test(chunk) ? chunk.replace(/\bway\b/gi, 'whey') : chunk;
+    .map((raw) => {
+      // What the row shows: the join back as "and".
+      const chunk = raw.split(DISH_JOIN).join(' and ');
+      // "way protein" / "a scoop of way": what a recognizer writes for whey. "2% milk" is a kind of
+      // milk, not 2 of them: the percent stays a word.
+      const heard = (/\b(protein|scoops?|shake)\b/i.test(raw) ? raw.replace(/\bway\b/gi, 'whey') : raw).replace(/(\d+(?:\.\d+)?)\s*%/g, '$1percent');
       const ws = words(fractions(heard));
       let qty: number | null = null;
       let unit: string | null = null;
@@ -228,45 +348,22 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
         const i = ws.findIndex((w, j) => SOUND_ALIKE[w] !== undefined && j + 1 < ws.length && !MEAL_WORDS.has(ws[j + 1]) && !FILLER.has(ws[j + 1]));
         if (i >= 0) qty = SOUND_ALIKE[ws[i]];
       }
-      const food = bestMatch(rest, foods);
-      if (!food) return { text: chunk, food: null, servings: 0, guessedSize: false };
-      const g1 = servGrams(food);
-      const n = qty ?? 1;
-      let servings: number;
-      let guessedSize = qty === null;
-      if ((unit === 'g' || unit === 'gram' || unit === 'grams') && g1) servings = n / g1;
-      else if ((unit === 'oz' || unit === 'ounce' || unit === 'ounces') && g1) servings = (n * OZ_G) / g1;
-      else if (unit && ['g', 'gram', 'grams', 'oz', 'ounce', 'ounces'].includes(unit)) {
-        // A weight for a food with no known gram weight ("1 slice"): one serving, flagged, never
-        // 60 slices for "60 g".
-        servings = portionMult(food);
-        guessedSize = true;
-      } else if (unit && TSP[unit]) {
-        // A spoon or cup amount, measured against whichever of the food's servings is a volume:
-        // the base serving ("2 tbsp") or its natural portion ("1/2 cup" of a 100 g row).
-        const want = n * TSP[unit];
-        const base = volumeTsp(food.serv);
-        const p = portionOf(food);
-        const portion = p ? volumeTsp(p.label) : null;
-        if (base) servings = want / base;
-        else if (portion) servings = (want / portion) * portionMult(food);
-        else {
-          // No volume to measure against ("1 tbsp" of chicken): one portion each, flagged.
-          servings = n * portionMult(food);
-          guessedSize = true;
-        }
-      } else {
-        servings = n * portionMult(food);
-        if (unit && ['medium', 'large', 'small', 'big', 'handful', 'bowl', 'bowls', 'scoop', 'scoops'].includes(unit) && !/whey|protein/i.test(food.name)) guessedSize = true;
-      }
+      // The database gets the words as said ("fairlife 2% milk", "mac and cheese"); the phone's own
+      // matcher gets them without the dish join.
+      const phrase = rest.join(' ').replace(/\bzzand\b/g, 'and').replace(/(\d+(?:\.\d+)?)percent/g, '$1%');
+      const own = rest.filter((w) => w !== 'zzand');
+      const food = bestMatch(own, foods);
+      if (!food) return { text: chunk, food: null, servings: 0, guessedSize: false, phrase, qty, unit, strong: false };
+      const { servings, guessedSize } = sizeFor(food, qty, unit);
+      const strong = sureTier(localTier(own.join(' '), food)) && !namesBrand(own);
       // Said words the food doesn't cover (meal words and plain synonyms aside) make the row "check this".
       const named = new Set(words(food.name).map(stem));
       const target = food.name.toLowerCase();
-      const unsure = rest.some(
+      const unsure = own.some(
         (w) =>
           !MEAL_WORDS.has(w) && !NOT_FOOD.has(w) && NUMBER_WORDS[w] === undefined && !/^\d/.test(w) &&
           !named.has(stem(w)) && !SYN_FOR.get(stem(w))?.has(target),
       );
-      return { text: chunk, food, servings, guessedSize, unsure };
+      return { text: chunk, food, servings, guessedSize, unsure, phrase, qty, unit, strong };
     });
 }
