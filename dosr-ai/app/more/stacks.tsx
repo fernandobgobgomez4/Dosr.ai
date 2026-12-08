@@ -26,7 +26,7 @@ import type { Protocol, ProtocolItem, CustomCompound } from '../../lib/AppDataCo
 import { localDateStr } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
-import { LIBRARY, CATEGORIES, type Compound } from '../../lib/compounds';
+import { LIBRARY, CATEGORIES, findCompound, type Compound } from '../../lib/compounds';
 import { Backdrop } from '../../components/Backdrop';
 import { Icon } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
@@ -1379,7 +1379,7 @@ export default function StacksScreen() {
   const { colors, accentKey } = useTheme();
   const onAccent = accentKey === 'rose' ? '#fff' : '#000';
   const router = useRouter();
-  const { protocols, doses, addProtocol, removeProtocol, duplicateProtocol, reorderProtocol, updateProtocol, hydrated } = useAppData();
+  const { protocols, doses, addProtocol, removeProtocol, duplicateProtocol, reorderProtocol, updateProtocol, hydrated, customCompounds } = useAppData();
   const { vials } = useVials();
   const win = useWinFeedback();
   const { isPaid, presentPaywall } = useRevenueCat();
@@ -1423,6 +1423,21 @@ export default function StacksScreen() {
   const compoundCount = useMemo(
     () => new Set(protocols.flatMap((p) => (p.items || []).map((i) => i.compound.toLowerCase().trim()))).size,
     [protocols],
+  );
+
+  // A compound row opens its Library page (tunneling lab, part A), pushed over this screen so
+  // Back lands here. A name the library can't place (a deleted custom) stays a plain row.
+  const onCompound = useCallback(
+    (name: string) => {
+      const c = findCompound(name, customCompounds);
+      if (!c) return undefined;
+      return () => {
+        haptic('light');
+        // Cast: the typed-routes list regenerates on the next expo start, before that it lacks this route.
+        router.push({ pathname: '/more/compound', params: { name: c.name } } as never);
+      };
+    },
+    [customCompounds, router],
   );
 
   // + : one sheet that says what a stack is and offers both ways to make one.
@@ -1538,6 +1553,7 @@ export default function StacksScreen() {
                     haptic('light');
                     setCycleId(p.id);
                   }}
+                  onCompound={onCompound}
                 />
               </Animated.View>
             ))}

@@ -7,17 +7,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { Pressable } from './Pressable';
-import Animated from 'react-native-reanimated';
 import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from './SheetDrag';
+import { KeyboardRoom, SheetKeyboard } from './SheetKeyboard';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
@@ -504,13 +502,11 @@ export function LogModal({
   return (
     <Modal visible transparent animationType={above ? 'fade' : 'slide'} statusBarTranslucent={!!above} onRequestClose={requestClose}>
       <SheetRoot>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      {/* The keyboard lifts the sheet on iOS and Android, and the form may grow to full height (SheetKeyboard, 12-08). */}
+      <SheetKeyboard>
         <Pressable style={styles.backdrop} onPress={requestClose}>
           {above}
-          <Animated.View style={[screen !== 'form' ? styles.sheetTall : styles.sheetFit, drag.style]}>
+          <KeyboardRoom closedMax={screen !== 'form' ? '100%' : '86%'} style={[screen !== 'form' ? styles.sheetTall : null, drag.style]}>
           <Pressable
             style={[
               styles.sheet,
@@ -1074,9 +1070,9 @@ export function LogModal({
             </View>
           )}
           </Pressable>
-          </Animated.View>
+          </KeyboardRoom>
         </Pressable>
-      </KeyboardAvoidingView>
+      </SheetKeyboard>
       </SheetRoot>
     </Modal>
   );
@@ -1086,12 +1082,11 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 28 /* own geometry: scroll-end clearance */ },
   // Picker and map: a tall sheet so search stays pinned at the top and a long
-  // list of compounds is visible above the keyboard (KeyboardAvoidingView lifts
-  // it clear).
+  // list of compounds is visible above the keyboard (SheetKeyboard lifts it
+  // clear).
   sheetTall: { height: '88%' },
   // The form: capped like LiteSheet (86%) and allowed to shrink, so with the keyboard up the
   // scroll gives way and the pinned Save stays on screen above it.
-  sheetFit: { maxHeight: '86%' },
   sheetShrink: { flexShrink: 1 },
   formShown: { flexShrink: 1 },
   // Hidden form: out of the flow, same width as the sheet's content (inside its padding), invisible.

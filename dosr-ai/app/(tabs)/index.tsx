@@ -59,7 +59,8 @@ import { VIAL_ID_PREFIX, useVials } from '../../lib/useVials';
 import { ACTION_LOG, ACTION_SNOOZE, snoozeReminder } from '../../lib/notifications';
 import { PREFIX } from '../../lib/notifyBudget';
 import Purchases from 'react-native-purchases';
-import { doseKey, nextVial } from '../../lib/vials';
+import { doseKey, drawOrder, nextVial } from '../../lib/vials';
+import { lowVials } from '../../lib/stackStats';
 import { LIBRARY } from '../../lib/compounds';
 import { nowHHMM } from '../../components/TimePickerField';
 import { PlayedCard, TodayHand, handColors, type CardRect, type HandKey, type HandLit, type HandPart } from '../../components/home/TodayHand';
@@ -336,6 +337,15 @@ export default function HomeScreen() {
   };
   // What a one-tap "Log it" would save: the vial's dose (else the stack's), at the next site.
   const { vials, take } = useVials();
+  // Restock in Next up (tunneling C, 12-08): the next dose's own vial, when it runs low, shows as a
+  // quiet row under it (vial at its real fill, run-out day, Vials ›) instead of only on Stacks.
+  const restock = useMemo(() => {
+    if (!next) return null;
+    const name = next.compound.toLowerCase().trim();
+    const hit = lowVials(protocols, vials, (doses || []) as Dose[]).find((l) => l.compound.toLowerCase().trim() === name);
+    const vial = hit ? drawOrder(vials, hit.compound)[0] : undefined;
+    return hit && vial ? { vial, left: hit.left, out: hit.out } : null;
+  }, [next, protocols, vials, doses]);
   const nextRoute =
     ((next && [...LIBRARY, ...(customCompounds || [])].find((c) => c.name === next.compound)) as { route?: string } | undefined)?.route || 'SubQ';
   const { site: nextSiteForLog } = useNextSite(next?.compound, nextRoute);
@@ -950,6 +960,7 @@ export default function HomeScreen() {
         ) : (
           <NextUpCard
             item={nextUp}
+            restock={nextUp.key === 'dose' && restock ? { ...restock, onPress: () => router.push('/more/calc?tab=vials' as never) } : null}
             onStacks={skipsCompounds || inFirstWeek ? undefined : goStacks}
             week={showGuide ? firstDay : null}
             alt={guideAlt}

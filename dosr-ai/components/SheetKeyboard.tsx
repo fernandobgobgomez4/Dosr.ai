@@ -1,0 +1,159 @@
+// Sheets and the keyboard (1.0.9 tunneling E, 12-08). Before, every sheet wrapped itself in a
+// KeyboardAvoidingView that only ran on iOS, so on Android the keyboard covered the lower rows and
+// the Log / Done button, and on iOS a tall sheet still hid rows under it.
+//
+// The rule now, for every sheet built on this: while a text field is focused the sheet may grow to
+// the full height above the keyboard, and the focused field, the rows it makes and the footer button
+// stay visible. Nothing usable sits under the keyboard, on iOS or Android.
+//
+// How: the keyboard's height comes from the Keyboard events; how much of it actually covers the
+// sheet is measured, not assumed. If the window already shrank for the keyboard (Android resize
+// mode), the sheet's container got shorter by that much and only the rest is padded. So it is right
+// whether or not the OS moved anything itself.
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import Animated from 'react-native-reanimated';
+import { Keyboard, LayoutAnimation, Platform, TextInput, View, type DimensionValue, type KeyboardEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SPACE } from '../lib/theme';
+
+type KeyboardSheet = {
+  /** The keyboard is up. */
+  open: boolean;
+  /** The tallest the sheet can be with the keyboard up (under the status bar, above the keyboard), or null when closed. */
+  room: number | null;
+};
+
+const Ctx = createContext<KeyboardSheet>({ open: false, room: null });
+/** Read inside a SheetKeyboard: whether the keyboard is up and how tall the sheet may grow. */
+export const useSheetKeyboard = () => useContext(Ctx);
+
+const SHOW = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+const HIDE = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+/**
+ * Stands in for KeyboardAvoidingView around a sheet. Fills its parent (flex 1); its children lay out
+ * as before. While the keyboard is up it pads its bottom by exactly the part of the keyboard that
+ * covers it, and tells the sheet (useSheetKeyboard) how much room there is.
+ */
+export function SheetKeyboard({ children, style, pointerEvents }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; pointerEvents?: 'box-none' | 'auto' }) {
+  const insets = useSafeAreaInsets();
+  const [kb, setKb] = useState(0);
+  const [h, setH] = useState(0);
+  // The container's height with the keyboard down: anything it loses later is the OS resizing for us.
+  const base = useRef(0);
+  const last = useRef(0);
+  useEffect(() => {
+    // The keyboard's curve only when its height really changes: a second show at the same height
+    // (moving between fields) would leave a pending animation for the next unrelated layout.
+    const set = (next: number, e?: KeyboardEvent) => {
+      if (next === last.current) return;
+      last.current = next;
+      if (Platform.OS === 'ios' && e?.duration) {
+        LayoutAnimation.configureNext({ duration: e.duration, update: { type: LayoutAnimation.Types.keyboard } });
+      }
+      setKb(next);
+    };
+    const show = Keyboard.addListener(SHOW, (e) => set(e.endCoordinates.height, e));
+    const hide = Keyboard.addListener(HIDE, (e) => set(0, e));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const onLayout = (e: LayoutChangeEvent) => {
+    const next = e.nativeEvent.layout.height;
+    if (!kb || !base.current) base.current = next;
+    setH(next);
+  };
+  // Android reports the keyboard WITHOUT the navigation bar under it (RN 0.81: ime minus bars), and
+  // with edge-to-edge the sheet's window reaches the screen's bottom edge, behind that bar: so the
+  // bar's height goes back in, or a 3-button bar's worth of the footer sits under the keyboard
+  // (verifier 12-08). iOS reports the whole keyboard. A window that really did resize took its
+  // share already (shrunk).
+  const full = kb ? kb + (Platform.OS === 'android' ? insets.bottom : 0) : 0;
+  const shrunk = kb && base.current ? Math.max(0, base.current - h) : 0;
+  const pad = kb ? Math.max(0, full - shrunk) : 0;
+  const open = kb > 0;
+  const room = open && h ? Math.max(0, h - pad - insets.top - SPACE.sm) : null;
+  const value = useMemo(() => ({ open, room }), [open, room]);
+  return (
+    <Ctx.Provider value={value}>
+      <View style={[{ flex: 1 }, style, { paddingBottom: pad }]} onLayout={onLayout} pointerEvents={pointerEvents}>
+        {children}
+      </View>
+    </Ctx.Provider>
+  );
+}
+
+type Scrollable = { scrollTo: (o: { y: number; animated?: boolean }) => void; getInnerViewRef?: () => unknown };
+type Box = (x: number, y: number, w: number, h: number) => void;
+type Measurable = { measureInWindow: (cb: Box) => void; measureLayout?: (rel: unknown, ok: Box, fail: () => void) => void };
+
+/**
+ * Keeps the focused field on screen inside a sheet's scroll, and as much of what's under it as fits
+ * (Quick log's rows appear under its text box). Call from the scroll's host with the scroll's ref, its
+ * frame view's ref and its live offset / content height; runs when the keyboard comes up, when the
+ * content changes size and when the visible area changes.
+ */
+export function useKeepFocusVisible(
+  scroll: React.RefObject<Scrollable | null>,
+  frame: React.RefObject<View | null>,
+  offset: () => number,
+  contentH: number,
+  viewH: number,
+) {
+  const { open } = useSheetKeyboard();
+  const lastH = useRef(contentH);
+  useEffect(() => {
+    const grew = contentH > lastH.current + 1;
+    lastH.current = contentH;
+    if (!open || !viewH) return;
+    const id = setTimeout(() => {
+      const input = TextInput.State.currentlyFocusedInput() as unknown as Measurable | null;
+      if (!input) return;
+      const place = (fieldTop: number, ih: number, height: number) => {
+        const at = offset();
+        const fieldBottom = fieldTop + ih;
+        const max = Math.max(0, contentH - height);
+        const gap = SPACE.md;
+        const visible = fieldTop >= at && fieldBottom <= at + height;
+        let y = at;
+        if (!visible) {
+          // Off screen or cut (under the keyboard too): the least scroll that shows it whole.
+          y = fieldBottom + gap > at + height ? fieldBottom + gap - height : fieldTop - gap;
+        } else if (grew) {
+          // On screen and the content just grew (Quick log's rows under its box): show the new rows,
+          // as far as the field can go without leaving the top. Never on a plain focus (verifier).
+          y = Math.max(at, Math.min(max, fieldTop - gap));
+        }
+        y = Math.max(0, Math.min(max, y));
+        if (Math.abs(y - at) > 2) scroll.current?.scrollTo({ y, animated: true });
+      };
+      // Asked of the scroll's own content: a field that isn't inside it (the footer's) fails and is
+      // left alone, wherever it sits on screen, and one pushed under the keyboard still counts.
+      const inner = scroll.current?.getInnerViewRef?.();
+      if (inner && input.measureLayout) {
+        input.measureLayout(inner, (_x, y, _w, ih) => ih && place(y, ih, viewH), () => {});
+        return;
+      }
+      const box = frame.current;
+      if (!box) return;
+      box.measureInWindow((_x, top, _w, height) => {
+        input.measureInWindow((_ix, iy, _iw, ih) => {
+          if (iy + ih < top - 1 || iy > top + height + 1 || !ih) return;
+          place(iy - top + offset(), ih, height);
+        });
+      });
+    }, Platform.OS === 'ios' ? 60 : 120);
+    return () => clearTimeout(id);
+  }, [open, contentH, viewH, scroll, frame, offset]);
+}
+
+/**
+ * The sheet's own (animated) frame: its usual max height with the keyboard down, and all the room
+ * there is with it up, so the field, the rows under it and the footer button all fit above it.
+ */
+export function KeyboardRoom({ closedMax, style, children }: { closedMax: DimensionValue; style?: StyleProp<ViewStyle> | StyleProp<ViewStyle>[]; children: React.ReactNode }) {
+  const { open, room } = useSheetKeyboard();
+  return <Animated.View style={[style, { maxHeight: open && room ? room : closedMax }]}>{children}</Animated.View>;
+}

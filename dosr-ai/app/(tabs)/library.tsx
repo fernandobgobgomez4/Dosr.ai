@@ -38,12 +38,17 @@ import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
 import { haptic } from '../../lib/haptics';
 import { confirm } from '../../lib/dialogs';
-import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../../lib/theme';
+import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 
 import { Icon, type IconName } from '../../components/Icon';
 import { GlossaryText } from '../../components/Glossary';
 import { MechanismAnim, compoundMechType } from '../../components/MechanismAnim';
+import { RunCard } from '../../components/library/RunCard';
+import { LessonTrail } from '../../components/learn/LessonTrail';
+import { useLessons } from '../../lib/learn/content';
+import { doseTrail, isHeld } from '../../lib/learn/families';
+import { nameStandsFor } from '../../lib/compoundNames';
 import { Bounce } from '../../components/Bounce';
 import { useWinFeedback } from '../../components/winFeedback';
 import { SYMPTOMS, symIcon, type Symptom } from '../../lib/symptoms';
@@ -344,7 +349,8 @@ function StackPickerSheet({
   );
 }
 
-function DetailView({ compound, onBack }: { compound: Compound; onBack: () => void }) {
+// Also opened from a compound row in Stacks (app/more/compound.tsx), with Back returning there.
+export function DetailView({ compound, onBack }: { compound: Compound; onBack: () => void }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
   const win = useWinFeedback();
@@ -373,6 +379,14 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
   const showDosing = detail.dosing.trim().length > 0;
   const showBenefits = detail.benefits.length > 0;
   const showSideEffects = detail.sideEffects.length > 0;
+  // What the name stands for (BPC = Body Protection Compound); catalogue names only.
+  const standsFor = compound.custom ? undefined : nameStandsFor(compound.name);
+  // The Dose home's trail (vial lessons) on anything taken by needle; an oral or nasal one has none.
+  const lessons = useLessons();
+  const trail = useMemo(
+    () => (/^(subq|im|iv)$/i.test((compound.route || '').trim()) ? doseTrail(lessons) : []),
+    [lessons, compound.route],
+  );
 
   // Permanent, so it keeps a confirm, now the app's own sheet (Fernando 11-18, "1-B").
   // Stacks that hold it lose the item too, and the confirm names them (C7 #11): a
@@ -616,6 +630,14 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
                 </View>
               )}
             </View>
+            {!!standsFor && (
+              <Text
+                maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                style={{ fontSize: SIZE.sm, color: colors.text, fontFamily: fonts.medium, marginTop: SPACE.xs }}
+              >
+                {standsFor}
+              </Text>
+            )}
             <Text
               style={{
                 fontSize: SIZE.xs,
@@ -689,6 +711,9 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
             </View>
           ))}
         </View>
+
+        {/* Since you started: only when it's in one of their stacks (draws nothing otherwise) */}
+        <RunCard compound={compound.name} />
 
         {/* Add to stack */}
         <View>
@@ -793,97 +818,64 @@ function DetailView({ compound, onBack }: { compound: Compound; onBack: () => vo
           </Animated.View>
         )}
 
-        {/* Benefits — hidden when a custom compound supplies none. */}
-        {showBenefits && (
+        {/* Benefits | Side effects as one T-table (tunneling lab, part A): the same catalogue
+            lines as before, side by side. Hidden when a custom compound supplies neither. */}
+        {(showBenefits || showSideEffects) && (
           <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(200)}>
-          {sectionHeader('Benefits', C.em, 'check')}
-          <View style={{ gap: SPACE.xs }}>
-            {detail.benefits.map((b, i) => ( // index key: static list (compound reference text)
-              <View
-                key={i}
-                style={{
-                  flexDirection: 'row',
-                  gap: SPACE.sm,
-                  paddingVertical: SPACE.sm,
-                  paddingHorizontal: SPACE.md,
-                  backgroundColor: 'rgba(16,185,129,0.06)',
-                  borderWidth: 1,
-                  borderColor: 'rgba(16,185,129,0.18)',
-                  borderRadius: RADIUS.sm,
-                }}
-              >
-                <Text
-                  style={{
-                    color: C.em,
-                    fontWeight: '800',
-                    fontFamily: fonts.mono,
-                    fontSize: SIZE.xs,
-                    lineHeight: 16.675,
-                  }}
-                >
-                  +
-                </Text>
-                <Text
-                  style={{
-                    flex: 1,
-                    fontSize: SIZE.xs,
-                    color: colors.text,
-                    lineHeight: 16.675,
-                    fontFamily: fonts.regular,
-                  }}
-                >
-                  <GlossaryText>{b}</GlossaryText>
-                </Text>
+            <View
+              style={{
+                marginTop: SPACE.lg,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: RADIUS.md,
+                overflow: 'hidden',
+              }}
+            >
+              <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                <View style={{ flex: 1, minWidth: 0, padding: SPACE.md }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.kicker, color: C.em }}>
+                    Benefits
+                  </Text>
+                </View>
+                <View style={{ width: 1, backgroundColor: colors.border }} />
+                <View style={{ flex: 1, minWidth: 0, padding: SPACE.md }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.kicker, color: C.red }}>
+                    Side effects
+                  </Text>
+                </View>
               </View>
-            ))}
-          </View>
+              <View style={{ flexDirection: 'row' }}>
+                {[detail.benefits, detail.sideEffects].map((col, c) => ( // index key: the two fixed columns
+                  <React.Fragment key={c}>
+                    {c === 1 && <View style={{ width: 1, backgroundColor: colors.border }} />}
+                    <View style={{ flex: 1, minWidth: 0, padding: SPACE.md, gap: SPACE.md }}>
+                      {col.length === 0 ? (
+                        <Text style={{ ...TYPE.caption, color: colors.muted }}>Not filled in</Text>
+                      ) : (
+                        col.map((line, i) => ( // index key: static list (compound reference text)
+                          <Text
+                            key={i}
+                            style={{ fontSize: SIZE.xs, color: colors.text, lineHeight: 16.675, fontFamily: fonts.regular }}
+                          >
+                            <GlossaryText>{line}</GlossaryText>
+                          </Text>
+                        ))
+                      )}
+                    </View>
+                  </React.Fragment>
+                ))}
+              </View>
+            </View>
           </Animated.View>
         )}
 
-        {/* Side Effects — hidden when a custom compound supplies none. */}
-        {showSideEffects && (
+        {/* Learn: the Dose home's own trail (same dots, same Start button), next lesson lit.
+            A lesson still being re-checked stays on it, flagged "Being updated". */}
+        {trail.length > 0 && (
           <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(270)}>
-          {sectionHeader('Side Effects', C.red, 'warn')}
-          <View style={{ gap: SPACE.xs }}>
-            {detail.sideEffects.map((s, i) => ( // index key: static list (compound reference text)
-              <View
-                key={i}
-                style={{
-                  flexDirection: 'row',
-                  gap: SPACE.sm,
-                  paddingVertical: SPACE.sm,
-                  paddingHorizontal: SPACE.md,
-                  backgroundColor: colors.redDim,
-                  borderWidth: 1,
-                  borderColor: colors.redLine,
-                  borderRadius: RADIUS.sm,
-                }}
-              >
-                <Text
-                  style={{
-                    color: C.red,
-                    fontWeight: '800',
-                    fontFamily: fonts.mono,
-                    fontSize: SIZE.xs,
-                    lineHeight: 16.675,
-                  }}
-                >
-                  −
-                </Text>
-                <Text
-                  style={{
-                    flex: 1,
-                    fontSize: SIZE.xs,
-                    color: colors.text,
-                    lineHeight: 16.675,
-                    fontFamily: fonts.regular,
-                  }}
-                >
-                  <GlossaryText>{s}</GlossaryText>
-                </Text>
-              </View>
-            ))}
-          </View>
+            {sectionHeader('Learn', cmcol, 'book')}
+            <LessonTrail lessons={trail} held={isHeld} />
           </Animated.View>
         )}
 

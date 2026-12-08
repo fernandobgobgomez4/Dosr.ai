@@ -18,6 +18,9 @@ import { haptic } from '../../lib/haptics';
 import { Btn, useOnAccent } from '../nutrition/kit';
 import { onPartColor, type HandKey } from './TodayHand';
 import { WeekBar } from './FirstWeekGuide';
+import { VialGlyph } from '../VialGlyph';
+import { shortDay } from '../../lib/stackStats';
+import type { Vial } from '../../lib/vials';
 
 export type NextUp = {
   kicker: string;
@@ -34,6 +37,7 @@ export type NextUp = {
 export function NextUpCard({
   item,
   onStacks,
+  restock,
   week,
   alt,
   onHide,
@@ -41,6 +45,8 @@ export function NextUpCard({
 }: {
   item: NextUp;
   onStacks?: () => void;
+  /** The next dose's vial running low: a quiet row under a divider, in the dose's colour (never amber). */
+  restock?: { vial: Vial; left: number; out: string | null; onPress: () => void } | null;
   /** Day 1-7 of the first week: the week bar, one full-width button, the accent edge. */
   week?: number | null;
   /** A quiet link under the button (the first log: learn it before doing it). */
@@ -122,6 +128,28 @@ export function NextUpCard({
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.altText, { color: colors.em }]}>{alt.label}</Text>
         </Pressable>
       ) : null}
+      {restock ? (
+        <Pressable
+          onPress={() => {
+            haptic('light');
+            restock.onPress();
+          }}
+          accessibilityRole="link"
+          accessibilityLabel={`${restock.left === 0 ? 'Vial empty' : `${restock.left} dose${restock.left === 1 ? '' : 's'} left`}${restock.out ? `, runs out ${shortDay(restock.out)}` : ''}. Open vials`}
+          style={[styles.restock, { borderTopColor: colors.border }]}
+        >
+          <VialGlyph vial={restock.vial} height={44} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.restockTitle, { color: colors.text }]}>
+              {restock.left === 0 ? 'Vial empty' : `${restock.left} dose${restock.left === 1 ? '' : 's'} left`}
+            </Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.restockSub, { color: colors.mutedHi }]}>
+              {restock.left === 0 ? 'Restock before this dose' : restock.out ? `Runs out ${shortDay(restock.out)}` : 'Running low'}
+            </Text>
+          </View>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.altText, { color: item.color }]}>Vials ›</Text>
+        </Pressable>
+      ) : null}
       {children}
     </View>
   );
@@ -143,6 +171,10 @@ const styles = StyleSheet.create({
   // card's bottom padding even when it's the last thing in it.
   alt: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: SPACE.xs, marginBottom: -SPACE.sm },
   altText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
+  // Restock (tunneling C): under a hairline, quiet, the vial drawing on the left.
+  restock: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderTopWidth: StyleSheet.hairlineWidth, marginTop: SPACE.md, paddingTop: SPACE.md, minHeight: 44 },
+  restockTitle: { fontSize: SIZE.sm, fontFamily: fonts.bold },
+  restockSub: { fontSize: SIZE.xs, fontFamily: fonts.regular, marginTop: 1 },
   // The old First Week card's Hide, as it was.
   hide: { fontSize: SIZE.xs, fontFamily: fonts.bold, letterSpacing: 0.6, textTransform: 'uppercase' },
 });

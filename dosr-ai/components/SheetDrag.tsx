@@ -10,12 +10,13 @@
 //
 // Rules: down past 110 px or a quick flick closes; anything less springs back.
 // Sideways moves fail the drag, so sliders and swipeable rows keep working.
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../lib/motion';
 import { View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView, type GestureType } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { SPACE } from '../lib/theme';
+import { useKeepFocusVisible } from './SheetKeyboard';
 
 const CLOSE_PX = 110;
 const CLOSE_VELOCITY = 900;
@@ -39,6 +40,8 @@ export type SheetDrag = {
   body: GestureType;
   native: GestureType;
   onScroll: ReturnType<typeof useAnimatedScrollHandler>;
+  /** The body scroll's offset (keeps a focused field in view, SheetKeyboard). */
+  scrollY: SharedValue<number>;
 };
 
 /**
@@ -108,7 +111,7 @@ export function useSheetDrag(onClose: () => void, opts?: { enter?: boolean }): S
     scrollY.value = e.contentOffset.y;
   });
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
-  return { style, y, drop, onScroll, ...gestures };
+  return { style, y, drop, onScroll, scrollY, ...gestures };
 }
 
 /** Gestures inside a React Native <Modal> need their own root on Android. */
@@ -134,12 +137,41 @@ export function SheetGrip({ drag, color, children, style }: { drag: SheetDrag; c
 }
 
 /** The sheet's scrolling body: pulling down once it's at the top drags the sheet. `scrollRef` scrolls it from code. */
-export function SheetScroll({ drag, children, scrollRef, ...props }: ScrollViewProps & { drag: SheetDrag; children: React.ReactNode; scrollRef?: React.Ref<Animated.ScrollView> }) {
+export function SheetScroll({ drag, children, scrollRef, onContentSizeChange, onLayout, ...props }: ScrollViewProps & { drag: SheetDrag; children: React.ReactNode; scrollRef?: React.Ref<Animated.ScrollView> }) {
+  // Its own handle on the scroll too, so a focused field can be kept above the keyboard.
+  const own = useRef<Animated.ScrollView | null>(null);
+  const frame = useRef<View | null>(null);
+  const [contentH, setContentH] = useState(0);
+  const [viewH, setViewH] = useState(0);
+  const ref = useCallback(
+    (node: Animated.ScrollView | null) => {
+      own.current = node;
+      if (typeof scrollRef === 'function') scrollRef(node);
+      else if (scrollRef) (scrollRef as React.MutableRefObject<Animated.ScrollView | null>).current = node;
+    },
+    [scrollRef],
+  );
+  const offset = useCallback(() => drag.scrollY.value, [drag.scrollY]);
+  useKeepFocusVisible(own as React.RefObject<Animated.ScrollView | null>, frame, offset, contentH, viewH);
   return (
     <GestureDetector gesture={drag.body}>
-      <View collapsable={false} style={{ flexShrink: 1 }}>
+      <View ref={frame} collapsable={false} style={{ flexShrink: 1 }}>
         <GestureDetector gesture={drag.native}>
-          <Animated.ScrollView ref={scrollRef} {...props} bounces={false} onScroll={drag.onScroll} scrollEventThrottle={16}>
+          <Animated.ScrollView
+            ref={ref}
+            {...props}
+            onContentSizeChange={(w, hh) => {
+              setContentH(hh);
+              onContentSizeChange?.(w, hh);
+            }}
+            onLayout={(e) => {
+              setViewH(e.nativeEvent.layout.height);
+              onLayout?.(e);
+            }}
+            bounces={false}
+            onScroll={drag.onScroll}
+            scrollEventThrottle={16}
+          >
             {children}
           </Animated.ScrollView>
         </GestureDetector>

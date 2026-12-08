@@ -229,6 +229,7 @@ export function StackCard({
   onOpen,
   onMenu,
   onCycle,
+  onCompound,
 }: {
   protocol: Protocol;
   color: string;
@@ -239,6 +240,8 @@ export function StackCard({
   onOpen: () => void;
   onMenu: () => void;
   onCycle: () => void;
+  /** Opens that compound's Library page; left out (or undefined for a name) = the row isn't tappable. */
+  onCompound?: (compound: string) => (() => void) | undefined;
 }) {
   const { colors } = useTheme();
   const depth = useDepth();
@@ -353,8 +356,17 @@ export function StackCard({
             const left = dosesLeft(vials, it.compound);
             const hasVial = vials.some((v) => v.compound.toLowerCase().trim() === it.compound.toLowerCase().trim());
             const warn = low.find((l) => l.compound.toLowerCase().trim() === it.compound.toLowerCase().trim());
+            const open = onCompound?.(it.compound);
             return (
-              <View key={`${it.compound}-${j}`} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: PAD, paddingVertical: SPACE.md, borderTopWidth: 1, borderTopColor: colors.border }}>
+              <Pressable
+                key={`${it.compound}-${j}`}
+                onPress={open}
+                disabled={!open}
+                feel="dim"
+                accessibilityRole={open ? 'button' : undefined}
+                accessibilityLabel={open ? `Open ${it.compound}` : undefined}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: PAD, paddingVertical: SPACE.md, borderTopWidth: 1, borderTopColor: colors.border }}
+              >
                 <View style={{ width: 3, height: 30, borderRadius: 2, backgroundColor: capColor(it.compound) }} />
                 <View style={{ flex: 1, minWidth: 0, gap: SPACE.xs }}>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white }}>
@@ -375,7 +387,7 @@ export function StackCard({
                     <DayCell key={i} state={s} color={color} today={i === todayIdx} />
                   ))}
                 </View>
-              </View>
+              </Pressable>
             );
           })}
         </View>

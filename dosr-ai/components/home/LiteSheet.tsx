@@ -5,7 +5,7 @@
 // from: 'kit' is Alex's nutrition/water sheet (2 px line), 'modal' is Log Dose /
 // Log a lift (1 px border). Both take RADIUS.sheet corners and the one SCRIM (A3, 11-26).
 import React, { useEffect } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Text, View } from 'react-native';
+import { Modal, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
@@ -13,6 +13,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useKit, BOLD } from '../nutrition/kit';
 import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
+import { KeyboardRoom, SheetKeyboard } from '../SheetKeyboard';
 import { liteSheetMounted } from '../../lib/liteSheetOpen';
 
 export function LiteSheet({
@@ -56,8 +57,9 @@ export function LiteSheet({
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
       </Animated.View>
       {above}
-      <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none">
-        <Animated.View style={[{ maxHeight: '86%' }, drag.style]}>
+      {/* The keyboard lifts the sheet on iOS and Android and lets it grow to full height (SheetKeyboard, 12-08). */}
+      <SheetKeyboard style={{ justifyContent: 'flex-end' }} pointerEvents="box-none">
+        <KeyboardRoom closedMax="86%" style={drag.style}>
         <Animated.View
           style={[
             {
@@ -91,13 +93,13 @@ export function LiteSheet({
               </Pressable>
             </View>
           </SheetGrip>
-          <SheetScroll drag={drag} scrollRef={scrollRef} automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }}>
+          <SheetScroll drag={drag} scrollRef={scrollRef} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }}>
             {children}
           </SheetScroll>
           {footer ? <View style={{ paddingHorizontal: SPACE.lg, paddingBottom: 30 /* own geometry: scroll-end clearance */, paddingTop: SPACE.sm, gap: SPACE.sm }}>{footer}</View> : <View style={{ height: 0 }} />}
         </Animated.View>
-        </Animated.View>
-      </KeyboardAvoidingView>
+        </KeyboardRoom>
+      </SheetKeyboard>
       {overlay}
       </SheetRoot>
     </Modal>

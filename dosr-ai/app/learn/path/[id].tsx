@@ -8,17 +8,14 @@
 // lab), then a shelf with the rest of its lessons.
 // The old path ids still open, so a saved link keeps working.
 import React, { useRef } from 'react';
-import { MOTION } from '../../../lib/motion';
 import { ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import { AnimatedRing } from '../../../components/AnimatedRing';
 import { Icon } from '../../../components/Icon';
 import { Pressable } from '../../../components/Pressable';
-import { LessonDot } from '../../../components/learn/LessonDot';
+import { LessonTrail } from '../../../components/learn/LessonTrail';
 import { useTheme } from '../../../lib/ThemeContext';
-import { useOnAccent } from '../../../components/nutrition/kit';
 import { haptic } from '../../../lib/haptics';
 import { CARD_DEPTH } from '../../../lib/depth';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../../lib/theme';
@@ -30,7 +27,6 @@ import { pathScore, useLearnProgress } from '../../../lib/learn/progress';
 
 export default function PathScreen() {
   const { colors, accentKey } = useTheme();
-  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C5 #3)
   const router = useRouter();
   // One push per 800 ms: a double tap opened the lesson twice (LearnHome does the same).
   const lastPush = useRef(0);
@@ -45,7 +41,6 @@ export default function PathScreen() {
   const tint = fam ? partColors(accentKey)[fam.id] : colors.em;
   const { stateOf } = useLearnProgress();
   const score = pathScore(ringLessons, stateOf);
-  const nextIdx = lessons.findIndex((l) => stateOf(l) !== 'done');
   const close = () => (router.canGoBack() ? router.back() : router.replace('/social'));
 
   // An unknown id (a stale or deep link) or a held path: say so instead of an empty
@@ -94,67 +89,7 @@ export default function PathScreen() {
           </View>
         </View>
 
-        <View>
-          {lessons.map((l, k) => {
-            const st = stateOf(l);
-            const isNext = k === nextIdx;
-            const last = k === lessons.length - 1;
-            return (
-              <Animated.View key={l.id} entering={FadeInDown.duration(MOTION.duration.base).delay(Math.min(k, 6) * 45)}>
-                <Pressable
-                  feel="dim"
-                  onPress={() => {
-                    if (Date.now() - lastPush.current < 800) return;
-                    lastPush.current = Date.now();
-                    haptic('light');
-                    router.push({ pathname: '/learn/[id]', params: st === 'half' ? { id: l.id, at: 'end' } : { id: l.id } });
-                  }}
-                  style={{ flexDirection: 'row', gap: SPACE.md, paddingBottom: last ? 0 : SPACE.lg }}
-                >
-                  {!last ? (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        left: 14,
-                        top: 30,
-                        bottom: 0,
-                        width: 2,
-                        backgroundColor: st === 'done' ? colors.emLine : colors.border,
-                      }}
-                    />
-                  ) : null}
-                  <LessonDot state={st} n={k + 1} next={isNext && st === 'new'} />
-                  <View style={{ flex: 1, paddingTop: SPACE.xs, gap: SPACE.xs }}>
-                    <Text style={{ ...TYPE.rowTitle, color: st === 'new' && !isNext ? colors.text : colors.white }}>{l.title}</Text>
-                    <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
-                      {st === 'half' ? 'Read · do it to finish' : `${l.minutes} min`}
-                    </Text>
-                    {isNext ? (
-                      <View
-                        style={{
-                          marginTop: SPACE.sm,
-                          alignSelf: 'flex-start',
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: SPACE.sm,
-                          backgroundColor: colors.em,
-                          borderRadius: RADIUS.md,
-                          paddingHorizontal: SPACE.md,
-                          minHeight: 36,
-                        }}
-                      >
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: onAccent }}>
-                          {st === 'half' ? 'Finish it' : 'Start'}
-                        </Text>
-                        <Icon name="chevR" size={12} color={onAccent} strokeWidth={2.6} />
-                      </View>
-                    ) : null}
-                  </View>
-                </Pressable>
-              </Animated.View>
-            );
-          })}
-        </View>
+        <LessonTrail lessons={lessons} />
 
         {shelf.length && fam ? (
           <View style={{ gap: SPACE.sm }}>
