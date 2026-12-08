@@ -48,7 +48,6 @@ type Props = {
   /** Skip the size step: hand back the food as soon as it's tapped (pantry, grocery). */
   pickOnly?: boolean;
   /** The host closes on every add (Home): one Add button, no "add and go back". */
-  oneShot?: boolean;
   /** Show the Recipes tab; picking one logs a serving of it. */
   onAddRecipe?: (recipe: Recipe) => void;
   /** Open already searching this (Quick log's swap: the item's words, so its full result list shows). */
@@ -61,7 +60,7 @@ type Open = { food: Food; servings: number; key: string };
 const r0 = (n: number) => Math.round(n);
 const FOOD_IDS = new Set(FOOD_DB.map((f) => f.id));
 
-export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, startOnScan, addLabel, pickOnly, onAddRecipe, oneShot, query }: Props) {
+export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, startOnScan, addLabel, pickOnly, onAddRecipe, query }: Props) {
   const k = useKit();
   const kitchen = useKitchen();
   const [macro, setMacro] = useState<Macro>(initialMacro);
@@ -178,7 +177,6 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
         label={addLabel ?? 'Add to plate'}
         onChange={(s) => setOpen({ ...open, servings: s })}
         onCollapse={() => setOpen(null)}
-        oneShot={oneShot}
         onAdd={(close) => {
           onAdd(food, open.servings, close);
           setOpen(null);
@@ -337,7 +335,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
 
       {!expanded && (
         <Pressable onPress={() => setFull(true)} accessibilityRole="button" feel="none">
-          <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>Tap a food to size it · drag one from the tray onto the plate · see all ›</Text>
+          <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>Tap a food to size it · see all ›</Text>
         </Pressable>
       )}
 
@@ -589,7 +587,6 @@ function SizeCard({
   onChange,
   onCollapse,
   onAdd,
-  oneShot,
 }: {
   food: Food;
   servings: number;
@@ -601,7 +598,6 @@ function SizeCard({
   onChange: (servings: number) => void;
   onCollapse: () => void;
   onAdd: (close: boolean) => void;
-  oneShot?: boolean;
 }) {
   const k = useKit();
   const m = macroOf(macro);
@@ -746,11 +742,6 @@ function SizeCard({
 
       <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
         <Btn label={label} onPress={() => onAdd(false)} kind="color" color={m.color} size="lg" flex={1} disabled={!(servings > 0)} />
-        {!oneShot && <IconBtn label="Add and go back to the plate" onPress={() => onAdd(true)} size={46}>
-          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={k.white} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
-            <Path d="M12 5v14M5 12l7-7 7 7" />
-          </Svg>
-        </IconBtn>}
       </View>
     </View>
   );

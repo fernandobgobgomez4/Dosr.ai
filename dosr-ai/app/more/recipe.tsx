@@ -236,8 +236,8 @@ export default function RecipeScreen() {
     }
     kitchen.markMade(r.id);
     setPicking(false);
-    win.small({ title: `${r.name} on ${meal?.label.toLowerCase() ?? 'your plate'}`, icon: 'flame' });
-    router.push({ pathname: '/more/plate', params: { meal: mealId } });
+    // Logged; the toast says where. Stays on the recipe (the Plate it used to open is retired, E4).
+    win.small({ title: `${r.name} on ${meal?.label.toLowerCase() ?? 'your meal'}`, icon: 'flame' });
   };
 
   // Swap a generic ingredient for a branded one, keeping the same weight when both have one.

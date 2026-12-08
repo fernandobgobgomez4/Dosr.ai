@@ -24,7 +24,8 @@ export default function MealsScreen() {
   const k = useKit();
   const n = useNutrition();
   const kitchen = useKitchen();
-  const open = (m: MealState) => router.push({ pathname: '/more/plate', params: { meal: m.id } });
+  // A meal opens Quick log on it (the Plate is retired, E4).
+  const open = (m: MealState) => router.push({ pathname: '/more/quick-log', params: { meal: m.id } });
 
   // Calories not planned into any meal: what a snack could take.
   const spare = Math.max(0, round(n.targets.cal - n.eaten.cal - n.meals.filter((m) => m.status !== 'done').reduce((s, m) => s + Math.max(0, m.target.cal - m.eaten.cal), 0)));
@@ -201,7 +202,7 @@ export default function MealsScreen() {
                           ) : (
                             <Text style={{ fontSize: SIZE.md, ...MONO, color: k.accent }}>{round(m.eaten.cal)} kcal</Text>
                           )}
-                          <Btn label={m.items.length ? 'Continue' : 'Build this plate'} kind="primary" size="lg" onPress={() => open(m)} style={{ height: 44 }} />
+                          <Btn label={m.items.length ? 'Add more' : 'Log this meal'} kind="primary" size="lg" onPress={() => open(m)} style={{ height: 44 }} />
                         </View>
                       </View>
                     </Pressable>

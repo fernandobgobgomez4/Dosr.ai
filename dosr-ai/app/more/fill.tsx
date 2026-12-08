@@ -102,7 +102,8 @@ export default function FillScreen() {
       delete next[mealId];
       return Object.keys(next).length ? next : null;
     });
-    if (thenOpen) router.push({ pathname: '/more/plate', params: { meal: mealId } });
+    // Then straight into Quick log on that meal to add or change more (the Plate is retired, E4).
+    if (thenOpen) router.push({ pathname: '/more/quick-log', params: { meal: mealId } });
     else win.small({ title: `Added to ${n.meals.find((m) => m.id === mealId)?.label.toLowerCase() ?? 'your meal'}`, icon: 'flame' });
   };
   // A quick double tap must not log every plate twice (C3 #28), as Quick log's logAll guards.
@@ -228,7 +229,7 @@ export default function FillScreen() {
                     disabled={!!swapping}
                     left={swapping === id ? <ShutterLoader size={16} /> : <RefreshIcon color={k.white} />}
                   />
-                  <Btn label="Edit on plate" onPress={() => addMeal(id, true)} size="md" flex={1} />
+                  <Btn label="Add more" onPress={() => addMeal(id, true)} size="md" flex={1} />
                 </View>
               </Card>
             );
