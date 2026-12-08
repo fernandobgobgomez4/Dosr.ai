@@ -29,7 +29,7 @@ import { pullProfile, pushProfile } from './profileSync';
 import { pullStacks, pushStacks } from './stacksSync';
 import { pullDoseLogs, pushDoseLogs } from './doseLogsSync';
 import { prevList } from './syncRows';
-import { noteSync, resetSyncHealth, syncGen, useSyncRetry } from './syncHealth';
+import { bumpPush, noteSync, resetSyncHealth, syncGen, useSyncRetry } from './syncHealth';
 import { identifyUser } from './analytics';
 import { usePushTokenSync } from './pushToken';
 import { pullCustomCompounds, pushCustomCompounds } from './customCompoundsSync';
@@ -72,10 +72,13 @@ import {
   pushNutritionV2,
   pullKitchen,
   pushKitchen,
+  nutrientColumns,
+  LOG_LOCAL_FIELDS,
+  FOOD_LOCAL_FIELDS,
   type NutritionV2,
   type WaterV2,
 } from './nutritionSync';
-import { merge3By, merge3Record, merge3Set, pick3 } from './merge3';
+import { keepLocalFields, merge3By, merge3Record, merge3Set, pick3 } from './merge3';
 import { createWaterSync, type WaterSyncDeps } from './waterSync';
 import { usePersistentState } from './storage';
 import { scopedKey } from './localUserId';
@@ -727,21 +730,33 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!settled(nutritionLogsSnapshotRef.current, nutritionLogs)) return;
       const cloud = await pullNutritionLogs(userId);
       if (!active || !cloud || !untouched('nutritionLogs', nutritionLogs)) return;
-      const merged = mergeById(nutritionLogs, cloud);
+      // A cloud row without nutrients (before migration 0036, or from an older app) keeps the phone's.
+      const kept = keepLocalFields(nutritionLogs, mergeById(nutritionLogs, cloud), LOG_LOCAL_FIELDS);
+      const merged = kept.list;
       if (changed(nutritionLogs, merged)) setNutritionLogs(merged);
       const localOnly = nutritionLogs.some((l) => !cloud.some((x) => x.id === l.id));
-      nutritionLogsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      // Behind = the cloud has the column but lacks what the phone kept. The snapshot is then the
+      // CLOUD's view (no kept fields), so the next push upserts just those rows and deletes nothing.
+      // Never '' for this: '' = full reconcile, which deletes cloud rows another phone added since
+      // this pull. The bump makes that push run even when nothing local changed (a refresh pull).
+      const behind = kept.filled && nutrientColumns('nutrition_logs') === true;
+      nutritionLogsSnapshotRef.current = localOnly ? '' : JSON.stringify(behind ? mergeById(nutritionLogs, cloud) : merged);
       setNutritionLogsSyncReady(true);
+      if (behind && !localOnly) bumpPush('nutritionLogs');
     })();
     (async () => {
       if (!settled(customFoodsSnapshotRef.current, nutritionCustomFoods)) return;
       const cloud = await pullCustomFoods(userId);
       if (!active || !cloud || !untouched('nutritionCustomFoods', nutritionCustomFoods)) return;
-      const merged = mergeById(nutritionCustomFoods, cloud);
+      const kept = keepLocalFields(nutritionCustomFoods, mergeById(nutritionCustomFoods, cloud), FOOD_LOCAL_FIELDS);
+      const merged = kept.list;
       if (changed(nutritionCustomFoods, merged)) setNutritionCustomFoods(merged);
       const localOnly = nutritionCustomFoods.some((fd) => !cloud.some((x) => x.id === fd.id));
-      customFoodsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      // Behind: same as the food logs above (cloud's view as the snapshot, never '', then push).
+      const behind = kept.filled && nutrientColumns('nutrition_custom_foods') === true;
+      customFoodsSnapshotRef.current = localOnly ? '' : JSON.stringify(behind ? mergeById(nutritionCustomFoods, cloud) : merged);
       setCustomFoodsSyncReady(true);
+      if (behind && !localOnly) bumpPush('customFoods');
     })();
     (async () => {
       if (refresh) return; // launch-only: its snapshot is another shape, can't prove it's settled

@@ -18,6 +18,7 @@ import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { useAppData } from './AppDataContext';
 import { FOOD_DB, GOALS_DEFAULT, type Food, type FoodLog, type Goals } from './foods';
+import { foodNut, itemsNut } from './foodNutrients';
 import { ACTIVITY_FACTORS, type Demographics } from './demographics';
 import { localDateStr } from './dates';
 import { useToday } from './useToday';
@@ -318,6 +319,10 @@ export function useNutrition(dateArg?: string) {
   const eaten = items.reduce((s, i) => addTotals(s, i.t), { ...ZERO });
   // Fiber rides alongside the macros (not a plate section): the shipped goal, the logged foods' fib.
   const fiber = { eaten: items.reduce((s, i) => s + (i.food.fib || 0) * i.log.servings, 0), goal: nutritionGoals.fib };
+  // Full nutrients for the day (lib/foodNutrients.ts): only what the logged foods reported, plus how
+  // many entries lacked each nutrient, so a screen shows "—" or "partial", never a made-up zero.
+  // A meal's: itemsNut(meal.items).
+  const nutrients = useMemo(() => itemsNut(items), [items]);
 
   const isToday = date === today;
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
@@ -384,9 +389,14 @@ export function useNutrition(dateArg?: string) {
       if (!FOOD_DB.some((f) => f.id === food.id)) {
         setNutritionCustomFoods((prev) => (prev.some((f) => f.id === food.id) ? prev : [...prev, food]));
       }
+      // The entry keeps the food's nutrients as they were (per base serving), so its totals survive
+      // the food's numbers changing. A log whose food is gone entirely still drops out of `items`
+      // (macros and nutrients alike, as before), so the snapshot doesn't count then.
+      // Every path that creates a FoodLog must snapshot foodNut(food) like this.
+      const nut = foodNut(food);
       setNutritionLogs((prev) => [
         ...prev,
-        { id: newFoodLogId(), date, meal, foodId: food.id, servings },
+        { id: newFoodLogId(), date, meal, foodId: food.id, servings, ...(nut ? { nut } : {}) },
       ]);
     },
     [date, setNutritionLogs, setNutritionCustomFoods],
@@ -437,6 +447,7 @@ export function useNutrition(dateArg?: string) {
     meals,
     eaten,
     fiber,
+    nutrients,
     trainingDay,
     expectedCal,
     items,

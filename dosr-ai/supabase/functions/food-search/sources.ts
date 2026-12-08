@@ -30,9 +30,18 @@ export type SourceEnv = {
 const s200 = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '');
 
 // ── USDA FoodData Central ────────────────────────────────────────────────────
-// Only what lib/foodSearch.ts reads: kcal 208, protein 203, carbs 205, fat 204, fiber 291, and
-// the energy fallbacks 957/958 (Atwater kcal) and 268 (kJ). Search results are per 100 g.
-const KEEP = new Set(['208', '957', '958', '268', '203', '205', '204', '291']);
+// Only what the app reads: kcal 208, protein 203, carbs 205, fat 204, fiber 291, the energy
+// fallbacks 957/958 (Atwater kcal) and 268 (kJ), and (1.0.9) the full nutrients: every number in
+// lib/foodNutrients.ts NUTRIENTS[k].num (lib/foodNutrients.check.ts fails when the two drift).
+// Search results are per 100 g. Extra numbers are harmless to older apps: they map by number and
+// skip the ones they don't know. Each entry stays { nutrientNumber, value } (the unit is fixed per
+// number in FDC, so it isn't sent).
+const MACROS = ['208', '957', '958', '268', '203', '205', '204', '291'];
+const FULL = [
+  '606', '605', '645', '646', '601', '307', '269', '269.3', '539', '306', '301', '303', '304', '305', '309', '312',
+  '315', '317', '320', '401', '328', '323', '430', '404', '405', '406', '410', '415', '417', '418', '421', '262', '221',
+];
+const KEEP = new Set([...MACROS, ...FULL]);
 export function slimUsda(r: any) {
   return {
     fdcId: r?.fdcId,
@@ -159,9 +168,18 @@ function slimOff(p: any) {
       carbohydrates_100g: pick('carbohydrates_100g'),
       fat_100g: pick('fat_100g'),
       fiber_100g: pick('fiber_100g'),
+      // 1.0.9 full nutrients (lib/foodNutrients.ts NUTRIENTS[k].off), only the ones the product has.
+      ...Object.fromEntries(OFF_FULL.map((k) => [`${k}_100g`, pick(`${k}_100g`)]).filter(([, v]) => v !== undefined)),
     },
   };
 }
+// Per 100 g, in grams (OFF's unit for every mass); the app converts to mg / mcg.
+const OFF_FULL = [
+  'saturated-fat', 'trans-fat', 'monounsaturated-fat', 'polyunsaturated-fat', 'cholesterol', 'sodium', 'sugars', 'added-sugars',
+  'potassium', 'calcium', 'iron', 'magnesium', 'phosphorus', 'zinc', 'copper', 'manganese', 'selenium', 'vitamin-a', 'vitamin-c',
+  'vitamin-d', 'vitamin-e', 'vitamin-k', 'vitamin-b1', 'vitamin-b2', 'vitamin-pp', 'pantothenic-acid', 'vitamin-b6', 'vitamin-b9',
+  'folates', 'vitamin-b12', 'choline', 'caffeine',
+];
 function offItem(p: any): Item | null {
   const row = slimOff(p);
   const kcal = row.nutriments['energy-kcal_100g'] ?? (row.nutriments.energy_100g ? row.nutriments.energy_100g / 4.184 : 0);

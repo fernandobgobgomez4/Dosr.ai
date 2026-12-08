@@ -6,12 +6,16 @@
 // Keyed by FOOD_DB id. per100 = FDC nutrients per 100 g (Energy 1008, Protein 1003,
 // Carbohydrate by difference 1005, Total lipid 1004, Fiber 1079), rounded to 1
 // decimal. portions = FDC foodPortions gram weights for that food.
+// nut100 = the full nutrients per 100 g (keys and units: lib/foodNutrients.ts), absent until
+// the script is re-run against the dumps; a nutrient the dump lacks is absent, never 0.
+import type { Nutrients } from './foodNutrients';
 
 export type UsdaRef = {
   fdcId: number;
   desc: string;
   per100: { cal: number; p: number; c: number; f: number; fib: number };
   portions: { label: string; grams: number }[];
+  nut100?: Nutrients;
 };
 
 export const USDA: Record<string, UsdaRef> = {

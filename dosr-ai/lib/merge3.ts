@@ -1,4 +1,5 @@
-// Three-way merge for the nutrition v2 docs (plan, water, kitchen).
+// Three-way merge for the nutrition v2 docs (plan, water, kitchen), plus keepLocalFields (end of file)
+// for the food-log / custom-food pulls.
 //
 // `base` is the last version this device and the cloud agreed on (what the cloud held after the
 // last pull, or what the last successful push sent). Against it a pull can tell what changed
@@ -55,4 +56,24 @@ export function merge3Record<V>(base: Record<string, V> | undefined, cloud: Reco
     ([k]) => k,
   );
   return Object.fromEntries(entries);
+}
+
+/**
+ * Cloud rows win on a pull (SessionContext mergeById). A cloud copy WITHOUT one of these fields
+ * (written before 0036 ran, or by an older app) must not wipe the phone's: keep the local value.
+ * `filled` = something was kept, i.e. the cloud is behind and the next push should send it.
+ */
+export function keepLocalFields<T extends { id: string }>(local: T[], merged: T[], keys: (keyof T)[]): { list: T[]; filled: boolean } {
+  const mine = new Map(local.map((x) => [x.id, x]));
+  let filled = false;
+  const list = merged.map((x) => {
+    const l = mine.get(x.id);
+    if (!l || l === x) return x;
+    const add: Partial<T> = {};
+    for (const k of keys) if (x[k] === undefined && l[k] !== undefined) add[k] = l[k];
+    if (!Object.keys(add).length) return x;
+    filled = true;
+    return { ...x, ...add };
+  });
+  return { list, filled };
 }
