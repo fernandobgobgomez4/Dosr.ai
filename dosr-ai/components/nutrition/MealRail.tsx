@@ -5,7 +5,7 @@
 // with more than four meals keeps four in view and scrolls the rest. A quiet "+" ends the rail
 // (where "+ New" lives for good is still open; this is the smallest change).
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { A, BOLD, MONO, useKit } from './kit';
@@ -18,6 +18,10 @@ const IN_VIEW = 4;
 const PLUS_W = 32; // own geometry: the "+" slot; its hitSlop takes the tap target to 44
 
 const sub = (m: MealState) => (mealLogged(m) ? 'logged' : m.status === 'now' ? 'now' : m.kind === 'snack' ? 'any time' : timeLabel(m.time));
+
+// Android on the new architecture ignores minimumFontScale and shrinks to 4 dp; its own raw prop
+// (minimumFontSize, not in the TS types) holds the same 75% floor, then the name ellipsizes.
+const ANDROID_FLOOR = (Platform.OS === 'android' ? { minimumFontSize: SIZE.md * 0.75 } : {}) as object;
 
 export function MealRail({ meals, meal, onPick, onAdd }: { meals: MealState[]; meal?: string; onPick: (id: string) => void; onAdd?: () => void }) {
   const k = useKit();
@@ -59,7 +63,7 @@ export function MealRail({ meals, meal, onPick, onAdd }: { meals: MealState[]; m
         accessibilityLabel={`${m.label}, ${sub(m)}`}
         style={{ ...(scrolls ? { width: tabW } : { flex: 1, minWidth: 0 }), paddingRight: SPACE.xs, paddingBottom: SPACE.sm, gap: 1, minHeight: 48, justifyContent: 'flex-end' }}
       >
-        <Text numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: SIZE.md, ...BOLD, color: on ? k.white : mealLogged(m) ? A.dim : A.muted }}>
+        <Text numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.75} {...ANDROID_FLOOR} style={{ fontSize: SIZE.md, ...BOLD, color: on ? k.white : mealLogged(m) ? A.dim : A.muted }}>
           {m.label}
         </Text>
         <Text numberOfLines={1} style={{ fontSize: SIZE.xs, ...MONO, color: on ? food : A.dim }}>

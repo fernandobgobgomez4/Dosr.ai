@@ -125,8 +125,9 @@ export function alternatesFor(food: Food, said: string, foods: Food[] = FOOD_DB,
   const base = sameKey(dishBase(food.name));
   const baseHead = headOf(dishBase(food.name));
   const dishFamily = baseHead !== null && DISH_HEAD.has(baseHead);
+  // Same kind of dish AND the same aisle: an Ice Cream Sandwich (snack) is not a Fish Sandwich.
   const sameDish = (f: Food) =>
-    isDish(f.name) && ((!!base && sameKey(dishBase(f.name)) === base) || (dishFamily && headOf(dishBase(f.name)) === baseHead));
+    isDish(f.name) && ((!!base && sameKey(dishBase(f.name)) === base) || (dishFamily && f.cat === food.cat && headOf(dishBase(f.name)) === baseHead));
   const member = fam ? (f: Food) => inFamily(fam, f) : strict ? sameDish : (f: Food) => byHead && isDish(f.name) === dish && headOf(f.name) === head;
   const alias = new Set((fam?.alias ?? []).map(stem));
   const want = words(said).map(stem).filter((w) => !PLAIN.has(w) && !alias.has(w));
