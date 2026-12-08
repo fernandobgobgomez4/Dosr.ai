@@ -25,7 +25,6 @@
 //   SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are auto-injected into deployed
 //   functions — no secrets to set.
 
-import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -47,7 +46,7 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-serve(async (req: Request) => {
+Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
 
