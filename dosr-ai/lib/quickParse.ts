@@ -343,17 +343,26 @@ const DISHES = [
 ].map((d) => (d === 'mac' ? /\bmac (?:and|n|&) cheese\b/gi : new RegExp(`\\b${d.replace(' and ', ' (?:and|&) ')}\\b`, 'gi')));
 const protectDishes = (t: string) => DISHES.reduce((s, re) => s.replace(re, (m) => m.replace(/ (?:and|n|&) /i, DISH_JOIN)), t);
 
-// "on" joins two foods only when what follows is a food the phone is sure of ("eggs on toast",
-// "chicken on rice"); "chicken on the side", "syrup on top", "on Monday" stay one item.
+// "on" + only these is context, not food: "chicken on the side", "syrup on top", "on Monday".
+const ON_CONTEXT = new Set(['side', 'top', 'go', 'grill', 'way', 'road', 'run', 'break', 'plane', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'weekend', 'weekends', 'weekday', 'weekdays']);
+const onWords = (s: string) => words(s).filter((w) => !FILLER.has(w) && NUMBER_WORDS[w] === undefined && !UNITS.has(w) && !/^\d/.test(w));
+const onContext = (s: string) => {
+  const ws = onWords(s);
+  return ws.length > 0 && ws.every((w) => ON_CONTEXT.has(w) || MEAL_WORDS.has(w) || NOT_FOOD.has(w));
+};
+// "on" joins two foods when what follows matches the phone's list at all ("eggs on toast", "turkey
+// on rye"): each is its own row, and a weak one asks the database. Context ("on the side", "on
+// Monday") stays with its food and is dropped below. A leading or trailing "on" is just a word.
 function splitOn(t: string, foods: Food[]): string {
-  const parts = t.split(/\s+on\s+/i);
-  if (parts.length < 2) return t;
+  const parts = t.trim().replace(/^on\s+/i, '').replace(/\s+on$/i, '').split(/\s+on\s+/i);
+  if (parts.length < 2) return parts[0];
   let out = parts[0];
   for (let i = 1; i < parts.length; i++) {
     const next = parts[i].split(/,|\band\b|\bwith\b|\+|\n|;/i)[0];
-    const ws = words(next).filter((w) => !FILLER.has(w) && NUMBER_WORDS[w] === undefined && !UNITS.has(w) && !/^\d/.test(w));
-    const top = ws.length ? rankLocal(ws.join(' '), foods)[0] : undefined;
-    out += top && sureTier(localTier(ws.join(' '), top)) ? `, ${parts[i]}` : ` on ${parts[i]}`;
+    const ws = onWords(next);
+    const top = ws.length && !onContext(next) ? rankLocal(ws.join(' '), foods)[0] : undefined;
+    const t2 = top ? localTier(ws.join(' '), top) : -1;
+    out += t2 >= 0 && t2 <= 2 ? `, ${parts[i]}` : ` on ${parts[i]}`;
   }
   return out;
 }
@@ -369,8 +378,10 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
       const chunk = raw.split(DISH_JOIN).join(' and ');
       // "way protein" / "a scoop of way": what a recognizer writes for whey. "2% milk" is a kind of
       // milk, not 2 of them: the percent stays a word.
-      // An "on" that didn't split ("chicken on the side", "on Monday") is context: the food is before it.
-      const food0 = raw.split(/\s+on\s+/i)[0];
+      // An "on" that didn't split: context ("chicken on the side", "on Monday") drops; anything else
+      // stays in the words, so the row asks to be checked and the database sees all of it.
+      const [before, ...after] = raw.split(/\s+on\s+/i);
+      const food0 = after.length && after.every(onContext) ? before : raw;
       const heard = (/\b(protein|scoops?|shake)\b/i.test(food0) ? food0.replace(/\bway\b/gi, 'whey') : food0).replace(/(\d+(?:\.\d+)?)\s*%/g, '$1percent');
       const ws = words(fractions(heard));
       let qty: number | null = null;
@@ -388,13 +399,18 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
         const i = ws.findIndex((w, j) => SOUND_ALIKE[w] !== undefined && j + 1 < ws.length && !MEAL_WORDS.has(ws[j + 1]) && !FILLER.has(ws[j + 1]));
         if (i >= 0) qty = SOUND_ALIKE[ws[i]];
       }
-      // The food words alone: no meal or time words, no "after my workout". The database gets them as
-      // said ("fairlife 2% milk", "mac and cheese"); the phone's own matcher without the dish join, and
-      // "2percent" as the "2" that "2% Milk" reads as.
-      const foodWords = rest.filter((w) => !MEAL_WORDS.has(w) && !NOT_FOOD.has(w));
+      // The food words alone. Matched on everything said first; then a meal or time word ("after my
+      // workout", "tonight", "on") drops only when the matched food's name doesn't have it, so
+      // Breakfast Burrito, Dinner Roll and Energy Drink keep their words (verifier 12-07). The
+      // database gets the words as said ("fairlife 2% milk", "mac and cheese"); the phone's matcher
+      // gets them without the dish join, and "2percent" as the "2" that "2% Milk" reads as.
+      const local = (ws2: string[]) => ws2.filter((w) => w !== 'zzand').map((w) => w.replace(/^(\d+(?:\.\d+)?)percent$/, '$1'));
+      const first = bestMatch(local(rest), foods);
+      const inName = first ? new Set(tokensOf(first).full) : new Set<string>();
+      const foodWords = rest.filter((w) => w === 'zzand' || inName.has(stem(w)) || !(MEAL_WORDS.has(w) || NOT_FOOD.has(w) || ON_CONTEXT.has(w) || w === 'on'));
       const phrase = foodWords.join(' ').replace(/\bzzand\b/g, 'and').replace(/(\d+(?:\.\d+)?)percent/g, '$1%');
-      const own = foodWords.filter((w) => w !== 'zzand').map((w) => w.replace(/^(\d+(?:\.\d+)?)percent$/, '$1'));
-      const food = bestMatch(own.length ? own : rest, foods);
+      const own = local(foodWords);
+      const food = own.length === local(rest).length ? first : own.length ? bestMatch(own, foods) : first;
       if (!food) return { text: chunk, food: null, servings: 0, guessedSize: false, phrase, qty, unit, strong: false };
       const { servings, guessedSize } = sizeFor(food, qty, unit);
       const strong = sureTier(localTier(own.join(' '), food)) && !namesBrand(own);

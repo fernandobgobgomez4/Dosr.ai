@@ -176,7 +176,6 @@ export function QuickLogSheet({
   // and a tap never moves the scroll.
   useEffect(() => {
     if (picked === undefined) showChip(meal, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- showChip reads refs only
   }, [meal, picked]);
   // Edits on top of the parse, keyed by the chunk's position (null = removed).
   const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
