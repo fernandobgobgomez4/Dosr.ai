@@ -25,8 +25,10 @@ type Props = {
   /** "Ahead", "On pace", "1,905 under"… (the page's pace word) and its colour. */
   kicker: string;
   kickerColor: string;
-  /** Tap: the whole day's nutrients (E5). */
+  /** Tap: the whole day's nutrients (E5), or Quick log on an empty day (E6). */
   onPress?: () => void;
+  /** What a tap does, for screen readers. */
+  pressLabel?: string;
 };
 
 const LETTER: Record<'P' | 'C' | 'F', Macro> = { P: 'p', C: 'c', F: 'f' };
@@ -41,7 +43,7 @@ function Corner({ color, turned }: { color: string; turned?: boolean }) {
   );
 }
 
-export function DayTop({ eaten, targets, hasTargets, past, kicker, kickerColor, onPress }: Props) {
+export function DayTop({ eaten, targets, hasTargets, past, kicker, kickerColor, onPress, pressLabel = "Open the day's nutrients" }: Props) {
   const k = useKit();
   const { accentKey } = useTheme();
   const food = partColors(accentKey).food;
@@ -55,7 +57,7 @@ export function DayTop({ eaten, targets, hasTargets, past, kicker, kickerColor, 
   const order = lead ? [MACROS.find((m) => m.k === lead)!, ...MACROS.filter((m) => m.k !== lead)] : MACROS;
 
   return (
-    <Pressable onPress={onPress} disabled={!onPress} feel="dim" accessibilityRole="button" accessibilityLabel={`${label}. Open the day's nutrients`}>
+    <Pressable onPress={onPress} disabled={!onPress} feel="dim" accessibilityRole="button" accessibilityLabel={`${label}. ${pressLabel}`}>
     <View style={{ borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: food, backgroundColor: k.card, paddingVertical: SPACE.xl, paddingHorizontal: 44 /* own geometry: clears the corner indices */ }}>
       {/* The card's inner frame, inset from the edge like the Hand's cards */}
       <View pointerEvents="none" style={{ position: 'absolute', left: 7, top: 7, right: 7, bottom: 7, borderWidth: 1, borderColor: `${food}4d`, borderRadius: RADIUS.md }} />
