@@ -39,8 +39,10 @@ export function LessonTrail({ lessons, held }: { lessons: Lesson[]; held?: (l: L
           <Animated.View key={l.id} entering={FadeInDown.duration(MOTION.duration.base).delay(Math.min(k, 6) * 45)}>
             <Pressable
               feel="dim"
+              // A held lesson shows, flagged, but doesn't open: held means not yet checked line by line.
+              disabled={isHeld}
               onPress={() => {
-                if (Date.now() - lastPush.current < 800) return;
+                if (isHeld || Date.now() - lastPush.current < 800) return;
                 lastPush.current = Date.now();
                 haptic('light');
                 router.push({ pathname: '/learn/[id]', params: st === 'half' ? { id: l.id, at: 'end' } : { id: l.id } });

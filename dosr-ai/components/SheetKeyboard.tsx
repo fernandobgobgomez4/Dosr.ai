@@ -41,20 +41,20 @@ export function SheetKeyboard({ children, style, pointerEvents }: { children: Re
   const [h, setH] = useState(0);
   // The container's height with the keyboard down: anything it loses later is the OS resizing for us.
   const base = useRef(0);
+  const last = useRef(0);
   useEffect(() => {
-    const animate = (e?: KeyboardEvent) => {
+    // The keyboard's curve only when its height really changes: a second show at the same height
+    // (moving between fields) would leave a pending animation for the next unrelated layout.
+    const set = (next: number, e?: KeyboardEvent) => {
+      if (next === last.current) return;
+      last.current = next;
       if (Platform.OS === 'ios' && e?.duration) {
         LayoutAnimation.configureNext({ duration: e.duration, update: { type: LayoutAnimation.Types.keyboard } });
       }
+      setKb(next);
     };
-    const show = Keyboard.addListener(SHOW, (e) => {
-      animate(e);
-      setKb(e.endCoordinates.height);
-    });
-    const hide = Keyboard.addListener(HIDE, (e) => {
-      animate(e);
-      setKb(0);
-    });
+    const show = Keyboard.addListener(SHOW, (e) => set(e.endCoordinates.height, e));
+    const hide = Keyboard.addListener(HIDE, (e) => set(0, e));
     return () => {
       show.remove();
       hide.remove();
@@ -65,8 +65,14 @@ export function SheetKeyboard({ children, style, pointerEvents }: { children: Re
     if (!kb || !base.current) base.current = next;
     setH(next);
   };
+  // Android reports the keyboard WITHOUT the navigation bar under it (RN 0.81: ime minus bars), and
+  // with edge-to-edge the sheet's window reaches the screen's bottom edge, behind that bar: so the
+  // bar's height goes back in, or a 3-button bar's worth of the footer sits under the keyboard
+  // (verifier 12-08). iOS reports the whole keyboard. A window that really did resize took its
+  // share already (shrunk).
+  const full = kb ? kb + (Platform.OS === 'android' ? insets.bottom : 0) : 0;
   const shrunk = kb && base.current ? Math.max(0, base.current - h) : 0;
-  const pad = kb ? Math.max(0, kb - shrunk) : 0;
+  const pad = kb ? Math.max(0, full - shrunk) : 0;
   const open = kb > 0;
   const room = open && h ? Math.max(0, h - pad - insets.top - SPACE.sm) : null;
   const value = useMemo(() => ({ open, room }), [open, room]);
@@ -79,8 +85,9 @@ export function SheetKeyboard({ children, style, pointerEvents }: { children: Re
   );
 }
 
-type Scrollable = { scrollTo: (o: { y: number; animated?: boolean }) => void };
-type Measurable = { measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void };
+type Scrollable = { scrollTo: (o: { y: number; animated?: boolean }) => void; getInnerViewRef?: () => unknown };
+type Box = (x: number, y: number, w: number, h: number) => void;
+type Measurable = { measureInWindow: (cb: Box) => void; measureLayout?: (rel: unknown, ok: Box, fail: () => void) => void };
 
 /**
  * Keeps the focused field on screen inside a sheet's scroll, and as much of what's under it as fits
@@ -96,26 +103,45 @@ export function useKeepFocusVisible(
   viewH: number,
 ) {
   const { open } = useSheetKeyboard();
+  const lastH = useRef(contentH);
   useEffect(() => {
+    const grew = contentH > lastH.current + 1;
+    lastH.current = contentH;
     if (!open || !viewH) return;
     const id = setTimeout(() => {
       const input = TextInput.State.currentlyFocusedInput() as unknown as Measurable | null;
+      if (!input) return;
+      const place = (fieldTop: number, ih: number, height: number) => {
+        const at = offset();
+        const fieldBottom = fieldTop + ih;
+        const max = Math.max(0, contentH - height);
+        const gap = SPACE.md;
+        const visible = fieldTop >= at && fieldBottom <= at + height;
+        let y = at;
+        if (!visible) {
+          // Off screen or cut (under the keyboard too): the least scroll that shows it whole.
+          y = fieldBottom + gap > at + height ? fieldBottom + gap - height : fieldTop - gap;
+        } else if (grew) {
+          // On screen and the content just grew (Quick log's rows under its box): show the new rows,
+          // as far as the field can go without leaving the top. Never on a plain focus (verifier).
+          y = Math.max(at, Math.min(max, fieldTop - gap));
+        }
+        y = Math.max(0, Math.min(max, y));
+        if (Math.abs(y - at) > 2) scroll.current?.scrollTo({ y, animated: true });
+      };
+      // Asked of the scroll's own content: a field that isn't inside it (the footer's) fails and is
+      // left alone, wherever it sits on screen, and one pushed under the keyboard still counts.
+      const inner = scroll.current?.getInnerViewRef?.();
+      if (inner && input.measureLayout) {
+        input.measureLayout(inner, (_x, y, _w, ih) => ih && place(y, ih, viewH), () => {});
+        return;
+      }
       const box = frame.current;
-      if (!input || !box) return;
+      if (!box) return;
       box.measureInWindow((_x, top, _w, height) => {
         input.measureInWindow((_ix, iy, _iw, ih) => {
-          // Only fields inside this scroll (the footer's are already above the keyboard).
           if (iy + ih < top - 1 || iy > top + height + 1 || !ih) return;
-          const at = offset();
-          const fieldTop = iy - top + at;
-          const fieldBottom = fieldTop + ih;
-          const max = Math.max(0, contentH - height);
-          const gap = SPACE.md;
-          // As far down as the content goes (to show the rows under the field) but never so far the
-          // field leaves the top; and at least far enough that its bottom clears the view.
-          const want = Math.min(Math.max(fieldBottom + gap - height, Math.min(max, fieldTop - gap)), Math.max(0, fieldTop - gap));
-          const y = Math.max(0, Math.min(max, want));
-          if (Math.abs(y - at) > 2) scroll.current?.scrollTo({ y, animated: true });
+          place(iy - top + offset(), ih, height);
         });
       });
     }, Platform.OS === 'ios' ? 60 : 120);

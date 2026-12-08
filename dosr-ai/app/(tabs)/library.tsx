@@ -851,7 +851,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                     {c === 1 && <View style={{ width: 1, backgroundColor: colors.border }} />}
                     <View style={{ flex: 1, minWidth: 0, padding: SPACE.md, gap: SPACE.md }}>
                       {col.length === 0 ? (
-                        <Text style={{ ...TYPE.caption, color: colors.muted }}>None listed</Text>
+                        <Text style={{ ...TYPE.caption, color: colors.muted }}>Not filled in</Text>
                       ) : (
                         col.map((line, i) => ( // index key: static list (compound reference text)
                           <Text

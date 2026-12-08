@@ -1082,8 +1082,8 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 28 /* own geometry: scroll-end clearance */ },
   // Picker and map: a tall sheet so search stays pinned at the top and a long
-  // list of compounds is visible above the keyboard (KeyboardAvoidingView lifts
-  // it clear).
+  // list of compounds is visible above the keyboard (SheetKeyboard lifts it
+  // clear).
   sheetTall: { height: '88%' },
   // The form: capped like LiteSheet (86%) and allowed to shrink, so with the keyboard up the
   // scroll gives way and the pinned Save stays on screen above it.

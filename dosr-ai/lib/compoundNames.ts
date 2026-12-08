@@ -2,10 +2,12 @@
 // (tunneling lab P1QA1Rh4tMyHhc3vUCNgwd, part A). Only names whose letters are a well-known
 // abbreviation; a brand, a drug name or a lab code (PT-141, RAD-140, GW-501516) gets nothing.
 // Keyed by the catalogue name in lib/compounds.ts. Pure data, no React.
+// Source: each is the compound's own name spelled out (its INN / chemical name, as in PubChem and
+// the papers that named it), not a claim about what it does. Two left out on purpose (12-08): TB-500
+// and AOD-9604, whose letters are explained more than one way.
 
 const STANDS_FOR: Record<string, string> = {
   'BPC-157': 'Body Protection Compound',
-  'TB-500': 'Thymosin Beta-4 fragment',
   'CJC-1295 no DAC': 'No DAC = no Drug Affinity Complex',
   'CJC-1295 DAC': 'DAC = Drug Affinity Complex',
   'GHRP-2': 'Growth Hormone Releasing Peptide-2',
