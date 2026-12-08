@@ -32,7 +32,7 @@
 //   - Model is a vision-capable Claude; bump the version string as new models
 //     ship. Keep max_tokens modest — the reply is a small JSON object.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { boolEnv, resolveTier } from '../_shared/entitlements.ts';
 
 // Non-negative integer from a secret, with a fail-safe default. An absent or

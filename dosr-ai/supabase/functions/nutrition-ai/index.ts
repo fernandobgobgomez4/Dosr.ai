@@ -30,7 +30,7 @@
 // Every failure returns HTTP 200 with { error, reason? } so the app shows a
 // friendly message and nothing is billed when a gate says no.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { boolEnv, resolveTier } from '../_shared/entitlements.ts';
 
 function intEnv(name: string, fallback: number): number {

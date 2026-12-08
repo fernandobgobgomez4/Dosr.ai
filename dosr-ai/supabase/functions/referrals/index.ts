@@ -27,7 +27,7 @@
 // SECRET v1 key, the same REVENUECAT_API_KEY the entitlement cache already uses.
 //
 // Deploy: npx supabase functions deploy referrals --project-ref jkyqoatqlfdmfvhnebfj
-import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { ENTITLEMENT_ID } from '../_shared/entitlements.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';

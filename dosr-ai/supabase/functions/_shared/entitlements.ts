@@ -33,7 +33,7 @@
 // locked out. That is only defensible while free tier remains usable — if the
 // coach ever becomes Pro-only, revisit this.
 
-import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 
 // MUST match ENTITLEMENT_ID in lib/RevenueCatContext.tsx (:31). If these drift,
 // the server and the client disagree about who is Pro.

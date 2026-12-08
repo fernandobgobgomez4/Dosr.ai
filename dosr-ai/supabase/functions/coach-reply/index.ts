@@ -40,7 +40,7 @@
 // Read per invocation — no redeploy, and independent of SCAN_ENTITLEMENT_ENFORCE.
 // Requires REVENUECAT_API_KEY (secret v1 key) for the REST reconcile path.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { boolEnv, resolveTier } from '../_shared/entitlements.ts';
 
 // Non-negative integer from a secret, with a fail-safe default. An absent or

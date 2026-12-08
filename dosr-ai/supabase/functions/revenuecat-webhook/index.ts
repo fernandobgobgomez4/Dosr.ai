@@ -29,7 +29,7 @@
 // secret (401) and a genuine server-side failure (500) are non-2xx, because those
 // are the only cases where a RevenueCat retry could help.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { ENTITLEMENT_ID } from '../_shared/entitlements.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';

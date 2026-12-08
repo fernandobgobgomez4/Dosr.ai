@@ -32,7 +32,7 @@
 //      supabase secrets set EXPO_ACCESS_TOKEN='<expo access token>' --project-ref jkyqoatqlfdmfvhnebfj
 //   5. supabase functions deploy send-update-nudge --no-verify-jwt --project-ref jkyqoatqlfdmfvhnebfj
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';

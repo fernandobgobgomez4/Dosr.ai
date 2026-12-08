@@ -34,7 +34,7 @@
 
 // Deno.serve (built in) instead of std's serve: the bundler fetching the std library got HTTP 429
 // on deploy (12-07). Deno.serve is the built-in std deprecated its serve in favour of; same handler.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { rank, type Item } from './rank.ts';
 import { makeSources, slimUsda, type BarcodeResult, type Health, type SearchResult } from './sources.ts';
 import { alertOncePerHour } from './alert.ts';
