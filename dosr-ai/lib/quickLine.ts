@@ -30,7 +30,11 @@ export const isSettled = (c: Chunks, j: number) => c.ids[j] !== undefined && c.s
 
 /** Does the text end on a separator (the last chunk is finished)? Asks the real splitter: one more chunk with a word added. */
 export function endsFinished(text: string, parse: (t: string) => Parsed[], count: number): boolean {
-  return count > 0 && parse(`${text.replace(/[ \t]+$/, '')} zzq`).length > count;
+  const t = text.replace(/[ \t]+$/, '');
+  // The probe is a second full parse, so only when the text could end on a separator at all (most
+  // keystrokes are mid-word): a long paste or live dictation then doesn't parse twice per change.
+  if (count === 0 || !/(?:[,+;\n]|\band|\bwith|\bon)$/i.test(t)) return false;
+  return parse(`${t} zzq`).length > count;
 }
 
 /**
