@@ -12,7 +12,8 @@ import type { Food } from '../../lib/foods';
 export type StickerId =
   | 'rice' | 'drumstick' | 'salmon' | 'sweetPotato' | 'broccoli' | 'chicken' | 'eggs' | 'yogurt' | 'beef' | 'milk'
   | 'riceJar' | 'oats' | 'bread' | 'banana' | 'potato' | 'oliveOil' | 'peanutButter' | 'avocado' | 'berries' | 'salsa'
-  | 'cottageCheese' | 'tofu' | 'tuna' | 'turkeySlices' | 'whey' | 'shrimp' | 'groundTurkey' | 'bowl' | 'leafy' | 'apple' | 'cheese' | 'nuts';
+  | 'cottageCheese' | 'tofu' | 'tuna' | 'turkeySlices' | 'whey' | 'shrimp' | 'groundTurkey' | 'bowl' | 'leafy' | 'apple' | 'cheese' | 'nuts'
+  | 'cup';
 
 const INK = '#070709';
 const SW = { stroke: INK, strokeWidth: 2.5, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
@@ -139,6 +140,18 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
       <G {...SW}>
         <Path d="M-16 -14 C-16 -22 16 -22 16 -14 L14 16 L-14 16 Z" fill="#22d3ee" />
         <Ellipse cx={0} cy={-14} rx={16} ry={5} fill="#93c5fd" />
+      </G>
+    </G>
+  ),
+  // Drinks (12-08): coffee got the drumstick because stickers fell back to the macro. A mug, same
+  // shadow, ink and size as the milk carton; the drink a warm brown, the handle on the right.
+  cup: () => (
+    <G>
+      <Ellipse cx={0} cy={22} rx={22} ry={5} fill="#000" opacity={0.5} />
+      <G {...SW}>
+        <Path d="M14 -4 C26 -4 26 12 13 11" fill="none" />
+        <Path d="M-16 -12 L16 -12 L13 16 C13 19 -13 19 -13 16 Z" fill="#e4e4e7" />
+        <Ellipse cx={0} cy={-12} rx={16} ry={4.5} fill="#78350f" />
       </G>
     </G>
   ),
@@ -339,6 +352,8 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
 };
 
 const KEYWORDS: [RegExp, StickerId][] = [
+  // Drinks first, so "iced coffee with milk" is a cup and coffee never falls back to a macro.
+  [/coffee(?! cake)|espresso|latte|cappuccino|americano|macchiato|mocha|\btea\b|matcha|\bchai\b|kombucha|\bsoda\b|\bcola\b|\bcoke\b|pepsi|sprite|dr\.? pepper|ginger ale|lemonade|juice|energy drink|gatorade|powerade|celsius|seltzer|sparkling water|\bwater\b(?!melon)|coconut water/, 'cup'],
   [/drumstick|thigh|wing|duck/, 'drumstick'],
   [/chicken|turkey breast|tenderloin|tender/, 'chicken'],
   [/salmon|trout|mackerel|sardine|fish|tilapia|cod|halibut|bass|mahi|tuna steak/, 'salmon'],

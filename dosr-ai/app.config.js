@@ -14,7 +14,28 @@
 // warn and leave the plugin out so the project still starts.
 const IOS_CLIENT_SUFFIX = '.apps.googleusercontent.com';
 
-module.exports = ({ config }) => {
+// Android push (1.0.9, 12-08): expo-notifications needs Firebase Cloud Messaging on Android, and
+// FCM needs google-services.json (Firebase console > Project settings > Android app
+// com.dosrai.app). It is COMMITTED next to this file, not an EAS file secret: it is the app's
+// public Firebase id (no secret in it), and with the fingerprint runtime policy the config must be
+// byte-identical where `eas update` runs and where the build runs, which a per-machine secret path
+// would break. Missing on an EAS Android build: fail loudly, so a store build never ships without
+// push by accident. Missing locally: leave it out (iOS, web and local checks don't need it).
+const fs = require('fs');
+const GOOGLE_SERVICES = './google-services.json';
+const withAndroidPush = (config) => {
+  // Expo reads this config from the project folder, so the path is relative to it.
+  if (fs.existsSync(GOOGLE_SERVICES)) {
+    return { ...config, android: { ...(config.android || {}), googleServicesFile: GOOGLE_SERVICES } };
+  }
+  if (process.env.EAS_BUILD && process.env.EAS_BUILD_PLATFORM === 'android') {
+    throw new Error('google-services.json is missing: Android push (FCM) needs it. See the queue step for Firebase setup.');
+  }
+  return config;
+};
+
+module.exports = ({ config: base }) => {
+  const config = withAndroidPush(base);
   const iosClientId = (process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '').trim();
   if (!iosClientId) {
     if (process.env.EAS_BUILD) {
