@@ -9,7 +9,13 @@
 //      family (White Bread → bread), not the words said, so "toast" lands on breads.
 //   2. Otherwise the matched food's head noun: the last core word of its name ("Pita Bread" → bread,
 //      "Broccoli, raw" → broccoli). Members are foods with the same head noun.
-// Dishes are never alternates (a name with "with", "and", "&" or "w/"): they're a meal, not a kind.
+// Dishes are never alternates for a plain food (a name with "with", "and", "&" or "w/"): they're a meal,
+// not a kind. A dish row gets only its own dish: the same dish with something else ("Pad Thai with
+// Chicken" → Pad Thai with Shrimp), or, when the dish part ends on a dish word ("Bacon Cheeseburger",
+// "Grilled Chicken Sandwich", "Caesar Salad with Chicken"), more of that dish. Otherwise none, just
+// "Search every food ›" (queue #69: Pad Thai with Chicken offered Burrito Bowl and Caesar Salad
+// because they share "chicken"). A "with" after the comma is a detail, not a dish: "Sweet potato,
+// baked with skin" stays a plain food's row.
 // Within the kind: more of the said words first, then the same category, then plain USDA rows, then
 // the list's own order (most-used foods sit early). Same-name copies and the row's own food are out.
 import { FOOD_DB, type Food } from './foods';
@@ -73,6 +79,11 @@ const sameKey = (name: string) => [...new Set(words(ratios(name)).map(stem).filt
 // never offers Bacon Cheeseburger, "eggs" never Egg Salad Sandwich).
 const DISH = /\b(with|and|burgers?|cheeseburgers?|sandwich(es)?|subs?|pizzas?|wraps?|salads?|bowls?|roll-?ups?|blt|burritos?|tacos?|quesadillas?|nachos)\b|&|\bw\//i;
 const isDish = (name: string) => DISH.test(name.replace(/\(.*?\)/g, ' '));
+// Head nouns that name the dish itself, so a dish ending on one has a family (burgers, sandwiches).
+// Bowls are left out: a Poke Bowl, a Ramen Bowl and a Greek Yogurt Bowl are not the same meal.
+const DISH_HEAD = new Set(['burger', 'cheeseburger', 'patty', 'sandwich', 'sub', 'pizza', 'wrap', 'burrito', 'taco', 'quesadilla', 'nacho', 'blt', 'salad']);
+/** "Pad Thai with Chicken" → "pad thai": the dish before what it comes with. */
+const dishBase = (name: string) => coreName(name).split(/\s+(?:with|and|w\/)\s+|\s*&\s*/)[0];
 // Head nouns too generic to name a kind: Dinner Roll is not a California Roll, Quest Chips not a bar.
 const GENERIC_HEAD = new Set(['roll', 'bar', 'chip', 'bun', 'cup', 'mix', 'shake', 'bite', 'stick', 'ball', 'piece', 'slice', 'drink', 'snack']);
 // Looser than sameKey, only for spreading the three picks: fat labels and cooking words drop, numbers stay
@@ -104,13 +115,20 @@ const inFamily = (fam: Family, f: Food) => fits(fam, f) && !isDish(f.name);
  * instant, and "Search every food ›" is there for the rest.
  */
 export function alternatesFor(food: Food, said: string, foods: Food[] = FOOD_DB, n = 3): Food[] {
-  // A dish on the row (Bacon Cheeseburger) gets other dishes of its head noun (burgers); a plain food
-  // gets its family, else foods of its head noun, never a generic one ("roll", "bar", "chips").
+  // A dish on the row gets its own dish only (see the top: same base, or more of a dish-named head);
+  // a plain food gets its family, else foods of its head noun, never a generic one ("roll", "bar", "chips").
   const dish = isDish(food.name);
   const fam = dish ? null : familyOf(food);
   const head = headOf(food.name);
   const byHead = head !== null && !GENERIC_HEAD.has(head);
-  const member = fam ? (f: Food) => inFamily(fam, f) : (f: Food) => byHead && isDish(f.name) === dish && headOf(f.name) === head;
+  const strict = dish && isDish(coreName(food.name));
+  const base = sameKey(dishBase(food.name));
+  const baseHead = headOf(dishBase(food.name));
+  const dishFamily = baseHead !== null && DISH_HEAD.has(baseHead);
+  // Same kind of dish AND the same aisle: an Ice Cream Sandwich (snack) is not a Fish Sandwich.
+  const sameDish = (f: Food) =>
+    isDish(f.name) && ((!!base && sameKey(dishBase(f.name)) === base) || (dishFamily && f.cat === food.cat && headOf(dishBase(f.name)) === baseHead));
+  const member = fam ? (f: Food) => inFamily(fam, f) : strict ? sameDish : (f: Food) => byHead && isDish(f.name) === dish && headOf(f.name) === head;
   const alias = new Set((fam?.alias ?? []).map(stem));
   const want = words(said).map(stem).filter((w) => !PLAIN.has(w) && !alias.has(w));
   const seen = new Set([sameKey(food.name), food.id]);

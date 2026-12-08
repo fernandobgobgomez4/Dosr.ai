@@ -253,6 +253,7 @@ export function Btn({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
+      disabled={disabled} // a disabled button doesn't shrink or dim on press either (queue #69)
       hitSlop={h < 44 ? { top: Math.ceil((44 - h) / 2), bottom: Math.ceil((44 - h) / 2) } : undefined}
       style={[
         {
