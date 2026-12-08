@@ -149,13 +149,17 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   const matches = useMemo(() => {
     const text = q.trim().toLowerCase();
     if (!text) return [];
-    // "two eggs on toast" looks for each food on the plate, not the whole line (12-07).
-    const each = searchParts(text);
-    const terms = each.length ? each : [text];
-    const hit = (f: Food) => terms.some((t) => f.name.toLowerCase().includes(t) || (f.brand ?? '').toLowerCase().includes(t));
+    const hit = (f: Food) => f.name.toLowerCase().includes(text) || (f.brand ?? '').toLowerCase().includes(text);
     // What they've eaten first, then everything else; one row per food.
     const seen = new Set<string>();
-    return [...recent, ...allFoods].filter((f) => hit(f) && !seen.has(f.id) && (seen.add(f.id), true)).slice(0, 30);
+    const whole = [...recent, ...allFoods].filter((f) => hit(f) && !seen.has(f.id) && (seen.add(f.id), true)).slice(0, 30);
+    if (whole.length) return whole;
+    // Nothing has the whole line: a plate ("two eggs on toast") shows each food's first few, matched
+    // at the start of a word, so "mac" never pulls in mackerel (12-07).
+    return searchParts(text).flatMap((t) => {
+      const starts = (s: string) => ` ${s.toLowerCase()}`.includes(` ${t}`);
+      return [...recent, ...allFoods].filter((f) => (starts(f.name) || starts(f.brand ?? '')) && !seen.has(f.id) && (seen.add(f.id), true)).slice(0, 3);
+    });
   }, [q, recent, allFoods]);
   const pantryInMacro = pantryFoods.filter(inMacro).length;
 

@@ -297,7 +297,8 @@ const down = (sources: Record<string, string> | undefined): FoodSourceId[] =>
  *
  * A plate typed as one line ("two eggs on toast") asks for each food too, so the toast row shows
  * up next to the eggs instead of a list of eggs only (run-through 12-07): each food's best rows
- * take turns at the top. Rows that name every food (a dish: "mac and cheese") stay above them.
+ * take turns at the top. A dish ("mac and cheese", "fish and chips"), whose whole line already
+ * finds rows naming every food, keeps that list as it was.
  */
 export async function searchFoods(q: string, fresh = false): Promise<FoodSearchResult> {
   const parts = searchParts(q);
@@ -306,16 +307,35 @@ export async function searchFoods(q: string, fresh = false): Promise<FoodSearchR
   const ok = runs.map((r) => (r.status === 'fulfilled' ? r.value : null));
   if (ok.every((r) => !r)) throw new Error('Food search failed');
   const [whole, ...each] = ok;
-  const partWords = parts.map((x) => x.toLowerCase().split(' ').filter((w) => w.length > 2 && !BRAND_STOP.has(w)));
-  const hay = (f: Food) => ` ${`${f.name} ${f.brand}`.toLowerCase().replace(/[^a-z0-9% ]+/g, ' ')}`;
-  const dish = (whole?.foods ?? []).filter((f) => partWords.every((ws) => ws.every((w) => hay(f).includes(` ${w.replace(/s$/, '')}`)))).slice(0, 3);
+  const partWords = parts.map((x) => clean(x).split(' ').filter((w) => w.length > 2 && !BRAND_STOP.has(w)));
+  const hay = (f: Food) => ` ${clean(`${f.name} ${f.brand}`)}`;
+  const dish = (f: Food) => partWords.every((ws) => ws.every((w) => hay(f).includes(` ${w.replace(/s$/, '')}`)));
+  if (whole && whole.foods.filter(dish).length >= 3) return whole;
+  // A plate: rows naming every food first, then each food's best rows take turns, then the rest.
   const turns: Food[] = [];
   for (let i = 0; i < 25; i++) for (const r of each) if (r?.foods[i]) turns.push(r.foods[i]);
   const seen = new Set<string>();
-  const foods = [...dish, ...turns, ...(whole?.foods ?? [])].filter((f) => !seen.has(f.id) && (seen.add(f.id), true));
-  const gone = [...new Set(ok.flatMap((r) => r?.down ?? []))];
-  return { foods, down: gone, blocked: ok.some((r) => r?.blocked) };
+  const once = (f: Food) => {
+    const keys = [f.id, `${clean(f.brand)}|${clean(f.name)}`];
+    if (keys.some((k) => seen.has(k))) return false;
+    keys.forEach((k) => seen.add(k));
+    return true;
+  };
+  const foods = [...(whole?.foods ?? []).filter(dish), ...turns, ...(whole?.foods ?? [])].filter(once);
+  // The rows on screen are the parts': a part that didn't answer at all means that food may be
+  // missing, so both sources count as down for it (never a silent gap).
+  const gone = new Set<FoodSourceId>(each.flatMap((r) => (r ? r.down : (['usda', 'off'] as const))));
+  return { foods, down: [...gone], blocked: each.some((r) => !!r?.blocked) };
 }
+
+/** Lowercase, apostrophes dropped (jerry's = jerrys), punctuation to spaces. */
+const clean = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9% ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 // "two eggs on toast" → ["eggs", "toast"]; "fairlife 2% milk" → [] (one food). Joins are
 // and / on / with / & / + / commas; the counts and measures in front of each food drop, since a
@@ -326,7 +346,8 @@ export function searchParts(q: string): string[] {
   const parts = q
     .split(JOINS)
     .map((x) => x.trim().replace(COUNT, '').trim())
-    .filter((x) => x.length >= 2);
+    // 3+ letters: "two eggs on to", mid-typing, is still one food.
+    .filter((x) => x.replace(/[^a-z]/gi, '').length >= 3);
   const uniq = [...new Set(parts.map((x) => x.toLowerCase()))];
   return uniq.length >= 2 ? uniq.slice(0, 3) : [];
 }

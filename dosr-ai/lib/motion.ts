@@ -34,7 +34,9 @@ export const MOTION = {
   character: {
     stamp: { damping: 7, stiffness: 220 }, // onboarding DAY 1 stamp slam
     hop: { damping: 8 }, // onboarding coach hop; habit flame settle
-    peek: { damping: 11 }, // onboarding panda peek
+    // onboarding panda peek. Stiffness + mass pinned to the values damping 11 was tuned on (Reanimated 3's
+    // defaults): Reanimated 4 fills them as 900 / 4, which bounced the panda ~89 pt over Continue (12-07).
+    peek: { damping: 11, stiffness: 100, mass: 1 },
     watermark: { damping: 14, stiffness: 90 }, // onboarding shutter turning a blade per step
     pillar: { damping: 9, stiffness: 160 }, // onboarding pillar art lighting up
     dialSwing: { damping: 7, stiffness: 160 }, // habit dial needle ("rev and die")
