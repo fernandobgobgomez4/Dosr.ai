@@ -3,7 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FDC_NUMBERS, NUTRIENTS, NUTRIENT_KEYS, foodNut, logNut, nutFromFdcSearch, nutFromOff, reviveNut, scaleNut, sumNut, itemsNut } from './foodNutrients';
-import { FOOD_DB, type Food, type FoodLog } from './foods';
+import { FOOD_DB, servGrams, type Food, type FoodLog } from './foods';
+import { USDA } from './usdaFoods';
 import { keepLocalFields } from './merge3';
 
 let fails = 0;
@@ -49,14 +50,26 @@ const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const search: Food = { id: 'usda_1', name: 'x', brand: 'Generic', serv: '100g', cal: 100, p: 1, c: 1, f: 1, fib: 0, cat: 'search', nut: { na: 10 } };
   ok(eq(foodNut(search), { na: 10 }), 'a search row reads its own nutrients');
   const egg = FOOD_DB.find((f) => f.id === 'f6')!;
-  ok(foodNut(egg) === undefined, 'a bundled USDA row is MISSING until usdaFoods.ts has nut100 (no guess)');
+  // D3: usdaFoods.ts now carries nut100, so a bundled USDA row = its nut100 × the row's serving grams.
+  const eggG = servGrams(egg)!;
+  const egg100 = USDA.f6.nut100!;
+  ok(eggG > 0 && egg100.na !== undefined && foodNut(egg)?.na === Math.round(egg100.na * (eggG / 100) * 1000) / 1000, 'a bundled USDA row = nut100 scaled to its serving grams');
+  ok(foodNut({ ...egg, fdcId: 1 }) === undefined, 'a bundled row whose fdcId does not match usdaFoods.ts is MISSING (no guess)');
+  // Serving grams come from the USDA portion the script mapped (servG), never from rounded calories:
+  // 1 tsp of hot sauce is 4.7 g (cal-derived gave 9 g and doubled the sodium); 0-cal rows still get grams.
+  const mapped = FOOD_DB.filter((f) => f.fdcId && USDA[f.id]?.fdcId === f.fdcId);
+  ok(mapped.length > 0 && mapped.every((f) => USDA[f.id].servG !== undefined && servGrams(f) === USDA[f.id].servG), 'every mapped row: servGrams = servG from the script');
+  const hot = FOOD_DB.find((f) => f.id === 'f933')!;
+  ok(servGrams(hot) === 4.7 && foodNut(hot)?.na === Math.round(USDA.f933.nut100!.na! * 0.047 * 1000) / 1000, 'hot sauce: 1 tsp = 4.7 g, sodium from that weight');
+  const fizz = FOOD_DB.find((f) => f.id === 'f491')!;
+  ok(fizz.cal === 0 && servGrams(fizz) === 355 && foodNut(fizz) !== undefined, 'a 0-cal mapped row (sparkling water) still gets its nutrients');
   const handMade = FOOD_DB.find((f) => f.id === 'f5')!;
   ok(!handMade.fdcId && foodNut(handMade) === undefined, 'a hand-made bundled row (no fdcId) is MISSING');
   const log: FoodLog = { id: 'l1', date: '2026-12-08', meal: 'm', foodId: 'usda_1', servings: 2, nut: { na: 7 } };
   ok(eq(logNut(log, search), { na: 14 }), 'logNut prefers the log snapshot, × servings');
   ok(eq(logNut({ ...log, nut: undefined }, search), { na: 20 }), 'an older log without a snapshot falls back to its food');
-  const day = itemsNut([{ log, food: search }, { log: { ...log, id: 'l2', foodId: 'f6', nut: undefined, servings: 1 }, food: egg }]);
-  ok(day.total.na === 14 && day.lacking.na === 1, 'day totals: the egg is counted as lacking sodium, not as 0');
+  const day = itemsNut([{ log, food: search }, { log: { ...log, id: 'l2', foodId: 'f5', nut: undefined, servings: 1 }, food: handMade }]);
+  ok(day.total.na === 14 && day.lacking.na === 1, 'day totals: a row with no nutrients is counted as lacking sodium, not as 0');
   // Macros untouched: the egg's macros are what FOOD_DB says.
   ok(egg.cal === 72 && egg.p === 6.3 && egg.fib === 0, 'bundled macros unchanged');
 }

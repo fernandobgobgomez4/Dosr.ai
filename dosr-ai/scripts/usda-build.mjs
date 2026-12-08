@@ -325,13 +325,98 @@ const MAP = {
   f942: [171579, '0.25 cup', 0.5], // Sauce, pesto, ready-to-serve, refrigerated
 };
 
+// Nutrients-only rows (D3, 12-08): generic drinks, snacks and condiments matched to their closest
+// SR Legacy row. They get fdcId + source 'usda' and nut100, but KEEP their own cal/p/c/f/fib: logs
+// carry no macro snapshot, so rewriting macros here would change the totals of days already logged.
+// Their serving grams (servG) come from the USDA portion named here, like the rows above.
+// Match notes: f809 gummy bears = gumdrops (starch jelly; SR Legacy has no gelatin gummy row);
+// f826 lemon-lime = SPRITE row (the generic one has no can portion); f848 rose = "wine, table, all".
+const NUT_ONLY = {
+  // Drinks: generic beverages, SR Legacy beverage rows
+  f470: [171890, '1 cup (8 fl oz)'], f60: [171890, '1 cup (8 fl oz)'], // Beverages, coffee, brewed, prepared with tap water
+  f473: [171890, '1 fl oz', 16], // same, 16 fl oz
+  f300: [171891, '1 fl oz'], // Beverages, coffee, brewed, espresso, restaurant-prepared (1 shot = 1 fl oz)
+  f474: [171917, '1 cup'], f306: [171917, '1 cup'], // Beverages, tea, green, brewed, regular
+  f307: [173227, '1 cup (8 fl oz)'], f835: [173227, '1 cup (8 fl oz)'], // Beverages, tea, black, brewed, prepared with tap water
+  f475: [171265, '1 cup'], // Milk, whole, 3.25% milkfat, with added vitamin D
+  f476: [171269, '1 cup'], // Milk, nonfat, fluid, with added vitamin A and vitamin D (fat free or skim)
+  f477: [174832, '1 cup'], // Beverages, almond milk, unsweetened, shelf stable
+  f479: [175215, '1 cup'], // Soymilk (all flavors), unsweetened, with added calcium, vitamins A and D
+  f480: [169098, '1 cup'], // Orange juice, raw
+  f481: [167771, '1 cup'], f314: [167771, '1 cup'], // Apple juice, canned or bottled, unsweetened, with added ascorbic acid
+  f482: [175099, 355, '12 fl oz can = the USDA "1 can can 12 fl oz" portion (355 g)'], // low calorie cola, aspartame, caffeine
+  f483: [174852, '1 fl oz', 12], f825: [174852, '1 fl oz', 12], // Beverages, carbonated, cola, regular
+  f826: [173206, '1 fl oz', 12], // Beverages, carbonated, SPRITE, lemon-lime (the generic lemon-lime row has no can or fl oz portion)
+  f827: [174846, '1 can or bottle (12 fl oz)'], // Beverages, carbonated, ginger ale
+  f828: [171871, '1 can or bottle (12 fl oz)'], // Beverages, carbonated, root beer
+  f829: [171869, '1 can or bottle (12 fl oz)'], // Beverages, carbonated, tonic water
+  f491: [174842, '1 can or bottle (12 fl oz)'], // Beverages, carbonated, club soda
+  f830: [171903, '1 cup (8 fl oz)'], // Cranberry juice cocktail, bottled
+  f831: [173042, '1 cup'], // Grape juice, canned or bottled, unsweetened, without added ascorbic acid
+  f832: [173217, '1 cup 8 fl oz'], // Lemonade, frozen concentrate, white, prepared with water
+  f833: [170458, '1 cup'], // Tomato juice, canned, with salt added
+  f484: [168749, '1 can or bottle (12 fl oz)'], f845: [168749, '1 can or bottle (12 fl oz)'], // Alcoholic beverage, beer, light
+  f485: [168746, '1 can'], f316: [168746, '1 can'], f844: [168746, '1 can'], // Alcoholic beverage, beer, regular, all
+  f486: [173190, '1 serving (5 fl oz)'], f318: [173190, '1 serving (5 fl oz)'], // Alcoholic beverage, wine, table, red
+  f487: [174837, '1 serving (5 fl oz)'], f319: [174837, '1 serving (5 fl oz)'], // Alcoholic beverage, wine, table, white
+  f848: [173185, '1 serving (5 fl oz)'], // Alcoholic beverage, wine, table, all (SR Legacy has no rose row)
+  // Spirits: one SR row for 80-proof gin, rum, vodka, whiskey; tequila at 80 proof is the same ethanol load
+  f488: [174815, '1 jigger (1.5 fl oz)'], f489: [174815, '1 jigger (1.5 fl oz)'], f490: [174815, '1 jigger (1.5 fl oz)'],
+  f320: [174815, '1 jigger (1.5 fl oz)'], f850: [174815, '1 jigger (1.5 fl oz)'], f851: [174815, '1 jigger (1.5 fl oz)'],
+  f852: [174815, '1 jigger (1.5 fl oz)'], f853: [174815, '1 jigger (1.5 fl oz)'], f854: [174815, '1 jigger (1.5 fl oz)'],
+  f857: [168752, '1 fl oz', 8], // Alcoholic beverage, pina colada, prepared-from-recipe
+  f868: [173662, '1 fl oz', 4], // Alcoholic beverage, whiskey sour
+  // Snacks, sweets, condiments
+  f278: 167961, // Snacks, pork skins, plain (14 g)
+  f279: [167959, '1 cup', 3], f423: [167959, '1 cup'], // Snacks, popcorn, air-popped
+  f804: [173141, '1 cup', 3], // Popcorn, microwave, regular (butter) flavor
+  f280: 167555, f422: 167555, // Snacks, pretzels, hard, plain, salted (30 g / 28 g)
+  f424: 167558, // Snacks, tortilla chips, plain, white corn, salted (28 g)
+  f421: [172749, '6 crackers'], // Crackers, whole-wheat (6 crackers = 28 g)
+  f425: [167954, '1 bar (1 oz)'], // Snacks, granola bars, soft, uncoated, plain
+  f819: 167954, // same, 35 g
+  f820: 167542, // Snacks, granola bars, hard, plain (42 g)
+  f282: [174524, '2 tbsp'], // Sauce, salsa, ready-to-serve
+  f289: [167575, '1 serving 1/2 cup'], // Ice creams, vanilla
+  f290: [168105, '1 cup', 0.5], // Frozen yogurts, flavors other than chocolate
+  f727: [171723, '0.25 cup'], // Cranberries, dried, sweetened
+  f802: 169677, // Snacks, potato chips, plain, salted (28 g)
+  f803: 167949, // Snacks, corn-based, extruded, puffs or twists, cheese-flavor (28 g)
+  f805: [172746, '5 crackers'], // Crackers, saltines
+  f806: [174985, '16 crackers'], // Crackers, wheat, regular
+  f807: [174957, '1 cracker', 2], // Cookies, graham crackers, plain or honey (1 full sheet = 15 g)
+  f808: 170274, // Candies, chocolate, dark, NFS (28 g)
+  f809: 167989, // Candies, gumdrops, starch jelly pieces (gummies; 28 g)
+  f810: 167990, // Candies, hard (18 g)
+  f811: 167991, // Candies, jellybeans (28 g)
+  f812: 167974, // Candies, caramels (30 g)
+  f814: [172725, '1 large', 2], // Cookies, oatmeal, commercially prepared, regular
+  f815: [172718, '3 cookie'], // Cookies, chocolate sandwich, with creme filling, regular
+  f818: [172226, '1 serving'], // Ice cream sandwich
+  f821: [170250, '2 cakes'], // Snacks, rice cakes, brown rice, plain, unsalted
+  f822: 167540, // Snacks, fruit leather, pieces (26 g)
+  f823: 172713, // Cookies, brownies, commercially prepared (56 g)
+  f824: [172758, '1 doughnut, medium'], // Doughnuts, yeast-leavened, glazed, enriched
+  f923: [168556, '1 tbsp'], // Catsup
+  f924: [172234, '1 tsp or 1 packet'], // Mustard, prepared, yellow
+  f926: [174523, '1 tbsp', 2], // Sauce, barbecue
+  f931: [174277, '1 tbsp'], // Soy sauce made from soy and wheat (shoyu)
+  f932: [171186, '1 tsp'], // Sauce, hot chile, sriracha
+  f933: [174527, '1 tsp'], // Sauce, ready-to-serve, pepper or hot
+  f934: [169640, '1 tbsp'], // Honey
+  f935: [169661, '1 tbsp'], // Syrups, maple
+  f936: [169578, '1 cup', 0.25], // Syrups, table blends, pancake
+  f937: [169641, '1 tbsp'], // Jams and preserves
+  f938: [169642, '1 serving 1 tbsp'], // Jellies
+  f941: [171043, '2 tbsp'], // Salad dressing, honey mustard, regular
+};
+
 // Generic whole-food rows deliberately left alone, with the reason (reported, not mapped).
 const SKIP = {
   f121: 'supplement', f122: 'supplement', f945: 'supplement', f946: 'supplement', f947: 'supplement', f948: 'supplement',
   f949: 'supplement', f950: 'supplement', f951: 'supplement', f952: 'supplement', f953: 'supplement', f954: 'supplement',
   f955: 'supplement', f956: 'supplement', f957: 'supplement (bar)', f958: 'supplement (bar)', f959: 'supplement (bar)',
   f960: 'supplement (bar)', f961: 'supplement (bar)', f965: 'supplement', f966: 'supplement', f968: 'supplement',
-  f421: 'snack-type', f422: 'snack-type', f423: 'snack-type', f424: 'snack-type', f425: 'snack-type',
   f896: 'dish, not a whole food', f897: 'dish', f898: 'dish', f900: 'dish', f901: 'dish', f902: 'dish', f913: 'dish',
   f127: 'seitan: not in SR Legacy', f128: 'chicken tenderloins: SR Legacy only has breaded tenders',
   f130: 'turkey jerky: not in SR Legacy', f144: 'farro: not in SR Legacy (spelt is a different grain)',
@@ -449,7 +534,8 @@ const newPortions = [];
 const PREFER = ['breast', 'thigh', 'drumstick', 'wing', 'fillet', 'steak', 'chop', 'medium', 'large', 'piece', 'container', 'can', 'link', 'egg', '3 oz', 'cup'];
 const JUNK = /lb|package|quart|nlea|yield|unit|cubic|tsp|teaspoon|pat |stick=|bunch|head|gallon|fl oz|melted|shredded|crumbled|ground|pureed|mashed|chopped|diced|sliced|whole/i;
 
-for (const [id, spec] of Object.entries(MAP)) {
+const nutOnly = new Set(Object.keys(NUT_ONLY));
+for (const [id, spec] of [...Object.entries(MAP), ...Object.entries(NUT_ONLY)]) {
   const row = rows.get(id);
   if (!row) {
     problems.push(`${id}: not found in FOOD_DB`);
@@ -491,8 +577,12 @@ for (const [id, spec] of Object.entries(MAP)) {
   const k = grams / 100;
   const next = { cal: Math.round(ref.per100.cal * k), p: r1(ref.per100.p * k), c: r1(ref.per100.c * k), f: r1(ref.per100.f * k), fib: r1(ref.per100.fib * k) };
   changes.push({ id, name: row.name, serv: row.serv, grams, how, fdcId, desc: ref.desc, old: { cal: row.cal, p: row.p, c: row.c, f: row.f, fib: row.fib }, next });
-  usda[id] = ref;
-  lines[row.i] = `${row.pre}cal: ${next.cal}, p: ${next.p}, c: ${next.c}, f: ${next.f}, fib: ${next.fib}, cat: '${row.cat}', fdcId: ${fdcId}, source: 'usda'${row.post}`;
+  // servG = the exact grams of one `serv`; servGrams() in lib/foods.ts reads it (deriving grams from
+  // rounded calories breaks on near-zero rows: coffee, tea, hot sauce, sparkling water).
+  usda[id] = { ...ref, servG: Math.round(grams * 10) / 10 };
+  const m = nutOnly.has(id) ? { cal: row.cal, p: row.p, c: row.c, f: row.f, fib: row.fib } : next;
+  if (nutOnly.has(id)) changes[changes.length - 1].next = m;
+  lines[row.i] = `${row.pre}cal: ${m.cal}, p: ${m.p}, c: ${m.c}, f: ${m.f}, fib: ${m.fib}, cat: '${row.cat}', fdcId: ${fdcId}, source: 'usda'${row.post}`;
 
   // A natural portion for per-100 g rows that have none (PORTIONS is the curated
   // override for lab-convention rows; "28g" or "1 oz (28g)" already read naturally):
@@ -527,6 +617,8 @@ export type UsdaRef = {
   per100: { cal: number; p: number; c: number; f: number; fib: number };
   portions: { label: string; grams: number }[];
   nut100?: Nutrients;
+  /** Grams in ONE serv of the FOOD_DB row (from the USDA portion the script mapped it to). */
+  servG?: number;
 };
 
 export const USDA: Record<string, UsdaRef> = {
