@@ -32,7 +32,6 @@
 //   - Model is a vision-capable Claude; bump the version string as new models
 //     ship. Keep max_tokens modest — the reply is a small JSON object.
 
-import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { boolEnv, resolveTier } from '../_shared/entitlements.ts';
 
@@ -120,7 +119,7 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-serve(async (req: Request) => {
+Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
 

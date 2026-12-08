@@ -29,7 +29,6 @@
 // secret (401) and a genuine server-side failure (500) are non-2xx, because those
 // are the only cases where a RevenueCat retry could help.
 
-import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ENTITLEMENT_ID } from '../_shared/entitlements.ts';
 
@@ -107,7 +106,7 @@ const GRANTING = new Set([
 // Types that end entitlement outright.
 const REVOKING = new Set(['EXPIRATION', 'SUBSCRIPTION_PAUSED']);
 
-serve(async (req: Request) => {
+Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
 
   // ── Auth: shared secret, before anything else touches the body ─────────────

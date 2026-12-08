@@ -32,7 +32,6 @@
 //      supabase secrets set EXPO_ACCESS_TOKEN='<expo access token>' --project-ref jkyqoatqlfdmfvhnebfj
 //   5. supabase functions deploy send-update-nudge --no-verify-jwt --project-ref jkyqoatqlfdmfvhnebfj
 
-import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -109,7 +108,7 @@ function parseAsk(raw: unknown): Ask | string {
 type Row = { token: string; app_version: string | null };
 type Ticket = { status?: string; details?: { error?: string } };
 
-serve(async (req: Request) => {
+Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
 
   // An unset secret refuses everything, rather than matching an empty header.
