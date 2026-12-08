@@ -91,6 +91,12 @@ export function retryNow(all = true) {
   emit();
 }
 
+/** Run one table's push again now (its effect depends on syncRetry[tag]), failing or not. */
+export function bumpPush(tag: string) {
+  retries = { ...retries, [tag]: (retries[tag] ?? 0) + 1 };
+  emit();
+}
+
 /** The current account generation; pass it back to noteSync. */
 export function syncGen() {
   return gen;

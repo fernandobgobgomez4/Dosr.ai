@@ -390,7 +390,9 @@ export function useNutrition(dateArg?: string) {
         setNutritionCustomFoods((prev) => (prev.some((f) => f.id === food.id) ? prev : [...prev, food]));
       }
       // The entry keeps the food's nutrients as they were (per base serving), so its totals survive
-      // the food changing or a reinstall that only brings the log back.
+      // the food's numbers changing. A log whose food is gone entirely still drops out of `items`
+      // (macros and nutrients alike, as before), so the snapshot doesn't count then.
+      // Every path that creates a FoodLog must snapshot foodNut(food) like this.
       const nut = foodNut(food);
       setNutritionLogs((prev) => [
         ...prev,

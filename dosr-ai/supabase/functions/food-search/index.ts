@@ -64,7 +64,7 @@ function json(body: unknown, status = 200): Response {
 const CACHE_MS = 24 * 60 * 60 * 1000;
 // Sizes are estimates. 1.0.9 rows carry ~35 more nutrient numbers each (whole foods list most of
 // them, Branded / Open Food Facts rows far fewer): ~5-15 KB per v1 query, ~40-60 KB per v2 query.
-const CACHE_MAX = 1000; // v1: ~15 MB at most
+const CACHE_MAX = 1000; // v1 cap unchanged (only v2's below dropped 600 -> 400); ~15 MB at most
 const cache = new Map<string, { at: number; foods: unknown[] }>();
 const meter = new Map<string, { hour: number; n: number }>();
 

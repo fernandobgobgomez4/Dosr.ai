@@ -72,6 +72,23 @@ const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   ok(!same.filled && same.list[0] === local[0], 'nothing kept = nothing marked behind');
 }
 
+// "Behind" push (verifier 12-08 MUST 1): SessionContext saves the cloud's view (before keeping local
+// fields) as the push snapshot, never ''. syncRows then upserts only rows that differ and deletes
+// only ids in the snapshot but gone locally: there must be none, and only the kept rows differ.
+{
+  type L = { id: string; servings: number; nut?: { na: number } };
+  const local: L[] = [{ id: 'a', servings: 1, nut: { na: 5 } }, { id: 'b', servings: 1 }];
+  const cloud: L[] = [{ id: 'a', servings: 1 }, { id: 'b', servings: 1 }, { id: 'c', servings: 3 }]; // c: added on another phone
+  // SessionContext's mergeById: cloud copy wins per id, cloud-only rows appended.
+  const cloudView = [...local.map((x) => cloud.find((c) => c.id === x.id) ?? x), ...cloud.filter((c) => !local.some((x) => x.id === c.id))];
+  const next = keepLocalFields(local, cloudView, ['nut']).list;
+  const prevIds = new Set(cloudView.map((x) => x.id));
+  const deletes = [...prevIds].filter((id) => !next.some((x) => x.id === id));
+  const upserts = next.filter((x) => JSON.stringify(x) !== JSON.stringify(cloudView.find((p) => p.id === x.id)));
+  ok(deletes.length === 0, 'behind push deletes nothing (log c from the other phone survives)');
+  ok(eq(upserts.map((x) => x.id), ['a']), 'behind push upserts only the row whose nutrients the cloud lacks');
+}
+
 // Drift: the food-search function and the USDA build script carry copies of the maps.
 {
   const root = join(__dirname, '..');
