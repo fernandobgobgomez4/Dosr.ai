@@ -34,6 +34,9 @@ const NUMBER_WORDS: Record<string, number> = {
 // number is in the chunk and the next word isn't a meal, so "for breakfast" is never 4 of anything.
 const SOUND_ALIKE: Record<string, number> = { to: 2, too: 2, for: 4 };
 const MEAL_WORDS = new Set(['breakfast', 'lunch', 'dinner', 'snack', 'snacks', 'dessert', 'later', 'now', 'today', 'tonight', 'me']);
+// Foods whose name starts with a meal word (12-08): the meal word stays in these, drops elsewhere.
+const MEAL_COMPOUNDS = new Set(['breakfast sandwich', 'breakfast sandwiches', 'breakfast sausage', 'breakfast bar', 'breakfast bars',
+  'breakfast potatoes', 'snack bar', 'snack bars', 'snack mix', 'snack cake', 'snack cakes', 'lunch meat', 'lunchmeat', 'dessert wine']);
 // Spoons and cups in teaspoons, so "1 tbsp" of a "2 tbsp" serving is half of it.
 const TSP: Record<string, number> = {
   tsp: 1, tsps: 1, teaspoon: 1, teaspoons: 1,
@@ -52,7 +55,8 @@ const FILLER = new Set(['of', 'some', 'the', 'my', 'like', 'about', 'around', 'w
   'um', 'uh', 'umm', 'uhh', 'so', 'then', 'also', 'just', 'and', 'to', 'too', 'for']);
 
 // A period only survives inside a number ("2.5"), so "2 eggs." still finds the eggs.
-const words = (s: string) => s.toLowerCase().replace(/\.(?!\d)/g, ' ').replace(/[^a-z0-9½.\s]/g, ' ').split(/\s+/).filter(Boolean);
+// "I'm" (either apostrophe, phones type ’) is one word, so its "m" never reads as a food.
+const words = (s: string) => s.toLowerCase().replace(/\bi['’]m\b/g, 'im').replace(/\.(?!\d)/g, ' ').replace(/[^a-z0-9½.\s]/g, ' ').split(/\s+/).filter(Boolean);
 
 // "1/2", "1 1/2", "1½" and "¾" become decimals before the words are read.
 const VULGAR: Record<string, number> = { '¼': 0.25, '½': 0.5, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 };
@@ -153,7 +157,9 @@ const SYN_FOR = new Map<string, Set<string>>();
 for (const [k, target] of SYNONYMS) for (const w of words(k).map(stem)) SYN_FOR.set(w, (SYN_FOR.get(w) ?? new Set()).add(target.toLowerCase()));
 const NOT_FOOD = new Set(['eat', 'eating', 'have', 'having', 'got', 'drank', 'drink', 'drinking', 'always', 'usually', 'add', 'added', 'another', 'today', 'yesterday', 'also', 'then', 'it', 'was', 'were', 'is', 'a', 'an',
   // When, not what (12-07): "chicken after my workout" is chicken.
-  'after', 'before', 'during', 'workout', 'gym', 'morning', 'afternoon', 'evening', 'night', 'this', 'last']);
+  'after', 'before', 'during', 'workout', 'gym', 'morning', 'afternoon', 'evening', 'night', 'this', 'last',
+  // Why, not what (12-08): "salad since I'm on a diet" is salad.
+  'since', 'because', 'cause', 'am', 'im']);
 
 const USDA_BONUS = 0.15;
 const THRESHOLD = 0.9;
@@ -282,6 +288,20 @@ const BRANDS = new Set([
 ]);
 const namesBrand = (phrase: string[]) => phrase.some((w) => BRANDS.has(w.replace(/'/g, '')));
 
+// Grams in one scoop, by what the powder is (the scoop in the tub, as labels list it). Only these
+// powders: a scoop of ice cream or rice keeps the old sizing, and a protein bar is never a powder.
+const SCOOP_G: [RegExp, number][] = [
+  [/creatine/i, 5],
+  [/pre.?workout|\bbcaa|electrolyte|collagen/i, 10],
+  [/whey|casein|protein powder|isolate/i, 30],
+];
+const NOT_POWDER = /\bbars?\b|ice cream|cookie|chips?\b|shake|drink|yogurt|cereal/i;
+// The powder and its grams, when the row is a per-100 g style serving (50 g or more), not one scoop.
+const scoopOf = (food: Food, g1: number | null) =>
+  g1 && g1 >= 50 && !portionOf(food) && /^\d+(?:\.\d+)?\s*g$/i.test(food.serv) && !NOT_POWDER.test(food.name)
+    ? SCOOP_G.find(([re]) => re.test(food.name))?.[1] ?? null
+    : null;
+
 /** How many servings `qty` `unit` of `food` is (the parser's own sizing, so a database row sizes the same way). */
 export function sizeFor(food: Food, qty: number | null | undefined, unit: string | null | undefined): { servings: number; guessedSize: boolean } {
   const g1 = servGrams(food);
@@ -309,6 +329,10 @@ export function sizeFor(food: Food, qty: number | null | undefined, unit: string
       servings = n * portionMult(food);
       guessedSize = true;
     }
+  } else if ((unit === 'scoop' || unit === 'scoops') && g1 && scoopOf(food, g1)) {
+    // A scoop of a per-100 g database powder (12-08, SF8): "a scoop of whey" was 100 g of powder.
+    servings = (n * scoopOf(food, g1)!) / g1;
+    guessedSize = qty == null;
   } else {
     servings = n * portionMult(food);
     if (unit && ['medium', 'large', 'small', 'big', 'handful', 'bowl', 'bowls', 'scoop', 'scoops', 'glass', 'glasses', 'bottle', 'bottles', 'mug', 'mugs', 'plate', 'plates'].includes(unit) && !/whey|protein/i.test(food.name)) guessedSize = true;
@@ -344,11 +368,14 @@ const DISHES = [
 const protectDishes = (t: string) => DISHES.reduce((s, re) => s.replace(re, (m) => m.replace(/ (?:and|n|&) /i, DISH_JOIN)), t);
 
 // "on" + only these is context, not food: "chicken on the side", "syrup on top", "on Monday".
+// After "on" only (12-08): "salad since I'm on a diet" is one salad, never a Diet Soda. Kept out of
+// ON_CONTEXT so "diet lemonade" and "keto bread" keep their word.
+const ON_ONLY = new Set(['diet', 'keto', 'cut', 'bulk', 'sale', 'budget']);
 const ON_CONTEXT = new Set(['side', 'top', 'go', 'grill', 'way', 'road', 'run', 'break', 'plane', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'weekend', 'weekends', 'weekday', 'weekdays']);
 const onWords = (s: string) => words(s).filter((w) => !FILLER.has(w) && NUMBER_WORDS[w] === undefined && !UNITS.has(w) && !/^\d/.test(w));
 const onContext = (s: string) => {
   const ws = onWords(s);
-  return ws.length > 0 && ws.every((w) => ON_CONTEXT.has(w) || MEAL_WORDS.has(w) || NOT_FOOD.has(w));
+  return ws.length > 0 && ws.every((w) => ON_CONTEXT.has(w) || ON_ONLY.has(w) || MEAL_WORDS.has(w) || NOT_FOOD.has(w));
 };
 // "on" joins two foods when what follows matches the phone's list at all ("eggs on toast", "turkey
 // on rye"): each is its own row, and a weak one asks the database. Context ("on the side", "on
@@ -373,7 +400,7 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
     .split(/,|\band\b|\bwith\b|\+|\n|;/i)
     .map((s) => s.trim())
     .filter(Boolean)
-    .map((raw) => {
+    .map((raw): Parsed | null => {
       // What the row shows: the join back as "and".
       const chunk = raw.split(DISH_JOIN).join(' and ');
       // "way protein" / "a scoop of way": what a recognizer writes for whey. "2% milk" is a kind of
@@ -387,13 +414,18 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
       let qty: number | null = null;
       let unit: string | null = null;
       const rest: string[] = [];
+      // Where each kept word sat in what was said, so a meal word can be judged by its neighbours.
+      const at: number[] = [];
       ws.forEach((w, j) => {
         // A dish's own words are never an amount: "half and half" is one carton, not half of one.
         const inDish = ws[j + 1] === 'zzand' || ws[j - 1] === 'zzand';
         const num = inDish ? undefined : /^\d+(\.\d+)?$/.test(w) ? parseFloat(w) : /^(\d+)g$/.test(w) ? (unit = 'g', parseFloat(w)) : NUMBER_WORDS[w];
         if (num !== undefined && qty === null) qty = num;
         else if (!inDish && UNITS.has(w) && !unit) unit = w;
-        else if (!FILLER.has(w)) rest.push(w);
+        else if (!FILLER.has(w)) {
+          rest.push(w);
+          at.push(j);
+        }
       });
       if (qty === null) {
         const i = ws.findIndex((w, j) => SOUND_ALIKE[w] !== undefined && j + 1 < ws.length && !MEAL_WORDS.has(ws[j + 1]) && !FILLER.has(ws[j + 1]));
@@ -407,15 +439,36 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
       const local = (ws2: string[]) => ws2.filter((w) => w !== 'zzand').map((w) => w.replace(/^(\d+(?:\.\d+)?)percent$/, '$1'));
       const first = bestMatch(local(rest), foods);
       const inName = first ? new Set(tokensOf(first).full) : new Set<string>();
-      const foodWords = rest.filter((w) => w === 'zzand' || inName.has(stem(w)) || !(MEAL_WORDS.has(w) || NOT_FOOD.has(w) || ON_CONTEXT.has(w) || w === 'on'));
+      const isContext = (w: string) => MEAL_WORDS.has(w) || NOT_FOOD.has(w) || ON_CONTEXT.has(w) || w === 'on';
+      // A said word right next to this one (fillers count, so "dinner I had" has no food neighbour)
+      // that is in the matched name and is a food word itself: "dinner roll", "energy drink".
+      const nameNeighbour = (i: number) =>
+        [ws[at[i] - 1], ws[at[i] + 1]].some((n) => n !== undefined && inName.has(stem(n)) && !isContext(n));
+      const foodWords = rest.filter((w, i) => {
+        if (w === 'zzand') return true;
+        // "pre workout" is a powder; "post workout" is when (12-08: the database was asked "pre").
+        if (w === 'workout' && rest[i - 1] === 'pre') return true;
+        if (w === 'post' && rest[i + 1] === 'workout') return false;
+        if (!isContext(w)) return true;
+        // A meal or time word stays only beside the rest of the food's name: "for dinner I had steak"
+        // is steak, not a Dinner Roll; "I ate breakfast" names no food (12-08).
+        if (inName.has(stem(w)) && nameNeighbour(i)) return true;
+        // A few real foods start with a meal word ("breakfast sandwich", "snack bar"): those stay
+        // for the database even when the phone's match doesn't have them. "lunch salad" is salad.
+        return MEAL_COMPOUNDS.has(`${w} ${ws[at[i] + 1] ?? ''}`);
+      });
       const phrase = foodWords.join(' ').replace(/\bzzand\b/g, 'and').replace(/(\d+(?:\.\d+)?)percent/g, '$1%');
       const own = local(foodWords);
-      const food = own.length === local(rest).length ? first : own.length ? bestMatch(own, foods) : first;
+      // Nothing but meal or time words ("for breakfast, eggs", "I ate breakfast"): no food was named,
+      // so the chunk is no row at all, not a guess and not an empty "No match" (12-08).
+      if (rest.length && !own.length) return null;
+      const food = own.length === local(rest).length ? first : bestMatch(own, foods);
       if (!food) return { text: chunk, food: null, servings: 0, guessedSize: false, phrase, qty, unit, strong: false };
       const { servings, guessedSize } = sizeFor(food, qty, unit);
       const strong = sureTier(localTier(own.join(' '), food)) && !namesBrand(own);
       return { text: chunk, food, servings, guessedSize, unsure: saidMore(own, food), phrase, qty, unit, strong };
-    });
+    })
+    .filter((p): p is Parsed => p !== null);
 }
 
 /** Said words the food doesn't cover (plain synonyms aside): the row asks to be checked. Also used on
