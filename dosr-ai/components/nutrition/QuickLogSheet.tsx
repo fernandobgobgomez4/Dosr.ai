@@ -31,13 +31,17 @@ import { VoiceButton, VoiceStatus } from './VoiceButton';
 import { LiteSheet } from '../home/LiteSheet';
 import { currentMeal } from '../home/HandSheets';
 import { FamilyLessonRow } from '../learn/FamilyLessonRow';
+import { UsualCard } from './UsualCard';
+import { RowAlternates, type Alt } from './RowAlternates';
 import { useWinFeedback } from '../winFeedback';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { aiFail, photoToText } from '../../lib/nutritionAi';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useKitchen } from '../../lib/kitchen';
-import type { Food } from '../../lib/foods';
+import { FOOD_DB, type Food } from '../../lib/foods';
+import { alternatesFor, matchLabel } from '../../lib/alternates';
+import { usualFor, usualLogged } from '../../lib/usuals';
 import { parseQuickLog, saidMore, sizeFor, type Parsed } from '../../lib/quickParse';
 import { searchFoods } from '../../lib/foodSearch';
 import { useDictation } from '../../lib/voice';
@@ -240,6 +244,15 @@ export function QuickLogSheet({
       .map((food) => ({ food, servings: lastServings.get(food.id) ?? 1, fav: n.favorites.includes(food.id) }));
   }, [nutritionLogs, n.recentFoods, n.favorites]);
 
+  // Your usual for the meal being logged (1.0.9, part 3): same foods 3+ days in 14, one tap logs it.
+  // Gone once it's logged in this meal today.
+  const usual = useMemo(() => {
+    const u = usualFor(meal, n.date, nutritionLogs, n.findFood);
+    return u && meal && !usualLogged(u, meal, n.date, nutritionLogs) ? u : null;
+  }, [meal, n.date, nutritionLogs, n.findFood]);
+  // The row showing its alternates (1.0.9, part 4): one at a time, tap again to fold it.
+  const [openRow, setOpenRow] = useState<number | null>(null);
+
   // The sheet steps aside for the camera, the scanner and the swap panel, then comes back.
   const [shown, setShown] = useState(true);
   const [panel, setPanel] = useState<'scan' | number | null>(null);
@@ -380,6 +393,28 @@ export function QuickLogSheet({
     win.small({ title: `${matched.length} logged`, body: target ? `on ${target.label.toLowerCase()}` : undefined, icon: 'flame' });
     onClose();
   };
+  // The usual goes in through the same save as Log, one addFood per food: totals and sync see it the same.
+  const logUsual = () => {
+    if (!meal || !usual || logged.current) return;
+    logged.current = true;
+    for (const x of usual.items) n.addFood(x.food, meal, x.servings);
+    win.small({ title: 'Your usual, logged', body: target ? `on ${target.label.toLowerCase()}` : undefined, icon: 'flame' });
+    onClose();
+  };
+  // Three foods of the same kind as the row's, each sized from what was said ("2 slices" stays 2).
+  const altsFor = (x: Item): Alt[] =>
+    x.food
+      ? alternatesFor(x.food, x.phrase || x.text, [...nutritionCustomFoods, ...FOOD_DB]).map((food) => {
+          const size = x.i < EXTRA_BASE ? sizeFor(food, x.qty, x.unit) : sizeFor(food, 1, null);
+          return { food, servings: size.servings };
+        })
+      : [];
+  const swapTo = (x: Item, a: Alt) => {
+    const size = x.i < EXTRA_BASE ? sizeFor(a.food, x.qty, x.unit) : { guessedSize: false };
+    setEdits((e) => ({ ...e, [x.i]: { food: a.food, servings: a.servings, guessedSize: size.guessedSize, unsure: false } }));
+    setOpenRow(null);
+  };
+
   // Leaving for another screen: the sheet closes first, then the screen opens.
   const leave = (go: () => void) => {
     onClose();
@@ -486,6 +521,9 @@ export function QuickLogSheet({
             </View>
           )}
 
+          {/* Your usual: above Recent, only before anything is on the list (Log it logs the usual alone). */}
+          {usual && items.length === 0 && <UsualCard usual={usual} mealLabel={target?.label} onLog={logUsual} />}
+
           {/* Recent · tap to add (the Home sheet's row, 11-11) */}
           {recentRow.length > 0 && (
             <View style={{ gap: SPACE.sm }}>
@@ -526,74 +564,97 @@ export function QuickLogSheet({
                 const pantry = food ? !!kitchen.inPantry(food) : false;
                 const src = food ? sourceTag(food) : null;
                 const t = food ? totalsOf(food, x.servings) : null;
+                // "Toast · White Bread": what you said, then what it matched (just the name when they're the same).
+                const label = food ? matchLabel(x.i < EXTRA_BASE ? x.phrase || x.text : undefined, food.name) : null;
+                const open = openRow === x.i && !!food;
                 return (
-                  <View key={x.i} style={{ marginTop: SPACE.xs, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
-                    {food && (pantry || x.guessedSize || x.unsure) && (
-                      <Tag
-                        text={x.unsure ? 'check this · tap' : x.guessedSize ? 'guessed size · tap' : 'from pantry'}
-                        color={x.unsure || x.guessedSize ? A.amber : k.accent}
-                        textColor={A.ink}
-                        style={{ position: 'absolute', top: -12, right: 12, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }}
-                      />
-                    )}
-                    {src && (
-                      <Tag
-                        text={src}
-                        color={k.card}
-                        textColor={k.white}
-                        style={{ position: 'absolute', top: -12, left: 12, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: k.line }}
-                      />
-                    )}
-                    <Pressable onPress={() => stepAside(() => setPanel(x.i))} accessibilityRole="button" accessibilityLabel={food ? `Change ${food.name}` : `Pick a food for ${x.text}`} feel="dim" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
-                      {food ? <Sticker id={stickerFor(food)} size={40} /> : <View style={{ width: 40, height: 40 }} />}
-                      <View style={{ flex: 1, gap: SPACE.xs }}>
-                        {food && t ? (
-                          <>
-                            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
-                              {food.name}
-                            </Text>
-                            <Text style={{ fontSize: 11.5 /* own geometry: one-line amount beside steppers, the cal number must not truncate */, ...MONO, color: A.muted }} numberOfLines={1}>
-                              {amountLabel(food, x.servings)} · {round(t.cal)} cal ·{' '}
-                              {MACROS.map((m) => (
-                                <Text key={m.k} style={{ color: m.color }}>
-                                  {m.letter} {round(t[m.k])}
-                                  {m.k === 'f' ? '' : ' '}
-                                </Text>
-                              ))}
-                            </Text>
-                          </>
-                        ) : (
-                          <>
-                            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
-                              “{x.text}”
-                            </Text>
-                            <Text style={{ fontSize: SIZE.xs, ...MONO, color: x.pending ? A.muted : k.accent }}>{x.pending ? 'Looking it up…' : 'No match · tap to pick it'}</Text>
-                          </>
-                        )}
-                      </View>
-                    </Pressable>
-                    {food ? (
-                      <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-                        {([-1, 1] as const).map((dir) => (
-                          <Pressable
-                            key={dir}
-                            onPress={() => {
-                              haptic('light');
-                              step(x, dir);
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel={dir === 1 ? 'More' : 'Less'}
-                            hitSlop={4}
-                            style={{ width: 34, height: 34, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
-                          >
-                            <Text style={{ fontSize: 16 /* own geometry: glyph in the 34 px stepper */, ...BOLD, color: k.white }}>{dir === 1 ? '+' : '−'}</Text>
-                          </Pressable>
-                        ))}
-                      </View>
-                    ) : (
-                      <Pressable onPress={() => setEdits((e) => ({ ...e, [x.i]: null }))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove" style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>
-                        <Icon name="x" size={14} color={A.muted} strokeWidth={2.6} />
+                  <View key={x.i} style={{ marginTop: SPACE.xs, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: open ? k.white : k.line }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md }}>
+                      {food && (pantry || x.guessedSize || x.unsure) && (
+                        <Tag
+                          text={x.unsure ? 'best guess · tap' : x.guessedSize ? 'guessed size · tap' : 'from pantry'}
+                          color={x.unsure || x.guessedSize ? A.amber : k.accent}
+                          textColor={A.ink}
+                          style={{ position: 'absolute', top: -12, right: 12, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }}
+                        />
+                      )}
+                      {src && (
+                        <Tag
+                          text={src}
+                          color={k.card}
+                          textColor={k.white}
+                          style={{ position: 'absolute', top: -12, left: 12, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: k.line }}
+                        />
+                      )}
+                      <Pressable
+                        onPress={() => (food ? setOpenRow((o) => (o === x.i ? null : x.i)) : stepAside(() => setPanel(x.i)))}
+                        accessibilityRole="button"
+                        accessibilityState={food ? { expanded: open } : undefined}
+                        accessibilityLabel={food ? `${label?.said ? `${label.said}, matched to ` : ''}${food.name}${x.unsure ? ', a best guess' : ''}. Show other matches` : `Pick a food for ${x.text}`}
+                        feel="dim"
+                        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}
+                      >
+                        {food ? <Sticker id={stickerFor(food)} size={40} /> : <View style={{ width: 40, height: 40 }} />}
+                        <View style={{ flex: 1, gap: SPACE.xs }}>
+                          {food && t ? (
+                            <>
+                              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
+                                {label?.said ? <Text style={{ color: A.muted }}>{label.said} · </Text> : null}
+                                {food.name}
+                              </Text>
+                              <Text style={{ fontSize: 11.5 /* own geometry: one-line amount beside steppers, the cal number must not truncate */, ...MONO, color: A.muted }} numberOfLines={1}>
+                                {amountLabel(food, x.servings)} · {round(t.cal)} cal ·{' '}
+                                {MACROS.map((m) => (
+                                  <Text key={m.k} style={{ color: m.color }}>
+                                    {m.letter} {round(t[m.k])}
+                                    {m.k === 'f' ? '' : ' '}
+                                  </Text>
+                                ))}
+                              </Text>
+                            </>
+                          ) : (
+                            <>
+                              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
+                                “{x.text}”
+                              </Text>
+                              <Text style={{ fontSize: SIZE.xs, ...MONO, color: x.pending ? A.muted : k.accent }}>{x.pending ? 'Looking it up…' : 'No match · tap to pick it'}</Text>
+                            </>
+                          )}
+                        </View>
                       </Pressable>
+                      {food ? (
+                        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+                          {([-1, 1] as const).map((dir) => (
+                            <Pressable
+                              key={dir}
+                              onPress={() => {
+                                haptic('light');
+                                step(x, dir);
+                              }}
+                              accessibilityRole="button"
+                              accessibilityLabel={dir === 1 ? 'More' : 'Less'}
+                              hitSlop={4}
+                              style={{ width: 34, height: 34, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
+                            >
+                              <Text style={{ fontSize: 16 /* own geometry: glyph in the 34 px stepper */, ...BOLD, color: k.white }}>{dir === 1 ? '+' : '−'}</Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                      ) : (
+                        <Pressable onPress={() => setEdits((e) => ({ ...e, [x.i]: null }))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove" style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>
+                          <Icon name="x" size={14} color={A.muted} strokeWidth={2.6} />
+                        </Pressable>
+                      )}
+                    </View>
+                    {open && (
+                      <RowAlternates
+                        alts={altsFor(x)}
+                        onPick={(a) => swapTo(x, a)}
+                        onSearch={() => {
+                          setOpenRow(null);
+                          stepAside(() => setPanel(x.i));
+                        }}
+                      />
                     )}
                   </View>
                 );
