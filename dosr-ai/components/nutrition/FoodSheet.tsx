@@ -47,7 +47,6 @@ type Props = {
   addLabel?: string;
   /** Skip the size step: hand back the food as soon as it's tapped (pantry, grocery). */
   pickOnly?: boolean;
-  /** The host closes on every add (Home): one Add button, no "add and go back". */
   /** Show the Recipes tab; picking one logs a serving of it. */
   onAddRecipe?: (recipe: Recipe) => void;
   /** Open already searching this (Quick log's swap: the item's words, so its full result list shows). */
