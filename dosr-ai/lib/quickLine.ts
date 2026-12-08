@@ -34,6 +34,8 @@ export function endsFinished(text: string, parse: (t: string) => Parsed[], count
   // The probe is a second full parse, so only when the text could end on a separator at all (most
   // keystrokes are mid-word): a long paste or live dictation then doesn't parse twice per change.
   if (count === 0 || !/(?:[,+;\n]|\band|\bwith|\bon)$/i.test(t)) return false;
+  // "mac and" is "mac and cheese" on the way, not a finished Big Mac (queue, 12-08); "big mac and" is.
+  if (/(?:^|[^a-z])mac\s+and$/i.test(t) && !/\bbig\s+mac\s+and$/i.test(t)) return false;
   return parse(`${t} zzq`).length > count;
 }
 

@@ -366,6 +366,11 @@ const DISHES = [
   'surf and turf', 'cookies and cream', 'rum and coke', 'gin and tonic', 'beef and broccoli', 'shrimp and grits', 'pork and beans',
 ].map((d) => (d === 'mac' ? /\bmac (?:and|n|&) cheese\b/gi : new RegExp(`\\b${d.replace(' and ', ' (?:and|&) ')}\\b`, 'gi')));
 const protectDishes = (t: string) => DISHES.reduce((s, re) => s.replace(re, (m) => m.replace(/ (?:and|n|&) /i, DISH_JOIN)), t);
+// A dish the phone has no row for, whose other word alone names a different food: its match must
+// carry the dish's own word, or the row is left to the database. "mac and cheese" matched Cottage
+// Cheese on "cheese" (queue, 12-08). Only this dish: the others' partial matches are unchanged.
+const DISH_NEEDS: [RegExp, RegExp][] = [[/\bmac(?:aroni)? zzand cheese\b/i, /\bmac(?:aroni)?\b/i]];
+const dishMiss = (raw: string, food: Food | null) => DISH_NEEDS.some(([dish, need]) => dish.test(raw) && !(food && need.test(food.name)));
 
 // "on" + only these is context, not food: "chicken on the side", "syrup on top", "on Monday".
 // After "on" only (12-08): "salad since I'm on a diet" is one salad, never a Diet Soda. Kept out of
@@ -462,7 +467,8 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
       // Nothing but meal or time words ("for breakfast, eggs", "I ate breakfast"): no food was named,
       // so the chunk is no row at all, not a guess and not an empty "No match" (12-08).
       if (rest.length && !own.length) return null;
-      const food = own.length === local(rest).length ? first : bestMatch(own, foods);
+      const matched = own.length === local(rest).length ? first : bestMatch(own, foods);
+      const food = dishMiss(raw, matched) ? null : matched;
       if (!food) return { text: chunk, food: null, servings: 0, guessedSize: false, phrase, qty, unit, strong: false };
       const { servings, guessedSize } = sizeFor(food, qty, unit);
       const strong = sureTier(localTier(own.join(' '), food)) && !namesBrand(own);

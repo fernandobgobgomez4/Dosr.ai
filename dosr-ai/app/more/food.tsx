@@ -2,9 +2,9 @@
 // Replaced the old Food page (deleted 11-21 with the food audit).
 //
 // Top to bottom: the date + "Nutrition" + Today/Plan, the Q card opened up (DayTop, D5 12-08:
-// calories eaten/target, macros as grams to go), Log food, the day's meals (a logged one opens
-// its full picture, MealSheet C3; an empty one opens Quick log on it), the water card (→ Water,
-// with the two smallest quick-log buttons). Kept: past-day arrows (folded into the date line),
+// calories eaten/target, macros as grams to go), the J card opened up right under it (JackTop, water
+// lab B1 12-08: pace in words, + Glass / + Bottle, opens Water), Log food, the day's meals (a logged
+// one opens its full picture, MealSheet C3; an empty one opens Quick log on it). Kept: past-day arrows (folded into the date line),
 // the planned-meal "Log the plan" block, win feedback. The Plate is gone from this page (12-08).
 import React, { useEffect, useRef, useState } from 'react';
 import { currentMeal, mealByStatus } from '../../components/home/HandSheets';
@@ -13,15 +13,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
-import { A, BOLD, MONO as MONO_TEXT, Bar, Btn, Card, Chev, Fraction, IconBtn, round, useKit } from '../../components/nutrition/kit';
+import { A, BOLD, MONO as MONO_TEXT, Btn, Card, Chev, Fraction, IconBtn, round, useKit } from '../../components/nutrition/kit';
 import { Sticker, stickerFor } from '../../components/nutrition/plate';
 import { DayTop } from '../../components/nutrition/DayTop';
+import { JackTop } from '../../components/water/WaterJack';
 import { MealSheet } from '../../components/nutrition/MealSheet';
 import { useNutritionOnboarded, useOnboardingCardHidden } from '../../components/nutrition/onboarding/state';
 import { timeLabel, useNutrition, type MealState } from '../../lib/nutritionPlan';
 import { daysBetween, localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
-import { dayFraction, toUnit, useWater } from '../../lib/water';
+import { useWater } from '../../lib/water';
 import { useKitchen } from '../../lib/kitchen';
 import { fromPlanned, logSized, sizedLabel, sumSized } from '../../lib/nutritionAi';
 import { useWinFeedback } from '../../components/winFeedback';
@@ -118,14 +119,8 @@ export default function NutritionToday() {
 
   // ── Water ──
   const w = useWater();
-  const units = w.plan.units;
-  const pastOz = w.history[viewDate];
-  const waterOz = past ? (pastOz ?? 0) : w.totalOz;
-  const waterPace = past ? null : dayFraction(new Date(), w.plan);
   // A past day is judged by the goal it had (rest or training), not today's (C3 #17).
-  const waterGoal = past ? w.goalFor(viewDate) : w.goalOz;
-  const goalHit = waterOz >= waterGoal && waterGoal > 0;
-  const quick = [...w.plan.buttons].sort((a, b) => a.oz - b.oz).slice(0, 2);
+  const pastWater = past ? { oz: w.history[viewDate], goalOz: w.goalFor(viewDate) } : undefined;
   const logWater = (oz: number) => {
     w.log(oz);
     haptic('success');
@@ -184,6 +179,9 @@ export default function NutritionToday() {
 
         {/* TOP: the Home Q card, opened up (D5, 12-08) */}
         <DayTop past={past} eaten={eaten} targets={targets} hasTargets={n.hasTargets} kicker={n.hasTargets ? paceWord : past ? `Calories · ${dayWord}` : 'Calories today'} kickerColor={n.hasTargets ? paceColor : A.muted} onPress={() => (n.items.length ? setDayOpen(true) : setLogging({}))} pressLabel={n.items.length ? "Open the day's nutrients" : 'Log food'} />
+
+        {/* WATER, right under the Queen (water lab B1, 12-08): the most frequent log on the page, so not last */}
+        <JackTop w={w} pastDay={pastWater} onLog={logWater} onOpen={() => router.push('/more/water')} />
 
         {/* No targets yet (a new account): what they ate, and where targets come from. Never the app's defaults. */}
         {!n.hasTargets && (
@@ -253,47 +251,6 @@ export default function NutritionToday() {
           </Card>
         )}
 
-        {/* WATER */}
-        <Card style={{ paddingTop: SPACE.lg, gap: SPACE.md }} onPress={() => router.push('/more/water')} accessibilityLabel="Water, open">
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ gap: 2 }}>
-              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Water</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
-                <Text style={{ fontSize: 24 /* own geometry: water amount, never shrinks */, ...BOLD, color: A.water, letterSpacing: -0.8 }}>{past && pastOz === undefined ? '—' : toUnit(waterOz, units).toLocaleString()}</Text>
-                <Text style={{ fontSize: SIZE.md, ...BOLD, color: A.muted }}>
-                  / {toUnit(waterGoal, units).toLocaleString()} {units}
-                </Text>
-              </View>
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-              {goalHit ? (
-                <View style={{ paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.accent }}>
-                  <Text style={{ fontSize: 12 /* own geometry: status pill */, ...BOLD, color: k.onAccent }}>Goal hit</Text>
-                </View>
-              ) : !past && w.behindOz >= 8 ? (
-                <View style={{ paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: A.amber }}>
-                  <Text style={{ fontSize: 12 /* own geometry: status pill */, ...BOLD, color: A.ink }}>
-                    {toUnit(w.behindOz, units)} {units} behind
-                  </Text>
-                </View>
-              ) : null}
-              <Btn label="Open" size="md" right={<Chev />} onPress={() => router.push('/more/water')} style={{ paddingLeft: SPACE.lg, paddingRight: SPACE.md, gap: 6 /* own geometry: button chevron */ }} />
-            </View>
-          </View>
-          <Bar pct={waterGoal > 0 ? waterOz / waterGoal : 0} color={A.water} height={26} pace={waterPace} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md }}>
-            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, flexShrink: 1 }} numberOfLines={1}>
-              {past ? (pastOz === undefined ? 'Not tracked' : goalHit ? 'Goal hit' : `${toUnit(waterGoal - waterOz, units)} ${units} short`) : goalHit ? 'Goal hit · keep sipping' : 'Stay ahead of the line'}
-            </Text>
-            {!past && (
-              <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-                {quick.map((b) => (
-                  <Btn key={b.id} label={`+${toUnit(b.oz, units)}`} size="md" textColor={A.water} onPress={() => logWater(b.oz)} accessibilityLabel={`Log ${toUnit(b.oz, units)} ${units}`} style={{ height: 44 }} />
-                ))}
-              </View>
-            )}
-          </View>
-        </Card>
 
       </ScrollView>
     </View>
