@@ -38,6 +38,7 @@ export default function MoreLayout() {
       >
         <Stack.Screen name="calc" options={{ headerShown: false }} />
         <Stack.Screen name="stacks" options={{ headerShown: false }} />
+        <Stack.Screen name="compound" options={{ headerShown: false }} />
         <Stack.Screen name="cycle" options={{ headerShown: false }} />
         <Stack.Screen name="history" options={{ headerShown: false }} />
         <Stack.Screen name="sites" options={{ headerShown: false }} />

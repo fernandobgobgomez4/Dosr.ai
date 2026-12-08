@@ -42,3 +42,20 @@ export function familyLessons(lessons: Lesson[], f: LearnFamily): { guided: Less
 export function nextGuided(lessons: Lesson[], f: LearnFamily, stateOf: (l: Lesson) => LessonState): Lesson | undefined {
   return familyLessons(lessons, f).guided.find((l) => stateOf(l) !== 'done');
 }
+
+/** A lesson whose path is held (still being re-checked). */
+export const isHeld = (l: Lesson): boolean => !open(l);
+
+/**
+ * The trail on a compound's Library page (tunneling lab, part B): the Dose home's guided path,
+ * then any Dose lesson whose path is held, kept on the trail and flagged rather than hidden.
+ */
+export function doseTrail(lessons: Lesson[]): Lesson[] {
+  const f = familyById('dose');
+  if (!f) return [];
+  const guided = f.guided.map((id) => lessons.find((l) => l.id === id)).filter((l): l is Lesson => !!l);
+  const held = lessons
+    .filter((l) => isHeld(l) && familyOf(l) === 'dose' && !guided.includes(l))
+    .sort((a, b) => a.path.localeCompare(b.path) || a.order - b.order);
+  return [...guided, ...held];
+}

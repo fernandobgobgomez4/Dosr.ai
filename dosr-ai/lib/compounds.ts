@@ -625,5 +625,13 @@ export const resolveCompound = (name: string): Compound | undefined => {
   return LIBRARY.find((c) => compoundKey(c.name) === k || compoundAliases(c.name).some((a) => compoundKey(a) === k));
 };
 
+// A stack row's compound: the catalogue entry, else one of the user's own (same key rule).
+export const findCompound = (name: string, customs: { name: string }[]): Compound | undefined => {
+  const hit = resolveCompound(name);
+  if (hit) return hit;
+  const k = compoundKey(name);
+  return k ? (customs.find((c) => compoundKey(c.name) === k) as Compound | undefined) : undefined;
+};
+
 export const categoryMeta = (catId: string): Category =>
   CATEGORIES.find((c) => c.id === catId) || { id: catId, l: catId, c: '#52525b' };
