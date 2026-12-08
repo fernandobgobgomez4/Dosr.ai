@@ -65,6 +65,10 @@ const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   ok(fizz.cal === 0 && servGrams(fizz) === 355 && foodNut(fizz) !== undefined, 'a 0-cal mapped row (sparkling water) still gets its nutrients');
   const handMade = FOOD_DB.find((f) => f.id === 'f5')!;
   ok(!handMade.fdcId && foodNut(handMade) === undefined, 'a hand-made bundled row (no fdcId) is MISSING');
+  // E3: hand-entered calories never say USDA; nutrients-only rows still get their nutrients.
+  const borrowed = FOOD_DB.filter((f) => f.nutFrom === 'usda');
+  ok(borrowed.length > 0 && borrowed.every((f) => f.source !== 'usda' && !!f.fdcId), 'nutFrom rows are never source usda and keep their fdcId');
+  ok(borrowed.every((f) => foodNut(f) !== undefined), 'every nutFrom row carries its USDA nutrients');
   const log: FoodLog = { id: 'l1', date: '2026-12-08', meal: 'm', foodId: 'usda_1', servings: 2, nut: { na: 7 } };
   ok(eq(logNut(log, search), { na: 14 }), 'logNut prefers the log snapshot, × servings');
   ok(eq(logNut({ ...log, nut: undefined }, search), { na: 20 }), 'an older log without a snapshot falls back to its food');

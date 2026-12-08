@@ -238,7 +238,9 @@ function brandedFood(r: any, fdcId: number, cal: number, n: Record<string, numbe
  */
 export async function searchUsda(q: string): Promise<Food[]> {
   const rows = (await viaServer(q)) ?? (await viaDemoKey(q));
-  const pinned = new Set(FOOD_DB.map((f) => f.fdcId).filter(Boolean));
+  // Only rows whose calories ARE USDA's stand in for the search result; a hand-entered row that
+  // just borrows USDA nutrients (nutFrom) doesn't hide USDA's own numbers.
+  const pinned = new Set(FOOD_DB.filter((f) => f.source === 'usda').map((f) => f.fdcId).filter(Boolean));
   return rows
     .map(toUsdaFood)
     .filter((f: Food | null): f is Food => !!f && f.cal > 0 && !pinned.has(f.fdcId));
@@ -395,7 +397,7 @@ function cookedFirst(foods: Food[], q: string): Food[] {
 }
 
 async function searchOne(q: string, fresh: boolean): Promise<FoodSearchResult> {
-  const pinnedIds = new Set(FOOD_DB.map((f) => f.fdcId).filter(Boolean));
+  const pinnedIds = new Set(FOOD_DB.filter((f) => f.source === 'usda').map((f) => f.fdcId).filter(Boolean));
   const pinnedNames = new Set(FOOD_DB.map((f) => f.name.toLowerCase()));
   // A bundled row with the same name wins over a generic one; a brand's product always shows.
   const keep = (f: Food | null): f is Food =>
