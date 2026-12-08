@@ -297,7 +297,7 @@ export default function NutritionToday() {
 
       </ScrollView>
     </View>
-    {dayOpen && <MealSheet meal={{ label: past ? dateLine : 'Today', items: meals.flatMap((m) => m.items), eaten }} onClose={() => setDayOpen(false)} />}
+    {dayOpen && <MealSheet meal={{ label: past ? dateLine : 'Today', items: n.items, eaten }} onClose={() => setDayOpen(false)} />}
     {shownMeal && (
       <MealSheet
         meal={shownMeal}
