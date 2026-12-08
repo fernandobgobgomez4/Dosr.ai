@@ -40,7 +40,6 @@
 // Read per invocation — no redeploy, and independent of SCAN_ENTITLEMENT_ENFORCE.
 // Requires REVENUECAT_API_KEY (secret v1 key) for the REST reconcile path.
 
-import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { boolEnv, resolveTier } from '../_shared/entitlements.ts';
 
@@ -392,7 +391,7 @@ function normalizeTurns(turns: Turn[]): Turn[] {
   return out;
 }
 
-serve(async (req: Request) => {
+Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
 
