@@ -33,6 +33,6 @@
       "body": "People who skip seed oils end up eating far less fried and ultra-processed food, and that part is well supported: in a controlled study, people on ultra-processed diets ate about 500 more calories a day without noticing. Cooking at home with olive oil gets you both."
     }
   ],
-  "action": { "kind": "open", "label": "Build a plate", "route": "/more/plate", "done": "Opened your plate" },
+  "action": { "kind": "open", "label": "Log a meal", "route": "/more/quick-log", "done": "Opened Quick log" },
   "source": "Sacks et al., 2017, Circulation (AHA Presidential Advisory: dietary fats and cardiovascular disease); Hooper et al., 2020, Cochrane Database Syst Rev (reducing saturated fat intake); Marklund et al., 2019, Circulation (omega-6 linoleic acid biomarkers and cardiovascular disease, 30 cohorts); Hall et al., 2019, Cell Metabolism (ultra-processed diet and calorie intake)"
 }

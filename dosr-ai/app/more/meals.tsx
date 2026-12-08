@@ -1,7 +1,7 @@
 // Nutrition v2 — Today's meals, built to Alex's canvas (Meals artboard) from
 // the kit. The day as a timeline down a rail (sunrise → now → the lift → moon):
 // done meals collapse to what you ate, the current one is the hero, the rest
-// show their plan. Tap any meal → its plate.
+// show their plan. Tap any meal → Quick log on it.
 import React, { useState } from 'react';
 import { ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,7 +24,8 @@ export default function MealsScreen() {
   const k = useKit();
   const n = useNutrition();
   const kitchen = useKitchen();
-  const open = (m: MealState) => router.push({ pathname: '/more/plate', params: { meal: m.id } });
+  // A meal opens Quick log on it (the Plate is retired, E4).
+  const open = (m: MealState) => router.push({ pathname: '/more/quick-log', params: { meal: m.id } });
 
   // Calories not planned into any meal: what a snack could take.
   const spare = Math.max(0, round(n.targets.cal - n.eaten.cal - n.meals.filter((m) => m.status !== 'done').reduce((s, m) => s + Math.max(0, m.target.cal - m.eaten.cal), 0)));
@@ -132,7 +133,7 @@ export default function MealsScreen() {
                     <Pressable
                       onPress={() => open(m)}
                       accessibilityRole="button"
-                      accessibilityLabel={`${m.label}, logged, open plate`}
+                      accessibilityLabel={`${m.label}, logged, log more`}
                       style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, height: 60, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line2 }}
                     >
                       <View style={{ width: 26, height: 26, borderRadius: RADIUS.pill, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
@@ -169,7 +170,7 @@ export default function MealsScreen() {
                     <Pressable
                       onPress={() => open(m)}
                       accessibilityRole="button"
-                      accessibilityLabel={`${m.label}, now, open plate`}
+                      accessibilityLabel={`${m.label}, now, log food`}
                       feel="dim"
                       style={{ gap: SPACE.md, padding: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.white, borderBottomWidth: 5 }}
                     >
@@ -201,7 +202,7 @@ export default function MealsScreen() {
                           ) : (
                             <Text style={{ fontSize: SIZE.md, ...MONO, color: k.accent }}>{round(m.eaten.cal)} kcal</Text>
                           )}
-                          <Btn label={m.items.length ? 'Continue' : 'Build this plate'} kind="primary" size="lg" onPress={() => open(m)} style={{ height: 44 }} />
+                          <Btn label={m.items.length ? 'Add more' : 'Log this meal'} kind="primary" size="lg" onPress={() => open(m)} style={{ height: 44 }} />
                         </View>
                       </View>
                     </Pressable>
@@ -220,7 +221,7 @@ export default function MealsScreen() {
                   <Pressable
                     onPress={() => open(m)}
                     accessibilityRole="button"
-                    accessibilityLabel={`${m.label}, ${when}, open plate`}
+                    accessibilityLabel={`${m.label}, ${when}, log food`}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderLeftWidth: tint ? 6 : 2, borderLeftColor: tint ?? k.line, opacity: missed ? 0.55 : 1 }}
                   >
                     {recipe ? <Sticker id="bowl" size={44} /> : <PlateMini target={n.hasTargets ? m.target : m.eaten} dashed={!n.hasTargets && !m.items.length} width={48} />}
