@@ -61,7 +61,8 @@ const stem = (w: string) => (w.length > 3 ? w.replace(/(ies)$/, 'y').replace(/(e
 const coreName = (name: string) => name.replace(/\(.*?\)/g, ' ').split(',')[0].toLowerCase().replace(/\s+/g, ' ').trim();
 const SMALL = new Set(['in', 'of', 'the', 'a']);
 /** The same food under another spelling: its words, stemmed, small words out, in any order. */
-const sameKey = (name: string) => [...new Set(words(name).map(stem).filter((w) => !SMALL.has(w)))].sort().join(' ');
+// Sizes and counts don't make a different food: "Corn Tortilla" and 'Tortilla (corn, 6")' are one.
+const sameKey = (name: string) => [...new Set(words(name).map(stem).filter((w) => !SMALL.has(w) && !/^\d/.test(w)))].sort().join(' ');
 const isDish = (name: string) => / with | and | & | w\/ /i.test(` ${name.replace(/\(.*?\)/g, ' ')} `);
 /** The head noun: the last core word that isn't a plain word ("White Bread" → bread, "Egg Whites" → white). */
 function headOf(name: string): string | null {
@@ -94,9 +95,9 @@ export function alternatesFor(food: Food, said: string, foods: Food[] = FOOD_DB,
   foods.forEach((f, i) => {
     if (seen.has(f.id) || !member(f)) return;
     // One row per name ("Whole Milk" twice, "Egg White" and "Egg Whites", "Tuna (canned, water)" and
-    // "Canned Tuna in Water"): the first, in list order. Brackets count: Broccoli raw and cooked both stay.
-    const key = sameKey(f.name);
-    if (seen.has(key)) return;
+    // "Canned Tuna in Water"), the row's own spelling out here, the rest after ranking. Brackets
+    // count: Broccoli raw and cooked both stay.
+    if (seen.has(sameKey(f.name))) return;
     // "Whole Milk (3.25%)" under Whole Milk: the same food with only a number added.
     if (coreName(f.name) === coreName(food.name) && !/[a-z]/i.test(f.name.toLowerCase().replace(coreName(food.name), ''))) return;
     const full = new Set(words(f.name).map(stem));
@@ -106,7 +107,14 @@ export function alternatesFor(food: Food, said: string, foods: Food[] = FOOD_DB,
   const plain = (f: Food) => (f.source === 'usda' && !f.branded ? 0 : f.brand === 'Generic' ? 1 : 2);
   const ranked = scored
     .sort((a, b) => b.hits - a.hits || a.lead - b.lead || (a.f.cat === food.cat ? 0 : 1) - (b.f.cat === food.cat ? 0 : 1) || plain(a.f) - plain(b.f) || a.i - b.i)
-    .map((x) => x.f);
+    .map((x) => x.f)
+    // One row per name, after ranking: the plain USDA spelling wins over a brand's bracketed one.
+    .filter((f) => {
+      const key = sameKey(f.name);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   // Three different foods before two takes on one: "Scrambled Eggs" and "Scrambled Eggs (no oil)" both
   // only when nothing else of the kind is left.
   const picked: Food[] = [];
