@@ -19,7 +19,7 @@ import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { haptic } from '../../lib/haptics';
 import { FOOD_DB, portionMult, portionOf, servGrams, type Food } from '../../lib/foods';
-import { isBarcode, lookupBarcode, ownFoodForBarcode, searchFoods, searchParts, type FoodSourceId } from '../../lib/foodSearch';
+import { isBarcode, lookupBarcode, ownFoodForBarcode, searchFoods, type FoodSourceId } from '../../lib/foodSearch';
 import { LabelFoodForm } from './LabelFoodForm';
 import { MACROS, dominantMacro, macroOf, type Macro, type Totals } from '../../lib/nutritionPlan';
 import { recipeTotals, useKitchen, type Recipe } from '../../lib/kitchen';
@@ -152,14 +152,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
     const hit = (f: Food) => f.name.toLowerCase().includes(text) || (f.brand ?? '').toLowerCase().includes(text);
     // What they've eaten first, then everything else; one row per food.
     const seen = new Set<string>();
-    const whole = [...recent, ...allFoods].filter((f) => hit(f) && !seen.has(f.id) && (seen.add(f.id), true)).slice(0, 30);
-    if (whole.length) return whole;
-    // Nothing has the whole line: a plate ("two eggs on toast") shows each food's first few, matched
-    // at the start of a word, so "mac" never pulls in mackerel (12-07).
-    return searchParts(text).flatMap((t) => {
-      const starts = (s: string) => ` ${s.toLowerCase()}`.includes(` ${t}`);
-      return [...recent, ...allFoods].filter((f) => (starts(f.name) || starts(f.brand ?? '')) && !seen.has(f.id) && (seen.add(f.id), true)).slice(0, 3);
-    });
+    return [...recent, ...allFoods].filter((f) => hit(f) && !seen.has(f.id) && (seen.add(f.id), true)).slice(0, 30);
   }, [q, recent, allFoods]);
   const pantryInMacro = pantryFoods.filter(inMacro).length;
 
