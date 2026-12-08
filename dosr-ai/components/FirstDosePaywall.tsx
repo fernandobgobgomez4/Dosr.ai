@@ -42,9 +42,9 @@ import { ACCENTS, fonts, MACRO, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../l
 import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
 import { TRIAL_REMINDER_TITLE, trialReminderBody } from '../lib/trialReminder';
-import { hasNotificationPermission, requestNotificationPermission } from '../lib/notifications';
+import { hasNotificationPermission, notePaywallGrant, requestNotificationPermission } from '../lib/notifications';
 import { useAppData } from '../lib/AppDataContext';
-import { usePaywallPurchase } from '../lib/usePaywallPurchase';
+import { useFreeTrial, usePaywallPurchase } from '../lib/usePaywallPurchase';
 import { ALL_MARKERS, markerStatus, statusColor, statusLabel } from '../lib/bloodworkPanels';
 import { INJECTION_SITES } from '../lib/sites';
 import { useRevenueCat } from '../lib/RevenueCatContext';
@@ -203,7 +203,10 @@ function FirstDosePaywallSheet({
     // here, in context, instead of popping the system prompt later out of nowhere.
     if (step === 1) {
       void (async () => {
-        const ok = (await hasNotificationPermission()) || (await requestNotificationPermission());
+        const had = await hasNotificationPermission();
+        const ok = had || (await requestNotificationPermission());
+        // A fresh yes here also turns on the daily reminder (ReminderAsk, once this sheet closes).
+        if (ok && !had) notePaywallGrant();
         setNotifOk(ok);
       })();
     }
@@ -968,7 +971,7 @@ function OnboardingHero({ colors, p }: { colors: Colors; p: ReturnType<typeof us
 }
 
 // The grouped list the trial flow uses: one surface, hairlines, the coach the only lit icon.
-function ProRows({ colors, tone, heading, rows, also }: { colors: Colors; tone: Tone; heading: string; rows: ProRow[]; also: string }) {
+function ProRows({ colors, tone, heading, rows, also, foot }: { colors: Colors; tone: Tone; heading: string; rows: ProRow[]; also?: string; foot?: React.ReactNode }) {
   return (
     <>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: tone.quiet, marginBottom: SPACE.md }}>{heading}</Text>
@@ -984,11 +987,58 @@ function ProRows({ colors, tone, heading, rows, also }: { colors: Colors; tone: 
             </View>
           </View>
         ))}
+        {foot}
       </View>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: tone.quiet, marginTop: SPACE.md, marginHorizontal: 2 }}>
-        {also}
-      </Text>
+      {!!also && (
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: tone.quiet, marginTop: SPACE.md, marginHorizontal: 2 }}>
+          {also}
+        </Text>
+      )}
     </>
+  );
+}
+
+/**
+ * Your plan's quiet Pro block (Fernando 12-06, paywall-after-plan lab, option B): the onboarding
+ * sheet's own three rows for what they signed up for, then "Try it free". One tap target, no
+ * locks (the lab's recommended call): nothing opens unless they tap it. The trial line shows only
+ * when RevenueCat has a free intro they can still get; prices stay on the sheet.
+ */
+export function PlanProRows({ focus, onPress }: { focus: Pillar[]; onPress: () => void }) {
+  const { colors, themeKey } = useTheme();
+  const tone = useTone(colors, themeKey === 'light');
+  const trial = useFreeTrial();
+  const { rows } = onboardingRows(focus, false, 0);
+  const label = trial ? 'Try it free' : 'See Pro';
+  return (
+    <Pressable
+      feel="dim"
+      onPress={() => {
+        haptic('light');
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`Pro adds to this plan: ${rows.map((r) => r.title).join(', ')}. ${label}`}
+    >
+      <ProRows
+        colors={colors}
+        tone={tone}
+        heading="Pro adds to this plan"
+        rows={rows}
+        foot={
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingHorizontal: SPACE.lg, borderTopWidth: 1, borderTopColor: tone.hair }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, color: colors.em }}>{label}</Text>
+            <Icon name="chevR" size={16} color={colors.em} strokeWidth={2.4} />
+          </View>
+        }
+      />
+      {trial && (
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: tone.quiet, marginTop: SPACE.md, marginHorizontal: 2 }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.semibold, color: colors.em }}>{trial.zero} today.</Text>
+          {` ${trial.days} days free, and we remind you before it ends.`}
+        </Text>
+      )}
+    </Pressable>
   );
 }
 

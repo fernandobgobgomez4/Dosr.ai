@@ -8,7 +8,8 @@
 //     log made while another sheet or the tour was up) opens it on the next clear Home
 //     (app/(tabs)/index.tsx), as does no log at all within 48 hours. Until 12-03 it opened
 //     right as they left The Deal ('after_deal'), and spent the day's budget before any log.
-//   · "Build my food plan" → defer(), and the food builder calls offer() after
+//   · (Until 12-05) "Build my food plan" → defer(); onboarding no longer routes to the builder, but
+//     a first step saved before then still can. The food builder calls offer() after
 //     "Looks right. Start" saves the plan (they're most invested there).
 // Rules: once per account (same keying as the rest of the account's data), never
 // for Pro, never while the entitlement is still unknown (a miss is a miss), and
@@ -123,8 +124,26 @@ export function useOnboardingPaywall() {
     if (ready && !shown && !isPaid) setAfterLogAt(Date.now());
   }, [ready, shown, isPaid, setAfterLogAt]);
 
+  /**
+   * Your plan's "Pro adds to this plan" (Fernando 12-06, paywall-after-plan lab, option B): a tap
+   * opens the sheet now. It counts as their onboarding sheet (one per account, the lab's
+   * recommended call) and as today's automatic one, so their first log stays quiet afterwards.
+   */
+  const openFromPlan = useCallback(() => {
+    if (ready && !shown) {
+      offeredThisRun.add(scopedKey('onboardingPaywallShown', userId));
+      setPendingAt(0);
+      setAfterVerify(false);
+      setAfterLogAt(0);
+      setShown(true);
+      budget.spend();
+      track('onboarding_paywall', { placement: 'plan_rows' });
+    }
+    presentPaywall('onboarding', { placement: 'plan_rows' });
+  }, [ready, shown, userId, setPendingAt, setAfterVerify, setAfterLogAt, setShown, budget, presentPaywall]);
+
   const pending = ready && !shown && pendingAt > 0 && Date.now() - pendingAt < PENDING_FOR_MS;
   // firstLogSince = when they left The Deal (ms) while the first-log offer waits, else 0.
   const firstLogSince = ready && !shown ? afterLogAt : 0;
-  return { offer, defer, deferUntilVerified, deferUntilFirstLog, pending, verifyPending: ready && !shown && afterVerify, firstLogSince };
+  return { ready, offer, openFromPlan, defer, deferUntilVerified, deferUntilFirstLog, pending, verifyPending: ready && !shown && afterVerify, firstLogSince };
 }

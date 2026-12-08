@@ -105,6 +105,23 @@ export function loggedAfter(
   );
 }
 
+/** Which of the four logs was made at or after `ms` (dose first), or null. For the reminder ask's copy. */
+export function loggedKindAfter(
+  ms: number,
+  data: {
+    doses: { id: unknown }[] | null | undefined;
+    foods: { id: unknown }[] | null | undefined;
+    lifts: { id: unknown }[] | null | undefined;
+    water: { t: number }[];
+  },
+): StepKey | null {
+  if ((data.doses || []).some((d) => madeAt(d.id) >= ms)) return 'dose';
+  if ((data.lifts || []).some((s) => madeAt(s.id) >= ms)) return 'lift';
+  if ((data.foods || []).some((l) => madeAt(l.id) >= ms)) return 'food';
+  if (data.water.some((e) => e.t >= ms)) return 'water';
+  return null;
+}
+
 /** Every log they came for is in (a happy moment to ask for a rating). */
 export function primaryDone(focus: Pillar[], done: Record<StepKey, boolean>): boolean {
   const keys: StepKey[] = focus.length ? focus.map((p) => STEP_OF[p]) : ['dose', 'food', 'lift'];
@@ -121,6 +138,22 @@ export function lessonFor(day: number, focus: Pillar[], pin: PinLesson = 'how-to
   // Not enough for five days (one pillar): fill from lessons that suit anyone.
   for (const id of GENERAL) if (queue.length < 5 && !queue.includes(id)) queue.push(id);
   return queue[day - 2] ?? null;
+}
+
+/**
+ * The day's lesson for a reminder (queue #61). A lesson whose path Learn is holding back
+ * ("Being reviewed line by line") is never sent: it's swapped for an open lesson that isn't
+ * already in this week, in the order of the fillers that suit anyone, then water's. None left:
+ * null, and the reminder uses plain copy.
+ */
+export function openLessonFor(day: number, focus: Pillar[], held: (id: string) => boolean, pin: PinLesson = 'how-to-pin'): string | null {
+  const id = lessonFor(day, focus, pin);
+  if (!id || !held(id)) return id;
+  const week = [2, 3, 4, 5, 6].map((d) => lessonFor(d, focus, pin));
+  // The nth held day of the week takes the nth spare, so two held days never share one.
+  const nth = [2, 3, 4, 5, 6].filter((d) => d <= day && week[d - 2] != null && held(week[d - 2]!)).length;
+  const spares = [...GENERAL, ...LESSONS.water, ...LESSONS.food, ...LESSONS.lift].filter((l, i, all) => all.indexOf(l) === i && !week.includes(l) && !held(l));
+  return spares[nth - 1] ?? null;
 }
 
 /** Day key of the first day, for "since onboarding" filters. */

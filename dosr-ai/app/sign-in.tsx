@@ -146,7 +146,9 @@ export default function SignIn() {
           <Text style={[styles.link, { color: colors.em }]}>Forgot password?</Text>
         </Pressable>
 
-        <Pressable onPress={() => router.replace('/sign-up')} hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }}>
+        {/* No account: onboarding first, the account is made on its last screen (12-06). Back to
+            the Welcome they came from, or a fresh onboarding when sign-in is the first screen. */}
+        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/onboarding'))} hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }}>
           <Text style={[styles.link, { color: colors.mutedHi }]}>
             No account? <Text style={{ color: colors.em }}>Create one</Text>
           </Text>

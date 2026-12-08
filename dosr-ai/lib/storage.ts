@@ -91,6 +91,20 @@ export function clearPersistentCache() {
   valueCache.clear();
 }
 
+// Forget a few keys entirely: cache, any queued write, and the disk copy. For a bucket nobody
+// reads any more (lib/signedOutPlan.ts: the signed-out plan, once it's copied onto an account).
+// Mounted instances of these keys are not told; only call it for keys nothing has mounted.
+export function forgetPersistentKeys(keys: string[]) {
+  const storageKeys = keys.map((k) => PREFIX + k);
+  for (const k of storageKeys) {
+    pendingWrites.delete(k);
+    valueCache.delete(k);
+  }
+  AsyncStorage.multiRemove(storageKeys).catch(() => {
+    // Left on disk: harmless, the next signed-out onboarding overwrites what it uses.
+  });
+}
+
 // Set instances don't survive JSON — tag them so they can be restored.
 // Exported so the one-time legacy-data migration (lib/dataMigration.ts) can
 // read a flat key's raw JSON the same way a live instance of this hook would.

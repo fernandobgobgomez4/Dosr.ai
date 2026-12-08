@@ -38,7 +38,8 @@ import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useKitchen } from '../../lib/kitchen';
 import type { Food } from '../../lib/foods';
-import { parseQuickLog, type Parsed } from '../../lib/quickParse';
+import { parseQuickLog, saidMore, sizeFor, type Parsed } from '../../lib/quickParse';
+import { searchFoods } from '../../lib/foodSearch';
 import { useDictation } from '../../lib/voice';
 import { MACROS, ZERO, addTotals, dominantMacro, timeLabel, totalsOf, useNutrition, type MealState, mealLogged } from '../../lib/nutritionPlan';
 import { fonts, RADIUS, SPACE, SIZE } from '../../lib/theme';
@@ -54,7 +55,31 @@ const MODAL_HANDOFF_MS = 450;
 const EXTRA_BASE = 1000;
 const RECENT_CHIPS = 12;
 
-type Item = Parsed & { i: number };
+type Item = Parsed & { i: number; pending?: boolean; fromDb?: boolean };
+
+// Quick log asks the same food database as the Food page (searchFoods) for every item the phone
+// isn't sure of, or that names a brand: "fairlife 2% milk" was Whole Milk here while the Food page
+// listed every Fairlife (12-07). One answer per phrase per app session; a failure isn't kept, so the
+// next keystroke tries again. null = the database had nothing.
+const dbTop = new Map<string, Food | null>();
+const dbAsking = new Map<string, Promise<Food | null>>();
+function askDb(phrase: string): Promise<Food | null> {
+  const key = phrase.toLowerCase();
+  const asking = dbAsking.get(key);
+  if (asking) return asking;
+  const p = searchFoods(key)
+    .then((r) => {
+      const top = r.foods[0] ?? null;
+      // Kept only when every source answered: an empty answer from a half-down search tries again.
+      if (top || !r.down.length) dbTop.set(key, top);
+      return top;
+    })
+    .finally(() => dbAsking.delete(key));
+  dbAsking.set(key, p);
+  return p;
+}
+/** The row's source tag: only on database rows (the built-in list has no tag, as on the Food page). */
+const sourceTag = (f: Food) => (f.id.startsWith('off_') || f.source === 'off' ? 'Open Food Facts' : f.id.startsWith('usda_') ? 'USDA' : null);
 type Extra = { n: number; food: Food; servings: number };
 
 // ── The artboard's own icons (Icon has none of these shapes) ─────────────────
@@ -133,6 +158,25 @@ export function QuickLogSheet({
   // The meal you picked, else the one that's up now (follows the plan once it loads).
   const [picked, setMeal] = useState<string | undefined>(mealParam);
   const meal = picked && n.meals.some((m) => m.id === picked) ? picked : currentMeal(n.meals, n.isToday)?.id;
+  // The meal row opens scrolled to the picked meal, so the clock's pick is in view, not past the
+  // screen's edge (12-07). Positions come from each chip's layout.
+  const mealRow = useRef<ScrollView>(null);
+  const chipX = useRef<Record<string, number>>({});
+  const scrolledTo = useRef<string | undefined>(undefined);
+  const showChip = (id: string | undefined, animated: boolean) => {
+    if (!id || chipX.current[id] === undefined || scrolledTo.current === id) return;
+    scrolledTo.current = id;
+    mealRow.current?.scrollTo({ x: Math.max(0, chipX.current[id] - SPACE.lg), animated });
+  };
+  const layChip = (id: string, x: number) => {
+    chipX.current[id] = x;
+    if (picked === undefined || scrolledTo.current === undefined) showChip(meal, false); // first layout: straight to it, no slide on open
+  };
+  // The plan loading (or the clock) moves the pick later: follow it. A tapped chip is already in view,
+  // and a tap never moves the scroll.
+  useEffect(() => {
+    if (picked === undefined) showChip(meal, true);
+  }, [meal, picked]);
   // Edits on top of the parse, keyed by the chunk's position (null = removed).
   const [edits, setEdits] = useState<Record<number, Partial<Parsed> | null>>({});
   // New text: carry each pick over to the same item in the new parse (audit 11-18), matched by
@@ -273,8 +317,41 @@ export function QuickLogSheet({
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- parseOnce reads the same two inputs
   const parsed = useMemo(() => parseOnce(text), [text, nutritionCustomFoods]);
+  // The database's top row per phrase, for items the phone isn't sure of. The phone's guess shows
+  // first; the database row takes its place when it lands (same row, same height: nothing jumps).
+  // All items ask at once, after a typing pause.
+  const [db, setDb] = useState<Record<string, Food | null>>({});
+  useEffect(() => {
+    const ask = [...new Set(parsed.filter((p) => !p.strong && (p.phrase ?? '').replace(/[^a-z]/gi, '').length >= 2).map((p) => p.phrase!.toLowerCase()))];
+    const known = ask.filter((ph) => dbTop.has(ph));
+    if (known.length) setDb((d) => ({ ...d, ...Object.fromEntries(known.map((ph) => [ph, dbTop.get(ph) ?? null])) }));
+    const need = ask.filter((ph) => !dbTop.has(ph));
+    if (!need.length) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      for (const ph of need)
+        askDb(ph)
+          .then((top) => live && setDb((d) => ({ ...d, [ph]: top })))
+          .catch(() => live && setDb((d) => ({ ...d, [ph]: null })));
+    }, 600);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [parsed]);
+  const withDb = (p: Parsed): Parsed & { pending?: boolean; fromDb?: boolean } => {
+    if (p.strong || !p.phrase || p.phrase.replace(/[^a-z]/gi, '').length < 2) return p;
+    const key = p.phrase.toLowerCase();
+    if (!(key in db)) return { ...p, pending: true };
+    const top = db[key];
+    if (!top) return p;
+    const size = sizeFor(top, p.qty, p.unit);
+    // Said words the row doesn't cover keep it "check this": a doubtful swap never looks certain.
+    const said = p.phrase.split(" ").filter((w) => w && w !== "and");
+    return { ...p, food: top, servings: size.servings, guessedSize: size.guessedSize, unsure: saidMore(said, top), fromDb: true };
+  };
   const items: Item[] = [
-    ...parsed.map((p, i) => ({ p, i })),
+    ...parsed.map((p, i) => ({ p: withDb(p), i })),
     ...extras.map((e) => ({ p: { text: e.food.name, food: e.food, servings: e.servings, guessedSize: false } as Parsed, i: EXTRA_BASE + e.n })),
   ]
     .map(({ p, i }) => (edits[i] === null ? null : { ...p, ...(edits[i] ?? {}), i }))
@@ -291,7 +368,8 @@ export function QuickLogSheet({
     const next = x.servings + dir * s;
     // Stepping below half a portion takes the item off the list (the plate does the same).
     if (next < s * 0.5) setEdits((e) => ({ ...e, [x.i]: null }));
-    else setEdits((e) => ({ ...e, [x.i]: { ...(e[x.i] ?? {}), servings: next, guessedSize: false } }));
+    // The food goes with the step, so an item sized by hand stops following a late database answer.
+    else setEdits((e) => ({ ...e, [x.i]: { ...(e[x.i] ?? {}), food: x.food, unsure: x.unsure, servings: next, guessedSize: false } }));
   };
 
   const logged = useRef(false);
@@ -333,7 +411,7 @@ export function QuickLogSheet({
           }
         >
           {/* which meal */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginRight: -SPACE.lg }} contentContainerStyle={{ gap: SPACE.sm, paddingRight: SPACE.lg }}>
+          <ScrollView ref={mealRow} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginRight: -SPACE.lg }} contentContainerStyle={{ gap: SPACE.sm, paddingRight: SPACE.lg }}>
             {n.meals.map((m) => {
               const on = m.id === meal;
               const label =
@@ -343,6 +421,7 @@ export function QuickLogSheet({
                 return (
                   <Pressable
                     key={m.id}
+                    onLayout={(e) => layChip(m.id, e.nativeEvent.layout.x)}
                     onPress={() => {
                       haptic('light');
                       setMeal(m.id);
@@ -355,16 +434,17 @@ export function QuickLogSheet({
                   </Pressable>
                 );
               return (
-                <Chip
-                  key={m.id}
-                  label={label}
-                  on={on}
-                  color="white"
-                  height={38}
-                  onPress={() => setMeal(m.id)}
-                  left={lifts ? <Dumbbell color={on ? A.ink : k.white} /> : undefined}
-                  style={{ gap: SPACE.sm }}
-                />
+                <View key={m.id} onLayout={(e) => layChip(m.id, e.nativeEvent.layout.x)}>
+                  <Chip
+                    label={label}
+                    on={on}
+                    color="white"
+                    height={38}
+                    onPress={() => setMeal(m.id)}
+                    left={lifts ? <Dumbbell color={on ? A.ink : k.white} /> : undefined}
+                    style={{ gap: SPACE.sm }}
+                  />
+                </View>
               );
             })}
             <Chip label="+ New" height={38} onPress={() => leave(() => router.push('/more/nutrition-goals' as never))} accessibilityLabel="Add a meal in Goals" />
@@ -444,6 +524,7 @@ export function QuickLogSheet({
               {items.map((x) => {
                 const food = x.food;
                 const pantry = food ? !!kitchen.inPantry(food) : false;
+                const src = food ? sourceTag(food) : null;
                 const t = food ? totalsOf(food, x.servings) : null;
                 return (
                   <View key={x.i} style={{ marginTop: SPACE.xs, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
@@ -453,6 +534,14 @@ export function QuickLogSheet({
                         color={x.unsure || x.guessedSize ? A.amber : k.accent}
                         textColor={A.ink}
                         style={{ position: 'absolute', top: -12, right: 12, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }}
+                      />
+                    )}
+                    {src && (
+                      <Tag
+                        text={src}
+                        color={k.card}
+                        textColor={k.white}
+                        style={{ position: 'absolute', top: -12, left: 12, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: k.line }}
                       />
                     )}
                     <Pressable onPress={() => stepAside(() => setPanel(x.i))} accessibilityRole="button" accessibilityLabel={food ? `Change ${food.name}` : `Pick a food for ${x.text}`} feel="dim" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
@@ -478,7 +567,7 @@ export function QuickLogSheet({
                             <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
                               “{x.text}”
                             </Text>
-                            <Text style={{ fontSize: SIZE.xs, ...MONO, color: k.accent }}>No match · tap to pick it</Text>
+                            <Text style={{ fontSize: SIZE.xs, ...MONO, color: x.pending ? A.muted : k.accent }}>{x.pending ? 'Looking it up…' : 'No match · tap to pick it'}</Text>
                           </>
                         )}
                       </View>
@@ -554,6 +643,7 @@ export function QuickLogSheet({
           recent={n.recentFoods}
           favorites={n.favorites}
           addLabel="Use this"
+          query={swapItem && swapItem.i < EXTRA_BASE ? swapItem.phrase || swapItem.text : undefined}
           onClose={closePanel}
           onAdd={(food, servings) => {
             setEdits((e) => ({ ...e, [panel]: { food, servings, guessedSize: false, unsure: false } }));

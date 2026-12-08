@@ -5,16 +5,34 @@
 import React from 'react';
 import { LogLiftSheet } from '../lifts/LogLiftSheet';
 import { useWinFeedback } from '../winFeedback';
-import type { MealState } from '../../lib/nutritionPlan';
+import { toMinutes, type MealState } from '../../lib/nutritionPlan';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES, type LiftSession } from '../../lib/lifts';
 
-/** The meal a food log belongs to right now: the current one, else the next unfinished, else the last. */
+/** The meal a food log belongs to right now, by the clock (see below). */
 export function currentMeal(meals: MealState[], isToday = true): MealState | undefined {
   // Backfilling a past day: the first meal not done, else the first meal (no meal is "now" there).
   if (!isToday) return meals.find((m) => m.status !== 'done') ?? meals[0];
-  // Nothing current (e.g. after a full dinner): a snack, else the day's last meal. Never the
-  // earliest unfinished one, which put a 9 pm snack on Breakfast (audit 11-18 #2).
+  // By the clock (12-07): each meal owns the hour before its time to two hours after (Dinner 18:30 =
+  // 17:30-20:30), logged or not, so a second plate at lunch stays on Lunch. The latest open window
+  // wins. Before the day's first window it's that first meal; between windows, and after the last,
+  // it's the snack. The old pick went by status, and a Snacks slot at 15:30 is "due" from 14:30, so
+  // anything from mid-afternoon to 17:30, or after a logged dinner, landed on Snacks.
+  const now = new Date().getHours() * 60 + new Date().getMinutes();
+  const timed = meals.filter((m) => m.kind !== 'snack');
+  const open = timed.filter((m) => now >= toMinutes(m.time) - 60 && now <= toMinutes(m.time) + 120);
+  if (open.length) return open[open.length - 1];
+  if (timed[0] && now < toMinutes(timed[0].time) - 60) return timed[0];
+  // The snack nearest now (a plan can have Snacks 15:30 and a Snack 20:30).
+  const snacks = meals.filter((m) => m.kind === 'snack');
+  if (snacks.length) return snacks.reduce((a, b) => (Math.abs(toMinutes(b.time) - now) < Math.abs(toMinutes(a.time) - now) ? b : a));
+  return mealByStatus(meals);
+}
+
+/** The meal that's on now by the plan's status (the Food page's "Now / Up next" card): the current
+ *  one, else the next, else a snack still open, else the last. Never the earliest unfinished one,
+ *  which put a 9 pm snack on Breakfast (audit 11-18 #2). */
+export function mealByStatus(meals: MealState[]): MealState | undefined {
   return (
     meals.find((m) => m.status === 'now') ??
     meals.find((m) => m.status === 'next') ??

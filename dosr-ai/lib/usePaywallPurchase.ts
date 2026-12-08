@@ -6,7 +6,7 @@
 // a REAL localized price string, so `showLoading` / `showError` / `priceReady`
 // gate everything that looks purchasable. The CTA label always carries the
 // price, so an enabled buy button without a visible price is unreachable.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import Purchases from 'react-native-purchases';
 import { useRevenueCat } from './RevenueCatContext';
@@ -248,4 +248,40 @@ export function usePaywallPurchase({ visible, onClose }: { visible: boolean; onC
     restore,
     retryOfferings,
   };
+}
+
+/**
+ * The free trial the sheet would open on, for a line outside the sheet (Your plan's "Pro adds to
+ * this plan", 12-06): the annual plan's live intro offer from RevenueCat. Null unless it is free
+ * AND (on iOS) the store confirms they can still get it: the line is a promise, so unknown = no line.
+ */
+export function useFreeTrial(): { days: number; zero: string } | null {
+  const { offerings } = useRevenueCat();
+  const pkg = offerings?.current?.annual ?? offerings?.current?.monthly ?? null;
+  const id = pkg?.product.identifier;
+  const intro = pkg?.product.introPrice ?? null;
+  const unitDays = intro ? ({ DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 } as Record<string, number>)[intro.periodUnit] : undefined;
+  const days = intro && intro.price === 0 && intro.periodNumberOfUnits && unitDays ? intro.periodNumberOfUnits * unitDays : 0;
+  const currency = pkg?.product.currencyCode || 'USD';
+  const [eligible, setEligible] = useState<boolean>(Platform.OS !== 'ios');
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || !id || !days) return;
+    let live = true;
+    Purchases.checkTrialOrIntroductoryPriceEligibility([id])
+      .then((r) => {
+        if (live) setEligible(r[id]?.status === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [id, days]);
+  const zero = useMemo(() => {
+    try {
+      return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(0);
+    } catch {
+      return '$0.00';
+    }
+  }, [currency]);
+  return days > 0 && eligible ? { days, zero } : null;
 }

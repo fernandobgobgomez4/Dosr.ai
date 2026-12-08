@@ -21,6 +21,7 @@ import { haptic } from '../../lib/haptics';
 import { FOOD_DB, portionMult, portionOf, servGrams, type Food } from '../../lib/foods';
 import { isBarcode, lookupBarcode, ownFoodForBarcode, searchFoods, type FoodSourceId } from '../../lib/foodSearch';
 import { LabelFoodForm } from './LabelFoodForm';
+import { rankLocal } from '../../lib/quickParse';
 import { MACROS, dominantMacro, macroOf, type Macro, type Totals } from '../../lib/nutritionPlan';
 import { recipeTotals, useKitchen, type Recipe } from '../../lib/kitchen';
 import { useAppData } from '../../lib/AppDataContext';
@@ -50,6 +51,8 @@ type Props = {
   oneShot?: boolean;
   /** Show the Recipes tab; picking one logs a serving of it. */
   onAddRecipe?: (recipe: Recipe) => void;
+  /** Open already searching this (Quick log's swap: the item's words, so its full result list shows). */
+  query?: string;
 };
 
 type Tab = 'pantry' | 'recent' | 'favs' | 'recipes' | 'all';
@@ -58,11 +61,11 @@ type Open = { food: Food; servings: number; key: string };
 const r0 = (n: number) => Math.round(n);
 const FOOD_IDS = new Set(FOOD_DB.map((f) => f.id));
 
-export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, startOnScan, addLabel, pickOnly, onAddRecipe, oneShot }: Props) {
+export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, startOnScan, addLabel, pickOnly, onAddRecipe, oneShot, query }: Props) {
   const k = useKit();
   const kitchen = useKitchen();
   const [macro, setMacro] = useState<Macro>(initialMacro);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(query ?? '');
   const [full, setFull] = useState(false);
   const [tab, setTab] = useState<Tab>('pantry');
   const [open, setOpen] = useState<Open | null>(null);
@@ -149,10 +152,10 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   const matches = useMemo(() => {
     const text = q.trim().toLowerCase();
     if (!text) return [];
-    const hit = (f: Food) => f.name.toLowerCase().includes(text) || (f.brand ?? '').toLowerCase().includes(text);
-    // What they've eaten first, then everything else; one row per food.
+    // One row per food, in the shared order (lib/quickParse rankLocal): the plain food first ("toast" =
+    // White Bread before Avocado Toast, 12-07); what they've eaten wins a tie.
     const seen = new Set<string>();
-    return [...recent, ...allFoods].filter((f) => hit(f) && !seen.has(f.id) && (seen.add(f.id), true)).slice(0, 30);
+    return rankLocal(text, [...recent, ...allFoods].filter((f) => !seen.has(f.id) && (seen.add(f.id), true))).slice(0, 30);
   }, [q, recent, allFoods]);
   const pantryInMacro = pantryFoods.filter(inMacro).length;
 

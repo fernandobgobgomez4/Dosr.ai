@@ -294,8 +294,97 @@ const down = (sources: Record<string, string> | undefined): FoodSourceId[] =>
 /**
  * Name search for the food sheet: one ranked list across USDA and Open Food Facts, plus which
  * sources didn't answer. Throws only when nothing answered at all (the sheet shows "offline").
+ *
+ * A plate typed as one line ("two eggs on toast") asks for each food too, so the toast row shows
+ * up next to the eggs instead of a list of eggs only (run-through 12-07): each food's best rows
+ * take turns at the top. A dish ("mac and cheese", "fish and chips"), whose whole line already
+ * finds rows naming every food, keeps that list as it was.
  */
 export async function searchFoods(q: string, fresh = false): Promise<FoodSearchResult> {
+  const parts = searchParts(q);
+  if (!parts.length) return searchOne(q, fresh);
+  const runs = await Promise.allSettled([q, ...parts].map((x) => searchOne(x, fresh)));
+  const ok = runs.map((r) => (r.status === 'fulfilled' ? r.value : null));
+  if (ok.every((r) => !r)) throw new Error('Food search failed');
+  const [whole, ...each] = ok;
+  const partWords = parts.map((x) => clean(x).split(' ').filter((w) => w.length > 2 && !BRAND_STOP.has(w)));
+  const hay = (f: Food) => ` ${clean(`${f.name} ${f.brand}`)}`;
+  const dish = (f: Food) => partWords.every((ws) => ws.every((w) => hay(f).includes(` ${w.replace(/s$/, '')}`)));
+  if (whole && whole.foods.filter(dish).length >= 3) return whole;
+  // A plate: rows naming every food first, then each food's best rows take turns, then the rest.
+  const turns: Food[] = [];
+  for (let i = 0; i < 25; i++) for (const r of each) if (r?.foods[i]) turns.push(r.foods[i]);
+  const seen = new Set<string>();
+  const once = (f: Food) => {
+    const keys = [f.id, `${clean(f.brand)}|${clean(f.name)}`];
+    if (keys.some((k) => seen.has(k))) return false;
+    keys.forEach((k) => seen.add(k));
+    return true;
+  };
+  const foods = [...(whole?.foods ?? []).filter(dish), ...turns, ...(whole?.foods ?? [])].filter(once);
+  // The rows on screen are the parts': a part that didn't answer at all means that food may be
+  // missing, so both sources count as down for it (never a silent gap).
+  const gone = new Set<FoodSourceId>(each.flatMap((r) => (r ? r.down : (['usda', 'off'] as const))));
+  return { foods, down: [...gone], blocked: each.some((r) => !!r?.blocked) };
+}
+
+/** Lowercase, apostrophes dropped (jerry's = jerrys), punctuation to spaces. */
+const clean = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9% ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+// "two eggs on toast" → ["eggs", "toast"]; "fairlife 2% milk" → [] (one food). Joins are
+// and / on / with / & / + / commas; the counts and measures in front of each food drop, since a
+// search row is per 100 g or per serving either way (the size card sets the amount).
+const JOINS = /\s*(?:,|\+|&|\band\b|\bon\b|\bwith\b|\bw\/)\s*/i;
+const COUNT = /^(?:(?:a|an|one|two|three|four|five|six|half|some|a couple of|couple of|\d+(?:[.,]\d+)?)\s+)?(?:(?:slices?|pieces?|cups?|scoops?|tbsp|tsp|oz|g|grams?|large|medium|small)\s+)?(?:of\s+)?/i;
+export function searchParts(q: string): string[] {
+  const parts = q
+    .split(JOINS)
+    .map((x) => x.trim().replace(COUNT, '').trim())
+    // 3+ letters: "two eggs on to", mid-typing, is still one food.
+    .filter((x) => x.replace(/[^a-z]/gi, '').length >= 3);
+  const uniq = [...new Set(parts.map((x) => x.toLowerCase()))];
+  return uniq.length >= 2 ? uniq.slice(0, 3) : [];
+}
+
+const BRAND_STOP = new Set(['the', 'and', 'with', 'for']);
+/**
+ * Whole foods (USDA generic rows) and everything else, in one list: whole foods first, unless the
+ * query names a brand. A brand word is in the top packaged row's brand and in no whole food's
+ * name: "fairlife" (Fairlife on top) but not "chicken" in "Chicken of the Sea" for "chicken breast".
+ * The old check also wanted the word missing from the product's own name, and Open Food Facts names
+ * carry the brand ("Fairlife 2% Chocolate Milk"), so Fairlife sank under 8 plain milks (12-07).
+ */
+function wholeFirst(packaged: Food[], whole: Food[], q: string): Food[] {
+  const top = packaged[0];
+  const names = whole.map((f) => f.name.toLowerCase()).join(' ');
+  const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 2 && !BRAND_STOP.has(w));
+  const brandNamed = !!top && words.some((w) => top.brand.toLowerCase().includes(w) && !names.includes(w));
+  return brandNamed ? [...packaged, ...whole] : [...whole, ...packaged];
+}
+
+/**
+ * Meat and fish people log cooked: a plain cooked row moves above the raw ones (they swap places
+ * among the whole-food rows only), unless the search says raw. "chicken breast" opened on raw
+ * breast at 120 cal per 100 g (12-07).
+ */
+const MEAT = /^(chicken|beef|pork|turkey|lamb|veal|steak|ground|salmon|tuna|cod|tilapia|shrimp|fish|duck|bison|ham|sirloin)/i;
+function cookedFirst(foods: Food[], q: string): Food[] {
+  if (/\braw\b/i.test(q)) return foods;
+  const slots = foods.map((f, i) => (f.source === 'usda' && !f.branded && MEAT.test(f.name) ? i : -1)).filter((i) => i >= 0);
+  const meat = slots.map((i) => foods[i]);
+  const sorted = [...meat.filter((f) => !/\braw\b/i.test(f.name)), ...meat.filter((f) => /\braw\b/i.test(f.name))];
+  const out = [...foods];
+  slots.forEach((slot, n) => (out[slot] = sorted[n]));
+  return out;
+}
+
+async function searchOne(q: string, fresh: boolean): Promise<FoodSearchResult> {
   const pinnedIds = new Set(FOOD_DB.map((f) => f.fdcId).filter(Boolean));
   const pinnedNames = new Set(FOOD_DB.map((f) => f.name.toLowerCase()));
   // A bundled row with the same name wins over a generic one; a brand's product always shows.
@@ -304,7 +393,7 @@ export async function searchFoods(q: string, fresh = false): Promise<FoodSearchR
   const demoWhole = async () => (await viaDemoKey(q)).map(toUsdaFood);
   const srv = await askServer({ query: q, ...(fresh ? { fresh: true } : {}) });
   if (srv && 'v' in srv) {
-    let foods = (srv.results ?? []).map(fromItem).filter(keep);
+    const foods = (srv.results ?? []).map(fromItem).filter(keep);
     let gone = down(srv.sources);
     const blocked = srv.sources?.usda === 'blocked';
     // USDA didn't answer the server: the phone's own DEMO_KEY route still has the whole foods,
@@ -314,26 +403,28 @@ export async function searchFoods(q: string, fresh = false): Promise<FoodSearchR
       try {
         const have = new Set(foods.map((f) => f.id));
         const whole = (await demoWhole()).filter(keep).filter((f) => !have.has(f.id)).slice(0, 8);
-        const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
-        const brandFirst = !!foods[0] && words.some((w) => foods[0].brand.toLowerCase().includes(w) && !foods[0].name.toLowerCase().includes(w));
         if (whole.length) {
-          foods = brandFirst ? [...foods, ...whole] : [...whole, ...foods];
           gone = gone.filter((s) => s !== 'usda');
-          return { foods, down: gone, blocked: false };
+          return { foods: cookedFirst(wholeFirst(foods, whole, q), q), down: gone, blocked: false };
         }
       } catch {
         // DEMO_KEY is limited too: say so below.
       }
     }
-    return { foods, down: gone, blocked: blocked && gone.includes('usda') };
+    return { foods: cookedFirst(foods, q), down: gone, blocked: blocked && gone.includes('usda') };
   }
   // The phone's own routes: USDA whole foods (v1 rows already in hand, or DEMO_KEY straight away:
   // the function just said no, so asking it again would only cost another call) + Open Food Facts.
   const usda = srv && 'v1' in srv ? Promise.resolve(srv.v1.map(toUsdaFood)) : demoWhole();
   const [u, o] = await Promise.allSettled([usda, searchFoodDatabase(q)]);
   if (u.status === 'rejected' && o.status === 'rejected') throw new Error('Food search failed');
-  const foods = [...(o.status === 'fulfilled' ? o.value : []), ...(u.status === 'fulfilled' ? u.value : [])].filter(keep);
-  return { foods, down: [...(u.status === 'rejected' ? ['usda' as const] : []), ...(o.status === 'rejected' ? ['off' as const] : [])], blocked: false };
+  const whole = (u.status === 'fulfilled' ? u.value : []).filter(keep);
+  const packaged = (o.status === 'fulfilled' ? o.value : []).filter(keep);
+  return {
+    foods: cookedFirst(wholeFirst(packaged, whole, q), q),
+    down: [...(u.status === 'rejected' ? ['usda' as const] : []), ...(o.status === 'rejected' ? ['off' as const] : [])],
+    blocked: false,
+  };
 }
 
 /** Barcodes compare without leading zeros: USDA pads to 14 digits, scanners read 12 or 13. */

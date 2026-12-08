@@ -54,6 +54,7 @@ const { scheduleExtra, EXTRAS_PER_DAY } = await import('../lib/notifyBudget.ts')
 const DAY = '2026-11-27';
 const at = (h, m = 0) => new Date(2026, 10, 27, h, m).getTime();
 const fmt = (ms) => new Date(ms).toTimeString().slice(0, 5);
+const localKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 // The phone fires everything whose time has come.
 function advanceTo(ms) {
@@ -102,6 +103,49 @@ const total = extrasToday();
 console.log(`delivered on ${DAY}: ${phone.delivered.map((d) => `${d.id} @ ${fmt(d.at)}`).join(', ') || 'none'}`);
 console.log(`total extras on ${DAY}: ${total} (budget ${EXTRAS_PER_DAY})`);
 if (total > EXTRAS_PER_DAY) failed = true;
+
+// Queue #61: a lifter with water nudges on. The reminder they asked for (the real planReminders,
+// naming the King) is scheduled the way scheduleReminderPlan does, outside the budget; water and the
+// streak saver go through scheduleExtra. The day still gets at most 1 asked reminder + 2 extras.
+const { planReminders, cardPlanFrom } = await import('../lib/reminderPlan.ts');
+const { defaultPlan } = await import('../lib/gymPlan.ts');
+const DAY2 = '2026-11-30'; // a Monday
+const at2 = (h, m = 0) => new Date(2026, 10, 30, h, m).getTime();
+phone.pending.clear();
+phone.delivered = [];
+advanceTo(at2(7));
+const lifter = cardPlanFrom({
+  focus: ['lift'],
+  openedAt: new Date(2026, 10, 29, 9).toISOString(),
+  gymPlan: { ...defaultPlan(), split: 'fb', days: [true, false, true, false, true, false, false], daysChosen: true, updatedAt: new Date(1).toISOString() },
+  has: { lift: true, food: false, water: true },
+  doneToday: { lift: false, food: false, water: false },
+  lessons: [],
+  heldPaths: [],
+});
+const asked = planReminders([], [], { hour: 18, minute: 30, discreet: false, cards: lifter, now: new Date(phone.now) });
+for (const r of asked) phone.pending.set(r.id, { identifier: r.id, at: r.at.getTime() });
+const askedToday = asked.filter((r) => localKey(r.at) === DAY2);
+console.log(`lifter's reminder on ${DAY2}: ${askedToday.map((r) => `${r.title} / ${r.body} @ ${fmt(r.at.getTime())}`).join('; ') || 'none'}`);
+if (askedToday.length !== 1 || askedToday[0].card !== 'lift') failed = true;
+const perDay = new Map();
+for (const r of asked) perDay.set(localKey(r.at), (perDay.get(localKey(r.at)) ?? 0) + 1);
+if ([...perDay.values()].some((n) => n > 1)) {
+  console.log('FAIL: more than one asked reminder on a day');
+  failed = true;
+}
+for (let n = 1; n <= 3; n++) {
+  for (const id of [...phone.pending.keys()]) if (id.startsWith('water-')) phone.pending.delete(id);
+  for (const [i, ms] of [phone.now + 60 * 60_000, phone.now + 3 * 60 * 60_000].entries()) {
+    await scheduleExtra(DAY2, { identifier: `water-${DAY2}-${i}`, content: { title: 'Water', body: 'behind' }, trigger: { type: 'date', date: new Date(ms) } });
+  }
+  advanceTo(phone.now + 3 * 60 * 60_000);
+}
+await scheduleExtra(DAY2, { identifier: `streak-${DAY2}`, content: { title: 'Your streak', body: 'one log' }, trigger: { type: 'date', date: new Date(at2(20)) } });
+advanceTo(at2(23, 59));
+const extras2 = phone.delivered.filter((d) => d.id.includes(DAY2) && !d.id.startsWith('dose-')).length;
+console.log(`lifter + water nudges on ${DAY2}: ${extras2} extras (budget ${EXTRAS_PER_DAY}), ${askedToday.length} asked reminder`);
+if (extras2 > EXTRAS_PER_DAY) failed = true;
 
 Date.now = realNow;
 console.log(failed ? 'FAIL: the day went over budget' : 'PASS');

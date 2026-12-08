@@ -7,7 +7,7 @@
 // current screen: past-day arrows (folded into the date line), quick log, the
 // planned-meal "Log the plan" block, win feedback, and the Goals link.
 import React, { useEffect, useRef, useState } from 'react';
-import { currentMeal } from '../../components/home/HandSheets';
+import { currentMeal, mealByStatus } from '../../components/home/HandSheets';
 import { AppState, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -83,8 +83,9 @@ export default function NutritionToday() {
 
   // ── The meal card: the now/next meal; the last one when everything is done ──
   const allDone = meals.length > 0 && meals.every((m) => m.status === 'done');
-  // The same pick as every logger (a 9 pm snack never lands on a missed Breakfast; audit 11-18).
-  const up: MealState | undefined = currentMeal(meals, !past);
+  // The plan's now / up-next meal (its label says Now / Up next), not the clock's logging pick: at
+  // 10:30 Lunch is up next, though a log then lands on the snack (12-07). Past days: as the loggers.
+  const up: MealState | undefined = past ? currentMeal(meals, false) : mealByStatus(meals);
   const gap = up ? MACROS.map((m) => ({ m, g: up.target[m.k] - up.eaten[m.k] })).sort((a, b) => b.g - a.g)[0] : null;
   const openPlate = (m: MealState) => router.push({ pathname: '/more/plate', params: withDate({ meal: m.id }) });
 
@@ -206,15 +207,18 @@ export default function NutritionToday() {
           <Btn label="Log food" size="lg" flex={1} left={<Icon name="edit" size={15} color={k.accent} strokeWidth={2.4} />} onPress={() => setLogging(true)} />
         </View>
 
-        {/* Build your plan: a suggestion under the numbers, not the first thing on the page (11-18). Gone once the plan is built or the card is closed; Plan › Goals still links to it. */}
+        {/* Fine-tune your meals (12-05, lab WVVZpbZvfs9zSWB5VW9Fv9): the food builder, moved out of onboarding.
+            Onboarding's plan sets the targets; this tunes meals and water around them. A suggestion under the
+            numbers, not the first thing on the page (11-18). Gone once the builder is done or the card is
+            closed; Plan › Goals still links to it. */}
         {!onboarded && !cardHidden && !past && (
-          <Card border={k.accent} pad={16} onPress={() => router.push('/more/nutrition-onboarding')} accessibilityLabel="Build your plan" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+          <Card border={k.accent} pad={16} onPress={() => router.push('/more/nutrition-onboarding')} accessibilityLabel="Fine-tune your meals" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
             <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: k.accent, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="spark" size={18} color={k.onAccent} strokeWidth={2.4} />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Build your plan</Text>
-              <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>Calories, macros, meals, water · a few minutes</Text>
+              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Fine-tune your meals</Text>
+              <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>{n.hasTargets ? 'Meal times, sizes and water · a few minutes' : 'Targets, meals and water · a few minutes'}</Text>
             </View>
             <IconBtn name="x" label="Hide this card. You can set up your plan from Plan, Goals, any time" size={34} iconSize={12} onPress={() => setCardHidden(true)} />
           </Card>

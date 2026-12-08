@@ -13,6 +13,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useKit, BOLD } from '../nutrition/kit';
 import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
+import { liteSheetMounted } from '../../lib/liteSheetOpen';
 
 export function LiteSheet({
   onClose,
@@ -42,6 +43,8 @@ export function LiteSheet({
   useEffect(() => {
     t.value = withTiming(1, { duration: 300, easing: Easing.out(Easing.cubic) });
   }, [t]);
+  // ReminderAsk and other automatic sheets wait while this one is up (iOS shows one Modal at a time).
+  useEffect(() => liteSheetMounted(), []);
   const shade = useAnimatedStyle(() => ({ opacity: t.value }));
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - t.value) * 500 }] }));
   const kit = look === 'kit';
