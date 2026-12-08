@@ -6,6 +6,7 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../lib/ThemeContext';
 import { AppDataProvider, useAppData } from '../lib/AppDataContext';
@@ -488,6 +489,8 @@ function RootLayout() {
   return (
     <ErrorBoundary>
       <GestureHandlerRootView style={{ flex: 1 }}>
+        {/* Keyboard events for every window, Android Modals included (components/SheetKeyboard.tsx, D4). */}
+        <KeyboardProvider>
         <SafeAreaProvider>
           <ThemeProvider>
             <AppDataProvider>
@@ -545,6 +548,7 @@ function RootLayout() {
             </AppDataProvider>
           </ThemeProvider>
         </SafeAreaProvider>
+        </KeyboardProvider>
       </GestureHandlerRootView>
       {!splashDone && <Splash onDone={endSplash} />}
     </ErrorBoundary>

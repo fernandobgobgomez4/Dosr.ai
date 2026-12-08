@@ -6,13 +6,17 @@
 // the full height above the keyboard, and the focused field, the rows it makes and the footer button
 // stay visible. Nothing usable sits under the keyboard, on iOS or Android.
 //
-// How: the keyboard's height comes from the Keyboard events; how much of it actually covers the
-// sheet is measured, not assumed. If the window already shrank for the keyboard (Android resize
+// How: the keyboard's height comes from react-native-keyboard-controller's events (D4, 12-08), not
+// RN's Keyboard module: on Android every sheet is a Modal, its own window, and stock RN may never
+// report the keyboard to it (API 30+). The library's KeyboardProvider (app/_layout.tsx) attaches to
+// each Modal's window as it opens, so the events arrive there too. Native: it needs a store build
+// (not an OTA, not Expo Go). How much of the keyboard actually covers the sheet is measured, not assumed. If the window already shrank for the keyboard (Android resize
 // mode), the sheet's container got shorter by that much and only the rest is padded. So it is right
 // whether or not the OS moved anything itself.
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import Animated from 'react-native-reanimated';
-import { Keyboard, LayoutAnimation, Platform, TextInput, View, type DimensionValue, type KeyboardEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { LayoutAnimation, Platform, TextInput, View, type DimensionValue, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardEvents, type KeyboardEventData } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SPACE } from '../lib/theme';
 
@@ -27,8 +31,11 @@ const Ctx = createContext<KeyboardSheet>({ open: false, room: null });
 /** Read inside a SheetKeyboard: whether the keyboard is up and how tall the sheet may grow. */
 export const useSheetKeyboard = () => useContext(Ctx);
 
-const SHOW = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-const HIDE = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+// "Will" on both platforms: the library reports the keyboard's final height as it starts to move, on
+// Android too, so the footer rises with it instead of after it. A height change (suggestion bar)
+// comes as another show.
+const SHOW = 'keyboardWillShow';
+const HIDE = 'keyboardWillHide';
 
 /**
  * Stands in for KeyboardAvoidingView around a sheet. Fills its parent (flex 1); its children lay out
@@ -45,7 +52,7 @@ export function SheetKeyboard({ children, style, pointerEvents }: { children: Re
   useEffect(() => {
     // The keyboard's curve only when its height really changes: a second show at the same height
     // (moving between fields) would leave a pending animation for the next unrelated layout.
-    const set = (next: number, e?: KeyboardEvent) => {
+    const set = (next: number, e?: KeyboardEventData) => {
       if (next === last.current) return;
       last.current = next;
       if (Platform.OS === 'ios' && e?.duration) {
@@ -53,8 +60,8 @@ export function SheetKeyboard({ children, style, pointerEvents }: { children: Re
       }
       setKb(next);
     };
-    const show = Keyboard.addListener(SHOW, (e) => set(e.endCoordinates.height, e));
-    const hide = Keyboard.addListener(HIDE, (e) => set(0, e));
+    const show = KeyboardEvents.addListener(SHOW, (e) => set(e.height, e));
+    const hide = KeyboardEvents.addListener(HIDE, (e) => set(0, e));
     return () => {
       show.remove();
       hide.remove();
@@ -65,7 +72,8 @@ export function SheetKeyboard({ children, style, pointerEvents }: { children: Re
     if (!kb || !base.current) base.current = next;
     setH(next);
   };
-  // Android reports the keyboard WITHOUT the navigation bar under it (RN 0.81: ime minus bars), and
+  // Android reports the keyboard WITHOUT the navigation bar under it (the library, like RN 0.81: ime
+  // minus the navigation bar), and
   // with edge-to-edge the sheet's window reaches the screen's bottom edge, behind that bar: so the
   // bar's height goes back in, or a 3-button bar's worth of the footer sits under the keyboard
   // (verifier 12-08). iOS reports the whole keyboard. A window that really did resize took its
