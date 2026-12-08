@@ -19,6 +19,8 @@ type Props = {
   eaten: Totals;
   targets: Totals;
   hasTargets: boolean;
+  /** A finished day: the label says under / over, never "left". */
+  past: boolean;
   /** "Ahead", "On pace", "1,905 under"… (the page's pace word) and its colour. */
   kicker: string;
   kickerColor: string;
@@ -36,13 +38,13 @@ function Corner({ color, turned }: { color: string; turned?: boolean }) {
   );
 }
 
-export function DayTop({ eaten, targets, hasTargets, kicker, kickerColor }: Props) {
+export function DayTop({ eaten, targets, hasTargets, past, kicker, kickerColor }: Props) {
   const k = useKit();
   const { accentKey } = useTheme();
   const food = partColors(accentKey).food;
   const r0 = (v: number) => Math.round(v);
   const left = targets.cal - eaten.cal;
-  const label = !hasTargets ? 'Food · calories' : left >= 0 ? `Food · ${r0(left).toLocaleString()} cal left` : `Food · ${r0(-left).toLocaleString()} cal over`;
+  const label = !hasTargets ? 'Food · calories' : left >= 0 ? `Food · ${r0(left).toLocaleString()} cal ${past ? 'under' : 'left'}` : `Food · ${r0(-left).toLocaleString()} cal over`;
 
   // Lead macro: the Home Q card's own pick. All hit (or no macro targets) = plain P, C, F.
   const behind = hasTargets ? plateOf(eaten, targets)?.behind ?? null : null;

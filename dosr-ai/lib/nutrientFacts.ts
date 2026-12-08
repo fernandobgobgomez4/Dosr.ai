@@ -2,7 +2,7 @@
 // Data only. Every line says what it is and where it's found, nothing else: no Daily Values,
 // no "high/low", no targets (Fernando, food lab round 3). Wording follows the cited fact sheet.
 //   ODS  = NIH Office of Dietary Supplements, health-professional fact sheets (ods.od.nih.gov)
-//   DGA  = Dietary Guidelines for Americans 2020–2025 (dietaryguidelines.gov)
+//   DGA  = Dietary Guidelines for Americans (dietaryguidelines.gov)
 //   FDA  = FDA, "Interactive Nutrition Facts Label" (fda.gov)
 import type { NutrientKey } from './foodNutrients';
 import type { Food } from './foods';
@@ -21,7 +21,7 @@ export const NUTRIENT_FACTS: Record<NutrientKey, NutrientFact> = {
   sug: { label: 'Total sugars', group: 'Carbs', fact: 'Every sugar in the food, the ones in fruit and milk as well as any added.', source: 'FDA' },
   add: { label: 'Added sugars', group: 'Carbs', fact: 'Sugars and syrups put in during making or cooking, not the ones a food has on its own.', source: 'FDA' },
   na: { label: 'Sodium', group: 'Minerals', fact: 'Mostly from salt. Most of it comes from packaged and restaurant food, not the salt shaker.', source: 'FDA' },
-  k: { label: 'Potassium', group: 'Minerals', fact: 'A mineral in most whole foods: potatoes, beans, bananas, coffee, dairy.', source: 'ODS' },
+  k: { label: 'Potassium', group: 'Minerals', fact: 'A mineral in many foods: potatoes, beans, bananas, coffee, dairy.', source: 'ODS' },
   ca: { label: 'Calcium', group: 'Minerals', fact: 'The main mineral in bones and teeth: dairy, fortified plant milks, tofu, leafy greens.', source: 'ODS' },
   fe: { label: 'Iron', group: 'Minerals', fact: 'Carries oxygen in the blood. Meat and seafood carry the kind the body absorbs best; beans and greens the other kind.', source: 'ODS' },
   mg: { label: 'Magnesium', group: 'Minerals', fact: 'Used in muscle and nerve work: nuts, seeds, beans, whole grains, leafy greens.', source: 'ODS' },
@@ -30,9 +30,9 @@ export const NUTRIENT_FACTS: Record<NutrientKey, NutrientFact> = {
   cu: { label: 'Copper', group: 'Minerals', fact: 'Helps make energy and connective tissue: shellfish, nuts, seeds, organ meats.', source: 'ODS' },
   mn: { label: 'Manganese', group: 'Minerals', fact: 'A trace mineral used by many enzymes: whole grains, nuts, tea, leafy greens.', source: 'ODS' },
   se: { label: 'Selenium', group: 'Minerals', fact: 'A trace mineral: Brazil nuts, seafood, meat, eggs.', source: 'ODS' },
-  vA: { label: 'Vitamin A', group: 'Vitamins', fact: 'Used for vision and skin: liver, eggs, dairy, and orange and green vegetables.', source: 'ODS' },
+  vA: { label: 'Vitamin A', group: 'Vitamins', fact: 'Used for vision and the immune system: liver, eggs, dairy, and orange and green vegetables.', source: 'ODS' },
   vC: { label: 'Vitamin C', group: 'Vitamins', fact: 'Used to make collagen and absorb plant iron: citrus, peppers, berries, broccoli.', source: 'ODS' },
-  vD: { label: 'Vitamin D', group: 'Vitamins', fact: 'Helps the body absorb calcium. Few foods have it: fatty fish, egg yolks, fortified milk.', source: 'ODS' },
+  vD: { label: 'Vitamin D', group: 'Vitamins', fact: 'Helps the body absorb calcium. Few foods have it naturally: fatty fish, egg yolks, fortified milk.', source: 'ODS' },
   vE: { label: 'Vitamin E', group: 'Vitamins', fact: 'An antioxidant in fats: nuts, seeds, vegetable oils.', source: 'ODS' },
   vK: { label: 'Vitamin K', group: 'Vitamins', fact: 'Needed for blood clotting: leafy greens, broccoli, soybean oil.', source: 'ODS' },
   b1: { label: 'Thiamin (B1)', group: 'Vitamins', fact: 'Helps turn food into energy: whole and enriched grains, pork, beans.', source: 'ODS' },
@@ -42,7 +42,7 @@ export const NUTRIENT_FACTS: Record<NutrientKey, NutrientFact> = {
   b6: { label: 'Vitamin B6', group: 'Vitamins', fact: 'Used in protein metabolism: fish, poultry, potatoes, chickpeas, bananas.', source: 'ODS' },
   fol: { label: 'Folate', group: 'Vitamins', fact: 'Used to make DNA and new cells: leafy greens, beans, enriched grains.', source: 'ODS' },
   b12: { label: 'Vitamin B12', group: 'Vitamins', fact: 'Used by nerves and red blood cells. Found naturally only in animal foods, and in fortified foods.', source: 'ODS' },
-  cho: { label: 'Choline', group: 'Vitamins', fact: 'A nutrient the body uses for cell walls and nerve signals: eggs, meat, fish, soybeans.', source: 'ODS' },
+  cho: { label: 'Choline', group: 'Other', fact: 'A nutrient the body uses for cell membranes and nerve signals: eggs, meat, fish, soybeans.', source: 'ODS' },
   caf: { label: 'Caffeine', group: 'Other', fact: 'A stimulant in coffee, tea, energy drinks and chocolate.', source: 'FDA' },
   alc: { label: 'Alcohol', group: 'Other', fact: 'Grams of alcohol itself, from beer, wine and spirits. It has calories of its own.', source: 'DGA' },
 };
@@ -63,7 +63,8 @@ export const FACT_SOURCE: Record<string, string> = {
 // as missing, and then the line says "partial · N of M foods".
 type SourceItem = { food: Pick<Food, 'source' | 'nutFrom'>; has: boolean };
 
-export function nutSourceLine(items: SourceItem[]): string | null {
+/** `gaps`: some shown amounts are sums of only the foods that reported them (sumNut lacking), so say partial. */
+export function nutSourceLine(items: SourceItem[], gaps = false): string | null {
   if (!items.length) return null;
   let usda = 0;
   let label = 0;
@@ -75,7 +76,7 @@ export function nutSourceLine(items: SourceItem[]): string | null {
   const backed = usda + label;
   const names = [usda ? 'USDA' : null, label ? 'label (Open Food Facts)' : null].filter(Boolean).join(' and ');
   const foods = items.length === 1 ? 'food' : 'foods';
-  if (backed === items.length) return `Nutrients from ${names}`;
+  if (backed === items.length) return gaps ? `Nutrients from ${names} · partial: not every food reports every nutrient` : `Nutrients from ${names}`;
   const partial = `partial · ${backed} of ${items.length} ${foods}`;
   return names ? `Nutrients from ${names} · ${partial}` : `Nutrients: ${partial}`;
 }

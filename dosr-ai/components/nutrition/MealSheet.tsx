@@ -2,7 +2,8 @@
 // Opens from a logged meal row on the Food page. Top to bottom: the meal's foods with − / +,
 // one strip with calories and P / C / F, then Fats · Carbs · Minerals · Vitamins (· Other) as
 // sunken tiles, term left and amount right. Amounts only: no %DV, no targets, nothing that
-// judges. A nutrient no food reported shows "—", never 0. Any term opens a short fact.
+// judges. A nutrient no food reported shows "—", never 0; one only some foods reported shows
+// "≥ sum" (a partial total). Any term opens a short fact.
 // The last line says where the numbers came from (lib/nutrientFacts.ts nutSourceLine).
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -41,7 +42,9 @@ export function MealSheet({ meal, onClose, onAdd, setServings, restoreLog }: Pro
   const food = partColors(accentKey).food;
   const [open, setOpen] = useState<NutrientKey | null>(null);
   const totals = itemsNut(meal.items);
-  const source = nutSourceLine(meal.items.map((i) => ({ food: i.food, has: !!logNut(i.log, i.food) })));
+  // A key some foods reported and some didn't is a partial sum: marked on its row and in the source line.
+  const gaps = NUTRIENT_KEYS.some((key) => totals.lacking[key] > 0 && totals.lacking[key] < totals.entries);
+  const source = nutSourceLine(meal.items.map((i) => ({ food: i.food, has: !!logNut(i.log, i.food) })), gaps);
   const n = meal.items.length;
   const r0 = (v: number) => Math.round(v);
   return (
@@ -87,6 +90,7 @@ export function MealSheet({ meal, onClose, onAdd, setServings, restoreLog }: Pro
                   key={key}
                   k={key}
                   value={totals.total[key]}
+                  partial={totals.lacking[key] > 0 && totals.lacking[key] < totals.entries}
                   first={idx === 0}
                   open={open === key}
                   color={food}
@@ -148,7 +152,7 @@ function FoodRow({ item: i, setServings, restoreLog }: { item: LoggedItem; setSe
   );
 }
 
-function NutrientRow({ k: key, value, first, open, color, onPress }: { k: NutrientKey; value: number | undefined; first: boolean; open: boolean; color: string; onPress: () => void }) {
+function NutrientRow({ k: key, value, partial, first, open, color, onPress }: { k: NutrientKey; value: number | undefined; partial: boolean; first: boolean; open: boolean; color: string; onPress: () => void }) {
   const kit = useKit();
   const f = NUTRIENT_FACTS[key];
   const unit = NUTRIENTS[key].unit;
@@ -156,7 +160,7 @@ function NutrientRow({ k: key, value, first, open, color, onPress }: { k: Nutrie
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${f.label}, ${value === undefined ? 'not reported' : `${fmt(value)} ${unit}`}`}
+      accessibilityLabel={`${f.label}, ${value === undefined ? 'not reported' : `${partial ? 'at least ' : ''}${fmt(value)} ${unit}`}`}
       accessibilityHint={open ? 'Hides what it is' : 'Says what it is'}
       accessibilityState={{ expanded: open }}
       feel="dim"
@@ -167,7 +171,7 @@ function NutrientRow({ k: key, value, first, open, color, onPress }: { k: Nutrie
           {f.label}
         </Text>
         <Text style={{ fontSize: SIZE.md, ...MONO, color: value === undefined ? A.muted : kit.white }}>
-          {value === undefined ? '—' : `${fmt(value)} ${unit}`}
+          {value === undefined ? '—' : `${partial ? '≥ ' : ''}${fmt(value)} ${unit}`}
         </Text>
       </View>
       {open && (

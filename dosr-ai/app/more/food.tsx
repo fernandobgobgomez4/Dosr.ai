@@ -10,7 +10,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { currentMeal, mealByStatus } from '../../components/home/HandSheets';
 import { AppState, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
 import { A, BOLD, MONO as MONO_TEXT, Bar, Btn, Card, Chev, Fraction, IconBtn, round, useKit } from '../../components/nutrition/kit';
@@ -37,11 +37,25 @@ export default function NutritionToday() {
   const insets = useSafeAreaInsets();
   // The day being viewed — today by default, back through past days with the arrows.
   const todayStr = localDateStr();
-  const [viewDate, setViewDate] = useState(todayStr);
+  // ?date=YYYY-MM-DD (Plan the week's pencil, Week): open on that day when it's a real day up to today.
+  const { date: dateParam } = useLocalSearchParams<{ date?: string }>();
+  const startDate = typeof dateParam === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) && dateParam <= todayStr ? dateParam : null;
+  const [viewDate, setViewDate] = useState(startDate ?? todayStr);
+  // A new ?date while this screen is still mounted moves to that day.
+  useEffect(() => {
+    if (startDate) setViewDate(startDate);
+  }, [startDate]);
   // Log food opens the one Quick log sheet here, on the day being viewed (on a meal, from an empty meal row).
   const [logging, setLogging] = useState<{ meal?: string } | null>(null);
   // The logged meal whose full picture is open (by id, so it follows the live data).
   const [shown, setShown] = useState<string | null>(null);
+  // Another day = another meal list: a sheet left open on the old day must not reopen later.
+  useEffect(() => setShown(null), [viewDate]);
+  // Quick log waits for the meal sheet to slide away (see onAdd); cancelled if the screen goes.
+  const addTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (addTimer.current) clearTimeout(addTimer.current);
+  }, []);
   // Left open past midnight: whoever was on "today" moves to the new today when the app comes back
   // (a past day being looked at stays put). Coming back also re-renders, so the pace line catches up.
   const lastToday = useRef(todayStr);
@@ -64,7 +78,6 @@ export default function NutritionToday() {
   const [cardHidden, setCardHidden] = useOnboardingCardHidden();
 
   // ── Calories ──
-  const left = Math.max(0, targets.cal - eaten.cal);
   const diff = eaten.cal - expectedCal;
   const paceWord =
     eaten.cal >= targets.cal && targets.cal > 0
@@ -72,7 +85,7 @@ export default function NutritionToday() {
         ? 'Over target'
         : 'Target hit'
       : past
-        ? `${round(left).toLocaleString()} under`
+        ? 'Under target'
         : diff < -60
           ? 'Behind'
           : diff > 150
@@ -87,6 +100,11 @@ export default function NutritionToday() {
   // 10:30 Lunch is up next, though a log then lands on the snack (12-07). Past days: as the loggers.
   const up: MealState | undefined = past ? currentMeal(meals, false) : mealByStatus(meals);
   const shownMeal = shown ? meals.find((m) => m.id === shown && m.items.length > 0) : undefined;
+  // Its last food stepped to zero: the sheet closes for good, so a later log to that meal
+  // (Quick log, Undo) doesn't pop it open again by itself.
+  useEffect(() => {
+    if (shown && !shownMeal) setShown(null);
+  }, [shown, shownMeal]);
 
   // Plan the week (Part 5): what's planned for the up-next meal, until it's logged.
   const kitchen = useKitchen();
@@ -160,7 +178,7 @@ export default function NutritionToday() {
         />
 
         {/* TOP: the Home Q card, opened up (D5, 12-08) */}
-        <DayTop eaten={eaten} targets={targets} hasTargets={n.hasTargets} kicker={n.hasTargets ? paceWord : past ? `Calories · ${dayWord}` : 'Calories today'} kickerColor={n.hasTargets ? paceColor : A.muted} />
+        <DayTop past={past} eaten={eaten} targets={targets} hasTargets={n.hasTargets} kicker={n.hasTargets ? paceWord : past ? `Calories · ${dayWord}` : 'Calories today'} kickerColor={n.hasTargets ? paceColor : A.muted} />
 
         {/* No targets yet (a new account): what they ate, and where targets come from. Never the app's defaults. */}
         {!n.hasTargets && (
@@ -282,7 +300,8 @@ export default function NutritionToday() {
           const id = shownMeal.id;
           setShown(null);
           // iOS drops a Modal presented while another is still sliding away: wait for this one to go.
-          setTimeout(() => setLogging({ meal: id }), MOTION.duration.page);
+          if (addTimer.current) clearTimeout(addTimer.current);
+          addTimer.current = setTimeout(() => setLogging({ meal: id }), MOTION.duration.page);
         }}
         setServings={n.setServings}
         restoreLog={n.restoreLog}
