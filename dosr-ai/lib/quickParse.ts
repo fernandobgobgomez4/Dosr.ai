@@ -293,7 +293,7 @@ const namesBrand = (phrase: string[]) => phrase.some((w) => BRANDS.has(w.replace
 const SCOOP_G: [RegExp, number][] = [
   [/creatine/i, 5],
   [/pre.?workout|\bbcaa|electrolyte|collagen/i, 10],
-  [/whey|casein|protein powder|isolate|gainer/i, 30],
+  [/whey|casein|protein powder|isolate/i, 30],
 ];
 const NOT_POWDER = /\bbars?\b|ice cream|cookie|chips?\b|shake|drink|yogurt|cereal/i;
 // The powder and its grams, when the row is a per-100 g style serving (50 g or more), not one scoop.
@@ -332,7 +332,7 @@ export function sizeFor(food: Food, qty: number | null | undefined, unit: string
   } else if ((unit === 'scoop' || unit === 'scoops') && g1 && scoopOf(food, g1)) {
     // A scoop of a per-100 g database powder (12-08, SF8): "a scoop of whey" was 100 g of powder.
     servings = (n * scoopOf(food, g1)!) / g1;
-    guessedSize = false;
+    guessedSize = qty == null;
   } else {
     servings = n * portionMult(food);
     if (unit && ['medium', 'large', 'small', 'big', 'handful', 'bowl', 'bowls', 'scoop', 'scoops', 'glass', 'glasses', 'bottle', 'bottles', 'mug', 'mugs', 'plate', 'plates'].includes(unit) && !/whey|protein/i.test(food.name)) guessedSize = true;
