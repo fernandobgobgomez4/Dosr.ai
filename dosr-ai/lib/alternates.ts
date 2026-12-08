@@ -12,7 +12,8 @@
 // Dishes are never alternates for a plain food (a name with "with", "and", "&" or "w/"): they're a meal,
 // not a kind. A dish row gets only its own dish: the same dish with something else ("Pad Thai with
 // Chicken" → Pad Thai with Shrimp), or, when the dish part ends on a dish word ("Bacon Cheeseburger",
-// "Grilled Chicken Sandwich", "Caesar Salad with Chicken"), more of that dish. Otherwise none, just
+// "Grilled Chicken Sandwich", "Caesar Salad with Chicken"), more of that dish; or another dish from the same
+// restaurant or brand (Fernando 12-08: Chipotle Chicken Bowl ⇄ Carnitas Bowl). Otherwise none, just
 // "Search every food ›" (queue #69: Pad Thai with Chicken offered Burrito Bowl and Caesar Salad
 // because they share "chicken"). A "with" after the comma is a detail, not a dish: "Sweet potato,
 // baked with skin" stays a plain food's row.
@@ -127,7 +128,11 @@ export function alternatesFor(food: Food, said: string, foods: Food[] = FOOD_DB,
   const dishFamily = baseHead !== null && DISH_HEAD.has(baseHead);
   // Same kind of dish AND the same aisle: an Ice Cream Sandwich (snack) is not a Fish Sandwich.
   const sameDish = (f: Food) =>
-    isDish(f.name) && ((!!base && sameKey(dishBase(f.name)) === base) || (dishFamily && f.cat === food.cat && headOf(dishBase(f.name)) === baseHead));
+    isDish(f.name) &&
+    ((!!base && sameKey(dishBase(f.name)) === base) ||
+      (dishFamily && f.cat === food.cat && headOf(dishBase(f.name)) === baseHead) ||
+      // Same restaurant or brand: a named one only (not Generic, not the app's Custom rows, not blank).
+      (!!food.brand && food.brand !== 'Generic' && food.brand !== 'Custom' && f.brand === food.brand));
   const member = fam ? (f: Food) => inFamily(fam, f) : strict ? sameDish : (f: Food) => byHead && isDish(f.name) === dish && headOf(f.name) === head;
   const alias = new Set((fam?.alias ?? []).map(stem));
   const want = words(said).map(stem).filter((w) => !PLAIN.has(w) && !alias.has(w));

@@ -1,9 +1,9 @@
 // Quick log, the one food logger (lab "One logger per pillar", 12-06): what used to be
 // three (Home's lite sheet, the full Quick log screen, the Plate's quick log) is this
 // one sheet, built to Alex's "Quick log" artboard (QuickLog.dc.html): the meal chips,
-// the big text box, the three input modes (snap · say · scan), the Recent row (tap to
-// add, favourites starred), the parsed items with their stickers and tags, the "after
-// this" tile, Log / Open on the plate instead. Every food entry point opens it on the
+// the big text box with "the line" under it (B5, 12-08), the three input modes (snap ·
+// say · scan), the Recent row (tap to add, favourites starred), the parsed items with
+// their stickers and tags, the "after this" tile, Log. Every food entry point opens it on the
 // right meal: Hand Q card, Next up, FocusCard, the Food page, the Plate's ⋯ menu, the
 // Blade and the lesson (through app/more/quick-log.tsx).
 // Matching runs on the phone (lib/quickParse.ts). Snap it sends a photo to the AI, which
@@ -33,6 +33,7 @@ import { currentMeal } from '../home/HandSheets';
 import { FamilyLessonRow } from '../learn/FamilyLessonRow';
 import { UsualCard } from './UsualCard';
 import { MealRail } from './MealRail';
+import { FoodLine, type LineFood } from './FoodLine';
 import { RowAlternates, type Alt } from './RowAlternates';
 import { useWinFeedback } from '../winFeedback';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
@@ -44,6 +45,7 @@ import { FOOD_DB, portionMult, type Food } from '../../lib/foods';
 import { alternatesFor, matchLabel } from '../../lib/alternates';
 import { usualFor, usualMissing } from '../../lib/usuals';
 import { parseQuickLog, saidMore, sizeFor, type Parsed } from '../../lib/quickParse';
+import { NO_CHUNKS, SETTLE_MS, chunkTexts, endsFinished, isSettled, stepChunks, type Chunks } from '../../lib/quickLine';
 import { searchFoods } from '../../lib/foodSearch';
 import { useDictation } from '../../lib/voice';
 import { MACROS, ZERO, addTotals, dominantMacro, totalsOf, useNutrition, type MealState } from '../../lib/nutritionPlan';
@@ -124,7 +126,8 @@ function ModeSquare({ label, onPress, children }: { label: string; onPress: () =
 
 /**
  * `meal` opens on that plan meal (else the one that's up now); `date` logs into a past day.
- * `onPlate` replaces "Open on the plate instead" when the sheet already sits on the Plate.
+ * `onPlate`: only the Plate (being retired, 12-08) passes it, for "Open on the plate instead"; no
+ * other entry gets that button any more. Goes with app/more/plate.tsx.
  * `above` is Home's played card, drawn lifted over the shade.
  * No keyboard on open, from any entry point (Fernando 12-06): the Recent row stays in view.
  */
@@ -172,12 +175,19 @@ export function QuickLogSheet({
     lastParse.current = { text: t, foods: nutritionCustomFoods, out };
     return out;
   };
+  // The line's chunks (B5): ids that follow each chunk through edits, and which have settled (lib/quickLine.ts).
+  const [chunks, setChunks] = useState<Chunks>(NO_CHUNKS);
   const setTextKeep = (next: string) => {
-    const before = parseOnce(textNow.current).map((p) => p.text.toLowerCase());
-    const after = parseOnce(next).map((p) => p.text.toLowerCase());
+    const prevText = textNow.current;
+    const before = chunkTexts(parseOnce(prevText));
+    const after = chunkTexts(parseOnce(next));
     textNow.current = next;
     setText(next);
     setOpenRow(null);
+    // A keystroke settles only chunks it finished (a separator after them) and didn't land in; a space never does.
+    // The probe parse asks the splitter itself whether the text ends on a separator.
+    const finished = endsFinished(next, (t) => parseQuickLog(t, nutritionCustomFoods), after.length);
+    setChunks((c) => stepChunks(c, prevText, next, after, 'type', finished));
     setEdits((prev) => {
       const out: Record<number, Edit | null> = {};
       const used = new Set<number>();
@@ -346,6 +356,42 @@ export function QuickLogSheet({
     .map(({ p, i }) => (edits[i] === null ? null : { ...p, ...(edits[i] ?? {}), i }))
     .filter((x): x is Item => !!x);
   const matched = items.filter((x) => x.food && x.servings > 0);
+
+  // The line (B5). After SETTLE_MS without a keystroke every chunk settles (a space restarts the wait too).
+  useEffect(() => {
+    const t = setTimeout(() => setChunks((c) => stepChunks(c, text, text, chunkTexts(parseOnce(text)), 'idle', false)), SETTLE_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- parseOnce reads the same two inputs
+  }, [text, nutritionCustomFoods]);
+  // A typed food is on the line once its chunk has settled and the database has answered for it (the
+  // phone's guess never flashes up before the database's row). Until then the chunk keeps whatever it
+  // showed last, so a correction replaces it in place and nothing else moves. Recent and scanned foods
+  // are on it straight away. Keys: a typed food's chunk id (it survives deleting the chunks before it,
+  // so an unchanged food never pops again), an added food's own number: stable for life (rule 10).
+  const lineKey = (x: Item) => (x.i >= EXTRA_BASE ? `x${x.i}` : chunks.ids[x.i] !== undefined ? `c${chunks.ids[x.i]}` : `p${x.i}`);
+  const settledNow = (x: Item) => x.i >= EXTRA_BASE || (chunks.texts[x.i] === parsed[x.i]?.text.toLowerCase() && isSettled(chunks, x.i) && (!x.pending || !!edits[x.i])); // a hand pick doesn't wait for the database
+  const [line, setLine] = useState<LineFood[]>([]);
+  // What each row would put on the line now: its food, nothing (no match), or "hold" (not settled yet).
+  const lineSig = JSON.stringify(
+    items.map((x): [string, LineFood | null | 'hold'] => {
+      const key = lineKey(x);
+      if (!settledNow(x)) return [key, 'hold'];
+      return [key, x.food && x.servings > 0 ? { key, name: x.food.name, cal: Math.round(totalsOf(x.food, x.servings).cal) } : null];
+    }),
+  );
+  useEffect(() => {
+    const now = JSON.parse(lineSig) as [string, LineFood | null | 'hold'][];
+    setLine((prev) => {
+      const held = new Map(prev.map((f) => [f.key, f]));
+      const next: LineFood[] = [];
+      for (const [key, f] of now) {
+        const show = f === 'hold' ? held.get(key) : f;
+        if (show) next.push(show);
+      }
+      const same = next.length === prev.length && next.every((f, i) => f.key === prev[i].key && f.name === prev[i].name && f.cal === prev[i].cal);
+      return same ? prev : next;
+    });
+  }, [lineSig]);
   const onList = new Set(items.filter((x) => x.i >= EXTRA_BASE && x.food).map((x) => x.food!.id));
   const target: MealState | undefined = n.meals.find((m) => m.id === meal);
   const after = matched.reduce((s, x) => addTotals(s, totalsOf(x.food!, x.servings)), target?.eaten ?? ZERO);
@@ -403,10 +449,6 @@ export function QuickLogSheet({
     onClose();
     setTimeout(go, MODAL_HANDOFF_MS);
   };
-  const openPlate = () => {
-    if (onPlate) return onPlate(meal);
-    leave(() => router.push({ pathname: '/more/plate', params: { ...(meal ? { meal } : {}), ...(date ? { date } : {}) } } as never));
-  };
 
   const swapItem = typeof panel === 'number' ? items.find((x) => x.i === panel) : undefined;
   const itemCount = `${items.length} item${items.length === 1 ? '' : 's'}`;
@@ -422,10 +464,14 @@ export function QuickLogSheet({
           onClose={onClose}
           above={above}
           footer={
-            <>
-              {matched.length > 0 && <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} />}
-              <Btn label="Open on the plate instead" kind="secondary" size="lg" onPress={openPlate} />
-            </>
+            // No footer until there's something to log (no empty band at the bottom).
+            matched.length > 0 || onPlate ? (
+              <>
+                {matched.length > 0 && <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} />}
+                {/* Only while the Plate still opens this sheet (it's being retired): back to it. No other way in. */}
+                {onPlate && <Btn label="Open on the plate instead" kind="secondary" size="lg" onPress={() => onPlate(meal)} />}
+              </>
+            ) : undefined
           }
         >
           {/* which meal: the A1 tab rail (12-08) */}
@@ -442,8 +488,15 @@ export function QuickLogSheet({
               multiline
               placeholder="“two scoops of rice, a banana and a scoop of whey”"
               placeholderTextColor={A.muted}
-              style={{ fontSize: SIZE.md, ...BOLD, color: k.white, lineHeight: 22, padding: 0, minHeight: 66, textAlignVertical: 'top' }}
+              // The line takes the bottom of the box when it shows, so the box doesn't grow under the finger.
+              style={{ fontSize: SIZE.md, ...BOLD, color: k.white, lineHeight: 22, padding: 0, minHeight: line.length ? 40 : 66, textAlignVertical: 'top' }}
             />
+            {/* the line (B5): what it's understood so far, right under what's typed, above the keyboard */}
+            {line.length > 0 && (
+              <View style={{ marginTop: SPACE.xs }}>
+                <FoodLine foods={line} />
+              </View>
+            )}
           </NoteBox>
 
           {/* input modes: snap · say · scan */}

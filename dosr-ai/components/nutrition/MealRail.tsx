@@ -1,11 +1,11 @@
 // The meal selector (food lab round 2, A1 "Tab rail", Fernando's pick 12-08): meal names as words on
 // one line, no boxes. The picked meal gets the food-colour bar on the rail, and each meal's time (or
 // "now", "logged", "any time") sits under its name in mono. Four meals fit across the narrowest phone
-// (320 pt) with no sideways scroll: each name shrinks a little, then ellipsizes, never wraps. A plan
+// (320 pt) with no sideways scroll: each name shrinks to 75% at most, then ellipsizes, never wraps (TabName). A plan
 // with more than four meals keeps four in view and scrolls the rest. A quiet "+" ends the rail
 // (where "+ New" lives for good is still open; this is the smallest change).
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { A, BOLD, MONO, useKit } from './kit';
@@ -15,7 +15,47 @@ import { useTheme } from '../../lib/ThemeContext';
 import { partColors, SIZE, SPACE } from '../../lib/theme';
 
 const IN_VIEW = 4;
+const FLOOR = 0.75; // the smallest a meal name gets; past that it ellipsizes
 const PLUS_W = 32; // own geometry: the "+" slot; its hitSlop takes the tap target to 44
+
+/**
+ * A meal's name, shrunk to fit its tab down to 75%, then ellipsized (never smaller, never wrapped).
+ * iOS does that itself (adjustsFontSizeToFit + minimumFontScale). Android on Fabric ignores the floor
+ * and kept shrinking a long custom name to ~8.7 pt on a 320-wide phone (E3), so there the name's full
+ * width is measured once off-screen (onTextLayout) and the size worked out here.
+ */
+function TabName({ label, color }: { label: string; color: string }) {
+  const [box, setBox] = useState(0);
+  const [full, setFull] = useState<{ label: string; w: number } | null>(null);
+  const style = { fontSize: SIZE.md, ...BOLD, color };
+  if (Platform.OS !== 'android')
+    return (
+      <Text numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={FLOOR} style={style}>
+        {label}
+      </Text>
+    );
+  // Width scales with the font size; a point of slack so a name that just fits doesn't clip.
+  const w = full && full.label === label ? full.w : 0;
+  const scale = w && box ? Math.max(FLOOR, Math.min(1, (box - 1) / w)) : 1;
+  return (
+    <View onLayout={(e) => setBox(e.nativeEvent.layout.width)}>
+      {/* hidden until this name is measured, so a long one never flashes at full size first */}
+      <Text numberOfLines={1} ellipsizeMode="tail" style={{ ...style, fontSize: SIZE.md * scale, opacity: w ? 1 : 0 }}>
+        {label}
+      </Text>
+      {/* the measure: the whole name on one line at full size, out of sight */}
+      <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, left: 0, width: 1000, opacity: 0 }}>
+        <Text style={{ ...style, alignSelf: 'flex-start' }} onTextLayout={(e) => {
+            const lw = e.nativeEvent.lines[0]?.width ?? 0;
+            // Only a new name or a new width re-renders (onTextLayout fires on every layout).
+            setFull((f) => (f && f.label === label && f.w === lw ? f : { label, w: lw }));
+          }}>
+          {label}
+        </Text>
+      </View>
+    </View>
+  );
+}
 
 const sub = (m: MealState) => (mealLogged(m) ? 'logged' : m.status === 'now' ? 'now' : m.kind === 'snack' ? 'any time' : timeLabel(m.time));
 
@@ -59,9 +99,7 @@ export function MealRail({ meals, meal, onPick, onAdd }: { meals: MealState[]; m
         accessibilityLabel={`${m.label}, ${sub(m)}`}
         style={{ ...(scrolls ? { width: tabW } : { flex: 1, minWidth: 0 }), paddingRight: SPACE.xs, paddingBottom: SPACE.sm, gap: 1, minHeight: 48, justifyContent: 'flex-end' }}
       >
-        <Text numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.75} /* iOS only: Android (Fabric) ignores the floor and keeps shrinking a long custom name */ style={{ fontSize: SIZE.md, ...BOLD, color: on ? k.white : mealLogged(m) ? A.dim : A.muted }}>
-          {m.label}
-        </Text>
+        <TabName label={m.label} color={on ? k.white : mealLogged(m) ? A.dim : A.muted} />
         <Text numberOfLines={1} style={{ fontSize: SIZE.xs, ...MONO, color: on ? food : A.dim }}>
           {sub(m)}
         </Text>
