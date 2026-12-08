@@ -725,6 +725,29 @@ export function LogLiftSheet({
     setEditing(i);
   };
 
+  // Repeat last session (tunneling D, 12-08): one tap drops all of last time's sets in, and since a
+  // new log saves as it goes, they're saved already. Beside Load / Go ↑, never instead of them; only
+  // on a new log with nothing added yet, so it never overwrites sets.
+  const repeatN = !initial && !sets.length && lastTime ? lastTime.sets.length : 0;
+  const repeatLast = () => {
+    if (!lastTime || sets.length) return;
+    haptic('light');
+    setEditing(null);
+    commitSets(lastTime.sets.map((x) => ({ weight: shown(x.weight), reps: x.reps, ...(x.assist != null ? { assist: shown(x.assist) } : {}) })));
+  };
+  const repeatBtn = repeatN > 0 ? (
+    <Pressable
+      onPress={repeatLast}
+      accessibilityRole="button"
+      accessibilityLabel={`Repeat last session: ${repeatN} set${repeatN === 1 ? '' : 's'}, saved as they go in`}
+      style={{ minHeight: 44, borderRadius: RADIUS.md, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SPACE.md }}
+    >
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.extrabold, color: colors.em }}>
+        Repeat {repeatN} set{repeatN === 1 ? '' : 's'}
+      </Text>
+    </Pressable>
+  ) : null;
+
   // Saving with nothing added but a valid set in the builder logs that set, so
   // "Save" never silently drops what's on screen.
   const toSave = sets.length > 0 ? sets : builderOk ? [builderSet] : [];
@@ -1496,6 +1519,7 @@ export function LogLiftSheet({
                       )}
                     </View>
                   )}
+                  {repeatBtn}
 
                   {/* Reps: label centred above a centred stepper */}
                   <View style={{ alignItems: 'center', gap: SPACE.sm }}>
@@ -1842,6 +1866,7 @@ export function LogLiftSheet({
           )}
         </View>
       )}
+      {repeatBtn}
 
       <View style={{ alignItems: 'center', gap: SPACE.sm }}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cLS}>Reps</Text>
