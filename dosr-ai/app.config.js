@@ -22,10 +22,13 @@ const IOS_CLIENT_SUFFIX = '.apps.googleusercontent.com';
 // would break. Missing on an EAS Android build: fail loudly, so a store build never ships without
 // push by accident. Missing locally: leave it out (iOS, web and local checks don't need it).
 const fs = require('fs');
+const path = require('path');
 const GOOGLE_SERVICES = './google-services.json';
 const withAndroidPush = (config) => {
-  // Expo reads this config from the project folder, so the path is relative to it.
-  if (fs.existsSync(GOOGLE_SERVICES)) {
+  // Looked up next to this file, not in whatever folder the command ran from: the fingerprint hashes
+  // the file, so a miss on `eas update` alone would ship an OTA no Android binary can take.
+  // eslint-disable-next-line no-undef
+  if (fs.existsSync(path.join(__dirname, GOOGLE_SERVICES))) {
     return { ...config, android: { ...(config.android || {}), googleServicesFile: GOOGLE_SERVICES } };
   }
   if (process.env.EAS_BUILD && process.env.EAS_BUILD_PLATFORM === 'android') {

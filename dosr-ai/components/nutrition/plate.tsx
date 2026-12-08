@@ -353,7 +353,8 @@ export const STICKERS: Record<StickerId, () => React.ReactElement> = {
 
 const KEYWORDS: [RegExp, StickerId][] = [
   // Drinks first, so "iced coffee with milk" is a cup and coffee never falls back to a macro.
-  [/coffee(?! cake)|espresso|latte|cappuccino|americano|macchiato|mocha|\btea\b|matcha|\bchai\b|kombucha|\bsoda\b|\bcola\b|\bcoke\b|pepsi|sprite|dr\.? pepper|ginger ale|lemonade|juice|energy drink|gatorade|powerade|celsius|seltzer|sparkling water|\bwater\b(?!melon)|coconut water/, 'cup'],
+  // Water only when the drink IS water: "Tuna (canned, water)" and "Whey Shake (water)" keep theirs.
+  [/coffee(?!\s*cake|-rubbed)|espresso|latte|cappuccino|americano|macchiato|cold brew|\bmocha\b(?! protein| bar)|\btea\b|matcha|\bchai\b|kombucha|\bsoda\b(?! cracker)|\bcola\b|\bcoke\b|pepsi|sprite|dr\.? pepper|ginger ale|lemonade|juice|energy drink|gatorade|powerade|celsius|seltzer|^(sparkling |tonic |coconut |mineral |flavored )?water\b(?! chestnut)/, 'cup'],
   [/drumstick|thigh|wing|duck/, 'drumstick'],
   [/chicken|turkey breast|tenderloin|tender/, 'chicken'],
   [/salmon|trout|mackerel|sardine|fish|tilapia|cod|halibut|bass|mahi|tuna steak/, 'salmon'],
