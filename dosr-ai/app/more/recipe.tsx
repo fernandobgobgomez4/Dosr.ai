@@ -321,7 +321,7 @@ export default function RecipeScreen() {
                   </Text>
                   {generic ? (
                     <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }} numberOfLines={1}>
-                      generic (USDA) · <Text style={{ color: k.white }}>pick your brand</Text>
+                      {f.source === 'usda' ? 'generic (USDA)' : 'generic'} · <Text style={{ color: k.white }}>pick your brand</Text>
                     </Text>
                   ) : (
                     <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }} numberOfLines={1}>
