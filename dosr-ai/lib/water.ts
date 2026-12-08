@@ -80,10 +80,11 @@ export const DEFAULT_PLAN: WaterPlan = {
   goalMode: 'auto',
   manualOz: 96,
   units: 'oz',
+  // First = main (the big one-tap key): the Glass, the drink people have most (water lab A1, 12-08).
   buttons: [
-    { id: 'bottle', label: 'Bottle', kind: 'bottle', oz: 24 },
     { id: 'glass', label: 'Glass', kind: 'glass', oz: 12 },
     { id: 'cup', label: 'Cup', kind: 'cup', oz: 8 },
+    { id: 'bottle', label: 'Bottle', kind: 'bottle', oz: 24 },
   ],
   nudge: false,
   nudgeEveryMin: 90,

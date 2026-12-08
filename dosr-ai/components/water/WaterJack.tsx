@@ -18,7 +18,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { useCalmMotion } from '../../lib/useCalmMotion';
 import { MOTION } from '../../lib/motion';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
-import { DEFAULT_PLAN, fmt, toUnit, wakingDay, type WaterEntry, type WaterPlan } from '../../lib/water';
+import { MAX_BUTTONS, fmt, toUnit, wakingDay, type WaterEntry, type WaterPlan } from '../../lib/water';
 
 /** Behind by this much (oz) reads as behind: the same line the Water screens and the Food card used. */
 const BEHIND_OZ = 8;
@@ -34,13 +34,10 @@ const clockOf = (h: number) => {
 type WaterDayView = { plan: WaterPlan; totalOz: number; goalOz: number; behindOz: number; expected: number; entries: WaterEntry[] };
 
 type Key = { oz: number; word: string };
-/** The log keys, main first: the user's own buttons (Water settings: order, sizes, names; "first =
- *  main"), up to three. Untouched presets (Bottle, Glass, Cup) lead with the Glass, as picked. */
+/** The log keys: the user's own buttons (Water settings / onboarding: order, sizes, names, "first =
+ *  main"), all of them (MAX_BUTTONS). New and untouched plans lead with the Glass (DEFAULT_PLAN). */
 function waterKeys(plan: WaterPlan): Key[] {
-  const preset = DEFAULT_PLAN.buttons;
-  const untouched = plan.buttons.length === preset.length && plan.buttons.every((b, i) => b.id === preset[i].id && b.oz === preset[i].oz && b.label === preset[i].label);
-  const order = untouched ? ['glass', 'cup', 'bottle'].map((id) => plan.buttons.find((b) => b.id === id)!) : plan.buttons;
-  return order.slice(0, 3).map((b) => ({ oz: b.oz, word: b.label }));
+  return plan.buttons.slice(0, MAX_BUTTONS).map((b) => ({ oz: b.oz, word: b.label }));
 }
 
 /** The pace, said plainly: where you stand, then what's next. */
@@ -52,17 +49,17 @@ function paceOf(w: WaterDayView) {
   }
   if (w.behindOz >= BEHIND_OZ) {
     // The smallest size that covers it, as the Water screens said it ("One bottle puts you back on pace").
-    const cover = [...w.plan.buttons].sort((a, b) => a.oz - b.oz).find((b) => b.oz >= w.behindOz);
-    return { lead: `${fmt(w.behindOz, u)} behind`, sub: cover ? `One ${cover.label.toLowerCase()} now puts you back on pace` : 'Next glass: now', behind: true };
+    const cover = [...waterKeys(w.plan)].sort((a, b) => a.oz - b.oz).find((b) => b.oz >= w.behindOz);
+    return { lead: `${fmt(w.behindOz, u)} behind`, sub: cover ? `${fmt(cover.oz, u)} now puts you back on pace` : 'Next glass: now', behind: true };
   }
   // On pace: the next glass is due when the even-sipping line reaches what you've had. Already
   // past (a few oz behind, under the behind line, or past bedtime short of the goal): it's now.
+  // No wrap past midnight: like dayFraction, 00:30 belongs to a day whose wake is still ahead.
   const now = new Date();
   const { start, end } = wakingDay(w.plan, now);
   const due = start + (w.goalOz > 0 ? w.totalOz / w.goalOz : 0) * (end - start);
   const h = now.getHours() + now.getMinutes() / 60;
-  const nowH = h < start && end > 24 ? h + 24 : h;
-  return { lead: 'On pace', sub: due <= nowH ? 'Next glass: now' : `Next glass by ${clockOf(due)}`, behind: false };
+  return { lead: 'On pace', sub: due <= h ? 'Next glass: now' : `Next glass by ${clockOf(due)}`, behind: false };
 }
 
 /** An amount: the number in mono, the unit after it. */
