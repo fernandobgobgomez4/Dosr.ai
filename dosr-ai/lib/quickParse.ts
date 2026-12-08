@@ -52,7 +52,8 @@ const FILLER = new Set(['of', 'some', 'the', 'my', 'like', 'about', 'around', 'w
   'um', 'uh', 'umm', 'uhh', 'so', 'then', 'also', 'just', 'and', 'to', 'too', 'for']);
 
 // A period only survives inside a number ("2.5"), so "2 eggs." still finds the eggs.
-const words = (s: string) => s.toLowerCase().replace(/\.(?!\d)/g, ' ').replace(/[^a-z0-9½.\s]/g, ' ').split(/\s+/).filter(Boolean);
+// "I'm" (either apostrophe, phones type ’) is one word, so its "m" never reads as a food.
+const words = (s: string) => s.toLowerCase().replace(/\bi['’]m\b/g, 'im').replace(/\.(?!\d)/g, ' ').replace(/[^a-z0-9½.\s]/g, ' ').split(/\s+/).filter(Boolean);
 
 // "1/2", "1 1/2", "1½" and "¾" become decimals before the words are read.
 const VULGAR: Record<string, number> = { '¼': 0.25, '½': 0.5, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 };
@@ -153,7 +154,9 @@ const SYN_FOR = new Map<string, Set<string>>();
 for (const [k, target] of SYNONYMS) for (const w of words(k).map(stem)) SYN_FOR.set(w, (SYN_FOR.get(w) ?? new Set()).add(target.toLowerCase()));
 const NOT_FOOD = new Set(['eat', 'eating', 'have', 'having', 'got', 'drank', 'drink', 'drinking', 'always', 'usually', 'add', 'added', 'another', 'today', 'yesterday', 'also', 'then', 'it', 'was', 'were', 'is', 'a', 'an',
   // When, not what (12-07): "chicken after my workout" is chicken.
-  'after', 'before', 'during', 'workout', 'gym', 'morning', 'afternoon', 'evening', 'night', 'this', 'last']);
+  'after', 'before', 'during', 'workout', 'gym', 'morning', 'afternoon', 'evening', 'night', 'this', 'last',
+  // Why, not what (12-08): "salad since I'm on a diet" is salad.
+  'since', 'because', 'cause', 'am', 'im']);
 
 const USDA_BONUS = 0.15;
 const THRESHOLD = 0.9;
@@ -282,6 +285,13 @@ const BRANDS = new Set([
 ]);
 const namesBrand = (phrase: string[]) => phrase.some((w) => BRANDS.has(w.replace(/'/g, '')));
 
+// Grams in one scoop, by what the powder is (the scoop in the tub, as labels list it).
+const SCOOP_G: [RegExp, number][] = [
+  [/creatine/i, 5],
+  [/pre.?workout|\bbcaa|electrolyte|collagen/i, 10],
+  [/whey|casein|protein|isolate|gainer/i, 30],
+];
+
 /** How many servings `qty` `unit` of `food` is (the parser's own sizing, so a database row sizes the same way). */
 export function sizeFor(food: Food, qty: number | null | undefined, unit: string | null | undefined): { servings: number; guessedSize: boolean } {
   const g1 = servGrams(food);
@@ -309,6 +319,12 @@ export function sizeFor(food: Food, qty: number | null | undefined, unit: string
       servings = n * portionMult(food);
       guessedSize = true;
     }
+  } else if ((unit === 'scoop' || unit === 'scoops') && g1 && !portionOf(food) && /^\d+(?:\.\d+)?\s*g$/i.test(food.serv)) {
+    // A scoop of a per-100 g database row (12-08, SF8): "a scoop of whey" was 100 g of powder. A
+    // scoop is weighed by what's in it; only the powders we know are sure, the rest is flagged.
+    const known = SCOOP_G.find(([re]) => re.test(food.name));
+    servings = (n * (known ? known[1] : 30)) / g1;
+    guessedSize = !known;
   } else {
     servings = n * portionMult(food);
     if (unit && ['medium', 'large', 'small', 'big', 'handful', 'bowl', 'bowls', 'scoop', 'scoops', 'glass', 'glasses', 'bottle', 'bottles', 'mug', 'mugs', 'plate', 'plates'].includes(unit) && !/whey|protein/i.test(food.name)) guessedSize = true;
@@ -344,7 +360,8 @@ const DISHES = [
 const protectDishes = (t: string) => DISHES.reduce((s, re) => s.replace(re, (m) => m.replace(/ (?:and|n|&) /i, DISH_JOIN)), t);
 
 // "on" + only these is context, not food: "chicken on the side", "syrup on top", "on Monday".
-const ON_CONTEXT = new Set(['side', 'top', 'go', 'grill', 'way', 'road', 'run', 'break', 'plane', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'weekend', 'weekends', 'weekday', 'weekdays']);
+// "salad since I'm on a diet" (12-08): a diet, a cut or a sale is never a second food.
+const ON_CONTEXT = new Set(['side', 'top', 'go', 'grill', 'way', 'road', 'run', 'break', 'plane', 'diet', 'keto', 'cut', 'bulk', 'sale', 'budget', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'weekend', 'weekends', 'weekday', 'weekdays']);
 const onWords = (s: string) => words(s).filter((w) => !FILLER.has(w) && NUMBER_WORDS[w] === undefined && !UNITS.has(w) && !/^\d/.test(w));
 const onContext = (s: string) => {
   const ws = onWords(s);
@@ -387,13 +404,18 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
       let qty: number | null = null;
       let unit: string | null = null;
       const rest: string[] = [];
+      // Where each kept word sat in what was said, so a meal word can be judged by its neighbours.
+      const at: number[] = [];
       ws.forEach((w, j) => {
         // A dish's own words are never an amount: "half and half" is one carton, not half of one.
         const inDish = ws[j + 1] === 'zzand' || ws[j - 1] === 'zzand';
         const num = inDish ? undefined : /^\d+(\.\d+)?$/.test(w) ? parseFloat(w) : /^(\d+)g$/.test(w) ? (unit = 'g', parseFloat(w)) : NUMBER_WORDS[w];
         if (num !== undefined && qty === null) qty = num;
         else if (!inDish && UNITS.has(w) && !unit) unit = w;
-        else if (!FILLER.has(w)) rest.push(w);
+        else if (!FILLER.has(w)) {
+          rest.push(w);
+          at.push(j);
+        }
       });
       if (qty === null) {
         const i = ws.findIndex((w, j) => SOUND_ALIKE[w] !== undefined && j + 1 < ws.length && !MEAL_WORDS.has(ws[j + 1]) && !FILLER.has(ws[j + 1]));
@@ -407,10 +429,29 @@ export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
       const local = (ws2: string[]) => ws2.filter((w) => w !== 'zzand').map((w) => w.replace(/^(\d+(?:\.\d+)?)percent$/, '$1'));
       const first = bestMatch(local(rest), foods);
       const inName = first ? new Set(tokensOf(first).full) : new Set<string>();
-      const foodWords = rest.filter((w) => w === 'zzand' || inName.has(stem(w)) || !(MEAL_WORDS.has(w) || NOT_FOOD.has(w) || ON_CONTEXT.has(w) || w === 'on'));
+      const isContext = (w: string) => MEAL_WORDS.has(w) || NOT_FOOD.has(w) || ON_CONTEXT.has(w) || w === 'on';
+      // A said word right next to this one (fillers count, so "dinner I had" has no food neighbour)
+      // that is in the matched name and is a food word itself: "dinner roll", "energy drink".
+      const nameNeighbour = (i: number) =>
+        [ws[at[i] - 1], ws[at[i] + 1]].some((n) => n !== undefined && inName.has(stem(n)) && !isContext(n));
+      const foodWords = rest.filter((w, i) => {
+        if (w === 'zzand') return true;
+        // "pre workout" is a powder; "post workout" is when (12-08: the database was asked "pre").
+        if (w === 'workout' && rest[i - 1] === 'pre') return true;
+        if (w === 'post' && rest[i + 1] === 'workout') return false;
+        if (!isContext(w)) return true;
+        // A meal or time word stays only beside the rest of the food's name: "for dinner I had steak"
+        // is steak, not a Dinner Roll; "I ate breakfast" names no food (12-08).
+        if (inName.has(stem(w)) && nameNeighbour(i)) return true;
+        // A meal word right before a food word describes it ("breakfast sandwich", "snack bar"): it
+        // stays for the database even when the phone's match doesn't have it.
+        const next = ws[at[i] + 1];
+        return MEAL_WORDS.has(w) && next !== undefined && !isContext(next) && !FILLER.has(next) && !UNITS.has(next) && NUMBER_WORDS[next] === undefined && !/^\d/.test(next);
+      });
       const phrase = foodWords.join(' ').replace(/\bzzand\b/g, 'and').replace(/(\d+(?:\.\d+)?)percent/g, '$1%');
       const own = local(foodWords);
-      const food = own.length === local(rest).length ? first : own.length ? bestMatch(own, foods) : first;
+      // Nothing left but meal or time words: no food was named, so no row guesses one.
+      const food = own.length === local(rest).length ? first : own.length ? bestMatch(own, foods) : null;
       if (!food) return { text: chunk, food: null, servings: 0, guessedSize: false, phrase, qty, unit, strong: false };
       const { servings, guessedSize } = sizeFor(food, qty, unit);
       const strong = sureTier(localTier(own.join(' '), food)) && !namesBrand(own);
