@@ -48,7 +48,7 @@ import { parseQuickLog, saidMore, sizeFor, type Parsed } from '../../lib/quickPa
 import { NO_CHUNKS, SETTLE_MS, chunkTexts, endsFinished, isSettled, stepChunks, type Chunks } from '../../lib/quickLine';
 import { searchFoods } from '../../lib/foodSearch';
 import { useDictation } from '../../lib/voice';
-import { MACROS, ZERO, addTotals, dominantMacro, totalsOf, useNutrition, type MealState } from '../../lib/nutritionPlan';
+import { DEFAULT_MEALS, MACROS, ZERO, addTotals, dominantMacro, mealsForDay, toMinutes, totalsOf, useNutrition, type MealState } from '../../lib/nutritionPlan';
 import { fonts, RADIUS, SPACE, SIZE } from '../../lib/theme';
 import { AppTextInput } from '../Input';
 
@@ -144,7 +144,7 @@ export function QuickLogSheet({
   const k = useKit();
   const win = useWinFeedback();
   const n = useNutrition(date || undefined);
-  const { nutritionCustomFoods, nutritionLogs } = useAppData();
+  const { nutritionCustomFoods, nutritionLogs, liftSessions } = useAppData();
   const kitchen = useKitchen();
   const { isPaid, presentPaywall } = useRevenueCat();
 
@@ -152,7 +152,19 @@ export function QuickLogSheet({
   const [focused, setFocused] = useState(false);
   // The meal you picked, else the one that's up now (follows the plan once it loads).
   const [picked, setMeal] = useState<string | undefined>(mealParam);
-  const meal = picked && n.meals.some((m) => m.id === picked) ? picked : currentMeal(n.meals, n.isToday)?.id;
+  // Every meal turned off in the plan (E8): Log used to do nothing. It goes on the plan's meal for this
+  // time by the same clock rule, off or not (the defaults' if the plan has none), never a silent no-op.
+  // That day's meals (pre/post at the session's times), in time order, as useNutrition gives `meals`.
+  const offMeal = n.meals.length
+    ? undefined
+    : currentMeal(
+        (n.plan.meals.length ? mealsForDay(n.plan, n.date, liftSessions.some((s) => s.date === n.date)) : DEFAULT_MEALS)
+          .slice()
+          .sort((a, b) => toMinutes(a.time) - toMinutes(b.time))
+          .map((m) => ({ ...m, target: ZERO, eaten: ZERO, items: [], status: 'later' as const })),
+        n.isToday,
+      )?.id;
+  const meal = picked && n.meals.some((m) => m.id === picked) ? picked : currentMeal(n.meals, n.isToday)?.id ?? offMeal;
   // Edits on top of the parse, keyed by the chunk's position (null = removed).
   const [edits, setEdits] = useState<Record<number, Edit | null>>({});
   // The row showing its alternates (1.0.9, part 4): one at a time, tap again to fold it. Keyed by the
