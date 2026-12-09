@@ -45,6 +45,27 @@ import { useWinFeedback } from '../../components/winFeedback';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
 import { Btn } from '../../components/nutrition/kit';
+import { LearnText } from '../../components/learn/LearnText';
+import { LearnProgressContext, useLearnProgress } from '../../lib/learn/progress';
+
+// Glossary step 3 (E14): the markers whose opened card says what they measure, each with a sourced meaning
+// (the same refs E10 used for their ranges). Inside the open card only, never on a list row (the plan's rule).
+const MARKER_TERM: Record<string, [string]> = { hct: ['hematocrit'], shbg: ['SHBG'], e2: ['estradiol'], apb: ['ApoB'], hcrp: ['hs-CRP'] };
+/** The open card's "What is <term>?" line, the term kept as written (hs-CRP, SHBG): gone once the term is learned (Got it) or terms are off, so it
+ *  never sits there as a dead label. Mounted only inside an open card of one of these five markers. */
+function MarkerAbout({ terms }: { terms: [string] }) {
+  const { colors } = useTheme();
+  const learn = useLearnProgress();
+  if (learn.progress.termsOff || learn.progress.known[terms[0]]) return null;
+  // Handed down so LearnText reads this one copy instead of mounting its own (one progress hook per card).
+  return (
+    <LearnProgressContext.Provider value={learn}>
+      <LearnText terms={terms} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 16, marginBottom: SPACE.sm }}>
+        {`What is ${terms[0]}?`}
+      </LearnText>
+    </LearnProgressContext.Provider>
+  );
+}
 
 // E10: a judgement's status may be null (no range for this user's sex, or a unit we couldn't read): shown plainly,
 // never coloured or counted as out of range.
@@ -430,6 +451,7 @@ function MarkerRow({
       </Pressable>
       {isOpen && (
         <Animated.View entering={FadeIn.duration(MOTION.duration.fast)} style={{ paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md }}>
+          {!!MARKER_TERM[marker.id] && <MarkerAbout terms={MARKER_TERM[marker.id]} />}
           {!!note && (
             <View
               style={{

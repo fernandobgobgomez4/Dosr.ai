@@ -58,5 +58,25 @@
   "brace": {
     "meaning": "Taking a big breath into your belly and tightening your abs around it before a rep, so your torso stays solid while you lift.",
     "lesson": "bracing"
+  },
+  "hematocrit": {
+    "meaning": "The share of your blood's volume that is red blood cells, given as a percent.",
+    "source": "Mayo Clinic Laboratories, complete blood count (CBC)"
+  },
+  "SHBG": {
+    "meaning": "Sex hormone-binding globulin: a protein made by the liver that carries testosterone and estradiol in the blood. Hormone bound to it is not free to act on the body's tissues.",
+    "source": "Labcorp, sex hormone-binding globulin (SHBG) test"
+  },
+  "estradiol": {
+    "meaning": "The main form of estrogen. Men make it too, mostly by converting testosterone with the aromatase enzyme.",
+    "source": "Quest Diagnostics, estradiol (sensitive, LC/MS/MS) test"
+  },
+  "ApoB": {
+    "meaning": "Apolipoprotein B: a protein found once on each LDL particle and on the other particles that can build up in artery walls (such as VLDL and Lp(a)), but not on HDL. So the test counts how many of those particles are in your blood.",
+    "source": "Labcorp, apolipoprotein B test"
+  },
+  "hs-CRP": {
+    "meaning": "High-sensitivity C-reactive protein: a test that measures low levels of CRP, a protein the liver makes during inflammation. It is used to help gauge heart and blood-vessel risk.",
+    "source": "CDC/AHA scientific statement on inflammation markers (Pearson et al., Circulation, 2003)"
   }
 }
