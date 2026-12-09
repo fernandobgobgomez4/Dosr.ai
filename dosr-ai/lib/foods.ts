@@ -763,6 +763,11 @@ export const FOOD_DB: Food[] = [
   { id: 'f970', name: 'Soylent Meal Replacement Drink', brand: 'Soylent', serv: '1 bottle (414ml)', cal: 400, p: 20, c: 36, f: 21, fib: 3, cat: 'drink' },
   { id: 'f971', name: 'Ensure Nutrition Shake', brand: 'Ensure', serv: '1 bottle (237ml)', cal: 220, p: 9, c: 33, f: 6, fib: 1, cat: 'drink' },
   { id: 'f972', name: 'Premier Protein Shake', brand: 'Premier Protein', serv: '1 bottle (325ml)', cal: 160, p: 30, c: 5, f: 3, fib: 1, cat: 'drink' },
+  // E12: "egg salad" / "fruit salad" are dishes, not eggs or Fruit Snacks. Numbers per 100 g from USDA FNDDS:
+  // Egg salad, made with mayonnaise (FDC 2707182; 1 cup = 222 g, so 1/2 cup = 111 g);
+  // Fruit salad, fresh or raw, including citrus fruits, no dressing (FDC 2709288).
+  { id: 'f973', name: 'Egg Salad', brand: 'Generic', serv: '100g', cal: 257, p: 10.3, c: 1, f: 23.1, fib: 0, cat: 'protein', portion: { label: '1/2 cup', grams: 111 } },
+  { id: 'f974', name: 'Fruit Salad', brand: 'Generic', serv: '100g', cal: 56, p: 0.7, c: 13.5, f: 0.2, fib: 1.7, cat: 'produce' },
 ];
 
 // ── Serving-size intelligence ────────────────────────────────────────────────

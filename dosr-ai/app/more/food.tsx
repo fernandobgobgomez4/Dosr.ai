@@ -132,6 +132,17 @@ export default function NutritionToday() {
   const kitchen = useKitchen();
   const win = useWinFeedback();
   const plannedUp = up && !past && up.items.length === 0 ? fromPlanned(kitchen.planned[viewDate]?.[up.id] ?? [], kitchen.find, kitchen.recipes) : [];
+  // One primary button on the page (E12): a plan for the up-next meal goes inside its Up next card; a plan for
+  // another meal stays in the Meals card as a plain button.
+  const planInCard = !!nextMeal && !!up && up.id === nextMeal.id && plannedUp.length > 0;
+  const logPlan = () => {
+    if (!up) return;
+    // A double tap would put the meal in twice: ignore a second tap within 1.5 s.
+    if (Date.now() - lastPlanLog.current < 1500) return;
+    lastPlanLog.current = Date.now();
+    logSized(plannedUp, up.id, n.addFood, kitchen.find);
+    win.small({ title: `${up.label} logged`, icon: 'flame' });
+  };
 
   // ── Water ──
   const w = useWater();
@@ -223,7 +234,19 @@ export default function NutritionToday() {
                 )}
               </View>
             </View>
-            <Btn label={`Log ${nextMeal.label.toLowerCase()}`} kind="primary" size="lg" onPress={() => setLogging({ meal: nextMeal.id })} left={<Icon name="edit" size={15} color={k.onAccent} strokeWidth={2.4} />} />
+            {planInCard ? (
+              <>
+                <Text style={{ fontSize: SIZE.sm, lineHeight: 19, ...BOLD, color: k.text }} numberOfLines={2}>
+                  Planned · {plannedUp.map(sizedLabel).join(' · ')}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+                  <Btn label="Log the plan" kind="primary" size="lg" flex={1} onPress={logPlan} />
+                  <Btn label="Change it" size="lg" flex={1} onPress={() => setLogging({ meal: nextMeal.id })} />
+                </View>
+              </>
+            ) : (
+              <Btn label={`Log ${nextMeal.label.toLowerCase()}`} kind="primary" size="lg" onPress={() => setLogging({ meal: nextMeal.id })} left={<Icon name="edit" size={15} color={k.onAccent} strokeWidth={2.4} />} />
+            )}
             {stillEating && (
               <Pressable onPress={() => setLogging({ meal: stillEating.id })} accessibilityRole="button" hitSlop={8} style={{ minHeight: 32, justifyContent: 'center', alignItems: 'center' }}>
                 <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
@@ -264,7 +287,7 @@ export default function NutritionToday() {
               <MealRow key={m.id} meal={m} hasTargets={n.hasTargets} onPress={() => (m.items.length ? setShown(m.id) : setLogging({ meal: m.id }))} />
             ))}
             {/* Planned for the up-next meal (Plan the week): log it in one tap, or change it in Quick log */}
-            {up && plannedUp.length > 0 && (
+            {up && plannedUp.length > 0 && !planInCard && (
               <View style={{ gap: SPACE.sm, paddingTop: SPACE.sm }}>
                 <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
                   Planned for {up.label.toLowerCase()} · {round(sumSized(plannedUp).cal)} cal
@@ -273,19 +296,8 @@ export default function NutritionToday() {
                   {plannedUp.map(sizedLabel).join(' · ')}
                 </Text>
                 <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-                  <Btn
-                    label="Log the plan"
-                    kind="primary"
-                    size="lg"
-                    flex={1}
-                    onPress={() => {
-                      // A double tap would put the meal in twice: ignore a second tap within 1.5 s.
-                      if (Date.now() - lastPlanLog.current < 1500) return;
-                      lastPlanLog.current = Date.now();
-                      logSized(plannedUp, up.id, n.addFood, kitchen.find);
-                      win.small({ title: `${up.label} logged`, icon: 'flame' });
-                    }}
-                  />
+                  {/* The Up next card holds the page's one primary button when it's showing */}
+                  <Btn label="Log the plan" kind={nextMeal ? undefined : 'primary'} size="lg" flex={1} onPress={logPlan} />
                   <Btn label="Change it" size="lg" flex={1} onPress={() => setLogging({ meal: up.id })} />
                 </View>
               </View>

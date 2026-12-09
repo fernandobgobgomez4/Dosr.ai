@@ -125,6 +125,8 @@ const SYNONYMS: [string, string][] = [
   ['berries', 'Blueberries'],
   // "salad" alone is a basic side salad, not raw spinach (his words 12-09: "when most people type in salad it's a basic salad").
   ['salad', 'Garden Salad with Vinaigrette'],
+  ['egg salad', 'Egg Salad'],
+  ['fruit salad', 'Fruit Salad'],
   ['greens', 'Spinach (raw)'],
   ['lettuce', 'Romaine Lettuce'],
   ['spinach', 'Spinach (raw)'],
@@ -308,20 +310,50 @@ const scoopOf = (food: Food, g1: number | null) =>
     ? SCOOP_G.find(([re]) => re.test(food.name))?.[1] ?? null
     : null;
 
-/** Eaten by weight: a grams serving whose natural portion (if any) is itself a weight ("4 oz"), not a piece or scoop. */
-const byWeight = (f: Food) => {
+const GRAM_SERV = /^\d+(?:\.\d+)?\s*g$/i;
+const MEASURE = /\b(?:cups?|tbsp|tsp|oz|fl|ml|g|lb|sliced|chopped|diced)\b/i;
+/** Counted, not weighed: a serving like "1 lg", "1 med", "2 sli" (not grams, not a measure). */
+const isPiece = (f: Food) => !GRAM_SERV.test(f.serv) && !MEASURE.test(f.serv);
+/** The leading count in a label: "2 lg" → 2, "3 whites" → 3, "1/2 cup" → 0.5; none = 1. */
+const countIn = (label: string) => {
+  const m = label.trim().match(/^(\d+)\s*\/\s*(\d+)|^(\d+(?:\.\d+)?)/);
+  return m ? (m[3] ? parseFloat(m[3]) : parseInt(m[1], 10) / parseInt(m[2], 10)) : 1;
+};
+/** The piece word of a counted serving: "2 large" / "1 lg" → "large", "6 cr" → "cr". */
+const pieceWord = (serv: string) => {
+  const w = serv.trim().replace(/^[\d./\s]+/, '').toLowerCase();
+  if (/^(?:lg|large|eggs?|whites?|yolks?)$/.test(w)) return 'egg'; // one egg, one white, one yolk = one piece
+  return w === 'med' ? 'medium' : w;
+};
+/** A scoop powder (whey, gainer, collagen): swapped scoop for scoop, never by weight. */
+const scoopy = (f: Food) => /scoop/i.test(`${f.name} ${f.serv} ${portionOf(f)?.label ?? ''}`) || SCOOP_G.some(([re]) => re.test(f.name));
+/** A grams row whose natural portion is a count of pieces ("3 whites", "1 breast"), not a weight or measure. */
+const countPortion = (f: Food) => {
   const p = portionOf(f);
-  return /^\d+(?:\.\d+)?\s*g$/i.test(f.serv) && (!p || /\b(?:g|oz|lb)\b/i.test(p.label));
+  return GRAM_SERV.test(f.serv) && !!p && !/\b(?:g|oz|lb|cups?|tbsp|tsp)\b/i.test(p.label);
 };
 /**
- * A logged food swapped for another (E11, MealSheet; Quick log's sizeAlt does the same for a row): the
- * amount eaten stays. Both eaten by weight = the same grams of the new food (150 g chicken breast → 150 g
- * thigh); otherwise the same number of portions (2 eggs → 2 egg whites, 1 banana → 1 apple, 1 scoop → 1 scoop).
+ * A logged food swapped for another (E11/E12, MealSheet + the Food page's search swap): the amount eaten stays.
+ * - Both grams rows, neither a scoop powder: the same grams (150 g chicken breast → 150 g thigh).
+ * - Pieces only between the same kind of piece (egg = egg, white or yolk); bacon slices → pork chop does not count.
+ * - A counted piece against a grams row whose portion is a count: the same pieces (2 eggs → 66 g of whites, the
+ *   "3 whites" portion being 99 g).
+ * - Two counted servings with the same piece word: the same pieces (2 eggs "1 lg" → 1× scrambled "2 large").
+ * - Everything else (measures, unknown grams, different pieces, dry vs cooked): portion for portion, as before
+ *   (12 oz Coke → 1 can, 1 cup rice → 1 cup, 6 crackers → 1 serving of graham).
  * Rounded to 0.01 serving.
  */
 export function swapServings(from: Food, servings: number, to: Food): number {
   const g0 = servGrams(from);
-  const s = g0 && byWeight(from) && byWeight(to) && servGrams(to) ? sizeFor(to, servings * g0, 'g').servings : (servings / portionMult(from)) * portionMult(to);
+  const g1 = servGrams(to);
+  const gramsRow = (f: Food) => GRAM_SERV.test(f.serv);
+  let s: number;
+  const same = (a: string, b: string) => pieceWord(a) === pieceWord(b); // 2 slices of bacon are not 2 pork chops
+  if (g0 && g1 && gramsRow(from) && gramsRow(to) && !scoopy(from) && !scoopy(to)) s = sizeFor(to, servings * g0, 'g').servings;
+  else if (isPiece(from) && countPortion(to) && same(from.serv, portionOf(to)!.label)) s = (servings * countIn(from.serv) * portionMult(to)) / countIn(portionOf(to)!.label);
+  else if (countPortion(from) && isPiece(to) && same(portionOf(from)!.label, to.serv)) s = (servings * countIn(portionOf(from)!.label)) / portionMult(from) / countIn(to.serv);
+  else if (isPiece(from) && isPiece(to) && same(from.serv, to.serv)) s = (servings * countIn(from.serv)) / countIn(to.serv);
+  else s = (servings / portionMult(from)) * portionMult(to);
   return Math.round(s * 100) / 100;
 }
 

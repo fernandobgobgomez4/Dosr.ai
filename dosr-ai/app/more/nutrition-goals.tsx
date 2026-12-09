@@ -29,11 +29,15 @@ import { Backdrop } from '../../components/Backdrop';
 import { parseNum } from '../../lib/numericField';
 
 import { AppTextInput } from '../../components/Input';
+import { LearnText } from '../../components/learn/LearnText';
 const LB = 2.20462;
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DEFAULT_TRAINING = { days: [1, 2, 4, 5], time: '17:00' };
 const r0 = (n: number) => Math.round(n);
 
+
+// Glossary terms this screen opts in to (E12, glossary step 1 = Food).
+const GOAL_TERMS = ['maintenance', 'macros'];
 export default function NutritionGoalsScreen() {
   const router = useRouter();
   const [onboarded] = useNutritionOnboarded();
@@ -107,7 +111,8 @@ export default function NutritionGoalsScreen() {
 
   const section = (title: string, right?: React.ReactNode) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>{title}</Text>
+      {/* Glossary (E12): a section named after a term underlines it until learned */}
+      <LearnText style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }} terms={GOAL_TERMS}>{title}</LearnText>
       {typeof right === 'string' ? <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{right}</Text> : right}
     </View>
   );

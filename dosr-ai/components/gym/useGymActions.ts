@@ -104,15 +104,21 @@ export function useGymActions() {
     (day?: DayKey) => {
       const d = day ?? nextDay(gymPlan);
       if (!d) return;
-      const lifts = liftsFor(gymPlan, d).filter((p) => all.some((e) => e.id === p.exerciseId)).map(liftFrom);
+      const today = localDateStr();
+      const planned = liftsFor(gymPlan, d).filter((p) => all.some((e) => e.id === p.exerciseId));
       // A day whose lifts were all deleted has nothing to start.
-      if (!lifts.length) return;
-      startWorkout({ date: localDateStr(), day: d, lifts });
+      if (!planned.length) return;
+      // A lift already logged today (the K sheet's Repeat, or a hand log) isn't offered again: doing its sets
+      // here doubled the day's volume (E12). If every lift is already in, the whole day starts as planned.
+      const doneToday = new Set(liftSessions.filter((x) => x.date === today && x.sets.length > 0).map((x) => x.exerciseId));
+      const left = planned.filter((p) => !doneToday.has(p.exerciseId));
+      const lifts = (left.length ? left : planned).map(liftFrom);
+      startWorkout({ date: today, day: d, lifts });
       haptic('medium');
       track('gym_mode', { action: 'start' });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [gymPlan, liftFrom, customExercises],
+    [gymPlan, liftFrom, customExercises, liftSessions],
   );
 
   /** Done: write the set into today's session for this lift, rest, move on. */

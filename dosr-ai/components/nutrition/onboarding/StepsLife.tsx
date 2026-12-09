@@ -28,6 +28,7 @@ import { MicIcon } from './StepsAbout';
 import { DAYS, SESSION_TYPES, voiceReady, clock, demographicsOf, planOf, sid, trainingOf, weightKgOf, type ObMeal, type Session, type Sizing } from './state';
 
 import { AppTextInput } from '../../Input';
+import { LearnText } from '../../learn/LearnText';
 const PROTEIN = MACROS[0].color;
 const CARBS = MACROS[1].color;
 const FAT = MACROS[2].color;
@@ -35,6 +36,9 @@ const MINS = [20, 30, 45, 60, 75, 90, 120];
 const r0 = (n: number) => Math.round(n);
 
 // ── 3 · Training (Ob3) ───────────────────────────────────────────────────────
+
+// Glossary terms the plan's Why line opts in to (E12, glossary step 1 = Food).
+const WHY_TERMS = ['maintenance', 'Mifflin-St Jeor'];
 export function TrainingStep({ a, set, next, back }: StepProps) {
   const k = useKit();
   const [editing, setEditing] = useState<string | null>(null);
@@ -608,7 +612,7 @@ export function YourPlan({ a, back, onStart, onAdjust }: StepProps & { onStart: 
                 </View>
               ))}
             </View>
-            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, lineHeight: 17 }}>{why}</Text>
+            <LearnText style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, lineHeight: 17 }} terms={WHY_TERMS}>{why}</LearnText>
           </>,
           { paddingVertical: SPACE.lg, gap: SPACE.md },
         )}

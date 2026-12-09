@@ -96,4 +96,6 @@ export type LearnFamily = {
   guided: string[];
 };
 
-export type Term = { meaning: string; lesson?: string };
+/** A glossary term (E12: one list for the whole app). `source` names where the meaning comes from when no lesson
+ *  backs it: a FACT_SOURCE key (ODS, DGA, FDA) or the reference itself. Sourced definitions only. */
+export type Term = { meaning: string; lesson?: string; source?: string };

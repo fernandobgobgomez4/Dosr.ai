@@ -42,5 +42,9 @@
   "hyponatremia": {
     "meaning": "Too little sodium in your blood, usually from drinking far more water than you sweat out. It causes headache, nausea and swelling, and can be dangerous in severe cases.",
     "lesson": "too-much-water"
+  },
+  "Mifflin-St Jeor": {
+    "meaning": "The formula DOSR-AI uses to estimate the calories you burn at rest, from your height, weight, age and sex. Your activity level is multiplied on top to get maintenance.",
+    "source": "Mifflin et al., American Journal of Clinical Nutrition, 1990"
   }
 }
