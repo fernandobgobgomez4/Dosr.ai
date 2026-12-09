@@ -429,7 +429,7 @@ export function TourOverlay() {
         dock={dock}
         stepIndex={step - 1}
         stepCount={TOUR_STEP_COUNT}
-        body={confirming ? 'End the tour here? You can retake it anytime from Profile.' : stepDef.body}
+        body={confirming ? 'End the tour here? You can retake it anytime from You.' : stepDef.body}
         pose={confirming ? 'worried' : stepDef.pose}
         pointAt={pointAt}
         gated={gated}

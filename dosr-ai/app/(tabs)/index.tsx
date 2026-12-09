@@ -627,11 +627,11 @@ export default function HomeScreen() {
       key: 'lift', label: liftRest ? 'Rest' : 'Lift', n: lifted, goal, pips: Math.max(1, Math.min(goal, 8)), filled: Math.min(lifted, 8), live: gymToday.live,
       // Mid-workout the card goes straight back into Gym Mode.
       onTap: () => (gymToday.live ? openGym() : play('lift')),
-      onHold: () => router.push('/more/lifts' as never),
+      onHold: () => router.push('/more/training' as never),
     });
   } else if (inFirstWeek) {
     // No plan day to serve: the K card still shows in week 1, with nothing to finish.
-    handParts.push({ key: 'lift', label: 'Lift', n: 0, goal: 0, pips: 1, filled: 0, onTap: () => play('lift'), onHold: () => router.push('/more/lifts' as never) });
+    handParts.push({ key: 'lift', label: 'Lift', n: 0, goal: 0, pips: 1, filled: 0, onTap: () => play('lift'), onHold: () => router.push('/more/training' as never) });
   }
 
   // Royal hands, remembered per day for the week row under the Hand.

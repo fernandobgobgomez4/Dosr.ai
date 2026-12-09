@@ -16,7 +16,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { usePendingEmail } from '../../lib/pendingEmail';
 import { usePendingSignupUserId } from '../../lib/onboardingFlag';
-import { MOTION } from '../../lib/motion';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -32,13 +31,6 @@ import { PRIVACY_URL } from '../../components/Paywall';
 import { SignedImage } from '../../components/SignedImage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clearPersistentCache, usePersistentState } from '../../lib/storage';
-import Animated, {
-  interpolateColor,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  FadeInDown,
-} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { exitToSignIn } from '../../lib/navigation';
@@ -61,7 +53,6 @@ import { supabase } from '../../lib/supabase';
 import { Icon, type IconName } from '../../components/Icon';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { useTour } from '../../components/TourOverlay';
-import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { SOCIAL_ENABLED } from '../../lib/featureFlags';
 import { InviteCard } from '../../components/InviteCard';
 import { ShutterLoader } from '../../components/ShutterLoader';
@@ -90,14 +81,21 @@ import { track } from '../../lib/analytics';
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 // Uppercase card-section label with the short accent rule — the web `label()`
 // helper (App.jsx:2749).
-function SectionLabel({ text, colors }: { text: string; colors: Palette }) {
+/** One row of a grouped list (Y1): icon, title, optional value, chevron; danger rows in red, no chevron. */
+function ListRow({ icon, title, value, open, danger, last, colors, onPress }: { icon: IconName; title: string; value?: string; open?: boolean; danger?: boolean; last?: boolean; colors: Palette; onPress: () => void }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.md }}>
-      <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
-      <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>
-        {text}
-      </Text>
-    </View>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={open === undefined ? undefined : { expanded: open }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 52, paddingHorizontal: SPACE.lg, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.sub }}
+    >
+      <Icon name={icon} size={16} color={danger ? colors.red : colors.mutedHi} strokeWidth={1.9} />
+      <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, color: danger ? colors.red : colors.text }}>{title}</Text>
+      {value ? <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{value}</Text> : null}
+      {danger ? null : <Icon name={open ? 'chevD' : 'chevR'} size={13} color={colors.muted} strokeWidth={2} />}
+    </Pressable>
   );
 }
 
@@ -686,7 +684,6 @@ export default function ProfileScreen() {
   const router = useRouter();
   const tutorial = useTour();
   const { colors } = useTheme();
-  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C9 #20)
   const {
     userName,
     nickname,
@@ -694,8 +691,6 @@ export default function ProfileScreen() {
     profilePic,
     username,
     usernameLastChanged,
-    followersCount,
-    followingCount,
     doses,
     protocols,
     symptomEntries,
@@ -743,6 +738,7 @@ export default function ProfileScreen() {
   const [, setPendingEmail] = usePendingEmail();
 
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+  const [dataOpen, setDataOpen] = useState(false); // Y1: Your data opens in place
   // The sheet stays up while the sign-out runs, and a second tap does nothing (S1).
   const [signingOut, setSigningOut] = useState(false);
   const signingOutRef = useRef(false);
@@ -1099,477 +1095,141 @@ export default function ProfileScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 100 /* own geometry: scroll-end clearance */, gap: SPACE.md }}
       >
-        {/* Back + Settings. Since 11-05 Profile is the wheel's "You" wedge (Progress
-            took its tab), and Settings, which lost its own wedge, opens from here. */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: RADIUS.md,
-              backgroundColor: colors.sub,
-              borderWidth: 1,
-              borderColor: colors.border,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/more/settings' as never)}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel="Settings"
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: SPACE.sm,
-              height: 36,
-              paddingHorizontal: SPACE.md,
-              borderRadius: RADIUS.md,
-              backgroundColor: colors.sub,
-              borderWidth: 1,
-              borderColor: colors.border,
-            }}
-          >
-            <Icon name="face" size={14} color={colors.mutedHi} strokeWidth={2} />
-            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>Settings</Text>
-          </Pressable>
-        </View>
-
-        {/* Header — left-aligned per the web original */}
-        <View style={{ marginBottom: 2 }}>
-          <Text
-            style={{
-              fontSize: SIZE.xs,
-              fontFamily: fonts.semibold,
-              color: colors.mutedHi,
-              fontWeight: '600',
-              letterSpacing: 1.1,
-              textTransform: 'uppercase',
-            }}
-          >
-            You
-          </Text>
-          <Text
-            style={{
-              fontSize: SIZE.xxl,
-              fontFamily: fonts.extrabold,
-              fontWeight: '800',
-              color: colors.white,
-              lineHeight: 31,
-              marginTop: SPACE.xs,
-              letterSpacing: -0.8,
-            }}
-          >
-            Profile
-          </Text>
-        </View>
-
-        {/* Profile card */}
-        <Animated.View
-          entering={FadeInDown.duration(MOTION.duration.base).delay(0)}
-          style={{
-            backgroundColor: colors.card,
-            ...CARD_DEPTH,
-            borderWidth: 1,
-            borderColor: colors.emLine,
-            borderRadius: RADIUS.lg,
-            padding: SPACE.lg,
-            gap: SPACE.md,
-            overflow: 'hidden',
-          }}
+        {/* You, Y1 (his pick 12-09, lab settings-you-v1): one quiet identity row, Settings as the one
+            card with the accent edge right under it (gear, what's inside), achievements in one row,
+            the rest as rows, sign out and delete last. The Notifications signpost card is gone:
+            reminders live in Settings, which is now in plain sight. */}
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          style={{ width: 36, height: 36, borderRadius: RADIUS.md, backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.lg }}>
-            {profilePic ? (
-              <SignedImage
-                path={profilePic}
-                contentFit="cover"
-                style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: RADIUS.pill,
-                  borderWidth: 2,
-                  borderColor: colors.emLine,
-                }}
-              />
-            ) : (
-              <View
-                style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: RADIUS.pill,
-                  backgroundColor: colors.em,
-                  borderWidth: 2,
-                  borderColor: colors.emLine,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 20, // own geometry: initials in the fixed 64pt avatar
-                    fontFamily: fonts.extrabold,
-                    fontWeight: '800',
-                    color: onAccent,
-                    letterSpacing: -0.4,
-                  }}
-                >
-                  {initials}
-                </Text>
-              </View>
-            )}
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text
-                style={{
-                  fontSize: SIZE.lg,
-                  fontFamily: fonts.extrabold,
-                  fontWeight: '800',
-                  color: colors.white,
-                  letterSpacing: -0.34,
-                }}
-              >
-                {displayName}
-              </Text>
-              {SOCIAL_ENABLED && (
-              <Text
-                style={{
-                  fontSize: SIZE.xs,
-                  fontFamily: fonts.mono,
-                  color: colors.em,
-                  marginTop: 1,
-                  fontWeight: '600',
-                }}
-              >
-                {handleAt}
-              </Text>
-              )}
+          <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+        </Pressable>
+        <Text style={{ fontSize: SIZE.xxl, fontFamily: fonts.extrabold, color: colors.white, lineHeight: 31, letterSpacing: -0.8 }}>You</Text>
+
+        {/* Identity: photo and name, one row. Username and bio stay in the Edit sheet (social is part 2). */}
+        <Pressable
+          onPress={() => { haptic('light'); setShowEdit(true); }}
+          accessibilityRole="button"
+          accessibilityLabel={`${displayName}. Edit photo and name`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.xs }}
+        >
+          {profilePic ? (
+            <SignedImage path={profilePic} contentFit="cover" style={{ width: 48, height: 48, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: colors.emLine }} />
+          ) : (
+            <View style={{ width: 48, height: 48, borderRadius: RADIUS.pill, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.em }}>{initials}</Text>
             </View>
-            <Pressable
-              onPress={() => {
-                haptic('light');
-                setShowEdit(true);
-              }}
-              hitSlop={6}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: SPACE.xs,
-                backgroundColor: colors.emDim,
-                borderWidth: 1,
-                borderColor: colors.emLine,
-                borderRadius: RADIUS.md,
-                paddingVertical: SPACE.md,
-                paddingHorizontal: SPACE.lg,
-                minHeight: 44,
-              }}
-            >
-              <Icon name="edit" size={12} color={colors.em} strokeWidth={2} />
-              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}>
-                Edit
-              </Text>
-            </Pressable>
-          </View>
-
-          {bio ? (
-            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.text, lineHeight: 19 }}>
-              {bio}
-            </Text>
-          ) : null}
-
-          {/* Followers / Following (only with the social feed on) */}
-          {SOCIAL_ENABLED && (
-          <View
-            style={{
-              flexDirection: 'row',
-              gap: SPACE.lg,
-              paddingTop: SPACE.sm,
-              borderTopWidth: 1,
-              borderTopColor: colors.sub,
-            }}
-          >
-            {[
-              { v: followersCount, l: 'Followers' },
-              { v: followingCount, l: 'Following' },
-            ].map((s) => (
-              <View key={s.l} style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs }}>
-                <AnimatedNumber
-                  value={s.v}
-                  style={{
-                    fontSize: SIZE.md,
-                    fontFamily: fonts.extrabold,
-                    color: colors.white,
-                    fontWeight: '800',
-                    letterSpacing: -0.3,
-                  }}
-                />
-                <Text
-                  style={{
-                    fontSize: SIZE.xs,
-                    fontFamily: fonts.semibold,
-                    color: colors.mutedHi,
-                    fontWeight: '600',
-                    letterSpacing: 0.6,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  {s.l}
-                </Text>
-              </View>
-            ))}
-          </View>
           )}
-        </Animated.View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.3 }}>{displayName}</Text>
+            <Text numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 1 }}>
+              {SOCIAL_ENABLED ? `${handleAt} · ` : ''}{isPaid ? 'DOSR-AI Pro' : 'Free plan'} · photo and name
+            </Text>
+          </View>
+          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.em }}>Edit</Text>
+        </Pressable>
+
+        {/* Settings: the one card with the accent edge. */}
+        <Pressable
+          onPress={() => { haptic('light'); router.push('/more/settings' as never); }}
+          accessibilityRole="button"
+          accessibilityLabel="Settings: reminders, units, look, mascot"
+          style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1.5, borderColor: colors.emLine, borderRadius: RADIUS.lg, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.lg }}
+        >
+          <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: colors.emDim, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="gear" size={20} color={colors.em} strokeWidth={1.9} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white }}>Settings</Text>
+            <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2 }}>Reminders · units · look · mascot</Text>
+          </View>
+          <Icon name="chevR" size={14} color={colors.em} strokeWidth={2} />
+        </Pressable>
 
         {/* Invite friends — referral progress + code (11-08) */}
         <InviteCard delay={30} />
 
-        {/* Achievements — 3x2 streak tier grid */}
-        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(55)} style={card}>
-          <SectionLabel text="Achievements" colors={colors} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
+        {/* Achievements: the six streak tiers in one row. */}
+        <View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.sm }}>
+            <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
+            <Text style={{ ...TYPE.kicker, color: colors.mutedHi, flex: 1 }}>Achievements</Text>
+            <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted }}>
+              {(() => { const nx = badges.find((b) => !b.unlocked); return nx ? `next · ${nx.l}` : 'all earned'; })()}
+            </Text>
+          </View>
+          <View style={{ ...card, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, flexDirection: 'row', justifyContent: 'space-between' }}>
             {badges.map((b) => (
-              <View
-                key={b.l}
-                style={{
-                  width: '31.5%',
-                  backgroundColor: b.unlocked ? b.c + '1a' : colors.surface,
-                  borderWidth: 1,
-                  borderColor: b.unlocked ? b.c + '55' : colors.border,
-                  borderRadius: RADIUS.md,
-                  paddingTop: SPACE.lg,
-                  paddingBottom: SPACE.md,
-                  paddingHorizontal: SPACE.sm,
-                  alignItems: 'center',
-                  gap: SPACE.sm,
-                  opacity: b.unlocked ? 1 : 0.45,
-                }}
-              >
-                <Icon
-                  name={b.ic}
-                  size={26}
-                  color={b.unlocked ? b.c : colors.muted}
-                  strokeWidth={1.8}
-                  filled={b.unlocked}
-                />
-                <Text
-                  style={{
-                    fontSize: 10.5, // own geometry: label in a fixed one-third-width badge tile
-                    fontFamily: fonts.bold,
-                    color: b.unlocked ? b.c : colors.muted,
-                    fontWeight: '700',
-                    letterSpacing: 0.3,
-                    lineHeight: 13,
-                    textAlign: 'center',
-                  }}
-                >
-                  {b.l}
-                </Text>
+              <View key={b.l} accessible accessibilityLabel={`${b.l}${b.unlocked ? ', earned' : ', not yet'}`} style={{ alignItems: 'center', gap: SPACE.xs, flex: 1, opacity: b.unlocked ? 1 : 0.4 }}>
+                <Icon name={b.ic} size={20} color={b.unlocked ? b.c : colors.muted} strokeWidth={1.8} filled={b.unlocked} />
+                <Text numberOfLines={1} style={{ fontSize: 10, /* own geometry: label under a one-sixth-width medal */ fontFamily: fonts.bold, color: b.unlocked ? b.c : colors.muted }}>{b.l}</Text>
               </View>
             ))}
           </View>
-        </Animated.View>
+        </View>
 
-        {/* Notifications. The real controls live in Settings › Reminders; this card used to
-            hold three local toggles that controlled nothing (C9 #1), so it is now one row there. */}
-        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(110)} style={card}>
-          <SectionLabel text="Notifications" colors={colors} />
-          <Pressable
-            onPress={() => router.push('/more/settings' as never)}
-            accessibilityRole="button"
-            accessibilityLabel="Reminders, in Settings"
-            style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>
-                Reminders
-              </Text>
-              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 1 }}>
-                Daily reminder, discreet mode and the weekly BP check live in Settings
-              </Text>
-            </View>
-            <Icon name="chevR" size={14} color={colors.muted} strokeWidth={2} />
-          </Pressable>
-        </Animated.View>
-
-        {/* Data — both export buttons write a file and open the share sheet
-            via expo-sharing. */}
-        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(165)} style={card}>
-          <SectionLabel text="Your data" colors={colors} />
-          {/* The privacy promise (competitor research #6, 11-03): this audience logs
-              sensitive compounds, and rival trackers headline privacy. Every line
-              here must stay true: rows are owner-only (RLS, audited 11-03), there
-              are no ad/tracking SDKs, AI features go to Anthropic only to answer. */}
-          <View style={{ gap: SPACE.sm, marginBottom: SPACE.md }}>
-            {[
-              'Your logs live on your phone and in your private account, so they sync. Only you can read them.',
-              "We never sell your data or share it with advertisers.",
-              'AI features (coach, food photos, lab scans) send only what they need to answer you, to our AI provider.',
-              'Name compounds however you like. You never have to type a real product name.',
-            ].map((line) => (
-              <View key={line} style={{ flexDirection: 'row', gap: SPACE.sm }}>
-                <Icon name="shield" size={13} color={colors.em} />
-                <Text style={{ flex: 1, fontSize: SIZE.sm, lineHeight: 18, color: colors.text, fontFamily: fonts.regular }}>{line}</Text>
-              </View>
-            ))}
-            <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} hitSlop={6} style={{ alignSelf: 'flex-start', marginTop: 2 }}>
-              <Text style={{ fontSize: SIZE.sm, fontWeight: '700', color: colors.em, fontFamily: fonts.bold }}>Read the privacy policy ›</Text>
-            </Pressable>
-          </View>
-          <View style={{ gap: SPACE.sm }}>
-            {(
-              [
-                { kind: 'csv', icon: 'file', label: 'Export stacks (CSV)', onPress: exportProtocolsCsv },
-                { kind: 'json', icon: 'upload', label: 'Export all my data (JSON)', onPress: exportLogsJson },
-              ] as { kind: 'csv' | 'json'; icon: IconName; label: string; onPress: () => void }[]
-            ).map((b) => {
-              const busy = exportBusy === b.kind;
-              return (
-                <Pressable
-                  key={b.label}
-                  onPress={b.onPress}
-                  disabled={!!exportBusy}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: SPACE.sm,
-                    backgroundColor: colors.surface,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: RADIUS.md,
-                    paddingVertical: SPACE.md,
-                    paddingHorizontal: SPACE.lg,
-                    minHeight: 44,
-                    opacity: exportBusy && !busy ? 0.5 : 1,
-                  }}
-                >
-                  <Icon name={b.icon} size={14} color={colors.em} />
-                  <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.em }}>
-                    {b.label}
-                  </Text>
-                  {busy && (
-                    <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>
-                      Preparing…
-                    </Text>
-                  )}
+        {/* Data, tutorial, feedback: one grouped list. Data opens in place (the promise + both exports). */}
+        <View style={{ ...card, paddingVertical: 0, paddingHorizontal: 0, overflow: 'hidden' }}>
+          <ListRow icon="shield" title="Your data and privacy" value={dataOpen ? undefined : 'export'} open={dataOpen} colors={colors} onPress={() => { haptic('light'); setDataOpen((o) => !o); }} />
+          {dataOpen && (
+            <View style={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: SPACE.lg, borderBottomWidth: 1, borderBottomColor: colors.sub }}>
+              {/* The privacy promise (competitor research #6, 11-03): this audience logs
+                  sensitive compounds, and rival trackers headline privacy. Every line
+                  here must stay true: rows are owner-only (RLS, audited 11-03), there
+                  are no ad/tracking SDKs, AI features go to Anthropic only to answer. */}
+              <View style={{ gap: SPACE.sm, marginBottom: SPACE.md }}>
+                {[
+                  'Your logs live on your phone and in your private account, so they sync. Only you can read them.',
+                  "We never sell your data or share it with advertisers.",
+                  'AI features (coach, food photos, lab scans) send only what they need to answer you, to our AI provider.',
+                  'Name compounds however you like. You never have to type a real product name.',
+                ].map((line) => (
+                  <View key={line} style={{ flexDirection: 'row', gap: SPACE.sm }}>
+                    <Icon name="shield" size={13} color={colors.em} />
+                    <Text style={{ flex: 1, fontSize: SIZE.sm, lineHeight: 18, color: colors.text, fontFamily: fonts.regular }}>{line}</Text>
+                  </View>
+                ))}
+                <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} hitSlop={6} style={{ alignSelf: 'flex-start', marginTop: 2 }}>
+                  <Text style={{ fontSize: SIZE.sm, color: colors.em, fontFamily: fonts.bold }}>Read the privacy policy ›</Text>
                 </Pressable>
-              );
-            })}
-          </View>
-        </Animated.View>
+              </View>
+              <View style={{ gap: SPACE.sm }}>
+                {(
+                  [
+                    { kind: 'csv', icon: 'file', label: 'Export stacks (CSV)', onPress: exportProtocolsCsv },
+                    { kind: 'json', icon: 'upload', label: 'Export all my data (JSON)', onPress: exportLogsJson },
+                  ] as { kind: 'csv' | 'json'; icon: IconName; label: string; onPress: () => void }[]
+                ).map((b) => {
+                  const busy = exportBusy === b.kind;
+                  return (
+                    <Pressable
+                      key={b.label}
+                      onPress={b.onPress}
+                      disabled={!!exportBusy}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, minHeight: 44, opacity: exportBusy && !busy ? 0.5 : 1 }}
+                    >
+                      <Icon name={b.icon} size={14} color={colors.em} />
+                      <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.em }}>{b.label}</Text>
+                      {busy && <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>Preparing…</Text>}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+          <ListRow icon="rotate" title="Retake tutorial" colors={colors} onPress={() => tutorial.start()} />
+          <ListRow icon="msg" title="Send feedback" colors={colors} last onPress={() => void sendFeedback()} />
+        </View>
 
-        {/* Retake tutorial — restarts the TourOverlay spotlight tour. */}
-        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(220)}>
-          <Pressable
-            onPress={() => tutorial.start()}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: SPACE.sm,
-              backgroundColor: colors.card,
-              ...CARD_DEPTH,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: RADIUS.md,
-              paddingVertical: SPACE.md,
-              paddingHorizontal: SPACE.lg,
-              minHeight: 44,
-            }}
-          >
-            <Icon name="rotate" size={14} color={colors.em} strokeWidth={2} />
-            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
-              Retake tutorial
-            </Text>
-          </Pressable>
-        </Animated.View>
-
-        {/* Send feedback: opens mail to support with the version line prefilled. */}
-        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(245)}>
-          <Pressable
-            onPress={() => void sendFeedback()}
-            accessibilityRole="button"
-            accessibilityLabel="Send feedback by email"
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: SPACE.sm,
-              backgroundColor: colors.card,
-              ...CARD_DEPTH,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: RADIUS.md,
-              paddingVertical: SPACE.md,
-              paddingHorizontal: SPACE.lg,
-              minHeight: 44,
-            }}
-          >
-            <Icon name="msg" size={14} color={colors.em} strokeWidth={2} />
-            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
-              Send feedback
-            </Text>
-          </Pressable>
-        </Animated.View>
-
-        {/* Sign out */}
-        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(275)}>
-          <Pressable
-            onPress={() => {
-              haptic('light');
-              setShowSignOutConfirm(true);
-            }}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: SPACE.sm,
-              backgroundColor: 'transparent',
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: RADIUS.md,
-              paddingVertical: SPACE.md,
-              paddingHorizontal: SPACE.lg,
-              minHeight: 44,
-            }}
-          >
-            <Icon name="arrowR" size={14} color={colors.red} strokeWidth={2} />
-            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.red }}>
-              Sign out
-            </Text>
-          </Pressable>
-        </Animated.View>
-
-        {/* Delete account — danger zone. Opens the typed-confirmation modal. */}
-        <Pressable
-          onPress={() => {
-            haptic('light');
-            setDeleteConfirmText('');
-            setDeleteAccountVisible(true);
-          }}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: SPACE.sm,
-            backgroundColor: colors.redDim,
-            borderWidth: 1,
-            borderColor: colors.redLine,
-            borderRadius: RADIUS.md,
-            paddingVertical: SPACE.md,
-            paddingHorizontal: SPACE.lg,
-          }}
-        >
-          <Icon name="warn" size={14} color={colors.red} strokeWidth={2} />
-          <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.red }}>
-            Delete account
-          </Text>
-        </Pressable>
+        {/* Sign out and delete: last, together, red text, not big buttons. */}
+        <View style={{ ...card, paddingVertical: 0, paddingHorizontal: 0, overflow: 'hidden' }}>
+          <ListRow icon="arrowR" title="Sign out" danger colors={colors} onPress={() => { haptic('light'); setShowSignOutConfirm(true); }} />
+          <ListRow icon="warn" title="Delete account" danger last colors={colors} onPress={() => { haptic('light'); setDeleteConfirmText(''); setDeleteAccountVisible(true); }} />
+        </View>
 
         {/* Brand footer */}
         <View style={{ alignItems: 'center', paddingBottom: SPACE.xs, gap: SPACE.sm }}>

@@ -1,4 +1,4 @@
-// The Lifts page's Gym Mode card (lab round 7, "hold the K card"): your split, Change split, the
+// The tracked-lifts page's Gym Mode card (lab round 7): your split, Change split, the
 // panda coach switch, and the week strip; tap a day to see its lifts, edit it, or start it.
 // The rest of the page (Tracked lifts) stays as it was.
 import React, { useEffect, useRef, useState } from 'react';

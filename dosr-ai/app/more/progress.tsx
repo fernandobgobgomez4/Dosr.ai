@@ -37,6 +37,7 @@ import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
 import { ThisWeekHero, TrackedPreviewCard } from '../../components/lifts/LiftsOverview';
+import { KingTop } from '../../components/lifts/KingTop';
 import { parseNum } from '../../lib/numericField';
 import { roundWeight } from '../../lib/plates';
 
@@ -412,15 +413,9 @@ export function ProgressScreen() {
         <Animated.View entering={FadeIn.duration(MOTION.duration.nav)} style={{ gap: SPACE.md }}>
           {(
             <>
-              {/* This week: volume, the training calendar, streak, latest PR */}
+              {/* The K card opened up (D6 K1, his pick 12-09): today's day, next lift leading. */}
               <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)}>
-                <ThisWeekHero
-                  sessions={liftSessions}
-                  exercises={allLiftExercises}
-                  toDisplay={toDisplay}
-                  unit={weightUnit}
-                  onOpenLift={(id) => router.push({ pathname: '/more/lift', params: { id } })}
-                />
+                <KingTop />
               </Animated.View>
 
               {/* Log session CTA */}
@@ -447,6 +442,17 @@ export function ProgressScreen() {
                     Log a lift
                   </Text>
                 </Pressable>
+              </Animated.View>
+
+              {/* This week (under Log a lift since K1): volume, the training calendar, streak, latest PR */}
+              <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)}>
+                <ThisWeekHero
+                  sessions={liftSessions}
+                  exercises={allLiftExercises}
+                  toDisplay={toDisplay}
+                  unit={weightUnit}
+                  onOpenLift={(id) => router.push({ pathname: '/more/lift', params: { id } })}
+                />
               </Animated.View>
 
               {/* Tracked lifts: three most recent, opens the full list */}
