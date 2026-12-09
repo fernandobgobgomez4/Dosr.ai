@@ -344,14 +344,14 @@ function PaceChart({ entries, goalOz, start, end, now, units }: { entries: { t: 
           <Line x1={nx} y1={14} x2={nx} y2={104} stroke={A.white} strokeWidth={2} strokeDasharray="3 4" opacity={0.6} />
           <Rect x={nx - 16} y={0} width={32} height={14} rx={7} fill={A.white} />
           {/* own geometry: SVG viewBox text */}
-          <SvgText x={nx} y={10.5} textAnchor="middle" fontSize={9.5} fontWeight="800" fill={A.ink}>
+          <SvgText x={nx} y={10.5} textAnchor="middle" fontSize={9.5} fontFamily={fonts.extrabold} fill={A.ink}>
             now
           </SvgText>
           {short >= 2 && endPt && (
             <>
               <Line x1={endPt[0]} y1={endPt[1]} x2={endPt[0]} y2={yAt(expected)} stroke={A.water} strokeWidth={3} strokeLinecap="round" strokeDasharray="2 4" />
               <Rect x={tagX} y={yAt(expected) - 9} width={58} height={18} rx={9} fill={k.tile} stroke={k.line} strokeWidth={2} />
-              <SvgText x={tagX + 29} y={yAt(expected) + 3.5} textAnchor="middle" fontSize={10} fontWeight="800" fill={A.white}>
+              <SvgText x={tagX + 29} y={yAt(expected) + 3.5} textAnchor="middle" fontSize={10} fontFamily={fonts.extrabold} fill={A.white}>
                 {toUnit(short, units)} {units} short
               </SvgText>
             </>

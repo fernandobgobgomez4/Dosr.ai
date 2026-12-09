@@ -262,13 +262,13 @@ function BPPhaseChart({ entries, history, cur }: { entries: BPEntry[]; history: 
       {bands.map((b, i) => ( // index key: chart marks, read-only
         <React.Fragment key={i}>
           <Rect x={x(b.from)} y={0} width={Math.max(1, x(b.to) - x(b.from))} height={H} fill={PHASE_COLOR[b.phase]} opacity={0.1} />
-          <SvgText x={x(b.from) + 4} y={10} fontSize={8} fill={PHASE_COLOR[b.phase]}>
+          <SvgText x={x(b.from) + 4} y={10} fontSize={8} fontFamily={fonts.regular} fill={PHASE_COLOR[b.phase]}>
             {PHASE_LABEL[b.phase].toUpperCase()}
           </SvgText>
         </React.Fragment>
       ))}
       <Line x1={8} x2={W - 8} y1={y(130)} y2={y(130)} stroke={C.amber} strokeDasharray="3 3" strokeWidth={1} />
-      <SvgText x={W - 10} y={y(130) - 3} fontSize={8} textAnchor="end" fill={C.amber}>
+      <SvgText x={W - 10} y={y(130) - 3} fontSize={8} fontFamily={fonts.mono} textAnchor="end" fill={C.amber}>
         130
       </SvgText>
       <Polyline fill="none" stroke={C.white} strokeWidth={2} points={pts.map((p) => `${x(p.date)},${y(p.sys)}`).join(' ')} />

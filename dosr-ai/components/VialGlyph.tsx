@@ -9,6 +9,7 @@
 import React from 'react';
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeContext';
+import { fonts } from '../lib/theme';
 import { left, type Vial } from '../lib/vials';
 
 // Flip-off cap colours, picked per compound so the same compound always wears
@@ -88,7 +89,7 @@ export function VialGlyph({ vial, height = 96, short }: { vial: Vial; height?: n
         <Rect x={BX} y={BTOP + 1} width={BW} height={FILL_TOP - BTOP - 1} fill="#f4f4f5" />
         {short ? (
           // Shrinks to fit the 32-wide band instead of cutting ("TESTOSTER", Alex 1.0.5).
-          <SvgText x={20} y={BTOP + 6.6} fontSize={Math.min(4.6, 29 / (Math.min(short.length, 12) * 0.62))} fontWeight="700" fill="#18181b" textAnchor="middle">
+          <SvgText x={20} y={BTOP + 6.6} fontSize={Math.min(4.6, 29 / (Math.min(short.length, 12) * 0.62))} fontFamily={fonts.bold} fill="#18181b" textAnchor="middle">
             {short.slice(0, 12)}
           </SvgText>
         ) : null}
