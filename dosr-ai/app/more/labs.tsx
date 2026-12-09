@@ -24,13 +24,17 @@ import {
   ALL_MARKERS,
   BLOODWORK_PANELS,
   isFlaggedStatus,
-  markerStatus,
+  judgeMarker,
+  rangeText,
   statusColor,
   statusLabel,
   statusNote,
   markerAlert,
   type EnrichedMarker,
+  type Judgement,
+  type MarkerStatus,
 } from '../../lib/bloodworkPanels';
+
 import { Icon, type IconName } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
@@ -41,6 +45,11 @@ import { useWinFeedback } from '../../components/winFeedback';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
 import { Btn } from '../../components/nutrition/kit';
+
+// E10: a judgement's status may be null (no range for this user's sex, or a unit we couldn't read): shown plainly,
+// never coloured or counted as out of range.
+const NOT_JUDGED = 'Not judged';
+const sColorOf = (s: MarkerStatus | null, fallback: string) => (s ? statusColor(s) : fallback);
 
 // Bloodwork is Pro only (Fernando 11-04, made whole 11-30: "you're not going to get
 // one draw"). Free accounts can't add, scan or view draws: BloodworkView shows one
@@ -158,15 +167,17 @@ function ActionTile({
 function FlaggedMarkerCard({
   marker,
   value,
+  j,
 }: {
   marker: EnrichedMarker;
   value: number;
+  j: Judgement;
 }) {
   const { colors } = useTheme();
-  const status = markerStatus(value, marker.range);
-  const color = statusColor(status);
-  const note = statusNote(marker.id, status);
-  const flagged = isFlaggedStatus(status);
+  const status = j.status;
+  const color = sColorOf(status, colors.mutedHi);
+  const note = status ? statusNote(marker.id, status) : '';
+  const flagged = status ? isFlaggedStatus(status) : false;
   return (
     <View
       style={{
@@ -206,7 +217,7 @@ function FlaggedMarkerCard({
               fontWeight: '500',
             }}
           >
-            Range: {marker.range[0]}–{marker.range[1]} {marker.unit}
+            {rangeText(j, marker.unit)}
           </Text>
         </View>
         {flagged && (
@@ -231,7 +242,7 @@ function FlaggedMarkerCard({
               fontFamily: fonts.bold,
             }}
           >
-            {statusLabel(status)}
+            {status ? statusLabel(status) : NOT_JUDGED}
           </Text>
         </View>
       </View>
@@ -250,22 +261,30 @@ function FlaggedMarkerCard({
 function MarkerRow({
   marker,
   value,
+  j,
+  unit,
   isOpen,
   onToggle,
   last,
 }: {
   marker: EnrichedMarker;
   value: number;
+  j: Judgement;
+  /** Set for a result kept as printed (unit not recognised): shown in its own unit, no bar. */
+  unit?: string;
   isOpen: boolean;
   onToggle: () => void;
   last: boolean;
 }) {
   const { colors } = useTheme();
-  const status = markerStatus(value, marker.range);
-  const color = statusColor(status);
-  const note = statusNote(marker.id, status);
-  const flagged = isFlaggedStatus(status);
-  const [min, max] = marker.range;
+  const status = j.status;
+  const color = sColorOf(status, colors.mutedHi);
+  const note = status ? statusNote(marker.id, status) : '';
+  const flagged = status ? isFlaggedStatus(status) : false;
+  // The bar is drawn on the range that judged the value; a missing edge (one-sided line) borrows the typical
+  // bound for drawing only. No range = no bar, the line under the name says why.
+  const min = j.low ?? marker.range[0];
+  const max = j.high ?? marker.range[1];
   const span = max - min;
   const visMin = min - span * 0.15;
   const visMax = max + span * 0.15;
@@ -329,7 +348,8 @@ function MarkerRow({
               </View>
             )}
           </View>
-          {/* Range bar */}
+          {/* Range bar: only when a range judged the value */}
+          {!!j.kind && (
           <View
             style={{
               position: 'relative',
@@ -364,6 +384,7 @@ function MarkerRow({
               }}
             />
           </View>
+          )}
           <View
             style={{
               flexDirection: 'row',
@@ -371,11 +392,8 @@ function MarkerRow({
               marginTop: 5, // own geometry: range bar labels sit under the drawn bar
             }}
           >
-            <Text style={{ fontSize: SIZE.xs, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>
-              {min}
-            </Text>
-            <Text style={{ fontSize: SIZE.xs, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>
-              {max} {marker.unit}
+            <Text style={{ fontSize: SIZE.xs, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }} numberOfLines={1}>
+              {unit ? `${unit} not recognised · not judged` : rangeText(j, marker.unit)}
             </Text>
           </View>
         </View>
@@ -401,7 +419,7 @@ function MarkerRow({
               fontFamily: fonts.bold,
             }}
           >
-            {statusLabel(status)}
+            {status ? statusLabel(status) : NOT_JUDGED}
           </Text>
         </View>
         <View style={{ flexShrink: 0 }}>
@@ -434,7 +452,7 @@ function MarkerRow({
               </Text>
             </View>
           )}
-          {!!markerAlert(marker, status) && (
+          {!!status && !!markerAlert(marker, status) && (
             <View
               style={{
                 backgroundColor: `${color}14`,
@@ -453,7 +471,7 @@ function MarkerRow({
                 <Icon name="info" size={13} color={color} />
               </View>
               <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.regular, lineHeight: 16 }}>
-                {markerAlert(marker, status)}
+                {status ? markerAlert(marker, status) : ''}
               </Text>
             </View>
           )}
@@ -643,17 +661,20 @@ function CompareRow({
   marker,
   pre,
   on,
+  judge,
 }: {
   marker: EnrichedMarker;
   pre: number | null;
   on: number | null;
+  /** Judges a value from the pre (true) or on draw, each against its own lab range. */
+  judge: (value: number, isPre: boolean) => Judgement;
 }) {
   const { colors } = useTheme();
   if (pre === null || on === null) return null;
   const change = on - pre;
   const pct = pre !== 0 ? (change / pre) * 100 : 0;
-  const preStatus = markerStatus(pre, marker.range);
-  const onStatus = markerStatus(on, marker.range);
+  const preStatus = judge(pre, true).status;
+  const onStatus = judge(on, false).status;
   const direction = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
   // Was the move toward "ok"? Green if landed ok, red if left ok, else neutral.
   const goodDirection: boolean | null =
@@ -740,7 +761,7 @@ function CompareRow({
             style={{
               fontSize: SIZE.sm,
               fontWeight: '800',
-              color: statusColor(preStatus),
+              color: sColorOf(preStatus, colors.mutedHi),
               fontFamily: fonts.mono,
               letterSpacing: -0.26,
               marginTop: 1,
@@ -776,7 +797,7 @@ function CompareRow({
             style={{
               fontSize: SIZE.sm,
               fontWeight: '800',
-              color: statusColor(onStatus),
+              color: sColorOf(onStatus, colors.mutedHi),
               fontFamily: fonts.mono,
               letterSpacing: -0.26,
               marginTop: 1,
@@ -791,9 +812,10 @@ function CompareRow({
 }
 
 // ── Insights-tab card (per flagged marker)
-function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number }) {
+function InsightCard({ marker, value, j }: { marker: EnrichedMarker; value: number; j: Judgement }) {
   const { colors } = useTheme();
-  const status = markerStatus(value, marker.range);
+  // Only flagged/borderline values reach this card, so the status is always set; the fallback is type-only.
+  const status: MarkerStatus = j.status ?? 'ok';
   const color = statusColor(status);
   const flagged = isFlaggedStatus(status);
   const recommendation =
@@ -858,7 +880,7 @@ function InsightCard({ marker, value }: { marker: EnrichedMarker; value: number 
               fontWeight: '500',
             }}
           >
-            {value} {marker.unit} · Range {marker.range[0]}–{marker.range[1]}
+            {value} {marker.unit} · {rangeText(j, marker.unit)}
           </Text>
         </View>
         <View
@@ -972,7 +994,8 @@ function BloodworkContent() {
   const onAccent = accentKey === 'rose' ? '#fff' : '#000';
   // bloodworkDraws lives in AppDataContext now so the Supabase mirror can
   // observe + sync it (same AsyncStorage key as before).
-  const { bloodworkDraws: draws, setBloodworkDraws: setDraws } = useAppData();
+  const { bloodworkDraws: draws, setBloodworkDraws: setDraws, demographics } = useAppData();
+  const sex = demographics?.gender ?? undefined;
   const win = useWinFeedback();
   const sortedDraws = useMemo(
     () => [...draws].sort((a, b) => (a.date || '').localeCompare(b.date || '')),
@@ -1017,35 +1040,49 @@ function BloodworkContent() {
     const v = d.values[mid];
     return typeof v === 'number' && !isNaN(v) ? v : null;
   };
+  // E10: each value judged against its draw's own lab range when the sheet printed one, else the typical range
+  // for the user's sex.
+  const judgeAt = (idx: number, m: EnrichedMarker, v: number): Judgement =>
+    judgeMarker(m, v, sex, sortedDraws[idx]?.meta?.[m.id]);
+  // A result whose unit wasn't recognised: kept as printed, listed, never judged.
+  const unjudgedAt = (idx: number, mid: string) => {
+    const mt = sortedDraws[idx]?.meta?.[mid];
+    return mt?.unjudged && mt.raw != null ? mt : null;
+  };
 
-  const flagged: { marker: EnrichedMarker; value: number }[] = useMemo(() => {
+  const flagged: { marker: EnrichedMarker; value: number; j: Judgement }[] = useMemo(() => {
     if (sortedDraws.length === 0) return [];
     return ALL_MARKERS.flatMap((m) => {
       const v = readVal(drawIdx, m.id);
       if (v === null) return [];
-      const s = markerStatus(v, m.range);
+      const j = judgeAt(drawIdx, m, v);
+      const s = j.status;
       return s === 'low' || s === 'low-far' || s === 'high' || s === 'high-far'
-        ? [{ marker: m, value: v }]
+        ? [{ marker: m, value: v, j }]
         : [];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sortedDraws, drawIdx]);
+  }, [sortedDraws, drawIdx, sex]);
   const borderline = useMemo(() => {
     if (sortedDraws.length === 0) return [];
     return ALL_MARKERS.flatMap((m) => {
       const v = readVal(drawIdx, m.id);
       if (v === null) return [];
-      const s = markerStatus(v, m.range);
-      return s === 'borderline-low' || s === 'borderline-high' ? [{ marker: m, value: v }] : [];
+      const j = judgeAt(drawIdx, m, v);
+      const s = j.status;
+      return s === 'borderline-low' || s === 'borderline-high' ? [{ marker: m, value: v, j }] : [];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sortedDraws, drawIdx]);
-  const haveCount = useMemo(() => {
+  }, [sortedDraws, drawIdx, sex]);
+  // Judged and inside its range: a result with no range to judge against (E10) is neither in nor out.
+  const inRange = useMemo(() => {
     if (sortedDraws.length === 0) return 0;
-    return ALL_MARKERS.filter((m) => readVal(drawIdx, m.id) !== null).length;
+    return ALL_MARKERS.filter((m) => {
+      const v = readVal(drawIdx, m.id);
+      return v !== null && judgeAt(drawIdx, m, v).status === 'ok';
+    }).length;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sortedDraws, drawIdx]);
-  const inRange = haveCount - flagged.length - borderline.length;
+  }, [sortedDraws, drawIdx, sex]);
 
   const TABS: { id: typeof tab; l: string }[] = [
     { id: 'overview', l: 'Overview' },
@@ -1342,8 +1379,8 @@ function BloodworkContent() {
                 <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(165)}>
                   <Text style={[kicker, { marginBottom: SPACE.sm }]}>Out of range</Text>
                   <View style={{ gap: SPACE.sm }}>
-                    {flagged.slice(0, 4).map(({ marker, value }) => (
-                      <FlaggedMarkerCard key={marker.id} marker={marker} value={value} />
+                    {flagged.slice(0, 4).map(({ marker, value, j }) => (
+                      <FlaggedMarkerCard key={marker.id} marker={marker} value={value} j={j} />
                     ))}
                   </View>
                 </Animated.View>
@@ -1435,12 +1472,13 @@ function BloodworkContent() {
           {tab === 'panels' && (
             <View style={{ gap: SPACE.md }}>
               {BLOODWORK_PANELS.map((panel) => {
-                const haveMarkers = panel.markers.filter((m) => readVal(drawIdx, m.id) !== null);
+                const haveMarkers = panel.markers.filter((m) => readVal(drawIdx, m.id) !== null || unjudgedAt(drawIdx, m.id));
                 if (haveMarkers.length === 0) return null;
                 const flaggedInPanel = haveMarkers.filter((m) => {
-                  const v = readVal(drawIdx, m.id)!;
-                  const s = markerStatus(v, m.range);
-                  return s !== 'ok' && !s.startsWith('borderline');
+                  const v = readVal(drawIdx, m.id);
+                  if (v === null) return false;
+                  const s = judgeAt(drawIdx, { ...m, panelId: panel.id, panelLabel: panel.label, panelColor: panel.color }, v).status;
+                  return !!s && s !== 'ok' && !s.startsWith('borderline');
                 }).length;
                 return (
                   <View
@@ -1531,7 +1569,8 @@ function BloodworkContent() {
                     </View>
                     <View>
                       {haveMarkers.map((m, mi) => {
-                        const v = readVal(drawIdx, m.id)!;
+                        const v = readVal(drawIdx, m.id);
+                        const raw = v === null ? unjudgedAt(drawIdx, m.id) : null;
                         const enriched: EnrichedMarker = {
                           ...m,
                           panelId: panel.id,
@@ -1542,7 +1581,9 @@ function BloodworkContent() {
                           <MarkerRow
                             key={m.id}
                             marker={enriched}
-                            value={v}
+                            value={v ?? raw?.raw ?? 0}
+                            j={v !== null ? judgeAt(drawIdx, enriched, v) : { status: null, kind: null }}
+                            unit={raw ? raw.unit ?? 'Unit' : undefined}
                             isOpen={openMarker === m.id}
                             onToggle={() => setOpenMarker(openMarker === m.id ? null : m.id)}
                             last={mi === haveMarkers.length - 1}
@@ -1584,6 +1625,7 @@ function BloodworkContent() {
                     marker={m}
                     pre={readVal(comparePre, m.id)}
                     on={readVal(compareOn, m.id)}
+                    judge={(v, isPre) => judgeAt(isPre ? comparePre : compareOn, m, v)}
                   />
                 ))}
               </View>
@@ -1593,7 +1635,7 @@ function BloodworkContent() {
                   const pre = readVal(comparePre, m.id);
                   const on = readVal(compareOn, m.id);
                   if (pre === null || on === null) return null;
-                  return <CompareRow key={m.id} marker={m} pre={pre} on={on} />;
+                  return <CompareRow key={m.id} marker={m} pre={pre} on={on} judge={(v, isPre) => judgeAt(isPre ? comparePre : compareOn, m, v)} />;
                 })}
               </View>
             </View>
@@ -1602,15 +1644,15 @@ function BloodworkContent() {
           {/* ── INSIGHTS ────────────────────────────────────────────── */}
           {tab === 'insights' && (
             <View style={{ gap: SPACE.md }}>
-              {[...flagged, ...borderline].slice(0, 6).map(({ marker, value }) => (
-                <InsightCard key={marker.id} marker={marker} value={value} />
+              {[...flagged, ...borderline].slice(0, 6).map(({ marker, value, j }) => (
+                <InsightCard key={marker.id} marker={marker} value={value} j={j} />
               ))}
               {/* No "Suggested next markers" card (audit C8 #7): it was the same hard-coded list
                   for everyone ("ApoB elevated" with no ApoB result), and suggesting tests from
                   results is interpretation, which the app doesn't do. */}
               {flagged.length + borderline.length === 0 ? (
                 <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 18, textAlign: 'center', paddingVertical: SPACE.lg }}>
-                  Every marker in this draw is in its typical range.
+                  Nothing in this draw is outside the range it was judged against.
                 </Text>
               ) : null}
             </View>

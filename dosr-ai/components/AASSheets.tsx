@@ -12,7 +12,7 @@ import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
 import { parseLocalDate } from '../lib/dates';
-import { BLOODWORK_PANELS, markerStatus, statusColor, statusLabel, type Marker } from '../lib/bloodworkPanels';
+import { BLOODWORK_PANELS, judgeMarker, rangeFor, rangeText, statusColor, statusLabel, type Marker, type MarkerMeta } from '../lib/bloodworkPanels';
 import { AAS_LAB_IDS, hctNote, PHASE_COLOR, PHASE_LABEL, type Phase } from '../lib/aasMode';
 
 const MARKERS: Record<string, Marker> = Object.fromEntries(BLOODWORK_PANELS.flatMap((p) => p.markers).map((m) => [m.id, m]));
@@ -36,10 +36,11 @@ export function useLatestMarkers(ids: readonly string[]) {
   const { bloodworkDraws } = useAppData();
   return useMemo(() => {
     const draws = [...(bloodworkDraws || [])].sort((a, b) => (a.date < b.date ? 1 : -1));
-    const out: Record<string, { v: number; date: string }> = {};
+    const out: Record<string, { v: number; date: string; meta?: MarkerMeta }> = {};
     ids.forEach((id) => {
       const d = draws.find((x) => typeof x.values?.[id] === 'number');
-      if (d) out[id] = { v: d.values[id], date: d.date };
+      // meta = that draw's lab range for this result (E10), so it's judged the way Labs judges it.
+      if (d) out[id] = { v: d.values[id], date: d.date, ...(d.meta?.[id] ? { meta: d.meta[id] } : {}) };
     });
     return out;
   }, [bloodworkDraws, ids]);
@@ -49,6 +50,7 @@ export function AASLabsSheet({ onClose }: { onClose: () => void }) {
   const { colors } = useTheme();
   const router = useRouter();
   const latest = useLatestMarkers(AAS_LAB_IDS);
+  const sex = useAppData().demographics?.gender ?? undefined;
   const dates = Object.values(latest).map((x) => x.date).sort();
   const last = dates[dates.length - 1];
 
@@ -56,27 +58,28 @@ export function AASLabsSheet({ onClose }: { onClose: () => void }) {
     <Sheet onClose={onClose}>
       <Text style={[TYPE.sheetTitle, { color: colors.white }]}>Steroid / SARM labs</Text>
       <Text style={[styles.sub, { color: colors.mutedHi }]}>
-        {last ? `Latest values · newest draw ${fmtDay(last)}` : 'No results yet'} · typical lab ranges, not a diagnosis
+        {last ? `Latest values · newest draw ${fmtDay(last)}` : 'No results yet'} · your lab&apos;s range when the sheet had one, not a diagnosis
       </Text>
       <ScrollView style={{ maxHeight: 420, marginTop: SPACE.sm }}>
         {AAS_LAB_IDS.map((id) => {
           const m = MARKERS[id];
           if (!m) return null;
           const val = latest[id];
-          const st = val ? markerStatus(val.v, m.range) : null;
-          const hct = id === 'hct' && val ? hctNote(val.v) : null;
+          const j = val ? judgeMarker(m, val.v, sex, val.meta) : null;
+          const st = j?.status ?? null;
+          const hct = id === 'hct' && val ? hctNote(val.v, sex, val.meta) : null;
           const color = hct ? (hct.tone === 'ok' ? C.em : hct.tone === 'warn' ? C.amber : C.red) : st ? statusColor(st) : colors.muted;
           return (
             <View key={id} style={[styles.lab, { borderTopColor: colors.border }]}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.n, { color: colors.white, flexShrink: 1 }]}>{m.name}</Text>
                 <Text style={[styles.r, { color: colors.mutedHi }]}>
-                  range {m.range[0]}–{m.range[1]} {m.unit}
+                  {rangeText(j ?? { status: null, ...(rangeFor(m, sex) ?? { kind: null }) }, m.unit)}
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={[styles.v, { color: val ? color : colors.muted }]}>{val ? `${val.v} ${m.unit}` : '—'}</Text>
-                <Text style={[styles.w, { color: val ? color : colors.muted }]}>{hct ? hct.text : st ? statusLabel(st) : 'not logged'}</Text>
+                <Text style={[styles.w, { color: val ? color : colors.muted }]}>{hct ? hct.text : st ? statusLabel(st) : val ? 'not judged' : 'not logged'}</Text>
               </View>
             </View>
           );

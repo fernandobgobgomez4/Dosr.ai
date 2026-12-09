@@ -9,7 +9,8 @@
 import { localDateStr, parseLocalDate } from '../dates';
 import { sessionBest1RM, type LiftSession } from '../lifts';
 import { cycleDay, doseWindow, type Dose } from '../streak';
-import { ALL_MARKERS, markerStatus } from '../bloodworkPanels';
+import { ALL_MARKERS, judgeMarker, type MarkerMeta } from '../bloodworkPanels';
+import { hctLines } from '../aasMode';
 import type { Protocol } from '../AppDataContext';
 
 export type BladeId = 'body' | 'strength' | 'fuel' | 'recovery' | 'consistency' | 'health';
@@ -26,6 +27,8 @@ export type ScoreInput = {
   /** No direction picked in onboarding: scored as maintain, and the Body page says so. */
   goalUnset?: boolean;
   sex?: 'male' | 'female';
+  /** The profile's sex as set, undefined when not set (E10): bloodwork ranges never assume one. */
+  labSex?: 'male' | 'female';
   weights: { date: string; kg: number }[];
   checkins: CheckIn[];
   lifts: LiftSession[];
@@ -36,7 +39,7 @@ export type ScoreInput = {
   doses: Dose[];
   protocols: Protocol[];
   anyLogDays: string[]; // every date with any log at all
-  draws: { date: string; values: Record<string, number> }[];
+  draws: { date: string; values: Record<string, number>; meta?: Record<string, MarkerMeta> }[];
   bp: { date: string; sys: number; dia: number }[];
 };
 
@@ -276,7 +279,7 @@ export function bpBand(sys: number, dia: number): { label: string; score: number
 }
 /** Guideline lines past which the app says "talk to a doctor" (BJGP 2024 for hematocrit). */
 const GUIDELINE: Record<string, (v: number, sex?: string) => boolean> = {
-  hct: (v, sex) => v > (sex === 'female' ? 48 : 52),
+  hct: (v, sex) => v > hctLines(sex).ask,
 };
 function health(i: ScoreInput, today: string): BladeResult {
   const draw = [...i.draws].filter((d) => diff(day(d.date), today) <= 183).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
@@ -289,9 +292,11 @@ function health(i: ScoreInput, today: string): BladeResult {
   if (draw) {
     const known = Object.entries(draw.values).map(([id, v]) => ({ m: ALL_MARKERS.find((x) => x.id === id), id, v })).filter((x) => x.m && typeof x.v === 'number');
     if (known.length) {
-      const inRange = known.filter((x) => { const st = markerStatus(x.v, x.m!.range); return st === 'ok' || st === 'borderline-low' || st === 'borderline-high'; }).length;
-      parts.push({ label: 'Markers in range', score: (inRange / known.length) * 100, weight: 60 });
-      const over = known.find((x) => GUIDELINE[x.id]?.(x.v, i.sex));
+      // Judged like Labs (E10); a result with no range to judge against counts neither way.
+      const judged = known.map((x) => judgeMarker(x.m!, x.v, i.labSex, draw.meta?.[x.id]).status).filter((st) => st != null);
+      const inRange = judged.filter((st) => st === 'ok' || st === 'borderline-low' || st === 'borderline-high').length;
+      if (judged.length) parts.push({ label: 'Markers in range', score: (inRange / judged.length) * 100, weight: 60 });
+      const over = known.find((x) => GUIDELINE[x.id]?.(x.v, i.labSex));
       if (over) cap = { at: 50, why: `${over.m!.name} is past its guideline line · talk to a doctor` };
     }
   }

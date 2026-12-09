@@ -136,6 +136,10 @@ Deno.serve(async (req: Request) => {
   }
 
   const { image, mime = 'image/jpeg', markers = [] } = payload;
+  // E10: only apps that send shape 2 read { value, unit, low, high }. Older binaries parse each result as a number
+  // (an object would read NaN and the whole scan would fall back to hand entry), so they keep the old prompt and
+  // reply: bare numbers, in the app's unit.
+  const rich = (payload as { shape?: unknown }).shape === 2;
   if (!image) return json({ error: 'missing image' }, 400);
 
   // ── Auth (goal 1): identify the caller from their verified JWT, NEVER the ──
@@ -253,7 +257,24 @@ Deno.serve(async (req: Request) => {
     .map((m) => `- ${cut(m.id, 24)}: ${cut(m.name, 60)} (${cut(m.unit, 16)})`)
     .join('\n');
 
-  const prompt =
+  // E10 (12-09): each result comes back with the unit and the reference range exactly as printed. The app
+  // converts units itself and judges against the lab's own range: a number without its unit ("20" testosterone
+  // in nmol/L) read as the app's unit flagged normal results as far out. The model never converts or invents.
+  const richPrompt =
+    `You are reading a photo of a blood-test / lab report. For each of the following markers that ` +
+    `appears, copy the result exactly as printed: the number, the unit printed beside it, and the ` +
+    `reference range printed for it. Do NOT convert units and do NOT fill in a range that isn't on the ` +
+    `report. Match common lab naming variations and abbreviations. A standard "CRP" and a ` +
+    `"high-sensitivity CRP" (hs-CRP, hsCRP, cardio CRP) are different markers: use "crp" or "hcrp" as ` +
+    `printed. Return ONLY a compact JSON object mapping the marker id to ` +
+    `{"value": number, "unit": "unit as printed", "low": number, "high": number}. Leave out "unit" if none ` +
+    `is printed; for a one-sided range like "<200" give only "high", for ">40" only "low"; leave out ` +
+    `"low"/"high" if no range is printed. No prose, no markdown fences. Omit markers you can't find. ` +
+    `If the image isn't a lab report, return {}.\n\n` +
+    `Markers (id: name (the app's usual unit)):\n${markerList}\n\n` +
+    `Example output: {"tt": {"value": 20.1, "unit": "nmol/L", "low": 8.6, "high": 29}, "hdl": {"value": 54, "unit": "mg/dL", "low": 39}}`;
+  // The pre-E10 prompt, unchanged, for apps that don't send shape 2.
+  const legacyPrompt =
     `You are reading a photo of a blood-test / lab report. Extract the numeric ` +
     `result for any of the following markers that appear. Match common lab ` +
     `naming variations and abbreviations. Use the report's own number for each ` +
@@ -262,6 +283,7 @@ Deno.serve(async (req: Request) => {
     `Omit markers you can't find. If the image isn't a lab report, return {}.\n\n` +
     `Markers (id: name (unit)):\n${markerList}\n\n` +
     `Example output: {"tt": 612, "e2": 28, "hdl": 54}`;
+  const prompt = rich ? richPrompt : legacyPrompt;
 
   // ── Global ceiling (goal 3): org-wide daily cap on AGGREGATE spend. Runs
   // AFTER the per-user check above and IMMEDIATELY BEFORE the only Anthropic
@@ -302,7 +324,8 @@ Deno.serve(async (req: Request) => {
       },
       body: JSON.stringify({
         model: ANTHROPIC_MODEL,
-        max_tokens: 1024,
+        // Rich replies: ~45 results × value, unit and range ≈ 1,000 tokens, so room to spare or a long panel is cut off.
+        max_tokens: rich ? 2048 : 1024,
         messages: [
           {
             role: 'user',
@@ -333,14 +356,32 @@ Deno.serve(async (req: Request) => {
     .map((b: { text?: string }) => b?.text ?? '')
     .join('');
 
-  let values: Record<string, number> = {};
+  // Each result passes through as { value, unit?, low?, high? } (a bare number is kept too); the app checks units.
+  type Out = { value: number; unit?: string; low?: number; high?: number };
+  let values: Record<string, Out | number> = {};
+  const numOf = (v: unknown) => (typeof v === 'number' ? v : parseFloat(String(v)));
   try {
     const match = text.match(/\{[\s\S]*\}/);
     if (match) {
       const parsed = JSON.parse(match[0]);
       for (const [k, v] of Object.entries(parsed)) {
-        const n = typeof v === 'number' ? v : parseFloat(String(v));
-        if (!isNaN(n)) values[k] = n;
+        if (v && typeof v === 'object' && !Array.isArray(v)) {
+          const o = v as Record<string, unknown>;
+          const n = numOf(o.value);
+          if (isNaN(n)) continue;
+          if (!rich) {
+            values[k] = n;
+            continue;
+          }
+          const e: Out = { value: n };
+          if (typeof o.unit === 'string' && o.unit.trim()) e.unit = o.unit.trim().slice(0, 24);
+          if (o.low != null && !isNaN(numOf(o.low))) e.low = numOf(o.low);
+          if (o.high != null && !isNaN(numOf(o.high))) e.high = numOf(o.high);
+          values[k] = e;
+        } else {
+          const n = numOf(v);
+          if (!isNaN(n)) values[k] = n;
+        }
       }
     }
   } catch {

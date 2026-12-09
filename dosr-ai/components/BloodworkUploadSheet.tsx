@@ -35,8 +35,14 @@ import { C, fonts, RADIUS, SCRIM, SIZE, SPACE } from '../lib/theme';
 import {
   ALL_MARKERS,
   BLOODWORK_PANELS,
-  markerStatus,
+  judgeMarker,
+  rangeText,
+  type EnrichedMarker,
+  type Marker,
+  type MarkerMeta,
 } from '../lib/bloodworkPanels';
+import { roundLab, toOurUnit, unitChoices } from '../lib/labUnits';
+import { useAppData } from '../lib/AppDataContext';
 import { scanBloodworkPhoto } from '../lib/scanBloodwork';
 import { usePersistentState } from '../lib/storage';
 import { useLocalUserId, scopedKey } from '../lib/localUserId';
@@ -52,8 +58,12 @@ export type BloodworkDraw = {
   id: number;
   date: string;
   label: string;
+  /** Results in each marker's own unit (lib/bloodworkPanels.ts), the only numbers any screen judges. */
   values: Record<string, number>;
   source?: string;
+  /** Per result, what the sheet printed (E10): its unit and value, the lab's own range, or "unit not
+   *  recognised" (kept here only, never in `values`). Draws saved before E10 have none: judged as before. */
+  meta?: Record<string, MarkerMeta>;
 };
 
 type Stage = 'pick' | 'scanning' | 'review' | 'manual';
@@ -155,7 +165,27 @@ export function BloodworkUploadSheet({
   const { colors } = useTheme();
   const [stage, setStage] = useState<Stage>(editing ? 'manual' : initialStage);
   const [filename, setFilename] = useState(() => (editing?.source && editing.source !== 'Manual entry' ? editing.source : ''));
-  const [extracted, setExtracted] = useState<Record<string, number | string>>(() => ({ ...(editing?.values ?? {}) }));
+  // Values as typed or read, each in `units[id]` ('' = the marker's own unit). A result saved "unit not
+  // recognised" comes back as printed, so it can be fixed (E10).
+  const [extracted, setExtracted] = useState<Record<string, number | string>>(() => {
+    const out: Record<string, number | string> = { ...(editing?.values ?? {}) };
+    for (const [id, mt] of Object.entries(editing?.meta ?? {})) if (mt.unjudged && mt.raw != null) out[id] = mt.raw;
+    return out;
+  });
+  const [units, setUnits] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(editing?.meta ?? {}).filter(([, mt]) => mt.unjudged && mt.unit).map(([id, mt]) => [id, mt.unit!])),
+  );
+  // The lab's own range per result, in the same unit as the value beside it (`units[id]`): converted together
+  // with the value, so fixing a misread unit fixes both.
+  const [labRange, setLabRange] = useState<Record<string, { low?: number; high?: number }>>(() =>
+    Object.fromEntries(
+      Object.entries(editing?.meta ?? {})
+        .filter(([, mt]) => !mt.unjudged && (mt.low != null || mt.high != null))
+        .map(([id, mt]) => [id, { low: mt.low, high: mt.high }]),
+    ),
+  );
+  const { demographics } = useAppData();
+  const sex = demographics?.gender ?? undefined;
   // Local (not UTC) today, so the default never shows the wrong day near midnight.
   const [drawDate, setDrawDate] = useState(() => editing?.date ?? localDateStr());
   const [drawLabel, setDrawLabel] = useState(editing?.label ?? '');
@@ -233,6 +263,8 @@ export function BloodworkUploadSheet({
         return;
       }
       setExtracted(found);
+      setUnits({});
+      setLabRange({});
       setStage('review');
       haptic('medium');
     } catch {
@@ -297,12 +329,25 @@ export function BloodworkUploadSheet({
       const result = await scanBloodworkPhoto(small.base64 ?? '', 'image/jpeg');
 
       if (result.source === 'ocr' && Object.keys(result.values).length > 0) {
-        setExtracted(result.values);
+        // Each value and its printed range stay as printed, in the printed unit; both convert at judge/save time.
+        const vals: Record<string, number> = {};
+        const us: Record<string, string> = {};
+        const rs: Record<string, { low?: number; high?: number }> = {};
+        for (const [id, r] of Object.entries(result.values)) {
+          vals[id] = r.value;
+          if (r.unit) us[id] = r.unit;
+          if (r.low != null || r.high != null) rs[id] = { ...(r.low != null ? { low: r.low } : {}), ...(r.high != null ? { high: r.high } : {}) };
+        }
+        setExtracted(vals);
+        setUnits(us);
+        setLabRange(rs);
         setStage('review');
         haptic('medium');
       } else {
         // Proxy not deployed yet (or nothing read) → photo-guided manual entry.
         setExtracted({});
+        setUnits({});
+        setLabRange({});
         setStage('manual');
         haptic('tick');
       }
@@ -348,6 +393,8 @@ export function BloodworkUploadSheet({
   const startManual = () => {
     haptic('tick');
     setExtracted({});
+    setUnits({});
+    setLabRange({});
     setFilename('');
     setPhotoUri(null);
     setStage('manual');
@@ -365,13 +412,44 @@ export function BloodworkUploadSheet({
     });
   };
 
+  // Hand entry's unit switch: the next unit this marker is printed in (the typed number stays; it's now in that
+  // unit). A unit read off a sheet that isn't in the list joins the cycle so it can be picked back.
+  const cycleUnit = (id: string) => {
+    haptic('tick');
+    setUnits((prev) => {
+      const list = unitChoices(id);
+      if (list.length < 2 && !prev[id]) return prev;
+      const cur = prev[id] ?? list[0] ?? '';
+      const opts = list.some((u) => u.toLowerCase() === cur.toLowerCase()) ? list : [...list, cur];
+      const at = opts.findIndex((u) => u.toLowerCase() === cur.toLowerCase());
+      const next = opts[(at + 1) % opts.length] ?? '';
+      const out = { ...prev };
+      if (!next || next === list[0]) delete out[id];
+      else out[id] = next;
+      return out;
+    });
+  };
+
   const save = () => {
+    // E10: each value goes into `values` in the marker's own unit. A unit we can't convert is kept only as
+    // printed (meta, unjudged), never guessed into `values`.
     const numValues: Record<string, number> = {};
+    const meta: Record<string, MarkerMeta> = {};
     Object.entries(extracted).forEach(([k, v]) => {
       const n = typeof v === 'number' ? v : parseNum(String(v));
-      if (!isNaN(n)) numValues[k] = n;
+      if (isNaN(n)) return;
+      const unit = units[k];
+      const ours = toOurUnit(k, n, unit);
+      if (ours == null) {
+        meta[k] = { raw: n, ...(unit ? { unit } : {}), unjudged: true };
+        return;
+      }
+      const converted = unit && ours !== n;
+      numValues[k] = converted ? roundLab(ours) : n;
+      const r = rangeInOurUnit(k, labRange[k], unit);
+      if (converted || r) meta[k] = { ...(converted ? { unit, raw: n } : {}), ...(r?.low != null ? { low: r.low } : {}), ...(r?.high != null ? { high: r.high } : {}) };
     });
-    if (Object.keys(numValues).length === 0) return;
+    if (Object.keys(numValues).length === 0 && Object.keys(meta).length === 0) return;
     // Success haptic is owned by the parent's win.small('Draw logged') fired in
     // onSave — firing it here too would double-buzz.
     onSave({
@@ -379,6 +457,7 @@ export function BloodworkUploadSheet({
       label: drawLabel.trim() || 'Lab Upload',
       values: numValues,
       source: filename || 'Manual entry',
+      ...(Object.keys(meta).length ? { meta } : {}),
     });
     onClose();
   };
@@ -860,99 +939,19 @@ export function BloodworkUploadSheet({
                   </View>
 
                   <View style={{ gap: SPACE.xs, marginBottom: SPACE.lg }}>
-                    {reviewItems.map(({ id, val, m }) => {
-                      const num = typeof val === 'number' ? val : parseNum(String(val));
-                      const status = !isNaN(num) ? markerStatus(num, m.range) : null;
-                      const sColor =
-                        status === 'low' ||
-                        status === 'high' ||
-                        status === 'low-far' ||
-                        status === 'high-far'
-                          ? C.red
-                          : status === 'ok'
-                            ? C.em
-                            : '#fbbf24';
-                      return (
-                        <View
-                          key={id}
-                          style={{
-                            flexDirection: 'row',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            paddingVertical: SPACE.sm,
-                            paddingHorizontal: SPACE.md,
-                            gap: SPACE.sm,
-                            backgroundColor: colors.card,
-                            borderWidth: 1,
-                            borderColor: colors.border,
-                            borderRadius: RADIUS.md,
-                          }}
-                        >
-                          <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text
-                              style={{
-                                fontSize: SIZE.xs,
-                                color: colors.text,
-                                fontFamily: fonts.semibold,
-                                letterSpacing: -0.115,
-                              }}
-                            >
-                              {m.name}
-                            </Text>
-                            <Text
-                              style={{
-                                fontSize: SIZE.xs,
-                                color: colors.mutedHi,
-                                fontFamily: fonts.mono,
-                                marginTop: 1,
-                                fontWeight: '500',
-                              }}
-                            >
-                              {m.panelLabel} · ref {m.range[0]}-{m.range[1]} {m.unit}
-                            </Text>
-                          </View>
-                          <View
-                            style={{
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              gap: 4,
-                              flexShrink: 0,
-                            }}
-                          >
-                            <AppTextInput
-                              maxLength={8}
-                              value={String(val)}
-                              onChangeText={(v) => updateValue(id, v)}
-                              keyboardType="decimal-pad"
-                              style={{
-                                width: 64,
-                                textAlign: 'right',
-                                backgroundColor: colors.bg,
-                                borderWidth: 1,
-                                borderColor: `${sColor}55`,
-                                // own geometry: the fixed-width value box; lab values never shrink
-                                borderRadius: RADIUS.sm,
-                                paddingVertical: SPACE.xs,
-                                paddingHorizontal: SPACE.sm,
-                                color: sColor,
-                                fontSize: 12.5,
-                                fontWeight: '700',
-                                fontFamily: fonts.mono,
-                              }}
-                            />
-                            <Text
-                              style={{
-                                fontSize: 9, // own geometry: unit beside the fixed-width value box (units never shrink)
-                                color: colors.mutedHi,
-                                fontFamily: fonts.medium,
-                              }}
-                            >
-                              {m.unit}
-                            </Text>
-                          </View>
-                        </View>
-                      );
-                    })}
+                    {reviewItems.map(({ id, val, m }) => (
+                      <EntryRow
+                        key={id}
+                        m={m}
+                        sub={m.panelLabel}
+                        val={val}
+                        unit={units[id]}
+                        lab={rangeInOurUnit(id, labRange[id], units[id])}
+                        sex={sex}
+                        onChange={(v) => updateValue(id, v)}
+                        onUnit={() => cycleUnit(id)}
+                      />
+                    ))}
                   </View>
 
                   <Bounce
@@ -1089,104 +1088,18 @@ export function BloodworkUploadSheet({
                   </Text>
 
                   <View style={{ gap: SPACE.xs, marginBottom: SPACE.lg }}>
-                    {selectedPanel.markers.map((m) => {
-                      const v = extracted[m.id];
-                      const hasValue = v !== undefined && v !== null && v !== '';
-                      const num = hasValue ? parseNum(String(v)) : NaN;
-                      const status = !isNaN(num) ? markerStatus(num, m.range) : null;
-                      const sColor =
-                        status === 'low' ||
-                        status === 'high' ||
-                        status === 'low-far' ||
-                        status === 'high-far'
-                          ? C.red
-                          : status === 'ok'
-                            ? C.em
-                            : status
-                              ? '#fbbf24'
-                              : colors.mutedHi;
-                      return (
-                        <View
-                          key={m.id}
-                          style={{
-                            flexDirection: 'row',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            paddingVertical: SPACE.sm,
-                            paddingHorizontal: SPACE.md,
-                            gap: SPACE.sm,
-                            backgroundColor: hasValue ? colors.card : 'transparent',
-                            borderWidth: 1,
-                            borderColor: hasValue ? `${sColor}55` : colors.border,
-                            borderRadius: RADIUS.md,
-                          }}
-                        >
-                          <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text
-                              style={{
-                                fontSize: SIZE.xs,
-                                color: hasValue ? colors.text : colors.mutedHi,
-                                fontFamily: fonts.semibold,
-                                letterSpacing: -0.115,
-                              }}
-                            >
-                              {m.name}
-                            </Text>
-                            <Text
-                              style={{
-                                fontSize: SIZE.xs,
-                                color: colors.mutedHi,
-                                fontFamily: fonts.mono,
-                                marginTop: 1,
-                              }}
-                            >
-                              ref {m.range[0]}-{m.range[1]} {m.unit}
-                            </Text>
-                          </View>
-                          <View
-                            style={{
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              gap: 4,
-                              flexShrink: 0,
-                            }}
-                          >
-                            <AppTextInput
-                              maxLength={8}
-                              value={hasValue ? String(v) : ''}
-                              onChangeText={(val) => updateValue(m.id, val)}
-                              keyboardType="decimal-pad"
-                              placeholder="—"
-                              placeholderTextColor={colors.muted}
-                              style={{
-                                width: 60,
-                                textAlign: 'right',
-                                backgroundColor: colors.bg,
-                                borderWidth: 1,
-                                borderColor: colors.border,
-                                // own geometry: the fixed-width value box; lab values never shrink
-                                borderRadius: RADIUS.sm,
-                                paddingVertical: SPACE.xs,
-                                paddingHorizontal: SPACE.sm,
-                                color: sColor,
-                                fontSize: 12.5,
-                                fontWeight: '700',
-                                fontFamily: fonts.mono,
-                              }}
-                            />
-                            <Text
-                              style={{
-                                fontSize: 9, // own geometry: unit beside the fixed-width value box (units never shrink)
-                                color: colors.mutedHi,
-                                fontFamily: fonts.medium,
-                              }}
-                            >
-                              {m.unit}
-                            </Text>
-                          </View>
-                        </View>
-                      );
-                    })}
+                    {selectedPanel.markers.map((m) => (
+                      <EntryRow
+                        key={m.id}
+                        m={m}
+                        val={extracted[m.id]}
+                        unit={units[m.id]}
+                        lab={rangeInOurUnit(m.id, labRange[m.id], units[m.id])}
+                        sex={sex}
+                        onChange={(v) => updateValue(m.id, v)}
+                        onUnit={() => cycleUnit(m.id)}
+                      />
+                    ))}
                   </View>
 
                   <Bounce
@@ -1224,5 +1137,131 @@ export function BloodworkUploadSheet({
         </View>
       </KeyboardAvoidingView>
     </Modal>
+  );
+}
+
+/** A printed range in the value's unit → the marker's own unit; edges whose unit can't be converted drop out. */
+function rangeInOurUnit(id: string, r: { low?: number; high?: number } | undefined, unit: string | undefined) {
+  if (!r) return undefined;
+  const low = r.low != null ? toOurUnit(id, r.low, unit) : null;
+  const high = r.high != null ? toOurUnit(id, r.high, unit) : null;
+  if (low == null && high == null) return undefined;
+  return { ...(low != null ? { low: roundLab(low) } : {}), ...(high != null ? { high: roundLab(high) } : {}) };
+}
+
+/**
+ * One result in review or hand entry (E10, one row for both: they were two copies). The value is in `unit`
+ * ('' = the marker's own); it's converted to judge it, against the lab's printed range when there is one.
+ * The unit beside the box is a switch when the marker is printed in more than one unit. A unit we can't
+ * convert is saved as printed and left unjudged, and the row says so.
+ */
+function EntryRow({
+  m,
+  sub,
+  val,
+  unit,
+  lab,
+  sex,
+  onChange,
+  onUnit,
+}: {
+  m: Marker | EnrichedMarker;
+  sub?: string;
+  val: number | string | undefined;
+  unit: string | undefined;
+  lab: { low?: number; high?: number } | undefined;
+  sex: string | undefined;
+  onChange: (v: string) => void;
+  onUnit: () => void;
+}) {
+  const { colors } = useTheme();
+  const hasValue = val !== undefined && val !== null && val !== '';
+  const num = hasValue ? (typeof val === 'number' ? val : parseNum(String(val))) : NaN;
+  const ours = !isNaN(num) ? toOurUnit(m.id, num, unit) : null;
+  const unknownUnit = !isNaN(num) && ours == null;
+  const j = judgeMarker(m, ours ?? NaN, sex, lab);
+  const status = ours != null ? j.status : null;
+  const sColor =
+    status === 'low' || status === 'high' || status === 'low-far' || status === 'high-far'
+      ? C.red
+      : status === 'ok'
+        ? C.em
+        : status
+          ? '#fbbf24'
+          : colors.mutedHi;
+  // Typed or read in another unit: the converted value leads the line, so the range beside it is in the same unit.
+  const conv = unit && ours != null && ours !== num ? `= ${roundLab(ours)} ${m.unit} · ` : '';
+  const line = unknownUnit ? `${unit ?? 'Unit'} not recognised · saved, not judged` : `${conv}${rangeText(j, m.unit)}`;
+  const switchable = unitChoices(m.id).length > 1 || !!unit;
+  const shownUnit = unit || m.unit;
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingVertical: SPACE.sm,
+        paddingHorizontal: SPACE.md,
+        gap: SPACE.sm,
+        backgroundColor: hasValue ? colors.card : 'transparent',
+        borderWidth: 1,
+        borderColor: hasValue ? `${sColor}55` : colors.border,
+        borderRadius: RADIUS.md,
+      }}
+    >
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: SIZE.xs, color: hasValue ? colors.text : colors.mutedHi, fontFamily: fonts.semibold, letterSpacing: -0.115 }}>{m.name}</Text>
+        <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 1 }}>
+          {sub ? `${sub} · ` : ''}
+          {line}
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+        <AppTextInput
+          maxLength={8}
+          value={hasValue ? String(val) : ''}
+          onChangeText={onChange}
+          keyboardType="decimal-pad"
+          placeholder="—"
+          placeholderTextColor={colors.muted}
+          style={{
+            width: 64,
+            textAlign: 'right',
+            backgroundColor: colors.bg,
+            borderWidth: 1,
+            borderColor: hasValue ? `${sColor}55` : colors.border,
+            // own geometry: the fixed-width value box; lab values never shrink
+            borderRadius: RADIUS.sm,
+            paddingVertical: SPACE.xs,
+            paddingHorizontal: SPACE.sm,
+            color: sColor,
+            fontSize: 12.5,
+            fontWeight: '700',
+            fontFamily: fonts.mono,
+          }}
+        />
+        <Pressable
+          onPress={switchable ? onUnit : undefined}
+          disabled={!switchable}
+          hitSlop={8}
+          accessibilityRole={switchable ? 'button' : undefined}
+          accessibilityLabel={switchable ? `Unit ${shownUnit}. Tap for another unit` : undefined}
+          style={{ minWidth: 34, minHeight: 28, justifyContent: 'center' }}
+        >
+          <Text
+            style={{
+              fontSize: 9, // own geometry: unit beside the fixed-width value box (units never shrink)
+              color: unit ? colors.text : colors.mutedHi,
+              fontFamily: fonts.medium,
+              textDecorationLine: switchable ? 'underline' : 'none',
+              textDecorationStyle: 'dotted',
+              textDecorationColor: colors.mutedHi,
+            }}
+          >
+            {shownUnit}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }

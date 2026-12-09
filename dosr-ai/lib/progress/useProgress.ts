@@ -71,6 +71,7 @@ export function useProgress() {
       goal,
       goalUnset: !dir,
       sex: app.demographics?.gender === 'female' ? 'female' : 'male',
+      labSex: app.demographics?.gender ?? undefined,
       weights: app.weights || [],
       checkins,
       lifts: app.liftSessions || [],

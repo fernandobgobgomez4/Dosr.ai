@@ -15,7 +15,7 @@ import { C, fonts, MACRO, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { useNutrition } from '../../lib/nutritionPlan';
 import { LIFT_EXERCISES, sessionBest1RM } from '../../lib/lifts';
-import { ALL_MARKERS, markerStatus } from '../../lib/bloodworkPanels';
+import { ALL_MARKERS, judgeMarker } from '../../lib/bloodworkPanels';
 import { bpBand, ratePctPerWeek, trendSeries, type ScoreInput } from '../../lib/progress/score';
 import { dayOffset } from '../../lib/progress/useProgress';
 import { FEEL_LABEL } from '../../lib/progress/copy';
@@ -329,11 +329,15 @@ export function HealthChart({ input }: { input: ScoreInput }) {
     <View style={{ gap: SPACE.md }}>
       {latest && <Text style={cs.mono(colors.mutedHi)}>LATEST DRAW · {shortDay(latest.date).toUpperCase()}{prev ? ` · VS ${shortDay(prev.date).toUpperCase()}` : ''}</Text>}
       {rows.map(({ m, v, pv }) => {
-        const [a, b] = m.range, span = b - a;
+        // The range that judged it (E10): the lab's when the sheet printed one, else typical for the user's sex.
+        const j = judgeMarker(m, v, input.labSex, latest?.meta?.[m.id]);
+        const a = j.low ?? m.range[0], b = j.high ?? m.range[1], span = b - a;
         const lo = Math.min(a - span * 0.5, v, pv ?? v), hi = Math.max(b + span * 0.5, v, pv ?? v);
         const pos = (x: number) => `${((x - lo) / (hi - lo)) * 100}%` as const;
-        const st = markerStatus(v, m.range);
-        const ok = st === 'ok' || st.startsWith('borderline');
+        const st = j.status;
+        const ok = !st || st === 'ok' || st.startsWith('borderline');
+        // No range to judge it against: no band, a neutral dot (never green, never amber).
+        const dot = !st ? colors.mutedHi : ok ? colors.em : colors.amber;
         return (
           <View key={m.id}>
             <View style={cs.rowBetween}>
@@ -342,14 +346,14 @@ export function HealthChart({ input }: { input: ScoreInput }) {
             </View>
             <View style={{ height: 16, justifyContent: 'center', marginTop: SPACE.xs }}>
               <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.sub }} />
-              <View style={{ position: 'absolute', height: 4, borderRadius: 2, left: pos(a), width: `${(span / (hi - lo)) * 100}%`, backgroundColor: colors.emLine }} />
+              {!!j.kind && <View style={{ position: 'absolute', height: 4, borderRadius: 2, left: pos(a), width: `${(span / (hi - lo)) * 100}%`, backgroundColor: colors.emLine }} />}
               {pv != null && <View style={[cs.dot, { left: pos(pv), borderColor: colors.mutedHi, backgroundColor: colors.card }]} />}
-              <View style={[cs.dot, { left: pos(v), borderColor: ok ? colors.em : colors.amber, backgroundColor: ok ? colors.em : colors.amber }]} />
+              <View style={[cs.dot, { left: pos(v), borderColor: dot, backgroundColor: dot }]} />
             </View>
           </View>
         );
       })}
-      {rows.length > 0 && <Legend items={[{ c: colors.emLine, l: 'Typical range' }, { c: colors.em, l: 'Latest' }, ...(prev ? [{ c: colors.mutedHi, l: 'Previous', hollow: true }] : [])]} />}
+      {rows.length > 0 && <Legend items={[{ c: colors.emLine, l: 'Range (lab or typical)' }, { c: colors.em, l: 'Latest' }, ...(prev ? [{ c: colors.mutedHi, l: 'Previous', hollow: true }] : [])]} />}
       {bp28.length >= 3 && (() => {
         const sys = Math.round(bp28.reduce((t, b) => t + b.sys, 0) / bp28.length), dia = Math.round(bp28.reduce((t, b) => t + b.dia, 0) / bp28.length);
         const band = bpBand(sys, dia);

@@ -14,8 +14,9 @@ import { C, fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/t
 import { haptic } from '../../lib/haptics';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { BP_TONE, bpCategory, useBloodPressure, type BPEntry } from '../../lib/bloodPressure';
-import { HCT, hctNote, PHASE_COLOR, PHASE_LABEL, phaseBands, phaseTag, RECOVERY_LAB_IDS, type PhaseMark, type useAASMode } from '../../lib/aasMode';
-import { BLOODWORK_PANELS, markerStatus } from '../../lib/bloodworkPanels';
+import { HCT, hctLines, hctNote, PHASE_COLOR, PHASE_LABEL, phaseBands, phaseTag, RECOVERY_LAB_IDS, type PhaseMark, type useAASMode } from '../../lib/aasMode';
+import { BLOODWORK_PANELS, judgeMarker } from '../../lib/bloodworkPanels';
+import { useAppData } from '../../lib/AppDataContext';
 import { AASLabsSheet, PhaseSheet, useLatestMarkers } from '../AASSheets';
 import { RedFlagSheet } from '../RedFlagSheet';
 import { FeelSheet } from '../FeelSheet';
@@ -31,6 +32,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
   const { entries, latest } = useBloodPressure();
   const recovery = useLatestMarkers(RECOVERY_LAB_IDS);
   const hctVal = useLatestMarkers(HCT_IDS).hct;
+  const sex = useAppData().demographics?.gender ?? undefined;
   const [sheet, setSheet] = useState<'labs' | 'phase' | 'red' | 'mood' | null>(null);
   const { cur, labs, years, suggestion } = mode;
   const pc = PHASE_COLOR[cur.phase];
@@ -72,7 +74,10 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
   );
 
   const tt = recovery.tt;
-  const ttOk = tt ? markerStatus(tt.v, TT.range) !== 'low' && markerStatus(tt.v, TT.range) !== 'low-far' : false;
+  // Judged like Labs (E10): the lab's range when printed, else the typical one for the user's sex; null = no range.
+  const ttStatus = tt ? judgeMarker(TT, tt.v, sex, tt.meta).status : null;
+  const ttJudged = !!ttStatus;
+  const ttOk = ttJudged && ttStatus !== 'low' && ttStatus !== 'low-far';
 
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
@@ -114,8 +119,8 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
               {hctVal ? (
                 <>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>Hematocrit {hctVal.v}%</Text>
-                  <HctGauge v={hctVal.v} />
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: TONE[hctNote(hctVal.v).tone] }]}>{hctNote(hctVal.v).text}</Text>
+                  <HctGauge v={hctVal.v} sex={sex} />
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: TONE[hctNote(hctVal.v, sex, hctVal.meta).tone] }]}>{hctNote(hctVal.v, sex, hctVal.meta).text}</Text>
                 </>
               ) : (
                 <>
@@ -171,8 +176,8 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
           <Pressable onPress={() => setSheet('labs')} feel="none" style={styles.row}>
             <View style={{ flex: 1 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>{tt ? `Testosterone ${tt.v} ${TT.unit}${ttOk ? ' ✓' : ''}` : 'Testosterone'}</Text>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: tt ? (ttOk ? C.em : colors.amber) : colors.mutedHi }]}>
-                {tt ? (ttOk ? 'Back in range' : 'Still below range') : 'Not logged yet'} · most men recover within about 3 months
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: tt && ttJudged ? (ttOk ? C.em : colors.amber) : colors.mutedHi }]}>
+                {tt ? (!ttJudged ? 'No range to judge it against' : ttOk ? 'Back in range' : 'Still below range') : 'Not logged yet'} · most men recover within about 3 months
               </Text>
             </View>
             {btn('Labs ›', () => setSheet('labs'))}
@@ -217,23 +222,25 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
 const HCT_IDS = ['hct'] as const;
 const TONE = { ok: C.em, warn: C.amber, high: C.red } as const;
 
-/** Green to 52, amber to 60, red past it; the white tick is their last value. */
-function HctGauge({ v }: { v: number }) {
+/** Green to the ask line, amber to the urgent line, red past it (men 52/60, women 48/56); the white tick is
+ *  their last value. */
+function HctGauge({ v, sex }: { v: number; sex?: string }) {
   const { colors } = useTheme();
+  const { ask, urgent } = hctLines(sex);
   const span = HCT.max - HCT.low;
   const at = (x: number) => `${((Math.max(HCT.low, Math.min(HCT.max, x)) - HCT.low) / span) * 100}%` as const;
   return (
     <View style={{ marginTop: SPACE.sm }}>
       <View style={styles.gauge}>
-        <View style={{ flex: HCT.ask - HCT.low, backgroundColor: C.em, borderTopLeftRadius: 4, borderBottomLeftRadius: 4 }} />
-        <View style={{ flex: HCT.urgent - HCT.ask, backgroundColor: C.amber }} />
-        <View style={{ flex: HCT.max - HCT.urgent, backgroundColor: C.red, borderTopRightRadius: 4, borderBottomRightRadius: 4 }} />
+        <View style={{ flex: ask - HCT.low, backgroundColor: C.em, borderTopLeftRadius: 4, borderBottomLeftRadius: 4 }} />
+        <View style={{ flex: urgent - ask, backgroundColor: C.amber }} />
+        <View style={{ flex: HCT.max - urgent, backgroundColor: C.red, borderTopRightRadius: 4, borderBottomRightRadius: 4 }} />
         <View style={[styles.tick, { left: at(v) }]} />
       </View>
       <View style={{ height: 14, marginTop: SPACE.xs }}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.gl, { color: colors.mutedHi, left: 0 }]}>{HCT.low}%</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.gl, { color: colors.mutedHi, left: at(HCT.ask), transform: [{ translateX: -10 }] }]}>52 ask</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.gl, { color: colors.mutedHi, left: at(HCT.urgent), transform: [{ translateX: -10 }] }]}>60 urgent</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.gl, { color: colors.mutedHi, left: at(ask), transform: [{ translateX: -10 }] }]}>{ask} ask</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.gl, { color: colors.mutedHi, left: at(urgent), transform: [{ translateX: -10 }] }]}>{urgent} urgent</Text>
       </View>
     </View>
   );

@@ -12,6 +12,7 @@ import { isTestosterone } from './interactions';
 import { localDateStr, parseLocalDate } from './dates';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
+import { BLOODWORK_PANELS, judgeMarker, type MarkerMeta } from './bloodworkPanels';
 
 export type Phase = 'on' | 'coming' | 'off';
 
@@ -133,13 +134,25 @@ export const RECOVERY_LAB_IDS = ['tt', 'lh', 'fsh'] as const;
  * Endocrine Society's line for prescribed testosterone.) Shown as "talk to a doctor".
  */
 export const HCT = { low: 40, ask: 52, urgent: 60, askWomen: 48, urgentWomen: 56, max: 64 };
-export function hctNote(v: number): { text: string; tone: 'ok' | 'warn' | 'high' } {
-  if (v >= HCT.urgent) return { text: 'Past the urgent line: see a doctor now', tone: 'high' };
-  if (v > HCT.ask) return { text: 'Past 52%: talk to a doctor soon', tone: 'warn' };
-  if (v > 48.6) return { text: 'Above the typical range', tone: 'warn' };
-  // The same typical range as the bloodwork panel (38.3-48.6): Hct 30 read "In the typical range" (C8 #34).
-  if (v < 38.3) return { text: 'Below the typical range', tone: 'warn' };
-  return { text: 'In the typical range', tone: 'ok' };
+/** The guideline lines for this user (E10). Sex not set: the women's lines, the lower pair, so a real warning is
+ *  never missed for want of a profile field. */
+export function hctLines(sex?: string | null): { ask: number; urgent: number } {
+  return sex === 'male' ? { ask: HCT.ask, urgent: HCT.urgent } : { ask: HCT.askWomen, urgent: HCT.urgentWomen };
+}
+const HCT_MARKER = BLOODWORK_PANELS.flatMap((p) => p.markers).find((m) => m.id === 'hct')!;
+/** Guideline lines first, then the same range the bloodwork panel judges with: the lab's own when the sheet
+ *  printed one, else the typical range for the user's sex (none when sex isn't set). */
+export function hctNote(v: number, sex?: string | null, meta?: MarkerMeta): { text: string; tone: 'ok' | 'warn' | 'high' } {
+  const { ask, urgent } = hctLines(sex);
+  if (v >= urgent) return { text: 'Past the urgent line: see a doctor now', tone: 'high' }; // safety line, his call 11-18
+  if (v > ask) return { text: `Past ${ask}%: talk to a doctor soon`, tone: 'warn' }; // safety line, his call 11-18
+  const j = judgeMarker(HCT_MARKER, v, sex ?? undefined, meta);
+  const which = j.kind === 'lab' ? "the lab's range" : 'the typical range';
+  if (j.status === 'high' || j.status === 'high-far') return { text: `Above ${which}`, tone: 'warn' };
+  // Hct 30 read "In the typical range" before the low side was checked (C8 #34).
+  if (j.status === 'low' || j.status === 'low-far') return { text: `Below ${which}`, tone: 'warn' };
+  if (!j.status) return { text: `Under the ${ask}% line`, tone: 'ok' };
+  return { text: `In ${which}`, tone: 'ok' };
 }
 
 /** Red flags: any one opens "Get care now". `mind` routes to 988 instead of 911. */
