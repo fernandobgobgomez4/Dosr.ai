@@ -433,7 +433,11 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
       {!!q && (
         <View style={{ gap: SPACE.sm }}>
           {matches.length > 0 && <Label text="In DOSR-AI" right={<Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>{matches.length}</Text>} />}
-          {matches.map((f) => row(f, `${sizeWords(f, portionMult(f))} · ${r0(f.cal * portionMult(f))} cal${f.source === 'usda' ? ' · USDA' : ''}`, `q-${f.id}`, sizeOf?.(f) ?? portionMult(f)))}
+          {matches.map((f) => {
+            // The row says the size a tap opens at (the said amount on a swap, else one portion).
+            const s = sizeOf?.(f) ?? portionMult(f);
+            return row(f, `${sizeWords(f, s)} · ${r0(f.cal * s)} cal${f.source === 'usda' ? ' · USDA' : ''}`, `q-${f.id}`, s);
+          })}
           {q.trim().length >= 2 && (
             <>
               <Label text="Food databases" right={<Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>{online === 'loading' ? 'searching…' : online === 'error' ? 'offline' : `${found.length}`}</Text>} />
