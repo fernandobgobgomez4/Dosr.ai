@@ -38,6 +38,9 @@ import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
 import { ThisWeekHero, TrackedPreviewCard } from '../../components/lifts/LiftsOverview';
 import { KingTop } from '../../components/lifts/KingTop';
+import type { DayKey } from '../../lib/gymPlan';
+import { GymStartSheet } from '../../components/gym/GymStartSheet';
+import { useGymActions } from '../../components/gym/useGymActions';
 import { parseNum } from '../../lib/numericField';
 import { roundWeight } from '../../lib/plates';
 
@@ -331,6 +334,10 @@ export function ProgressScreen() {
   const { liftSessions, setLiftSessions, customExercises, setCustomExercises, unitSystem } = useAppData();
 
   const [showLiftLog, setShowLiftLog] = useState(false);
+  // E13: a lift tapped on K1 — Gym Mode jumps to it when a workout is live, else the start sheet opens on it.
+  const [startLift, setStartLift] = useState<{ id: string; day: DayKey | null } | null>(null);
+  const [logLiftId, setLogLiftId] = useState<string | undefined>(undefined);
+  const { jumpTo } = useGymActions();
   const [editingSession, setEditingSession] = useState<LiftSession | null>(null);
   const [showAllSessions, setShowAllSessions] = useState(false);
 
@@ -415,7 +422,7 @@ export function ProgressScreen() {
             <>
               {/* The K card opened up (D6 K1, his pick 12-09): today's day, next lift leading. */}
               <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)}>
-                <KingTop />
+                <KingTop onLift={(id, day) => { haptic('light'); if (!jumpTo(id)) setStartLift({ id, day }); }} />
               </Animated.View>
 
               {/* Log session CTA */}
@@ -423,6 +430,7 @@ export function ProgressScreen() {
                 <Pressable
                   onPress={() => {
                     haptic('light');
+                    setLogLiftId(undefined); // a save doesn't close via onClose: forget a K1-tapped lift here
                     setShowLiftLog(true);
                   }}
                   style={{
@@ -612,6 +620,10 @@ export function ProgressScreen() {
         </Animated.View>
       </ScrollView>
 
+      {startLift && (
+        <GymStartSheet focus={startLift.id} forDay={startLift.day} onClose={() => setStartLift(null)} onLogOne={() => { setLogLiftId(startLift.id); setStartLift(null); setShowLiftLog(true); }} />
+      )}
+
       {showLiftLog && (
         <LogLiftSheet
           unitSystem={unitSystem}
@@ -619,7 +631,9 @@ export function ProgressScreen() {
           addCustomExercise={addCustomExercise}
           sessions={liftSessions}
           initial={editingSession ?? undefined}
+          startExerciseId={logLiftId}
           onClose={() => {
+            setLogLiftId(undefined);
             setShowLiftLog(false);
             setEditingSession(null);
           }}

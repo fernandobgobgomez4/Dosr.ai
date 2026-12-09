@@ -9,7 +9,7 @@ import { LiteSheet } from '../home/LiteSheet';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
-import { dayName, lastTop, liftsFor, nextDay, splitName } from '../../lib/gymPlan';
+import { dayName, lastTop, liftsFor, nextDay, splitName, type DayKey } from '../../lib/gymPlan';
 import { LiftPickerList, PlanEditor } from './GymMode';
 import { useGymActions } from './useGymActions';
 import { SplitSetupSheet } from './SplitSetup';
@@ -21,7 +21,9 @@ import { haptic } from '../../lib/haptics';
 import { flushPersistentWrites } from '../../lib/storage';
 import { track } from '../../lib/analytics';
 
-export function GymStartSheet({ above, onClose, onLogOne }: { above?: React.ReactNode; onClose: () => void; onLogOne: () => void }) {
+/** focus + forDay (E13): a lift tapped on the Lifts page, on the day the page shows (after a workout ended today
+ *  that is today's day, not the next one in the split); Start Gym Mode opens on it. */
+export function GymStartSheet({ above, onClose, onLogOne, focus, forDay }: { above?: React.ReactNode; onClose: () => void; onLogOne: () => void; focus?: string; forDay?: DayKey | null }) {
   const { colors, accentKey } = useTheme();
   const { gymPlan, liftSessions, setLiftSessions, unitSystem, customExercises } = useAppData();
   // E11 (his D7 pick D1): the session "Repeat last" wrote, so the same line can undo it.
@@ -33,7 +35,7 @@ export function GymStartSheet({ above, onClose, onLogOne }: { above?: React.Reac
   // user in Edit when they come back (remount audit #1).
   const [editing, setEditing] = useState(false);
   const [split, setSplit] = useState(false);
-  const day = nextDay(gymPlan);
+  const day = forDay ?? nextDay(gymPlan);
   if (split) return <SplitSetupSheet onClose={() => setSplit(false)} />;
   if (!day) return null;
   const lifts = liftsFor(gymPlan, day);
@@ -46,7 +48,9 @@ export function GymStartSheet({ above, onClose, onLogOne }: { above?: React.Reac
   const doneToday = !!first && liftSessions.some((x) => x.exerciseId === first.exerciseId && x.date === today && x.sets.length > 0 && x.id !== repeated?.id);
   const imp = unitSystem === 'imperial';
   const show = (kg: number) => roundWeight(imp ? kg * 2.20462 : kg, imp ? 'lb' : 'kg');
-  const liftName = first ? [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === first.exerciseId)?.l ?? first.exerciseId : '';
+  const nameOf = (id: string) => [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === id)?.l ?? id;
+  const liftName = first ? nameOf(first.exerciseId) : '';
+  const lead = focus && lifts.some((p) => p.exerciseId === focus) ? focus : undefined;
   const setsLine = last ? last.session.sets.map((x) => fmtLiftSet(x, show)).join(' · ') : '';
   const liftColor = partColors(accentKey).lift;
   const repeat = () => {
@@ -72,7 +76,7 @@ export function GymStartSheet({ above, onClose, onLogOne }: { above?: React.Reac
   return (
     <LiteSheet
       title={adding ? 'Add a lift' : `${dayName(gymPlan, day)} day`}
-      sub={adding ? `Adds to your ${dayName(gymPlan, day)} day` : `Next in your ${splitName(gymPlan)} plan · ${sets} sets · about ${Math.max(10, Math.round(sets * 3.5))} min`}
+      sub={adding ? `Adds to your ${dayName(gymPlan, day)} day` : `${lead ? `Starts with ${nameOf(lead)}` : `Next in your ${splitName(gymPlan)} plan`} · ${sets} sets · about ${Math.max(10, Math.round(sets * 3.5))} min`}
       above={adding ? undefined : above}
       onClose={adding ? () => setAdding(false) : onClose}
       footer={
@@ -80,7 +84,7 @@ export function GymStartSheet({ above, onClose, onLogOne }: { above?: React.Reac
           <Btn label="Done adding" size="xl" onPress={() => setAdding(false)} />
         ) : (
           <>
-            <Btn kind="primary" size="xl" label="Start Gym Mode" style={{ height: 56 }} onPress={() => { onClose(); start(day); }} />
+            <Btn kind="primary" size="xl" label="Start Gym Mode" style={{ height: 56 }} onPress={() => { onClose(); start(day, lead); }} />
             <Btn label="Log one lift" size="md" onPress={onLogOne} left={<Icon name="plus" size={14} color={colors.white} strokeWidth={2.6} />} />
           </>
         )
@@ -90,7 +94,7 @@ export function GymStartSheet({ above, onClose, onLogOne }: { above?: React.Reac
         <LiftPickerList exclude={lifts.map((p) => p.exerciseId)} actionLabel="Add" onPick={(e) => addLift(e.id)} />
       ) : (
         <>
-          {last && !doneToday && (
+          {last && !doneToday && (!lead || lead === first?.exerciseId) && (
             <Pressable
               onPress={repeat}
               accessibilityRole="button"

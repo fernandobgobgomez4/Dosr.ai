@@ -24,6 +24,25 @@ import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, type LiftSession } from '../../lib/lifts';
 import { summarise, shortDate } from '../../lib/liftStats';
 import { liftAnim, liftMuscles, liftPoster } from '../../lib/liftAnim';
+import { LearnText } from '../learn/LearnText';
+
+// Glossary step 2 (E13): the cue words with a sourced meaning. Each is underlined once per Cues card, in the first
+// line that has it, and at most two per card (the plan's cap); the 3D phase chips stay plain (one line, too small).
+const LIFT_TERMS = ['lockout', 'hinge', 'brace'];
+const NO_TERMS: string[] = [];
+function termsByLine(lines: string[], cap = 2): string[][] {
+  const seen = new Set<string>();
+  return lines.map((line) => {
+    const mine: string[] = [];
+    for (const t of LIFT_TERMS) {
+      if (seen.size >= cap) break; // checked before each add, so one line can't push the card past the cap
+      if (seen.has(t) || !new RegExp(`\\b${t}\\b`, 'i').test(line)) continue;
+      seen.add(t);
+      mine.push(t);
+    }
+    return mine.length ? mine : NO_TERMS;
+  });
+}
 
 // backLabel: where Back goes. The Library tab owns it; anything else routed here says "Back" (C2 #18).
 export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library' }: { id?: string; onBack: () => void; active?: boolean; backLabel?: string }) {
@@ -46,6 +65,7 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
 
   const lift = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === id);
   const anim = id ? liftAnim(id) : null;
+  const cueTerms = useMemo(() => (anim ? termsByLine([...anim.cues, anim.mistake]) : []), [anim]);
   const summary = useMemo(() => (id ? summarise(liftSessions).get(id) : undefined), [liftSessions, id]);
   const sessions = useMemo(() => liftSessions.filter((s) => s.exerciseId === id), [liftSessions, id]);
   const isImperial = unitSystem === 'imperial';
@@ -164,13 +184,13 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
             {anim.cues.map((c, i) => (
               <View key={c} style={{ flexDirection: 'row', gap: SPACE.md, alignItems: 'flex-start' }}>
                 <Text style={{ width: 18, fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.mono, color: colors.em }}>{i + 1}</Text>
-                <Text style={{ flex: 1, fontSize: SIZE.md, lineHeight: 20, fontFamily: fonts.regular, color: colors.text }}>{c}</Text>
+                <LearnText terms={cueTerms[i]} style={{ flex: 1, fontSize: SIZE.md, lineHeight: 20, fontFamily: fonts.regular, color: colors.text }}>{c}</LearnText>
               </View>
             ))}
             {!!anim.mistake && (
               <View style={{ marginTop: 2, padding: SPACE.md, borderRadius: RADIUS.md, backgroundColor: 'rgba(251,191,36,0.08)', borderWidth: 1, borderColor: 'rgba(251,191,36,0.28)', gap: SPACE.xs }}>
                 <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase', color: '#fbbf24' }}>Common mistake</Text>
-                <Text style={{ fontSize: SIZE.sm, lineHeight: 19, fontFamily: fonts.regular, color: colors.text }}>{anim.mistake}</Text>
+                <LearnText terms={cueTerms[anim.cues.length]} style={{ fontSize: SIZE.sm, lineHeight: 19, fontFamily: fonts.regular, color: colors.text }}>{anim.mistake}</LearnText>
               </View>
             )}
           </View>

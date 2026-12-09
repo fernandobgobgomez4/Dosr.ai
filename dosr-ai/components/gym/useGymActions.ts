@@ -23,6 +23,7 @@ import {
   firstOpenLift,
   nextOpenLift,
   gymState,
+  openGym,
   startWorkout,
   updateWorkout,
   type GymLift,
@@ -99,9 +100,10 @@ export function useGymActions() {
     [loadOf],
   );
 
-  /** Start today's workout: the next day in your split, or the one you pick. */
+  /** Start today's workout: the next day in your split, or the one you pick. `first` (E13, a lift tapped on
+   *  the Lifts page) leads the workout; the rest keep the plan's order. */
   const start = useCallback(
-    (day?: DayKey) => {
+    (day?: DayKey, first?: string) => {
       const d = day ?? nextDay(gymPlan);
       if (!d) return;
       const today = localDateStr();
@@ -112,7 +114,9 @@ export function useGymActions() {
       // here doubled the day's volume (E12). If every lift is already in, the whole day starts as planned.
       const doneToday = new Set(liftSessions.filter((x) => x.date === today && x.sets.length > 0).map((x) => x.exerciseId));
       const left = planned.filter((p) => !doneToday.has(p.exerciseId));
-      const lifts = (left.length ? left : planned).map(liftFrom);
+      const pick = left.length ? left : planned;
+      const lead = first ? pick.filter((p) => p.exerciseId === first) : [];
+      const lifts = [...lead, ...pick.filter((p) => !lead.includes(p))].map(liftFrom);
       startWorkout({ date: today, day: d, lifts });
       haptic('medium');
       track('gym_mode', { action: 'start' });
@@ -454,5 +458,15 @@ export function useGymActions() {
     [setGymPlan],
   );
 
-  return { start, logSet, undoSet, finish, editSet, fixSet, swap, addLift, removeLift, setCount, moveLift, all };
+  /** A live workout jumps to a lift (E13, tapped on the Lifts page) and Gym Mode opens on it. */
+  const jumpTo = useCallback((exerciseId: string) => {
+    const w = gymState().workout;
+    if (!w) return false;
+    const i = w.lifts.findIndex((l) => l.exerciseId === exerciseId);
+    if (i >= 0 && i !== w.li) updateWorkout((cur) => ({ ...cur, li: i }));
+    openGym();
+    return true;
+  }, []);
+
+  return { start, jumpTo, logSet, undoSet, finish, editSet, fixSet, swap, addLift, removeLift, setCount, moveLift, all };
 }

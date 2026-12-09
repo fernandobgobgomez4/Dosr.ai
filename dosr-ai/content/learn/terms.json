@@ -46,5 +46,17 @@
   "Mifflin-St Jeor": {
     "meaning": "The formula DOSR-AI uses to estimate the calories you burn at rest, from your height, weight, age and sex. Your activity level is multiplied on top to get maintenance.",
     "source": "Mifflin et al., American Journal of Clinical Nutrition, 1990"
+  },
+  "lockout": {
+    "meaning": "The end of a rep where the working joints finish straight: the elbows at the top of a press, the hips and knees at the top of a squat or deadlift.",
+    "source": "NSCA Essentials of Strength Training and Conditioning, 4th ed., ch. 15 (exercise technique)"
+  },
+  "hinge": {
+    "meaning": "Bending forward at the hips with a flat back and only a slight bend in the knees, pushing the hips back, as in a Romanian deadlift or a kettlebell swing.",
+    "source": "NSCA Essentials of Strength Training and Conditioning, 4th ed., ch. 15 (exercise technique)"
+  },
+  "brace": {
+    "meaning": "Taking a big breath into your belly and tightening your abs around it before a rep, so your torso stays solid while you lift.",
+    "lesson": "bracing"
   }
 }
