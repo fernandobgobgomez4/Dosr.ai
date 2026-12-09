@@ -14,7 +14,7 @@ import { Backdrop } from '../../components/Backdrop';
 import { useDrinkPress, usePour } from '../../components/water/pour';
 import { JackTop, OneTapKeys, UndoLine, useDrinksHere } from '../../components/water/WaterJack';
 import { WaterSettingsBody } from '../../components/water/WaterSettings';
-import { A, BOLD, Btn, Card, IconBtn, MONO, Seg, Sheet, SheetTitle, Tag, useKit } from '../../components/nutrition/kit';
+import { A, BOLD, Btn, Card, IconBtn, MONO, Seg, Sheet, SheetTitle, useKit } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { notice, undoable } from '../../lib/dialogs';
 import { NOTIFICATIONS_OFF } from '../../lib/reminderSettings';
@@ -42,6 +42,7 @@ import {
 } from '../../lib/water';
 import { RADIUS, SIZE, SPACE, fonts } from '../../lib/theme';
 import { parseNum } from '../../lib/numericField';
+import { DropFace } from '../../components/home/HandFaces';
 
 const timeOf = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
@@ -228,15 +229,21 @@ export default function WaterScreen() {
         <Card style={{ paddingVertical: SPACE.lg, gap: SPACE.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>This week</Text>
-            {logged.length > 0 && <Tag text={`${hits} of ${logged.length} days hit`} style={{ paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md }} />}
+            {/* Plain mono count, no filled pill (his D7 pick B2) */}
+            {logged.length > 0 && (
+              <Text style={{ fontSize: SIZE.sm, ...MONO, color: A.muted }}>
+                <Text style={{ color: A.water }}>{hits}</Text>/{logged.length} days hit
+              </Text>
+            )}
           </View>
-          {/* Each day's amount as a number, no filled blocks (water lab 12-08): cyan = goal hit (by that day's
-              own goal), white = today, muted = short, a dash = not tracked. The pace for today is the Jack's. */}
+          {/* Each day: the Hand's water drop filled to that day's share of its own goal (his D7 pick B2, 12-09),
+              then the amount: cyan = goal hit, white = today, muted = short, a dash = not tracked. */}
           <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
             {week.map((x) => {
               const hit = !!x.oz && x.oz >= goalFor(x.d);
               return (
                 <View key={x.d} style={{ flex: 1, alignItems: 'center', gap: SPACE.xs, paddingVertical: SPACE.sm, borderRadius: RADIUS.md, borderWidth: x.isToday ? 1 : 0, borderColor: k.white }}>
+                  <DropFace width={30} height={30} frac={x.oz ? x.oz / goalFor(x.d) : 0} color={hit ? A.water : x.isToday ? k.white : A.muted} />
                   <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: SIZE.sm, ...MONO, color: hit ? A.water : x.isToday ? k.white : A.muted }}>
                     {x.oz ? toUnit(x.oz, u).toLocaleString() : '—'}
                   </Text>
@@ -250,7 +257,17 @@ export default function WaterScreen() {
         {/* PAST WEEKS — full history */}
         {pastWeeks.length > 0 && (
           <Card style={{ paddingVertical: SPACE.lg, gap: SPACE.lg }}>
-            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Past weeks</Text>
+            {/* The day letters once, over the drops' columns */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+              <Text style={{ width: 92, fontSize: SIZE.md, ...BOLD, color: k.white }}>Past weeks</Text>
+              <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }}>
+                {pastWeeks[0].days.map((x) => (
+                  <Text key={x.d} style={{ width: 24, textAlign: 'center', fontSize: SIZE.xs, ...BOLD, color: A.muted }}>
+                    {new Date(x.d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'narrow' })}
+                  </Text>
+                ))}
+              </View>
+            </View>
             {pastWeeks.slice(0, weeksShown).map((wk) => (
               <View key={wk.start} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                 <View style={{ width: 92 }}>
@@ -259,18 +276,13 @@ export default function WaterScreen() {
                     {new Date(wk.start + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                   </Text>
                   <Text style={{ fontSize: 10.5, color: A.muted, marginTop: 2, fontFamily: fonts.regular }}>
-                    {wk.hit}/{wk.logged} hit · avg {toUnit(wk.avg, u)}
+                    {wk.hit}/{wk.logged} · avg {toUnit(wk.avg, u)}
                   </Text>
                 </View>
-                <View style={{ flex: 1, flexDirection: 'row', gap: SPACE.xs, alignItems: 'flex-end', height: 30 }}>
-                  {wk.days.map((x) => {
-                    const frac = x.oz ? Math.min(1, x.oz / goalFor(x.d)) : 0;
-                    return (
-                      <View key={x.d} style={{ flex: 1, height: '100%', borderRadius: 5, backgroundColor: k.tile, overflow: 'hidden' }}>
-                        {frac > 0 && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${frac * 100}%`, backgroundColor: frac >= 1 ? A.water : A.dim }} />}
-                      </View>
-                    );
-                  })}
+                <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }}>
+                  {wk.days.map((x) => (
+                    <DropFace key={x.d} width={24} height={24} frac={x.oz ? x.oz / goalFor(x.d) : 0} color={x.oz && x.oz >= goalFor(x.d) ? A.water : A.muted} />
+                  ))}
                 </View>
               </View>
             ))}

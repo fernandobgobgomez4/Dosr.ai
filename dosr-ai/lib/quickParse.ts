@@ -123,7 +123,8 @@ const SYNONYMS: [string, string][] = [
   ['apple', 'Apple'],
   ['orange', 'Orange'],
   ['berries', 'Blueberries'],
-  ['salad', 'Spinach (raw)'],
+  // "salad" alone is a basic side salad, not raw spinach (his words 12-09: "when most people type in salad it's a basic salad").
+  ['salad', 'Garden Salad with Vinaigrette'],
   ['greens', 'Spinach (raw)'],
   ['lettuce', 'Romaine Lettuce'],
   ['spinach', 'Spinach (raw)'],
@@ -306,6 +307,23 @@ const scoopOf = (food: Food, g1: number | null) =>
   g1 && g1 >= 50 && !portionOf(food) && /^\d+(?:\.\d+)?\s*g$/i.test(food.serv) && !NOT_POWDER.test(food.name)
     ? SCOOP_G.find(([re]) => re.test(food.name))?.[1] ?? null
     : null;
+
+/** Eaten by weight: a grams serving whose natural portion (if any) is itself a weight ("4 oz"), not a piece or scoop. */
+const byWeight = (f: Food) => {
+  const p = portionOf(f);
+  return /^\d+(?:\.\d+)?\s*g$/i.test(f.serv) && (!p || /\b(?:g|oz|lb)\b/i.test(p.label));
+};
+/**
+ * A logged food swapped for another (E11, MealSheet; Quick log's sizeAlt does the same for a row): the
+ * amount eaten stays. Both eaten by weight = the same grams of the new food (150 g chicken breast → 150 g
+ * thigh); otherwise the same number of portions (2 eggs → 2 egg whites, 1 banana → 1 apple, 1 scoop → 1 scoop).
+ * Rounded to 0.01 serving.
+ */
+export function swapServings(from: Food, servings: number, to: Food): number {
+  const g0 = servGrams(from);
+  const s = g0 && byWeight(from) && byWeight(to) && servGrams(to) ? sizeFor(to, servings * g0, 'g').servings : (servings / portionMult(from)) * portionMult(to);
+  return Math.round(s * 100) / 100;
+}
 
 /** How many servings `qty` `unit` of `food` is (the parser's own sizing, so a database row sizes the same way). */
 export function sizeFor(food: Food, qty: number | null | undefined, unit: string | null | undefined): { servings: number; guessedSize: boolean } {

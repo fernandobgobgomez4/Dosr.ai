@@ -17,7 +17,7 @@ import { BP_TONE, bpCategory, useBloodPressure, type BPEntry } from '../../lib/b
 import { HCT, hctLines, hctNote, PHASE_COLOR, PHASE_LABEL, phaseBands, phaseTag, RECOVERY_LAB_IDS, type PhaseMark, type useAASMode } from '../../lib/aasMode';
 import { BLOODWORK_PANELS, judgeMarker } from '../../lib/bloodworkPanels';
 import { useAppData } from '../../lib/AppDataContext';
-import { AASLabsSheet, PhaseSheet, useLatestMarkers } from '../AASSheets';
+import { AASLabsSheet, AddSexLine, PhaseSheet, useLatestMarkers } from '../AASSheets';
 import { RedFlagSheet } from '../RedFlagSheet';
 import { FeelSheet } from '../FeelSheet';
 
@@ -121,6 +121,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>Hematocrit {hctVal.v}%</Text>
                   <HctGauge v={hctVal.v} sex={sex} />
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: TONE[hctNote(hctVal.v, sex, hctVal.meta).tone] }]}>{hctNote(hctVal.v, sex, hctVal.meta).text}</Text>
+                  <AddSexLine />
                 </>
               ) : (
                 <>

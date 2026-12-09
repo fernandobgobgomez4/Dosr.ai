@@ -20,7 +20,11 @@ import { useTheme } from '../../lib/ThemeContext';
 import { partColors, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
-import type { FoodLog } from '../../lib/foods';
+import { FOOD_DB, type Food, type FoodLog } from '../../lib/foods';
+import { alternatesFor } from '../../lib/alternates';
+import { swapServings } from '../../lib/quickParse';
+import { useAppData } from '../../lib/AppDataContext';
+import { RowAlternates } from './RowAlternates';
 
 /** An amount in its own unit: one decimal under 10, whole above. */
 function fmt(v: number) {
@@ -38,13 +42,20 @@ type Props = {
   /** The food rows with − / +. Left out = read-only totals (the day). */
   setServings?: (logId: string, servings: number) => void;
   restoreLog?: (log: FoodLog) => void;
+  /** E11 (his D7 pick C1): tap a food → the same alternates as Quick log; one tap swaps it, amount kept. */
+  swapFood?: (log: FoodLog, food: Food, servings: number) => void;
+  putLog?: (log: FoodLog) => void;
+  /** "Search every food" under a food: the page closes this and opens search to swap that entry. */
+  onSearchSwap?: (item: LoggedItem) => void;
 };
 
-export function MealSheet({ meal, onClose, onAdd, setServings, restoreLog }: Props) {
+export function MealSheet({ meal, onClose, onAdd, setServings, restoreLog, swapFood, putLog, onSearchSwap }: Props) {
   const k = useKit();
   const { accentKey } = useTheme();
   const food = partColors(accentKey).food;
   const [open, setOpen] = useState<NutrientKey | null>(null);
+  // The one food row showing its alternates (one at a time, like Quick log).
+  const [openRow, setOpenRow] = useState<string | null>(null);
   const totals = itemsNut(meal.items);
   // A key some foods reported and some didn't is a partial sum: marked on its row and in the source line.
   const gaps = NUTRIENT_KEYS.some((key) => totals.lacking[key] > 0 && totals.lacking[key] < totals.entries);
@@ -64,7 +75,32 @@ export function MealSheet({ meal, onClose, onAdd, setServings, restoreLog }: Pro
       />
 
       {setServings && restoreLog && meal.items.map((i) => (
-        <FoodRow key={i.log.id} item={i} setServings={setServings} restoreLog={restoreLog} />
+        <FoodRow
+          key={i.log.id}
+          item={i}
+          setServings={setServings}
+          restoreLog={restoreLog}
+          open={openRow === i.log.id}
+          onToggle={swapFood && putLog ? () => setOpenRow((o) => (o === i.log.id ? null : i.log.id)) : undefined}
+          onSwap={
+            swapFood && putLog
+              ? (food, servings) => {
+                  const was = i.log;
+                  swapFood(was, food, servings);
+                  setOpenRow(null);
+                  undoable({ label: `Swapped to ${food.name}`, restore: () => putLog(was) });
+                }
+              : undefined
+          }
+          onSearch={
+            onSearchSwap
+              ? () => {
+                  setOpenRow(null);
+                  onSearchSwap(i);
+                }
+              : undefined
+          }
+        />
       ))}
 
       {/* Calories + P / C / F in one strip */}
@@ -118,8 +154,27 @@ export function MealSheet({ meal, onClose, onAdd, setServings, restoreLog }: Pro
   );
 }
 
-function FoodRow({ item: i, setServings, restoreLog }: { item: LoggedItem; setServings: NonNullable<Props['setServings']>; restoreLog: NonNullable<Props['restoreLog']> }) {
+function FoodRow({
+  item: i,
+  setServings,
+  restoreLog,
+  open,
+  onToggle,
+  onSwap,
+  onSearch,
+}: {
+  item: LoggedItem;
+  setServings: NonNullable<Props['setServings']>;
+  restoreLog: NonNullable<Props['restoreLog']>;
+  open: boolean;
+  onToggle?: () => void;
+  onSwap?: (food: Food, servings: number) => void;
+  onSearch?: () => void;
+}) {
   const k = useKit();
+  const { nutritionCustomFoods } = useAppData();
+  // Same kind of food as Quick log's row alternates, each sized to what was eaten (swapServings).
+  const alts = open ? alternatesFor(i.food, i.food.name, [...nutritionCustomFoods, ...FOOD_DB]).map((food) => ({ food, servings: swapServings(i.food, i.log.servings, food) })) : [];
   const step = (dir: 1 | -1) => {
     haptic('light');
     const next = Math.max(0, Math.round((i.log.servings + dir * stepOf(i.food)) * 1000) / 1000);
@@ -129,17 +184,26 @@ function FoodRow({ item: i, setServings, restoreLog }: { item: LoggedItem; setSe
       undoable({ label: `${i.food.name} removed`, restore: () => restoreLog(log) });
     }
   };
-  return (
+  const row = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 48 }}>
       <Sticker id={stickerFor(i.food, i.macro)} size={36} />
-      <View style={{ flex: 1, gap: 1 }}>
+      <Pressable
+        disabled={!onToggle}
+        onPress={onToggle}
+        feel="dim"
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${i.food.name}, ${open ? 'hide' : 'show'} swaps`}
+        style={{ flex: 1, gap: 1, minHeight: 44, justifyContent: 'center' }}
+      >
         <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
           {i.food.name}
         </Text>
         <Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }} numberOfLines={1}>
           {amountLabel(i.food, i.log.servings)} · {Math.round(i.t.cal)} cal
+          {!!onToggle && <Text style={{ color: open ? k.accent : A.muted }}>{open ? '  ▴' : '  ▾'}</Text>}
         </Text>
-      </View>
+      </Pressable>
       {([-1, 1] as const).map((d) => (
         <Pressable
           key={d}
@@ -152,6 +216,13 @@ function FoodRow({ item: i, setServings, restoreLog }: { item: LoggedItem; setSe
           <Text style={{ fontSize: SIZE.lg, ...BOLD, color: k.white }}>{d > 0 ? '+' : '−'}</Text>
         </Pressable>
       ))}
+    </View>
+  );
+  if (!onToggle) return row;
+  return (
+    <View style={{ gap: SPACE.sm, ...(open ? { backgroundColor: k.tile, borderRadius: RADIUS.lg, marginHorizontal: -SPACE.sm, paddingHorizontal: SPACE.sm, paddingTop: SPACE.xs } : {}) }}>
+      {row}
+      {open && <RowAlternates alts={alts} onPick={(a) => onSwap?.(a.food, a.servings)} onSearch={() => onSearch?.()} />}
     </View>
   );
 }

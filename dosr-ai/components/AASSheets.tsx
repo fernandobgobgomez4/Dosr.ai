@@ -3,7 +3,7 @@
 //   lab's typical range, "talk to a doctor" past a guideline line. Never "you have X".
 // - PhaseSheet: the user sets their phase (his call 11-04: manual, the app only
 //   suggests) and the years of use from before DOSR-AI.
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Pressable } from './Pressable';
@@ -13,6 +13,7 @@ import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
 import { parseLocalDate } from '../lib/dates';
 import { BLOODWORK_PANELS, judgeMarker, rangeFor, rangeText, statusColor, statusLabel, type Marker, type MarkerMeta } from '../lib/bloodworkPanels';
+import { DemographicsSheet } from './DemographicsSheet';
 import { AAS_LAB_IDS, hctNote, PHASE_COLOR, PHASE_LABEL, type Phase } from '../lib/aasMode';
 
 const MARKERS: Record<string, Marker> = Object.fromEntries(BLOODWORK_PANELS.flatMap((p) => p.markers).map((m) => [m.id, m]));
@@ -46,6 +47,36 @@ export function useLatestMarkers(ids: readonly string[]) {
   }, [bloodworkDraws, ids]);
 }
 
+/**
+ * Under a hematocrit line when the profile has no sex (E11): those lines are the women's 48/56 so a warning is
+ * never missed, and this says how to get your own. Opens the same stats sheet Progress uses. Nothing when set.
+ */
+export function AddSexLine() {
+  const { colors } = useTheme();
+  const { demographics, setDemographics } = useAppData();
+  const [open, setOpen] = useState(false);
+  if (demographics?.gender) return null;
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={8} style={{ minHeight: 32, justifyContent: 'center' }}>
+        <Text style={[styles.w, { color: colors.mutedHi }]}>
+          Lines for women until your sex is set · <Text style={{ color: colors.em, fontFamily: fonts.bold }}>Add your sex ›</Text>
+        </Text>
+      </Pressable>
+      {open && (
+        <DemographicsSheet
+          initial={demographics}
+          onClose={() => setOpen(false)}
+          onSave={(d) => {
+            setDemographics(d);
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 export function AASLabsSheet({ onClose }: { onClose: () => void }) {
   const { colors } = useTheme();
   const router = useRouter();
@@ -76,6 +107,7 @@ export function AASLabsSheet({ onClose }: { onClose: () => void }) {
                 <Text style={[styles.r, { color: colors.mutedHi }]}>
                   {rangeText(j ?? { status: null, ...(rangeFor(m, sex) ?? { kind: null }) }, m.unit)}
                 </Text>
+                {!!hct && <AddSexLine />}
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={[styles.v, { color: val ? color : colors.muted }]}>{val ? `${val.v} ${m.unit}` : '—'}</Text>

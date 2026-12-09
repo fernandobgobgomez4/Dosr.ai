@@ -19,15 +19,19 @@ import { DayTop } from '../../components/nutrition/DayTop';
 import { JackTop } from '../../components/water/WaterJack';
 import { MealSheet } from '../../components/nutrition/MealSheet';
 import { useNutritionOnboarded, useOnboardingCardHidden } from '../../components/nutrition/onboarding/state';
-import { timeLabel, useNutrition, type MealState } from '../../lib/nutritionPlan';
+import { dominantMacro, timeLabel, useNutrition, ZERO, type LoggedItem, type MealState } from '../../lib/nutritionPlan';
+import { FoodSheet } from '../../components/nutrition/FoodSheet';
+import { swapServings } from '../../lib/quickParse';
 import { daysBetween, localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
+import { undoable } from '../../lib/dialogs';
 import { useWater } from '../../lib/water';
 import { useKitchen } from '../../lib/kitchen';
 import { fromPlanned, logSized, sizedLabel, sumSized } from '../../lib/nutritionAi';
 import { useWinFeedback } from '../../components/winFeedback';
 import { SplitHeader } from '../../components/SplitHeader';
-import { RADIUS, TYPE, SPACE, SIZE } from '../../lib/theme';
+import { RADIUS, TYPE, SPACE, SIZE, partColors } from '../../lib/theme';
+import { useTheme } from '../../lib/ThemeContext';
 import { Backdrop } from '../../components/Backdrop';
 import { MOTION } from '../../lib/motion';
 import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
@@ -35,6 +39,7 @@ import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
 export default function NutritionToday() {
   const router = useRouter();
   const k = useKit();
+  const { accentKey } = useTheme();
   const insets = useSafeAreaInsets();
   // The day being viewed — today by default, back through past days with the arrows.
   const todayStr = localDateStr();
@@ -50,6 +55,8 @@ export default function NutritionToday() {
   const [logging, setLogging] = useState<{ meal?: string } | null>(null);
   // The logged meal whose full picture is open (by id, so it follows the live data).
   const [shown, setShown] = useState<string | null>(null);
+  // A logged food being swapped through search (E11, MealSheet's "Search every food"): its meal reopens after.
+  const [swapping, setSwapping] = useState<LoggedItem | null>(null);
   // Another day = another meal list: a sheet left open on the old day must not reopen later.
   // The whole day's nutrients (E5): the Q card opens the meal sheet over every log of the day.
   const [dayOpen, setDayOpen] = useState(false);
@@ -105,6 +112,15 @@ export default function NutritionToday() {
   // The plan's now / up-next meal (its label says Now / Up next), not the clock's logging pick: at
   // 10:30 Lunch is up next, though a log then lands on the snack (12-07). Past days: as the loggers.
   const up: MealState | undefined = past ? currentMeal(meals, false) : mealByStatus(meals);
+  // E11 (his D7 pick A1, "Next meal leads"): today, the next meal with nothing in it yet leads the page with one
+  // button that logs to it. "Log food" used to open on the clock's meal even when that one was already logged.
+  const nextMeal = !past
+    ? meals.find((m) => m.items.length === 0 && (m.status === 'now' || m.status === 'next')) ?? meals.find((m) => m.items.length === 0 && m.status !== 'missed')
+    : undefined;
+  // The meal the clock says it is, when it already has food: a second plate goes there ("Still eating?").
+  const clockNow = !past ? currentMeal(meals, true) : undefined;
+  const stillEating = clockNow && nextMeal && clockNow.id !== nextMeal.id && clockNow.items.length > 0 ? clockNow : undefined;
+  const foodColor = partColors(accentKey).food;
   const shownMeal = shown ? meals.find((m) => m.id === shown && m.items.length > 0) : undefined;
   // Its last food stepped to zero: the sheet closes for good, so a later log to that meal
   // (Quick log, Undo) doesn't pop it open again by itself.
@@ -193,9 +209,34 @@ export default function NutritionToday() {
         )}
 
         {/* Log food, right under the numbers (Fernando 11-18): people open Food to log. Inside, they type, snap, scan or say it. */}
-        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-          <Btn label="Log food" size="lg" flex={1} left={<Icon name="edit" size={15} color={k.accent} strokeWidth={2.4} />} onPress={() => setLogging({})} />
-        </View>
+        {nextMeal ? (
+          <Card border={foodColor} pad={16} style={{ gap: SPACE.md }}>
+            <View style={{ gap: 2 }}>
+              <Text style={{ ...TYPE.kicker, color: foodColor }}>Up next · {timeLabel(nextMeal.time)}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: SPACE.md }}>
+                <Text style={{ fontSize: SIZE.xxl, ...BOLD, color: k.white, letterSpacing: -0.6, flexShrink: 1 }} numberOfLines={1}>{nextMeal.label}</Text>
+                {n.hasTargets && (
+                  <Text style={{ fontSize: SIZE.md, ...MONO_TEXT, color: k.white }}>
+                    {round(nextMeal.target.cal)}
+                    <Text style={{ color: A.muted, fontSize: SIZE.sm }}> cal</Text>
+                  </Text>
+                )}
+              </View>
+            </View>
+            <Btn label={`Log ${nextMeal.label.toLowerCase()}`} kind="primary" size="lg" onPress={() => setLogging({ meal: nextMeal.id })} left={<Icon name="edit" size={15} color={k.onAccent} strokeWidth={2.4} />} />
+            {stillEating && (
+              <Pressable onPress={() => setLogging({ meal: stillEating.id })} accessibilityRole="button" hitSlop={8} style={{ minHeight: 32, justifyContent: 'center', alignItems: 'center' }}>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
+                  Still eating? <Text style={{ color: k.accent }}>Add to {stillEating.label.toLowerCase()}</Text>
+                </Text>
+              </Pressable>
+            )}
+          </Card>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+            <Btn label="Log food" size="lg" flex={1} left={<Icon name="edit" size={15} color={k.accent} strokeWidth={2.4} />} onPress={() => setLogging({})} />
+          </View>
+        )}
 
         {/* Fine-tune your meals (12-05, lab WVVZpbZvfs9zSWB5VW9Fv9): the food builder, moved out of onboarding.
             Onboarding's plan sets the targets; this tunes meals and water around them. A suggestion under the
@@ -217,8 +258,9 @@ export default function NutritionToday() {
         {/* MEALS (D5): a logged meal opens its full picture (MealSheet); an empty one opens Quick log on it */}
         {meals.length > 0 && (
           <Card style={{ gap: SPACE.sm }}>
-            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Meals · {dayWord}</Text>
-            {meals.map((m) => (
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{nextMeal ? `${doneLabels.length} of ${meals.length} meals · ${dayWord}` : `Meals · ${dayWord}`}</Text>
+            {/* The up-next meal leads above, so it isn't listed twice */}
+            {meals.filter((m) => m.id !== nextMeal?.id).map((m) => (
               <MealRow key={m.id} meal={m} hasTargets={n.hasTargets} onPress={() => (m.items.length ? setShown(m.id) : setLogging({ meal: m.id }))} />
             ))}
             {/* Planned for the up-next meal (Plan the week): log it in one tap, or change it in Quick log */}
@@ -268,6 +310,41 @@ export default function NutritionToday() {
         }}
         setServings={n.setServings}
         restoreLog={n.restoreLog}
+        swapFood={n.swapFood}
+        putLog={n.putLog}
+        onSearchSwap={(item) => {
+          setShown(null);
+          if (addTimer.current) clearTimeout(addTimer.current);
+          addTimer.current = setTimeout(() => setSwapping(item), MOTION.duration.page);
+        }}
+      />
+    )}
+    {swapping && (
+      <FoodSheet
+        mealLabel={meals.find((m) => m.id === swapping.log.meal)?.label ?? 'Meal'}
+        macro={dominantMacro(swapping.food)}
+        target={ZERO}
+        eaten={ZERO}
+        recent={n.recentFoods}
+        favorites={n.favorites}
+        addLabel="Use this"
+        query={swapping.food.name}
+        // The amount eaten stays, as a tap on one of the three swaps does (grams when both weigh).
+        sizeOf={(f) => swapServings(swapping.food, swapping.log.servings, f)}
+        onClose={() => {
+          const meal = swapping.log.meal;
+          setSwapping(null);
+          if (addTimer.current) clearTimeout(addTimer.current);
+          addTimer.current = setTimeout(() => setShown(meal), MOTION.duration.page);
+        }}
+        onAdd={(food, servings) => {
+          const was = swapping.log;
+          n.swapFood(was, food, servings);
+          undoable({ label: `Swapped to ${food.name}`, restore: () => n.putLog(was) });
+          setSwapping(null);
+          if (addTimer.current) clearTimeout(addTimer.current);
+          addTimer.current = setTimeout(() => setShown(was.meal), MOTION.duration.page);
+        }}
       />
     )}
     {logging && <QuickLogSheet date={past ? viewDate : undefined} meal={logging.meal} onClose={() => setLogging(null)} />}

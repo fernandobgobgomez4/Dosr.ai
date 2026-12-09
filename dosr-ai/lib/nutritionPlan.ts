@@ -408,6 +408,21 @@ export function useNutrition(dateArg?: string) {
       ),
     [setNutritionLogs],
   );
+  /** Swap a logged food for another in place (E11, MealSheet): same entry, meal and day, the new food's
+   *  nutrients snapshotted as addFood does. Returns the entry as it was, for Undo (putLog). */
+  const swapFood = useCallback(
+    (log: FoodLog, food: Food, servings: number) => {
+      if (!FOOD_DB.some((f) => f.id === food.id)) {
+        setNutritionCustomFoods((prev) => (prev.some((f) => f.id === food.id) ? prev : [...prev, food]));
+      }
+      const nut = foodNut(food);
+      const next: FoodLog = { id: log.id, date: log.date, meal: log.meal, foodId: food.id, servings, ...(nut ? { nut } : {}) };
+      setNutritionLogs((prev) => prev.map((l) => (l.id === log.id ? next : l)));
+    },
+    [setNutritionLogs, setNutritionCustomFoods],
+  );
+  /** Put an entry back exactly as it was, by id (the Undo of a swap). */
+  const putLog = useCallback((log: FoodLog) => setNutritionLogs((prev) => prev.map((l) => (l.id === log.id ? log : l))), [setNutritionLogs]);
   const removeLog = useCallback((logId: string) => setNutritionLogs((prev) => prev.filter((l) => l.id !== logId)), [setNutritionLogs]);
   /** Put a removed log back as it was (Undo). No-op if it is still there. */
   const restoreLog = useCallback(
@@ -460,6 +475,8 @@ export function useNutrition(dateArg?: string) {
     setServings,
     removeLog,
     restoreLog,
+    swapFood,
+    putLog,
     demographics,
   };
 }
