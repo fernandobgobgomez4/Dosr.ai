@@ -43,7 +43,7 @@ import {
   scheduleBpReminder,
   cancelBpReminder,
 } from '../../lib/notifications';
-import { useReminderSetting } from '../../lib/reminderSettings';
+import { NOTIFICATIONS_OFF, useReminderSetting } from '../../lib/reminderSettings';
 import { useLocalUserId } from '../../lib/localUserId';
 
 // The accent options are the app icon in each accent: components/AccentDot.tsx.
@@ -140,7 +140,7 @@ export default function SettingsScreen() {
       return;
     }
     if (!(await requestNotificationPermission())) {
-      notice({ title: 'Reminders need notifications', body: "Notifications are off for DOSR-AI. Turn them on in Settings, then come back and flip this on.", icon: 'bell', action: { label: 'Open Settings', onPress: () => void Linking.openSettings() } });
+      notice({ title: NOTIFICATIONS_OFF.title, body: NOTIFICATIONS_OFF.body, icon: 'bell', action: { label: NOTIFICATIONS_OFF.button, onPress: () => void Linking.openSettings() } });
       return;
     }
     // ON only once it's really scheduled (S3): no lying toggle.
@@ -160,7 +160,7 @@ export default function SettingsScreen() {
     if (!reminderEnabled) {
       const granted = await requestNotificationPermission();
       if (!granted) {
-        notice({ title: 'Reminders need notifications', body: "Notifications are off for DOSR-AI. Turn them on in Settings, then come back and flip this on.", icon: 'bell', action: { label: 'Open Settings', onPress: () => void Linking.openSettings() } });
+        notice({ title: NOTIFICATIONS_OFF.title, body: NOTIFICATIONS_OFF.body, icon: 'bell', action: { label: NOTIFICATIONS_OFF.button, onPress: () => void Linking.openSettings() } });
         return; // keep the toggle OFF — no lying toggle
       }
       setReminderEnabled(true);

@@ -11,6 +11,7 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
 import { STORAGE_PREFIX, revive, updatePersistentValue, usePersistentState } from './storage';
 import { scopedKey } from './localUserId';
 import { PREFIX, clearExtrasLedger } from './notifyBudget';
@@ -104,3 +105,15 @@ export async function stopNotificationsForSignOut() {
   }
   await clearExtrasLedger();
 }
+
+// What to say when the phone has notifications off for the app (D9, 12-09). "Settings" alone
+// read as a loop from inside the app's own Settings, so it names the phone's and the path.
+// Linking.openSettings() lands on DOSR-AI's own page in the phone's Settings on both platforms.
+export const NOTIFICATIONS_OFF = {
+  title: 'Turn on notifications first',
+  body:
+    Platform.OS === 'android'
+      ? "Your phone has notifications off for DOSR-AI. Tap Open phone settings, then Notifications, and turn them on, then come back and flip this on."
+      : "Your phone has notifications off for DOSR-AI. Tap Open phone settings, then Notifications, and switch on Allow Notifications, then come back and flip this on.",
+  button: 'Open phone settings',
+} as const;

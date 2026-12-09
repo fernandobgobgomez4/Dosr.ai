@@ -5,6 +5,7 @@
 // /more/water-settings route. Every change saves as it's made.
 import React, { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
+import { NOTIFICATIONS_OFF } from '../../lib/reminderSettings';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { Toggle } from '../Toggle';
@@ -248,8 +249,8 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
         </Row>
         {nudgeDenied && (
           <View style={{ gap: SPACE.sm }}>
-            <Text style={{ fontSize: SIZE.sm, lineHeight: 16, ...BOLD, color: k.text }}>Notifications are off for DOSR-AI. Turn them on in Settings, then flip this on.</Text>
-            <Btn label="Open Settings" size="lg" onPress={() => void Linking.openSettings()} style={{ alignSelf: 'stretch' }} />
+            <Text style={{ fontSize: SIZE.sm, lineHeight: 16, ...BOLD, color: k.text }}>{NOTIFICATIONS_OFF.body}</Text>
+            <Btn label={NOTIFICATIONS_OFF.button} size="lg" onPress={() => void Linking.openSettings()} style={{ alignSelf: 'stretch' }} />
           </View>
         )}
         <Row title="Notify every">
