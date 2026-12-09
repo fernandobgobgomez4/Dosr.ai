@@ -695,6 +695,8 @@ export function QuickLogSheet({
           favorites={n.favorites}
           addLabel="Use this"
           query={swapItem && swapItem.i < EXTRA_BASE ? swapItem.phrase || swapItem.text : undefined}
+          // A pick from search keeps the amount, as a swap does: "200 g ground turkey" opens at 200 g, not one portion (E7).
+          sizeOf={swapItem ? (f) => sizeAlt(swapItem, f).servings : undefined}
           onClose={closePanel}
           onAdd={(food, servings) => {
             setEdits((e) => ({ ...e, [panel]: { food, servings, guessedSize: false, unsure: false, stepped: true } }));

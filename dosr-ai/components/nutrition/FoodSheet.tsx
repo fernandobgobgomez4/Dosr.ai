@@ -50,6 +50,8 @@ type Props = {
   onAddRecipe?: (recipe: Recipe) => void;
   /** Open already searching this (Quick log's swap: the item's words, so its full result list shows). */
   query?: string;
+  /** A searched row's starting size (Quick log's swap: the amount that was said, "200 g", on the new food). Default one portion. */
+  sizeOf?: (food: Food) => number;
 };
 
 type Tab = 'pantry' | 'recent' | 'favs' | 'recipes' | 'all';
@@ -58,7 +60,7 @@ type Open = { food: Food; servings: number; key: string };
 const r0 = (n: number) => Math.round(n);
 const FOOD_IDS = new Set(FOOD_DB.map((f) => f.id));
 
-export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, startOnScan, addLabel, pickOnly, onAddRecipe, query }: Props) {
+export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recent, favorites, onClose, onAdd, startOnScan, addLabel, pickOnly, onAddRecipe, query, sizeOf }: Props) {
   const k = useKit();
   const kitchen = useKitchen();
   const [macro, setMacro] = useState<Macro>(initialMacro);
@@ -431,13 +433,17 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
       {!!q && (
         <View style={{ gap: SPACE.sm }}>
           {matches.length > 0 && <Label text="In DOSR-AI" right={<Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>{matches.length}</Text>} />}
-          {matches.map((f) => row(f, `${sizeWords(f, portionMult(f))} · ${r0(f.cal * portionMult(f))} cal${f.source === 'usda' ? ' · USDA' : ''}`, `q-${f.id}`, portionMult(f)))}
+          {matches.map((f) => {
+            // The row says the size a tap opens at (the said amount on a swap, else one portion).
+            const s = sizeOf?.(f) ?? portionMult(f);
+            return row(f, `${sizeWords(f, s)} · ${r0(f.cal * s)} cal${f.source === 'usda' ? ' · USDA' : ''}`, `q-${f.id}`, s);
+          })}
           {q.trim().length >= 2 && (
             <>
               <Label text="Food databases" right={<Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>{online === 'loading' ? 'searching…' : online === 'error' ? 'offline' : `${found.length}`}</Text>} />
               {online === 'error' && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Couldn&apos;t reach the food databases. Check your connection.</Text>}
               {online === 'idle' && down.length > 0 && <SourceDown down={down} blocked={blocked} onRetry={() => setRetry((n) => n + 1)} />}
-              {found.map((f) => row(f, onlineSub(f), `o-${f.id}`, portionMult(f)))}
+              {found.map((f) => row(f, onlineSub(f), `o-${f.id}`, sizeOf?.(f) ?? portionMult(f)))}
               {found.some((f) => f.source === 'off') && (
                 <Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>Packaged-food data partly from Open Food Facts (ODbL).</Text>
               )}

@@ -149,6 +149,11 @@ const SYNONYMS: [string, string][] = [
   ['tortilla', 'Flour Tortilla'],
   ['bagel', 'Bagel (plain)'],
   ['hummus', 'Chickpeas (cooked)'],
+  // E7 (12-09): "coffee with cream" was Cream of Rice; "oj" and "cheese stick" found nothing or Cheese Puffs.
+  ['cream', 'Half-and-Half'],
+  ['oj', 'Orange Juice'],
+  ['cheese stick', 'String Cheese (mozzarella)'],
+  ['cheese sticks', 'String Cheese (mozzarella)'],
 ];
 
 // Synonym words by the food they point at ("hummus" -> Chickpeas is a match on purpose, not a dropped
@@ -399,82 +404,101 @@ function splitOn(t: string, foods: Food[]): string {
   return out;
 }
 
-export function parseQuickLog(text: string, extra: Food[] = []): Parsed[] {
+// Each chunk's answer, kept per food list (E7, 12-09): a keystroke changes one chunk, so a long line
+// ("eggs, toast, rice, chicken, …") matches only that chunk again instead of every chunk against
+// ~700 foods. A chunk's answer depends on its own words and the food list alone. Rows are never
+// mutated by callers. Bounded, so a long session typing never grows it without end.
+const NO_EXTRA: Food[] = [];
+const CHUNK_MEMO = new WeakMap<Food[], Map<string, Parsed | null>>();
+const CHUNK_MEMO_MAX = 300;
+
+export function parseQuickLog(text: string, extra: Food[] = NO_EXTRA): Parsed[] {
   const foods = [...extra, ...FOOD_DB];
+  let memo = CHUNK_MEMO.get(extra);
+  if (!memo) CHUNK_MEMO.set(extra, (memo = new Map()));
+  const known = memo;
   return splitOn(protectDishes(text), foods)
     .split(/,|\band\b|\bwith\b|\+|\n|;/i)
     .map((s) => s.trim())
     .filter(Boolean)
     .map((raw): Parsed | null => {
-      // What the row shows: the join back as "and".
-      const chunk = raw.split(DISH_JOIN).join(' and ');
-      // "way protein" / "a scoop of way": what a recognizer writes for whey. "2% milk" is a kind of
-      // milk, not 2 of them: the percent stays a word.
-      // An "on" that didn't split: context ("chicken on the side", "on Monday") drops; anything else
-      // stays in the words, so the row asks to be checked and the database sees all of it.
-      const [before, ...after] = raw.split(/\s+on\s+/i);
-      const food0 = after.length && after.every(onContext) ? before : raw;
-      const heard = (/\b(protein|scoops?|shake)\b/i.test(food0) ? food0.replace(/\bway\b/gi, 'whey') : food0).replace(/(\d+(?:\.\d+)?)\s*%/g, '$1percent');
-      const ws = words(fractions(heard));
-      let qty: number | null = null;
-      let unit: string | null = null;
-      const rest: string[] = [];
-      // Where each kept word sat in what was said, so a meal word can be judged by its neighbours.
-      const at: number[] = [];
-      ws.forEach((w, j) => {
-        // A dish's own words are never an amount: "half and half" is one carton, not half of one.
-        const inDish = ws[j + 1] === 'zzand' || ws[j - 1] === 'zzand';
-        const num = inDish ? undefined : /^\d+(\.\d+)?$/.test(w) ? parseFloat(w) : /^(\d+)g$/.test(w) ? (unit = 'g', parseFloat(w)) : NUMBER_WORDS[w];
-        if (num !== undefined && qty === null) qty = num;
-        else if (!inDish && UNITS.has(w) && !unit) unit = w;
-        else if (!FILLER.has(w)) {
-          rest.push(w);
-          at.push(j);
-        }
-      });
-      if (qty === null) {
-        const i = ws.findIndex((w, j) => SOUND_ALIKE[w] !== undefined && j + 1 < ws.length && !MEAL_WORDS.has(ws[j + 1]) && !FILLER.has(ws[j + 1]));
-        if (i >= 0) qty = SOUND_ALIKE[ws[i]];
-      }
-      // The food words alone. Matched on everything said first; then a meal or time word ("after my
-      // workout", "tonight", "on") drops only when the matched food's name doesn't have it, so
-      // Breakfast Burrito, Dinner Roll and Energy Drink keep their words (verifier 12-07). The
-      // database gets the words as said ("fairlife 2% milk", "mac and cheese"); the phone's matcher
-      // gets them without the dish join, and "2percent" as the "2" that "2% Milk" reads as.
-      const local = (ws2: string[]) => ws2.filter((w) => w !== 'zzand').map((w) => w.replace(/^(\d+(?:\.\d+)?)percent$/, '$1'));
-      const first = bestMatch(local(rest), foods);
-      const inName = first ? new Set(tokensOf(first).full) : new Set<string>();
-      const isContext = (w: string) => MEAL_WORDS.has(w) || NOT_FOOD.has(w) || ON_CONTEXT.has(w) || w === 'on';
-      // A said word right next to this one (fillers count, so "dinner I had" has no food neighbour)
-      // that is in the matched name and is a food word itself: "dinner roll", "energy drink".
-      const nameNeighbour = (i: number) =>
-        [ws[at[i] - 1], ws[at[i] + 1]].some((n) => n !== undefined && inName.has(stem(n)) && !isContext(n));
-      const foodWords = rest.filter((w, i) => {
-        if (w === 'zzand') return true;
-        // "pre workout" is a powder; "post workout" is when (12-08: the database was asked "pre").
-        if (w === 'workout' && rest[i - 1] === 'pre') return true;
-        if (w === 'post' && rest[i + 1] === 'workout') return false;
-        if (!isContext(w)) return true;
-        // A meal or time word stays only beside the rest of the food's name: "for dinner I had steak"
-        // is steak, not a Dinner Roll; "I ate breakfast" names no food (12-08).
-        if (inName.has(stem(w)) && nameNeighbour(i)) return true;
-        // A few real foods start with a meal word ("breakfast sandwich", "snack bar"): those stay
-        // for the database even when the phone's match doesn't have them. "lunch salad" is salad.
-        return MEAL_COMPOUNDS.has(`${w} ${ws[at[i] + 1] ?? ''}`);
-      });
-      const phrase = foodWords.join(' ').replace(/\bzzand\b/g, 'and').replace(/(\d+(?:\.\d+)?)percent/g, '$1%');
-      const own = local(foodWords);
-      // Nothing but meal or time words ("for breakfast, eggs", "I ate breakfast"): no food was named,
-      // so the chunk is no row at all, not a guess and not an empty "No match" (12-08).
-      if (rest.length && !own.length) return null;
-      const matched = own.length === local(rest).length ? first : bestMatch(own, foods);
-      const food = dishMiss(raw, matched) ? null : matched;
-      if (!food) return { text: chunk, food: null, servings: 0, guessedSize: false, phrase, qty, unit, strong: false };
-      const { servings, guessedSize } = sizeFor(food, qty, unit);
-      const strong = sureTier(localTier(own.join(' '), food)) && !namesBrand(own);
-      return { text: chunk, food, servings, guessedSize, unsure: saidMore(own, food), phrase, qty, unit, strong };
+      if (known.has(raw)) return known.get(raw)!;
+      const out = parseChunk(raw, foods);
+      if (known.size >= CHUNK_MEMO_MAX) known.clear();
+      known.set(raw, out);
+      return out;
     })
     .filter((p): p is Parsed => p !== null);
+}
+
+function parseChunk(raw: string, foods: Food[]): Parsed | null {
+  // What the row shows: the join back as "and".
+  const chunk = raw.split(DISH_JOIN).join(' and ');
+  // "way protein" / "a scoop of way": what a recognizer writes for whey. "2% milk" is a kind of
+  // milk, not 2 of them: the percent stays a word.
+  // An "on" that didn't split: context ("chicken on the side", "on Monday") drops; anything else
+  // stays in the words, so the row asks to be checked and the database sees all of it.
+  const [before, ...after] = raw.split(/\s+on\s+/i);
+  const food0 = after.length && after.every(onContext) ? before : raw;
+  const heard = (/\b(protein|scoops?|shake)\b/i.test(food0) ? food0.replace(/\bway\b/gi, 'whey') : food0).replace(/(\d+(?:\.\d+)?)\s*%/g, '$1percent');
+  const ws = words(fractions(heard));
+  let qty: number | null = null;
+  let unit: string | null = null;
+  const rest: string[] = [];
+  // Where each kept word sat in what was said, so a meal word can be judged by its neighbours.
+  const at: number[] = [];
+  ws.forEach((w, j) => {
+    // A dish's own words are never an amount: "half and half" is one carton, not half of one.
+    const inDish = ws[j + 1] === 'zzand' || ws[j - 1] === 'zzand';
+    const num = inDish ? undefined : /^\d+(\.\d+)?$/.test(w) ? parseFloat(w) : /^(\d+)g$/.test(w) ? (unit = 'g', parseFloat(w)) : NUMBER_WORDS[w];
+    if (num !== undefined && qty === null) qty = num;
+    else if (!inDish && UNITS.has(w) && !unit) unit = w;
+    else if (!FILLER.has(w)) {
+      rest.push(w);
+      at.push(j);
+    }
+  });
+  if (qty === null) {
+    const i = ws.findIndex((w, j) => SOUND_ALIKE[w] !== undefined && j + 1 < ws.length && !MEAL_WORDS.has(ws[j + 1]) && !FILLER.has(ws[j + 1]));
+    if (i >= 0) qty = SOUND_ALIKE[ws[i]];
+  }
+  // The food words alone. Matched on everything said first; then a meal or time word ("after my
+  // workout", "tonight", "on") drops only when the matched food's name doesn't have it, so
+  // Breakfast Burrito, Dinner Roll and Energy Drink keep their words (verifier 12-07). The
+  // database gets the words as said ("fairlife 2% milk", "mac and cheese"); the phone's matcher
+  // gets them without the dish join, and "2percent" as the "2" that "2% Milk" reads as.
+  const local = (ws2: string[]) => ws2.filter((w) => w !== 'zzand').map((w) => w.replace(/^(\d+(?:\.\d+)?)percent$/, '$1'));
+  const first = bestMatch(local(rest), foods);
+  const inName = first ? new Set(tokensOf(first).full) : new Set<string>();
+  const isContext = (w: string) => MEAL_WORDS.has(w) || NOT_FOOD.has(w) || ON_CONTEXT.has(w) || w === 'on';
+  // A said word right next to this one (fillers count, so "dinner I had" has no food neighbour)
+  // that is in the matched name and is a food word itself: "dinner roll", "energy drink".
+  const nameNeighbour = (i: number) =>
+    [ws[at[i] - 1], ws[at[i] + 1]].some((n) => n !== undefined && inName.has(stem(n)) && !isContext(n));
+  const foodWords = rest.filter((w, i) => {
+    if (w === 'zzand') return true;
+    // "pre workout" is a powder; "post workout" is when (12-08: the database was asked "pre").
+    if (w === 'workout' && rest[i - 1] === 'pre') return true;
+    if (w === 'post' && rest[i + 1] === 'workout') return false;
+    if (!isContext(w)) return true;
+    // A meal or time word stays only beside the rest of the food's name: "for dinner I had steak"
+    // is steak, not a Dinner Roll; "I ate breakfast" names no food (12-08).
+    if (inName.has(stem(w)) && nameNeighbour(i)) return true;
+    // A few real foods start with a meal word ("breakfast sandwich", "snack bar"): those stay
+    // for the database even when the phone's match doesn't have them. "lunch salad" is salad.
+    return MEAL_COMPOUNDS.has(`${w} ${ws[at[i] + 1] ?? ''}`);
+  });
+  const phrase = foodWords.join(' ').replace(/\bzzand\b/g, 'and').replace(/(\d+(?:\.\d+)?)percent/g, '$1%');
+  const own = local(foodWords);
+  // Nothing but meal or time words ("for breakfast, eggs", "I ate breakfast"): no food was named,
+  // so the chunk is no row at all, not a guess and not an empty "No match" (12-08).
+  if (rest.length && !own.length) return null;
+  const matched = own.length === local(rest).length ? first : bestMatch(own, foods);
+  const food = dishMiss(raw, matched) ? null : matched;
+  if (!food) return { text: chunk, food: null, servings: 0, guessedSize: false, phrase, qty, unit, strong: false };
+  const { servings, guessedSize } = sizeFor(food, qty, unit);
+  const strong = sureTier(localTier(own.join(' '), food)) && !namesBrand(own);
+  return { text: chunk, food, servings, guessedSize, unsure: saidMore(own, food), phrase, qty, unit, strong };
 }
 
 /** Said words the food doesn't cover (plain synonyms aside): the row asks to be checked. Also used on

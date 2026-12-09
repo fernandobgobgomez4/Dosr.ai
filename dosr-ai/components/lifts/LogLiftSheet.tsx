@@ -1840,7 +1840,7 @@ export function LogLiftSheet({
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cStepTxt}>−</Text>
             </Pressable>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ minWidth: 90, textAlign: 'center', fontSize: SIZE.display, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>
-              {cw || 'bw'}
+              {cw || (isBodyweight ? 'bw' : 0)}
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi }}> {weightUnit}</Text>
             </Text>
             <Pressable onPress={() => nudgeCompact(1)} accessibilityLabel={`${goStep} ${weightUnit} heavier`} style={cStep}>

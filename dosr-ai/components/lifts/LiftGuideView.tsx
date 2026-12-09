@@ -79,10 +79,12 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
   // The sheet saved the lift set by set (one lift logger, 12-06); `done.pr` is the one PR rule.
   const save = (session: Omit<LiftSession, 'id'>, done: { pr: boolean; best1RM: number }) => {
     setLogging(false);
-    if (session.exerciseId === lift.id && done.pr) {
-      win.milestone({ title: 'New PR', body: done.best1RM > 0 ? `${lift.l} · est. 1RM ${show(done.best1RM)} ${unit}` : `${lift.l} · first session`, pose: 'celebrating' });
+    // "Change" in the sheet can log a different lift: name the one that was logged (as the lift page, C2 #24).
+    const name = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === session.exerciseId)?.l ?? lift.l;
+    if (done.pr) {
+      win.milestone({ title: 'New PR', body: done.best1RM > 0 ? `${name} · est. 1RM ${show(done.best1RM)} ${unit}` : `${name} · first session`, pose: 'celebrating' });
     } else {
-      win.small({ title: 'Lift logged', body: `${lift.l} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
+      win.small({ title: 'Lift logged', body: `${name} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
     }
   };
 
