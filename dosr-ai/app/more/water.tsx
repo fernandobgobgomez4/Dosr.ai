@@ -2,7 +2,7 @@
 // "Custom amount") and Alex's full settings (canvas "Water settings") as sheets
 // over it. Water is always cyan, whatever the accent.
 import React, { useCallback, useRef, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Linking, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -16,7 +16,8 @@ import { JackTop, OneTapKeys, UndoLine, useDrinksHere } from '../../components/w
 import { WaterSettingsBody } from '../../components/water/WaterSettings';
 import { A, BOLD, Btn, Card, IconBtn, MONO, Seg, Sheet, SheetTitle, Tag, useKit } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
-import { undoable } from '../../lib/dialogs';
+import { notice, undoable } from '../../lib/dialogs';
+import { NOTIFICATIONS_OFF } from '../../lib/reminderSettings';
 import { localDateStr, shiftDays } from '../../lib/dates';
 import { requestNotificationPermission } from '../../lib/notifications';
 import {
@@ -71,7 +72,11 @@ export default function WaterScreen() {
   const pour = usePour(totalOz);
   const pressFor = useDrinkPress(pour, logDrink);
   const toggleNudge = async () => {
-    if (!plan.nudge && !(await requestNotificationPermission())) return;
+    if (!plan.nudge && !(await requestNotificationPermission())) {
+      // Refused or off at the phone: say why the switch didn't move (QB #70), same words as Settings.
+      notice({ title: NOTIFICATIONS_OFF.title, body: NOTIFICATIONS_OFF.body, icon: 'bell', action: { label: NOTIFICATIONS_OFF.button, onPress: () => void Linking.openSettings() } });
+      return;
+    }
     setPlan((p) => ({ ...p, nudge: !p.nudge }));
   };
 
@@ -216,7 +221,7 @@ export default function WaterScreen() {
               At most every {everyLabel(plan.nudgeEveryMin)} · quiet after {quietAfterLabel(plan)}
             </Text>
           </View>
-          <Toggle on={plan.nudge} onToggle={toggleNudge} />
+          <Toggle on={plan.nudge} onToggle={toggleNudge} label="Nudge me when I'm behind" />
         </Card>
 
         {/* WEEK */}
