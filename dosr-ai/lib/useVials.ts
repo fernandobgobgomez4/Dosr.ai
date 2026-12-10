@@ -7,7 +7,7 @@ import * as Notifications from 'expo-notifications';
 import { updatePersistentValue, usePersistentState } from './storage';
 import { PREFIX, scheduleExtra } from './notifyBudget';
 import { scopedKey, useLocalUserId } from './localUserId';
-import { useAppData } from './AppDataContext';
+import { useDoses, useStack } from './AppDataContext';
 import { localDateStr } from './dates';
 import { ensureAndroidChannel, hasNotificationPermission, ANDROID_CHANNEL_ID } from './notifications';
 import type { Protocol } from './AppDataContext';
@@ -63,7 +63,8 @@ async function planRestockReminders(vials: Vial[], protocols: Protocol[], doses:
 
 export function useVials() {
   const { userId } = useLocalUserId();
-  const { protocols, doses } = useAppData();
+  const { doses } = useDoses();
+  const { protocols } = useStack();
   const [all, setAll] = usePersistentState<Vial[]>(scopedKey('vials', userId), []);
   const [discreet] = useReminderSetting('reminderDiscreet', userId);
 

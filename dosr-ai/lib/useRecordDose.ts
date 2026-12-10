@@ -3,12 +3,12 @@
 // Sites page can edit both at once. Shared by Home and the Sites screen so an
 // injection is always logged once, as a dose with a site.
 import { useCallback } from 'react';
-import { useAppData } from './AppDataContext';
+import { useDoses } from './AppDataContext';
 import { siteLogForDose } from './sites';
 import type { Dose } from './streak';
 
 export function useRecordDose() {
-  const { addDose, setSiteLogs } = useAppData();
+  const { addDose, setSiteLogs } = useDoses();
   return useCallback(
     (dose: Omit<Dose, 'id' | 'site'> & { siteId?: string; id?: number }): number => {
       const { siteId, id: given, ...rest } = dose;

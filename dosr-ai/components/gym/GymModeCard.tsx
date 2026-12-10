@@ -11,7 +11,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { C, fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData } from '../../lib/AppDataContext';
+import { useGymSetup } from '../../lib/AppDataContext';
 import { DAY_SHORT, dayName, liftsFor, nextDay, splitName, weekStrip, type DayKey } from '../../lib/gymPlan';
 import { openGym, useGymSelector, useGymWorkout, type GymState } from '../../lib/gymSession';
 import { LiftPickerList, PlanEditor } from './GymMode';
@@ -33,7 +33,7 @@ function LivePlanEditor({ day, editing, onEditing, onAdd }: { day: DayKey; editi
 export function GymModeCard() {
   const { colors, accentKey } = useTheme();
   const lift = partColors(accentKey).lift;
-  const { gymPlan, setGymPlan } = useAppData();
+  const { gymPlan, setGymPlan } = useGymSetup();
   const { all, start, addLift } = useGymActions();
   const liveDay = useGymSelector(selLiveDay);
   const week = weekStrip(gymPlan);

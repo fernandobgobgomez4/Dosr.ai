@@ -23,7 +23,7 @@ import { A, Btn, IconBtn, useKit, useOnAccent } from '../nutrition/kit';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partAccents, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
+import { useLiftSessions, usePrefs, useGymSetup, useBodyLogs } from '../../lib/AppDataContext';
 import { useLocalUserId, scopedKey } from '../../lib/localUserId';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, beatsPR, estimate1RM, priorBest1RM, type LiftExercise } from '../../lib/lifts';
 import { liftAnim } from '../../lib/liftAnim';
@@ -83,7 +83,7 @@ function useOnLift() {
 }
 
 function useUnits() {
-  const { unitSystem } = useAppData();
+  const { unitSystem } = usePrefs();
   const lb = unitSystem === 'imperial';
   const shown = (kg: number) => roundWeight(lb ? kg * LB : kg, lb ? 'lb' : 'kg');
   return { lb, unit: lb ? 'lb' : 'kg', shown };
@@ -112,7 +112,7 @@ export function GymHost() {
   // quietly: on a cold start, on coming back to the app, and while it sits open.
   // Only once the saved plan has loaded: finishing writes the plan, and a write before it loads
   // would replace the user's plan with the default (verifier, 11-17).
-  const { hydrated: dataReady } = useAppData();
+  const { hydrated: dataReady } = usePrefs();
   useEffect(() => {
     if (!dataReady) return;
     const check = () => {
@@ -181,7 +181,7 @@ function GymScreen() {
 // opens the same End sheet as the Plan sheet, so one stray tap never ends a workout.
 const TopBar = memo(function TopBar({ day, startedAt, onPlan, onEnd }: { day: DayKey; startedAt: number; onPlan: () => void; onEnd: () => void }) {
   const { colors } = useTheme();
-  const { gymPlan } = useAppData();
+  const { gymPlan } = useGymSetup();
   const lift = partColors(useTheme().accentKey).lift;
   const onLift = useOnLift();
   const [now, setNow] = useState(Date.now());
@@ -219,7 +219,9 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
   const insets = useSafeAreaInsets();
   const lift = partColors(accentKey).lift;
-  const { weights, unitSystem, machineSetups, customExercises, gymPlan } = useAppData();
+  const { weights } = useBodyLogs();
+  const { machineSetups, customExercises, gymPlan } = useGymSetup();
+  const { unitSystem } = usePrefs();
   const { liftSessions } = useLiftSessions();
   const { all, logSet, undoSet, editSet, fixSet, setCount } = useGymActions();
   // Fixing a set already Done, the Log a lift sheet's edit-a-set (11-11): tap it on the ladder, the
@@ -710,7 +712,7 @@ function SwapSheet({ w, enter, onClose, onPickOwn }: { w: GymWorkout; enter: boo
  *  it is minutes, not sets, so it can't run as a Gym Mode lift. */
 export function LiftPickerList({ exclude, prefer, actionLabel, onPick, onCardio }: { exclude: string[]; prefer?: string; actionLabel: string; onPick: (ex: LiftExercise) => void; onCardio?: () => void }) {
   const { colors } = useTheme();
-  const { customExercises } = useAppData();
+  const { customExercises } = useGymSetup();
   const { liftSessions } = useLiftSessions();
   const { all } = useGymActions();
   const [q, setQ] = useState('');
@@ -781,7 +783,7 @@ function PickSheet({ w, mode, enter, onClose, onBack, onCardio }: { w: GymWorkou
 }
 
 function PlanSheet({ w, hidden, enter, editing, onEditing, onClose, onEnd, onAdd, onSplit }: { w: GymWorkout; hidden: boolean; enter: boolean; editing: boolean; onEditing: (on: boolean) => void; onClose: () => void; onEnd: () => void; onAdd: () => void; onSplit: () => void }) {
-  const { gymPlan } = useAppData();
+  const { gymPlan } = useGymSetup();
   const lift = partColors(useTheme().accentKey).lift;
   const onLift = useOnLift();
   return (
@@ -808,7 +810,7 @@ function PlanSheet({ w, hidden, enter, editing, onEditing, onClose, onEnd, onAdd
 // state kept in here would be lost on the way back (remount audit #1).
 export function PlanEditor({ day, live, editing, onEditing, onAdd, onSplit }: { day: DayKey; live?: GymWorkout | null; editing: boolean; onEditing: (on: boolean) => void; onAdd: () => void; onSplit?: () => void }) {
   const { colors } = useTheme();
-  const { gymPlan } = useAppData();
+  const { gymPlan } = useGymSetup();
   const { all, removeLift, setCount, moveLift } = useGymActions();
   const { shown, unit } = useUnits();
   // Drag to reorder (handle on the right while editing). Live workout = today only; planner = the plan.
@@ -984,7 +986,7 @@ function Summary({ w }: { w: GymWorkout }) {
   const { colors, accentKey } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
   const insets = useSafeAreaInsets();
-  const { gymPlan } = useAppData();
+  const { gymPlan } = useGymSetup();
   const { all } = useGymActions();
   const { shown, unit } = useUnits();
   const lift = partColors(accentKey).lift;
@@ -1052,7 +1054,7 @@ function GymPillLive({ w }: { w: GymWorkout }) {
   const { colors, accentKey } = useTheme();
   const lift = partColors(accentKey).lift;
   const rest = useRest();
-  const { customExercises } = useAppData();
+  const { customExercises } = useGymSetup();
   const [, tick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 1000);
@@ -1090,7 +1092,7 @@ function GymPillLive({ w }: { w: GymWorkout }) {
 
 /** Today's day for the Home card: the live workout's, else the next one in order; `rest` on an off weekday. */
 export function useGymToday() {
-  const { gymPlan } = useAppData();
+  const { gymPlan } = useGymSetup();
   const { liftSessions } = useLiftSessions();
   const w = useGymSelector(selGymBrief, sameGymBrief);
   const ds0 = (() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; })();

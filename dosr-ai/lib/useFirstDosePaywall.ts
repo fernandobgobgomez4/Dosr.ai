@@ -13,7 +13,7 @@
 // entitlement wasn't known yet) is a miss: the sheet is about Entry #1 and is
 // never shown for Entry #2.
 import { useCallback, useEffect } from 'react';
-import { useAppData } from './AppDataContext';
+import { useDoses, usePrefs } from './AppDataContext';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { usePersistentState } from './storage';
 import { useRevenueCat } from './RevenueCatContext';
@@ -61,7 +61,8 @@ function firstDoseSkip(known: boolean, paid: boolean, budgetLeft: boolean) {
 }
 
 export function useFirstDosePaywall() {
-  const { doses, hydrated } = useAppData();
+  const { doses } = useDoses();
+  const { hydrated } = usePrefs();
   const { userId, hydrated: userHydrated } = useLocalUserId();
   const [shown, setShown, shownHydrated] = usePersistentState<boolean>(
     scopedKey('firstDosePaywallShown', userId),

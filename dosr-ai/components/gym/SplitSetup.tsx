@@ -11,7 +11,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { track } from '../../lib/analytics';
-import { useAppData } from '../../lib/AppDataContext';
+import { useGymSetup } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES } from '../../lib/lifts';
 import { BEST_FIT, DAY_NAME, DEFAULT_DAYS, SPLITS, liftsFor, splitWhy, type GymPlan, type SplitKey } from '../../lib/gymPlan';
 import { gymState, useGymLive } from '../../lib/gymSession';
@@ -27,7 +27,7 @@ function weekOf(split: SplitKey, days: boolean[]) {
 
 export function SplitSetupSheet({ inline, enter, onClose }: { inline?: boolean; enter?: boolean; onClose: () => void }) {
   const { colors } = useTheme();
-  const { gymPlan, setGymPlan } = useAppData();
+  const { gymPlan, setGymPlan } = useGymSetup();
   const gymLive = useGymLive();
   const startSplit: Fixed = gymPlan.pending?.split && gymPlan.pending.split !== 'custom' ? gymPlan.pending.split : gymPlan.split === 'custom' ? 'ppl' : gymPlan.split;
   const startDays = gymPlan.pending?.days ?? gymPlan.days;
@@ -145,7 +145,7 @@ function StepDays({ count, days, onToggle }: { count: number; days: boolean[]; o
 
 function StepReview({ split, days, live }: { split: Fixed; days: boolean[]; live: boolean }) {
   const { colors } = useTheme();
-  const { gymPlan } = useAppData();
+  const { gymPlan } = useGymSetup();
   const week = weekOf(split, days);
   const name = (id: string) => LIFT_EXERCISES.find((e) => e.id === id)?.l ?? id;
   return (

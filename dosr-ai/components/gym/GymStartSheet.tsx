@@ -8,7 +8,7 @@ import { Icon } from '../Icon';
 import { LiteSheet } from '../home/LiteSheet';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
-import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
+import { useLiftSessions, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { dayName, lastTop, liftsFor, nextDay, splitName, type DayKey } from '../../lib/gymPlan';
 import { LiftPickerList, PlanEditor } from './GymMode';
 import { useGymActions } from './useGymActions';
@@ -27,8 +27,9 @@ import { useStepsToday } from '../../lib/health';
  *  that is today's day, not the next one in the split); Start Gym Mode opens on it. */
 export function GymStartSheet({ above, onClose, onLogOne, focus, forDay }: { above?: React.ReactNode; onClose: () => void; onLogOne: () => void; focus?: string; forDay?: DayKey | null }) {
   const { colors, accentKey } = useTheme();
-  const { gymPlan, setLiftSessions, unitSystem, customExercises } = useAppData();
-  const { liftSessions } = useLiftSessions();
+  const { gymPlan, customExercises } = useGymSetup();
+  const { unitSystem } = usePrefs();
+  const { setLiftSessions, liftSessions } = useLiftSessions();
   // E11 (his D7 pick D1): the session "Repeat last" wrote, so the same line can undo it.
   const [repeated, setRepeated] = useState<LiftSession | null>(null);
   const lastRepeatAt = useRef(0);

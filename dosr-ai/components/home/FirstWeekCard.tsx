@@ -12,7 +12,7 @@ import { EMBER, INKS } from '../StreakFlame';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData, useLiftSessions, useFoodLogs } from '../../lib/AppDataContext';
+import { useLiftSessions, useFoodLogs, useDoses, useBodyLogs } from '../../lib/AppDataContext';
 import { useCheckIns } from '../../lib/progress/checkins';
 import { useProfile } from '../../lib/profile';
 import { useWater } from '../../lib/water';
@@ -50,7 +50,8 @@ export function FirstWeekCard({ onLog }: { onLog: () => void }) {
 function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: string; onLog: () => void }) {
   const { colors, themeKey } = useTheme();
   const router = useRouter();
-  const { doses, weights, symptomEntries, siteLogs, progressPhotos } = useAppData();
+  const { doses, siteLogs } = useDoses();
+  const { weights, symptomEntries, progressPhotos } = useBodyLogs();
   const { checkins } = useCheckIns();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();

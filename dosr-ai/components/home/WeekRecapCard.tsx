@@ -12,7 +12,7 @@ import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData, useLiftSessions, useFoodLogs } from '../../lib/AppDataContext';
+import { useLiftSessions, useFoodLogs, useDoses, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { useWater } from '../../lib/water';
 import { useProfile } from '../../lib/profile';
 import { usePersistentState } from '../../lib/storage';
@@ -23,7 +23,9 @@ import { recapText, weekRecap } from '../../lib/weekRecap';
 
 export function WeekRecapCard({ streak }: { streak: number }) {
   const { colors } = useTheme();
-  const { doses, customExercises, unitSystem } = useAppData();
+  const { doses } = useDoses();
+  const { customExercises } = useGymSetup();
+  const { unitSystem } = usePrefs();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const water = useWater();

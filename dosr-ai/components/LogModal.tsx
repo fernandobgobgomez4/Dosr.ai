@@ -29,7 +29,7 @@ import { amountRatio, doseKey, dosesUsed, left, nextVial, sameCompound, shelfCom
 import { VialGlyph } from './VialGlyph';
 import { vialDrawText } from './SyringeBody';
 import { searchCompounds } from '../lib/compoundSearch';
-import { useAppData, type CustomCompound, type Protocol } from '../lib/AppDataContext';
+import { type CustomCompound, type Protocol, useDoses, useFoodSetup } from '../lib/AppDataContext';
 import { daysBetween, localDateStr, parseLocalDate } from '../lib/dates';
 import {
   INJECTION_SITES,
@@ -143,7 +143,8 @@ export function LogModal({
   const { colors } = useTheme();
   const onAccent = useOnAccent();
   const router = useRouter();
-  const { doses, siteLogs, restPeriods, demographics } = useAppData();
+  const { doses, siteLogs, restPeriods } = useDoses();
+  const { demographics } = useFoodSetup();
   const { vials, takeLive } = useVials();
   const today = localDateStr();
   const gender: 'male' | 'female' = demographics?.gender === 'female' ? 'female' : 'male';

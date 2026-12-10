@@ -9,7 +9,7 @@ import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, MACRO, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
+import { useLiftSessions, useDoses, useStack } from '../../lib/AppDataContext';
 import { useNutrition } from '../../lib/nutritionPlan';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { useToday } from '../../lib/useToday';
@@ -24,7 +24,8 @@ const LIFT_NUDGE = 2;
 export function FocusCard({ onShowLift, onLogBP, onLogFood }: { onShowLift: () => void; onLogBP: () => void; onLogFood: () => void }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const { protocols, doses, customCompounds, bloodworkDraws } = useAppData();
+  const { doses } = useDoses();
+  const { protocols, customCompounds, bloodworkDraws } = useStack();
   const { liftSessions } = useLiftSessions();
   const n = useNutrition();
   const { latest } = useBloodPressure();

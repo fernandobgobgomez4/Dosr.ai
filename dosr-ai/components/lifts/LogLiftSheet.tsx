@@ -43,7 +43,7 @@ import {
   type LiftSet,
 } from '../../lib/lifts';
 import { localDateStr } from '../../lib/dates';
-import { useAppData } from '../../lib/AppDataContext';
+import { useBodyLogs, useGymSetup, useLiftSessions } from '../../lib/AppDataContext';
 import { rememberedBar, routeFor, setupFieldsFor, type LoaderKind } from '../../lib/liftLoaders';
 import { barsFor, barbellTotal, plateUnit, roundWeight, splitBarbell, splitPerSide } from '../../lib/plates';
 import { AssistLoader, ASSIST_STEPS, snapAssist } from './AssistLoader';
@@ -380,7 +380,9 @@ export function LogLiftSheet({
 }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
-  const { machineSetups, setMachineSetups, weights, setWeights, setLiftSessions } = useAppData();
+  const { weights, setWeights } = useBodyLogs();
+  const { machineSetups, setMachineSetups } = useGymSetup();
+  const { setLiftSessions } = useLiftSessions();
   // Swipe down closes (Alex 1.0.5), from the log and the exercise picker alike.
   // Sets added here are never thrown away by a stray tap, a swipe or Android back: closing a new
   // log that has sets saves it (same rule as Gym Mode and the Home quick logger). Edits still cancel.

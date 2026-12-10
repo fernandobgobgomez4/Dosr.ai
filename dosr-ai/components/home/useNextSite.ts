@@ -2,13 +2,14 @@
 // NextDoseCard; the Home screen still uses it to prefill Log Dose.
 import { useMemo } from 'react';
 import { useSitePositions } from '../BodyMap';
-import { useAppData } from '../../lib/AppDataContext';
+import { useDoses, useFoodSetup } from '../../lib/AppDataContext';
 import { allSiteStatuses, nextSite, type InjectionSite } from '../../lib/sites';
 import { rotationNext, rotationSites, useSiteRotation } from '../../lib/siteRotation';
 
 /** The site Log Dose would suggest for this compound (saved rotation first, then the ranked pick). */
 export function useNextSite(compound: string | undefined, route = 'SubQ') {
-  const { siteLogs, restPeriods, demographics } = useAppData();
+  const { siteLogs, restPeriods } = useDoses();
+  const { demographics } = useFoodSetup();
   const gender: 'male' | 'female' = demographics?.gender === 'female' ? 'female' : 'male';
   const { sites } = useSitePositions(gender);
   const { rotation } = useSiteRotation();

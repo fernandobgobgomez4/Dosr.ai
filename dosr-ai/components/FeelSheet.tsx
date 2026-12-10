@@ -7,7 +7,7 @@ import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
-import { useAppData } from '../lib/AppDataContext';
+import { useBodyLogs } from '../lib/AppDataContext';
 import { localDateStr } from '../lib/dates';
 import { nowHHMM } from './TimePickerField';
 
@@ -48,7 +48,7 @@ export function FeelSheet({
   const chips: { l: string; id: string | null; note?: string }[] = variant === 'mood' ? MOOD_CHIPS : CHIPS;
   const none = chips.find((c) => c.id === null)!.l;
   const { colors } = useTheme();
-  const { addSymptomEntry } = useAppData();
+  const { addSymptomEntry } = useBodyLogs();
   const [picked, setPicked] = useState<string[]>([]);
 
   const done = () => {

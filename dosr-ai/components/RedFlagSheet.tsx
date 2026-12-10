@@ -9,7 +9,7 @@ import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
-import { useAppData } from '../lib/AppDataContext';
+import { useDoses, useStack } from '../lib/AppDataContext';
 import { localDateStr, parseLocalDate } from '../lib/dates';
 import { RED_FLAGS } from '../lib/aasMode';
 
@@ -20,7 +20,8 @@ const fmtDay = (d: string) => parseLocalDate(d).toLocaleDateString(undefined, { 
 export function RedFlagSheet({ onClose }: { onClose: () => void }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { doses, protocols } = useAppData();
+  const { doses } = useDoses();
+  const { protocols } = useStack();
   const [stage, setStage] = useState<Stage>({ kind: 'list' });
 
   // Everything in their stacks + anything dosed in the last 90 days, newest first.

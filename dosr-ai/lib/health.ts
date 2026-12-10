@@ -12,7 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { HEALTH_SYNC } from './featureFlags';
 import { localDateStr } from './dates';
 import type { WeightEntry } from './lifts';
-import { useAppData } from './AppDataContext';
+import { useBodyLogs, usePrefs } from './AppDataContext';
 import { gymState, useGymSelector } from './gymSession';
 import { notice } from './dialogs';
 
@@ -402,7 +402,8 @@ export function useStepsToday(): number | null {
  * shows the one "connect" ask after a first workout, once Gym Mode and its summary have closed.
  */
 export function useHealthSync() {
-  const { setWeights, hydrated: weightsHydrated } = useAppData();
+  const { setWeights } = useBodyLogs();
+  const { hydrated: weightsHydrated } = usePrefs();
   const { connected, loaded: ready } = useHealth();
   const gymBusy = useGymSelector((s) => s.open || !!s.ended || !!s.workout);
 

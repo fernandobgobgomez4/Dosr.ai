@@ -42,7 +42,7 @@ import {
   type MarkerMeta,
 } from '../lib/bloodworkPanels';
 import { roundLab, toOurUnit, unitChoices } from '../lib/labUnits';
-import { useAppData } from '../lib/AppDataContext';
+import { useFoodSetup } from '../lib/AppDataContext';
 import { scanBloodworkPhoto } from '../lib/scanBloodwork';
 import { usePersistentState } from '../lib/storage';
 import { useLocalUserId, scopedKey } from '../lib/localUserId';
@@ -184,7 +184,7 @@ export function BloodworkUploadSheet({
         .map(([id, mt]) => [id, { low: mt.low, high: mt.high }]),
     ),
   );
-  const { demographics } = useAppData();
+  const { demographics } = useFoodSetup();
   const sex = demographics?.gender ?? undefined;
   // Local (not UTC) today, so the default never shows the wrong day near midnight.
   const [drawDate, setDrawDate] = useState(() => editing?.date ?? localDateStr());

@@ -5,7 +5,7 @@
 // days are counted once, two lessons in a day still count once. No separate lesson streak.
 // A progress photo or a weekly check-in is a log too (E27, 12-10): it keeps its day alive, the day it's dated.
 import { useCallback, useMemo } from 'react';
-import { useAppData, useWaterCount, useLiftSessions, useFoodLogs } from './AppDataContext';
+import { useWaterCount, useLiftSessions, useFoodLogs, useDoses, useStack, useBodyLogs } from './AppDataContext';
 import { localDateStr } from './dates';
 import { useToday } from './useToday';
 import { useLessonReadDates } from './learn/progress';
@@ -14,7 +14,9 @@ import { computeStreak, computeStreakDetail, type Dose, type StreakDetail, type 
 import { photoAddedDay } from './lifts';
 
 export function useStreak(): { streak: number; detail: StreakDetail; streakWith: (dose: Dose) => number } {
-  const { doses, protocols, weights, symptomEntries, siteLogs, progressPhotos } = useAppData();
+  const { doses, siteLogs } = useDoses();
+  const { protocols } = useStack();
+  const { weights, symptomEntries, progressPhotos } = useBodyLogs();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const { water, waterDate } = useWaterCount();

@@ -10,7 +10,7 @@ import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
-import { useAppData } from '../lib/AppDataContext';
+import { useAppData, useFoodSetup, useStack } from '../lib/AppDataContext';
 import { parseLocalDate } from '../lib/dates';
 import { BLOODWORK_PANELS, judgeMarker, rangeFor, rangeText, statusColor, statusLabel, type Marker, type MarkerMeta } from '../lib/bloodworkPanels';
 import { DemographicsSheet } from './DemographicsSheet';
@@ -34,7 +34,7 @@ function Sheet({ onClose, children }: { onClose: () => void; children: React.Rea
 
 /** Latest value of each marker across all draws (a draw rarely has everything). */
 export function useLatestMarkers(ids: readonly string[]) {
-  const { bloodworkDraws } = useAppData();
+  const { bloodworkDraws } = useStack();
   return useMemo(() => {
     const draws = [...(bloodworkDraws || [])].sort((a, b) => (a.date < b.date ? 1 : -1));
     const out: Record<string, { v: number; date: string; meta?: MarkerMeta }> = {};
@@ -81,7 +81,7 @@ export function AASLabsSheet({ onClose }: { onClose: () => void }) {
   const { colors } = useTheme();
   const router = useRouter();
   const latest = useLatestMarkers(AAS_LAB_IDS);
-  const sex = useAppData().demographics?.gender ?? undefined;
+  const sex = useFoodSetup().demographics?.gender ?? undefined;
   const dates = Object.values(latest).map((x) => x.date).sort();
   const last = dates[dates.length - 1];
 

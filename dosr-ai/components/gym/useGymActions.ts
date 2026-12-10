@@ -4,7 +4,7 @@
 // exactly where the Log a lift sheet puts them, so Progress and Tracked lifts read them unchanged.
 import { useCallback, useRef } from 'react';
 import { flushPersistentWrites } from '../../lib/storage';
-import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
+import { useLiftSessions, useBodyLogs, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES, priorBest1RM, sessionIsPR, type LiftExercise, type LiftSession } from '../../lib/lifts';
 import { routeFor } from '../../lib/liftLoaders';
 import { plateUnit, barsFor } from '../../lib/plates';
@@ -54,8 +54,10 @@ export const UNDO_SET_MS = 5000;
 export const canUndoSet = () => !!lastDone && Date.now() - lastDone.at < UNDO_SET_MS && gymState().workout?.id === lastDone.workoutId;
 
 export function useGymActions() {
-  const { setLiftSessions, customExercises, unitSystem, machineSetups, gymPlan, setGymPlan, weights } = useAppData();
-  const { liftSessions } = useLiftSessions();
+  const { weights } = useBodyLogs();
+  const { customExercises, machineSetups, gymPlan, setGymPlan } = useGymSetup();
+  const { unitSystem } = usePrefs();
+  const { setLiftSessions, liftSessions } = useLiftSessions();
   // Latest body weight (kg), for assisted lifts: load = body weight − assist, as the log sheet stores it.
   const bwKg = weights.length ? weights.slice().sort((a, b) => a.date.localeCompare(b.date))[weights.length - 1].kg : null;
   const all: LiftExercise[] = [...LIFT_EXERCISES, ...customExercises];

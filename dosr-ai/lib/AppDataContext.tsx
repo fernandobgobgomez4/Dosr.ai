@@ -265,6 +265,32 @@ export type FoodSetupValue = Pick<
   'nutritionGoals' | 'setNutritionGoals' | 'nutritionCustomFoods' | 'setNutritionCustomFoods' | 'foodFavorites' | 'setFoodFavorites' | 'demographics'
 >;
 const FoodSetupContext = createContext<FoodSetupValue | null>(null);
+// D34: the slices Home's cards read, so a dose only re-renders what shows doses, and so on.
+export type DosesValue = Pick<
+  AppDataValue,
+  'doses' | 'setDoses' | 'addDose' | 'removeDose' | 'editDose' | 'siteLogs' | 'setSiteLogs' | 'restPeriods' | 'setRestPeriods'
+>;
+const DosesContext = createContext<DosesValue | null>(null);
+export type StackValue = Pick<
+  AppDataValue,
+  'protocols' | 'setProtocols' | 'addProtocol' | 'removeProtocol' | 'updateProtocol' | 'customCompounds' | 'setCustomCompounds' | 'addCustomCompound' | 'bloodworkDraws' | 'setBloodworkDraws'
+>;
+const StackContext = createContext<StackValue | null>(null);
+export type BodyLogsValue = Pick<
+  AppDataValue,
+  'weights' | 'setWeights' | 'symptomEntries' | 'setSymptomEntries' | 'addSymptomEntry' | 'progressPhotos' | 'setProgressPhotos'
+>;
+const BodyLogsContext = createContext<BodyLogsValue | null>(null);
+export type GymSetupValue = Pick<
+  AppDataValue,
+  'gymPlan' | 'setGymPlan' | 'customExercises' | 'setCustomExercises' | 'machineSetups' | 'setMachineSetups'
+>;
+const GymSetupContext = createContext<GymSetupValue | null>(null);
+export type PrefsValue = Pick<
+  AppDataValue,
+  'unitSystem' | 'setUnitSystem' | 'hydrated'
+>;
+const PrefsContext = createContext<PrefsValue | null>(null);
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
   // Every field below is namespaced per account — see lib/localUserId.ts and
@@ -844,12 +870,31 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [nutritionGoals, setNutritionGoals, nutritionCustomFoods, setNutritionCustomFoods, foodFavorites, setFoodFavorites, demographics],
   );
 
+  const dosesValue = useMemo<DosesValue>(() => ({ doses, setDoses, addDose, removeDose, editDose, siteLogs, setSiteLogs, restPeriods, setRestPeriods }), [doses, setDoses, addDose, removeDose, editDose, siteLogs, setSiteLogs, restPeriods, setRestPeriods]);
+  const stackValue = useMemo<StackValue>(() => ({ protocols, setProtocols, addProtocol, removeProtocol, updateProtocol, customCompounds, setCustomCompounds, addCustomCompound, bloodworkDraws, setBloodworkDraws }), [protocols, setProtocols, addProtocol, removeProtocol, updateProtocol, customCompounds, setCustomCompounds, addCustomCompound, bloodworkDraws, setBloodworkDraws]);
+  const bodyLogsValue = useMemo<BodyLogsValue>(() => ({ weights, setWeights, symptomEntries, setSymptomEntries, addSymptomEntry, progressPhotos, setProgressPhotos }), [weights, setWeights, symptomEntries, setSymptomEntries, addSymptomEntry, progressPhotos, setProgressPhotos]);
+  const gymSetupValue = useMemo<GymSetupValue>(() => ({ gymPlan, setGymPlan, customExercises, setCustomExercises, machineSetups, setMachineSetups }), [gymPlan, setGymPlan, customExercises, setCustomExercises, machineSetups, setMachineSetups]);
+  const dataReady = value.hydrated;
+  const prefsValue = useMemo<PrefsValue>(() => ({ unitSystem, setUnitSystem, hydrated: dataReady }), [unitSystem, setUnitSystem, dataReady]);
+
   return (
     <AppDataContext.Provider value={value}>
       <WaterCountContext.Provider value={waterValue}>
         <LiftSessionsContext.Provider value={liftsValue}>
           <FoodLogsContext.Provider value={foodValue}>
-            <FoodSetupContext.Provider value={foodSetupValue}>{children}</FoodSetupContext.Provider>
+            <FoodSetupContext.Provider value={foodSetupValue}>
+              <DosesContext.Provider value={dosesValue}>
+                <StackContext.Provider value={stackValue}>
+                  <BodyLogsContext.Provider value={bodyLogsValue}>
+                    <GymSetupContext.Provider value={gymSetupValue}>
+                      <PrefsContext.Provider value={prefsValue}>
+                {children}
+                      </PrefsContext.Provider>
+                    </GymSetupContext.Provider>
+                  </BodyLogsContext.Provider>
+                </StackContext.Provider>
+              </DosesContext.Provider>
+            </FoodSetupContext.Provider>
           </FoodLogsContext.Provider>
         </LiftSessionsContext.Provider>
       </WaterCountContext.Provider>
@@ -887,6 +932,41 @@ export function useFoodLogs() {
 export function useFoodSetup() {
   const ctx = useContext(FoodSetupContext);
   if (!ctx) throw new Error('useFoodSetup must be used within <AppDataProvider>');
+  return ctx;
+}
+
+/** The dose slice (D34): logged doses, injection sites and site rest. Only its readers re-render when a dose is logged. */
+export function useDoses() {
+  const ctx = useContext(DosesContext);
+  if (!ctx) throw new Error('useDoses must be used within <AppDataProvider>');
+  return ctx;
+}
+
+/** The stack slice (D34): protocols, custom compounds and blood work. */
+export function useStack() {
+  const ctx = useContext(StackContext);
+  if (!ctx) throw new Error('useStack must be used within <AppDataProvider>');
+  return ctx;
+}
+
+/** The body slice (D34): weigh-ins, symptom check-ins and progress photos. */
+export function useBodyLogs() {
+  const ctx = useContext(BodyLogsContext);
+  if (!ctx) throw new Error('useBodyLogs must be used within <AppDataProvider>');
+  return ctx;
+}
+
+/** The gym-setup slice (D34): the Gym Mode plan, custom lifts and machine settings. */
+export function useGymSetup() {
+  const ctx = useContext(GymSetupContext);
+  if (!ctx) throw new Error('useGymSetup must be used within <AppDataProvider>');
+  return ctx;
+}
+
+/** The prefs slice (D34): units and the data-ready flag. Changes almost never. */
+export function usePrefs() {
+  const ctx = useContext(PrefsContext);
+  if (!ctx) throw new Error('usePrefs must be used within <AppDataProvider>');
   return ctx;
 }
 

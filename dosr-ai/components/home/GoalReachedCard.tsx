@@ -11,7 +11,7 @@ import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData } from '../../lib/AppDataContext';
+import { useBodyLogs, usePrefs } from '../../lib/AppDataContext';
 import { useProfile } from '../../lib/profile';
 import { goalWeightOf, useNutrition } from '../../lib/nutritionPlan';
 import { usePersistentState } from '../../lib/storage';
@@ -22,7 +22,8 @@ const NEAR_KG = 0.5;
 export function GoalReachedCard() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { weights, unitSystem } = useAppData();
+  const { weights } = useBodyLogs();
+  const { unitSystem } = usePrefs();
   const [profile] = useProfile();
   const { plan } = useNutrition();
   const { userId } = useLocalUserId();

@@ -8,7 +8,7 @@ import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData, useLiftSessions, useFoodLogs } from '../../lib/AppDataContext';
+import { useLiftSessions, useFoodLogs, useDoses } from '../../lib/AppDataContext';
 import { useWater } from '../../lib/water';
 import { BUNDLED_LESSONS } from '../../lib/learn/content';
 
@@ -52,7 +52,7 @@ export function GuideLesson({ id }: { id: string }) {
 /** Day 7: what they logged since onboarding, inside Next up. */
 export function GuideRecap({ start }: { start: string }) {
   const { colors } = useTheme();
-  const { doses } = useAppData();
+  const { doses } = useDoses();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const water = useWater();

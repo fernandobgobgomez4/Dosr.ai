@@ -16,7 +16,7 @@ import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { BP_TONE, bpCategory, useBloodPressure, type BPEntry } from '../../lib/bloodPressure';
 import { HCT, hctLines, hctNote, PHASE_COLOR, PHASE_LABEL, phaseBands, phaseTag, RECOVERY_LAB_IDS, type PhaseMark, type useAASMode } from '../../lib/aasMode';
 import { BLOODWORK_PANELS, judgeMarker } from '../../lib/bloodworkPanels';
-import { useAppData } from '../../lib/AppDataContext';
+import { useFoodSetup } from '../../lib/AppDataContext';
 import { AASLabsSheet, AddSexLine, PhaseSheet, useLatestMarkers } from '../AASSheets';
 import { RedFlagSheet } from '../RedFlagSheet';
 import { FeelSheet } from '../FeelSheet';
@@ -32,7 +32,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
   const { entries, latest } = useBloodPressure();
   const recovery = useLatestMarkers(RECOVERY_LAB_IDS);
   const hctVal = useLatestMarkers(HCT_IDS).hct;
-  const sex = useAppData().demographics?.gender ?? undefined;
+  const sex = useFoodSetup().demographics?.gender ?? undefined;
   const [sheet, setSheet] = useState<'labs' | 'phase' | 'red' | 'mood' | null>(null);
   const { cur, labs, years, suggestion } = mode;
   const pc = PHASE_COLOR[cur.phase];

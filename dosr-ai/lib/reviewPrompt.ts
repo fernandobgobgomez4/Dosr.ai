@@ -16,7 +16,7 @@ import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { useAutoPaywallBudget } from './autoPaywall';
 import { useProfile } from './profile';
-import { useAppData } from './AppDataContext';
+import { useDoses } from './AppDataContext';
 import { currentAppVersion } from './appRelease';
 
 export type ReviewMoment = 'pr' | 'first-week' | 'good-week';
@@ -39,7 +39,7 @@ export function useReviewPrompt() {
   const [asked, setAsked, hydrated] = usePersistentState<Asked>(scopedKey('reviewAsked', userId), null);
   const paywall = useAutoPaywallBudget();
   const [profile] = useProfile();
-  const { doses } = useAppData();
+  const { doses } = useDoses();
   const busy = useRef(false);
 
   return useCallback(

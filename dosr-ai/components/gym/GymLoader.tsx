@@ -11,7 +11,7 @@ import { Text, View } from 'react-native';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData } from '../../lib/AppDataContext';
+import { useBodyLogs, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES } from '../../lib/lifts';
 import { rememberedBar, routeFor } from '../../lib/liftLoaders';
 import { PLATES, barbellTotal, barsFor, plateUnit, splitBarbell, splitPerSide } from '../../lib/plates';
@@ -48,7 +48,9 @@ export const GymLoader = memo(function GymLoader({
   onAssist?: (a: number) => void;
   bwCommitRef?: React.MutableRefObject<(() => number | null) | null>; // the assisted box's commit-now
 }) {
-  const { unitSystem, customExercises, machineSetups, setMachineSetups, setWeights } = useAppData();
+  const { setWeights } = useBodyLogs();
+  const { customExercises, machineSetups, setMachineSetups } = useGymSetup();
+  const { unitSystem } = usePrefs();
   const unit = plateUnit(unitSystem);
   const ex = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === exerciseId);
   const { loader, family } = routeFor(ex, machineSetups[exerciseId]?.loader);
@@ -275,7 +277,7 @@ export const GymLoader = memo(function GymLoader({
 });
 
 /** One real step up on this lift's loader: the next pin, else the smallest pair of plates. */
-export function goStepFor(exerciseId: string, unitSystem: string, setups: ReturnType<typeof useAppData>['machineSetups'], custom: { id: string; equip: string }[]): number {
+export function goStepFor(exerciseId: string, unitSystem: string, setups: ReturnType<typeof useGymSetup>['machineSetups'], custom: { id: string; equip: string }[]): number {
   const unit = plateUnit(unitSystem);
   const ex = [...LIFT_EXERCISES, ...custom].find((e) => e.id === exerciseId);
   const { loader } = routeFor(ex, setups[exerciseId]?.loader);
