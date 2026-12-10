@@ -25,7 +25,7 @@ const EQUIP = ['barbell', 'dumbbell', 'cable', 'machine', 'bw'];
 export type Group = { id: string; title: string; note?: string; opts: { k: string; l: string }[] };
 export const GROUPS: Group[] = [
   { id: 'move', title: 'Movement', opts: MOVES.map((m) => ({ k: `move:${m.id}`, l: m.l })) },
-  { id: 'type', title: 'Type', note: 'Explosive: the Olympic lifts, push press, swings, plyo push-ups, burpees and sprints.', opts: [{ k: 'type:compound', l: 'Compound' }, { k: 'type:isolation', l: 'Isolation' }, { k: 'type:explosive', l: 'Explosive' }] },
+  { id: 'type', title: 'Type', note: 'Explosive: the Olympic lifts, push press, swings, plyo push-ups, burpees and sprints.', opts: [{ k: 'type:compound', l: 'Compound lift' }, { k: 'type:isolation', l: 'Isolation' }, { k: 'type:explosive', l: 'Explosive' }] },
   { id: 'equip', title: 'Equipment', opts: EQUIP.map((e) => ({ k: `equip:${e}`, l: LIFT_EQUIP_LABEL[e] ?? e })) },
   // "Core" is also a movement: the muscle reads "Core muscles" so two chips never look the same.
   { id: 'muscle', title: 'Muscle', opts: MUSCLES.map((m) => ({ k: `muscle:${m}`, l: m === 'Core' ? 'Core muscles' : m })) },
