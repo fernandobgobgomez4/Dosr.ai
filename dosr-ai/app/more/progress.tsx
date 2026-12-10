@@ -15,7 +15,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
-import { useOnAccent } from '../../components/nutrition/kit';
+import { Btn, useOnAccent } from '../../components/nutrition/kit';
+import { CardioSheet } from '../../components/lifts/CardioSheet';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
@@ -40,6 +41,7 @@ import { ThisWeekHero, TrackedPreviewCard } from '../../components/lifts/LiftsOv
 import { KingTop } from '../../components/lifts/KingTop';
 import type { DayKey } from '../../lib/gymPlan';
 import { GymStartSheet } from '../../components/gym/GymStartSheet';
+import { cardioLine } from '../../lib/cardio';
 import { useGymActions } from '../../components/gym/useGymActions';
 import { parseNum } from '../../lib/numericField';
 import { roundWeight } from '../../lib/plates';
@@ -334,6 +336,7 @@ export function ProgressScreen() {
   const { liftSessions, setLiftSessions, customExercises, setCustomExercises, unitSystem } = useAppData();
 
   const [showLiftLog, setShowLiftLog] = useState(false);
+  const [showCardio, setShowCardio] = useState(false);
   // E13: a lift tapped on K1 — Gym Mode jumps to it when a workout is live, else the start sheet opens on it.
   const [startLift, setStartLift] = useState<{ id: string; day: DayKey | null } | null>(null);
   const [logLiftId, setLogLiftId] = useState<string | undefined>(undefined);
@@ -450,6 +453,7 @@ export function ProgressScreen() {
                     Log a lift
                   </Text>
                 </Pressable>
+                <Btn label="Log cardio" size="md" style={{ marginTop: SPACE.sm }} onPress={() => setShowCardio(true)} left={<Icon name="plus" size={14} color={colors.white} strokeWidth={2.6} />} />
               </Animated.View>
 
               {/* This week (under Log a lift since K1): volume, the training calendar, streak, latest PR */}
@@ -509,6 +513,8 @@ export function ProgressScreen() {
                             }}
                           >
                             <Pressable
+                              // A cardio entry (D19) has no sets to edit: it reads as one line, and the × deletes it.
+                              disabled={!!s.cardio}
                               onPress={() => {
                                 haptic('light');
                                 setEditingSession(s);
@@ -558,6 +564,11 @@ export function ProgressScreen() {
                                   </View>
                                 ))}
                               </View>
+                              {s.cardio ? (
+                                <Text style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.mono, fontWeight: '600' }}>
+                                  {cardioLine(s.cardio, weightUnit === 'lb')}
+                                </Text>
+                              ) : (
                               <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.xs }}>
                                 <Text style={{ fontSize: SIZE.xs, color: colors.em, fontFamily: fonts.mono, fontWeight: '700' }}>
                                   top {top > 0 ? `${roundWeight(toDisplay(top), weightUnit)}${weightUnit}` : 'bw'}
@@ -567,6 +578,7 @@ export function ProgressScreen() {
                                   {weightUnit}
                                 </Text>
                               </View>
+                              )}
                             </Pressable>
                             <Pressable
                               onPress={() => {
@@ -620,6 +632,7 @@ export function ProgressScreen() {
         </Animated.View>
       </ScrollView>
 
+      {showCardio && <CardioSheet onClose={() => setShowCardio(false)} />}
       {startLift && (
         <GymStartSheet focus={startLift.id} forDay={startLift.day} onClose={() => setStartLift(null)} onLogOne={() => { setLogLiftId(startLift.id); setStartLift(null); setShowLiftLog(true); }} />
       )}

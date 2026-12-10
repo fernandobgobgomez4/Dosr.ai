@@ -20,6 +20,7 @@ import { supabase } from './supabase';
 import { pushChanged, swapRows } from './syncRows';
 import { uploadImage } from './storageUploads';
 import type { WeightEntry, LiftSession, CustomExercise, LiftSet, ProgressPhoto } from './lifts';
+import { reviveCardio } from './cardio';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const opt = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
@@ -76,13 +77,22 @@ export async function pullLiftSessions(userId: string): Promise<LiftSession[] | 
     return null;
   }
   const rows = (data ?? []) as Record<string, unknown>[];
-  return rows.map((row, i) => ({
-    id: str(row.local_id) || `lift_${Date.now()}_${i}`,
-    date: str(row.session_date),
-    exerciseId: str(row.exercise_id),
-    sets: reviveSets(row.sets),
-    notes: opt(row.notes),
-  }));
+  return rows.map((row, i) => {
+    const s: LiftSession = {
+      id: str(row.local_id) || `lift_${Date.now()}_${i}`,
+      date: str(row.session_date),
+      exerciseId: str(row.exercise_id),
+      sets: reviveSets(row.sets),
+      notes: opt(row.notes),
+    };
+    // A cardio entry rides in the sets jsonb as [{ cardio }] (no migration): lift it back out.
+    const cardio = Array.isArray(row.sets) && row.sets.length === 1 ? reviveCardio((row.sets[0] as Record<string, unknown> | null)?.cardio) : null;
+    if (cardio) {
+      s.sets = [];
+      s.cardio = cardio;
+    }
+    return s;
+  });
 }
 
 // Uploads only what changed since `prev` (the last confirmed push): lib/syncRows.ts.
@@ -92,7 +102,7 @@ export async function pushLiftSessions(userId: string, sessions: LiftSession[], 
     local_id: s.id,
     session_date: s.date || null,
     exercise_id: s.exerciseId || null,
-    sets: Array.isArray(s.sets) ? s.sets : [],
+    sets: s.cardio ? [{ cardio: s.cardio }] : Array.isArray(s.sets) ? s.sets : [],
     notes: s.notes || null,
   });
   const ok = await pushChanged('lift_sessions', userId, sessions.map(toRow), prev ? prev.map(toRow) : null, '[progressSync] lifts');

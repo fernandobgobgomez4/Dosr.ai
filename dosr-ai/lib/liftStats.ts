@@ -141,7 +141,7 @@ export function thisWeek(sessions: LiftSession[], today = localDateStr()): WeekS
   const week = sessions.filter((s) => validDate(s.date) && s.date >= start && s.date <= today);
   return {
     volume: week.reduce((sum, s) => sum + sessionVolume(s.sets), 0),
-    lifts: new Set(week.map((s) => s.exerciseId)).size,
+    lifts: new Set(week.filter((s) => !s.cardio).map((s) => s.exerciseId)).size, // cardio (D19) isn't a lift
     days: new Set(week.map((s) => s.date)).size,
   };
 }

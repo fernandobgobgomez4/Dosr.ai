@@ -144,8 +144,8 @@ export function buildCoachReply(text: string, ctx: CoachContext): string {
       : null;
 
   const lastLift =
-    ctx.liftSessions.length > 0
-      ? [...ctx.liftSessions].sort((a, b) => b.date.localeCompare(a.date))[0]
+    ctx.liftSessions.some((s) => s.sets.length > 0)
+      ? [...ctx.liftSessions].filter((s) => s.sets.length > 0).sort((a, b) => b.date.localeCompare(a.date))[0] // strength only, not cardio (D19)
       : null;
 
   // ── Streak / adherence ─────────────────────────────────────────────────────

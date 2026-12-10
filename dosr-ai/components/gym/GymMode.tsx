@@ -53,8 +53,13 @@ import {
 import { GymLoader, LoaderNote, goStepFor } from './GymLoader';
 import { roundWeight } from '../../lib/plates';
 import { InSheet } from './InSheet';
+import { CardioSheet } from '../lifts/CardioSheet';
+
 import { canUndoSet, UNDO_SET_MS, useGymActions } from './useGymActions';
 import { SplitSetupSheet } from './SplitSetup';
+
+/** Search words that keep the Cardio row in Add a lift (cardio isn't in the lift list itself). */
+const CARDIO_WORDS = ['cardio', 'walk', 'walking', 'run', 'running', 'bike', 'cycling', 'incline', 'treadmill', 'row', 'rowing', 'stairs', 'stairmaster', 'elliptical', 'jog'];
 
 // Built-in lifts by id, built once: the pill reads one name every second (C2 #27).
 const BUILTIN_BY_ID = new Map(LIFT_EXERCISES.map((e) => [e.id, e]));
@@ -127,7 +132,7 @@ export function GymHost() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-type GymSheet = null | 'swap' | 'plan' | 'end' | 'pick' | 'add' | 'split';
+type GymSheet = null | 'swap' | 'plan' | 'end' | 'pick' | 'add' | 'split' | 'cardio';
 function GymScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -148,7 +153,7 @@ function GymScreen() {
   const openSwap = useCallback(() => setSheet('swap'), [setSheet]);
   const openEnd = useCallback(() => setSheet('end'), [setSheet]);
   // Android back: an open sheet closes first; then Gym Mode minimises (never ends).
-  const back = () => (sheet ? setSheet(sheet === 'pick' ? 'swap' : sheet === 'add' ? 'plan' : null) : g.ended ? closeSummary() : minimizeGym());
+  const back = () => (sheet ? setSheet(sheet === 'pick' ? 'swap' : sheet === 'add' ? 'plan' : sheet === 'cardio' ? 'add' : null) : g.ended ? closeSummary() : minimizeGym());
   return (
     <Modal visible transparent animationType="slide" onRequestClose={back} statusBarTranslucent>
       <SheetRoot>
@@ -159,9 +164,10 @@ function GymScreen() {
           {g.ended ? <Summary w={g.ended} /> : w ? <SetScreen w={w} onSwap={openSwap} /> : null}
           {w && sheet === 'swap' && <SwapSheet w={w} enter={!hop} onClose={() => setSheet(null)} onPickOwn={() => setSheet('pick')} />}
           {w && sheet === 'pick' && <PickSheet w={w} mode="swap" enter={!hop} onClose={() => setSheet(null)} onBack={() => setSheet('swap')} />}
-          {w && sheet === 'add' && <PickSheet w={w} mode="add" enter={!hop} onClose={() => setSheet('plan')} onBack={() => setSheet('plan')} />}
+          {w && sheet === 'add' && <PickSheet w={w} mode="add" enter={!hop} onClose={() => setSheet('plan')} onBack={() => setSheet('plan')} onCardio={() => setSheet('cardio')} />}
+          {w && sheet === 'cardio' && <CardioSheet inline enter={!hop} onClose={() => setSheet(null)} onBack={() => setSheet('add')} />}
           {/* Plan stays mounted (hidden) under Add a lift, so it comes back at the same scroll (audit #1). */}
-          {w && (sheet === 'plan' || sheet === 'add') && <PlanSheet w={w} hidden={sheet === 'add'} enter={!hop} editing={planEditing} onEditing={setPlanEditing} onClose={() => setSheet(null)} onEnd={() => setSheet('end')} onAdd={() => setSheet('add')} onSplit={() => setSheet('split')} />}
+          {w && (sheet === 'plan' || sheet === 'add' || sheet === 'cardio') && <PlanSheet w={w} hidden={sheet !== 'plan'} enter={!hop} editing={planEditing} onEditing={setPlanEditing} onClose={() => setSheet(null)} onEnd={() => setSheet('end')} onAdd={() => setSheet('add')} onSplit={() => setSheet('split')} />}
           {w && sheet === 'end' && <EndSheet w={w} enter={!hop} onClose={() => setSheet(null)} />}
           {sheet === 'split' && <SplitSetupSheet inline enter={!hop} onClose={() => setSheet(null)} />}
         </Animated.View>
@@ -699,7 +705,9 @@ function SwapSheet({ w, enter, onClose, onPickOwn }: { w: GymWorkout; enter: boo
 }
 
 /** Search every lift: swap the one on screen, or add to today. */
-export function LiftPickerList({ exclude, prefer, actionLabel, onPick }: { exclude: string[]; prefer?: string; actionLabel: string; onPick: (ex: LiftExercise) => void }) {
+/** onCardio (D19): a Cardio row on top that opens the cardio logger. Cardio stays out of the lift list itself:
+ *  it is minutes, not sets, so it can't run as a Gym Mode lift. */
+export function LiftPickerList({ exclude, prefer, actionLabel, onPick, onCardio }: { exclude: string[]; prefer?: string; actionLabel: string; onPick: (ex: LiftExercise) => void; onCardio?: () => void }) {
   const { colors } = useTheme();
   const { liftSessions, customExercises } = useAppData();
   const { all } = useGymActions();
@@ -723,6 +731,15 @@ export function LiftPickerList({ exclude, prefer, actionLabel, onPick }: { exclu
         returnKeyType="search"
         style={{ height: 44, borderRadius: RADIUS.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, color: colors.white, paddingHorizontal: SPACE.lg, fontSize: SIZE.md, fontFamily: fonts.medium }}
       />
+      {onCardio && (!q.trim() || CARDIO_WORDS.some((x) => x.startsWith(q.trim().toLowerCase()))) && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight list row */, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, backgroundColor: colors.card }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>Cardio</Text>
+            <Text numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>Walk, run, bike, row, stairs · minutes</Text>
+          </View>
+          <Btn label="Log" size="sm" onPress={onCardio} />
+        </View>
+      )}
       <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
         {list.map((e, k) => (
           <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight list row */, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
@@ -739,7 +756,7 @@ export function LiftPickerList({ exclude, prefer, actionLabel, onPick }: { exclu
   );
 }
 
-function PickSheet({ w, mode, enter, onClose, onBack }: { w: GymWorkout; mode: 'swap' | 'add'; enter: boolean; onClose: () => void; onBack: () => void }) {
+function PickSheet({ w, mode, enter, onClose, onBack, onCardio }: { w: GymWorkout; mode: 'swap' | 'add'; enter: boolean; onClose: () => void; onBack: () => void; onCardio?: () => void }) {
   const { swap, addLift, all } = useGymActions();
   const L = w.lifts[w.li];
   const ex = all.find((e) => e.id === L.exerciseId);
@@ -749,6 +766,7 @@ function PickSheet({ w, mode, enter, onClose, onBack }: { w: GymWorkout; mode: '
         exclude={w.lifts.map((l) => l.exerciseId)}
         prefer={ex?.muscle}
         actionLabel={mode === 'swap' ? 'Use' : 'Add'}
+        onCardio={mode === 'add' ? onCardio : undefined}
         onPick={(e) => {
           haptic('light');
           if (mode === 'swap') swap(e.id);

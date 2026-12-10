@@ -83,7 +83,7 @@ export function LibraryLifts({ switcher, hidden = false }: { switcher: React.Rea
     return n;
   }, [liftSessions]);
 
-  const all = useMemo(() => [...LIFT_EXERCISES, ...customExercises], [customExercises]);
+  const all = useMemo(() => [...LIFT_EXERCISES.filter((e) => e.id !== 'cardio_other'), ...customExercises], [customExercises]);
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return all

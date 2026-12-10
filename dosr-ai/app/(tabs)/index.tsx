@@ -69,6 +69,7 @@ import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
 import { TodayPlan, todayPlan } from '../../components/home/TodayPlan';
 import { LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
 import { GymStartSheet } from '../../components/gym/GymStartSheet';
+import { cardioMinutesOn } from '../../lib/cardio';
 import { useGymToday } from '../../components/gym/GymMode';
 import { gymState, openGym, useGymBusy } from '../../lib/gymSession';
 import { DAY_SHORT, dayName as planDayName, daysToNextLift, liftsFor } from '../../lib/gymPlan';
@@ -623,8 +624,10 @@ export default function HomeScreen() {
     // doesn't block a royal hand or take over Next up (goal 0, like the Ace on a rest day).
     const onlyForWeekOne = !(liftSessions.length > 0 || profile.focus.includes('lift') || gymToday.live);
     const goal = liftRest || (onlyForWeekOne && lifted === 0) ? 0 : gymToday.lifts.length;
+    // D19: cardio on a rest day fills the card ("Cardio", 1 of 1); on a lift day the plan's lifts still decide it.
+    const restCardio = liftRest && cardioMinutesOn(liftSessions, localDateStr()) > 0;
     handParts.push({
-      key: 'lift', label: liftRest ? 'Rest' : 'Lift', n: lifted, goal, pips: Math.max(1, Math.min(goal, 8)), filled: Math.min(lifted, 8), live: gymToday.live,
+      key: 'lift', label: restCardio ? 'Cardio' : liftRest ? 'Rest' : 'Lift', n: restCardio ? 1 : lifted, goal: restCardio ? 1 : goal, pips: restCardio ? 1 : Math.max(1, Math.min(goal, 8)), filled: restCardio ? 1 : Math.min(lifted, 8), live: gymToday.live,
       // Mid-workout the card goes straight back into Gym Mode.
       onTap: () => (gymToday.live ? openGym() : play('lift')),
       onHold: () => router.push('/more/training' as never),

@@ -40,7 +40,7 @@ export function weekRecap(input: {
   const counts = new Map<string, number>();
   for (const x of doses) counts.set(x.peptide, (counts.get(x.peptide) ?? 0) + 1);
   const all = [...LIFT_EXERCISES, ...(input.customExercises || [])];
-  const lifts = (input.liftSessions || []).filter((s) => inWeek(s.date));
+  const lifts = (input.liftSessions || []).filter((s) => inWeek(s.date) && !s.cardio); // cardio (D19) isn't a lift
   let best: WeekRecap['bestLift'] = null;
   let bestScore = 0;
   for (const s of lifts)

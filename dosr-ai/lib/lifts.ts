@@ -3,6 +3,8 @@
 // sessionBest1RM helpers (App.jsx.txt:16506-16732). Pure data + functions,
 // no React, safe to import anywhere.
 
+import type { Cardio } from './cardio';
+
 export type LiftExercise = {
   id: string;
   l: string;
@@ -33,6 +35,8 @@ export type LiftSession = {
   exerciseId: string;
   sets: LiftSet[];
   notes?: string;
+  /** A cardio entry (D19): no sets, minutes and the optional extras. lib/cardio.ts */
+  cardio?: Cardio;
 };
 
 // Body-weight log entry (Progress screen). Keyed by date — one entry per day.
@@ -310,6 +314,7 @@ export const LIFT_EXERCISES: LiftExercise[] = [
   { id: 'assaultbike', l: 'Assault Bike', cat: 'core', muscle: 'Cardio', equip: 'machine' },
   { id: 'skierg', l: 'Ski Erg', cat: 'core', muscle: 'Cardio', equip: 'machine' },
   { id: 'hiking', l: 'Hiking', cat: 'core', muscle: 'Cardio', equip: 'bw' },
+  { id: 'cardio_other', l: 'Other cardio', cat: 'core', muscle: 'Cardio', equip: 'bw' },
 ];
 
 export const LIFT_EQUIP_LABEL: Record<string, string> = {

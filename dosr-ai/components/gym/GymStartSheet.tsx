@@ -20,6 +20,7 @@ import { localDateStr } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { flushPersistentWrites } from '../../lib/storage';
 import { track } from '../../lib/analytics';
+import { CardioSheet } from '../lifts/CardioSheet';
 
 /** focus + forDay (E13): a lift tapped on the Lifts page, on the day the page shows (after a workout ended today
  *  that is today's day, not the next one in the split); Start Gym Mode opens on it. */
@@ -35,8 +36,11 @@ export function GymStartSheet({ above, onClose, onLogOne, focus, forDay }: { abo
   // user in Edit when they come back (remount audit #1).
   const [editing, setEditing] = useState(false);
   const [split, setSplit] = useState(false);
+  // D19: Log cardio swaps this sheet for the cardio one (like the split setup); a log closes both.
+  const [cardio, setCardio] = useState(false);
   const day = forDay ?? nextDay(gymPlan);
   if (split) return <SplitSetupSheet onClose={() => setSplit(false)} />;
+  if (cardio) return <CardioSheet onClose={() => setCardio(false)} onDone={onClose} />;
   if (!day) return null;
   const lifts = liftsFor(gymPlan, day);
   const sets = lifts.reduce((t, p) => t + p.sets, 0);
@@ -85,7 +89,10 @@ export function GymStartSheet({ above, onClose, onLogOne, focus, forDay }: { abo
         ) : (
           <>
             <Btn kind="primary" size="xl" label="Start Gym Mode" style={{ height: 56 }} onPress={() => { onClose(); start(day, lead); }} />
-            <Btn label="Log one lift" size="md" onPress={onLogOne} left={<Icon name="plus" size={14} color={colors.white} strokeWidth={2.6} />} />
+            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+              <Btn label="Log one lift" size="md" flex={1} onPress={onLogOne} left={<Icon name="plus" size={14} color={colors.white} strokeWidth={2.6} />} />
+              <Btn label="Log cardio" size="md" flex={1} onPress={() => setCardio(true)} left={<Icon name="plus" size={14} color={colors.white} strokeWidth={2.6} />} />
+            </View>
           </>
         )
       }

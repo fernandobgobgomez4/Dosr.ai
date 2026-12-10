@@ -23,9 +23,11 @@ export function checkCondition(c: Condition, sessions: LiftSession[]): boolean {
     case 'noPr': {
       // Only fires for someone still training (a lift in the last 10 days) with
       // enough history for "no record in N weeks" to mean something.
-      if (!sessions.length) return false;
-      const recent = sessions.some((s) => daysAgo(s.date) <= 10);
-      const oldest = Math.max(...sessions.map((s) => daysAgo(s.date)));
+      // Strength sessions only: a walk (D19 cardio, no sets) isn't "still lifting".
+      const lifted = sessions.filter((s) => s.sets.length > 0);
+      if (!lifted.length) return false;
+      const recent = lifted.some((s) => daysAgo(s.date) <= 10);
+      const oldest = Math.max(...lifted.map((s) => daysAgo(s.date)));
       return recent && oldest >= c.weeks * 7 + 7 && prsWithin(summarise(sessions), c.weeks * 7) === 0;
     }
     default:
