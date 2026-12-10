@@ -1,9 +1,12 @@
-// Learn tab home (lab v2 section 09, v3 sections 02-06). Top to bottom, smallest
-// ask first: today's minute (with Surprise me), lessons that found you from
-// your own logs, the four homes, then the older app guides and the disclaimer.
+// Learn tab home. Top to bottom, smallest ask first: today's minute (with Surprise me), a few
+// lessons picked for you (the ones your own logs found first), then the bookshelf (D38, his pick
+// "01 SHELF" from the covers lab, 12-10): the app's own run-through and guides, then one row per
+// home in its Hand card's colour (components/learn/LearnShelf.tsx). Then the glossary switch and
+// the disclaimer.
 //
-// The homes wear their Hand card's part colour (his 12-05 pick, lab LYKKjTaKaaqDZcWgHntrL6;
-// this replaces decision 09's accent-only rule for these tiles). Everything else stays accent.
+// New users get "How to use DOSR-AI" as Today's minute until they've run it once; after that a
+// small corner link under the title brings it back.
+// Sharp on purpose (his 12-10 call): the kit's smaller radii (RADIUS.md cards, RADIUS.sm buttons).
 // No red dots or counters anywhere on Learn (clutter budget, lab section 08).
 import React, { useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
@@ -11,9 +14,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
-import { AnimatedRing } from '../AnimatedRing';
 import { Icon } from '../Icon';
-import { Pip } from '../home/TodayHand';
 import { Pressable } from '../Pressable';
 import { Toggle } from '../Toggle';
 import { useTheme } from '../../lib/ThemeContext';
@@ -21,13 +22,13 @@ import { useLiftSessions } from '../../lib/AppDataContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
 import { haptic } from '../../lib/haptics';
-import { LEARN_GUIDES } from '../../lib/learnGuides';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../Backdrop';
 import { useOnAccent } from '../nutrition/kit';
-import { PATHS, useLessons } from '../../lib/learn/content';
-import { FAMILIES, familyById, familyLessons, familyOf } from '../../lib/learn/families';
-import { pathScore, useLearnProgress } from '../../lib/learn/progress';
+import { INTRO_LESSON, PATHS, useLessons } from '../../lib/learn/content';
+import { familyById, familyOf } from '../../lib/learn/families';
+import { useLearnProgress } from '../../lib/learn/progress';
+import { LearnShelf } from './LearnShelf';
 import { foundYou } from '../../lib/learn/triggers';
 import { useProfile, type Pillar } from '../../lib/profile';
 import type { Lesson } from '../../lib/learn/types';
@@ -69,7 +70,7 @@ export function LearnHome() {
   };
   const lessons = useLessons();
   const { liftSessions } = useLiftSessions();
-  const { progress, stateOf, setTermsOff, resetTerms } = useLearnProgress();
+  const { progress, hydrated: learnHydrated, stateOf, setTermsOff, resetTerms } = useLearnProgress();
   const [profile] = useProfile();
 
   const openLessons = useMemo(() => lessons.filter((l) => OPEN_PATHS.some((p) => p.id === l.path)), [lessons]);
@@ -104,7 +105,17 @@ export function LearnHome() {
     const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
     return [7, 5, 3, 11, 13, 1].find((k) => gcd(k, pool.length) === 1) ?? 1;
   }, [pool.length]);
-  const minute: Lesson | undefined = pool.length ? pool[(spin * step) % pool.length] : undefined;
+  // Run once (D38): until the app's run-through is read it is Today's minute; Surprise me still moves on.
+  // New users only (his "new users run it once"): someone who has read any lesson already knows
+  // their way around, and waits for hydration so a returning user never flashes "Start here".
+  const introDue = learnHydrated && Object.keys(progress.read).length === 0;
+  const minute: Lesson | undefined = introDue && spin === 0 ? INTRO_LESSON : pool.length ? pool[(spin * step) % pool.length] : undefined;
+  const isIntro = minute?.id === INTRO_LESSON.id;
+  // Picked for you: what your own logs found first, then the next lessons in your order.
+  const picks = useMemo(
+    () => [...found, ...pool.filter((l) => l.id !== minute?.id && !found.includes(l))].slice(0, 3),
+    [found, pool, minute?.id],
+  );
 
   const doneCount = openLessons.filter((l) => stateOf(l) === 'done').length;
   const knownCount = Object.keys(progress.known).length;
@@ -140,12 +151,26 @@ export function LearnHome() {
             </Text>
           </View>
         </Animated.View>
+        {learnHydrated && !introDue ? (
+          <Pressable
+            onPress={() => open(INTRO_LESSON)}
+            hitSlop={{ left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="Run through DOSR-AI again"
+            style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.xs, minHeight: 44, marginTop: -SPACE.md }}
+          >
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.caption, color: colors.mutedHi }}>
+              Forget how something works? <Text style={{ color: colors.em, fontFamily: fonts.bold }}>Run through DOSR-AI again</Text>
+            </Text>
+            <Icon name="chevR" size={11} color={colors.em} strokeWidth={2.4} />
+          </Pressable>
+        ) : null}
 
         {/* Today's minute: the one solid-accent card on the screen. Flat fill,
             no glow: the colour itself is the emphasis. */}
         {minute ? (
           <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(50)}>
-            <View style={{ backgroundColor: colors.em, borderRadius: RADIUS.lg, padding: SPACE.lg, gap: SPACE.md, overflow: 'hidden' }}>
+            <View style={{ backgroundColor: colors.em, borderRadius: RADIUS.md, padding: SPACE.lg, gap: SPACE.md, overflow: 'hidden' }}>
               {/* The lesson's number, big and faint in the corner: character without an asset */}
               <Text
                 pointerEvents="none"
@@ -161,12 +186,12 @@ export function LearnHome() {
                   color: inkAt(onAccent, 0.09),
                 }}
               >
-                {String(minute.order).padStart(2, '0')}
+                {isIntro ? '01' : String(minute.order).padStart(2, '0')}
               </Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: inkAt(onAccent, 0.62) }}>Today&apos;s minute</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: inkAt(onAccent, 0.62) }}>{isIntro ? 'Start here' : 'Today\'s minute'}</Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: inkAt(onAccent, 0.62) }}>
-                  {familyById(familyOf(minute))?.title}
+                  {isIntro ? 'DOSR-AI' : familyById(familyOf(minute))?.title}
                 </Text>
               </View>
               <Animated.View key={minute.id} entering={FadeIn.duration(MOTION.duration.fast)} style={{ minHeight: 48, gap: SPACE.xs }}>
@@ -178,7 +203,7 @@ export function LearnHome() {
               <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                 <Pressable
                   onPress={() => open(minute)}
-                  style={{ flex: 1, backgroundColor: onAccent, borderRadius: RADIUS.md, minHeight: 46, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ flex: 1, backgroundColor: onAccent, borderRadius: RADIUS.sm, minHeight: 46, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.em }}>Start · {minute.minutes} min</Text>
                 </Pressable>
@@ -194,7 +219,7 @@ export function LearnHome() {
                     gap: SPACE.sm,
                     borderWidth: 1.5,
                     borderColor: inkAt(onAccent, 0.28),
-                    borderRadius: RADIUS.md,
+                    borderRadius: RADIUS.sm,
                     paddingHorizontal: SPACE.md,
                     minHeight: 46,
                   }}
@@ -207,11 +232,11 @@ export function LearnHome() {
           </Animated.View>
         ) : null}
 
-        {/* Found you: earned by the user's own logs, and says why */}
-        {found.length ? (
+        {/* Picked for you: lessons your own logs found (saying why), then the next in your order */}
+        {picks.length ? (
           <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(100)} style={{ gap: SPACE.sm }}>
-            <Kicker>Found you</Kicker>
-            {found.map((l) => (
+            <Kicker>Picked for you</Kicker>
+            {picks.map((l) => (
               <Pressable
                 key={l.id}
                 feel="dim"
@@ -224,19 +249,25 @@ export function LearnHome() {
                   ...CARD_DEPTH,
                   borderWidth: 1,
                   borderColor: colors.border,
-                  borderRadius: RADIUS.lg,
+                  borderRadius: RADIUS.md,
                   paddingVertical: SPACE.md,
                   paddingRight: SPACE.md,
                   paddingLeft: SPACE.lg,
                   overflow: 'hidden',
                 }}
               >
-                <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, backgroundColor: colors.em }} />
+                <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: found.includes(l) ? colors.em : part[familyOf(l)] }} />
                 <View style={{ flex: 1, gap: SPACE.xs }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-                    <Icon name="spark" size={11} color={colors.em} strokeWidth={2.2} />
-                    <Text style={{ ...TYPE.caption, color: colors.em }}>{l.trigger?.why}</Text>
-                  </View>
+                  {found.includes(l) ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+                      <Icon name="spark" size={11} color={colors.em} strokeWidth={2.2} />
+                      <Text style={{ ...TYPE.caption, color: colors.em }}>{l.trigger?.why}</Text>
+                    </View>
+                  ) : (
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: colors.mutedHi }}>
+                      {(familyById(familyOf(l))?.title ?? '').toUpperCase()} · {l.minutes} MIN
+                    </Text>
+                  )}
                   <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white }}>{l.title}</Text>
                 </View>
                 <Icon name="chevR" size={14} color={colors.em} strokeWidth={2.2} />
@@ -245,80 +276,16 @@ export function LearnHome() {
           </Animated.View>
         ) : null}
 
-        {/* Homes: one per Hand card, each in its card's part colour (his 12-05 pick) */}
-        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(150)} style={{ gap: SPACE.sm }}>
-          <Kicker>Homes</Kicker>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
-            {FAMILIES.map((f) => {
-              const ls = familyLessons(lessons, f).all;
-              const score = pathScore(ls, stateOf);
-              const tint = part[f.id];
-              return (
-                <Pressable
-                  key={f.id}
-                  feel="scale"
-                  onPress={() => {
-                    go({ pathname: '/learn/path/[id]', params: { id: f.id } });
-                  }}
-                  accessibilityLabel={`${f.title}, ${Math.floor(score)} of ${ls.length} lessons`}
-                  style={{
-                    width: '48.6%',
-                    flexGrow: 1,
-                    padding: SPACE.md,
-                    gap: SPACE.md,
-                    borderRadius: RADIUS.lg,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    backgroundColor: colors.card,
-                    ...CARD_DEPTH,
-                  }}
-                >
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <AnimatedRing pct={ls.length ? (score / ls.length) * 100 : 0} size={38} stroke={3.5} color={tint}>
-                      <Pip k={f.id} size={15} filled color={tint} />
-                    </AnimatedRing>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.extrabold, fontSize: SIZE.xl, lineHeight: 22, letterSpacing: -0.5, color: tint }}>
-                      {f.rank}
-                    </Text>
-                  </View>
-                  <View style={{ gap: SPACE.xs }}>
-                    <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white }}>{f.title}</Text>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: colors.mutedHi }}>
-                      <Text style={{ color: tint }}>{Math.floor(score)}</Text> of {ls.length} lessons
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        </Animated.View>
-
-        {/* The older text guides, kept: they carry the app-use and safety basics */}
-        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(200)} style={{ gap: SPACE.sm }}>
-          <Kicker>App guides</Kicker>
-          <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg }}>
-            {LEARN_GUIDES.map((g, k) => (
-              <Pressable
-                key={g.id}
-                feel="dim"
-                onPress={() => {
-                  go({ pathname: '/learn/guide/[id]', params: { id: g.id } });
-                }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: SPACE.md,
-                  paddingVertical: SPACE.md,
-                  paddingHorizontal: SPACE.lg,
-                  borderTopWidth: k === 0 ? 0 : 1,
-                  borderColor: colors.border,
-                }}
-              >
-                <Text style={{ ...TYPE.body, flex: 1, color: colors.text }}>{g.title}</Text>
-                <Icon name="chevR" size={14} color={colors.muted} strokeWidth={2.2} />
-              </Pressable>
-            ))}
-          </View>
+        {/* The bookshelf: the app's own row first, then one row per home */}
+        <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(150)} style={{ gap: SPACE.md }}>
+          <Kicker>Shelf</Kicker>
+          <LearnShelf
+            lessons={lessons}
+            isDone={(l) => (l.id === INTRO_LESSON.id ? !!progress.read[l.id] : stateOf(l) === 'done')}
+            onOpen={open}
+            onOpenHome={(f) => go({ pathname: '/learn/path/[id]', params: { id: f.id } })}
+            onOpenGuide={(g) => go({ pathname: '/learn/guide/[id]', params: { id: g.id } })}
+          />
         </Animated.View>
 
         {/* Glossary switch. Moves to Settings when Learn is wired in (decision 08). */}
@@ -329,7 +296,7 @@ export function LearnHome() {
             gap: SPACE.md,
             paddingVertical: SPACE.md,
             paddingHorizontal: SPACE.lg,
-            borderRadius: RADIUS.lg,
+            borderRadius: RADIUS.md,
             borderWidth: 1,
             borderColor: colors.border,
             marginTop: SPACE.sm,

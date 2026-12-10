@@ -20,7 +20,7 @@ import { useOnAccent } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
-import { useLessonsCache } from '../../lib/learn/content';
+import { INTRO_ID, INTRO_LESSON, useLessonsCache } from '../../lib/learn/content';
 import { familyById, familyOf } from '../../lib/learn/families';
 import { LearnProgressContext, useLearnProgress } from '../../lib/learn/progress';
 import type { LessonCard } from '../../lib/learn/types';
@@ -49,7 +49,7 @@ export default function LessonScreen() {
   const { lessons, hydrated } = useLessonsCache();
   const learn = useLearnProgress();
   const { markRead, setDid } = learn;
-  const found = lessons.find((l) => l.id === id);
+  const found = id === INTRO_ID ? INTRO_LESSON : lessons.find((l) => l.id === id);
   const cards = (found?.cards ?? []).filter((c) => DRAWN.has(c.type));
   // A lesson with no card this build can draw (e.g. a future all-figure remote lesson) is
   // "not found" here, rather than opening on the end screen and counting as read (C5 #24).
@@ -116,7 +116,8 @@ export default function LessonScreen() {
   }
 
   // Its home's name (Eat, Lift, ...): the kicker and the "counts toward" line.
-  const path = familyById(familyOf(lesson));
+  const intro = lesson.id === INTRO_ID;
+  const path = intro ? { title: 'DOSR-AI' } : familyById(familyOf(lesson));
   const total = cards.length + 1; // + the end screen
 
   return (
@@ -148,7 +149,7 @@ export default function LessonScreen() {
           </Text>
           {i === 0 ? (
             <Animated.View entering={FadeIn.duration(MOTION.duration.fast)} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-              <EvidenceBadge evidence={lesson.evidence} />
+              {intro ? null : <EvidenceBadge evidence={lesson.evidence} />}
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.caption, color: colors.mutedHi }}>
                 {lesson.minutes} min · {cards.length} cards
               </Text>
@@ -177,7 +178,7 @@ export default function LessonScreen() {
               </View>
             ) : (
               <Text style={{ ...TYPE.body, color: colors.text, textAlign: 'center' }}>
-                Checked off on your {path?.title ?? ''} path.
+                {intro ? 'You can run through it again any time from Learn.' : `Checked off on your ${path?.title ?? ''} path.`}
               </Text>
             )}
             {/* Opened straight on the end ("Finish it"): the cards are still one tap away. */}

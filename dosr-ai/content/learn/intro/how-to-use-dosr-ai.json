@@ -1,0 +1,66 @@
+{
+  "id": "how-to-use-dosr-ai",
+  "path": "app",
+  "order": 0,
+  "title": "How to use DOSR-AI",
+  "summary": "A quick run-through of the app: your Hand, logging, and where everything lives.",
+  "minutes": 2,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Your day is a hand of cards",
+      "body": "Home deals you up to four cards: the Ace is your doses, the King your lifts, the Queen your food and the Jack your water. Tap a card to log one. Hold it to open its page.",
+      "panda": "Start with one card. The rest can wait."
+    },
+    {
+      "type": "text",
+      "title": "Flip them face-up",
+      "body": "A card flips face-up when its part of the day is done. All of them face-up is a Royal hand: the day is sealed. Any log keeps your streak going, and a freeze covers a day you miss."
+    },
+    {
+      "type": "text",
+      "title": "Lifting: Gym Mode",
+      "body": "Tap the King, then Start Gym Mode, to run today's plan. One tap logs a set, the rest timer starts on its own, and weights start from last time."
+    },
+    {
+      "type": "text",
+      "title": "Food and water",
+      "body": "Log a meal by typing it like a text. Plain words work. For water, tap the Jack, then Glass, Cup or Bottle: each tap logs one. Hold the Jack for the full Water page."
+    },
+    {
+      "type": "text",
+      "title": "Doses",
+      "body": "Tap the Ace to log a dose from your stack, and hold it to open the stack itself. The vial calculator tracks what is left in each vial, and the site map shows where you pinned last so you can rotate."
+    },
+    {
+      "type": "scale",
+      "title": "Where would you look up how a lift is done?",
+      "options": [
+        {
+          "label": "Library",
+          "title": "Right: the Library",
+          "body": "Library has every compound and every lift. A lift's page plays it in 3D, with its cues and the common mistake.",
+          "sweet": true
+        },
+        {
+          "label": "Progress",
+          "title": "That's your results",
+          "body": "Progress shows your charts, check-ins and photos over time."
+        },
+        {
+          "label": "Learn",
+          "title": "Close: that's the why",
+          "body": "Learn is short lessons like this one. The Library shows the how."
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "Learn, one minute at a time",
+      "body": "Learn picks one lesson for today and finds lessons that fit your workouts. Underlined words show their meaning when you tap them. Kuma, your coach, answers questions about your own logs.",
+      "panda": "You can run through this again any time from Learn."
+    }
+  ],
+  "source": "DOSR-AI"
+}

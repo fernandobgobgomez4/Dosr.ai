@@ -50,6 +50,13 @@ import anaLiverKidneys from '../../content/learn/lessons/anabolics-liver-kidneys
 import anaComingOff from '../../content/learn/lessons/anabolics-coming-off.json';
 import anaFertility from '../../content/learn/lessons/anabolics-fertility.json';
 import anaMind from '../../content/learn/lessons/anabolics-mind.json';
+import introJson from '../../content/learn/intro/how-to-use-dosr-ai.json';
+
+// The app's own run-through (D38): the first book on Learn's shelf, wearing the Shutter. It sits
+// outside every home and path (so it never counts toward one) and outside the remote list, so a
+// lessons-table row can't replace it. New users get it as Today's minute until they've read it.
+export const INTRO_ID = 'how-to-use-dosr-ai';
+export const INTRO_LESSON = introJson as Lesson;
 
 // A new bundled lesson is one import above and one entry here.
 const BUNDLED_RAW: unknown[] = [

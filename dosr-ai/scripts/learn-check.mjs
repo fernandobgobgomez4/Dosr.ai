@@ -80,36 +80,45 @@ function checkText(where, s, pathId) {
 }
 
 // --- Each lesson file.
-const files = readdirSync(lessonDir).filter((f) => f.endsWith('.json'));
+// The app's run-through (D38) lives in content/learn/intro, outside every path: it gets the same
+// per-file checks (scope, banned words, card shapes) as the lessons.
+const introDir = join(learn, 'intro');
+const files = [
+  ...readdirSync(lessonDir).filter((f) => f.endsWith('.json')),
+  ...readdirSync(introDir).filter((f) => f.endsWith('.json')).map((f) => `../intro/${f}`),
+];
 const ids = new Set();
 const orderKey = new Map();
 let lessons = 0;
 for (const f of files) {
-  const at = `lessons/${f}`;
+  const intro = f.startsWith('../intro/');
+  const base = intro ? f.slice('../intro/'.length) : f;
+  const at = intro ? `intro/${base}` : `lessons/${f}`;
   let x;
   try { x = JSON.parse(read(join(lessonDir, f))); } catch (e) { err(at, `not valid JSON (${e.message})`); continue; }
   lessons++;
 
   // Same rules as isLesson() in lib/learn/content.ts: a miss here = the lesson silently disappears.
   if (!isStr(x.id)) err(at, 'missing id');
-  else if (`${x.id}.json` !== f) err(at, `id "${x.id}" doesn't match the file name`);
+  else if (`${x.id}.json` !== base) err(at, `id "${x.id}" doesn't match the file name`);
   if (ids.has(x.id)) err(at, `duplicate id ${x.id}`);
   ids.add(x.id);
   if (isStr(x.id)) byId.set(x.id, x);
   for (const k of ['path', 'title', 'source', 'summary']) if (!isStr(x[k])) err(at, `missing ${k}`);
   if (!isNum(x.order) || !isNum(x.minutes)) err(at, 'order and minutes must be numbers');
   if (!['Strong', 'Mixed', 'Early'].includes(x.evidence)) err(at, `evidence "${x.evidence}" must be Strong, Mixed or Early`);
-  if (isStr(x.path) && !pathIds.has(x.path)) err(at, `path "${x.path}" isn't in paths.json (no screen would list it)`);
+  if (!intro && isStr(x.path) && !pathIds.has(x.path)) err(at, `path "${x.path}" isn't in paths.json (no screen would list it)`);
   const ok = `${x.path}#${x.order}`;
   if (orderKey.has(ok)) warn(at, `same path+order as ${orderKey.get(ok)}; their order is a coin flip`);
   orderKey.set(ok, f);
   if (isNum(x.minutes) && (x.minutes < 1 || x.minutes > 10)) warn(at, `${x.minutes} minutes is outside 1 to 10`);
 
   // Shipped with the app? A file not imported in content.ts never reaches a phone.
-  const importRe = new RegExp(`from '\\.\\./\\.\\./content/learn/lessons/${f.replace('.', '\\.')}'`);
+  // The run-through is imported on its own (INTRO_LESSON), outside BUNDLED_RAW on purpose.
+  const importRe = new RegExp(`from '\\.\\./\\.\\./content/learn/${intro ? 'intro' : 'lessons'}/${base.replace('.', '\\.')}'`);
   const imp = contentTs.match(new RegExp(`import (\\w+) ${importRe.source}`));
   if (!imp) err(at, 'not imported in lib/learn/content.ts (it will never be bundled)');
-  else if (!new RegExp(`\\n\\s+${imp[1]},`).test(contentTs.split('BUNDLED_RAW')[1] || '')) err(at, `imported as ${imp[1]} but not listed in BUNDLED_RAW`);
+  else if (!intro && !new RegExp(`\\n\\s+${imp[1]},`).test(contentTs.split('BUNDLED_RAW')[1] || '')) err(at, `imported as ${imp[1]} but not listed in BUNDLED_RAW`);
 
   checkText(`${at} title`, x.title, x.path);
   checkText(`${at} summary`, x.summary, x.path);

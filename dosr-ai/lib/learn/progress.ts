@@ -14,7 +14,7 @@ import { useLiftSessions } from '../AppDataContext';
 import { useLocalUserId, scopedKey } from '../localUserId';
 import { usePersistentState } from '../storage';
 import { localDateStr } from '../dates';
-import { TERMS } from './content';
+import { INTRO_ID, TERMS } from './content';
 import { checkCondition } from './triggers';
 import type { Condition, Lesson } from './types';
 
@@ -162,7 +162,9 @@ export function useLessonReadDates(): string[] {
   const [progress] = usePersistentState<LearnProgress>(scopedKey(LEARN_KEY, userId), EMPTY);
   return useMemo(() => {
     const days = new Set<string>();
-    for (const at of Object.values(progress?.read ?? {})) {
+    // The app's run-through (D38) is a tour, not a lesson: it never keeps a day on its own.
+    for (const [id, at] of Object.entries(progress?.read ?? {})) {
+      if (id === INTRO_ID) continue;
       const d = new Date(at);
       if (!Number.isNaN(d.getTime())) days.add(localDateStr(d));
     }
