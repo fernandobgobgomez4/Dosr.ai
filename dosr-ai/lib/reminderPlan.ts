@@ -7,7 +7,7 @@
 //     the app name never goes in the title.
 //   - Wording rotates by calendar day, so consecutive days never read the same,
 //     and no line opens with "Don't forget", "Reminder", "Time to" or "Hey".
-//   - Discreet mode keeps compound names off the lock screen.
+//   - Discreet mode keeps compound names off the lock screen. No line ever shows a dose amount (D37).
 //   - One follow-up an hour later, only while something is still unlogged, and
 //     never inside quiet hours. A day with nothing scheduled gets no reminder.
 // Pure: no notifications API here, so it can be reasoned about (and tested) alone.
@@ -56,6 +56,9 @@ const list = (names: string[]) =>
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const dayNumber = (d: Date) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
 
+// Card language (D37, his 11-09 spec): the dose is the Ace in the Hand, so the reminder says "Your
+// Ace is due". No amounts on the lock screen, ever: the dose itself is in the app. Discreet keeps
+// compound names off too, and "Ace" already says nothing to anyone else.
 function dueCopy(items: ScheduledItem[], at: Date, variant: number, discreet: boolean, anchor: string | null = null): Copy {
   if (anchor) return anchoredCopy(items, variant, discreet, anchor);
   const part = partOfDay(at.getHours());
@@ -63,56 +66,55 @@ function dueCopy(items: ScheduledItem[], at: Date, variant: number, discreet: bo
   const n = items.length;
   if (discreet) {
     const lines: Copy[] = [
-      { title: `Your ${part} check-in`, body: n === 1 ? "One item on today's list." : `${n} items on today's list.` },
-      { title: `${cap(part)} check-in`, body: 'Your list is ready in DOSR-AI.' },
-      { title: `${clock(at)} check-in`, body: n === 1 ? 'One thing to log.' : `${n} things to log.` },
+      { title: 'Your Ace is due', body: n === 1 ? `One to log ${when}.` : `${n} to log ${when}.` },
+      { title: `Your ${part} Ace`, body: 'Flip it from Home when it\'s done.' },
+      { title: `${clock(at)}: your Ace`, body: n === 1 ? 'One thing to log.' : `${n} things to log.` },
     ];
     return lines[variant % lines.length];
   }
   const [first] = items;
   const stack = first.stackName ? ` from ${first.stackName}` : '';
   if (n === 1) {
-    const dose = first.dose ? ` · ${first.dose}` : '';
     const lines: Copy[] = [
-      { title: `${first.compound}${dose}`, body: `On your list for ${when}.` },
-      { title: `${first.compound} is due`, body: `${first.dose ? `${first.dose}${stack}` : `Due${stack}`}.` },
-      { title: `${cap(when)}: ${first.compound}`, body: first.dose ? `${first.dose}, whenever you're ready.` : "Whenever you're ready." },
+      { title: 'Your Ace is due', body: `${first.compound}${stack}, ${when}.` },
+      { title: `${first.compound}: your Ace is up`, body: `On your list for ${when}.` },
+      { title: `${cap(when)}: flip your Ace`, body: `${first.compound}, whenever you're ready.` },
     ];
     return lines[variant % lines.length];
   }
   const names = items.map((i) => i.compound);
   const lines: Copy[] = [
-    { title: `${n} on ${when === 'tonight' ? "tonight's" : `this ${part}'s`} list`, body: `${list(names)}.` },
-    { title: `${first.compound} + ${n - 1} more`, body: `${list(names.slice(1))} ${n - 1 === 1 ? 'is' : 'are'} due ${when} too.` },
-    { title: `${cap(part)} stack: ${n} due`, body: `${list(names)}.` },
+    { title: `Your Ace: ${n} due`, body: `${list(names)}, ${when}.` },
+    { title: 'Your Ace is due', body: `${first.compound} + ${n - 1} more ${when}.` },
+    { title: `${cap(part)} Ace: ${n} due`, body: `${list(names)}.` },
   ];
   return lines[variant % lines.length];
 }
 
-// Their own plan said back to them (habit layer, lib/habit.ts): "After breakfast: BPC-157".
+// Their own plan said back to them (habit layer, lib/habit.ts): "After breakfast: your Ace".
 // Repeating the cue is the point, so every variant names it; only the wording rotates.
 function anchoredCopy(items: ScheduledItem[], variant: number, discreet: boolean, anchor: string): Copy {
   const lead = cap(anchor);
   const n = items.length;
   if (discreet) {
     const lines: Copy[] = [
-      { title: `${lead}: your check-in`, body: n === 1 ? 'One thing to log, like you planned.' : `${n} things to log, like you planned.` },
-      { title: `Your check-in, ${anchor}`, body: 'Your list is ready in DOSR-AI.' },
+      { title: `${lead}: your Ace`, body: n === 1 ? 'One thing to log, like you planned.' : `${n} things to log, like you planned.` },
+      { title: `Your Ace, ${anchor}`, body: 'Flip it from Home when it\'s done.' },
     ];
     return lines[variant % lines.length];
   }
   const [first] = items;
   if (n === 1) {
     const lines: Copy[] = [
-      { title: `${lead}: ${first.compound}`, body: `Your plan: ${anchor}. Log it when it's done.` },
-      { title: `${first.compound}, ${anchor}`, body: first.dose ? `${first.dose}, like you planned.` : 'Like you planned.' },
+      { title: `${lead}: your Ace`, body: `${first.compound}. Log it when it's done.` },
+      { title: `Your Ace, ${anchor}`, body: `${first.compound}, like you planned.` },
     ];
     return lines[variant % lines.length];
   }
   const names = items.map((i) => i.compound);
   const lines: Copy[] = [
-    { title: `${lead}: ${n} due`, body: `${list(names)}.` },
-    { title: `${first.compound} + ${n - 1} more, ${anchor}`, body: `Your plan: ${anchor}. ${list(names)}.` },
+    { title: `${lead}: your Ace, ${n} due`, body: `${list(names)}.` },
+    { title: `Your Ace, ${anchor}`, body: `Your plan: ${anchor}. ${list(names)}.` },
   ];
   return lines[variant % lines.length];
 }
@@ -121,16 +123,16 @@ function lateCopy(items: ScheduledItem[], dueAt: Date, variant: number, discreet
   const slot = clock(dueAt);
   if (discreet) {
     const lines: Copy[] = [
-      { title: `Still open from ${slot}`, body: "Log it whenever it's done." },
-      { title: `An hour past your ${slot} slot`, body: 'Late still counts.' },
+      { title: 'Your Ace is still face-down', body: `Open from ${slot}. Late still counts.` },
+      { title: `An hour past your ${slot} Ace`, body: "Log it whenever it's done." },
     ];
     return lines[variant % lines.length];
   }
   const name = items.length === 1 ? items[0].compound : `${items[0].compound} + ${items.length - 1} more`;
   const lines: Copy[] = [
-    { title: `Still open: ${name}`, body: 'Took it already? Log it so the day counts.' },
-    { title: `Your ${slot} dose is waiting`, body: `${name}. Late still counts.` },
-    { title: `An hour past ${slot}`, body: `${name} is still open. Log it when it's done.` },
+    { title: 'Your Ace is still face-down', body: `${name}. Took it already? Log it so the day counts.` },
+    { title: `Your ${slot} Ace is waiting`, body: `${name}. Late still counts.` },
+    { title: `An hour past ${slot}`, body: `${name} is still open. Flip your Ace when it's done.` },
   ];
   return lines[variant % lines.length];
 }

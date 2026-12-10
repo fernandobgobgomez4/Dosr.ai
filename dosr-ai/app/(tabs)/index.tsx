@@ -64,6 +64,7 @@ import { lowVials } from '../../lib/stackStats';
 import { LIBRARY } from '../../lib/compounds';
 import { nowHHMM } from '../../components/TimePickerField';
 import { PlayedCard, TodayHand, handColors, type CardRect, type HandKey, type HandLit, type HandPart } from '../../components/home/TodayHand';
+import { HandNudges } from '../../components/home/HandNudges';
 import { plateOf } from '../../components/home/HandFaces';
 import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
 import { TodayPlan, todayPlan } from '../../components/home/TodayPlan';
@@ -929,6 +930,7 @@ export default function HomeScreen() {
           {/* "Set how often" lives in Today's plan below now (his call 12-03): asked once, never twice. */}
         </Animated.View>
 
+        {profileReady && <HandNudges parts={handParts} gymLive={gymToday.live} sealed={sealed.includes(todayStr)} />}
         {profileReady && <TodayHand
           parts={handParts}
           day={streak}

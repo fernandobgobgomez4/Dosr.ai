@@ -147,6 +147,49 @@ const extras2 = phone.delivered.filter((d) => d.id.includes(DAY2) && !d.id.start
 console.log(`lifter + water nudges on ${DAY2}: ${extras2} extras (budget ${EXTRAS_PER_DAY}), ${askedToday.length} asked reminder`);
 if (extras2 > EXTRAS_PER_DAY) failed = true;
 
+// D37 never stacked: a 19:30 water nudge is pending; the 19:00 Royal nudge outranks it and takes the
+// hour, so water gives up its slot. A second water nudge inside the hour is refused.
+const DAY3 = '2026-12-02';
+const at3 = (h, m = 0) => new Date(2026, 11, 2, h, m).getTime();
+phone.pending.clear();
+phone.delivered = [];
+advanceTo(at3(12));
+const ex = (id, ms) => scheduleExtra(DAY3, { identifier: id, content: { title: 't', body: 'b' }, trigger: { type: 'date', date: new Date(ms) } });
+const w1 = await ex(`water-${DAY3}-0`, at3(19, 30));
+const r1 = await ex(`royal-${DAY3}`, at3(19));
+const w2 = await ex(`water-${DAY3}-1`, at3(19, 45));
+const gapOk = w1 && r1 && !w2 && phone.pending.has(`royal-${DAY3}`) && !phone.pending.has(`water-${DAY3}-0`);
+console.log(`never stacked on ${DAY3}: water 19:30 ${w1 ? 'in' : 'refused'}, Royal 19:00 ${r1 ? 'in (water bumped)' : 'refused'}, water 19:45 ${w2 ? 'in' : 'refused'} -> ${gapOk ? 'ok' : 'FAIL'}`);
+if (!gapOk) failed = true;
+
+// A weaker extra that already fired doesn't cost a stronger one its slot: water fired at 19:30,
+// the app reopens at 19:45 and the 20:00 streak saver still goes in.
+advanceTo(at3(19, 30));
+phone.pending.clear();
+const DAY4 = '2026-12-03';
+const at4 = (h, m = 0) => new Date(2026, 11, 3, h, m).getTime();
+phone.delivered = [];
+advanceTo(at4(12));
+const ex4 = (id, ms) => scheduleExtra(DAY4, { identifier: id, content: { title: 't', body: 'b' }, trigger: { type: 'date', date: new Date(ms) } });
+await ex4(`water-${DAY4}-0`, at4(19, 30));
+advanceTo(at4(19, 45));
+const s4 = await ex4(`streak-${DAY4}`, at4(20));
+const w4 = await ex4(`water-${DAY4}-1`, at4(20, 15));
+console.log(`fired water 19:30, then streak 20:00 ${s4 ? 'in' : 'refused'}, water 20:15 ${w4 ? 'in' : 'refused'} -> ${s4 && !w4 ? 'ok' : 'FAIL'}`);
+if (!s4 || w4) failed = true;
+
+// Two vials running out the same day: both restocks (10:00) go out; the gap is across features only.
+const DAY5 = '2026-12-04';
+const at5 = (h, m = 0) => new Date(2026, 11, 4, h, m).getTime();
+phone.pending.clear();
+phone.delivered = [];
+advanceTo(at5(8));
+const ex5 = (id, ms) => scheduleExtra(DAY5, { identifier: id, content: { title: 't', body: 'b' }, trigger: { type: 'date', date: new Date(ms) } });
+const v1 = await ex5(`vial-${DAY5}-bpc`, at5(10));
+const v2 = await ex5(`vial-${DAY5}-tb`, at5(10));
+console.log(`two restocks at 10:00 on ${DAY5}: ${v1 ? 'in' : 'refused'}, ${v2 ? 'in' : 'refused'} -> ${v1 && v2 ? 'ok' : 'FAIL'}`);
+if (!v1 || !v2) failed = true;
+
 Date.now = realNow;
 console.log(failed ? 'FAIL: the day went over budget' : 'PASS');
 process.exit(failed ? 1 : 0);

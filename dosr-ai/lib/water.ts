@@ -23,6 +23,7 @@ import { useToday } from './useToday';
 import { DEFAULT_PLAN as NUTRITION_DEFAULT_PLAN, NUTRITION_PLAN_KEY, isTrainingDay, type NutritionPlan } from './nutritionPlan';
 import { useFoodSetup, useLiftSessions, useWaterCount } from './AppDataContext';
 import { rescheduleWaterNudges } from './waterNudges';
+import { selGymLive, useGymSelector } from './gymSession';
 import { removeHealthWater, writeHealthWater } from './health';
 
 // Water's colour follows the part-colour rule (lib/theme.ts partColors, 11-10): Cyan, or Violet for a
@@ -352,10 +353,12 @@ export function useWater() {
     [writeEntries],
   );
 
-  // Nudges follow the numbers: every change re-plans the rest of today.
+  // Nudges follow the numbers: every change re-plans the rest of today. Gym Mode holds them
+  // (D37): none while a workout runs; ending it re-plans.
+  const gymLive = useGymSelector(selGymLive);
   useEffect(() => {
-    void rescheduleWaterNudges({ totalOz, goalOz, plan });
-  }, [totalOz, goalOz, plan]);
+    void rescheduleWaterNudges({ totalOz, goalOz, plan, paused: gymLive });
+  }, [totalOz, goalOz, plan, gymLive]);
 
   const now = new Date();
   const expected = expectedBy(now, goalOz, plan);

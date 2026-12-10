@@ -174,6 +174,8 @@ export type GymBrief = {
   doneSets: number;
   totalSets: number;
 };
+/** A workout is running (D37: extras hold off until it ends). */
+export const selGymLive = (s: State): boolean => s.workout != null;
 export const selGymBrief = (s: State): GymBrief | null => {
   const w = s.workout;
   if (!w) return null;

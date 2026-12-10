@@ -7,6 +7,7 @@
 //   water-       water nudges (lib/waterNudges.ts)
 //   vial-        7-day restock reminders (lib/useVials.ts)
 //   bp-          the weekly blood-pressure reminder (Settings, anyone can turn it on)
+//   royal-       the evening "one card from a Royal hand" nudge (components/home/HandNudges.tsx)
 //
 // Quiet hours and the daily budget live here too, so features don't each
 // invent their own. The dose reminder itself fires at the time the user picked,
@@ -25,7 +26,7 @@ export const setNotifyAccent = (hex: string) => {
 export const notifyAccent = () => accentHex;
 export const look = <T extends Notifications.NotificationContentInput>(content: T): T => ({ ...content, color: accentHex });
 
-export const PREFIX = { dose: 'dose-', snooze: 'dose-snooze', water: 'water-', vial: 'vial-', bp: 'bp-', trial: 'trial-', streak: 'streak-', rest: 'rest-' } as const;
+export const PREFIX = { dose: 'dose-', snooze: 'dose-snooze', water: 'water-', vial: 'vial-', bp: 'bp-', trial: 'trial-', streak: 'streak-', rest: 'rest-', royal: 'royal-' } as const;
 
 /** App-wide quiet hours: 22:00 → 07:00. Water has its own (user-set) window on top. */
 export const QUIET_FROM = 22;
@@ -56,9 +57,12 @@ export function spread<T>(slots: T[], max: number): T[] {
 // the trial-ending notice are never counted (they asked for them, or it's
 // about their money). Every extra's id carries its local date (YYYY-MM-DD) so
 // the phone's own scheduled list can be counted per day. When a day is full,
-// a more useful extra bumps a less useful one: restock > streak > water.
+// a more useful extra bumps a less useful one: restock > streak > Royal > water.
+// Never stacked (D37): two extras never land within EXTRA_GAP_MS of each other; the same rank
+// rule decides which one keeps the time.
 export const EXTRAS_PER_DAY = 2;
-const EXTRA_RANK: Record<string, number> = { [PREFIX.vial]: 3, [PREFIX.streak]: 2, [PREFIX.water]: 1 };
+export const EXTRA_GAP_MS = 60 * 60_000;
+const EXTRA_RANK: Record<string, number> = { [PREFIX.vial]: 4, [PREFIX.streak]: 3, [PREFIX.royal]: 2, [PREFIX.water]: 1 };
 const extraPrefix = (id: string) => Object.keys(EXTRA_RANK).find((p) => id.startsWith(p));
 const dayOfId = (id: string) => /\d{4}-\d{2}-\d{2}/.exec(id)?.[0] ?? null;
 
@@ -107,6 +111,22 @@ const fireTime = (request: Notifications.NotificationRequestInput): number | nul
   return Number.isFinite(ms) ? ms : null;
 };
 
+/** The evening Royal nudge's hour (components/home/HandNudges.tsx). */
+export const ROYAL_NUDGE_HOUR = 19;
+
+/** A snooze landing within the gap of tonight's Royal nudge cancels it: never stacked (D37). */
+export async function cancelRoyalNear(at: Date) {
+  const royal = new Date(at);
+  royal.setHours(ROYAL_NUDGE_HOUR, 0, 0, 0);
+  if (Math.abs(at.getTime() - royal.getTime()) >= EXTRA_GAP_MS) return;
+  const day = `${royal.getFullYear()}-${String(royal.getMonth() + 1).padStart(2, '0')}-${String(royal.getDate()).padStart(2, '0')}`;
+  try {
+    await Notifications.cancelScheduledNotificationAsync(`${PREFIX.royal}${day}`);
+  } catch {
+    // fail-soft
+  }
+}
+
 /** Sign-out / delete account: everything was cancelled, so the ledger starts over. */
 export async function clearExtrasLedger() {
   ledger = {};
@@ -144,6 +164,23 @@ export function scheduleExtra(day: string, request: Notifications.NotificationRe
       }
       // Ids repeat across re-plans (water-<day>-0), so one that already fired still counts.
       const others = kept.filter((e) => e.id !== id || e.at <= now);
+      // Never stacked: an extra within the gap of this one's time keeps it if it ranks the same or
+      // higher. A weaker one gives the time up: cancelled if still pending; if it already fired it
+      // stays counted, but doesn't block the stronger one (a fired water nudge never costs the
+      // streak saver its slot).
+      // Across features only: two restocks for different vials (both at 10:00) are two separate
+      // facts and both go out, and one feature's own slots are spaced by its planner.
+      const near = at == null ? [] : others.filter((e) => extraPrefix(e.id) !== mine && e.at !== Number.MAX_SAFE_INTEGER && Math.abs(e.at - at) < EXTRA_GAP_MS);
+      if (near.some((e) => EXTRA_RANK[extraPrefix(e.id)!] >= EXTRA_RANK[mine])) {
+        l[day] = kept;
+        await saveLedger(l);
+        return false;
+      }
+      for (const e of near) {
+        if (e.at <= now || !pendingIds.has(e.id)) continue;
+        await Notifications.cancelScheduledNotificationAsync(e.id);
+        others.splice(others.indexOf(e), 1);
+      }
       if (others.length >= EXTRAS_PER_DAY) {
         // Only a still-pending extra can be bumped; one that already fired has been seen.
         const bumpable = others.filter((e) => e.at > now && pendingIds.has(e.id));

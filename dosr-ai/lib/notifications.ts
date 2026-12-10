@@ -15,12 +15,12 @@
 //     not valid in this version).
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { PREFIX, look } from './notifyBudget';
+import { PREFIX, cancelRoyalNear, look } from './notifyBudget';
 import { NO_STACK_COPY, type PlannedReminder } from './reminderPlan';
 
 // Neutral, emoji-free copy kept as top-level constants so it's trivial to tweak.
-export const REMINDER_TITLE = 'DOSR-AI';
-export const REMINDER_BODY = 'Time to log your doses.';
+export const REMINDER_TITLE = 'Your Ace is due';
+export const REMINDER_BODY = 'Flip it from Home when it\'s done.';
 
 // The reminder's buttons (11-03): "Log it" logs the next dose in one tap, "Snooze" brings the
 // reminder back in 30 minutes. Both open the app for a moment: there's no background task module
@@ -52,6 +52,7 @@ export async function snoozeReminder(): Promise<Date | null> {
       content: look({ title: REMINDER_TITLE, body: REMINDER_BODY, categoryIdentifier: DOSE_CATEGORY }),
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: ANDROID_CHANNEL_ID },
     });
+    await cancelRoyalNear(at); // never stacked with tonight's Royal nudge (D37)
     return at;
   } catch {
     return null;
