@@ -13,6 +13,7 @@
 // small config/state, so they share a single upserted row; on pull favorites
 // are unioned (set-like) while goals/water take the cloud value. Each pull
 // returns null on a genuine error so the caller SKIPS pushing (never wipes).
+import { selectAll } from './selectAll';
 import { supabase } from './supabase';
 import { pushChanged } from './syncRows';
 import type { FoodLog, Food, Goals } from './foods';
@@ -54,7 +55,7 @@ export const FOOD_LOCAL_FIELDS: (keyof Food)[] = ['nut', 'fdcId', 'source'];
 
 // ── Food log ──────────────────────────────────────────────────────────────────
 export async function pullNutritionLogs(userId: string): Promise<FoodLog[] | null> {
-  const { data, error } = await supabase.from('nutrition_logs').select('*').eq('user_id', userId);
+  const { data, error } = await selectAll('nutrition_logs', userId);
   if (error) {
     console.warn('[nutritionSync] logs pull failed:', error.message);
     return null;
@@ -93,10 +94,7 @@ export async function pushNutritionLogs(userId: string, logs: FoodLog[], prev: F
 
 // ── Custom foods ──────────────────────────────────────────────────────────────
 export async function pullCustomFoods(userId: string): Promise<Food[] | null> {
-  const { data, error } = await supabase
-    .from('nutrition_custom_foods')
-    .select('*')
-    .eq('user_id', userId);
+  const { data, error } = await selectAll('nutrition_custom_foods', userId);
   if (error) {
     console.warn('[nutritionSync] foods pull failed:', error.message);
     return null;
