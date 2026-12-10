@@ -44,6 +44,8 @@ export default function RecipeScreen() {
   const [stepsText, setStepsText] = useState('');
   const [adding, setAdding] = useState(false);
   const [picking, setPicking] = useState(false);
+  // T2 (12-10): right after a serving is logged, "Running low on anything?" with the recipe's pantry items.
+  const [usedUp, setUsedUp] = useState(false);
   const [brandFor, setBrandFor] = useState<string | null>(null);
   const [scale, setScale] = useState<number | null>(null);
 
@@ -226,6 +228,13 @@ export default function RecipeScreen() {
   const kx = servings / Math.max(1, r.servings);
   const t = recipeTotals(r, kitchen.find).perServing;
   const missing = kitchen.missingFor(r);
+  // The recipe's foods that are on a shelf, once each: eating uses them up, so a tap marks one low or out
+  // (have → low → out → have, the pantry's own cycle). No gram counting.
+  const onShelf = [...new Map(r.ingredients.flatMap((ing) => {
+    const f = kitchen.find(ing.foodId);
+    const p = f ? kitchen.inPantry(f) : undefined;
+    return p ? [[p.id, p] as const] : [];
+  })).values()];
   const meta = [r.minutes ? `${r.minutes} min` : null, ...r.tags.map((x) => x.toLowerCase()), r.made ? `made ${r.made}×` : null].filter(Boolean).join(' · ') || 'saved recipe';
 
   const logServing = (mealId: string) => {
@@ -236,6 +245,7 @@ export default function RecipeScreen() {
     }
     kitchen.markMade(r.id);
     setPicking(false);
+    setUsedUp(true);
     // Logged; the toast says where. Stays on the recipe (the Plate it used to open is retired, E4).
     win.small({ title: `${r.name} on ${meal?.label.toLowerCase() ?? 'your meal'}`, icon: 'flame' });
   };
@@ -362,6 +372,30 @@ export default function RecipeScreen() {
         )}
 
         <View style={{ gap: SPACE.sm, marginTop: SPACE.xs }}>
+          {usedUp && onShelf.length > 0 && !picking && (
+            <View style={{ gap: SPACE.sm }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Label text="Running low on anything?" />
+                <Pressable onPress={() => setUsedUp(false)} hitSlop={14} accessibilityRole="button" accessibilityLabel="Done, nothing running low">
+                  <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Done</Text>
+                </Pressable>
+              </View>
+              <Chips>
+                {onShelf.map((p) => (
+                  <Chip
+                    key={p.id}
+                    label={p.status === 'have' ? p.name : `${p.name} · ${p.status}`}
+                    dot={p.status === 'low' ? A.amber : undefined}
+                    dimmed={p.status === 'out'}
+                    color="white"
+                    height={44}
+                    onPress={() => kitchen.cycleStock(p.id)}
+                    accessibilityLabel={`${p.name}, ${p.status}. Tap to mark it ${p.status === 'have' ? 'low' : p.status === 'low' ? 'out' : 'in stock'}.`}
+                  />
+                ))}
+              </Chips>
+            </View>
+          )}
           {picking ? (
             <View style={{ gap: SPACE.sm }}>
               <Label text="1 serving on which meal?" />
@@ -375,7 +409,7 @@ export default function RecipeScreen() {
             <Btn label="Log 1 serving" onPress={() => setPicking(true)} kind="primary" size="xl" />
           )}
           <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-            <Btn label="Plan for this week" onPress={() => router.push('/more/plan-week')} size="lg" flex={1} />
+            <Btn label="Plan for this week" onPress={() => router.push({ pathname: '/more/plan-week', params: { recipe: r.id } })} size="lg" flex={1} />
             {missing.length > 0 && (
               <Btn
                 label={`Add missing · ${missing.length}`}

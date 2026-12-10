@@ -28,7 +28,8 @@ const CARBS = MACROS[1].color;
 const FAT = MACROS[2].color;
 
 // ── Start (Ob0) ──────────────────────────────────────────────────────────────
-export function Start({ onTalk, onQuestions, onClose }: { onTalk: () => void; onQuestions: () => void; onClose: () => void }) {
+/** `why`: one line on top saying why they landed here (T4: opened from Fill without targets). */
+export function Start({ onTalk, onQuestions, onClose, why }: { onTalk: () => void; onQuestions: () => void; onClose: () => void; why?: string }) {
   const k = useKit();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: k.bg }} edges={['top', 'bottom']}>
@@ -57,6 +58,7 @@ export function Start({ onTalk, onQuestions, onClose }: { onTalk: () => void; on
             </Svg>
           </View>
           <View style={{ gap: SPACE.sm }}>
+            {why ? <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.accent, textAlign: 'center' }}>{why}</Text> : null}
             <Text style={{ fontSize: SIZE.xxl, ...BOLD, color: k.white, letterSpacing: -1, lineHeight: 34, textAlign: 'center' }}>Let&apos;s build your plan</Text>
             <Text style={{ fontSize: SIZE.md, ...BOLD, color: A.muted, lineHeight: 20, textAlign: 'center' }}>A few minutes now. Calories, macros, meals, water. All sized to you, not a template.</Text>
           </View>

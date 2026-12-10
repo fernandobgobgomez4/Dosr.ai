@@ -7,7 +7,7 @@
 // marks the walkthrough done.
 import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAppData } from '../../lib/AppDataContext';
 import { dayTargets, useNutrition } from '../../lib/nutritionPlan';
 import { useWater } from '../../lib/water';
@@ -27,9 +27,13 @@ import { AnythingStep, MealsStep, PantryStep, TrainingStep, WaterStep, YourPlan 
 
 type Step = 'start' | 'voice' | 'goal' | 'body' | 'training' | 'meals' | 'pantry' | 'water' | 'anything' | 'plan';
 const ORDER: Step[] = ['goal', 'body', 'training', 'meals', 'pantry', 'water', 'anything', 'plan'];
+// T4 (12-10): opened from a screen that needs targets first (?then=fill | plan). Start says why in one
+// line, and "Looks right. Start" goes back to that screen instead of Today.
+const WHY: Record<string, string> = { fill: 'Your targets first, so Fill knows how much', plan: 'Your targets first, so the plan is sized to you' };
 
 export default function NutritionOnboarding() {
   const router = useRouter();
+  const { then, back: backTo } = useLocalSearchParams<{ then?: string; back?: string }>();
   const win = useWinFeedback();
   const { demographics, setDemographics, unitSystem, setUnitSystem, nutritionGoals } = useAppData();
   const n = useNutrition();
@@ -157,8 +161,11 @@ export default function NutritionOnboarding() {
     setDraft(null);
     setDone(true);
     win.small({ title: 'Your plan is set', icon: 'check' });
-    // Back to Today, closing anything stacked on it (Goals, when the walkthrough was opened from there).
-    router.dismissTo('/more/food');
+    // Opened from Fill or Plan the week (back=1 / plan): back to it, what they set still there. From Pantry
+    // or Nutrition plan's Fill: on to Fill in this one's place. Else back to Today, closing anything stacked on it (Goals).
+    if (backTo === '1' || then === 'plan') router.back();
+    else if (then === 'fill') router.replace('/more/fill');
+    else router.dismissTo('/more/food');
     // Came here from onboarding's "Build my food plan": the Pro sheet once the toast has left
     // (same beat as the first-dose sheet after its ring toast).
     if (proOffer.pending) proOffer.offer(SHUTTER_LIFETIME.shutter + 400, 'after_food_plan');
@@ -170,7 +177,7 @@ export default function NutritionOnboarding() {
   function screen() {
   switch (step) {
     case 'start':
-      return <Start onTalk={() => go('voice')} onQuestions={() => go('goal')} onClose={() => router.back()} />;
+      return <Start onTalk={() => go('voice')} onQuestions={() => go('goal')} onClose={() => router.back()} why={then ? WHY[then] : undefined} />;
     case 'voice':
       return <Voice {...props} />;
     case 'goal':

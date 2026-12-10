@@ -32,12 +32,13 @@ import { LiteSheet } from '../home/LiteSheet';
 import { currentMeal } from '../home/HandSheets';
 import { FamilyLessonRow } from '../learn/FamilyLessonRow';
 import { UsualCard } from './UsualCard';
+import { PlannedCard } from './PlannedCard';
 import { MealRail } from './MealRail';
 import { FoodLine, type LineFood } from './FoodLine';
 import { RowAlternates, type Alt } from './RowAlternates';
 import { useWinFeedback } from '../winFeedback';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
-import { aiFail, photoToText } from '../../lib/nutritionAi';
+import { aiFail, fromPlanned, logSized, photoToText } from '../../lib/nutritionAi';
 import { foodCheck } from '../../lib/foodCheck';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
@@ -427,6 +428,16 @@ export function QuickLogSheet({
     win.small({ title: `${matched.length} logged`, body: target ? `on ${target.label.toLowerCase()}` : undefined, icon: 'flame' });
     onClose();
   };
+  // T1 (12-10): today's planned meal (Plan the week) for the meal being logged, until that meal has food.
+  // It leads the sheet; with a plan showing, the usual steps back (one suggestion, not two).
+  const planned = n.isToday && meal && target && target.items.length === 0 ? fromPlanned(kitchen.planned[n.date]?.[meal] ?? [], kitchen.find, kitchen.recipes) : [];
+  const logPlanned = () => {
+    if (!meal || !planned.length || logged.current) return;
+    logged.current = true;
+    logSized(planned, meal, n.addFood, kitchen.find);
+    win.small({ title: `${target?.label ?? 'Your meal'} logged`, body: 'from your week plan', icon: 'flame' });
+    onClose();
+  };
   // The usual goes in through the same save as Log, one addFood per food: totals and sync see it the same.
   const logUsual = () => {
     if (!meal || !usual || logged.current) return;
@@ -480,6 +491,9 @@ export function QuickLogSheet({
           {/* which meal: the A1 tab rail (12-08) */}
           <MealRail meals={n.meals} meal={meal} onPick={setMeal} onAdd={() => leave(() => router.push('/more/nutrition-goals' as never))} />
 
+          {/* Planned (T1): the meal Plan the week saved for this one, first thing under the meal tabs */}
+          {planned.length > 0 && <PlannedCard planned={planned} quiet={items.length > 0} mealLabel={target?.label} onLog={logPlanned} />}
+
           {/* input */}
           <NoteBox minHeight={92} style={{ borderRadius: RADIUS.lg, borderColor: focused || text ? k.white : k.line }}>
             <AppTextInput
@@ -525,7 +539,7 @@ export function QuickLogSheet({
 
           {/* Your usual: above Recent. It keeps its place once the list has items (nothing under your finger
               moves), dimmed with Log it off: Log it logs the usual alone, never what's on the list. */}
-          {usual && <UsualCard usual={usual.u} rest={usual.rest.length} quiet={items.length > 0} mealLabel={target?.label} onLog={logUsual} />}
+          {usual && planned.length === 0 && <UsualCard usual={usual.u} rest={usual.rest.length} quiet={items.length > 0} mealLabel={target?.label} onLog={logUsual} />}
 
           {/* Recent · tap to add (the Home sheet's row, 11-11) */}
           {recentRow.length > 0 && (

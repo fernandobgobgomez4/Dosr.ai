@@ -74,7 +74,8 @@ export default function FillScreen() {
   const run = async (only?: string[]) => {
     // Plates are sized to THEIR targets: without them, the plan comes first (11-18).
     if (!n.hasTargets) {
-      router.push('/more/nutrition-onboarding');
+      // T4: the walkthrough says why, and goes back here when it's done (what's typed in Fill stays).
+      router.push({ pathname: '/more/nutrition-onboarding', params: { then: 'fill', back: '1' } });
       return;
     }
     if (!isPro) return presentPaywall();

@@ -392,7 +392,7 @@ export default function NutritionPlanScreen() {
         {/* AI fill (Pro) */}
         {stage === 3 && (
         <Pressable
-          onPress={() => router.push(n.hasTargets ? '/more/fill' : '/more/nutrition-onboarding')}
+          onPress={() => (n.hasTargets ? router.push('/more/fill') : router.push({ pathname: '/more/nutrition-onboarding', params: { then: 'fill' } }))}
           accessibilityRole="button"
           accessibilityLabel="Fill the rest of today from my pantry"
           feel="dim"

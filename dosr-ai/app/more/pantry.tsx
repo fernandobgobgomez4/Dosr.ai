@@ -26,6 +26,7 @@ import { A, BOLD, Btn, CartIcon, Chev, Chip, Footer, IconBtn, Sheet, SheetTitle,
 import { Sticker, stickerFor } from '../../components/nutrition/plate';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
+import { useWinFeedback } from '../../components/winFeedback';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useAppData } from '../../lib/AppDataContext';
 import { MACROS, ZERO, useNutrition, type Macro } from '../../lib/nutritionPlan';
@@ -73,6 +74,16 @@ export default function PantryScreen() {
   const remove = (i: PantryItem) => {
     haptic('medium');
     removeWithUndo(kitchen, i);
+  };
+  // T5 (12-10): an empty pantry says why it exists and fills itself in one tap: the top suggestion
+  // from each shelf. After that the shelves and their suggestions take over.
+  const win = useWinFeedback();
+  const empty = kitchen.ready && kitchen.pantry.length === 0;
+  const addBasics = () => {
+    const basics = SHELVES.map((s) => starterFoods(s.id)[0]).filter((f): f is NonNullable<typeof f> => !!f);
+    for (const f of basics) kitchen.addToPantry(f);
+    haptic('success');
+    win.small({ title: `${basics.length} basics on your shelves`, body: 'Tap one to mark it low or out', icon: 'check' });
   };
 
   // Snap kitchen: the photo AI names the foods, the food list matches them, they go on the shelves.
@@ -145,6 +156,17 @@ export default function PantryScreen() {
           <IconBtn name="search" label="Add to pantry" onPress={() => setAdding({})} />
         </View>
 
+        {empty && (
+          <View style={{ backgroundColor: k.card, borderWidth: 2, borderColor: k.accent, borderRadius: RADIUS.lg, padding: SPACE.lg, gap: SPACE.md }}>
+            <View style={{ gap: SPACE.xs }}>
+              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Add what&apos;s in your kitchen</Text>
+              <Text style={{ fontSize: SIZE.sm, lineHeight: 19, ...BOLD, color: A.muted }}>We&apos;ll build meals from it: Fill, the recipes you can make, your grocery list.</Text>
+            </View>
+            <Btn label="Add the basics" kind="primary" size="lg" onPress={addBasics} />
+          </View>
+        )}
+
+        {!empty && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SPACE.sm, paddingRight: 20 /* own geometry: pairs with the -20 edge bleed */ }} style={{ marginRight: -20 /* own geometry: edge bleed, pairs with paddingRight 20 */ }}>
           <Chip label={`All · ${kitchen.pantry.length}`} on={filter === 'all'} color="white" height={38} onPress={() => setFilter('all')} />
           <Chip label={`Low · ${count('low')}`} dot={A.amber} on={filter === 'low'} color="white" height={38} onPress={() => setFilter('low')} />
@@ -153,6 +175,7 @@ export default function PantryScreen() {
             <Chip key={s.id} label={s.id === 'veg' ? 'Veg' : s.l.replace(/ .*/, '')} on={filter === s.id} color="white" height={38} onPress={() => setFilter(filter === s.id ? 'all' : s.id)} />
           ))}
         </ScrollView>
+        )}
 
         {/* The shelves */}
         <View style={{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: RADIUS.lg, paddingTop: SPACE.lg, paddingBottom: SPACE.md, gap: SPACE.lg }}>
@@ -287,7 +310,7 @@ export default function PantryScreen() {
 
       <Footer style={{ flexDirection: 'row' }}>
         <Btn label={`Grocery · ${kitchen.grocery.length}`} onPress={() => router.push('/more/grocery')} size="xl" flex={1} left={<CartIcon color={k.white} />} style={{ height: 50 }} />
-        <Btn label="Fill today from this" onPress={() => router.push(hasTargets ? '/more/fill' : '/more/nutrition-onboarding')} kind="primary" size="xl" flex={1.3} left={<SparkIcon color={k.onAccent} />} style={{ height: 50 }} />
+        <Btn label="Fill today from this" onPress={() => (hasTargets ? router.push('/more/fill') : router.push({ pathname: '/more/nutrition-onboarding', params: { then: 'fill' } }))} kind={empty ? undefined : 'primary'} size="xl" flex={1.3} left={<SparkIcon color={empty ? k.white : k.onAccent} />} style={{ height: 50 }} />
       </Footer>
       {!list && foodSheet}
     </SafeAreaView>

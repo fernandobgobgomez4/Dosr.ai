@@ -19,7 +19,7 @@ import { ScrollView,
 } from 'react-native';
 import { BusyRow, ShutterLoader } from '../../components/ShutterLoader';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import Svg, { Path, Rect } from 'react-native-svg';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { Pressable } from '../../components/Pressable';
@@ -31,7 +31,7 @@ import { useWinFeedback } from '../../components/winFeedback';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr, shiftDays } from '../../lib/dates';
-import { mealTargets, mealsForDay, timeLabel, useNutrition, type PlanMeal, type Totals } from '../../lib/nutritionPlan';
+import { mealTargets, mealsForDay, timeLabel, toMinutes, useNutrition, type PlanMeal, type Totals } from '../../lib/nutritionPlan';
 import { useKitchen, type Planned, type PlannedEntry, type Recipe } from '../../lib/kitchen';
 import { portionMult, type Food } from '../../lib/foods';
 import { aiFail, fromPlanned, planDays, sizedLabel, sumSized, toPlanned, type Sized, type WeekDay } from '../../lib/nutritionAi';
@@ -127,7 +127,7 @@ export default function PlanWeekScreen() {
   const [voiceHint, setVoiceHint] = useState(false);
   const [busy, setBusy] = useState<string | null>(null); // 'all' or a date being redone
   const [error, setError] = useState<{ text: string; paywall?: boolean } | null>(null);
-  const [proposal, setProposal] = useState<{ days: DayCtx[]; meals: Proposal; how: How; from?: string } | null>(null);
+  const [proposal, setProposal] = useState<{ days: DayCtx[]; meals: Proposal; how: How | 'recipe'; from?: string } | null>(null);
   const locked = entitlementsKnown && !isPro;
   // Which proposal is current: a new week build, Try another and Back from the skeleton all bump
   // it, so an answer that lands for a proposal they already left is dropped (week or Redo).
@@ -147,14 +147,16 @@ export default function PlanWeekScreen() {
 
   // Each day's meals and targets, the way Today works them out; a training day the
   // user switched off loses its pre/post meals; an eating-out night leaves dinner open.
-  const dayCtx = (date: string): DayCtx => {
-    const isTraining = trainingDays.includes(date) && !trainingOff.includes(date);
+  // `within` = the days being planned together (the recipe flow passes its own, a beat before picked catches up).
+  const dayCtx = (date: string, within: string[] = sorted): DayCtx => {
+    const tDays = within === sorted ? trainingDays : within.filter((d) => training && training.days.includes(new Date(d + 'T12:00:00').getDay()));
+    const isTraining = tDays.includes(date) && !trainingOff.includes(date);
     let meals = mealsForDay(n.plan, date, false).filter((m) => m.on);
     if (!isTraining) meals = meals.filter((m) => m.kind !== 'pre' && m.kind !== 'post');
     const per = mealTargets(meals, n.targets);
     const regular = meals.filter((m) => m.kind === 'regular');
     const dinner = regular[regular.length - 1] ?? meals[meals.length - 1];
-    const prepDay = (sorted.find((d) => !trainingDays.includes(d)) ?? sorted[0]) === date && cooking !== 'daily';
+    const prepDay = (within.find((d) => !tDays.includes(d)) ?? within[0]) === date && cooking !== 'daily';
     return {
       date,
       meals: meals.map((m) => ({ ...m, target: per[m.id] ?? { cal: 0, p: 0, c: 0, f: 0 } })),
@@ -212,11 +214,11 @@ export default function PlanWeekScreen() {
     // Plates are sized to THEIR targets: without them, the plan comes first (11-18). Repeat / copy only
     // paste days already logged, so they don't need targets.
     if (!n.hasTargets && (only || how === 'build')) {
-      router.push('/more/nutrition-onboarding');
+      router.push({ pathname: '/more/nutrition-onboarding', params: { then: 'plan' } });
       return;
     }
     if (!isPro) return presentPaywall();
-    const days = (only ? [only] : sorted).map(dayCtx);
+    const days = (only ? [only] : sorted).map((d) => dayCtx(d));
     if (!days.length) return;
     setError(null);
     const mode = only ? 'build' : how;
@@ -252,6 +254,50 @@ export default function PlanWeekScreen() {
     haptic('success');
     setProposal((p) => (only ? (p ? { ...p, meals: { ...p.meals, ...r.data } } : p) : { days, meals: r.data, how: 'build' }));
   };
+
+  // ── T3 (12-10): "Plan for this week" on a recipe (?recipe=<id>) ──
+  // Opens straight on the proposal with the recipe on the next open dinner; the day chips on it add or
+  // take off dinners, then Approve. A day keeps what's already planned for its other meals (approve saves
+  // whole days). Free users land on the ask screen as before (Unlock with Pro).
+  const { recipe: recipeId } = useLocalSearchParams<{ recipe?: string }>();
+  const planRecipe = recipeId ? kitchen.recipes.find((r) => r.id === recipeId) : undefined;
+  const dinnerOf = (date: string) => {
+    const regular = mealsForDay(n.plan, date, false).filter((m) => m.on && m.kind === 'regular');
+    return regular[regular.length - 1];
+  };
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  // Today counts only while its dinner is still ahead.
+  const recipeDays = dates.filter((d) => {
+    const dinner = dinnerOf(d);
+    return dinner && (d > today || (d === today && toMinutes(dinner.time) > nowMin));
+  });
+  const recipeProposal = (ds: string[]) => {
+    if (!planRecipe || !ds.length) return;
+    const chosen = [...ds].sort();
+    setPicked(chosen);
+    const meals: Proposal = {};
+    for (const d of chosen) {
+      const day: Record<string, Sized[]> = {};
+      for (const [mid, xs] of Object.entries(kitchen.planned[d] ?? {})) {
+        const s = fromPlanned(xs, kitchen.find, kitchen.recipes);
+        if (s.length) day[mid] = s;
+      }
+      const dinner = dinnerOf(d);
+      if (dinner) day[dinner.id] = fromPlanned([{ recipeId: planRecipe.id, servings: 1 }], kitchen.find, kitchen.recipes);
+      meals[d] = day;
+    }
+    haptic('light');
+    setProposal({ days: chosen.map((d) => dayCtx(d, chosen)), meals, how: 'recipe' });
+  };
+  const recipeStarted = useRef(false);
+  useEffect(() => {
+    if (recipeStarted.current || !planRecipe || !kitchen.ready || !n.planReady || !entitlementsKnown) return;
+    recipeStarted.current = true;
+    if (!isPro) return;
+    const open = recipeDays.find((d) => !(kitchen.planned[d]?.[dinnerOf(d)!.id]?.length)) ?? recipeDays[0];
+    if (open) recipeProposal([open]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the recipe, the kitchen and Pro are known
+  }, [planRecipe, kitchen.ready, n.planReady, entitlementsKnown, isPro]);
 
   // ── The proposal, summed up ──
   const foodsIn = (meals: Proposal) => {
@@ -316,7 +362,8 @@ export default function PlanWeekScreen() {
     const prepMin = recipes.reduce((s, r) => s + (r.recipe.minutes ?? 0), 0);
     const prepDay = days.find((d) => d.prep) ?? days[0];
     const prepName = prepDay ? dayLong(prepDay.date) : 'Sunday';
-    const sub = proposal.how === 'build' ? 'built for you' : proposal.how === 'repeat' ? 'your usual week, shifted' : `${dayShort(proposal.from!)} pasted across`;
+    const isRecipe = proposal.how === 'recipe';
+    const sub = isRecipe ? `${planRecipe?.name ?? 'Your recipe'} for dinner` : proposal.how === 'build' ? 'built for you' : proposal.how === 'repeat' ? 'your usual week, shifted' : `${dayShort(proposal.from!)} pasted across`;
     const first = days[0];
 
     return (
@@ -324,13 +371,48 @@ export default function PlanWeekScreen() {
       <Backdrop />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SCREEN_PAD, paddingTop: SPACE.sm, paddingBottom: 230 /* own geometry: scroll-end clearance */, gap: SPACE.md }}>
-          <HeaderRow title="Your week" sub={`${range} · ${sub}`} onBack={leaveProposal} />
+          <HeaderRow title="Your week" sub={`${range} · ${sub}`} onBack={isRecipe ? () => router.back() : leaveProposal} />
 
+          {isRecipe && recipeDays.length > 1 && (
+            <View style={{ gap: SPACE.sm }}>
+              <Label text="Which dinners" />
+              <Chips>
+                {recipeDays.map((d) => {
+                  const on = days.some((x) => x.date === d);
+                  return (
+                    <Chip
+                      key={d}
+                      label={`${dayShort(d)} ${dayNum(d)}`}
+                      on={on}
+                      height={44}
+                      onPress={() => {
+                        const next = on ? days.map((x) => x.date).filter((x) => x !== d) : [...days.map((x) => x.date), d];
+                        if (next.length) recipeProposal(next);
+                      }}
+                      accessibilityLabel={`${dayLong(d)} dinner${on ? ', planned' : ''}`}
+                    />
+                  );
+                })}
+              </Chips>
+            </View>
+          )}
+          {isRecipe && (() => {
+            // A dinner that already had a plan gets replaced: say so, never silently.
+            const replaced = days.flatMap((x) => {
+              const dinner = dinnerOf(x.date);
+              const was = dinner ? fromPlanned(kitchen.planned[x.date]?.[dinner.id] ?? [], kitchen.find, kitchen.recipes).filter((s) => s.recipeId !== planRecipe?.id) : [];
+              return was.length ? [`${dayShort(x.date)}: ${was.map(sizedLabel).join(', ')}`] : [];
+            });
+            return replaced.length ? <Hint text={`Replaces the dinner already planned · ${replaced.join(' · ')}`} /> : null;
+          })()}
+
+          {!isRecipe && (
           <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <StatTile value={fmtCal(avg)} unit="avg" label={highIdx >= 0 ? `${dayShort(days[highIdx].date)} runs higher on purpose` : 'same every day'} />
             <StatTile value={`+${grocery}`} label="grocery items" color={k.accent} />
             <StatTile value={prepMin ? String(prepMin) : '—'} unit={prepMin ? 'min' : undefined} label={`${prepName} prep`} />
           </View>
+          )}
 
           {days.map((d) => {
             const dm = meals[d.date] ?? {};
@@ -369,7 +451,7 @@ export default function PlanWeekScreen() {
                     </View>
                   </View>
                   <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-                    {n.hasTargets && (
+                    {n.hasTargets && !isRecipe && (
                       <IconBtn size={36} label={`Redo ${dayLong(d.date)}`} onPress={() => run(d.date)}>
                         {busy === d.date ? <ShutterLoader size={16} /> : <Refresh size={14} color={k.white} />}
                       </IconBtn>
@@ -405,7 +487,7 @@ export default function PlanWeekScreen() {
             );
           })}
 
-          {recipes.length > 0 && (
+          {recipes.length > 0 && !isRecipe && (
             <Pressable
               onPress={() => router.push('/more/recipes')}
               accessibilityRole="button"
@@ -437,11 +519,13 @@ export default function PlanWeekScreen() {
         </ScrollView>
 
         <Footer>
-          <Btn kind="primary" size="xl" label={grocery ? `Approve week · add ${grocery} to grocery` : 'Approve week'} onPress={() => approve()} />
+          <Btn kind="primary" size="xl" label={grocery ? `${isRecipe ? 'Approve' : 'Approve week'} · add ${grocery} to grocery` : isRecipe ? 'Approve' : 'Approve week'} onPress={() => approve()} />
+          {!isRecipe && (
           <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <Btn size="lg" label="Try another" onPress={leaveProposal} flex={1} />
             <Btn size="lg" label={`Approve only ${first ? dayShort(first.date) : 'one'}`} onPress={() => first && approve(first.date)} flex={1} disabled={!first} />
           </View>
+          )}
         </Footer>
       </SafeAreaView>
       </View>
