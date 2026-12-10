@@ -1,7 +1,7 @@
 // What "Keep your plan" keeps (E18, D14 lab HACNxsZJPe8NGKGgqJgora, his pick P1): the plan's four
 // numbers, one per Hand card, read from what onboarding just saved. Each card's letter wears its
 // suit colour (the Hand's own tokens); the numbers stay white, so it reads as their plan, not a chart.
-import React from 'react';
+import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { handColors } from '../home/TodayHand';
 import { useTheme } from '../../lib/ThemeContext';
@@ -15,20 +15,34 @@ export function PlanStrip() {
   const pc = handColors(accentKey);
   const { gymPlan, protocols } = useAppData();
   const nutrition = useNutrition();
-  const water = useWater();
-  const days = gymPlan.days.filter(Boolean).length;
+  const waterHook = useWater();
+  // Only a lift plan they built: a non-lifter's gymPlan is the 6-day default, never theirs.
+  const days = gymPlan.daysChosen ? gymPlan.days.filter(Boolean).length : 0;
   const t = nutrition.hasTargets ? nutrition.targets : null;
   const compounds = protocols.reduce((n, p) => n + p.items.length, 0);
-  const cells: { k: string; v: string; l: string; c: string }[] = [
-    { k: 'K', v: days ? `${days}×` : '—', l: 'a week', c: pc.lift },
-    { k: 'Q', v: t ? Math.round(t.cal).toLocaleString() : '—', l: 'kcal a day', c: pc.food },
-    { k: 'J', v: fmtWater(water.goalRest, water.plan.units), l: 'a day', c: pc.water },
-    { k: 'A', v: compounds ? String(compounds) : '—', l: compounds ? (compounds === 1 ? 'compound' : 'compounds') : 'add later', c: pc.dose },
-  ];
+  const water = fmtWater(waterHook.goalRest, waterHook.plan.units);
+  const live = {
+    cells: [
+      { k: 'K', v: days ? `${days}×` : '—', l: days ? 'a week' : 'add later', c: pc.lift },
+      { k: 'Q', v: t ? Math.round(t.cal).toLocaleString() : '—', l: t ? 'kcal a day' : 'set later', c: pc.food },
+      { k: 'J', v: water, l: 'a day', c: pc.water },
+      { k: 'A', v: compounds ? String(compounds) : '—', l: compounds ? (compounds === 1 ? 'compound' : 'compounds') : 'add later', c: pc.dose },
+    ],
+    label: [
+      'Your plan:',
+      days ? `lift ${days} ${days === 1 ? 'day' : 'days'} a week,` : 'lifting to add later,',
+      t ? `${Math.round(t.cal)} calories a day,` : 'food targets to set later,',
+      `${water} of water a day,`,
+      compounds ? `${compounds} ${compounds === 1 ? 'compound' : 'compounds'}.` : 'compounds to add later.',
+    ].join(' '),
+  };
+  // Frozen as the sheet opens: once an account lands, these hooks read its (still empty) storage for
+  // a moment before the plan is saved onto it, and the numbers must not flash to defaults meanwhile.
+  const [{ cells, label }] = useState(live);
   return (
     <View
       accessible
-      accessibilityLabel={`Your plan: lift ${days || 'no'} days a week, ${t ? `${Math.round(t.cal)} calories` : 'no food target yet'}, ${fmtWater(water.goalRest, water.plan.units)} of water a day, ${compounds ? `${compounds} compounds` : 'no compounds yet'}.`}
+      accessibilityLabel={label}
       style={{ flexDirection: 'row', gap: SPACE.sm }}
     >
       {cells.map(({ k, v, l, c }) => (
