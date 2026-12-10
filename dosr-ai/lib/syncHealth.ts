@@ -16,17 +16,29 @@
 //     is normal use, the retry handles it.
 //   · useSyncTrouble() = true while any table has failed 3+ times in a row, for a quiet
 //     "Couldn't sync" indicator (UI waits on Fernando's pick).
+//   · useSyncNotice() (E33, his pick 12-10: lab sync-chip-v1 option A) = whether Home's "Not synced"
+//     chip shows, and why. Stricter than useSyncTrouble: offline is normal use, so a table failing
+//     on the network only counts once its oldest unsent change has waited 12 h; a server error or
+//     an expired sign-in counts after 3 failures in a row (about 80 s of retries).
 //   · syncGen() is captured when a push starts; a result from before an account switch
 //     (resetSyncHealth) is ignored, so one account's failures never land on the next.
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import * as Sentry from '@sentry/react-native';
+import { noticeFrom, TROUBLE_AFTER, type FailKind, type SyncNotice } from './syncNotice';
 
-const TROUBLE_AFTER = 3;
+export type { FailKind, SyncNotice } from './syncNotice';
+
 const BACKOFF_MS = [20_000, 60_000, 180_000, 600_000];
 const TIMED_RETRIES = 6;
 
 const fails = new Map<string, number>();
+/** Per failing table: what kind of failure the last one was, and when its streak began (the oldest
+ *  change still unsent). Cleared with the table's fail count. */
+const kinds = new Map<string, FailKind>();
+/** Failures in a row of the current kind (a kind change starts it over at 1). */
+const streak = new Map<string, number>();
+const since = new Map<string, number>();
 const reported = new Set<string>();
 let retries: Record<string, number> = {};
 let gen = 0;
@@ -111,6 +123,9 @@ export function noteSync(tag: string, ok: boolean, error?: unknown, startedGen =
   if (startedGen !== gen) return;
   const wasTrouble = hasTrouble();
   if (ok) {
+    kinds.delete(tag);
+    since.delete(tag);
+    streak.delete(tag);
     if (!fails.delete(tag)) return;
     if (timer && ![...fails.values()].some((n) => n <= TIMED_RETRIES)) {
       clearTimeout(timer);
@@ -121,6 +136,13 @@ export function noteSync(tag: string, ok: boolean, error?: unknown, startedGen =
     fails.set(tag, n);
     const f = recentFailure();
     const offline = f?.network || (error instanceof TypeError && /network/i.test(error.message));
+    // Only a sign-in problem asks them to sign in: 401, or a 403 that isn't a row-level-security denial
+    // (PostgREST 42501 = our bug; signing in again wouldn't fix it). `f` is the last failed request of any
+    // table in the past 30 s, so in rare overlaps another table's status can colour this one's kind.
+    const kind: FailKind = offline ? 'network' : f?.status === 401 || (f?.status === 403 && f?.code !== '42501') ? 'auth' : 'server';
+    streak.set(tag, kinds.get(tag) === kind ? (streak.get(tag) ?? 0) + 1 : 1);
+    kinds.set(tag, kind);
+    if (!since.has(tag)) since.set(tag, Date.now());
     if (n >= TROUBLE_AFTER && !offline) {
       reportOnce(tag, `Sync push failing: ${tag}`, {
         failuresInARow: n,
@@ -130,7 +152,7 @@ export function noteSync(tag: string, ok: boolean, error?: unknown, startedGen =
     }
     scheduleRetry();
   }
-  if (hasTrouble() !== wasTrouble) emit();
+  if (hasTrouble() !== wasTrouble || noticeKey() !== lastNotice) emit();
 }
 
 function hasTrouble() {
@@ -138,10 +160,32 @@ function hasTrouble() {
   return false;
 }
 
+// ── The Home notice (E33) ────────────────────────────────────────────────────
+const NO_NOTICE: SyncNotice = { show: false, pending: false, gen: 0 };
+let lastNotice = '';
+let notice: SyncNotice = NO_NOTICE;
+const noticeNow = () => noticeFrom(streak, kinds, since, Date.now(), gen);
+function noticeKey() {
+  const n = noticeNow();
+  return n.show ? `${n.gen}|${n.reason}|${n.tags.join(',')}|${n.since}` : `${n.gen}|${n.pending}`;
+}
+/** A stable snapshot for useSyncExternalStore: a new object only when what shows changes. */
+function getNotice(): SyncNotice {
+  const key = noticeKey();
+  if (key !== lastNotice) {
+    lastNotice = key;
+    notice = noticeNow();
+  }
+  return notice;
+}
+
 /** Forget everything (sign-out / account switch): another user's failures aren't yours. */
 export function resetSyncHealth() {
   gen += 1;
   fails.clear();
+  kinds.clear();
+  streak.clear();
+  since.clear();
   reported.clear();
   lastFailure = null;
   if (timer) {
@@ -167,6 +211,11 @@ export function useSyncRetry(): Record<string, number> {
 /** True while some table has failed TROUBLE_AFTER+ pushes in a row. */
 export function useSyncTrouble(): boolean {
   return useSyncExternalStore(subscribe, hasTrouble, hasTrouble);
+}
+
+/** Home's "Not synced" chip: shows only while a change really can't reach the account. */
+export function useSyncNotice(): SyncNotice {
+  return useSyncExternalStore(subscribe, getNotice, getNotice);
 }
 
 // Coming back to the app is the best moment to retry: the network is often back too.

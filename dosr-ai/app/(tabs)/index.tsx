@@ -39,6 +39,7 @@ import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner';
 import { StreakDetailModal } from '../../components/StreakFlame';
 import { StreakChip } from '../../components/home/StreakChip';
+import { SyncChip } from '../../components/home/SyncChip';
 import { useNextSite } from '../../components/home/useNextSite';
 import { FirstWeekCard } from '../../components/home/FirstWeekCard';
 import { GoalReachedCard } from '../../components/home/GoalReachedCard';
@@ -906,7 +907,9 @@ export default function HomeScreen() {
             <DosrLogo size={26} accent={colors.em} />
             <DosrWordmark size={14} accent={colors.em} />
           </View>
-          <View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+            {/* "Not synced" (E33): only while a change really can't reach the account. */}
+            <SyncChip />
             {profileReady && !firstLogMoment && <StreakChip
               count={streak}
               onPress={() => setShowStreakDetail(true)}

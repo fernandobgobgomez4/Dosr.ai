@@ -29,7 +29,7 @@ import { pullProfile, pushProfile } from './profileSync';
 import { pullStacks, pushStacks } from './stacksSync';
 import { pullDoseLogs, pushDoseLogs } from './doseLogsSync';
 import { prevList } from './syncRows';
-import { bumpPush, noteSync, resetSyncHealth, syncGen, useSyncRetry } from './syncHealth';
+import { bumpPush, noteSync, resetSyncHealth, retryNow, syncGen, useSyncRetry } from './syncHealth';
 import { identifyUser } from './analytics';
 import { usePushTokenSync } from './pushToken';
 import { pullCustomCompounds, pushCustomCompounds } from './customCompoundsSync';
@@ -296,9 +296,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setSession(data.session);
       setLoaded(true);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
       setLoaded(true);
+      // Signed in again (same account, after an expiry): push what waited now, not on the next app
+      // open. The timed retries may be spent, and the "Not synced" sheet promised it sends on its own.
+      if (s && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) retryNow(true);
     });
     return () => {
       active = false;
