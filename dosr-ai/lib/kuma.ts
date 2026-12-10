@@ -3,12 +3,12 @@
 //   onboardingLine() — his line on each onboarding page (call 1A: every page; 2B: on the compounds page
 //                      he only says "Optional. Skip it if you like.")
 //   REACTION_LINES   — what he says when you log (components/Panda.tsx plays the pose + chirp)
-//   OUTFITS          — the closet: six items, each with its unlock rule and an art slot
+//   OUTFITS          — the suit vault: ten outfits (six earned, four Pro), each with its rule and art slots
 //
 // Rules from Alex's mascot spec stay: no line ever mentions an amount, and he never reacts to a dose or
 // compound log. Never the headband panda.
 
-import type { IconName } from '../components/Icon';
+import { OUTFIT_COLOR } from './theme';
 
 // ── Onboarding ───────────────────────────────────────────────────────────────
 export type KumaPeek = 'neutral' | 'look' | 'blink' | 'chew' | 'proud';
@@ -61,18 +61,20 @@ export const REACTION_LINES: Record<KumaReaction, string[]> = {
   pro: ['Welcome to Pro. Let’s get to work.'],
 };
 
-// ── The closet ───────────────────────────────────────────────────────────────
-// Six items (art prompts: vault WIKI/Dosr-AI/labs/kuma/Art-Prompts-12-10.md). E30, his calls 12-10:
-//   - every item is earnable FREE (no Pro tags); Pro unlocks all six at once;
-//   - earned stays earned: a broken streak or an ended trial never takes one back (the closet stores them);
-//   - the rules are data (`UNLOCKS` and each outfit's `rule`): swap a rule here and nothing else changes.
-// He confirmed 1-3 (joining, first log, a plan); 4-6 (first photo, 7-day flame, first PR) are Command's
-// proposal, pending his swap.
-export type OutfitId = 'belt' | 'apron' | 'medal' | 'bottle' | 'glasses' | 'hoodie';
-/** What the closet counts. `joined` = the welcome gift was opened (1 once, for good). */
+// ── The suit vault ───────────────────────────────────────────────────────────
+// Ten full outfits (E35, lab L4 QKyxNFEWL1VXxFtPuVTaXJ option A; names, art lines and stand-in colours
+// in vault WIKI/Dosr-AI/labs/kuma/Outfit-Concepts-12-10.md):
+//   - six EARNED free, each by one rule (`UNLOCKS`); four PRO, opened by a paid subscription;
+//   - a paid subscription opens all ten; earned stays earned (a broken streak or an ended
+//     subscription never takes one back: the closet stores them);
+//   - the rules are data: swap a rule here and nothing else changes.
+// The E30 ids (hoodie, bottle…) never shipped in a store build; `closetOf` still maps them, so a
+// test phone that had them keeps what it earned.
+export type OutfitId = 'rookie' | 'field' | 'coach' | 'photo' | 'iron' | 'podium' | 'lab' | 'midnight' | 'dojo' | 'astro';
+/** What the vault counts. `joined` = the welcome gift was opened (1 once, for good). */
 export type KumaStats = { joined: number; logs: number; plan: number; photos: number; streak: number; prs: number };
 export type UnlockId = 'join' | 'firstLog' | 'plan' | 'firstPhoto' | 'flame7' | 'firstPr';
-/** Each unlock: the line under a locked item ("Earned by …") and progress toward it, [have, need]. */
+/** Each unlock: the line under a locked pod ("Earned by …") and progress toward it, [have, need]. */
 export const UNLOCKS: Record<UnlockId, { how: string; need: (s: KumaStats) => [number, number] }> = {
   join: { how: 'joining DOSR-AI', need: (s) => [s.joined, 1] },
   firstLog: { how: 'your first log, of anything', need: (s) => [Math.min(s.logs, 1), 1] },
@@ -82,34 +84,41 @@ export const UNLOCKS: Record<UnlockId, { how: string; need: (s: KumaStats) => [n
   firstPr: { how: 'your first PR', need: (s) => [Math.min(s.prs, 1), 1] },
 };
 
-// ART SLOTS (C22, one full image per outfit for 1.1): the outfit shows only in his HERO spots; every
-// other pose is the plain panda. Per outfit, three files in assets/mascot/ (transparent PNG):
-//   kuma-<id>-proud.png   the closet tile, and his proud pop on Home (the welcome gift, Pro, a PR…)
+// ART SLOTS (one full image per outfit): the outfit shows only in his HERO spots; every other pose is
+// the plain panda. Per outfit, three files in assets/mascot/ (transparent PNG):
+//   kuma-<id>-proud.png   the vault pod, the platform, and his proud pop on Home
 //   kuma-<id>-peek.png    peeking over the tab bar, bottom right (same 300 x 285 frame as peek-neutral)
 //   kuma-<id>-avatar.png  the coach screen's header
-// A missing file = null = the plain pose. To add one: drop the file in and set its require() below.
+// A missing file = null = the plain pose (proud.png stands in, lit in the outfit's colour).
+// To add one: drop the file in and set its require() below.
 export type ArtSlot = 'proud' | 'peek' | 'avatar';
 export type Outfit = {
   id: OutfitId;
   name: string;
-  rule: UnlockId;
-  /** Icon (components/Icon) on the closet's stand-in until the proud art lands. */
-  icon: IconName;
+  /** How it opens: an earn rule, or a paid subscription ('pro'). */
+  rule: UnlockId | 'pro';
+  /** One line for the vault's detail card. */
+  line: string;
+  /** The pod's backlight and the platform's ring: the outfit reads before its art lands. */
+  color: string;
   art: Record<ArtSlot, number | null>;
 };
 const NO_ART = { proud: null, peek: null, avatar: null };
 
 export const OUTFITS: Outfit[] = [
-  { id: 'hoodie', name: 'Hoodie', rule: 'join', icon: 'heart', art: NO_ART },
-  { id: 'bottle', name: 'Bottle sling', rule: 'firstLog', icon: 'droplet', art: NO_ART },
-  { id: 'apron', name: 'Apron', rule: 'plan', icon: 'cal', art: NO_ART },
-  { id: 'glasses', name: 'Reading glasses', rule: 'firstPhoto', icon: 'camera', art: NO_ART },
-  { id: 'belt', name: 'Lifting belt', rule: 'flame7', icon: 'flame', art: NO_ART },
-  { id: 'medal', name: 'PR medal', rule: 'firstPr', icon: 'badge', art: NO_ART },
+  { id: 'rookie', name: 'Rookie', rule: 'join', line: 'Team-issue welcome kit: hoodie, joggers, white trainers.', color: OUTFIT_COLOR.rookie, art: NO_ART },
+  { id: 'field', name: 'Field Notes', rule: 'firstLog', line: 'Utility vest, pocket notebook, bottle sling.', color: OUTFIT_COLOR.field, art: NO_ART },
+  { id: 'coach', name: 'Head Coach', rule: 'plan', line: 'Polo, cap, whistle, clipboard.', color: OUTFIT_COLOR.coach, art: NO_ART },
+  { id: 'photo', name: 'Photo Day', rule: 'firstPhoto', line: 'Tank, shorts, camera strap.', color: OUTFIT_COLOR.photo, art: NO_ART },
+  { id: 'iron', name: 'Iron Week', rule: 'flame7', line: 'Singlet, lifting belt, knee sleeves, chalk.', color: OUTFIT_COLOR.iron, art: NO_ART },
+  { id: 'podium', name: 'Podium', rule: 'firstPr', line: 'Track jacket and a gold medal.', color: OUTFIT_COLOR.podium, art: NO_ART },
+  { id: 'lab', name: 'Lab Coat', rule: 'pro', line: 'White coat and goggles. For the calculator crowd.', color: OUTFIT_COLOR.lab, art: NO_ART },
+  { id: 'midnight', name: 'Midnight Runner', rule: 'pro', line: 'Reflective running kit for the dark-mile people.', color: OUTFIT_COLOR.midnight, art: NO_ART },
+  { id: 'dojo', name: 'Dojo', rule: 'pro', line: 'Indigo gi, black belt. Kuma is Japanese for bear.', color: OUTFIT_COLOR.dojo, art: NO_ART },
+  { id: 'astro', name: 'Astronaut', rule: 'pro', line: 'Flight suit and mission patch. The long-game outfit.', color: OUTFIT_COLOR.astro, art: NO_ART },
 ];
-/** Who gets all six at once (C21). 'paid' = a bought subscription only: the 7-day trial does NOT
- *  unlock outfits, so free and trial users see the earning ladder (Command's call 12-10, option b).
- *  'pro' = the trial counts too (option a): flip this one line. Either way, unlocks are kept. */
+/** Who opens all ten. 'paid' = a bought subscription only: the 7-day trial does NOT (Command's call
+ *  12-10, option b), so free and trial users see the earning ladder. 'pro' = the trial counts too. */
 export const ALL_OUTFITS_FOR: 'paid' | 'pro' = 'paid';
 
 /** The welcome gift is the outfit earned by joining. */
@@ -120,19 +129,38 @@ export function outfitArt(id: OutfitId | null | undefined, slot: ArtSlot): numbe
   return (id && OUTFITS.find((o) => o.id === id)?.art[slot]) || null;
 }
 
-/** Items earned now (by the numbers), whether or not they were earned before. */
+/** Earned outfits whose rule is met now (Pro ones never open by numbers). */
 export function earnedNow(s: KumaStats): OutfitId[] {
-  return OUTFITS.filter((o) => { const [have, need] = UNLOCKS[o.rule].need(s); return have >= need; }).map((o) => o.id);
+  return OUTFITS.filter((o) => {
+    if (o.rule === 'pro') return false;
+    const [have, need] = UNLOCKS[o.rule].need(s);
+    return have >= need;
+  }).map((o) => o.id);
 }
 
 /** `welcomed`: the welcome gift was opened (one time only, C20). */
 export type Closet = { unlocked: OutfitId[]; wearing: OutfitId | null; welcomed?: boolean };
 export const EMPTY_CLOSET: Closet = { unlocked: [], wearing: null };
 
+// E30's item ids (test builds only) → the outfit that took each one's rule.
+const OLD_IDS: Record<string, OutfitId> = { hoodie: 'rookie', bottle: 'field', apron: 'coach', glasses: 'photo', belt: 'iron', medal: 'podium' };
+const KNOWN = new Set<string>(OUTFITS.map((o) => o.id));
+const idOf = (x: unknown): OutfitId | null => (typeof x === 'string' ? (KNOWN.has(x) ? (x as OutfitId) : OLD_IDS[x] ?? null) : null);
+/** A stored closet, read safely: old ids mapped, unknown ones dropped. Returns the same object when
+ *  nothing needed fixing, so a stable stored value stays stable. */
+export function closetOf(c: Closet | null | undefined): Closet {
+  if (!c) return EMPTY_CLOSET;
+  const list = Array.isArray(c.unlocked) ? c.unlocked : [];
+  const unlocked = [...new Set(list.map(idOf).filter((x): x is OutfitId => !!x))];
+  const wearing = idOf(c.wearing);
+  if (unlocked.length === list.length && unlocked.every((x, i) => x === list[i]) && wearing === (c.wearing ?? null)) return c;
+  return { ...c, unlocked, wearing };
+}
+
 /** Fold today's numbers into the stored closet: new unlocks are added, none are ever removed.
- *  `pro`: a Pro user gets all six, and keeps them (stored) if Pro or a trial ends. */
-export function withUnlocks(c: Closet, s: KumaStats, pro = false): { closet: Closet; fresh: OutfitId[] } {
-  const earned = pro ? OUTFITS.map((o) => o.id) : earnedNow(s);
+ *  `paid`: all ten, kept (stored) if the subscription ends. */
+export function withUnlocks(c: Closet, s: KumaStats, paid = false): { closet: Closet; fresh: OutfitId[] } {
+  const earned = paid ? OUTFITS.map((o) => o.id) : earnedNow(s);
   const fresh = earned.filter((id) => !c.unlocked.includes(id));
   return { closet: fresh.length ? { ...c, unlocked: [...c.unlocked, ...fresh] } : c, fresh };
 }

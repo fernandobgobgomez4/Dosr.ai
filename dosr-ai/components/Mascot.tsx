@@ -23,7 +23,8 @@ import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay,
 import { useCalmMotion, stopLoop } from '../lib/useCalmMotion';
 import { useRouter, usePathname } from 'expo-router';
 import { PandaFigure, usePanda } from './Panda';
-import { KumaCloset, useKumaCloset } from './KumaCloset';
+import { KumaCloset, takeAnnouncedOutfit, useKumaCloset } from './KumaCloset';
+import type { OutfitId } from '../lib/kuma';
 import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
 import { haptic } from '../lib/haptics';
@@ -184,8 +185,8 @@ export function MascotProvider({ children }: { children: React.ReactNode }) {
 // Pinned in the bottom-LEFT corner, just above the tab bar. Reads the global
 // pose + bubble from context.
 //
-// Tap behaviour (E28): dismiss any bubble and open Kuma's sheet: "Ask Kuma" (the AI coach) on top,
-// his closet under it (components/KumaCloset.tsx).
+// Tap behaviour (E35): dismiss any bubble and open Kuma's platform sheet: "Ask Kuma" (the AI coach)
+// and his suit vault one swipe away (components/KumaCloset.tsx).
 //
 // Bubble enters with Reanimated FadeIn and exits with FadeOut. Rendered inside
 // each route group's _layout so it composites above pushed Stack screens.
@@ -375,6 +376,8 @@ export function MascotCorner() {
   const shrugging = useRef(false);
   // E28: a tap opens Kuma's sheet (Ask Kuma + his closet); the closet's unlocks land while he's on screen.
   const [sheet, setSheet] = useState(false);
+  // After "New in my vault…", the next tap opens the vault centred on that outfit (E35).
+  const [focus, setFocus] = useState<OutfitId | null>(null);
   if (hidden) return null;
 
   const onTap = () => {
@@ -393,7 +396,7 @@ export function MascotCorner() {
       say(GIFT_LINE, { urgent: true, pose: 'proud', duration: 4500 });
       return;
     }
-    const openCoach = () => setSheet(true);
+    const openCoach = () => { setFocus(takeAnnouncedOutfit()); setSheet(true); };
     // Sulking on Home: he shrugs, then opens the coach anyway. The sulk used to
     // swallow every tap until something was logged, so the coach felt frozen (11-04).
     if (onHome && panda?.sulking) {
@@ -429,7 +432,7 @@ export function MascotCorner() {
           ref={btnRef}
           onLayout={measureCorner}
           onPress={onTap}
-          accessibilityLabel={gift ? 'Kuma has a welcome gift for you. Tap to open it' : 'Kuma: ask him anything, or open his closet'}
+          accessibilityLabel={gift ? 'Kuma has a welcome gift for you. Tap to open it' : 'Kuma: ask him anything, or open his suit vault'}
           style={styles.mascotBtn}
         >
           {/* Sweatband off until Alex's DOSR-AI headband art lands (10-29); it read as a stray accent strip. */}
@@ -446,6 +449,7 @@ export function MascotCorner() {
       </View>
       {sheet && (
         <KumaCloset
+          focus={focus}
           onClose={() => setSheet(false)}
           onAsk={() => {
             setSheet(false);

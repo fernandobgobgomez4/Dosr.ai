@@ -59,7 +59,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { deviceTimeZone, localDateStr } from '../../lib/dates';
 import { Mascot, type MascotPose } from '../../components/Mascot';
-import { useKumaWearing } from '../../components/KumaCloset';
+import { KumaCloset, useKumaWearing } from '../../components/KumaCloset';
 import { outfitArt } from '../../lib/kuma';
 import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 import { Icon, type IconName } from '../../components/Icon';
@@ -294,6 +294,8 @@ export default function AssistantScreen() {
     { id: 'seed', role: 'assistant', text: greeting, ts: Date.now() - 60000 },
   ]);
   const [thinking, setThinking] = useState(false);
+  // Kuma's platform sheet, from his avatar (E35). "Ask Kuma" there just closes it: the chat is here.
+  const [platform, setPlatform] = useState(false);
   // The coach reply being reported (its id), or null. Apple 1.2 / Play AI-content policy.
   const [reporting, setReporting] = useState<string | null>(null);
   const celebrate = useCelebrate();
@@ -589,7 +591,14 @@ export default function AssistantScreen() {
           >
             <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
           </Pressable>
-          <CoachPanda size={72} pose={thinking ? 'thinking' : coachPose} />
+          {/* His avatar opens his platform sheet: the one way from the chat to his vault (E35). */}
+          <Pressable
+            onPress={() => { haptic('light'); setPlatform(true); }}
+            accessibilityRole="button"
+            accessibilityLabel="Kuma. Open his platform and suit vault"
+          >
+            <CoachPanda size={72} pose={thinking ? 'thinking' : coachPose} />
+          </Pressable>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text
               style={{
@@ -1028,6 +1037,7 @@ export default function AssistantScreen() {
           }}
         />
       )}
+      {platform && <KumaCloset onClose={() => setPlatform(false)} onAsk={() => setPlatform(false)} />}
     </SafeAreaView>
     </View>
     </PandaTakeoff>

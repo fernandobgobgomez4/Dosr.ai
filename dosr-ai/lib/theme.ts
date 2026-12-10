@@ -204,6 +204,14 @@ export const THEMES: Record<string, Theme> = {
 
 export type AccentKey = keyof typeof ACCENTS;
 
+// Kuma's suit vault (E35, lab L4): one stand-in colour per outfit (the pod's backlight and the
+// platform's ring until each outfit's art lands), and the locked pod's frosted glass.
+export const OUTFIT_COLOR = {
+  rookie: '#10b981', field: '#9a9a52', coach: '#3b82f6', photo: '#a78bfa', iron: '#ef4444',
+  podium: '#eab308', lab: '#e4e4e7', midnight: '#22d3ee', dojo: '#6366f1', astro: '#cbd5e1',
+} as const;
+export const FROST = { top: '#c8dceb', bottom: '#96afc3', line: '#dcebf5' } as const;
+
 /** Macro colours, each one an accent (Fernando 11-04): protein Crimson, carbs
  *  Amber, fat Violet, fiber Emerald. Water stays Cyan (lib/water.ts). */
 export const MACRO = {
