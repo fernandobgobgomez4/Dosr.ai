@@ -24,7 +24,7 @@ import { AppState, Platform, type AppStateStatus } from 'react-native';
 import * as Linking from 'expo-linking';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import { useAppData, type PostComment } from './AppDataContext';
+import { useAppData, useWaterCount, type PostComment } from './AppDataContext';
 import { pullProfile, pushProfile } from './profileSync';
 import { pullStacks, pushStacks } from './stacksSync';
 import { pullDoseLogs, pushDoseLogs } from './doseLogsSync';
@@ -240,9 +240,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setNutritionCustomFoods,
     nutritionGoals,
     setNutritionGoals,
-    water,
     setWater,
-    waterDate,
     setWaterDate,
     foodFavorites,
     setFoodFavorites,
@@ -261,6 +259,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     socialThreads,
     setSocialThreads,
   } = useAppData();
+  const { water, waterDate } = useWaterCount();
   const { accentKey, setAccentKey, themeKey, setThemeKey } = useTheme();
 
   const [session, setSession] = useState<Session | null>(null);

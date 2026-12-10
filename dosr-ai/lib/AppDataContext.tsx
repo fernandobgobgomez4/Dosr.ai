@@ -209,9 +209,9 @@ type AppDataValue = {
   setNutritionCustomFoods: React.Dispatch<React.SetStateAction<Food[]>>;
   nutritionGoals: Goals;
   setNutritionGoals: React.Dispatch<React.SetStateAction<Goals>>;
-  water: number;
+  // The water COUNT lives in its own slice (useWaterCount, D24): a glass of water used to re-render every
+  // useAppData() reader. The setters stay here: they never change, so they cost no re-render.
   setWater: React.Dispatch<React.SetStateAction<number>>;
-  waterDate: string; // local day-key the `water` count belongs to ('' = never set)
   setWaterDate: React.Dispatch<React.SetStateAction<string>>;
   foodFavorites: string[];
   setFoodFavorites: React.Dispatch<React.SetStateAction<string[]>>;
@@ -237,6 +237,18 @@ type AppDataValue = {
 };
 
 const AppDataContext = createContext<AppDataValue | null>(null);
+
+// ── Slices (D24, B2 #1) ─────────────────────────────────────────────────────
+// A slice is state that still lives (and hydrates, and syncs) in AppDataProvider, but reaches screens
+// through its own small context, so a change to it wakes only the components that read it, not the
+// ~95 that call useAppData(). One slice per branch, hottest first.
+export type WaterCountValue = {
+  water: number; // cups today (mirrors lib/water.ts's day for sync + streaks)
+  waterDate: string; // local day-key the `water` count belongs to ('' = never set)
+  setWater: React.Dispatch<React.SetStateAction<number>>;
+  setWaterDate: React.Dispatch<React.SetStateAction<string>>;
+};
+const WaterCountContext = createContext<WaterCountValue | null>(null);
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
   // Every field below is namespaced per account — see lib/localUserId.ts and
@@ -646,9 +658,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setNutritionCustomFoods,
       nutritionGoals,
       setNutritionGoals,
-      water,
       setWater,
-      waterDate,
       setWaterDate,
       foodFavorites,
       setFoodFavorites,
@@ -770,9 +780,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setNutritionCustomFoods,
       nutritionGoals,
       setNutritionGoals,
-      water,
       setWater,
-      waterDate,
       setWaterDate,
       foodFavorites,
       setFoodFavorites,
@@ -805,6 +813,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       nutritionCustomFoodsHydrated,
       nutritionGoalsHydrated,
       waterHydrated,
+      waterDateHydrated,
       foodFavoritesHydrated,
       demographicsHydrated,
       unitSystemHydrated,
@@ -815,7 +824,20 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     ],
   );
 
-  return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;
+  const waterValue = useMemo<WaterCountValue>(() => ({ water, waterDate, setWater, setWaterDate }), [water, waterDate, setWater, setWaterDate]);
+
+  return (
+    <AppDataContext.Provider value={value}>
+      <WaterCountContext.Provider value={waterValue}>{children}</WaterCountContext.Provider>
+    </AppDataContext.Provider>
+  );
+}
+
+/** The water slice: today's cup count and its day-key. Only its readers re-render on a glass. */
+export function useWaterCount() {
+  const ctx = useContext(WaterCountContext);
+  if (!ctx) throw new Error('useWaterCount must be used within <AppDataProvider>');
+  return ctx;
 }
 
 export function useAppData() {

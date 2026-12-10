@@ -10,7 +10,7 @@
 // permission itself.
 import { useEffect, useMemo, useState } from 'react';
 import * as Notifications from 'expo-notifications';
-import { useAppData } from '../lib/AppDataContext';
+import { useAppData, useWaterCount } from '../lib/AppDataContext';
 import { useStreak } from '../lib/useStreak';
 import { useLessonReadDates } from '../lib/learn/progress';
 import { localDateStr, parseLocalDate } from '../lib/dates';
@@ -37,7 +37,8 @@ async function cancelStreakNudges() {
 }
 
 export function StreakGuard() {
-  const { doses, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water, waterDate, hydrated } = useAppData();
+  const { doses, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, hydrated } = useAppData();
+  const { water, waterDate } = useWaterCount();
   const { streak, detail } = useStreak();
   const { userId, hydrated: userHydrated } = useLocalUserId();
   const [enabled, , enabledHydrated] = useReminderSetting('reminderEnabled', userId, userHydrated);
