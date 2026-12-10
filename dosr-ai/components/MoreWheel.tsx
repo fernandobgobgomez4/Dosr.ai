@@ -1,9 +1,9 @@
 // More wheel — radial tool launcher rendered as a full-screen overlay.
 //
-// Shape: a full circle of 8 dark SVG wedges (#13131a bodies) around a dark
+// Shape: a full circle of 7 dark SVG wedges (#13131a bodies) around a dark
 // centre hub. Each tool's colour shows only as a thin neon outline + glow on its
 // wedge, matching the web build (src/App.jsx RadialMoreMenu). Clockwise from top:
-// Settings · Calc · History · Sites · Safety · Progress · Labs · Food.
+// You · Calc · Pins · Lifts · Compounds · Labs · Nutrition (12-09).
 // (AI Coach is NOT on the wheel — the corner mascot opens it, like the web.)
 //
 // Interaction (the gesture itself lives on the More tab button — see
@@ -44,27 +44,28 @@ import { Icon, type IconName } from './Icon';
 
 export type WheelItem = { route: string; l: string; c: string; ic: IconName };
 
-// 8 tools, clockwise from top. Vibrant palette lifted from the web build so the
+// 7 tools, clockwise from top. Vibrant palette lifted from the web build so the
 // neon outline + glow read brightly against the dark wedge bodies.
 // 11-05 rework: Settings -> You (Profile, with Settings inside), Safety -> Lifts
 // (symptoms moved into History as its second tab), Progress -> Cycle (Progress
 // became a tab). Each new wedge keeps the old one's slot so muscle memory holds.
 // Cycle holds slot 6 for Social when it launches (Cycle then moves into Stacks).
 // 11-08: Cycle folded into Stacks; the wedge now opens Stacks in the same slot.
+// 12-09 (D13): Stacks is now Compounds; History and Sites are one Pins wedge (Sites' full map
+// sits one tap inside Pins), so the dial has 7 wedges.
 export const WHEEL_ITEMS: WheelItem[] = [
   { route: 'profile',  l: 'You',      c: C.violet, ic: 'user' },
   { route: 'calc',     l: 'Calc',     c: C.em, ic: 'calc' },
-  { route: 'history',  l: 'History',  c: C.amber, ic: 'check' },
-  { route: 'sites',    l: 'Sites',    c: ACCENTS.violet.hi, ic: 'body' },
+  { route: 'history',  l: 'Pins',     c: ACCENTS.violet.hi, ic: 'body' },
   { route: 'training', l: 'Lifts',    c: C.cyan, ic: 'activity' },
-  { route: 'stacks',   l: 'Stacks',   c: C.emHi, ic: 'rotate' },
+  { route: 'stacks',   l: 'Compounds', c: C.emHi, ic: 'rotate' },
   { route: 'labs',     l: 'Labs',     c: ACCENTS.rose.hi, ic: 'droplet' },
   { route: 'food',     l: 'Nutrition', c: ACCENTS.amber.hi, ic: 'flame' },
 ];
 
 // ── Dial geometry ──────────────────────────────────────────────────────────
-const N = WHEEL_ITEMS.length; // 8
-const SECTOR_DEG = 360 / N; // 45° per wedge
+const N = WHEEL_ITEMS.length; // 7
+const SECTOR_DEG = 360 / N; // ~51° per wedge
 // Full-size dial with big, easy-to-press tiles; pulled low (small bottom gap,
 // below) so it sits near the thumb for one-handed use.
 const INNER_R = 74; // inner radius of the wedge ring
@@ -405,7 +406,7 @@ export function MoreWheelOverlay() {
       >
         <Svg width={SVG} height={SVG}>
           {/* Dark wedge bodies — the accent shows only as a thin neon outline.
-              All 8 are drawn (incl. the hot one) so its socket stays filled
+              All 7 are drawn (incl. the hot one) so its socket stays filled
               when the bright copy pops out above it. */}
           {SECTORS.map((s) => (
             <Path
@@ -464,7 +465,7 @@ export function MoreWheelOverlay() {
             >
               <Icon name={s.item.ic} size={26} color={s.item.c} strokeWidth={1.9} />
               <Text
-                numberOfLines={1}
+                numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.15}
                 style={{
                   fontSize: 11.5, // own geometry: label in a fixed 76x50 wheel tile
                   fontWeight: '800',
@@ -510,7 +511,7 @@ export function MoreWheelOverlay() {
             >
               <Icon name={hotItem.ic} size={28} color={hotItem.c} strokeWidth={2.4} filled />
               <Text
-                numberOfLines={1}
+                numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.15}
                 style={{
                   fontSize: 12, // own geometry: label in a fixed 76x50 wheel tile
                   fontWeight: '800',

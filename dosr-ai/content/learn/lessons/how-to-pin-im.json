@@ -21,7 +21,7 @@
     {
       "type": "text",
       "title": "Move it every time",
-      "body": "Switch sides and spots from shot to shot. A muscle that gets hit over and over turns sore and knotted, and scar tissue builds up. DOSR-AI's Sites map tracks this and picks your next spot."
+      "body": "Switch sides and spots from shot to shot. A muscle that gets hit over and over turns sore and knotted, and scar tissue builds up. DOSR-AI's spot map (Pins) tracks this and picks your next spot."
     },
     {
       "type": "text",
@@ -51,12 +51,12 @@
     {
       "type": "text",
       "title": "After",
-      "body": "Put the syringe straight into the sharps container. Don't recap it, and never reuse it. Soreness for a day or two is normal. Call a doctor if you see spreading redness, swelling, red streaks, or warmth, or you get a fever. Get care right away if you start coughing, get short of breath, or your throat feels tight within minutes of an oil shot. Then log the dose, and your Sites map moves you to the next spot."
+      "body": "Put the syringe straight into the sharps container. Don't recap it, and never reuse it. Soreness for a day or two is normal. Call a doctor if you see spreading redness, swelling, red streaks, or warmth, or you get a fever. Get care right away if you start coughing, get short of breath, or your throat feels tight within minutes of an oil shot. Then log the dose, and your spot map moves you to the next spot."
     }
   ],
   "action": {
     "kind": "open",
-    "label": "Open the Sites map",
+    "label": "Open your spot map",
     "route": "/more/sites",
     "done": "See where your next shot goes."
   },

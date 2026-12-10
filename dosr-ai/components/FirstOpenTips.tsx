@@ -23,7 +23,7 @@ const TIPS: Record<string, string> = {
   '/progress': 'This is where your results add up. It fills in as you log.',
   '/more/food': 'Snap it, scan it or type it like a text. I do the math.',
   '/more/training': "Your training: today's lifts first, then this week and every session.",
-  '/more/stacks': 'A stack is the compounds you run together, each on its own schedule.',
+  '/more/stacks': 'Every compound you run, your next dose up top and your last pins under it.',
   '/more/calc': 'Pick a compound and a strength, and I turn it into units on your syringe.',
 };
 

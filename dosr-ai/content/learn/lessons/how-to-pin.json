@@ -16,7 +16,7 @@
     {
       "type": "text",
       "title": "Move it every time",
-      "body": "Put each shot at least 1 inch from the last one. Using the same spot over and over builds hard, fatty lumps under the skin, and medicine soaks in worse there. DOSR-AI's Sites map tracks this and picks your next spot."
+      "body": "Put each shot at least 1 inch from the last one. Using the same spot over and over builds hard, fatty lumps under the skin, and medicine soaks in worse there. DOSR-AI's spot map (Pins) tracks this and picks your next spot."
     },
     {
       "type": "text",
@@ -46,9 +46,9 @@
     {
       "type": "text",
       "title": "After",
-      "body": "Put the syringe straight into the sharps container. Don't recap it, and never reuse it. A little soreness is normal. Call a doctor if you see spreading redness, swelling, red streaks, or warmth, or you get a fever. Then log the dose, and your Sites map moves you to the next spot."
+      "body": "Put the syringe straight into the sharps container. Don't recap it, and never reuse it. A little soreness is normal. Call a doctor if you see spreading redness, swelling, red streaks, or warmth, or you get a fever. Then log the dose, and your spot map moves you to the next spot."
     }
   ],
-  "action": { "kind": "open", "label": "Open the Sites map", "route": "/more/sites", "done": "See where your next shot goes." },
+  "action": { "kind": "open", "label": "Open your spot map", "route": "/more/sites", "done": "See where your next shot goes." },
   "source": "MedlinePlus (US National Library of Medicine), Giving a subcutaneous injection; FIT/FITTER Forward injection-technique recommendations; National Hemophilia Foundation subcutaneous injection guideline; Johns Hopkins self-injection instructions"
 }

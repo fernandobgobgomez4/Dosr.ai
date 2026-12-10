@@ -28,7 +28,9 @@ import {
   type StackAnalysis,
 } from '../lib/interactions';
 import { Icon, type IconName } from './Icon';
-import { GlossaryText } from './Glossary';
+import { LearnText } from './learn/LearnText';
+import { LearnProgressContext, useLearnProgress } from '../lib/learn/progress';
+import { COMPOUND_TERMS } from '../lib/learn/compoundTerms';
 import { Mascot } from './Mascot';
 
 // ── Scan-result section ──────────────────────────────────────────────────────
@@ -580,6 +582,8 @@ function StackPickerSheet({
 
 // ── Screen ───────────────────────────────────────────────────────────────────
 export function InteractionsView() {
+  // One learn-progress copy for every underlined term here (Got it on one clears the rest).
+  const learn = useLearnProgress();
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
   const { protocols } = useAppData();
@@ -610,6 +614,7 @@ export function InteractionsView() {
   const kicker = { ...TYPE.kicker, color: colors.mutedHi };
 
   return (
+    <LearnProgressContext.Provider value={learn}>
     <View style={{ gap: SPACE.md }}>
 
         {/* Disclaimer — informational, not medical advice (covers the flags + paired-compounds below) */}
@@ -940,11 +945,8 @@ export function InteractionsView() {
                         </View>
                       </View>
                     </View>
-                    <Text
-                      style={{ fontSize: SIZE.xs, color: colors.text, lineHeight: 17, fontFamily: fonts.regular, opacity: 0.88, marginBottom: SPACE.sm }}
-                    >
-                      <GlossaryText>{i.detail}</GlossaryText>
-                    </Text>
+                    <LearnText terms={COMPOUND_TERMS}
+                      style={{ fontSize: SIZE.xs, color: colors.text, lineHeight: 17, fontFamily: fonts.regular, opacity: 0.88, marginBottom: SPACE.sm }}>{i.detail}</LearnText>
                     <View
                       style={{
                         backgroundColor: colors.surface,
@@ -967,9 +969,7 @@ export function InteractionsView() {
                       >
                         Counter
                       </Text>
-                      <Text style={{ fontSize: SIZE.xs, color: colors.text, lineHeight: 16.5, fontFamily: fonts.regular }}>
-                        <GlossaryText>{i.counter}</GlossaryText>
-                      </Text>
+                      <LearnText terms={COMPOUND_TERMS} style={{ fontSize: SIZE.xs, color: colors.text, lineHeight: 16.5, fontFamily: fonts.regular }}>{i.counter}</LearnText>
                     </View>
                   </View>
                 </View>
@@ -992,5 +992,6 @@ export function InteractionsView() {
         <ScanStackModal stack={scanningStack} onClose={() => setScanningStack(null)} />
       )}
     </View>
+    </LearnProgressContext.Provider>
   );
 }

@@ -12,7 +12,7 @@ import { SIZE, SPACE, fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 
 const SECTIONS = [
-  { id: 'doses', l: 'Doses', route: '/more/history' },
+  { id: 'doses', l: 'Pins', route: '/more/history' },
   { id: 'safety', l: 'Safety', route: '/more/safety' },
 ] as const;
 

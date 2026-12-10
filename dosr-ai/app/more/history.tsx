@@ -31,7 +31,8 @@ import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
-import { INJECTION_SITES, siteLogForDose, siteLogIdForDose } from '../../lib/sites';
+import { INJECTION_SITES, takesSpot, siteLogForDose, siteLogIdForDose } from '../../lib/sites';
+import { PinsMap } from '../../components/pins/PinsMap';
 import { doseKey, legacyDoseKey, sameCompound } from '../../lib/vials';
 import { undoable } from '../../lib/dialogs';
 import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
@@ -941,7 +942,7 @@ const DoseRow = React.memo(function DoseRow({
           >
             {d.amount}
             {d.unit} · {d.route || 'SubQ'} · {d.time}
-            {siteName ? ` · ${siteName}` : ''}
+            {siteName ? ` · ${siteName}` : takesSpot(d.route) ? ' · no spot saved' : ''}
           </Text>
           {!!d.notes && (
             <Text
@@ -1002,14 +1003,19 @@ export default function DoseLogScreen() {
     setTab(t);
   };
 
+  // D13: a tapped dot on the map shows only that spot's pins (a dose's spot is its own site).
+  const [spot, setSpot] = useState<string | null>(null);
+  const [mapView, setMapView] = useState<'front' | 'back'>('front');
+  const shown = useMemo(() => (spot ? doses.filter((d) => d.site === spot) : doses), [doses, spot]);
+
   const grouped = useMemo(() => {
-    return doses.reduce<Record<string, Dose[]>>((acc, d) => {
+    return shown.reduce<Record<string, Dose[]>>((acc, d) => {
       const k = d.date || localDateStr();
       if (!acc[k]) acc[k] = [];
       acc[k].push(d);
       return acc;
     }, {});
-  }, [doses]);
+  }, [shown]);
   const sortedDates = useMemo(() => Object.keys(grouped).sort().reverse(), [grouped]);
   const sections = useMemo<DaySection[]>(
     () =>
@@ -1189,7 +1195,7 @@ export default function DoseLogScreen() {
                 textTransform: 'uppercase',
               }}
             >
-              History
+              Every dose, every spot
             </Text>
             <Text
               style={{
@@ -1202,7 +1208,7 @@ export default function DoseLogScreen() {
                 letterSpacing: -0.84,
               }}
             >
-              Dose Log
+              Pins
             </Text>
           </View>
         </View>
@@ -1249,12 +1255,14 @@ export default function DoseLogScreen() {
                     color: active ? '#000' : colors.mutedHi,
                   }}
                 >
-                  {t === 'history' ? 'History' : 'Calendar'}
+                  {t === 'history' ? 'Pins' : 'Calendar'}
                 </Text>
               </Pressable>
             );
           })}
         </View>
+
+        {tab === 'history' && <PinsMap selectedId={spot} onSelect={setSpot} count={shown.length} view={mapView} onView={setMapView} />}
 
         {/* Summary stats */}
         {tab === 'history' && (
@@ -1299,7 +1307,11 @@ export default function DoseLogScreen() {
   );
 
   const empty =
-    tab === 'history' ? (
+    tab === 'history' && spot ? (
+      <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center', paddingVertical: SPACE.lg }}>
+        No pins saved at {INJECTION_SITES.find((x) => x.id === spot)?.name ?? 'this spot'} yet.
+      </Text>
+    ) : tab === 'history' ? (
       <Animated.View
         entering={FadeInDown.duration(MOTION.duration.base).delay(55)}
         style={{
@@ -1326,7 +1338,7 @@ export default function DoseLogScreen() {
         <Text
           style={{ fontSize: SIZE.sm, color: colors.mutedHi, marginTop: SPACE.xs, fontFamily: fonts.regular, lineHeight: 17.25, textAlign: 'center' }}
         >
-          Use the Log button on Home — everything you record shows up in this history.
+          Use the Log button on Home: every dose shows up here, with the spot you picked.
         </Text>
       </Animated.View>
     ) : null;
@@ -1392,12 +1404,12 @@ export default function DoseLogScreen() {
             // re-routed with the dose, or dropped when the new route doesn't take that site.
             const after = { ...editing, ...patch };
             const linkId = siteLogIdForDose(editing.id);
-            const spot = after.site ? INJECTION_SITES.find((x) => x.id === after.site) : undefined;
-            const fits = !!spot && spot.route === after.route;
+            const newSite = after.site ? INJECTION_SITES.find((x) => x.id === after.site) : undefined;
+            const fits = !!newSite && newSite.route === after.route;
             setSiteLogs((prev) => {
               if (!prev.some((l) => l.id === linkId)) return prev;
               return fits
-                ? prev.map((l) => (l.id === linkId ? siteLogForDose({ ...after, site: spot!.id }) : l))
+                ? prev.map((l) => (l.id === linkId ? siteLogForDose({ ...after, site: newSite!.id }) : l))
                 : prev.filter((l) => l.id !== linkId);
             });
             if (after.site && !fits) editDose(editing.id, { site: undefined });

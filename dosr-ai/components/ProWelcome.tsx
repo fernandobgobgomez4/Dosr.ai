@@ -84,7 +84,7 @@ function useLabScale() {
 const UNLOCKED: [string, string, IconName][] = [
   // Pro's real cap: 100 a day (coach-reply PRO_COACH_DAILY_LIMIT, the paywall's own line) (C4 #19).
   ['Coach · 100 a day', 'MORE › COACH · UP FROM 3 A DAY', 'comment'],
-  ['History · all of it', 'EVERY ENTRY, FROM #1 ON', 'clock'],
+  ['Pins · all of them', 'EVERY ENTRY, FROM #1 ON', 'clock'],
   ['Stacks & bloodwork · unlimited', 'STACKS · LIBRARY · LABS', 'flask'],
   ['Export', 'PROFILE › EXPORT · CSV & JSON', 'upload'],
 ];

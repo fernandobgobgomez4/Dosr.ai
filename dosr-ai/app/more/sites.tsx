@@ -987,7 +987,7 @@ export default function SiteTrackerScreen() {
                 textTransform: 'uppercase',
               }}
             >
-              Tracker
+              Pins · map and rest days
             </Text>
             <Text
               style={{
@@ -1000,7 +1000,7 @@ export default function SiteTrackerScreen() {
                 letterSpacing: -0.84,
               }}
             >
-              Sites
+              Spots
             </Text>
           </View>
         </View>

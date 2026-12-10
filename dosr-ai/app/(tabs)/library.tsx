@@ -42,7 +42,9 @@ import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../.
 import { Backdrop } from '../../components/Backdrop';
 
 import { Icon, type IconName } from '../../components/Icon';
-import { GlossaryText } from '../../components/Glossary';
+import { LearnText } from '../../components/learn/LearnText';
+import { LearnProgressContext, useLearnProgress } from '../../lib/learn/progress';
+import { COMPOUND_TERMS } from '../../lib/learn/compoundTerms';
 import { MechanismAnim, compoundMechType } from '../../components/MechanismAnim';
 import { RunCard } from '../../components/library/RunCard';
 import { LessonTrail } from '../../components/learn/LessonTrail';
@@ -351,6 +353,8 @@ function StackPickerSheet({
 
 // Also opened from a compound row in Stacks (app/more/compound.tsx), with Back returning there.
 export function DetailView({ compound, onBack }: { compound: Compound; onBack: () => void }) {
+  // One learn-progress copy for every underlined term here (Got it on one clears the rest).
+  const learn = useLearnProgress();
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
   const win = useWinFeedback();
@@ -477,7 +481,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
     if (freq) track('schedule_set', { source: 'library', freq: freqId(freq) });
     win.small({
       title: `Added to ${stackName}`,
-      body: freq ? `${compound.name} · ${freqId(freq).toLowerCase()} · your first log sets the dose` : `${compound.name} · set your dose and how often in Stacks`,
+      body: freq ? `${compound.name} · ${freqId(freq).toLowerCase()} · your first log sets the dose` : `${compound.name} · set your dose and how often in Compounds`,
       icon: 'plus',
     });
     setPickerOpen(false);
@@ -494,6 +498,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
   return (
     // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
     // Obsidian backdrop sits over it, outside the scroller, so it never scrolls or re-renders with it.
+    <LearnProgressContext.Provider value={learn}>
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
@@ -752,11 +757,8 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
             {sectionHeader('Mechanism', cmcol, 'spark')}
             {mechType && <MechanismAnim type={mechType} accent={cmcol} seed={compound.name} />}
             {detail.mechanism.trim().length > 0 && (
-              <Text
-                style={{ fontSize: SIZE.sm, color: colors.text, lineHeight: 19.2, fontFamily: fonts.regular }}
-              >
-                <GlossaryText>{detail.mechanism}</GlossaryText>
-              </Text>
+              <LearnText terms={COMPOUND_TERMS}
+                style={{ fontSize: SIZE.sm, color: colors.text, lineHeight: 19.2, fontFamily: fonts.regular }}>{detail.mechanism}</LearnText>
             )}
           </Animated.View>
         )}
@@ -775,16 +777,13 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
               paddingHorizontal: SPACE.md,
             }}
           >
-            <Text
+            <LearnText terms={COMPOUND_TERMS}
               style={{
                 fontSize: SIZE.xs,
                 color: colors.text,
                 lineHeight: 17.25,
                 fontFamily: fonts.medium,
-              }}
-            >
-              <GlossaryText>{detail.dosing}</GlossaryText>
-            </Text>
+              }}>{detail.dosing}</LearnText>
           </View>
           <View
             style={{
@@ -854,12 +853,9 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                         <Text style={{ ...TYPE.caption, color: colors.muted }}>Not filled in</Text>
                       ) : (
                         col.map((line, i) => ( // index key: static list (compound reference text)
-                          <Text
+                          <LearnText terms={COMPOUND_TERMS}
                             key={i}
-                            style={{ fontSize: SIZE.xs, color: colors.text, lineHeight: 16.675, fontFamily: fonts.regular }}
-                          >
-                            <GlossaryText>{line}</GlossaryText>
-                          </Text>
+                            style={{ fontSize: SIZE.xs, color: colors.text, lineHeight: 16.675, fontFamily: fonts.regular }}>{line}</LearnText>
                         ))
                       )}
                     </View>
@@ -1117,6 +1113,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
       />
     </SafeAreaView>
     </View>
+    </LearnProgressContext.Provider>
   );
 }
 

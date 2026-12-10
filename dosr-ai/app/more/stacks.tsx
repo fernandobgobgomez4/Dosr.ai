@@ -17,6 +17,7 @@ import { Pressable } from '../../components/Pressable';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { CompoundsTop } from '../../components/compounds/CompoundsTop';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { useSelectPop } from '../../components/SelectPop';
@@ -1396,6 +1397,8 @@ export default function StacksScreen() {
     return false;
   };
   const [showNew, setShowNew] = useState(false);
+  // D13: once you run a stack, Stacks and templates fold under one row below your compounds.
+  const [stacksOpen, setStacksOpen] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [showTemplate, setShowTemplate] = useState<ProtocolTemplate | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -1468,9 +1471,9 @@ export default function StacksScreen() {
             <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
           </Pressable>
           <View style={{ flex: 1, alignItems: 'center', gap: SPACE.xs }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>Protocols</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>Your doses</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, lineHeight: 30.8, letterSpacing: -0.84 }}>
-              Stacks
+              Compounds
             </Text>
           </View>
           <Pressable
@@ -1504,10 +1507,10 @@ export default function StacksScreen() {
               <Mascot pose="idle" size={84} />
             </View>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.white, textAlign: 'center' }}>
-              I&apos;ll help you build your first stack.
+              Add your first compound: one on its own, or a whole stack.
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.mutedHi, textAlign: 'center' }}>
-              Build your own, or start from a template below.
+              Build it yourself, or start from a template below.
             </Text>
             <Pressable
               onPress={openNew}
@@ -1520,15 +1523,35 @@ export default function StacksScreen() {
           </View>
         ) : (
           <>
-            <StacksSummary protocols={protocols} doses={allDoses} next={next} />
+            {/* D13 (his pick C1): the A card opened up, every compound, the last pins. */}
+            <CompoundsTop next={next} vials={vials} />
             {low.slice(0, 2).map((l) => (
               <RestockLine key={l.compound} item={l} onPress={() => router.push('/more/calc?tab=vials' as never)} />
             ))}
-            <SectionRow
+            {/* Stacks (how compounds are grouped and scheduled) and the templates fold under one row. */}
+            <Pressable
+              onPress={() => {
+                haptic('tick');
+                setStacksOpen((o) => !o);
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: stacksOpen }}
+              accessibilityLabel="Stacks and templates"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 52, paddingHorizontal: SPACE.lg, backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, marginTop: SPACE.sm }}
+            >
+              <Icon name="rotate" size={16} color={colors.mutedHi} strokeWidth={2} />
+              <Text style={{ flex: 1, fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white }}>Stacks and templates</Text>
+              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>
+                {protocols.length} stack{protocols.length === 1 ? '' : 's'}
+              </Text>
+              <Icon name={stacksOpen ? 'chevU' : 'chevD'} size={13} color={colors.muted} strokeWidth={2} />
+            </Pressable>
+            {stacksOpen && <StacksSummary protocols={protocols} doses={allDoses} next={next} />}
+            {stacksOpen && <SectionRow
               label="Running"
               count={`${protocols.length} stack${protocols.length === 1 ? '' : 's'} · ${compoundCount} compound${compoundCount === 1 ? '' : 's'}`}
-            />
-            {protocols.map((p, i) => (
+            />}
+            {stacksOpen && protocols.map((p, i) => (
               <Animated.View
                 key={p.id}
                 entering={FadeInDown.duration(MOTION.duration.base).delay(Math.min(i, MOTION.staggerCap) * MOTION.stagger)}
@@ -1560,15 +1583,19 @@ export default function StacksScreen() {
           </>
         )}
 
-        {/* Templates stay at the bottom, for new users and for a second stack */}
-        <SectionRow label="Templates" count={`${PROTOCOL_TEMPLATES.length}`} />
-        <TemplateList
-          templates={PROTOCOL_TEMPLATES}
-          onPick={(t) => {
-            haptic('light');
-            setShowTemplate(t);
-          }}
-        />
+        {/* Templates stay at the bottom, for new users and for a second stack (inside the fold once you run one) */}
+        {hydrated && (protocols.length === 0 || stacksOpen) && (
+          <>
+            <SectionRow label="Templates" count={`${PROTOCOL_TEMPLATES.length}`} />
+            <TemplateList
+              templates={PROTOCOL_TEMPLATES}
+              onPick={(t) => {
+                haptic('light');
+                setShowTemplate(t);
+              }}
+            />
+          </>
+        )}
       </ScrollView>
 
       {showNew && (

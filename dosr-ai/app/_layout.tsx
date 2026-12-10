@@ -36,7 +36,6 @@ import { localDateStr } from '../lib/dates';
 import { anchorLead } from '../lib/habit';
 import { MascotProvider } from '../components/Mascot';
 import { PandaProvider } from '../components/Panda';
-import { GlossaryProvider } from '../components/Glossary';
 import { CelebrationProvider } from '../components/Celebration';
 import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
 import { TourProvider, TourOverlay } from '../components/TourOverlay';
@@ -498,7 +497,6 @@ function RootLayout() {
                 <RevenueCatProvider>
                 <MascotProvider>
                 <PandaProvider>
-                  <GlossaryProvider>
                     <CelebrationProvider>
                       <MoreWheelProvider>
                         <TourProvider>
@@ -540,7 +538,6 @@ function RootLayout() {
                         </TourProvider>
                       </MoreWheelProvider>
                     </CelebrationProvider>
-                  </GlossaryProvider>
                 </PandaProvider>
                 </MascotProvider>
                 </RevenueCatProvider>

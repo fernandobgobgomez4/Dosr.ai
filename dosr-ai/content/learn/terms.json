@@ -78,5 +78,65 @@
   "hs-CRP": {
     "meaning": "High-sensitivity C-reactive protein: a test that measures low levels of CRP, a protein the liver makes during inflammation. It is used to help gauge heart and blood-vessel risk.",
     "source": "CDC/AHA scientific statement on inflammation markers (Pearson et al., Circulation, 2003)"
+  },
+  "half-life": {
+    "meaning": "The time it takes for the amount of a drug in the body to fall by half. It sets how long a dose lasts and how often it is taken.",
+    "source": "Merck Manual Professional Edition, Drug Elimination (pharmacokinetics)"
+  },
+  "bioavailability": {
+    "meaning": "The share of a dose that reaches the bloodstream unchanged. A shot under the skin usually reaches more of it than the same drug swallowed.",
+    "source": "Merck Manual Professional Edition, Drug Bioavailability"
+  },
+  "aromatase": {
+    "meaning": "The enzyme that turns testosterone into estradiol, the main estrogen.",
+    "source": "NCI Dictionary of Cancer Terms, aromatase"
+  },
+  "DHT": {
+    "meaning": "Dihydrotestosterone: a stronger androgen the body makes from testosterone, through the enzyme 5-alpha reductase.",
+    "source": "NCI Dictionary of Cancer Terms, dihydrotestosterone"
+  },
+  "LH": {
+    "meaning": "Luteinizing hormone: made by the pituitary gland. In men it tells the testes to make testosterone; in women it triggers ovulation.",
+    "source": "MedlinePlus, Luteinizing Hormone (LH) Levels Test"
+  },
+  "FSH": {
+    "meaning": "Follicle-stimulating hormone: made by the pituitary gland. In men it drives sperm production; in women it grows the egg follicles.",
+    "source": "MedlinePlus, Follicle-Stimulating Hormone (FSH) Levels Test"
+  },
+  "GLP-1": {
+    "meaning": "Glucagon-like peptide-1: a gut hormone released after eating. It raises insulin, slows how fast the stomach empties and lowers appetite.",
+    "source": "NCBI StatPearls, Glucagon-Like Peptide-1 Receptor Agonists"
+  },
+  "IGF-1": {
+    "meaning": "Insulin-like growth factor 1: a hormone made mostly by the liver when growth hormone signals it. It carries out much of growth hormone's effect on tissue.",
+    "source": "MedlinePlus, IGF-1 (Insulin-Like Growth Factor 1) Test"
+  },
+  "AAS": {
+    "meaning": "Anabolic-androgenic steroids: man-made versions of testosterone and related hormones.",
+    "source": "NIDA, Anabolic Steroids DrugFacts"
+  },
+  "SERM": {
+    "meaning": "Selective estrogen receptor modulator: a drug that blocks estrogen's action in some tissues and acts like estrogen in others.",
+    "source": "NCI Dictionary of Cancer Terms, selective estrogen receptor modulator"
+  },
+  "TRT": {
+    "meaning": "Testosterone replacement therapy: prescribed testosterone for men whose own levels are low.",
+    "source": "Mayo Clinic, Testosterone therapy: Potential benefits and risks as you age"
+  },
+  "gynecomastia": {
+    "meaning": "Swelling of breast tissue in men, from an imbalance between estrogen and testosterone.",
+    "source": "Mayo Clinic, Gynecomastia"
+  },
+  "ALT": {
+    "meaning": "Alanine transaminase: a liver enzyme measured in a blood test. It rises when liver cells are damaged.",
+    "source": "MedlinePlus, ALT Blood Test"
+  },
+  "AST": {
+    "meaning": "Aspartate aminotransferase: an enzyme found mostly in the liver, measured in a blood test. It rises with liver damage, and also with muscle damage.",
+    "source": "MedlinePlus, AST Test"
+  },
+  "A1C": {
+    "meaning": "A blood test that shows your average blood sugar over the past 2 to 3 months.",
+    "source": "MedlinePlus, Hemoglobin A1C (HbA1c) Test"
   }
 }

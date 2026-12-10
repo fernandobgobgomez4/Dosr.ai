@@ -361,7 +361,7 @@ export default function HomeScreen() {
       : scheduled.length > 0
         ? 'All doses done. Nice.'
         : unscheduled
-          ? unschedFirst ? `${unschedFirst.compound} is in your stack.` : 'Set how often in Stacks.'
+          ? unschedFirst ? `${unschedFirst.compound} is in your stack.` : 'Set how often in Compounds.'
           : !inFirstWeek && profile.focus.length > 0 && !profile.focus.includes('food')
             ? 'Rest day.'
             : 'Rest day. Eat and drink to plan.';

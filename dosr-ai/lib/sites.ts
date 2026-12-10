@@ -109,6 +109,9 @@ export function localDayOf(iso: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** Routes that take a spot on the body; the others (oral, nasal, topical...) never have one. */
+export const takesSpot = (route?: string) => !route || route === 'SubQ' || route === 'IM';
+
 /**
  * The dose behind a site entry: by the id link for entries made since the link
  * existed; for older ones, the single dose with the same site, day and

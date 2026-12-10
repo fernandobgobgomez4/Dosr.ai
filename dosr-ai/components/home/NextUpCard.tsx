@@ -110,7 +110,7 @@ export function NextUpCard({
           {onStacks ? (
             <View>
               <Pressable onPress={onStacks} accessibilityRole="button" style={[styles.ghost, { borderColor: colors.borderHi }]}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.ghostText, { color: colors.mutedHi }]}>Stacks</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.ghostText, { color: colors.mutedHi }]}>Compounds</Text>
               </Pressable>
             </View>
           ) : null}

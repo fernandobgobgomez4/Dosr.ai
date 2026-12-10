@@ -7,8 +7,8 @@
 // underlined, at most `max` (2) per block, never once learned, and none at all
 // with the switch off. A learned term reads as plain text.
 //
-// The older components/Glossary.tsx (clinical terms, centred popover) is a
-// separate system; this one is Learn's and remembers what you know.
+// It is the app's only glossary: the older components/Glossary.tsx (unsourced, centred popover) was
+// retired in D13, its compound words moved here with sources (lib/learn/compoundTerms.ts).
 //
 // Glossary everywhere (E12, plan WIKI/Dosr-AI/Glossary-Everywhere-Plan.md): it works on any screen, not only
 // in a lesson, reading the same Learn progress (so "Got it" anywhere counts everywhere). A screen opts in to

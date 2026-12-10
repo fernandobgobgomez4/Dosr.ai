@@ -130,7 +130,7 @@ export function StackMenuSheet({
       <ActionRow
         icon="x"
         label={confirm ? 'Tap again to delete' : 'Delete stack'}
-        sub={confirm ? 'Your logged doses stay in History' : undefined}
+        sub={confirm ? 'Your logged doses stay in Pins' : undefined}
         tone={colors.red}
         onPress={() => {
           if (!confirm) {

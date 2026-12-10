@@ -71,7 +71,7 @@ type TileKey = 'coach' | 'history' | 'stacks' | 'labs' | 'accent' | 'export';
 // The six tiles: [key, title, free cap, Pro].
 const TILES: [TileKey, string, string, string][] = [
   ['coach', 'Coach', '3 A DAY', '100 A DAY'],
-  ['history', 'History', '30 DAYS', 'ALL OF IT'],
+  ['history', 'Pins', '30 DAYS', 'ALL OF IT'],
   ['stacks', 'Stacks', '2 STACKS', 'UNLIMITED'],
   ['labs', 'Bloodwork', '—', 'LOG + SCAN'],
   ['accent', 'Accent', 'EMERALD', '5 COLORS'],
