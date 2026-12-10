@@ -8,7 +8,7 @@ import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
 import { useWater } from '../../lib/water';
 import { BUNDLED_LESSONS } from '../../lib/learn/content';
 
@@ -52,7 +52,8 @@ export function GuideLesson({ id }: { id: string }) {
 /** Day 7: what they logged since onboarding, inside Next up. */
 export function GuideRecap({ start }: { start: string }) {
   const { colors } = useTheme();
-  const { doses, nutritionLogs, liftSessions } = useAppData();
+  const { doses, nutritionLogs } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const water = useWater();
   const cells = useMemo(() => {
     const days = (xs: { date: string }[]) => new Set(xs.filter((x) => x.date >= start).map((x) => x.date)).size;

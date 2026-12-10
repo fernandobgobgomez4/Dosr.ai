@@ -41,7 +41,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, type Palette } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
 import { uploadImage } from '../../lib/storageUploads';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
@@ -696,7 +696,6 @@ export default function ProfileScreen() {
     protocols,
     symptomEntries,
     weights,
-    liftSessions,
     bloodworkDraws,
     siteLogs,
     customCompounds,
@@ -717,6 +716,7 @@ export default function ProfileScreen() {
     setProfilePic,
     setUsernameLastChanged,
   } = useAppData();
+  const { liftSessions } = useLiftSessions();
   // The export reads the same per-account stores the app's own screens read (C9 #8).
   const { userId: exportUserId } = useLocalUserId();
   // The rest of the export (water, kitchen, vials, check-ins…) is read when Export is tapped, not held

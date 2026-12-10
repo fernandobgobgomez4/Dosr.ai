@@ -10,7 +10,7 @@
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import PostHog from 'posthog-react-native';
-import { useAppData } from './AppDataContext';
+import { useAppData, useLiftSessions } from './AppDataContext';
 
 const KEY = process.env.EXPO_PUBLIC_POSTHOG_KEY;
 const HOST = process.env.EXPO_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com';
@@ -158,7 +158,8 @@ const SETTLE_MS = 4000;
 const madeAt = (id: string | number) => Number(/\d{13}/.exec(String(id))?.[0] ?? 0);
 
 export function useLogEvents() {
-  const { doses, liftSessions, nutritionLogs, hydrated } = useAppData();
+  const { doses, nutritionLogs, hydrated } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const readyAt = useRef(0);
   const sent = useRef(new Set<string>());
   useEffect(() => {

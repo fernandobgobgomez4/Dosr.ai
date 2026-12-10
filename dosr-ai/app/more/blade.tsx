@@ -12,7 +12,7 @@ import { Backdrop } from '../../components/Backdrop';
 import { useOnAccent } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { localDateStr } from '../../lib/dates';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
 import { useRecordDose } from '../../lib/useRecordDose';
 import { useWinFeedback } from '../../components/winFeedback';
 import { useProgress, dayOffset } from '../../lib/progress/useProgress';
@@ -42,6 +42,7 @@ export default function BladePage() {
   const id: BladeId = (BLADE_ORDER as readonly string[]).includes(params.id ?? '') ? (params.id as BladeId) : 'body';
   const P = useProgress();
   const app = useAppData();
+  const { liftSessions } = useLiftSessions();
   const recordDose = useRecordDose();
   const win = useWinFeedback();
   const [fix, setFix] = useState<Fix>(null);
@@ -200,7 +201,7 @@ export default function BladePage() {
           unitSystem={app.unitSystem}
           customExercises={app.customExercises}
           addCustomExercise={(ex) => app.setCustomExercises((prev) => [...prev, ex])}
-          sessions={app.liftSessions}
+          sessions={liftSessions}
           onClose={() => setFix(null)}
           onSave={saveLift}
         />

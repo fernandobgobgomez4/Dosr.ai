@@ -23,7 +23,7 @@ import { A, Btn, IconBtn, useKit, useOnAccent } from '../nutrition/kit';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partAccents, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
 import { useLocalUserId, scopedKey } from '../../lib/localUserId';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, beatsPR, estimate1RM, priorBest1RM, type LiftExercise } from '../../lib/lifts';
 import { liftAnim } from '../../lib/liftAnim';
@@ -219,7 +219,8 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
   const insets = useSafeAreaInsets();
   const lift = partColors(accentKey).lift;
-  const { liftSessions, weights, unitSystem, machineSetups, customExercises, gymPlan } = useAppData();
+  const { weights, unitSystem, machineSetups, customExercises, gymPlan } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const { all, logSet, undoSet, editSet, fixSet, setCount } = useGymActions();
   // Fixing a set already Done, the Log a lift sheet's edit-a-set (11-11): tap it on the ladder, the
   // loader and Reps take its numbers, Done reads "Update set N"; tap it again to let it go. Display units.
@@ -666,7 +667,7 @@ function DeltaTag({ delta, unit }: { delta: number | 'new'; unit: string }) {
 function SwapSheet({ w, enter, onClose, onPickOwn }: { w: GymWorkout; enter: boolean; onClose: () => void; onPickOwn: () => void }) {
   const { colors } = useTheme();
   const k = useKit();
-  const { liftSessions } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const { all, swap } = useGymActions();
   const { shown, unit } = useUnits();
   const L = w.lifts[w.li];
@@ -709,7 +710,8 @@ function SwapSheet({ w, enter, onClose, onPickOwn }: { w: GymWorkout; enter: boo
  *  it is minutes, not sets, so it can't run as a Gym Mode lift. */
 export function LiftPickerList({ exclude, prefer, actionLabel, onPick, onCardio }: { exclude: string[]; prefer?: string; actionLabel: string; onPick: (ex: LiftExercise) => void; onCardio?: () => void }) {
   const { colors } = useTheme();
-  const { liftSessions, customExercises } = useAppData();
+  const { customExercises } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const { all } = useGymActions();
   const [q, setQ] = useState('');
   const logged = useMemo(() => new Set(liftSessions.map((s) => s.exerciseId)), [liftSessions]);
@@ -1088,7 +1090,8 @@ function GymPillLive({ w }: { w: GymWorkout }) {
 
 /** Today's day for the Home card: the live workout's, else the next one in order; `rest` on an off weekday. */
 export function useGymToday() {
-  const { gymPlan, liftSessions } = useAppData();
+  const { gymPlan } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const w = useGymSelector(selGymBrief, sameGymBrief);
   const ds0 = (() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; })();
   const ended = !w && gymPlan.lastWorkout?.date === ds0 ? gymPlan.lastWorkout : null;

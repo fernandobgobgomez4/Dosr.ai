@@ -17,7 +17,7 @@ import { parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { Icon } from '../../components/Icon';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, fmtLiftSet, type LiftSession } from '../../lib/lifts';
 import {
   agoLabel,
@@ -46,7 +46,8 @@ export default function LiftDetailScreen() {
   const router = useRouter();
   const win = useWinFeedback();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { liftSessions, setLiftSessions, customExercises, setCustomExercises, unitSystem, machineSetups } = useAppData();
+  const { setLiftSessions, customExercises, setCustomExercises, unitSystem, machineSetups } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const isImperial = unitSystem === 'imperial';
   const unit = isImperial ? 'lb' : 'kg';
   const unitP = plateUnit(unitSystem);

@@ -12,7 +12,7 @@ import { Pressable } from '../Pressable';
 import { AppTextInput, fieldStyle } from '../Input';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
 import { removeHealthWorkout, writeHealthCardio } from '../../lib/health';
 import { haptic } from '../../lib/haptics';
@@ -35,7 +35,8 @@ const parse = (t: string) => {
 /** onDone: after a log (defaults to onClose); from the K card it closes the whole sheet, not just this one. */
 export function CardioSheet({ inline, enter, onClose, onBack, onDone }: { inline?: boolean; enter?: boolean; onClose: () => void; onBack?: () => void; onDone?: () => void }) {
   const { colors, accentKey } = useTheme();
-  const { liftSessions, setLiftSessions, unitSystem } = useAppData();
+  const { setLiftSessions, unitSystem } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const imp = unitSystem === 'imperial';
   const liftColor = partColors(accentKey).lift;
   const today = localDateStr();

@@ -26,7 +26,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { useOnAccent } from '../nutrition/kit';
 import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, type LiftExercise } from '../../lib/lifts';
 import { liftPoster } from '../../lib/liftAnim';
 import { LiftGuideView } from './LiftGuideView';
@@ -45,7 +45,8 @@ const CATS = [
 export function LibraryLifts({ switcher, hidden = false }: { switcher: React.ReactNode; hidden?: boolean }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
-  const { liftSessions, customExercises } = useAppData();
+  const { customExercises } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const { width } = useWindowDimensions();
   // openId: the page on screen now. shownId: the page kept mounted (the last one opened).
   const [openId, setOpenId] = useState<string | null>(null);

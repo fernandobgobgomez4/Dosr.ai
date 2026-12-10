@@ -181,7 +181,7 @@ type AppDataValue = {
   // Progress (lifted from the Progress screen so cloud sync can observe them).
   weights: WeightEntry[];
   setWeights: React.Dispatch<React.SetStateAction<WeightEntry[]>>;
-  liftSessions: LiftSession[];
+  // The lift log lives in its own slice (useLiftSessions, D24); the setter stays here (stable).
   setLiftSessions: React.Dispatch<React.SetStateAction<LiftSession[]>>;
   customExercises: CustomExercise[];
   setCustomExercises: React.Dispatch<React.SetStateAction<CustomExercise[]>>;
@@ -249,6 +249,11 @@ export type WaterCountValue = {
   setWaterDate: React.Dispatch<React.SetStateAction<string>>;
 };
 const WaterCountContext = createContext<WaterCountValue | null>(null);
+export type LiftSessionsValue = {
+  liftSessions: LiftSession[];
+  setLiftSessions: React.Dispatch<React.SetStateAction<LiftSession[]>>;
+};
+const LiftSessionsContext = createContext<LiftSessionsValue | null>(null);
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
   // Every field below is namespaced per account — see lib/localUserId.ts and
@@ -638,7 +643,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setGymPlan,
       weights,
       setWeights,
-      liftSessions,
       setLiftSessions,
       customExercises,
       setCustomExercises,
@@ -760,7 +764,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setGymPlan,
       weights,
       setWeights,
-      liftSessions,
       setLiftSessions,
       customExercises,
       setCustomExercises,
@@ -825,10 +828,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const waterValue = useMemo<WaterCountValue>(() => ({ water, waterDate, setWater, setWaterDate }), [water, waterDate, setWater, setWaterDate]);
+  const liftsValue = useMemo<LiftSessionsValue>(() => ({ liftSessions, setLiftSessions }), [liftSessions, setLiftSessions]);
 
   return (
     <AppDataContext.Provider value={value}>
-      <WaterCountContext.Provider value={waterValue}>{children}</WaterCountContext.Provider>
+      <WaterCountContext.Provider value={waterValue}>
+        <LiftSessionsContext.Provider value={liftsValue}>{children}</LiftSessionsContext.Provider>
+      </WaterCountContext.Provider>
     </AppDataContext.Provider>
   );
 }
@@ -837,6 +843,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 export function useWaterCount() {
   const ctx = useContext(WaterCountContext);
   if (!ctx) throw new Error('useWaterCount must be used within <AppDataProvider>');
+  return ctx;
+}
+
+/** The lift slice: every logged lift session. Only its readers re-render when a set is logged. */
+export function useLiftSessions() {
+  const ctx = useContext(LiftSessionsContext);
+  if (!ctx) throw new Error('useLiftSessions must be used within <AppDataProvider>');
   return ctx;
 }
 

@@ -39,7 +39,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
 import { useSession } from '../../lib/SessionContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePersistentState } from '../../lib/storage';
@@ -223,9 +223,10 @@ export default function AssistantScreen() {
   const { from } = useLocalSearchParams<{ from?: string }>();
   // ── User context — what the coach knows about you ────────────────────────
   const {
-    doses, protocols, userName, weights, liftSessions, customExercises,
+    doses, protocols, userName, weights, customExercises,
     nutritionLogs, nutritionGoals, demographics, unitSystem,
   } = useAppData();
+  const { liftSessions } = useLiftSessions();
   // No goals sent until they're theirs: the coach must never coach to the app's defaults (11-18).
   const hasTargets = useHasTargets();
   // useSession() exposes `session` (not a bare userId); derive the id here.

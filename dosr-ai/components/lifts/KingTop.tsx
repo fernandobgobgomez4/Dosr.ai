@@ -9,7 +9,7 @@ import { Pip } from '../home/TodayHand';
 import { A, BOLD, useKit } from '../nutrition/kit';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
 import { useGymToday } from '../gym/GymMode';
 import { dayName, lastTop, liftsFor, type DayKey } from '../../lib/gymPlan';
 import { LIFT_EXERCISES } from '../../lib/lifts';
@@ -33,7 +33,8 @@ export function KingTop({ onLift }: { onLift?: (exerciseId: string, day: DayKey 
   const { accentKey } = useTheme();
   const lift = partColors(accentKey).lift;
   const g = useGymToday();
-  const { gymPlan, liftSessions, customExercises, unitSystem } = useAppData();
+  const { gymPlan, customExercises, unitSystem } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const imp = unitSystem === 'imperial';
   const u = imp ? 'lb' : 'kg';
   const exs = useMemo(() => [...LIFT_EXERCISES, ...customExercises], [customExercises]);

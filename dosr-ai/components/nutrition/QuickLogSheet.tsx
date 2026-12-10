@@ -41,7 +41,7 @@ import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { aiFail, fromPlanned, logSized, photoToText } from '../../lib/nutritionAi';
 import { foodCheck } from '../../lib/foodCheck';
 import { haptic } from '../../lib/haptics';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
 import { useKitchen } from '../../lib/kitchen';
 import { FOOD_DB, portionMult, type Food } from '../../lib/foods';
 import { alternatesFor, matchLabel } from '../../lib/alternates';
@@ -146,7 +146,8 @@ export function QuickLogSheet({
   const k = useKit();
   const win = useWinFeedback();
   const n = useNutrition(date || undefined);
-  const { nutritionCustomFoods, nutritionLogs, liftSessions } = useAppData();
+  const { nutritionCustomFoods, nutritionLogs } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const kitchen = useKitchen();
   const { isPro, presentPaywall } = useRevenueCat();
 

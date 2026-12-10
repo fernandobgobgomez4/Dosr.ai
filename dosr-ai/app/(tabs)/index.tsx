@@ -12,7 +12,7 @@ import { usePathname, useRouter, useLocalSearchParams } from 'expo-router';
 import { goTab } from '../../lib/navigation';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
 import { getScheduledOn, getScheduledToday, STREAK_MILESTONES, type Dose } from '../../lib/streak';
 import { useRecordDose } from '../../lib/useRecordDose';
 import { useFirstDosePaywall } from '../../lib/useFirstDosePaywall';
@@ -107,7 +107,8 @@ const normName = (n: string | undefined) => (n || '').toLowerCase().trim();
 export default function HomeScreen() {
   const { colors, accentKey } = useTheme();
   const router = useRouter();
-  const { doses, protocols, customCompounds, customExercises, liftSessions, updateProtocol, unitSystem, machineSetups, gymPlan, hydrated: dataReady } = useAppData();
+  const { doses, protocols, customCompounds, customExercises, updateProtocol, unitSystem, machineSetups, gymPlan, hydrated: dataReady } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const recordDose = useRecordDose();
   const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();

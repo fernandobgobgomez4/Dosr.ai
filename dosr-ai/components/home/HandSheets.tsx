@@ -6,7 +6,7 @@ import React from 'react';
 import { LogLiftSheet } from '../lifts/LogLiftSheet';
 import { useWinFeedback } from '../winFeedback';
 import { toMinutes, type MealState } from '../../lib/nutritionPlan';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES, type LiftSession } from '../../lib/lifts';
 
 /** The meal a food log belongs to right now, by the clock (see below). */
@@ -43,7 +43,8 @@ export function mealByStatus(meals: MealState[]): MealState | undefined {
 
 export function LiftLogSheet({ startExerciseId, onClose, compact, subtitle, above }: { startExerciseId?: string; onClose: () => void; compact?: boolean; subtitle?: string; above?: React.ReactNode }) {
   const win = useWinFeedback();
-  const { liftSessions, customExercises, setCustomExercises, unitSystem } = useAppData();
+  const { customExercises, setCustomExercises, unitSystem } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const all = [...LIFT_EXERCISES, ...customExercises];
   const show = (kg: number) => Math.round(unitSystem === 'imperial' ? kg * 2.20462 : kg);
   const unit = unitSystem === 'imperial' ? 'lb' : 'kg';

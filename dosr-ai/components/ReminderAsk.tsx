@@ -18,7 +18,7 @@ import { Bounce } from './Bounce';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
-import { useAppData } from '../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
@@ -101,7 +101,8 @@ const label12 = (t: string) => {
 export function ReminderAsk() {
   const { colors, themeKey } = useTheme();
   const light = themeKey === 'light';
-  const { doses, protocols, nutritionLogs, liftSessions, gymPlan, hydrated } = useAppData();
+  const { doses, protocols, nutritionLogs, gymPlan, hydrated } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const water = useWater();
   const [profile] = useProfile();
   // Rule 12: nothing pops up over a live workout or its done screen.

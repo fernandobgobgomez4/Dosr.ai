@@ -20,7 +20,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { useOnAccent } from './nutrition/kit';
 import { RADIUS, SCRIM, SIZE, SPACE, fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
-import { useAppData } from '../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
@@ -45,7 +45,8 @@ export function WelcomeBack() {
   const { colors, themeKey } = useTheme();
   const onAccent = useOnAccent(); // ink on the accent button: white on Crimson (C9 #20)
   const light = themeKey === 'light';
-  const { doses, nutritionLogs, liftSessions, hydrated } = useAppData();
+  const { doses, nutritionLogs, hydrated } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const { paywallVisible, welcomeVisible } = useRevenueCat();
   const paywall = useAutoPaywallBudget();
   const [profile] = useProfile();

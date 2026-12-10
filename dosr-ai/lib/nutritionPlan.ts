@@ -16,7 +16,7 @@
 import { useCallback, useMemo } from 'react';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
-import { useAppData } from './AppDataContext';
+import { useAppData, useLiftSessions } from './AppDataContext';
 import { FOOD_DB, GOALS_DEFAULT, type Food, type FoodLog, type Goals } from './foods';
 import { foodNut, itemsNut } from './foodNutrients';
 import { ACTIVITY_FACTORS, type Demographics } from './demographics';
@@ -383,8 +383,8 @@ export function useNutrition(dateArg?: string) {
     foodFavorites,
     setFoodFavorites,
     demographics,
-    liftSessions,
   } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const [storedPlan, setPlan, planReady] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, userId), DEFAULT_PLAN);
   // E23: one goal weight. A plan that never got one (people who onboarded before E23 without a food
   // plan) shows the onboarding profile's, so Goals, Plan, targets and Progress all agree. Saving

@@ -10,7 +10,7 @@
 // `known` is the glossary: a term the user has learned (tapped "Got it", or
 // finished the lesson that teaches it) loses its underline everywhere.
 import { createContext, useCallback, useMemo } from 'react';
-import { useAppData } from '../AppDataContext';
+import { useLiftSessions } from '../AppDataContext';
 import { useLocalUserId, scopedKey } from '../localUserId';
 import { usePersistentState } from '../storage';
 import { localDateStr } from '../dates';
@@ -63,7 +63,7 @@ export function useLearnProgress() {
     scopedKey(LEARN_KEY, userId),
     EMPTY,
   );
-  const { liftSessions } = useAppData();
+  const { liftSessions } = useLiftSessions();
 
   const p = useMemo(() => ({ ...EMPTY, ...progress }), [progress]);
 

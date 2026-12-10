@@ -9,7 +9,7 @@
 // with the first-dose sheet), never for Pro,
 // never while another paywall or the Pro welcome is up, never during the tour.
 import { useEffect, useRef, useState } from 'react';
-import { useAppData } from '../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { useNutrition } from '../lib/nutritionPlan';
 import { LIFT_EXERCISES, beatsPR, priorBest1RM, sessionBest1RM, topSetOf, type LiftSession } from '../lib/lifts';
@@ -47,7 +47,8 @@ const PAYWALL_AFTER_MS = 3800;
 const madeAt = (id: string) => Number(/\d{13}/.exec(id)?.[0] ?? 0);
 
 export function MilestoneMoments() {
-  const { nutritionLogs, liftSessions, hydrated, unitSystem, customExercises } = useAppData();
+  const { nutritionLogs, hydrated, unitSystem, customExercises } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const { eaten, targets, hasTargets, findFood } = useNutrition();
   const { isPro, entitlementsKnown, presentPaywall, paywallVisible, welcomeVisible } = useRevenueCat();
   const celebrate = useCelebrate();

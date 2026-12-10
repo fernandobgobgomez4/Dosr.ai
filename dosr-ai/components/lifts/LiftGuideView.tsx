@@ -20,7 +20,7 @@ import { useWinFeedback } from '../winFeedback';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, type LiftSession } from '../../lib/lifts';
 import { summarise, shortDate } from '../../lib/liftStats';
 import { liftAnim, liftMuscles, liftPoster } from '../../lib/liftAnim';
@@ -50,7 +50,8 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
   const onAccent = accentKey === 'rose' ? '#fff' : '#000';
   const router = useRouter();
   const win = useWinFeedback();
-  const { liftSessions, customExercises, setCustomExercises, unitSystem } = useAppData();
+  const { customExercises, setCustomExercises, unitSystem } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const [body, setBody] = useState<'m' | 'f'>('m');
   const [phase, setPhase] = useState<string | null>(null);
   const [logging, setLogging] = useState(false);

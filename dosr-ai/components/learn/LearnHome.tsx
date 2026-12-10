@@ -17,7 +17,7 @@ import { Pip } from '../home/TodayHand';
 import { Pressable } from '../Pressable';
 import { Toggle } from '../Toggle';
 import { useTheme } from '../../lib/ThemeContext';
-import { useAppData } from '../../lib/AppDataContext';
+import { useLiftSessions } from '../../lib/AppDataContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
 import { haptic } from '../../lib/haptics';
@@ -68,7 +68,7 @@ export function LearnHome() {
     router.push(href);
   };
   const lessons = useLessons();
-  const { liftSessions } = useAppData();
+  const { liftSessions } = useLiftSessions();
   const { progress, stateOf, setTermsOff, resetTerms } = useLearnProgress();
   const [profile] = useProfile();
 
