@@ -25,7 +25,7 @@ import { foodCheck } from '../../lib/foodCheck';
 import { rankLocal } from '../../lib/quickParse';
 import { MACROS, dominantMacro, macroOf, type Macro, type Totals } from '../../lib/nutritionPlan';
 import { recipeTotals, useKitchen, type Recipe } from '../../lib/kitchen';
-import { useAppData } from '../../lib/AppDataContext';
+import { useFoodSetup } from '../../lib/AppDataContext';
 import { amountLabel, countLabel, fillSuggestions } from './amount';
 import { A, BOLD, Btn, IconBtn, Label, MacroDot, MONO, Sheet, Tag, shade, useKit } from './kit';
 import { C, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
@@ -128,7 +128,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   const inMacro = (f: Food) => dominantMacro(f) === macro && f[macro] > 0;
   // The user's own foods (scans, USDA and Open Food Facts picks) count everywhere FOOD_DB does,
   // so last week's scanned bar comes back offline (C3 #8).
-  const { nutritionCustomFoods } = useAppData();
+  const { nutritionCustomFoods } = useFoodSetup();
   const allFoods = useMemo(() => [...FOOD_DB, ...nutritionCustomFoods.filter((f) => !FOOD_IDS.has(f.id))], [nutritionCustomFoods]);
   const favFoods = useMemo(() => allFoods.filter((f) => favorites.includes(f.id)), [allFoods, favorites]);
   // Keyed on the pantry and the finder, not `kitchen` (a new object every render), so the ~700-food
@@ -848,7 +848,7 @@ function Scanner({
 }) {
   const k = useKit();
   // Their own foods first: a barcode they added from the label (or scanned before) is found offline.
-  const { nutritionCustomFoods } = useAppData();
+  const { nutritionCustomFoods } = useFoodSetup();
   const [permission, requestPermission] = useCameraPermissions();
   // Back from the label form (resume): the same code, its "not found" line, and the camera ignores it.
   const [code, setCode] = useState(resume);

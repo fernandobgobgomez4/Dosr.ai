@@ -16,7 +16,7 @@
 import { useCallback, useMemo } from 'react';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
-import { useAppData, useFoodLogs, useLiftSessions } from './AppDataContext';
+import { useFoodLogs, useFoodSetup, useLiftSessions } from './AppDataContext';
 import { FOOD_DB, GOALS_DEFAULT, type Food, type FoodLog, type Goals } from './foods';
 import { foodNut, itemsNut } from './foodNutrients';
 import { ACTIVITY_FACTORS, type Demographics } from './demographics';
@@ -362,7 +362,7 @@ export const ownGoals = (g: Pick<Goals, 'cal' | 'p' | 'c' | 'f'>) => (['cal', 'p
  */
 export function useHasTargets() {
   const { userId } = useLocalUserId();
-  const { nutritionGoals } = useAppData();
+  const { nutritionGoals } = useFoodSetup();
   const [built] = usePersistentState<boolean>(scopedKey(NUTRITION_ONBOARDED_KEY, userId), false);
   return built || ownGoals(nutritionGoals);
 }
@@ -374,7 +374,6 @@ export function useNutrition(dateArg?: string) {
   const date = dateArg ?? today;
   const { userId } = useLocalUserId();
   const {
-    setNutritionLogs,
     nutritionGoals,
     setNutritionGoals,
     nutritionCustomFoods,
@@ -382,8 +381,10 @@ export function useNutrition(dateArg?: string) {
     foodFavorites,
     setFoodFavorites,
     demographics,
-  } = useAppData();
-  const { nutritionLogs } = useFoodLogs();
+  } = useFoodSetup();
+  // D33: the log, its setter and the setup come from their slices, not useAppData, so the Food
+  // screen re-renders only for food, its setup and (for "lifted that day") a logged lift.
+  const { nutritionLogs, setNutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const [storedPlan, setPlan, planReady] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, userId), DEFAULT_PLAN);
   // E23: one goal weight. A plan that never got one (people who onboarded before E23 without a food

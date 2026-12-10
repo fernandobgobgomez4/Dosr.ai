@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
-import { useAppData } from './AppDataContext';
+import { useFoodSetup } from './AppDataContext';
 import { FOOD_DB, type Food } from './foods';
 import { ZERO, addTotals, dominantMacro, totalsOf, type Totals } from './nutritionPlan';
 import { localDateStr } from './dates';
@@ -167,7 +167,7 @@ function findStarters(shelf: Shelf): Food[] {
 
 export function useKitchen() {
   const { userId } = useLocalUserId();
-  const { nutritionCustomFoods, setNutritionCustomFoods } = useAppData();
+  const { nutritionCustomFoods, setNutritionCustomFoods } = useFoodSetup();
   const [k, setK, ready] = usePersistentState<Kitchen>(scopedKey(KITCHEN_KEY, userId), EMPTY_KITCHEN);
 
   const byId = useMemo(() => new Map([...FOOD_DB, ...nutritionCustomFoods].map((f) => [f.id, f])), [nutritionCustomFoods]);

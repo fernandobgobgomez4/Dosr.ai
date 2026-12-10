@@ -259,6 +259,12 @@ export type FoodLogsValue = {
   setNutritionLogs: React.Dispatch<React.SetStateAction<FoodLog[]>>;
 };
 const FoodLogsContext = createContext<FoodLogsValue | null>(null);
+/** D33: what useNutrition needs besides the log: goals, custom foods, favourites, body stats. */
+export type FoodSetupValue = Pick<
+  AppDataValue,
+  'nutritionGoals' | 'setNutritionGoals' | 'nutritionCustomFoods' | 'setNutritionCustomFoods' | 'foodFavorites' | 'setFoodFavorites' | 'demographics'
+>;
+const FoodSetupContext = createContext<FoodSetupValue | null>(null);
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
   // Every field below is namespaced per account — see lib/localUserId.ts and
@@ -833,12 +839,18 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const waterValue = useMemo<WaterCountValue>(() => ({ water, waterDate, setWater, setWaterDate }), [water, waterDate, setWater, setWaterDate]);
   const liftsValue = useMemo<LiftSessionsValue>(() => ({ liftSessions, setLiftSessions }), [liftSessions, setLiftSessions]);
   const foodValue = useMemo<FoodLogsValue>(() => ({ nutritionLogs, setNutritionLogs }), [nutritionLogs, setNutritionLogs]);
+  const foodSetupValue = useMemo<FoodSetupValue>(
+    () => ({ nutritionGoals, setNutritionGoals, nutritionCustomFoods, setNutritionCustomFoods, foodFavorites, setFoodFavorites, demographics }),
+    [nutritionGoals, setNutritionGoals, nutritionCustomFoods, setNutritionCustomFoods, foodFavorites, setFoodFavorites, demographics],
+  );
 
   return (
     <AppDataContext.Provider value={value}>
       <WaterCountContext.Provider value={waterValue}>
         <LiftSessionsContext.Provider value={liftsValue}>
-          <FoodLogsContext.Provider value={foodValue}>{children}</FoodLogsContext.Provider>
+          <FoodLogsContext.Provider value={foodValue}>
+            <FoodSetupContext.Provider value={foodSetupValue}>{children}</FoodSetupContext.Provider>
+          </FoodLogsContext.Provider>
         </LiftSessionsContext.Provider>
       </WaterCountContext.Provider>
     </AppDataContext.Provider>
@@ -863,6 +875,18 @@ export function useLiftSessions() {
 export function useFoodLogs() {
   const ctx = useContext(FoodLogsContext);
   if (!ctx) throw new Error('useFoodLogs must be used within <AppDataProvider>');
+  return ctx;
+}
+
+/**
+ * The food-setup slice (D33): goals, custom foods, favourites and body stats, for useNutrition and the
+ * food sheets, useKitchen and useWater. The same fields stay on useAppData. With those hooks on slices,
+ * the Food screen re-renders only for food logs, this setup, lift sessions and the water count, not for
+ * a dose, a weight or a settings change. Screens that still call useAppData themselves (Home) don't gain.
+ */
+export function useFoodSetup() {
+  const ctx = useContext(FoodSetupContext);
+  if (!ctx) throw new Error('useFoodSetup must be used within <AppDataProvider>');
   return ctx;
 }
 

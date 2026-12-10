@@ -21,7 +21,7 @@ import { scopedKey, useLocalUserId } from './localUserId';
 import { localDateStr } from './dates';
 import { useToday } from './useToday';
 import { DEFAULT_PLAN as NUTRITION_DEFAULT_PLAN, NUTRITION_PLAN_KEY, isTrainingDay, type NutritionPlan } from './nutritionPlan';
-import { useAppData, useLiftSessions } from './AppDataContext';
+import { useFoodSetup, useLiftSessions, useWaterCount } from './AppDataContext';
 import { rescheduleWaterNudges } from './waterNudges';
 import { removeHealthWater, writeHealthWater } from './health';
 
@@ -257,7 +257,8 @@ export function withDefaults(p: WaterPlan): WaterPlan {
 export function useWater() {
   const { userId } = useLocalUserId();
   const k = (base: string) => scopedKey(base, userId);
-  const { demographics, setWater } = useAppData();
+  const { demographics } = useFoodSetup();
+  const { setWater } = useWaterCount();
   const { liftSessions } = useLiftSessions();
   const [storedPlan, setPlan] = usePersistentState<WaterPlan>(k(WATER_KEYS.plan), DEFAULT_PLAN);
   const [day, setDay] = usePersistentState<WaterDay>(k(WATER_KEYS.day), EMPTY_WATER_DAY);

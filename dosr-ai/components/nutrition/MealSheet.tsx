@@ -23,7 +23,7 @@ import { undoable } from '../../lib/dialogs';
 import { FOOD_DB, type Food, type FoodLog } from '../../lib/foods';
 import { alternatesFor } from '../../lib/alternates';
 import { swapServings } from '../../lib/quickParse';
-import { useAppData } from '../../lib/AppDataContext';
+import { useFoodSetup } from '../../lib/AppDataContext';
 import { RowAlternates } from './RowAlternates';
 
 /** An amount in its own unit: one decimal under 10, whole above. */
@@ -172,7 +172,7 @@ function FoodRow({
   onSearch?: () => void;
 }) {
   const k = useKit();
-  const { nutritionCustomFoods } = useAppData();
+  const { nutritionCustomFoods } = useFoodSetup();
   // Same kind of food as Quick log's row alternates, each sized to what was eaten (swapServings).
   const alts = open ? alternatesFor(i.food, i.food.name, [...nutritionCustomFoods, ...FOOD_DB]).map((food) => ({ food, servings: swapServings(i.food, i.log.servings, food) })) : [];
   const step = (dir: 1 | -1) => {

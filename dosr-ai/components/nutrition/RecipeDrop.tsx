@@ -13,7 +13,7 @@ import { RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { Icon } from '../Icon';
 import { haptic } from '../../lib/haptics';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
-import { useAppData } from '../../lib/AppDataContext';
+import { useFoodSetup } from '../../lib/AppDataContext';
 import { aiFail, recipeFrom, type DroppedRecipe, type RecipeSource } from '../../lib/nutritionAi';
 
 const isLink = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
@@ -24,7 +24,7 @@ const isVideoLink = (s: string) => isLink(s) && /^https?:\/\/([a-z0-9-]+\.)*(ins
 export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (r: DroppedRecipe) => void }) {
   const k = useKit();
   const { isPro, presentPaywall } = useRevenueCat();
-  const { nutritionCustomFoods } = useAppData();
+  const { nutritionCustomFoods } = useFoodSetup();
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ text: string; paywall: boolean } | null>(null);
