@@ -1,5 +1,6 @@
 // Apple Health (iOS) and Health Connect (Android), E24. V1 scope, nothing more:
-//   READ  weight (into the weight log, tagged with its source), steps (today), workouts (permission only, for later)
+//   READ  weight (into the weight log, tagged with its source) and steps (today). Not workouts (C17:
+//         nothing reads them yet, and both stores want a feature behind every read)
 //   WRITE workouts (a finished Gym Mode workout, a cardio entry) and water
 //
 // Behind HEALTH_SYNC (lib/featureFlags.ts). With it off, or in a build without the native modules
@@ -116,7 +117,7 @@ export function useHealth() {
 const isOn = () => HEALTH_SYNC && state.connected;
 
 // ── Connect / disconnect ─────────────────────────────────────────────────────
-const HK_READ = ['HKQuantityTypeIdentifierBodyMass', 'HKQuantityTypeIdentifierStepCount', 'HKWorkoutTypeIdentifier'] as const;
+const HK_READ = ['HKQuantityTypeIdentifierBodyMass', 'HKQuantityTypeIdentifierStepCount'] as const;
 const HK_WRITE = ['HKWorkoutTypeIdentifier', 'HKQuantityTypeIdentifierDietaryWater'] as const;
 
 /** Shows the system sheet for exactly the V1 types. True when they came back connected. */
@@ -137,7 +138,6 @@ export async function connectHealth(): Promise<boolean> {
     const granted = await c.requestPermission([
       { accessType: 'read', recordType: 'Weight' },
       { accessType: 'read', recordType: 'Steps' },
-      { accessType: 'read', recordType: 'ExerciseSession' },
       { accessType: 'write', recordType: 'ExerciseSession' },
       { accessType: 'write', recordType: 'Hydration' },
     ]);

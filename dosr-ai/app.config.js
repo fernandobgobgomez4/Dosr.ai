@@ -42,7 +42,7 @@ const withAndroidPush = (config) => {
 // (lib/featureFlags.ts HEALTH_SYNC), so no row, no ask, no calls. A native change: store build only.
 const HEALTH = true;
 const PRIVACY_URL = 'https://fernandobgobgomez4.github.io/Dosr-ai-legal/privacy-policy';
-const HEALTH_PERMISSIONS = ['READ_WEIGHT', 'READ_STEPS', 'READ_EXERCISE', 'WRITE_EXERCISE', 'WRITE_HYDRATION'].map((p) => `android.permission.health.${p}`);
+const HEALTH_PERMISSIONS = ['READ_WEIGHT', 'READ_STEPS', 'WRITE_EXERCISE', 'WRITE_HYDRATION'].map((p) => `android.permission.health.${p}`);
 const withHealth = (config) => {
   // minSdk 26 stays either way: react-native-health-connect is still installed and autolinked when the
   // switch is off, and its client library needs Android 8+.
@@ -57,7 +57,7 @@ const withHealth = (config) => {
       [
         '@kingstinct/react-native-healthkit',
         {
-          NSHealthShareUsageDescription: 'DOSR-AI reads your weigh-ins, steps and workouts so your progress and plan use them.',
+          NSHealthShareUsageDescription: 'DOSR-AI reads your weigh-ins and steps so your progress and plan use them.',
           NSHealthUpdateUsageDescription: 'DOSR-AI saves the workouts and water you log here to Apple Health.',
           background: false,
         },
