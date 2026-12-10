@@ -42,10 +42,11 @@ const withAndroidPush = (config) => {
 // Apple Health + Health Connect (E24): THE one switch. Off = no HealthKit entitlement, no Health
 // Connect permissions or privacy activity, and the app's code sees extra.healthSync false
 // (lib/featureFlags.ts HEALTH_SYNC), so no row, no ask, no calls. A native change: store build only.
-// E26: off for 1.0.9 (store declarations not ready); code stays for 1.1. Turning it back ON also means
-// removing the HealthKit entries from package.json expo.autolinking.ios.exclude (they keep HealthKit
-// code out of the iOS binary while off; Apple flags HealthKit code without the Health permission texts).
-const HEALTH = false;
+// E26: off for 1.0.9 (store declarations not ready). D22: back ON for 1.1. Turning it OFF again also
+// means adding the HealthKit pods back to package.json expo.autolinking.ios.exclude
+// (['@kingstinct/react-native-healthkit', '@react-native-healthkit/core']): Apple flags HealthKit code
+// in a binary without the Health permission texts.
+const HEALTH = true;
 const PRIVACY_URL = 'https://fernandobgobgomez4.github.io/Dosr-ai-legal/privacy-policy';
 const HEALTH_PERMISSIONS = ['READ_WEIGHT', 'READ_STEPS', 'WRITE_EXERCISE', 'WRITE_HYDRATION'].map((p) => `android.permission.health.${p}`);
 const withHealth = (config) => {
