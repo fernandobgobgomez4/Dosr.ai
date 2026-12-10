@@ -9,7 +9,7 @@
 //
 // dose_raw holds the exact dose string the user typed and is the source of
 // truth on read; dose_amount/dose_unit are a parsed, queryable convenience.
-import { supabase } from './supabase';
+import { selectAll } from './selectAll';
 import { swapRows } from './syncRows';
 import { localDateStr } from './dates';
 import { LIBRARY } from './compounds';
@@ -83,7 +83,7 @@ function toDateOnly(s?: string): string | null {
 // surfaced: they group by name when present, otherwise collapse into a single
 // "Imported Stack" so existing data isn't hidden.
 export async function pullStacks(userId: string): Promise<Protocol[] | null> {
-  const { data, error } = await supabase.from('stacks').select('*').eq('user_id', userId);
+  const { data, error } = await selectAll('stacks', userId);
   if (error) {
     console.warn('[stacksSync] pull failed:', error.message);
     return null;

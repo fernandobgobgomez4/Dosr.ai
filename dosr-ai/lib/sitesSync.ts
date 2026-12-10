@@ -10,6 +10,7 @@
 // Site logs: replace-all push, merge by local id on pull. Rest periods: a small
 // Record<siteId, number>, so it's upserted whole and merged key-wise on pull.
 // Each pull returns null on a genuine error so the caller SKIPS pushing.
+import { selectAll } from './selectAll';
 import { supabase } from './supabase';
 import { pushChanged } from './syncRows';
 import type { SiteLog } from './sites';
@@ -29,7 +30,7 @@ function reviveNumberMap(v: unknown): Record<string, number> {
 
 // ── Site logs ─────────────────────────────────────────────────────────────────
 export async function pullSiteLogs(userId: string): Promise<SiteLog[] | null> {
-  const { data, error } = await supabase.from('site_logs').select('*').eq('user_id', userId);
+  const { data, error } = await selectAll('site_logs', userId);
   if (error) {
     console.warn('[sitesSync] logs pull failed:', error.message);
     return null;

@@ -12,7 +12,7 @@
 // the cloud is read. Each pull returns null on a genuine error (network / RLS /
 // missing table before the migration is run) so the caller SKIPS pushing — a
 // failed read must never lead to wiping the cloud.
-import { supabase } from './supabase';
+import { selectAll } from './selectAll';
 import { pushChanged } from './syncRows';
 import type { SymptomEntry, CustomSymptom } from './symptoms';
 
@@ -20,10 +20,7 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 // ── Symptom entries ─────────────────────────────────────────────────────────
 export async function pullSymptomEntries(userId: string): Promise<SymptomEntry[] | null> {
-  const { data, error } = await supabase
-    .from('symptom_entries')
-    .select('*')
-    .eq('user_id', userId);
+  const { data, error } = await selectAll('symptom_entries', userId);
   if (error) {
     console.warn('[symptomsSync] entries pull failed:', error.message);
     return null;
@@ -59,10 +56,7 @@ export async function pushSymptomEntries(userId: string, entries: SymptomEntry[]
 
 // ── Custom symptom types ──────────────────────────────────────────────────────
 export async function pullCustomSymptoms(userId: string): Promise<CustomSymptom[] | null> {
-  const { data, error } = await supabase
-    .from('custom_symptoms')
-    .select('*')
-    .eq('user_id', userId);
+  const { data, error } = await selectAll('custom_symptoms', userId);
   if (error) {
     console.warn('[symptomsSync] custom pull failed:', error.message);
     return null;

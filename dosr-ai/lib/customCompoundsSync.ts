@@ -14,7 +14,7 @@
 //   cls  → compound_class    hl   → half_life   risk → risk
 //   unit → unit              route→ route       desc → description
 // `custom` is always true on read (it's a constant, not a column).
-import { supabase } from './supabase';
+import { selectAll } from './selectAll';
 import { pushChanged } from './syncRows';
 import type { CustomCompound } from './AppDataContext';
 
@@ -28,10 +28,7 @@ const opt = (v: unknown): string | undefined => (typeof v === 'string' && v ? v 
 // array after a failed read would otherwise wipe the cloud. An empty array []
 // means the read succeeded and the user simply has no rows.
 export async function pullCustomCompounds(userId: string): Promise<CustomCompound[] | null> {
-  const { data, error } = await supabase
-    .from('custom_compounds')
-    .select('*')
-    .eq('user_id', userId);
+  const { data, error } = await selectAll('custom_compounds', userId);
   if (error) {
     console.warn('[customCompoundsSync] pull failed:', error.message);
     return null;
