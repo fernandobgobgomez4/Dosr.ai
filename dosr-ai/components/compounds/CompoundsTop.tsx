@@ -97,7 +97,7 @@ export function CompoundsTop({ next, vials }: { next: { day: string; compound: s
     <>
       <View
         accessible
-        accessibilityLabel={`${kicker}. ${doneN} of ${scheduled.length} doses.${next ? ` Next ${next.compound} ${when}${site ? `, ${site.name}` : ''}.` : ''}${vial ? ` ${left} doses left in the vial.` : ''}`}
+        accessibilityLabel={`${kicker}. ${doneN} of ${scheduled.length} doses.${next ? ` Next ${next.compound} ${when}${site ? `, ${site.name}` : ''}.` : ''}${vial ? ` ${left} ${left === 1 ? 'dose' : 'doses'} left in the vial.` : ''}`}
         style={{ borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: dose, backgroundColor: kit.card, paddingVertical: SPACE.xl, paddingHorizontal: 44 /* own geometry: clears the corner indices */ }}
       >
         <View pointerEvents="none" style={{ position: 'absolute', left: 7, top: 7, right: 7, bottom: 7, borderWidth: 1, borderColor: `${dose}4d`, borderRadius: RADIUS.md }} />
@@ -128,7 +128,7 @@ export function CompoundsTop({ next, vials }: { next: { day: string; compound: s
                 )}
                 {vial && (
                   <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, color: A.muted }} numberOfLines={1}>
-                    {left} doses left in the vial
+                    {left} {left === 1 ? 'dose' : 'doses'} left in the vial
                   </Text>
                 )}
               </View>

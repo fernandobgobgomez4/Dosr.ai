@@ -228,6 +228,41 @@ const DROP = new Keyframe({
   0: { opacity: 0, transform: [{ translateY: -8 }, { scale: 0.7 }] },
   100: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] },
 }).duration(MOTION.duration.base);
+/**
+ * The FILE strip's row (D32). Answers already there when the screen mounts (a restored draft) just
+ * sit in place; only an answer given now drops in. Dropping several at once left them stacked on top
+ * of each other ("MARCUS" printed over "185LB"). Right-aligned and clipped, so once the answers
+ * outgrow the strip the oldest run off the left edge (a non-scrolling ScrollView did this before).
+ * On web (the labs' previews) a custom Keyframe entering can lose a race in Reanimated's web
+ * cleanup and leave the text stuck at position: absolute, so web drops in with the built-in FadeIn.
+ */
+const STRIP_DROP = Platform.OS === 'web' ? FadeIn.duration(MOTION.duration.base) : DROP;
+function FileStrip({ items, reduced }: { items: [string, string][]; reduced: boolean }) {
+  const { colors } = useTheme();
+  // More than the name at mount = a restored draft: those sit still. A fresh flow mounts the strip
+  // with only the name, which still drops in.
+  const [atMount] = useState(() => new Set(items.length > 1 ? items.map(([k]) => k) : []));
+  return (
+    <View style={s.stripRow}>
+      {/* Inner row at least the strip's width: left-aligned while the answers fit; wider than the
+          strip once they don't, and then the outer flex-end pushes the oldest off the left. */}
+      <View style={s.stripInner}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.stripText, { color: colors.mutedHi }]}>FILE · </Text>
+      {items.map(([k, l], i) => (
+        <Animated.Text
+          key={k}
+          entering={reduced || atMount.has(k) ? undefined : STRIP_DROP}
+          maxFontSizeMultiplier={TEXT_SCALE_CAP}
+          style={[s.stripText, i === 0 ? { color: colors.em, fontFamily: fonts.bold } : { color: colors.mutedHi }]}
+        >
+          {i ? ` · ${l}` : l}
+        </Animated.Text>
+      ))}
+      </View>
+    </View>
+  );
+}
+
 const DIRECTIONS: { id: GoalDirection; l: string; sub: string }[] = [
   { id: 'fat', l: 'Lose fat', sub: 'Cut, keep muscle' },
   { id: 'muscle', l: 'Build muscle', sub: 'Lean surplus' },
@@ -741,7 +776,6 @@ export default function Onboarding() {
   }, []);
   const away = useSharedValue(0);
   const scrollRef = useRef<ScrollView>(null);
-  const stripRef = useRef<ScrollView>(null);
   // Kuma (E28): his line for this page. He only comes up when the page's answers end above him.
   const scrollH = useRef({ key: '', view: 0, content: 0 });
   // The screen (screenKey) whose answers were measured to fit; '' = none. Keyed so a screen's old
@@ -1729,27 +1763,7 @@ export default function Onboarding() {
         </View>
         {chrome && (
           <View style={[s.strip, { borderColor: colors.borderHi }]}>
-            {/* Newest answer at the right edge; older ones slide off the left. */}
-            <ScrollView
-              ref={stripRef}
-              horizontal
-              scrollEnabled={false}
-              showsHorizontalScrollIndicator={false}
-              onContentSizeChange={() => stripRef.current?.scrollToEnd({ animated: !reduced })}
-              contentContainerStyle={s.stripRow}
-            >
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.stripText, { color: colors.mutedHi }]}>FILE · </Text>
-              {strip.map(([k, l], i) => (
-                <Animated.Text
-                  key={k}
-                  entering={reduced ? undefined : DROP}
-                  maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                  style={[s.stripText, i === 0 ? { color: colors.em, fontFamily: fonts.bold } : { color: colors.mutedHi }]}
-                >
-                  {i ? ` · ${l}` : l}
-                </Animated.Text>
-              ))}
-            </ScrollView>
+            <FileStrip items={strip} reduced={reduced} />
           </View>
         )}
         <ScrollView
@@ -2173,8 +2187,12 @@ const s = StyleSheet.create({
   progText: { fontSize: SIZE.xs, fontFamily: fonts.mono },
   // 22 side gutter kept: the three-up segments ("A cycle or two") already run edge to edge at 375pt.
   strip: { marginHorizontal: SPACE.xl, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md },
-  stripText: { fontSize: SIZE.xs, fontFamily: fonts.mono, letterSpacing: 0.4 },
-  stripRow: { flexDirection: 'row', alignItems: 'center' },
+  stripText: { fontSize: SIZE.xs, fontFamily: fonts.mono, letterSpacing: 0.4, flexShrink: 0 },
+  // Right-aligned and clipped: when the answers outgrow the strip, the oldest run off the left edge.
+  // (A non-scrolling ScrollView + scrollToEnd did this before, and left its items stacked on top of
+  // each other when several dropped in at once, e.g. a restored draft: D32.)
+  stripRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
+  stripInner: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, minWidth: '100%' },
   body: { paddingHorizontal: SPACE.xl, paddingTop: SPACE.lg, paddingBottom: SPACE.xl },
   foot: { paddingHorizontal: SPACE.xl, paddingTop: SPACE.sm, paddingBottom: SPACE.sm },
   title: { fontSize: SIZE.xl, lineHeight: 28, letterSpacing: -0.7, fontFamily: fonts.bold, marginBottom: SPACE.sm },

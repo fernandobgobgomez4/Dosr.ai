@@ -151,6 +151,10 @@ const SyringeSVG = React.memo(function SyringeSVG({ spec, mlDraw }: { spec: Syri
   const lx = cx - LENS.w / 2;
   const ly = LENS.cy - LENS.h / 2;
   const focusY = SY.top + 15; // between the marks and their numbers
+  // The reading under the plunger. At a full draw it sat centred on the finger-grip wings (D32), so
+  // its right edge stops at the barrel's end: mono 13 is ~7.8 per character.
+  const readingLabel = `${fmtReading(spec, reading)} ${spec.perMl ? 'u' : 'mL'}`;
+  const readingX = Math.min(fx, SY.R + 2 - (readingLabel.length * 7.8) / 2);
 
   return (
     <View style={{ width: '100%', aspectRatio: SY_VIEW.w / 182 }}>
@@ -176,14 +180,14 @@ const SyringeSVG = React.memo(function SyringeSVG({ spec, mlDraw }: { spec: Syri
             </G>
             <Rect x={lx} y={ly} width={LENS.w} height={LENS.h} rx={16} fill="none" stroke={INK} strokeWidth={2.6} />
             <SvgText
-              x={fx}
+              x={readingX}
               y={SY.bot + SY_SHIFT + 24}
               fontSize={13}
               fill={colors.em}
               fontFamily={fonts.mono}
               textAnchor="middle"
             >
-              {`${fmtReading(spec, reading)} ${spec.perMl ? 'u' : 'mL'}`}
+              {readingLabel}
             </SvgText>
           </>
         )}
@@ -460,7 +464,7 @@ function CostCard({
         {open ? (
           dosesPerVial > 0 && (
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
-              {dosesPerVial} doses/vial
+              {dosesPerVial} {dosesPerVial === 1 ? 'dose' : 'doses'}/vial
               {daysPerVial > 0 ? ` · lasts ${Math.round(daysPerVial)}d` : ''}
             </Text>
           )
@@ -681,7 +685,7 @@ function ReconCalc({
         </View>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.3, textAlign: 'center' }}>
           {valid
-            ? [spec.perMl ? `${mlDraw.toFixed(3)} mL` : null, `${(concPerMl / 1000).toFixed(2)} mg/mL`, `${dosesPerVial} doses/vial`]
+            ? [spec.perMl ? `${mlDraw.toFixed(3)} mL` : null, `${(concPerMl / 1000).toFixed(2)} mg/mL`, `${dosesPerVial} ${dosesPerVial === 1 ? 'dose' : 'doses'}/vial`]
                 .filter(Boolean)
                 .join('  ·  ')
             : `on a ${spec.name} syringe`}
@@ -1580,7 +1584,7 @@ function PremixCalc({
         </View>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.3, textAlign: 'center' }}>
           {valid
-            ? [spec.perMl ? `${mlDraw.toFixed(3)} mL` : null, dosesPerVial > 0 ? `${dosesPerVial} doses/vial` : null].filter(Boolean).join('  ·  ') || `on a ${spec.name} syringe`
+            ? [spec.perMl ? `${mlDraw.toFixed(3)} mL` : null, dosesPerVial > 0 ? `${dosesPerVial} ${dosesPerVial === 1 ? 'dose' : 'doses'}/vial` : null].filter(Boolean).join('  ·  ') || `on a ${spec.name} syringe`
             : `on a ${spec.name} syringe`}
         </Text>
 

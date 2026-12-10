@@ -113,7 +113,7 @@ export function SaveVialSheet({
             <Text style={{ ...TYPE.sheetTitle, color: colors.white }}>Save as my vial</Text>
             <Text style={{ ...TYPE.rowSub, color: colors.mutedHi, marginTop: 2 }}>
               {draft.label}
-              {draft.bac ? ` · ${draft.bac} mL BAC` : ''} · {draft.dose} {draft.doseUnit} a dose · {draft.per} doses
+              {draft.bac ? ` · ${draft.bac} mL BAC` : ''} · {draft.dose} {draft.doseUnit} a dose · {draft.per} {draft.per === 1 ? 'dose' : 'doses'}
             </Text>
           </View>
 

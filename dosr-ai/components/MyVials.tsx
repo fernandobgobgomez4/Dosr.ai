@@ -47,7 +47,7 @@ export function shortName(c: string) {
 
 function tagLine(r: Runway) {
   if (r.status === 'red') return 'Out · restock';
-  if (r.days === null) return `${r.left} doses left`;
+  if (r.days === null) return `${r.left} ${r.left === 1 ? 'dose' : 'doses'} left`;
   return r.status === 'amber' ? `Restock · ${r.days}d` : `${r.days} days left`;
 }
 
@@ -368,7 +368,7 @@ function UsedList({ used, open, toggle, clear }: { used: Vial[]; open: boolean; 
             .slice(0, 12)
             .map((v) => (
               <Text key={v.id} style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: colors.mutedHi }}>
-                {v.compound} · {v.label} · {v.per} doses · emptied {v.emptied ? fmtDay(v.emptied) : ''}
+                {v.compound} · {v.label} · {v.per} {v.per === 1 ? 'dose' : 'doses'} · emptied {v.emptied ? fmtDay(v.emptied) : ''}
               </Text>
             ))}
           <Pressable onPress={clear} hitSlop={6} style={{ alignSelf: 'flex-start', marginTop: SPACE.xs }}>
