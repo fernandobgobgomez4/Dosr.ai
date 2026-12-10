@@ -13,7 +13,7 @@ import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/them
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useProfile } from '../../lib/profile';
-import { useNutrition } from '../../lib/nutritionPlan';
+import { goalWeightOf, useNutrition } from '../../lib/nutritionPlan';
 import { usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 
@@ -28,7 +28,7 @@ export function GoalReachedCard() {
   const { userId } = useLocalUserId();
   const [dismissed, setDismissed] = usePersistentState<number | null>(scopedKey('goalReachedDismissed', userId), null);
 
-  const goal = plan.goalWeightKg ?? profile.goalWeightKg;
+  const goal = goalWeightOf(plan, profile.goalWeightKg);
   const reached = useMemo(() => {
     if (!goal || !weights?.length) return null;
     const sorted = [...weights].sort((a, b) => a.date.localeCompare(b.date));

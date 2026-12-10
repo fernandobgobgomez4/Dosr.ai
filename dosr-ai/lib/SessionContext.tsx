@@ -835,9 +835,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // The newer plan wins (a phone edited offline keeps its edit).
       const cloud = revivePlan(res.plan);
       const local = gymPlanRef.current;
-      const applied = cloud && cloud.updatedAt > local.updatedAt ? cloud : local;
-      if (applied === cloud) setGymPlan(cloud);
-      gymPlanSnapshotRef.current = cloud ? JSON.stringify(applied) : '';
+      const cloudWins = !!cloud && cloud.updatedAt > local.updatedAt;
+      // E23: a reinstall's onboarding level survives a cloud plan that never had one (a level already
+      // in the cloud is never overwritten). The snapshot stays the cloud's own copy, so the filled-in
+      // level is pushed up on the next sync pass.
+      const fillLevel = cloud != null && cloudWins && cloud.level == null && local.level != null;
+      const applied = cloud != null && cloudWins ? (fillLevel ? { ...cloud, level: local.level } : cloud) : local;
+      if (applied !== local) setGymPlan(applied);
+      gymPlanSnapshotRef.current = cloud ? JSON.stringify(fillLevel ? cloud : applied) : '';
       setGymPlanSyncReady(true);
     })();
     (async () => {

@@ -50,7 +50,7 @@ import { INJECTION_SITES } from '../lib/sites';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
 import type { HandKey } from './home/TodayHand';
-import { isFarPlanDate, planDateLabel, useNutrition, type Phase } from '../lib/nutritionPlan';
+import { goalWeightOf, isFarPlanDate, planDateLabel, useNutrition, type Phase } from '../lib/nutritionPlan';
 import { useNutritionOnboarded } from './nutrition/onboarding/state';
 import { ShutterMark } from './onboarding/Shutter';
 
@@ -883,9 +883,10 @@ function useOnboardingPlan() {
   const weight = (kg: number) => Math.round(metric ? kg : kg * KG_TO_LB);
   const opened = profile.openedAt ? new Date(profile.openedAt) : new Date();
   const date = `${String(opened.getMonth() + 1).padStart(2, '0')}.${String(opened.getDate()).padStart(2, '0')}.${opened.getFullYear()}`;
+  const goalKg = goalWeightOf(plan, profile.goalWeightKg); // E23: one goal weight
   const here = profile.focus.map((f) => PILLAR_LABEL[f]).join(' · ');
   const goal = profile.direction
-    ? `${DIRECTION_LABEL[profile.direction]}${profile.goalWeightKg ? ` → ${weight(profile.goalWeightKg)} ${unit}` : ''}`
+    ? `${DIRECTION_LABEL[profile.direction]}${goalKg ? ` → ${weight(goalKg)} ${unit}` : ''}`
     : '';
   // The food plan's end date: the one they set, or where this pace lands.
   // E21: a floored plan can't reach their date; show the date the safe pace lands on.

@@ -667,6 +667,10 @@ export default function Onboarding() {
     if (foodPlan && planTargets && (fresh || !hadTargets)) {
       updatePersistentValue<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, localId), () => foodPlan, NUTRITION_DEFAULT_PLAN);
       setNutritionGoals((g) => ({ ...g, cal: planTargets.cal, p: planTargets.p, c: planTargets.c, f: planTargets.f }));
+    } else if (goalWeightKg != null) {
+      // E23: the food plan's goal weight is the one source (Goals edits it, targets read it). A plan they
+      // already had still learns the goal they just gave, if it has none; one already set is never overwritten.
+      updatePersistentValue<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, localId), (p) => (fresh || p.goalWeightKg == null ? { ...p, goalWeightKg } : p), NUTRITION_DEFAULT_PLAN);
     }
     if (fresh) {
       setProtocols([]);

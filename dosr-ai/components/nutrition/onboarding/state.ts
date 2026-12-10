@@ -10,7 +10,7 @@ import { usePersistentState } from '../../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../../lib/localUserId';
 import { localDateStr } from '../../../lib/dates';
 import type { ActivityId, Demographics, Gender } from '../../../lib/demographics';
-import { DEFAULT_MEALS, NUTRITION_ONBOARDED_KEY, type MealKind, type NutritionPlan, type Phase, type PlanMeal, type Training } from '../../../lib/nutritionPlan';
+import { DEFAULT_MEALS, NUTRITION_ONBOARDED_KEY, goalWeightOf, type MealKind, type NutritionPlan, type Phase, type PlanMeal, type Training } from '../../../lib/nutritionPlan';
 import type { CoffeeCount, WaterButton } from '../../../lib/water';
 import type { Profile } from '../../../lib/profile';
 import { parseNum } from '../../../lib/numericField';
@@ -124,7 +124,7 @@ export function initialAnswers(opts: {
     goalText: '',
     units: metric ? 'metric' : 'imperial',
     weightNow: toW(demo?.weightKg),
-    weightGoal: toW(plan.goalWeightKg ?? profile?.goalWeightKg),
+    weightGoal: toW(goalWeightOf(plan, profile?.goalWeightKg)),
     by: plan.targetDate ? 'date' : 'best',
     targetDate: plan.targetDate,
     heightCm: demo?.heightCm ?? null,

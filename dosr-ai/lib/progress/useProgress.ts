@@ -2,7 +2,7 @@
 // Builds the engine's input (lib/progress/score.ts) from AppData, nutrition,
 // blood pressure, check-ins and the onboarding profile, then scores it.
 import { useAppData } from '../AppDataContext';
-import { useNutrition } from '../nutritionPlan';
+import { goalWeightOf, useNutrition } from '../nutritionPlan';
 import { useBloodPressure } from '../bloodPressure';
 import { useProfile } from '../profile';
 import { localDateStr } from '../dates';
@@ -30,17 +30,19 @@ const SIGNALS: Slot<ReturnType<typeof buildSignals>> = {};
 
 export function useProgress() {
   const app = useAppData();
-  const { findFood, targets, hasTargets } = useNutrition();
+  const { findFood, targets, hasTargets, plan } = useNutrition();
   const { entries: bp } = useBloodPressure();
   const [profile] = useProfile();
   const { checkins, saveCheckIn, hydrated: ckHydrated } = useCheckIns();
   const { measures } = useBodyMeasures();
   const today = useToday(); // rolls over at midnight; the tab is freezeOnBlur (C6 #11)
+  // E23: the plan's goal weight first (Goals edits that one), the onboarding copy as a fallback.
+  const goalKg = goalWeightOf(plan, profile?.goalWeightKg);
 
   const ckKey = JSON.stringify(checkins);
   const key = [
     app.nutritionLogs, app.weights, app.liftSessions, app.doses, app.protocols, app.bloodworkDraws, app.symptomEntries, app.siteLogs, app.demographics, app.nutritionCustomFoods,
-    targets?.cal, targets?.p, hasTargets, profile?.direction, profile?.goalWeightKg, profile?.trainingDays?.length, ckKey, JSON.stringify(bp || []), today,
+    targets?.cal, targets?.p, hasTargets, profile?.direction, goalKg, profile?.trainingDays?.length, ckKey, JSON.stringify(bp || []), today,
   ];
   const input = shared(INPUT, key, (): ScoreInput => {
     // Meals → one total per day.
@@ -88,10 +90,10 @@ export function useProgress() {
   });
 
   const scored = shared(SCORED, [input], () => weekChange(input));
-  const signals = shared(SIGNALS, [input, ckKey, JSON.stringify(measures), profile?.goalWeightKg, app.demographics, today], () => buildSignals(input, checkins, measures, profile?.goalWeightKg ?? null, app.demographics, today));
+  const signals = shared(SIGNALS, [input, ckKey, JSON.stringify(measures), goalKg, app.demographics, today], () => buildSignals(input, checkins, measures, goalKg, app.demographics, today));
 
   const checkedInThisWeek = checkins.some((c) => c.date > dayOffset(today, -7));
-  return { input, ...scored, signals, checkins, saveCheckIn, checkedInThisWeek, hydrated: ckHydrated, goal: input.goal, goalWeightKg: profile?.goalWeightKg ?? null };
+  return { input, ...scored, signals, checkins, saveCheckIn, checkedInThisWeek, hydrated: ckHydrated, goal: input.goal, goalWeightKg: goalKg };
 }
 
 /** Signals: measures most people never track, each only when its data exists. */

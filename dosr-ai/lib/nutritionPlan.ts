@@ -21,6 +21,7 @@ import { FOOD_DB, GOALS_DEFAULT, type Food, type FoodLog, type Goals } from './f
 import { foodNut, itemsNut } from './foodNutrients';
 import { ACTIVITY_FACTORS, type Demographics } from './demographics';
 import { localDateStr } from './dates';
+import { useProfile } from './profile';
 import { useToday } from './useToday';
 import { MACRO } from './theme';
 
@@ -145,6 +146,11 @@ const TILT: Record<MealKind, Totals> = {
 // ── Targets ──────────────────────────────────────────────────────────────────
 const LB = 2.20462;
 const KCAL_PER_LB = 3500;
+
+/** The goal weight (E23): the food plan's is the one source (Goals edits it, targets read it). The
+ *  onboarding profile's copy is only a fallback for a plan that never got one. */
+export const goalWeightOf = (plan: Pick<NutritionPlan, 'goalWeightKg'> | null | undefined, profileGoalKg?: number | null): number | null =>
+  plan?.goalWeightKg ?? profileGoalKg ?? null;
 
 /** Resting burn, Mifflin-St Jeor (Mifflin et al., Am J Clin Nutr 1990). The one BMR in the app. */
 export function bmrOf(demo: Demographics | null | undefined): number | null {
@@ -379,7 +385,16 @@ export function useNutrition(dateArg?: string) {
     demographics,
     liftSessions,
   } = useAppData();
-  const [plan, setPlan, planReady] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, userId), DEFAULT_PLAN);
+  const [storedPlan, setPlan, planReady] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, userId), DEFAULT_PLAN);
+  // E23: one goal weight. A plan that never got one (people who onboarded before E23 without a food
+  // plan) shows the onboarding profile's, so Goals, Plan, targets and Progress all agree. Saving
+  // writes it into the plan; clearing it clears the profile copy too (savePlan), so it can't come back.
+  const [profile, setProfile] = useProfile();
+  const profileGoal = profile.goalWeightKg;
+  const plan = useMemo(
+    () => (storedPlan.goalWeightKg == null && profileGoal != null ? { ...storedPlan, goalWeightKg: profileGoal } : storedPlan),
+    [storedPlan, profileGoal],
+  );
   // Real targets = a built food plan, or goals they set themselves. A fresh account's goals are the
   // app's built-in defaults (2,200 cal / 165 P…): never show those as theirs (Fernando 11-18).
   const [foodPlanBuilt, setFoodPlanBuilt] = usePersistentState<boolean>(scopedKey(NUTRITION_ONBOARDED_KEY, userId), false);
@@ -529,12 +544,14 @@ export function useNutrition(dateArg?: string) {
   const savePlan = useCallback(
     (next: NutritionPlan, own?: Pick<Goals, 'cal' | 'p' | 'c' | 'f'>) => {
       setPlan(next);
+      // A plan saved with no goal weight means none (E23): drop the onboarding copy so it isn't shown again.
+      if (next.goalWeightKg == null && profileGoal != null) setProfile((p) => ({ ...p, goalWeightKg: null }));
       const t = own ?? dayTargets(next, demographics, nutritionGoals);
       setNutritionGoals((g) => ({ ...g, cal: t.cal, p: t.p, c: t.c, f: t.f }));
       // Saving a plan or Goals means these are THEIR targets now, even if they kept the suggested numbers.
       setFoodPlanBuilt(true);
     },
-    [setPlan, setNutritionGoals, demographics, nutritionGoals, setFoodPlanBuilt],
+    [setPlan, setNutritionGoals, demographics, nutritionGoals, setFoodPlanBuilt, profileGoal, setProfile],
   );
 
   return {
