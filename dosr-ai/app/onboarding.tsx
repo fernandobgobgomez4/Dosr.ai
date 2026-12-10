@@ -83,7 +83,7 @@ import {
 } from '../lib/nutritionPlan';
 import { TRAINING_BONUS_OZ, fmt as fmtWater, toUnit, useWater } from '../lib/water';
 import {
-  dayName as planDayName, isUntouched, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
+  dayName as planDayName, isUntouched, liftsFor, nextDay, planFromAnswers, splitName, SPLITS, timesPerWeek,
   type GymPlan, type HomeGear,
 } from '../lib/gymPlan';
 import { localDateStr, parseLocalDate } from '../lib/dates';
@@ -113,6 +113,8 @@ import { NamePop } from '../components/onboarding/NamePop';
 import { KumaGuide, KUMA_ROOM } from '../components/onboarding/KumaGuide';
 import { onboardingLine } from '../lib/kuma';
 import { SavePlanSheet } from '../components/onboarding/SavePlanSheet';
+import { SplitReveal } from '../components/onboarding/SplitReveal';
+import { recommend, SPLIT_NAME, type Key as SplitPickKey } from '../lib/splitRec';
 
 import { AppTextInput, FocusBox } from '../components/Input';
 import { HowOftenRow, freqId } from '../components/stacks/HowOften';
@@ -334,6 +336,12 @@ export default function Onboarding() {
   const [days, setDays] = useState<number[]>([]);
   // "Pick days" tapped: the seven letters show, and the screen waits for Continue.
   const [picking, setPicking] = useState(false);
+  // D29: "Your split", a beat of its own after Your lifting. DOSR picks unless they know their split.
+  const [splitBeat, setSplitBeat] = useState(false);
+  const [splitMode, setSplitMode] = useState<'dosr' | 'own'>('dosr');
+  const [ownSplit, setOwnSplit] = useState<SplitPickKey | null>(null);
+  const [splitShow, setSplitShow] = useState<'pick' | 'alt'>('pick');
+  const [splitLearn, setSplitLearn] = useState(false);
   const [trainsAt, setTrainsAt] = useState<'gym' | 'home' | 'both' | null>(null);
   // Empty = not answered yet; ['none'] = Nothing.
   const [gear, setGear] = useState<(HomeGear | 'none')[]>([]);
@@ -482,6 +490,7 @@ export default function Onboarding() {
       // v8: the goal and their weight now, set on the same screen.
       case 'goal': return !!direction && !!weight && weightKg !== null;
       case 'level': {
+        if (splitBeat) return splitMode === 'dosr' || !!ownSplit;
         const p = levelPillars[levelAt];
         return !!p && pillarAnswered(p);
       }
@@ -586,6 +595,20 @@ export default function Onboarding() {
   const lifts = focus.includes('lift');
   const eats = focus.includes('food');
   const trainingDays = useMemo(() => (lifts ? days : []), [lifts, days]);
+  // D29: DOSR's split for these answers, and the one they leave onboarding with.
+  const splitRec = useMemo(() => (days.length ? recommend(days, level.lift, direction, trainsAt) : null), [days, level.lift, direction, trainsAt]);
+  const chosenSplit: SplitPickKey | undefined =
+    splitMode === 'own' && ownSplit ? ownSplit : splitRec ? (splitShow === 'alt' && splitRec.alt ? splitRec.alt.key : splitRec.pick.key) : undefined;
+  // The plan's days: a beginner's "Full body on 3 of your days" alternative trains on those 3, not all of them.
+  const chosenDays = splitMode === 'dosr' && splitShow === 'alt' && splitRec?.alt ? splitRec.alt.days : trainingDays;
+  // A new answer set is a new pick: the card goes back to DOSR's (a back-and-forth with no change keeps a swap).
+  useEffect(() => setSplitShow('pick'), [days, level.lift, trainsAt]);
+  // A different place offers a different list (Home: Home full body / Calisthenics): an own pick from the
+  // old list must not ride along unseen.
+  useEffect(() => setOwnSplit(null), [trainsAt]);
+  // Someone re-running onboarding keeps a plan they already shaped (save's `fresh || isUntouched`), so
+  // asking for a split they won't get would be a lie: they skip Your split.
+  const splitAsked = !(localId && !isUntouched(gymPlan));
   // A lose-fat goal above their weight, or a build-muscle one below it (a drag the wrong way, or the
   // weight changed after), isn't kept.
   const goalSideOk = direction === 'fat' ? +goalWeight < +weightV : direction === 'muscle' ? +goalWeight > +weightV : true;
@@ -599,11 +622,11 @@ export default function Onboarding() {
       sex && heightCm !== null && weightKg !== null && ageN
         ? {
             age: ageN, gender: sex, heightCm, weightKg,
-            activity: activityOf(dayType, trainingDays.length),
+            activity: activityOf(dayType, chosenDays.length),
             ...(direction ? { goal: DIRECTION_GOAL[direction] } : {}),
           }
         : null,
-    [sex, heightCm, weightKg, ageN, dayType, trainingDays.length, direction],
+    [sex, heightCm, weightKg, ageN, dayType, chosenDays.length, direction],
   );
   // The food plan the builder would start from, run through the app's own target math: the goal's
   // phase, their body, their goal weight. Saved as theirs only if they have no targets yet.
@@ -645,7 +668,7 @@ export default function Onboarding() {
     const homeGear = lifts && trainsAt === 'home' ? gear.filter((g): g is HomeGear => g !== 'none') : [];
     const ownLevel = Object.fromEntries(focus.flatMap((f) => (level[f] != null ? [[f, level[f]]] : []))) as Profile['level'];
     setProfile({
-      focus, level: ownLevel, trainingDays, trainsAt: lifts ? trainsAt : null, homeGear,
+      focus, level: ownLevel, trainingDays: chosenDays, trainsAt: lifts ? trainsAt : null, homeGear,
       // v8: "Foods you skip" and "mix your own vials" left onboarding (the food builder asks the first).
       avoid: [], mixesOwn: null,
       // "Also" extras were cut with the old goal screen (read nowhere, lab 12-05).
@@ -654,7 +677,7 @@ export default function Onboarding() {
     });
     // Gym Mode starts on the split their days + Gym/Home (+ what they have at home) suit, unless they already have a plan.
     // E22: a plan they already shaped is kept, but it still learns their level if it has none.
-    if (trainingDays.length) setGymPlan((p) => (fresh || isUntouched(p) ? planFromAnswers(trainingDays, trainsAt, homeGear, level.lift) : p.level == null && level.lift != null ? { ...p, level: level.lift, updatedAt: new Date().toISOString() } : p));
+    if (trainingDays.length) setGymPlan((p) => (fresh || isUntouched(p) ? planFromAnswers(chosenDays, trainsAt, homeGear, level.lift, chosenSplit) : p.level == null && level.lift != null ? { ...p, level: level.lift, updatedAt: new Date().toISOString() } : p));
     // Their food targets, from the plan (replaces the 9-screen builder in onboarding, 12-05). Written
     // as the builder's savePlan does (plan + the synced goals), minus the "builder done" flag, so
     // Food still offers "Fine-tune your meals". Targets they already have are left alone.
@@ -692,7 +715,7 @@ export default function Onboarding() {
         if (freqs[c]) track('schedule_set', { source: 'onboarding', freq: freqId(freqs[c]) });
       });
     }
-  }, [name, bodyDemo, trainingDays, direction, goalWeightKg, bandKg, recompWeeks, focus, level, lifts, trainsAt, gear,
+  }, [name, bodyDemo, trainingDays, direction, goalWeightKg, bandKg, recompWeeks, focus, level, lifts, trainsAt, gear, chosenSplit, chosenDays,
     stack, freqs, protocols, customCompounds, nickname, foodPlan, planTargets, hadTargets, localId, unitSystem, setNickname, setUserName,
     setDemographics, setProfile, addCustomCompound, addProtocol, setProtocols, setCustomCompounds, setGymPlan, setNutritionGoals, setWaterPlan]);
 
@@ -749,6 +772,8 @@ export default function Onboarding() {
       if (steps[to] === 'level' && step !== 'level') {
         setLevelSub(index > to ? Math.max(0, levelPillars.length - 1) : 0);
         setPicking(false);
+        // Back from About you lands on Your split when lifting was the last pillar (D29).
+        setSplitBeat(splitAsked && index > to && levelPillars[levelPillars.length - 1] === 'lift');
       }
       setIndex(to);
     }, hold);
@@ -761,8 +786,16 @@ export default function Onboarding() {
   };
   // Your level: the next pillar's screen, or on to About you.
   const nextLevel = (hold = false) => {
+    // D29: Your lifting is followed by Your split before the next pillar.
+    if (levelPillars[levelAt] === 'lift' && !splitBeat && splitAsked) {
+      return move(() => {
+        setSplitBeat(true);
+        setPicking(false);
+      }, hold);
+    }
     if (levelAt < levelPillars.length - 1) {
       return move(() => {
+        setSplitBeat(false);
         setLevelSub(levelAt + 1);
         setPicking(false);
       }, hold);
@@ -770,8 +803,11 @@ export default function Onboarding() {
     goStep(index + 1, hold);
   };
   const back = () => {
+    if (step === 'level' && splitBeat) return move(() => setSplitBeat(false));
     if (step === 'level' && levelAt > 0) {
       return move(() => {
+        // Forward went through Your split after Your lifting, so back does too (D29).
+        setSplitBeat(splitAsked && levelPillars[levelAt - 1] === 'lift');
         setLevelSub(levelAt - 1);
         setPicking(false);
       });
@@ -851,9 +887,9 @@ export default function Onboarding() {
         return true;
       });
       return () => sub.remove();
-      // back only reads index/step/levelSub
+      // back only reads index/step/levelSub/splitBeat (D29: Your split is its own back step)
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [index, step, levelAt]),
+    }, [index, step, levelAt, splitBeat]),
   );
 
   // A signup still waiting on its email confirmation goes to /verify-email first (see the gate in _layout).
@@ -1281,6 +1317,58 @@ export default function Onboarding() {
             </>
           );
         }
+        if (splitBeat && splitRec) {
+          return (
+            <>
+              {head}
+              {title('Your split')}
+              {sub(splitMode === 'dosr' ? 'Built from your answers. Change it any time in Gym Mode.' : 'Pick the one you run. Change it any time in Gym Mode.')}
+              {seg([{ id: 'dosr', l: 'Let DOSR choose' }, { id: 'own', l: 'I know my split' }] as const, splitMode, setSplitMode)}
+              {splitMode === 'dosr' ? (
+                <SplitReveal
+                  rec={splitRec}
+                  inp={{ days, level: level.lift, goal: direction, at: trainsAt }}
+                  showing={splitShow}
+                  onSwap={() => {
+                    haptic('tick');
+                    setSplitShow((x) => (x === 'pick' ? 'alt' : 'pick'));
+                  }}
+                />
+              ) : (
+                <View style={{ gap: SPACE.sm }}>
+                  {(Object.keys(SPLITS) as SplitPickKey[])
+                    // Home: only the splits that seed home lifts (Home full body, Calisthenics); a gym split
+                    // would plan machines they don't have. Gym or both: everything but Home.
+                    .filter((k) => (trainsAt === 'home' ? k === 'home' || k === 'cal' : k !== 'home'))
+                    .map((k) => option(SPLIT_NAME(k), SPLITS[k].why, ownSplit === k, () => setOwnSplit(k)))}
+                </View>
+              )}
+              <Pressable onPress={() => setSplitLearn(true)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Learn more about splits" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>Not sure what a split is? Learn more</Text>
+              </Pressable>
+              {splitLearn && (() => {
+                const close = () => setSplitLearn(false);
+                const lesson = BUNDLED_LESSONS.find((l) => l.id === 'choosing-a-split');
+                return (
+                  <Sheet onClose={close} scroll={false} footer={<Btn label="Got it" size="lg" onPress={close} />}>
+                    <SheetTitle title="What's a split?" onClose={close} />
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.text }}>
+                      A split is how you spread your training over the week: the whole body each session, or upper and lower on different days, or push, pull and legs. The rule under all of them is the same: each muscle gets trained about twice a week.
+                    </Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.text }}>
+                      If you already run one, pick it. If not, DOSR picks from your days and how long you&apos;ve lifted, and you can change it any time in Gym Mode.
+                    </Text>
+                    {lesson && (
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>
+                        In Learn: {lesson.title} · {lesson.minutes} min
+                      </Text>
+                    )}
+                  </Sheet>
+                );
+              })()}
+            </>
+          );
+        }
         const preset = DAY_PRESETS.find((d) => d.days && days.length > 0 && sameDays(d.days, days));
         const showDays = picking || (days.length > 0 && !preset);
         return (
@@ -1360,7 +1448,7 @@ export default function Onboarding() {
             </View>
             {label('Outside the gym, your day is mostly')}
             {seg(DAY_TYPES, dayType, setDayType)}
-            {dayType ? <Text style={[s.quip, { color: colors.em }]}>activity → {activityOf(dayType, trainingDays.length)}</Text> : null}
+            {dayType ? <Text style={[s.quip, { color: colors.em }]}>activity → {activityOf(dayType, chosenDays.length)}</Text> : null}
             {note(
               hint || bodyRange || (!age || !height ? 'Drag each ruler to your number.' : 'Your plan does the math on the last screen.'),
               !!(hint || bodyRange),
@@ -1522,13 +1610,13 @@ export default function Onboarding() {
   if (direction) strip.push(['goal', GOAL_NAME[direction].toUpperCase()]);
   if (weight) strip.push(['w', `${weight}${metric ? 'KG' : 'LB'}`]);
   if (eats && level.food != null) strip.push(['food', `FOOD ${['NEW', 'TRIED', 'DAILY'][level.food]}`]);
-  if (trainingDays.length) strip.push(['days', `${trainingDays.length}×/WK`]);
+  if (chosenDays.length) strip.push(['days', `${chosenDays.length}×/WK`]);
   if (lifts && trainsAt) strip.push(['at', trainsAt.toUpperCase()]);
   if (sex) strip.push(['sex', `${sex[0].toUpperCase()} ${ageV}`]);
   if (doses) strip.push(['cmpd', stack.length ? `CMPD ${stack.length}` : 'CMPD']);
 
   // The screen showing: a step, or one of Your level's pillar screens.
-  const screenKey = step === 'level' ? `level:${levelAt}` : step;
+  const screenKey = step === 'level' ? `level:${levelAt}${splitBeat ? ':split' : ''}` : step;
   const kuma = onboardingLine({ step, name, direction, level: step === 'level' ? level[levelPillars[levelAt]] : null });
   // The new screen mounts under the lifted-away one's fade: bring it back before it's drawn.
   useLayoutEffect(() => {

@@ -180,10 +180,13 @@ export function planFromAnswers(
   trainsAt: 'gym' | 'home' | 'both' | null,
   gear: HomeGear[] = [],
   level?: 0 | 1 | 2,
+  /** D29: the split from Your split (DOSR's pick, its alternative, or their own). Absent = the day count's best fit. */
+  pick?: Exclude<SplitKey, 'custom'>,
 ): GymPlan {
   if (!trainingDays.length) return defaultPlan();
   const days = [0, 1, 2, 3, 4, 5, 6].map((d) => trainingDays.includes(d));
-  if (trainsAt === 'home') return { ...defaultPlan(), split: 'home', days, daysChosen: true, lifts: { home: homeDay(gear, level) }, ...(level != null ? { level } : {}), updatedAt: SEEDED_AT };
+  if (pick && pick !== 'home') return { ...defaultPlan(), split: pick, days, daysChosen: true, ...(level != null ? { level } : {}), updatedAt: SEEDED_AT };
+  if (trainsAt === 'home' || pick === 'home') return { ...defaultPlan(), split: 'home', days, daysChosen: true, lifts: { home: homeDay(gear, level) }, ...(level != null ? { level } : {}), updatedAt: SEEDED_AT };
   const split = BEST_FIT[Math.min(6, Math.max(2, trainingDays.length))];
   return { ...defaultPlan(), split, days, daysChosen: true, ...(level != null ? { level } : {}), updatedAt: SEEDED_AT };
 }
