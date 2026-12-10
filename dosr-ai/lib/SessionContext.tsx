@@ -695,7 +695,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!settled(progressPhotosSnapshotRef.current, progressPhotos)) return;
       const cloud = await pullProgressPhotos(userId);
       if (!active || !cloud || !untouched('progressPhotos', progressPhotos)) return;
-      const merged = mergeById(progressPhotos, cloud);
+      // The cloud copy wins, except the day it was added (C25): this phone's own stamp beats the
+      // row's first-push day (a photo added offline or before sign-in pushes later).
+      const addedLocal = new Map(progressPhotos.filter((p) => p.addedAt).map((p) => [p.id, p.addedAt]));
+      const merged = mergeById(progressPhotos, cloud).map((p) => (addedLocal.has(p.id) ? { ...p, addedAt: addedLocal.get(p.id) } : p));
       if (changed(progressPhotos, merged)) setProgressPhotos(merged);
       const localOnly = progressPhotos.some((e) => !cloud.some((x) => x.id === e.id));
       progressPhotosSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);

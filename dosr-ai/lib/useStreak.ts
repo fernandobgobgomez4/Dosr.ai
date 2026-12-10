@@ -11,6 +11,7 @@ import { useToday } from './useToday';
 import { useLessonReadDates } from './learn/progress';
 import { useCheckIns } from './progress/checkins';
 import { computeStreak, computeStreakDetail, type Dose, type StreakDetail, type StreakExtras } from './streak';
+import { photoAddedDay } from './lifts';
 
 export function useStreak(): { streak: number; detail: StreakDetail; streakWith: (dose: Dose) => number } {
   const { doses, protocols, weights, symptomEntries, siteLogs, progressPhotos } = useAppData();
@@ -34,7 +35,7 @@ export function useStreak(): { streak: number; detail: StreakDetail; streakWith:
         // Water keeps only today's count, so it can only keep today alive.
         ...(water > 0 && waterDate === localDateStr() ? [waterDate] : []),
         ...lessonDays,
-        ...(progressPhotos || []).map((p) => p.date),
+        ...(progressPhotos || []).map(photoAddedDay), // the day it was ADDED (C25), not the day in the photo
         ...(checkins || []).map((c) => c.date),
       ],
     }),

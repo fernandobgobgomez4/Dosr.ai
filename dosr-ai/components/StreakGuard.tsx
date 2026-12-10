@@ -21,6 +21,7 @@ import { PREFIX, isQuietHour, scheduleExtra } from '../lib/notifyBudget';
 import { ANDROID_CHANNEL_ID, ensureAndroidChannel, hasNotificationPermission } from '../lib/notifications';
 import { useCelebrate } from './Celebration';
 import { useReminderSetting } from '../lib/reminderSettings';
+import { photoAddedDay } from '../lib/lifts';
 
 const NUDGE_HOUR = 20;
 const AHEAD_DAYS = 3;
@@ -60,7 +61,7 @@ export function StreakGuard() {
       ...(weights || []).map((l) => l.date),
       ...(symptomEntries || []).map((l) => l.date),
       ...(siteLogs || []).map((l) => l.date),
-      ...(progressPhotos || []).map((p) => p.date), // a photo or check-in keeps the day too (E27, 12-10)
+      ...(progressPhotos || []).map(photoAddedDay), // a photo (the day it was added, C25) or check-in keeps the day too
       ...(checkins || []).map((c) => c.date),
     ];
     return days.some((d) => (d || '').slice(0, 10) === today) || (water > 0 && waterDate === today) || lessonDays.includes(today);

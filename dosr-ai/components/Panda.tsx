@@ -41,7 +41,7 @@ import { useLiteLiftOpen } from '../lib/liteLift';
 import { useGymLive } from '../lib/gymSession';
 import { useMascot } from './Mascot';
 import { useKumaWearing } from './KumaCloset';
-import { OUTFITS, REACTION_LINES } from '../lib/kuma';
+import { outfitArt, REACTION_LINES } from '../lib/kuma';
 
 const IMG = {
   'peek-neutral': require('../assets/mascot/peek-neutral.png'),
@@ -111,7 +111,10 @@ const EAT_MS = 2000;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 type PandaCtx = {
-  triggerMascot: (event: MascotEvent) => void;
+  /** `firstMeal`: the watcher saw no meal logged today before this one (C2, derived from today's logs). */
+  triggerMascot: (event: MascotEvent, opts?: { firstMeal?: boolean }) => void;
+  /** He pops up proud, wearing what he just put on (the welcome gift, E30). */
+  dress: () => void;
   /** What the figure shows now. */
   playing: Reaction | null;
   playId: number;
@@ -156,7 +159,6 @@ export function PandaProvider({ children }: { children: React.ReactNode }) {
   // E28: he says a line with each reaction (lib/kuma.ts REACTION_LINES), in the corner's bubble.
   // The bubble follows Settings → mascot chatter; a water blink stays silent.
   const { say } = useMascot();
-  const firstMealDay = useRef('');
   const sleepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -195,7 +197,7 @@ export function PandaProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const triggerMascot = useCallback(
-    (event: MascotEvent) => {
+    (event: MascotEvent, opts?: { firstMeal?: boolean }) => {
       setSulking(false); // anything logged clears the sulk
       if (calm) return;
       let key: keyof typeof POOLS = event;
@@ -203,13 +205,9 @@ export function PandaProvider({ children }: { children: React.ReactNode }) {
         if (Date.now() - lastWater.current < WATER_GAP_MS) return;
         lastWater.current = Date.now();
       }
-      if (event === 'meal') {
-        const today = localDateStr();
-        if (firstMealDay.current !== today) {
-          firstMealDay.current = today;
-          key = 'meal-first';
-        }
-      }
+      // The day's first meal, judged from today's logs (not from this run: an app opened at lunch with
+      // breakfast logged used to get the "Day's started" run, preview 1.1).
+      if (event === 'meal' && opts?.firstMeal) key = 'meal-first';
       const pool = POOLS[key];
       let i = Math.floor(Math.random() * pool.length);
       if (pool.length > 1 && i === last.current[key]) i = (i + 1) % pool.length;
@@ -232,10 +230,15 @@ export function PandaProvider({ children }: { children: React.ReactNode }) {
     },
     [calm, playNext, say],
   );
+  const dress = useCallback(() => {
+    if (calm || queue.current.length >= 2) return; // calm: the line still shows, no pop
+    queue.current.push({ r: { kind: 'pop', steps: [{ pose: 'proud', ms: 2600 }] }, sound: 'chime' });
+    if (!busy.current) playNext();
+  }, [calm, playNext]);
 
   const value = useMemo<PandaCtx>(
-    () => ({ triggerMascot, playing, playId, sulking, calm, setCalm, reduced, poke, asleep, done: playNext, shrug, shrugId, sounds, setSounds }),
-    [triggerMascot, playing, playId, sulking, calm, setCalm, reduced, poke, asleep, playNext, shrug, shrugId, sounds, setSounds],
+    () => ({ triggerMascot, dress, playing, playId, sulking, calm, setCalm, reduced, poke, asleep, done: playNext, shrug, shrugId, sounds, setSounds }),
+    [triggerMascot, dress, playing, playId, sulking, calm, setCalm, reduced, poke, asleep, playNext, shrug, shrugId, sounds, setSounds],
   );
 
   return (
@@ -255,7 +258,7 @@ export function PandaProvider({ children }: { children: React.ReactNode }) {
 // yesterday had any log at all; a dose never triggers a reaction.
 const SETTLE_MS = 4000;
 
-function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent) => void; onSulk: (v: boolean) => void }) {
+function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent, opts?: { firstMeal?: boolean }) => void; onSulk: (v: boolean) => void }) {
   const { doses } = useAppData();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
@@ -327,7 +330,11 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent) => void; 
     }
     const fresh = nutritionLogs.filter((l) => !seenFood.current.has(l.id));
     for (const l of fresh) seenFood.current.add(l.id);
-    if (fresh.length && fresh.length <= 6 && fresh.some((l) => l.date === today)) onEvent('meal');
+    if (fresh.length && fresh.length <= 6 && fresh.some((l) => l.date === today)) {
+      const freshIds = new Set(fresh.map((l) => l.id));
+      const firstMeal = !nutritionLogs.some((l) => l.date === today && !freshIds.has(l.id));
+      onEvent('meal', { firstMeal });
+    }
   }, [nutritionLogs, settled, today, onEvent]);
 
   // Water.
@@ -433,13 +440,18 @@ export function PandaFigure({ home, sweatband }: { home: boolean; sweatband: boo
   const [shrugDone, setShrugDone] = useState(0);
 
   const peekPose: Pose = playing?.kind === 'peek' ? playing.pose : idle.pose;
+  // The Home peek is a hero spot (C22): on Home, with an outfit on and its peek art in, his resting
+  // faces (neutral, blink, look) are the dressed peek, one image until per-pose art exists. The chew
+  // (the meal reaction), sad and asleep stay the plain panda, and so does every other screen.
+  const peekArt = outfitArt(useKumaWearing(), 'peek');
+  const dressed = home && peekArt && (peekPose === 'peek-neutral' || peekPose === 'peek-blink' || peekPose === 'peek-look');
   const hidePeek = playing?.kind === 'pop' || playing?.kind === 'run';
 
   return (
     <View style={styles.home} pointerEvents="box-none">
       <Animated.View style={{ opacity: hidePeek ? 0 : 1 }}>
         <Image
-          source={IMG[sweatband && peekPose === 'peek-neutral' ? 'peek-sweatband' : peekPose]}
+          source={dressed ? peekArt : IMG[sweatband && peekPose === 'peek-neutral' ? 'peek-sweatband' : peekPose]}
           style={[styles.peek, idle.flip && !playing ? { transform: [{ scaleX: -1 }] } : null]}
           resizeMode="contain"
         />
@@ -488,10 +500,9 @@ function Pop({ steps, reduced, onDone }: { steps: { pose: Pose; ms: number }[]; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const st = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }], opacity: o.value }));
-  // E28: the proud pose wears his outfit, once that outfit's art exists (lib/kuma.ts OUTFITS art slots).
-  const wearing = useKumaWearing();
-  const outfitArt = OUTFITS.find((x) => x.id === wearing)?.art ?? null;
-  const src = steps[i].pose === 'proud' && outfitArt ? outfitArt : IMG[steps[i].pose];
+  // The proud pop is a hero spot: he wears his outfit there, once its art exists (lib/kuma.ts art slots).
+  const proudArt = outfitArt(useKumaWearing(), 'proud');
+  const src = steps[i].pose === 'proud' && proudArt ? proudArt : IMG[steps[i].pose];
   return (
     <View style={styles.popClip} pointerEvents="none">
       <Animated.View style={st}>

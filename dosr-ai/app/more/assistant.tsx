@@ -14,6 +14,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useHasTargets } from '../../lib/nutritionPlan';
 import { MOTION } from '../../lib/motion';
 import {
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -58,6 +59,8 @@ import {
 import { supabase } from '../../lib/supabase';
 import { deviceTimeZone, localDateStr } from '../../lib/dates';
 import { Mascot, type MascotPose } from '../../components/Mascot';
+import { useKumaWearing } from '../../components/KumaCloset';
+import { outfitArt } from '../../lib/kuma';
 import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 import { Icon, type IconName } from '../../components/Icon';
 
@@ -124,6 +127,7 @@ async function getCloudCoachReply(
 // he stands on a soft accent spotlight, breathes, and pops when his pose changes.
 function CoachPanda({ size, pose, still }: { size: number; pose: MascotPose; still?: boolean }) {
   const { colors } = useTheme();
+  const avatar = outfitArt(useKumaWearing(), 'avatar');
   const reduced = useReducedMotion();
   // The breathing bob is an idle loop: it holds still in Low Power Mode / Reduce Motion.
   const calm = useCalmMotion();
@@ -154,7 +158,12 @@ function CoachPanda({ size, pose, still }: { size: number; pose: MascotPose; sti
         }}
       />
       <Animated.View style={style}>
-        <Mascot pose={pose} size={size} />
+        {/* The coach header is a hero spot (C22): his outfit's avatar art, once it's in. Thinking stays plain. */}
+        {avatar && pose !== 'thinking' ? (
+          <Image source={avatar} style={{ width: size, height: size }} resizeMode="contain" accessibilityIgnoresInvertColors />
+        ) : (
+          <Mascot pose={pose} size={size} />
+        )}
       </Animated.View>
     </View>
   );

@@ -19,7 +19,8 @@ import React, {
 import { MOTION } from '../lib/motion';
 import { Image, Keyboard, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { useCalmMotion, stopLoop } from '../lib/useCalmMotion';
 import { useRouter, usePathname } from 'expo-router';
 import { PandaFigure, usePanda } from './Panda';
 import { KumaCloset, useKumaCloset } from './KumaCloset';
@@ -189,6 +190,39 @@ export function MascotProvider({ children }: { children: React.ReactNode }) {
 // Bubble enters with Reanimated FadeIn and exits with FadeOut. Rendered inside
 // each route group's _layout so it composites above pushed Stack screens.
 
+// The welcome gift (E30, C20): no pop-up. On Home, after sign-up, he wiggles now and then with a
+// sparkle by his ear until tapped once; the tap says the welcome line and he puts the fit on. Calm
+// motion (Reduce Motion / Low Power): the sparkle only, still.
+const GIFT_LINE = 'Welcome to DOSR-AI, here’s your first fit.';
+function GiftCue({ on, children }: { on: boolean; children: React.ReactNode }) {
+  const { colors } = useTheme();
+  const calm = useCalmMotion();
+  const wiggle = useSharedValue(0);
+  const glint = useSharedValue(1);
+  useEffect(() => {
+    if (calm || !on) {
+      stopLoop(wiggle, 0);
+      stopLoop(glint, 1);
+      return;
+    }
+    // A short shake every ~3.5 s, then still: an ask for attention, not a jitter.
+    wiggle.value = withRepeat(withDelay(2600, withSequence(withTiming(-1, { duration: 120 }), withTiming(1, { duration: 160 }), withTiming(-0.6, { duration: 140 }), withTiming(0, { duration: 120 }))), -1);
+    glint.value = withRepeat(withSequence(withTiming(1.25, { duration: 700 }), withTiming(0.85, { duration: 700 })), -1, true);
+  }, [calm, on, wiggle, glint]);
+  const body = useAnimatedStyle(() => ({ transform: [{ rotate: `${wiggle.value * 6}deg` }] }));
+  const spark = useAnimatedStyle(() => ({ transform: [{ scale: glint.value }], opacity: 0.6 + (glint.value - 0.85) }));
+  return (
+    <View>
+      <Animated.View style={body}>{children}</Animated.View>
+      {on && (
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: -SPACE.sm, left: SPACE.xs }, spark]}>
+          <Icon name="spark" size={20} color={colors.amber} strokeWidth={2.4} />
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
 // Routes that suppress the corner — startup flow + the AI Coach screen (which
 // IS the mascot, so the corner button would be redundant there).
 const HIDDEN_ROUTES = [
@@ -278,7 +312,7 @@ export function MascotCorner() {
   const { userId } = useLocalUserId();
   const [coachFound, setCoachFound, coachFoundHydrated] = usePersistentState<boolean>(scopedKey('coachDiscovered', userId), false);
   const [hintDay, setHintDay, hintDayHydrated] = usePersistentState<string>(scopedKey('coachHintDay', userId), '');
-  const [profile] = useProfile();
+  const [profile, , profileHydrated] = useProfile();
   const firstWeek = weekDay(profile?.openedAt ?? null) !== null;
   // One mascot on screen, ever (TOUR_SPEC_V2 §2.1): while the tour runs the
   // card's jar is the mascot — the corner hides, EXCEPT on the corner-mascot
@@ -307,21 +341,40 @@ export function MascotCorner() {
     };
   }, [measureCorner]);
 
+  // E28/E30: the closet (its unlocks land while he's on screen) and the welcome gift.
+  const { closet, hydrated: closetHydrated, welcome } = useKumaCloset(true);
+  // The gift is for new accounts (their first week): it waits for Home and a quiet moment (2.5 s in), so
+  // it never lands on top of a launch sheet. Older accounts get the fit quietly, no wiggle, no line.
+  // "New" = openedAt in the last 7 days. Onboarding writes openedAt before Home, so a new account always
+  // has it here; a future flow that reaches Home first must write it too, or its users get the fit quietly.
+  const giftWaiting = closetHydrated && profileHydrated && !closet.welcomed && onHome && firstWeek;
+  const quietWelcome = closetHydrated && profileHydrated && !closet.welcomed && onHome && !firstWeek;
+  useEffect(() => {
+    if (quietWelcome) welcome(true);
+    // welcome is a fresh closure each render; quietWelcome flipping is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quietWelcome]);
+  const [giftReady, setGiftReady] = useState(false);
+  useEffect(() => {
+    if (!giftWaiting) { setGiftReady(false); return; }
+    const t = setTimeout(() => setGiftReady(true), 2500);
+    return () => clearTimeout(t);
+  }, [giftWaiting]);
+  const gift = giftWaiting && giftReady;
   const today = localDateStr();
   useEffect(() => {
-    if (!onHome || hidden || !coachFoundHydrated || !hintDayHydrated || coachFound || !firstWeek || hintDay === today) return;
+    if (!onHome || hidden || !coachFoundHydrated || !hintDayHydrated || coachFound || !firstWeek || giftWaiting || hintDay === today) return;
     const t = setTimeout(() => {
       setHintDay(today);
       say('Tap me anytime. Ask me anything.');
     }, 6000);
     return () => clearTimeout(t);
-  }, [onHome, hidden, coachFoundHydrated, hintDayHydrated, coachFound, firstWeek, hintDay, today, setHintDay, say]);
+  }, [onHome, hidden, coachFoundHydrated, hintDayHydrated, coachFound, firstWeek, giftWaiting, hintDay, today, setHintDay, say]);
 
   // Set before the early return so the hook order never changes.
   const shrugging = useRef(false);
   // E28: a tap opens Kuma's sheet (Ask Kuma + his closet); the closet's unlocks land while he's on screen.
   const [sheet, setSheet] = useState(false);
-  useKumaCloset();
   if (hidden) return null;
 
   const onTap = () => {
@@ -333,6 +386,13 @@ export function MascotCorner() {
     // owns navigation, so skip the Coach push (no sub-second screen flash,
     // and the free tier's coach surface is never opened by the tour).
     if (isTourEventsActive()) return;
+    // The welcome gift, one time: he says it and puts the fit on, no sheet.
+    if (gift) {
+      welcome();
+      panda?.dress();
+      say(GIFT_LINE, { urgent: true, pose: 'proud', duration: 4500 });
+      return;
+    }
     const openCoach = () => setSheet(true);
     // Sulking on Home: he shrugs, then opens the coach anyway. The sulk used to
     // swallow every tap until something was logged, so the coach felt frozen (11-04).
@@ -369,12 +429,15 @@ export function MascotCorner() {
           ref={btnRef}
           onLayout={measureCorner}
           onPress={onTap}
-          accessibilityLabel="Kuma: ask him anything, or open his closet"
+          accessibilityLabel={gift ? 'Kuma has a welcome gift for you. Tap to open it' : 'Kuma: ask him anything, or open his closet'}
           style={styles.mascotBtn}
         >
           {/* Sweatband off until Alex's DOSR-AI headband art lands (10-29); it read as a stray accent strip. */}
-          <PandaFigure home={onHome} sweatband={false} />
-          {coachFoundHydrated && !coachFound && !sheet && (
+          {/* Always the same tree: GiftCue only switches its loops and sparkle, so he never remounts. */}
+          <GiftCue on={gift}>
+            <PandaFigure home={onHome} sweatband={false} />
+          </GiftCue>
+          {coachFoundHydrated && !coachFound && !sheet && !gift && (
             <View pointerEvents="none" style={[styles.chatBadge, { backgroundColor: colors.em, borderColor: colors.bg }]}>
               <Icon name="msg" size={11} color="#04110b" strokeWidth={2.6} />
             </View>

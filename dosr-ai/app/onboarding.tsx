@@ -1788,7 +1788,10 @@ export default function Onboarding() {
           {/* The kit's edge button (the 11-21 standard pick), the same on every step. */}
           {/* The panda lives in the footer, so it rides on the footer's top edge: above Continue on
               every phone (home-bar inset included) and up with the keyboard (run-through 12-07). */}
-          <KumaGuide key={step === 'done' ? 'visit' : 'guide'} {...kuma} fits={step === 'done' || peekFits === screenKey} leaveAfter={step === 'done' ? 4500 : undefined} reduced={reduced} />
+          {/* He steps off where answers run under him: the measured fit, and always on the stack page once
+              "Yes" opens the picker (its Most logged list sits right where he stands, preview 1.1). On Your
+              plan it's a short visit (2.2 s): gone before the eye reaches Fill my day / Plan the week. */}
+          <KumaGuide key={step === 'done' ? 'visit' : 'guide'} {...kuma} fits={step === 'done' || (peekFits === screenKey && !(step === 'dose' && doses))} leaveAfter={step === 'done' ? 2200 : undefined} reduced={reduced} />
           {/* Not ready = grey (secondary), not a half-faded green that still reads as "go" (run-through 12-07). */}
           <Btn
             label={ctaLabel}

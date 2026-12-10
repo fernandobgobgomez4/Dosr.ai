@@ -107,7 +107,7 @@ export async function pickProgressPhoto(
     // copy failed: keep the picker's URI
   }
   const id = `p_${Date.now()}`;
-  setProgressPhotos((prev) => [...prev, { id, dataUrl: uri, date: day, weightKg: weightFor(day) }]);
+  setProgressPhotos((prev) => [...prev, { id, dataUrl: uri, date: day, weightKg: weightFor(day), addedAt: date }]);
   return { id, date: day, dated: source === 'camera' || !!taken };
 }
 

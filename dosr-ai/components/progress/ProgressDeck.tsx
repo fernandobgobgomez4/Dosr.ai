@@ -36,6 +36,7 @@ import { dosesOnSchedule, statusWord, trendSeries, type BladeId, type BladeResul
 import { BLADE_BLURB } from '../../lib/progress/copy';
 import { prsWithin, summarise } from '../../lib/liftStats';
 import { CheckInSheet, KeepsFlame } from './Sheets';
+import { photoAddedDay } from '../../lib/lifts';
 
 const LB = 2.20462;
 type Prog = ReturnType<typeof useProgress>;
@@ -483,7 +484,8 @@ export function ProgressHome() {
   const [win, setWin] = useState<Area | null>(null);
   const [checkin, setCheckin] = useState(false);
   const lastCheck = P.checkins[P.checkins.length - 1];
-  const lastPhoto = (progressPhotos || []).reduce((m, p) => (p.date > m ? p.date : m), '');
+  // The photo card rests from the day the last photo was ADDED (C25), not the day in it.
+  const lastPhoto = (progressPhotos || []).reduce((m, p) => { const d = photoAddedDay(p); return d > m ? d : m; }, '');
   const photoDue = !lastPhoto || lastPhoto < dayMinus(today, PHOTO_REST_DAYS);
   const photos = () => router.push('/more/progress-photos' as Href);
   const doors: { l: string; icon: React.ComponentProps<typeof Icon>['name']; go: Href }[] = [

@@ -62,46 +62,84 @@ export const REACTION_LINES: Record<KumaReaction, string[]> = {
 };
 
 // ── The closet ───────────────────────────────────────────────────────────────
-// Six items (art prompts: vault WIKI/Dosr-AI/labs/kuma/Art-Prompts-12-10.md). Unlocks are earned and
-// stay earned: a broken streak never takes an outfit back. Fernando may change the rules: edit `need`.
-//
-// ART SLOTS: each outfit's full-body PNG is `assets/mascot/kuma-<id>.png` (transparent, 1024²).
-// Until a file lands, `art` is null and the closet shows the proud pose with the item's icon as the
-// stand-in. To add one: drop the file in, then set `art: require('../assets/mascot/kuma-<id>.png')`.
+// Six items (art prompts: vault WIKI/Dosr-AI/labs/kuma/Art-Prompts-12-10.md). E30, his calls 12-10:
+//   - every item is earnable FREE (no Pro tags); Pro unlocks all six at once;
+//   - earned stays earned: a broken streak or an ended trial never takes one back (the closet stores them);
+//   - the rules are data (`UNLOCKS` and each outfit's `rule`): swap a rule here and nothing else changes.
+// He confirmed 1-3 (joining, first log, a plan); 4-6 (first photo, 7-day flame, first PR) are Command's
+// proposal, pending his swap.
 export type OutfitId = 'belt' | 'apron' | 'medal' | 'bottle' | 'glasses' | 'hoodie';
-/** `streak` is today's streak: once it reaches a rule, the item stays unlocked (the closet stores it). */
-export type KumaStats = { streak: number; meals: number; prs: number; waterDays: number; lessons: number };
+/** What the closet counts. `joined` = the welcome gift was opened (1 once, for good). */
+export type KumaStats = { joined: number; logs: number; plan: number; photos: number; streak: number; prs: number };
+export type UnlockId = 'join' | 'firstLog' | 'plan' | 'firstPhoto' | 'flame7' | 'firstPr';
+/** Each unlock: the line under a locked item ("Earned by …") and progress toward it, [have, need]. */
+export const UNLOCKS: Record<UnlockId, { how: string; need: (s: KumaStats) => [number, number] }> = {
+  join: { how: 'joining DOSR-AI', need: (s) => [s.joined, 1] },
+  firstLog: { how: 'your first log, of anything', need: (s) => [Math.min(s.logs, 1), 1] },
+  plan: { how: 'setting up a plan', need: (s) => [s.plan, 1] },
+  firstPhoto: { how: 'your first progress photo', need: (s) => [Math.min(s.photos, 1), 1] },
+  flame7: { how: 'a 7-day flame', need: (s) => [Math.min(s.streak, 7), 7] },
+  firstPr: { how: 'your first PR', need: (s) => [Math.min(s.prs, 1), 1] },
+};
+
+// ART SLOTS (C22, one full image per outfit for 1.1): the outfit shows only in his HERO spots; every
+// other pose is the plain panda. Per outfit, three files in assets/mascot/ (transparent PNG):
+//   kuma-<id>-proud.png   the closet tile, and his proud pop on Home (the welcome gift, Pro, a PR…)
+//   kuma-<id>-peek.png    peeking over the tab bar, bottom right (same 300 x 285 frame as peek-neutral)
+//   kuma-<id>-avatar.png  the coach screen's header
+// A missing file = null = the plain pose. To add one: drop the file in and set its require() below.
+export type ArtSlot = 'proud' | 'peek' | 'avatar';
 export type Outfit = {
   id: OutfitId;
   name: string;
-  /** How to earn it, shown under a locked item. */
-  how: string;
-  /** Progress toward it: [have, need]. */
-  need: (s: KumaStats) => [number, number];
-  /** Icon (components/Icon) on the stand-in until the art lands. */
+  rule: UnlockId;
+  /** Icon (components/Icon) on the closet's stand-in until the proud art lands. */
   icon: IconName;
-  art: number | null;
+  art: Record<ArtSlot, number | null>;
 };
+const NO_ART = { proud: null, peek: null, avatar: null };
 
 export const OUTFITS: Outfit[] = [
-  { id: 'belt', name: 'Lifting belt', how: 'Keep a 7-day streak', need: (s) => [s.streak, 7], icon: 'flame', art: null },
-  { id: 'apron', name: 'Apron', how: 'Log 10 meals', need: (s) => [s.meals, 10], icon: 'heart', art: null },
-  { id: 'medal', name: 'PR medal', how: 'Set your first PR', need: (s) => [s.prs, 1], icon: 'badge', art: null },
-  { id: 'bottle', name: 'Bottle sling', how: 'Log water on 7 days', need: (s) => [s.waterDays, 7], icon: 'droplet', art: null },
-  { id: 'glasses', name: 'Reading glasses', how: 'Finish 5 lessons', need: (s) => [s.lessons, 5], icon: 'book', art: null },
-  { id: 'hoodie', name: 'Hoodie', how: 'Keep a 30-day streak', need: (s) => [s.streak, 30], icon: 'flame', art: null },
+  { id: 'hoodie', name: 'Hoodie', rule: 'join', icon: 'heart', art: NO_ART },
+  { id: 'bottle', name: 'Bottle sling', rule: 'firstLog', icon: 'droplet', art: NO_ART },
+  { id: 'apron', name: 'Apron', rule: 'plan', icon: 'cal', art: NO_ART },
+  { id: 'glasses', name: 'Reading glasses', rule: 'firstPhoto', icon: 'camera', art: NO_ART },
+  { id: 'belt', name: 'Lifting belt', rule: 'flame7', icon: 'flame', art: NO_ART },
+  { id: 'medal', name: 'PR medal', rule: 'firstPr', icon: 'badge', art: NO_ART },
 ];
+/** Who gets all six at once (C21). 'paid' = a bought subscription only: the 7-day trial does NOT
+ *  unlock outfits, so free and trial users see the earning ladder (Command's call 12-10, option b).
+ *  'pro' = the trial counts too (option a): flip this one line. Either way, unlocks are kept. */
+export const ALL_OUTFITS_FOR: 'paid' | 'pro' = 'paid';
+
+/** The welcome gift is the outfit earned by joining. */
+export const WELCOME_FIT: OutfitId = OUTFITS.find((o) => o.rule === 'join')!.id;
+
+/** An outfit's art for one hero slot, or null (plain pose) when nothing is worn or the file isn't in. */
+export function outfitArt(id: OutfitId | null | undefined, slot: ArtSlot): number | null {
+  return (id && OUTFITS.find((o) => o.id === id)?.art[slot]) || null;
+}
 
 /** Items earned now (by the numbers), whether or not they were earned before. */
 export function earnedNow(s: KumaStats): OutfitId[] {
-  return OUTFITS.filter((o) => { const [have, need] = o.need(s); return have >= need; }).map((o) => o.id);
+  return OUTFITS.filter((o) => { const [have, need] = UNLOCKS[o.rule].need(s); return have >= need; }).map((o) => o.id);
 }
 
-export type Closet = { unlocked: OutfitId[]; wearing: OutfitId | null };
+/** `welcomed`: the welcome gift was opened (one time only, C20). */
+export type Closet = { unlocked: OutfitId[]; wearing: OutfitId | null; welcomed?: boolean };
 export const EMPTY_CLOSET: Closet = { unlocked: [], wearing: null };
 
-/** Fold today's numbers into the stored closet: new unlocks are added, none are ever removed. */
-export function withUnlocks(c: Closet, s: KumaStats): { closet: Closet; fresh: OutfitId[] } {
-  const fresh = earnedNow(s).filter((id) => !c.unlocked.includes(id));
+/** Fold today's numbers into the stored closet: new unlocks are added, none are ever removed.
+ *  `pro`: a Pro user gets all six, and keeps them (stored) if Pro or a trial ends. */
+export function withUnlocks(c: Closet, s: KumaStats, pro = false): { closet: Closet; fresh: OutfitId[] } {
+  const earned = pro ? OUTFITS.map((o) => o.id) : earnedNow(s);
+  const fresh = earned.filter((id) => !c.unlocked.includes(id));
   return { closet: fresh.length ? { ...c, unlocked: [...c.unlocked, ...fresh] } : c, fresh };
+}
+
+/** Opening the welcome gift: the fit is his, and he puts it on. `quiet` (accounts older than their first
+ *  week when 1.1 lands): the fit is added, nothing is shown and what he wears doesn't change. */
+export function openWelcome(c: Closet, quiet = false): Closet {
+  const unlocked = c.unlocked.includes(WELCOME_FIT) ? c.unlocked : [...c.unlocked, WELCOME_FIT];
+  return { ...c, welcomed: true, unlocked, wearing: quiet ? c.wearing : WELCOME_FIT };
 }

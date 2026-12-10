@@ -26,6 +26,7 @@ import { trackHabit } from '../../lib/habitEvents';
 import { STREAK_TIERS, streakTier } from '../../lib/streak';
 import { localDateStr } from '../../lib/dates';
 import { useReminderSetting } from '../../lib/reminderSettings';
+import { photoAddedDay } from '../../lib/lifts';
 
 export function FirstWeekCard({ onLog }: { onLog: () => void }) {
   const [profile] = useProfile();
@@ -72,7 +73,7 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
       ...(weights || []).map((l) => l.date.slice(0, 10)),
       ...(symptomEntries || []).map((l) => l.date.slice(0, 10)),
       ...(siteLogs || []).map((l) => l.date.slice(0, 10)),
-      ...(progressPhotos || []).map((p) => p.date.slice(0, 10)), // photos and check-ins seal a day too (E27)
+      ...(progressPhotos || []).map(photoAddedDay), // photos (the day added, C25) and check-ins seal a day too
       ...(checkins || []).map((c) => c.date.slice(0, 10)),
       ...Object.entries(water.history).filter(([, oz]) => oz > 0).map(([d]) => d),
       ...(water.totalOz > 0 ? [today] : []),

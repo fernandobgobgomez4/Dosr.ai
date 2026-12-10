@@ -21,6 +21,7 @@ import { pushChanged, swapRows } from './syncRows';
 import { uploadImage } from './storageUploads';
 import type { WeightEntry, LiftSession, CustomExercise, LiftSet, ProgressPhoto } from './lifts';
 import { reviveCardio } from './cardio';
+import { localDateStr } from './dates';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const opt = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
@@ -179,6 +180,8 @@ export async function pullProgressPhotos(userId: string): Promise<ProgressPhoto[
     dataUrl: str(row.photo_path),
     date: str(row.date),
     weightKg: typeof row.weight_kg === 'number' ? row.weight_kg : null,
+    // The day it was added (C25): the row's first save, on this phone's calendar. No column needed.
+    ...(str(row.created_at) ? { addedAt: localDateStr(new Date(str(row.created_at))) } : {}),
   }));
 }
 

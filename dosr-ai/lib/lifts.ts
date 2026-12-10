@@ -46,7 +46,12 @@ export type WeightEntry = { date: string; kg: number; source?: string };
 // Progress photo (Progress screen). `dataUrl` holds a local file:// URI (and,
 // once cloud sync lands, a Storage path); `weightKg` is a snapshot of the latest
 // body weight at capture time. `id` is a locally generated `p_<ts>` string.
-export type ProgressPhoto = { id: string; dataUrl: string; date: string; weightKg: number | null };
+/** `date` = the day IN the photo (EXIF or picked), what the timeline and comparisons use. `addedAt` = the
+ *  local day it was added (E30, C25): what keeps the flame and rests the photo prompt. Photos added
+ *  before E30 have none and count on `date`. */
+export type ProgressPhoto = { id: string; dataUrl: string; date: string; weightKg: number | null; addedAt?: string };
+/** The day a photo counts for the flame (the day it was added). */
+export const photoAddedDay = (p: ProgressPhoto) => (p.addedAt || p.date || '').slice(0, 10);
 
 export const LIFT_EXERCISES: LiftExercise[] = [
   // ── Push: Chest ──────────────────────────────────────────────────────────
