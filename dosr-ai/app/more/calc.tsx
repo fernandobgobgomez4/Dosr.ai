@@ -130,6 +130,12 @@ function markFit(s: SyringeSpec, v: number): { on: true } | { on: false; lo: str
 // left to right from 0. The stopper's white front edge sits on the draw, and a
 // lens above it shows the nearby marks at reading size, because on the 0.3 and
 const SY_SHIFT = 66; // the syringe sits under the lens
+// Centring (his 12-10 note: "the only screen that isn't centred"): the drawing runs from the needle tip
+// (x 3) to the plunger rod, which slides out with the draw (empty ends at 326, full at 356, shadow
+// included). Shifted 13 right and framed in a viewBox centred on 180, it sits centred at a typical
+// quarter-syringe draw; the box reaches 372 so the lens (shadow at 359 + 13) never clips at a full one.
+const SY_DX = 13;
+const SY_VIEW = { x: -12, w: 384 };
 const LENS = { w: 168, h: 82, cy: 46, zoom: 2.6 };
 // Memoised (audit C8 #24): ~250 SVG nodes, twice (body + lens). It redraws only when the
 // syringe or the draw changes, not on every keystroke that leaves the reading where it is.
@@ -147,8 +153,9 @@ const SyringeSVG = React.memo(function SyringeSVG({ spec, mlDraw }: { spec: Syri
   const focusY = SY.top + 15; // between the marks and their numbers
 
   return (
-    <View style={{ width: '100%', aspectRatio: 360 / 182 }}>
-      <Svg viewBox="0 0 360 182" width="100%" height="100%">
+    <View style={{ width: '100%', aspectRatio: SY_VIEW.w / 182 }}>
+      <Svg viewBox={`${SY_VIEW.x} 0 ${SY_VIEW.w} 182`} width="100%" height="100%">
+        <G transform={`translate(${SY_DX} 0)`}>
         <Defs>
           <ClipPath id="calcLens">
             <Rect x={lx} y={ly} width={LENS.w} height={LENS.h} rx={16} />
@@ -180,6 +187,7 @@ const SyringeSVG = React.memo(function SyringeSVG({ spec, mlDraw }: { spec: Syri
             </SvgText>
           </>
         )}
+        </G>
       </Svg>
     </View>
   );

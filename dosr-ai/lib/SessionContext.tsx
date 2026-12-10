@@ -846,7 +846,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const fillLevel = cloud != null && cloudWins && cloud.level == null && local.level != null;
       const applied = cloud != null && cloudWins ? (fillLevel ? { ...cloud, level: local.level } : cloud) : local;
       if (applied !== local) setGymPlan(applied);
-      gymPlanSnapshotRef.current = cloud ? JSON.stringify(fillLevel ? cloud : applied) : '';
+      // A local plan strictly newer than the cloud's (an offline edit) or a filled-in level: the snapshot is
+      // the cloud's copy, so the first sync pass pushes it at launch (queue #71). In sync: the applied plan,
+      // so nothing is re-pushed (revivePlan's key order never matches the raw local object).
+      const pushLocal = cloud != null && (local.updatedAt > cloud.updatedAt || fillLevel);
+      gymPlanSnapshotRef.current = !cloud ? '' : JSON.stringify(pushLocal ? cloud : applied);
       setGymPlanSyncReady(true);
     })();
     (async () => {
