@@ -8,12 +8,10 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { ClipPath, Defs, G, Line, Rect, Text as SvgText } from 'react-native-svg';
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
@@ -26,8 +24,9 @@ import { MOTION } from '../../lib/motion';
 import { usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { Icon } from '../../components/Icon';
+import { Bench } from '../../components/calc/Bench';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
-import { INK, OUTLINE, SY, SYRINGES, SyringeBody, fmtReading, readingOf, type SyringeSpec } from '../../components/SyringeBody';
+import { SYRINGES, fmtReading, readingOf, type SyringeSpec } from '../../components/SyringeBody';
 import { MyVials } from '../../components/MyVials';
 import { SaveVialSheet, type VialDraft } from '../../components/SaveVialSheet';
 import { useVials } from '../../lib/useVials';
@@ -125,138 +124,14 @@ function markFit(s: SyringeSpec, v: number): { on: true } | { on: false; lo: str
   return { on: false, lo: (Math.floor(k) * s.step).toFixed(dec), hi: (Math.ceil(k) * s.step).toFixed(dec) };
 }
 
-// The syringe ("C4 bold", picked 10/07 from the syringe lab): thick outlines,
-// flat fills and a solid offset shadow, drawn needle-left so the scale reads
-// left to right from 0. The stopper's white front edge sits on the draw, and a
-// lens above it shows the nearby marks at reading size, because on the 0.3 and
-const SY_SHIFT = 66; // the syringe sits under the lens
-// Centring (his 12-10 note: "the only screen that isn't centred"): the drawing runs from the needle tip
-// (x 3) to the plunger rod, which slides out with the draw (empty ends at 326, full at 356, shadow
-// included). Shifted 13 right and framed in a viewBox centred on 180, it sits centred at a typical
-// quarter-syringe draw; the box reaches 372 so the lens (shadow at 359 + 13) never clips at a full one.
-const SY_DX = 13;
-const SY_VIEW = { x: -12, w: 384 };
-const LENS = { w: 168, h: 82, cy: 46, zoom: 2.6 };
-// Memoised (audit C8 #24): ~250 SVG nodes, twice (body + lens). It redraws only when the
-// syringe or the draw changes, not on every keystroke that leaves the reading where it is.
-const SyringeSVG = React.memo(function SyringeSVG({ spec, mlDraw }: { spec: SyringeSpec; mlDraw: number }) {
-  const { colors } = useTheme();
-  const reading = readingOf(spec, mlDraw);
-  const over = reading > spec.cap + 1e-9;
-  const frac = Math.max(0, Math.min(1, reading / spec.cap));
-  const fx = SY.L + frac * (SY.R - SY.L);
-  const showLens = frac > 0 && !over;
-  // Keep the lens on screen at either end of the scale.
-  const cx = Math.max(SY.L + 22, Math.min(SY.R - 20, fx));
-  const lx = cx - LENS.w / 2;
-  const ly = LENS.cy - LENS.h / 2;
-  const focusY = SY.top + 15; // between the marks and their numbers
-  // The reading under the plunger. At a full draw it sat centred on the finger-grip wings (D32), so
-  // its right edge stops at the barrel's end: mono 13 is ~7.8 per character.
-  const readingLabel = `${fmtReading(spec, reading)} ${spec.perMl ? 'u' : 'mL'}`;
-  const readingX = Math.min(fx, SY.R + 2 - (readingLabel.length * 7.8) / 2);
-
-  return (
-    <View style={{ width: '100%', aspectRatio: SY_VIEW.w / 182 }}>
-      <Svg viewBox={`${SY_VIEW.x} 0 ${SY_VIEW.w} 182`} width="100%" height="100%">
-        <G transform={`translate(${SY_DX} 0)`}>
-        <Defs>
-          <ClipPath id="calcLens">
-            <Rect x={lx} y={ly} width={LENS.w} height={LENS.h} rx={16} />
-          </ClipPath>
-        </Defs>
-        <G transform={`translate(0 ${SY_SHIFT})`}>
-          <SyringeBody spec={spec} frac={frac} over={over} fill={colors.em} />
-        </G>
-        {showLens && (
-          <>
-            <Rect x={lx + 3} y={ly + 3} width={LENS.w} height={LENS.h} rx={16} fill={INK} />
-            <Line x1={fx} y1={SY.top + SY_SHIFT - 2} x2={fx} y2={LENS.cy + LENS.h / 2} stroke={INK} strokeWidth={OUTLINE} />
-            <Rect x={lx} y={ly} width={LENS.w} height={LENS.h} rx={16} fill="#2d2d36" />
-            <G clipPath="url(#calcLens)">
-              <G transform={`translate(${cx} ${LENS.cy}) scale(${LENS.zoom}) translate(${-fx} ${-focusY})`}>
-                <SyringeBody spec={spec} frac={frac} over={over} fill={colors.em} />
-              </G>
-            </G>
-            <Rect x={lx} y={ly} width={LENS.w} height={LENS.h} rx={16} fill="none" stroke={INK} strokeWidth={2.6} />
-            <SvgText
-              x={readingX}
-              y={SY.bot + SY_SHIFT + 24}
-              fontSize={13}
-              fill={colors.em}
-              fontFamily={fonts.mono}
-              textAnchor="middle"
-            >
-              {readingLabel}
-            </SvgText>
-          </>
-        )}
-        </G>
-      </Svg>
-    </View>
-  );
-});
-
 // ── Layout A pieces (10/12) ────────────────────────────────────────────────
-// Picked from the layout canvas: the inputs share one compact card (label ·
-// number · unit per row), syringes are one swipeable row inside the answer,
+// Picked from the layout canvas (the inputs moved onto the bench, E37): presets sit in one compact
+// card under the answer, syringes are one swipeable row inside the answer,
 // Cost folds to a single line, and the answer pins to the top while a number
 // is being typed, because the keyboard otherwise hides it.
 
-// One input row: label on the left, the number, then its unit control.
-function InputRow({
-  label,
-  first,
-  trailing,
-  trailingWidth = 96,
-  ...input
-}: {
-  label: string;
-  first?: boolean;
-  trailing: React.ReactNode;
-  trailingWidth?: number;
-} & React.ComponentProps<typeof TextInput>) {
-  const { colors } = useTheme();
-  const { IS } = useCalcStyles();
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: SPACE.sm,
-        paddingVertical: SPACE.sm,
-        paddingHorizontal: SPACE.md,
-        borderTopWidth: first ? 0 : 1,
-        borderTopColor: colors.sub,
-      }}
-    >
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, fontWeight: '600', color: colors.text, fontFamily: fonts.semibold }} numberOfLines={1}>
-        {label}
-      </Text>
-      <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
-        maxLength={8}
-        keyboardType="decimal-pad"
-        placeholderTextColor={colors.muted}
-        {...input}
-        style={[IS, { width: 84, textAlign: 'right', fontSize: SIZE.md, paddingVertical: SPACE.sm, paddingHorizontal: 10 /* own geometry: fixed 84 px number field */, fontFamily: fonts.regular }]}
-      />
-      <View style={{ width: trailingWidth }}>{trailing}</View>
-    </View>
-  );
-}
-
-// A fixed unit next to an input ("mL"), sized like a Seg.
-function UnitTag({ children }: { children: string }) {
-  const { colors } = useTheme();
-  return (
-    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontSize: SIZE.sm, fontWeight: '600', fontFamily: fonts.semibold, paddingLeft: SPACE.md }}>
-      {children}
-    </Text>
-  );
-}
-
 // The card the input rows share; `header` sits above the first row.
-function InputCard({ header, children }: { header?: React.ReactNode; children: React.ReactNode }) {
+function InputCard({ header, children }: { header?: React.ReactNode; children?: React.ReactNode }) {
   const { colors } = useTheme();
   return (
     <View
@@ -624,7 +499,6 @@ function ReconCalc({
   const reading = readingOf(spec, mlDraw);
   const fits = reading <= spec.cap + 1e-9;
   const fit = markFit(spec, reading);
-  const bigNum = { fontSize: 54 /* own geometry: the hero dose number, never shrinks */, fontWeight: '800' as const, color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -2 };
 
   const chip = (sel: boolean) => ({
     backgroundColor: sel ? colors.emDim : colors.card,
@@ -648,7 +522,6 @@ function ReconCalc({
       ? { text: fmtReading(spec, reading), unit: spec.perMl ? 'units' : 'mL', frac: Math.max(0, Math.min(1, reading / spec.cap)), over: !fits }
       : null,
   );
-  const focus = { onFocus: () => setTyping(true), onBlur: () => setTyping(false) };
 
   return (
     <View style={{ gap: SPACE.md }}>
@@ -668,32 +541,27 @@ function ReconCalc({
           alignItems: 'center',
         }}
       >
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-          style={{ ...TYPE.kicker, color: colors.em }}
-        >
-          Draw to
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
-          {valid ? (
-            <AnimatedNumber value={reading} format={(n) => fmtReading(spec, n)} style={bigNum} />
-          ) : (
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={bigNum}>—</Text>
-          )}
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}>
-            {spec.perMl ? 'units' : 'mL'}
+        <Bench
+          spec={spec}
+          mlDraw={mlDraw}
+          onTyping={setTyping}
+          vial={{
+            form: 'powder',
+            // Sealed powder until water goes in; then mixed, the liquid level showing the water.
+            taken: bacMl > 0 ? 100 - Math.round(100 * Math.min(1, 0.35 + bacMl / 5)) : 0,
+            opened: bacMl > 0 ? 'mixed' : null,
+          }}
+          tags={{
+            vial: { label: 'Vial', value: r.vialSize, unit: r.vialUnit, units: ['mg', 'mcg'], onChange: (v) => set('vialSize', v), onUnit: (u) => set('vialUnit', u) },
+            liquid: { label: 'Water', value: r.bac, unit: 'mL', onChange: (v) => set('bac', v) },
+            dose: { label: 'Dose', value: r.dose, unit: r.doseUnit, units: ['mcg', 'mg'], onChange: (v) => set('dose', v), onUnit: (u) => set('doseUnit', u) },
+          }}
+        />
+        {valid && (
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.mono, textAlign: 'center', marginTop: SPACE.sm }}>
+            {[spec.perMl ? `${mlDraw.toFixed(3)} mL` : null, `${(concPerMl / 1000).toFixed(2)} mg/mL`, `${dosesPerVial} ${dosesPerVial === 1 ? 'dose' : 'doses'}/vial`].filter(Boolean).join('  ·  ')}
           </Text>
-        </View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.3, textAlign: 'center' }}>
-          {valid
-            ? [spec.perMl ? `${mlDraw.toFixed(3)} mL` : null, `${(concPerMl / 1000).toFixed(2)} mg/mL`, `${dosesPerVial} ${dosesPerVial === 1 ? 'dose' : 'doses'}/vial`]
-                .filter(Boolean)
-                .join('  ·  ')
-            : `on a ${spec.name} syringe`}
-        </Text>
-
-        <View style={{ width: '100%', marginTop: SPACE.xs }}>
-          <SyringeSVG spec={spec} mlDraw={mlDraw} />
-        </View>
+        )}
 
         {valid && !fits && (
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.red, fontFamily: fonts.semibold, fontWeight: '600', marginTop: SPACE.xs, textAlign: 'center' }}>
@@ -788,49 +656,6 @@ function ReconCalc({
             </View>
           }
         >
-          <InputRow
-            first
-            label="Vial strength"
-            value={r.vialSize}
-            onChangeText={(v) => set('vialSize', v)}
-            placeholder="0"
-            {...focus}
-            trailing={
-              <Seg
-                value={r.vialUnit}
-                onChange={(v) => set('vialUnit', v)}
-                options={[
-                  { v: 'mg', l: 'mg' },
-                  { v: 'mcg', l: 'mcg' },
-                ]}
-              />
-            }
-          />
-          <InputRow
-            label="Water added"
-            value={r.bac}
-            onChangeText={(v) => set('bac', v)}
-            placeholder="0"
-            {...focus}
-            trailing={<UnitTag>mL</UnitTag>}
-          />
-          <InputRow
-            label="Dose"
-            value={r.dose}
-            onChangeText={(v) => set('dose', v)}
-            placeholder="0"
-            {...focus}
-            trailing={
-              <Seg
-                value={r.doseUnit}
-                onChange={(v) => set('doseUnit', v)}
-                options={[
-                  { v: 'mcg', l: 'mcg' },
-                  { v: 'mg', l: 'mg' },
-                ]}
-              />
-            }
-          />
         </InputCard>
       </Animated.View>
 
@@ -1531,12 +1356,6 @@ function PremixCalc({
   const fits = reading <= spec.cap + 1e-9;
   const fit = markFit(spec, reading);
 
-  const unitOpts = [
-    { v: 'mg', l: 'mg' },
-    { v: 'mcg', l: 'mcg' },
-    { v: 'g', l: 'g' },
-  ];
-
   // Pin the answer to the top while a number is being typed.
   const [typing, setTyping] = useState(false);
   usePin(
@@ -1544,7 +1363,6 @@ function PremixCalc({
     typing,
     valid ? { text: fmtReading(spec, reading), unit: spec.perMl ? 'units' : 'mL', frac: Math.max(0, Math.min(1, reading / spec.cap)), over: !fits } : null,
   );
-  const focus = { onFocus: () => setTyping(true), onBlur: () => setTyping(false) };
 
   return (
     <View style={{ gap: SPACE.md }}>
@@ -1563,34 +1381,26 @@ function PremixCalc({
           alignItems: 'center',
         }}
       >
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-          style={{ ...TYPE.kicker, color: colors.em }}
-        >
-          Draw to
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
-          {valid ? (
-            <AnimatedNumber
-              value={reading}
-              format={(n) => fmtReading(spec, n)}
-              style={{ fontSize: 50 /* own geometry: hero dose number, never shrinks */, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -2 }}
-            />
-          ) : (
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 50 /* own geometry: hero dose number, never shrinks */, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -2 }}>—</Text>
-          )}
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}>
-            {spec.perMl ? 'units' : 'mL'}
+        <Bench
+          spec={spec}
+          mlDraw={valid ? mlDraw : 0}
+          onTyping={setTyping}
+          vial={{
+            form: 'liquid',
+            taken: parseNum(p.vialSize) > 0 ? 100 - Math.round(100 * Math.min(1, 0.4 + parseNum(p.vialSize) / 50)) : 0,
+            opened: 'mixed',
+          }}
+          tags={{
+            vial: { label: 'Per mL', value: p.conc, unit: p.concUnit, units: ['mg', 'mcg', 'g'], onChange: (v) => setP((c) => ({ ...c, conc: v })), onUnit: (u) => setP((c) => ({ ...c, concUnit: u })) },
+            liquid: { label: 'Vial size', value: p.vialSize, unit: 'mL', onChange: (v) => setP((c) => ({ ...c, vialSize: v })) },
+            dose: { label: 'Dose', value: p.dose, unit: p.doseUnit, units: ['mg', 'mcg', 'g'], onChange: (v) => setP((c) => ({ ...c, dose: v })), onUnit: (u) => setP((c) => ({ ...c, doseUnit: u })) },
+          }}
+        />
+        {valid && (spec.perMl || dosesPerVial > 0) && (
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.mono, textAlign: 'center', marginTop: SPACE.sm }}>
+            {[spec.perMl ? `${mlDraw.toFixed(3)} mL` : null, dosesPerVial > 0 ? `${dosesPerVial} ${dosesPerVial === 1 ? 'dose' : 'doses'}/vial` : null].filter(Boolean).join('  ·  ')}
           </Text>
-        </View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.3, textAlign: 'center' }}>
-          {valid
-            ? [spec.perMl ? `${mlDraw.toFixed(3)} mL` : null, dosesPerVial > 0 ? `${dosesPerVial} ${dosesPerVial === 1 ? 'dose' : 'doses'}/vial` : null].filter(Boolean).join('  ·  ') || `on a ${spec.name} syringe`
-            : `on a ${spec.name} syringe`}
-        </Text>
-
-        <View style={{ width: '100%', marginTop: SPACE.xs }}>
-          <SyringeSVG spec={spec} mlDraw={valid ? mlDraw : 0} />
-        </View>
+        )}
 
         {valid && !fits && (
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.red, fontFamily: fonts.semibold, fontWeight: '600', marginTop: SPACE.xs, textAlign: 'center' }}>
@@ -1650,34 +1460,6 @@ function PremixCalc({
             </View>
           }
         >
-          <InputRow
-            first
-            label="Strength per mL"
-            value={p.conc}
-            placeholder="0"
-            onChangeText={(v) => setP({ ...p, conc: v })}
-            {...focus}
-            trailingWidth={124}
-            trailing={<Seg value={p.concUnit} onChange={(v) => setP({ ...p, concUnit: v })} options={unitOpts} />}
-          />
-          <InputRow
-            label="Dose"
-            value={p.dose}
-            placeholder="0"
-            onChangeText={(v) => setP({ ...p, dose: v })}
-            {...focus}
-            trailingWidth={124}
-            trailing={<Seg value={p.doseUnit} onChange={(v) => setP({ ...p, doseUnit: v })} options={unitOpts} />}
-          />
-          <InputRow
-            label="Vial size"
-            value={p.vialSize}
-            placeholder="0"
-            onChangeText={(v) => setP({ ...p, vialSize: v })}
-            {...focus}
-            trailingWidth={124}
-            trailing={<UnitTag>mL</UnitTag>}
-          />
         </InputCard>
       </Animated.View>
 
