@@ -30,7 +30,7 @@ import { Pressable } from '../../components/Pressable';
 import { PRIVACY_URL } from '../../components/Paywall';
 import { SignedImage } from '../../components/SignedImage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { clearPersistentCache, usePersistentState } from '../../lib/storage';
+import { clearPersistentCache, readPersistentValue } from '../../lib/storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { exitToSignIn } from '../../lib/navigation';
@@ -62,9 +62,10 @@ import { forgetPushToken } from '../../lib/pushToken';
 import { useTakenHandle } from '../../lib/profileSync';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { EMPTY_WATER_DAY, WATER_KEYS, type WaterDay, type WaterHistory, type WaterPlan } from '../../lib/water';
-import { useBloodPressure } from '../../lib/bloodPressure';
-import { useBodyMeasures, useCheckIns } from '../../lib/progress/checkins';
-import { useVials } from '../../lib/useVials';
+import type { BPEntry } from '../../lib/bloodPressure';
+import type { BodyMeasures } from '../../lib/progress/checkins';
+import type { CheckIn } from '../../lib/progress/score';
+import type { Vial } from '../../lib/vials';
 import { bestRun } from '../../lib/habit';
 import { DEFAULT_PLAN, NUTRITION_PLAN_KEY, dayTargets, type NutritionPlan } from '../../lib/nutritionPlan';
 import { EMPTY_PROFILE, type Profile as OnboardingProfile } from '../../lib/profile';
@@ -718,20 +719,11 @@ export default function ProfileScreen() {
   } = useAppData();
   // The export reads the same per-account stores the app's own screens read (C9 #8).
   const { userId: exportUserId } = useLocalUserId();
-  const [waterPlan] = usePersistentState<WaterPlan | null>(scopedKey(WATER_KEYS.plan, exportUserId), null);
-  const [waterDay] = usePersistentState<WaterDay>(scopedKey(WATER_KEYS.day, exportUserId), EMPTY_WATER_DAY);
-  const [waterHistory] = usePersistentState<WaterHistory>(scopedKey(WATER_KEYS.history, exportUserId), {});
-  // Same keys as lib/aasMode, lib/nutritionPlan, lib/profile, lib/kitchen and lib/siteRotation, read
-  // directly (their hooks carry effects, and each adds its own auth listener).
-  const [aasPhase] = usePersistentState<unknown>(scopedKey('aasPhase', exportUserId), null);
-  const [nutritionPlan] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, exportUserId), DEFAULT_PLAN);
-  const [onboardingProfile] = usePersistentState<OnboardingProfile>(scopedKey('profile', exportUserId), EMPTY_PROFILE);
-  const [kitchen] = usePersistentState<Kitchen>(scopedKey(KITCHEN_KEY, exportUserId), EMPTY_KITCHEN);
-  const [siteRotation] = usePersistentState<SiteRotation | null>(scopedKey('siteRotation', exportUserId), null);
-  const { entries: bpEntries } = useBloodPressure();
-  const { checkins } = useCheckIns();
-  const { measures: bodyMeasures } = useBodyMeasures();
-  const { all: vials } = useVials();
+  // The rest of the export (water, kitchen, vials, check-ins…) is read when Export is tapped, not held
+  // here: 13 store hooks used to load and re-render this whole page on open, for one button (D24).
+  // Same keys as lib/water, lib/aasMode, lib/nutritionPlan, lib/profile, lib/kitchen, lib/siteRotation,
+  // lib/bloodPressure, lib/progress/checkins and lib/useVials.
+  const readOwn = <T,>(key: string, initial: T) => readPersistentValue<T>(scopedKey(key, exportUserId), initial);
 
   const { isPaid, isPro, presentPaywall } = useRevenueCat();
   const [, setPendingSignupUserId] = usePendingSignupUserId();
@@ -824,6 +816,20 @@ export default function ProfileScreen() {
     setExportBusy('json');
     try {
       haptic('medium');
+      const [waterPlan, waterDay, waterHistory, aasPhase, nutritionPlan, onboardingProfile, kitchen, siteRotation, bpEntries, checkins, bodyMeasures, vials] = await Promise.all([
+        readOwn<WaterPlan | null>(WATER_KEYS.plan, null),
+        readOwn<WaterDay>(WATER_KEYS.day, EMPTY_WATER_DAY),
+        readOwn<WaterHistory>(WATER_KEYS.history, {}),
+        readOwn<unknown>('aasPhase', null),
+        readOwn<NutritionPlan>(NUTRITION_PLAN_KEY, DEFAULT_PLAN),
+        readOwn<OnboardingProfile>('profile', EMPTY_PROFILE),
+        readOwn<Kitchen>(KITCHEN_KEY, EMPTY_KITCHEN),
+        readOwn<SiteRotation | null>('siteRotation', null),
+        readOwn<BPEntry[]>('bpEntries', []),
+        readOwn<CheckIn[]>('checkins', []),
+        readOwn<BodyMeasures>('bodyMeasures', {}),
+        readOwn<Vial[]>('vials', []),
+      ]);
       const payload = {
         // v2 (C9 #8): every pillar, not just doses and lifts.
         exportVersion: 2,
@@ -1004,6 +1010,9 @@ export default function ProfileScreen() {
         notice({ title: 'Account not deleted', body: `${why} You're still signed in.`, icon: 'warn', warn: true });
         return; // do NOT proceed to local wipe / sign out
       }
+
+      // Check-in photos are matched by name below: read them before the wipe empties the store.
+      const checkins = await readOwn<CheckIn[]>('checkins', []);
 
       // 2) Clear this user's local storage. getAllKeys + filter catches every
       //    dosr_-prefixed usePersistentState key plus the raw aiCoach:${userId}

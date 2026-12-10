@@ -141,6 +141,27 @@ export function updatePersistentValue<T>(key: string, fn: (prev: T) => T, initia
 }
 
 /**
+ * Read a persisted key once, outside any component: the shared cache if a mounted instance (or an
+ * earlier read) has it, else one AsyncStorage read. The value is cached, so a hook mounting later
+ * starts hydrated on first paint (D24: You page). `initial` when the key was never saved or won't parse.
+ */
+export async function readPersistentValue<T>(key: string, initial: T): Promise<T> {
+  const storageKey = PREFIX + key;
+  if (valueCache.has(storageKey)) return valueCache.get(storageKey) as T;
+  let next = initial;
+  try {
+    const raw = await AsyncStorage.getItem(storageKey);
+    if (raw != null) next = revive(JSON.parse(raw)) as T;
+  } catch {
+    return initial; // unreadable: don't cache a guess
+  }
+  // A hook may have hydrated or written it meanwhile: its value is newer than this read.
+  if (valueCache.has(storageKey)) return valueCache.get(storageKey) as T;
+  valueCache.set(storageKey, next);
+  return next;
+}
+
+/**
  * `enabled: false` turns this into plain in-memory state for a feature that is switched off
  * (Social while SOCIAL_ENABLED is false): no AsyncStorage read at launch, no write, and it
  * reports hydrated right away so no gate waits on it. Whatever is on disk stays untouched for

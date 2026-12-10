@@ -22,8 +22,9 @@ import { CARD_DEPTH } from '../lib/depth';
 import { RADIUS, SIZE, SPACE, fonts, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useSession } from '../lib/SessionContext';
-import { usePersistentState } from '../lib/storage';
+import { readPersistentValue, usePersistentState } from '../lib/storage';
 import { scopedKey } from '../lib/localUserId';
+import { supabase } from '../lib/supabase';
 import {
   clearPendingInviteCode,
   fetchReferralStatus,
@@ -51,15 +52,30 @@ function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+/** The key the card keeps the last status under, per account. */
+const referralStatusKey = (userId: string) => scopedKey('referralStatus', userId);
+
+/**
+ * Loads the saved status into memory ahead of the You page (D24: the More wheel calls it on open, the
+ * invite link before it opens You), so the card is there on first paint instead of after a storage
+ * read. Local only, no network.
+ */
+export function warmReferralStatus() {
+  void supabase.auth
+    .getSession()
+    .then(({ data }) => {
+      const id = data.session?.user?.id;
+      if (id) return readPersistentValue<ReferralStatus | null>(referralStatusKey(id), null);
+    })
+    .catch(() => {});
+}
+
 export function InviteCard({ delay = 0 }: { delay?: number }) {
   const { colors } = useTheme();
   const { session } = useSession();
   // The last status is kept per account, so the card is there on first paint and the rows below
   // it don't jump down once the network answers (S7). Each visit still refreshes it.
-  const [status, setStatus] = usePersistentState<ReferralStatus | null>(
-    scopedKey('referralStatus', session?.user?.id ?? ''),
-    null,
-  );
+  const [status, setStatus] = usePersistentState<ReferralStatus | null>(referralStatusKey(session?.user?.id ?? ''), null);
   const [copied, setCopied] = useState(false);
   const [entryOpen, setEntryOpen] = useState(false);
   const [entry, setEntry] = useState('');

@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSession } from '../../lib/SessionContext';
 import { normalizeInviteCode, setPendingInviteCode } from '../../lib/referrals';
+import { warmReferralStatus } from '../../components/InviteCard';
 
 export default function InviteLink() {
   const { code } = useLocalSearchParams<{ code?: string }>();
@@ -18,6 +19,7 @@ export default function InviteLink() {
     const c = normalizeInviteCode(typeof code === 'string' ? code : null);
     (async () => {
       if (c) await setPendingInviteCode(c);
+      if (session) warmReferralStatus();
       router.replace((session ? '/more/profile' : '/sign-up') as never);
     })();
   }, [code, loaded, session, router]);
