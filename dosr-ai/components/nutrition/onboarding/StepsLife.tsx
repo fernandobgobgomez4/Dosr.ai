@@ -17,7 +17,7 @@ import { A, BOLD, Btn, Chip, Chips, CornerBtn, MONO, NoteBox, Seg, SparkIcon, St
 import { RADIUS, SIZE, SPACE } from '../../../lib/theme';
 import { haptic } from '../../../lib/haptics';
 import { useAppData } from '../../../lib/AppDataContext';
-import { MACROS, dayTargets, mealTargets } from '../../../lib/nutritionPlan';
+import { MACROS, dayTargets, floorLine, mealTargets } from '../../../lib/nutritionPlan';
 import { autoGoal, fmt, rangeLabel, toUnit, type CoffeeCount, type WaterButton } from '../../../lib/water';
 import { photoToText } from '../../../lib/nutritionAi';
 import { parseQuickLog } from '../../../lib/quickParse';
@@ -553,13 +553,16 @@ export function YourPlan({ a, back, onStart, onAdjust }: StepProps & { onStart: 
   const unit = metric ? 'kg' : 'lb';
   const now = weightKgOf(a, 'now');
   const goal = weightKgOf(a, 'goal');
-  const end = plan.targetDate ?? t.projected;
+  // A floored plan (E21) can't make their date: count weeks to the date the safe pace lands on.
+  const end = t.floored ? t.projected : plan.targetDate ?? t.projected;
   const weeks = end ? Math.max(1, Math.round((new Date(end + 'T12:00:00').getTime() - Date.now()) / (7 * 86_400_000))) : null;
   const phaseName = { cut: 'Cut', maintain: 'Maintain', leanbulk: 'Lean bulk', bulk: 'Bulk', recomp: 'Recomp' }[plan.phase];
   const rate = Math.abs(metric ? t.lbPerWeek / 2.20462 : t.lbPerWeek);
   const diff = now && goal ? Math.abs(metric ? goal - now : (goal - now) * 2.20462) : null;
-  const why =
-    t.fromBody && diff && weeks && plan.phase !== 'maintain'
+  const floorNote = floorLine(t, !!plan.targetDate);
+  const why = floorNote
+    ? `Why: ${floorNote}`
+    : t.fromBody && diff && weeks && plan.phase !== 'maintain'
       ? `Why: ${r0(diff)} ${unit} in ${weeks} weeks is about ${rate.toFixed(rate >= 0.95 ? 0 : 1)} ${unit} a week to start${plan.phase === 'cut' ? ', a pace that helps you hold on to muscle' : ''}. The real rate drifts as you go, so the plan rechecks it.`
       : t.fromBody
         ? 'Why: your maintenance comes from your height, weight, age and activity (Mifflin-St Jeor). It is an estimate; your weight trend will tell us how close it is.'

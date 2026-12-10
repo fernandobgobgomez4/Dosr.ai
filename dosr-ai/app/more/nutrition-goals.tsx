@@ -23,7 +23,7 @@ import { A, Bar, BOLD, Btn, Chev, Chip, Chips, MacroDot, MONO, Stepper, useKit }
 import { useNutritionOnboarded } from '../../components/nutrition/onboarding/state';
 import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
-import { MACROS, MEAL_TEMPLATES, PHASES, dayTargets, isTrainingDay, mealTargets, toMinutes, useNutrition, type NutritionPlan, type PlanMeal } from '../../lib/nutritionPlan';
+import { MACROS, MEAL_TEMPLATES, PHASES, calorieFloor, dayTargets, floorLine, isTrainingDay, planDateLabel, mealTargets, toMinutes, useNutrition, type NutritionPlan, type PlanMeal } from '../../lib/nutritionPlan';
 import { RADIUS, fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import { parseNum } from '../../lib/numericField';
@@ -223,6 +223,12 @@ export default function NutritionGoalsScreen() {
                   <Text style={{ fontSize: 10.5 /* own geometry: three-up tile */, ...BOLD, color: A.muted }}>to start</Text>
                 </View>
               </View>
+              {/* E21: the floor kicked in. Say so, and show the date the safe pace lands on. */}
+              {t.floored && (
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, ...BOLD, color: A.amber }}>
+                  {floorLine(t, !!draft.targetDate)}
+                </Text>
+              )}
               <View style={{ gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
                   <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: A.muted, lineHeight: 17 }}>
@@ -230,10 +236,10 @@ export default function NutritionGoalsScreen() {
                       <>
                         {w(draft.goalWeightKg)} {unit} by{' '}
                         <Text style={{ color: k.white }}>
-                          {draft.targetDate
+                          {draft.targetDate && !t.floored
                             ? new Date(draft.targetDate + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
                             : t.projected
-                              ? `~${new Date(t.projected + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                              ? `~${planDateLabel(t.projected)}`
                               : 'no date'}
                         </Text>
                         . Want it gentler or sooner? Change the date or the goal weight and the plan recalculates; the numbers are never dialed by hand.
@@ -318,6 +324,12 @@ export default function NutritionGoalsScreen() {
             {custom && (
               <Text style={{ fontSize: SIZE.xs, ...BOLD, color: Math.abs(own.p * 4 + own.c * 4 + own.f * 9 - own.cal) > 60 ? A.amber : A.muted }}>
                 Macros add up to {(own.p * 4 + own.c * 4 + own.f * 9).toLocaleString()} cal.
+              </Text>
+            )}
+            {/* E21: their own number is theirs to set, but under the safe minimum we say so. */}
+            {custom && own.cal > 0 && own.cal < calorieFloor(demo) && (
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, ...BOLD, color: A.amber }}>
+                {own.cal.toLocaleString()} is under a safe minimum ({calorieFloor(demo).toLocaleString()} for you). Lower than that is hard to keep up and costs muscle.
               </Text>
             )}
           </View>

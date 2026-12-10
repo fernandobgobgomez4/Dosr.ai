@@ -43,21 +43,42 @@ export type GymPlan = {
   coach?: boolean;
   /** The workout that ended most recently: Home keeps crediting it for the rest of that day. */
   lastWorkout?: { date: string; day: DayKey; lifts: string[]; done: string[] } | null;
+  /** Lifting level from onboarding (0 New, 1 Some, 2 Experienced; E21). Picks beginner-safe template
+   *  lifts and where a new lift's weight starts (lib/startLoad.ts). Missing = not asked yet. */
+  level?: 0 | 1 | 2;
   updatedAt: string;
 };
 
+// `why` says what the split IS; how often each muscle is hit depends on the days a week, so
+// splitWhy() adds that from the count (E21: the old copy promised "2 days" at any count).
 export const SPLITS: Record<Exclude<SplitKey, 'custom'>, { name: string; seq: DayKey[]; why: string }> = {
-  ppl: { name: 'Push / Pull / Legs', seq: ['push', 'pull', 'legs'], why: 'Push, pull and leg days in turn. Run twice, each muscle gets 2 days.' },
-  ul: { name: 'Upper / Lower', seq: ['upper', 'lower'], why: 'Upper and lower days alternate. Each muscle twice a week.' },
-  fb: { name: 'Full body', seq: ['full'], why: 'Whole body every session. Each muscle gets 2 to 3 days a week.' },
-  ap: { name: 'Anterior / Posterior', seq: ['ant', 'post'], why: 'Front of the body, then the back. Each muscle twice a week.' },
-  bro: { name: 'Bro split', seq: ['chest', 'back', 'shoulders', 'legs', 'arms'], why: 'One muscle group a day, 5 days. Lots of sets per muscle, once a week.' },
+  ppl: { name: 'Push / Pull / Legs', seq: ['push', 'pull', 'legs'], why: 'Push, pull and leg days in turn.' },
+  ul: { name: 'Upper / Lower', seq: ['upper', 'lower'], why: 'Upper and lower days alternate.' },
+  fb: { name: 'Full body', seq: ['full'], why: 'Whole body every session.' },
+  ap: { name: 'Anterior / Posterior', seq: ['ant', 'post'], why: 'Front of the body, then the back.' },
+  bro: { name: 'Bro split', seq: ['chest', 'back', 'shoulders', 'legs', 'arms'], why: 'One muscle group a day. Lots of sets per muscle in one go.' },
   cal: { name: 'Calisthenics', seq: ['cal'], why: 'Bodyweight only: pull-ups, dips, push-ups, rows, squats. Add reps or a belt.' },
   home: { name: 'Home full body', seq: ['home'], why: 'No equipment needed: squats, push-ups, bridges and core. A bar or dumbbells add to it.' },
 };
 
-/** The split each weekly day count suits best (shown as "Best fit"). */
-export const BEST_FIT: Record<number, Exclude<SplitKey, 'custom'>> = { 2: 'fb', 3: 'fb', 4: 'ul', 5: 'bro', 6: 'ppl' };
+/** How many times a week each muscle gets trained on this split at `days` a week (rounded down to
+ *  half a time): days ÷ the split's length. Calisthenics and Home are full-body days. */
+export function timesPerWeek(split: Exclude<SplitKey, 'custom'>, days: number): number {
+  return Math.floor((days / SPLITS[split].seq.length) * 2) / 2;
+}
+
+/** The split's line for a day count: what it is + how often each muscle is hit at that count. */
+export function splitWhy(split: Exclude<SplitKey, 'custom'>, days: number): string {
+  const x = timesPerWeek(split, days);
+  const often = x < 1 ? 'each muscle less than once a week' : x === 1 ? 'each muscle once a week' : `each muscle about ${x === Math.floor(x) ? x : x.toFixed(1)} times a week`;
+  return `${SPLITS[split].why} At ${days} days: ${often}.`;
+}
+
+/** The split each weekly day count suits best (shown as "Best fit"). Every pick trains each muscle
+ *  about twice a week or more, the frequency the evidence favours for growth when weekly sets match
+ *  (Schoenfeld, Ogborn & Krieger, Sports Med 2016). E21: 5 days was the Bro split (each muscle once a
+ *  week); it is now Upper / Lower (2.5×). The Bro split stays on the list for anyone who wants it. */
+export const BEST_FIT: Record<number, Exclude<SplitKey, 'custom'>> = { 2: 'fb', 3: 'fb', 4: 'ul', 5: 'ul', 6: 'ppl' };
 
 /** Default weekdays for a count, Mon = 0. */
 export const DEFAULT_DAYS: Record<number, boolean[]> = {
@@ -98,8 +119,23 @@ const T: Record<string, [string, number, number][]> = {
   home: [['airsq', 3, 12], ['incpushup', 3, 8], ['gbridge', 3, 12], ['deadbug', 3, 10]],
 };
 
-export const templateFor = (day: DayKey): PlanLift[] =>
-  (T[day] ?? []).map(([exerciseId, sets, reps]) => ({ exerciseId, sets, reps }));
+// New lifters (level 0, E21): no bodyweight pull-ups or dips in a template. Most beginners can't do
+// one clean rep, and Gym Mode would serve 3×8 of them. Pull-ups become a lat pulldown (a neutral-grip
+// one if the day already has a pulldown), dips become incline push-ups, both loadable from light.
+// Calisthenics gets its own beginner day built from rows and push-up progressions.
+const BEGINNER_SWAP: Record<string, string> = { pullup: 'latpull', dip: 'incpushup' };
+const BEGINNER_CAL: [string, number, number][] = [['invrow', 3, 8], ['incpushup', 3, 10], ['airsq', 3, 15], ['gbridge', 3, 12], ['deadbug', 3, 10]];
+
+export function templateFor(day: DayKey, level?: 0 | 1 | 2): PlanLift[] {
+  const rows = level === 0 && day === 'cal' ? BEGINNER_CAL : T[day] ?? [];
+  const out: PlanLift[] = [];
+  for (const [id, sets, reps] of rows) {
+    let exerciseId = level === 0 ? BEGINNER_SWAP[id] ?? id : id;
+    if (exerciseId !== id && rows.some(([x]) => x === exerciseId)) exerciseId = exerciseId === 'latpull' ? 'neutralpull' : 'pushup';
+    out.push({ exerciseId, sets, reps: exerciseId === id ? reps : Math.max(reps, 10) });
+  }
+  return out;
+}
 
 /** What a home trainer has (onboarding). None = bodyweight only. */
 export type HomeGear = 'bar' | 'weights';
@@ -115,7 +151,8 @@ export function homeDay(gear: HomeGear[], level: 0 | 1 | 2 | undefined): PlanLif
   const rows: ([string, number, number] | null)[] = [
     dbs ? ['gobletsq', 3, 10] : ['airsq', 3, isNew ? 12 : 20],
     isNew ? ['incpushup', 3, 8] : ['pushup', 3, 12],
-    bar ? (isNew ? ['chinup', 3, 5] : ['pullup', 3, 8]) : dbs ? ['dbrow', 3, 10] : null,
+    // E21: a new lifter with a bar does inverted rows under it, not chin-ups (most can't do one yet).
+    bar ? (isNew ? ['invrow', 3, 8] : ['pullup', 3, 8]) : dbs ? ['dbrow', 3, 10] : null,
     dbs ? ['dbrdl', 3, 10] : isNew ? ['gbridge', 3, 12] : ['slhipth', 3, 10],
     isNew ? null : dbs ? ['dbohp', 3, 10] : ['pikepush', 3, 8],
     isNew ? ['deadbug', 3, 10] : bar ? ['hangleg', 3, 10] : ['revcrunch', 3, 12],
@@ -146,9 +183,9 @@ export function planFromAnswers(
 ): GymPlan {
   if (!trainingDays.length) return defaultPlan();
   const days = [0, 1, 2, 3, 4, 5, 6].map((d) => trainingDays.includes(d));
-  if (trainsAt === 'home') return { ...defaultPlan(), split: 'home', days, daysChosen: true, lifts: { home: homeDay(gear, level) }, updatedAt: SEEDED_AT };
+  if (trainsAt === 'home') return { ...defaultPlan(), split: 'home', days, daysChosen: true, lifts: { home: homeDay(gear, level) }, ...(level != null ? { level } : {}), updatedAt: SEEDED_AT };
   const split = BEST_FIT[Math.min(6, Math.max(2, trainingDays.length))];
-  return { ...defaultPlan(), split, days, daysChosen: true, updatedAt: SEEDED_AT };
+  return { ...defaultPlan(), split, days, daysChosen: true, ...(level != null ? { level } : {}), updatedAt: SEEDED_AT };
 }
 
 /** The day types of a plan's split, in order. */
@@ -173,7 +210,7 @@ export function nextDay(plan: GymPlan): DayKey | null {
 
 /** The lifts for a day type: your edits, else the template. */
 export function liftsFor(plan: GymPlan, day: DayKey): PlanLift[] {
-  return plan.lifts[day] ?? templateFor(day);
+  return plan.lifts[day] ?? templateFor(day, plan.level);
 }
 
 /** Weekday index, Mon = 0 (the plan's own order). */
@@ -237,6 +274,7 @@ export function revivePlan(v: unknown): GymPlan | null {
     pending: p.pending ?? null,
     coach: p.coach !== false,
     lastWorkout: p.lastWorkout ?? null,
+    ...(p.level === 0 || p.level === 1 || p.level === 2 ? { level: p.level } : {}),
     updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : new Date(0).toISOString(),
   };
 }

@@ -81,12 +81,12 @@ import { plateOf } from '../components/home/HandFaces';
 import { useTheme } from '../lib/ThemeContext';
 import { A, Btn, Card, Chev, Sheet, SheetTitle, Tile, useOnAccent } from '../components/nutrition/kit';
 import {
-  DEFAULT_PLAN as NUTRITION_DEFAULT_PLAN, NUTRITION_PLAN_KEY, PHASES, dayTargets, useHasTargets, useNutrition,
+  DEFAULT_PLAN as NUTRITION_DEFAULT_PLAN, NUTRITION_PLAN_KEY, PHASES, dayTargets, floorLine, useHasTargets, useNutrition,
   type DayTargets, type NutritionPlan, type Phase,
 } from '../lib/nutritionPlan';
 import { TRAINING_BONUS_OZ, fmt as fmtWater, toUnit, useWater } from '../lib/water';
 import {
-  dayName as planDayName, isUntouched, liftsFor, nextDay, planFromAnswers, splitName,
+  dayName as planDayName, isUntouched, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
   type GymPlan, type HomeGear,
 } from '../lib/gymPlan';
 import { localDateStr, parseLocalDate } from '../lib/dates';
@@ -1779,14 +1779,9 @@ const LIFT_WHY: Record<GoalDirection, string> = {
 };
 
 /** How often each muscle is trained a week on this split and day count. null = can't say (a custom split). */
+// E21: the same count Split setup shows (gymPlan.timesPerWeek), so the two never disagree.
 function perMuscle(plan: GymPlan, days: number): number | null {
-  switch (plan.split) {
-    case 'fb': case 'home': case 'cal': return days;
-    case 'ul': case 'ap': return Math.max(1, Math.floor(days / 2));
-    case 'ppl': return Math.max(1, Math.floor(days / 3));
-    case 'bro': return 1;
-    default: return null;
-  }
+  return plan.split === 'custom' ? null : timesPerWeek(plan.split, days);
 }
 
 function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction, planTargets, metric, promise, avgBody, onPro }: {
@@ -1894,7 +1889,10 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
         ['Protein', metric ? `${(perLb * LB_PER_KG).toFixed(1)} g × ${weightKg} kg` : `${perLb} g × ${Math.round(weightKg * LB_PER_KG)} lb`],
       ],
       total: ['Your day', `${n0(food.cal)} kcal · ${n0(food.p)} g`],
-      line: phase === 'recomp'
+      // E21: a floored cut says so before anything else.
+      line: food.floored
+        ? floorLine(food, !!(nutrition.hasTargets && nutrition.plan.targetDate)) ?? ''
+        : phase === 'recomp'
         ? 'A small deficit: fat comes off slowly while lifting builds muscle, so the scale barely moves.'
         : food.delta < 0
         ? `About ${pace} a week, slow enough to keep muscle.`

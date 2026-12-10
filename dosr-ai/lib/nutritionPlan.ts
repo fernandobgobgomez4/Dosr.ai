@@ -146,11 +146,28 @@ const TILT: Record<MealKind, Totals> = {
 const LB = 2.20462;
 const KCAL_PER_LB = 3500;
 
-export function maintenanceOf(demo: Demographics | null | undefined): number | null {
+/** Resting burn, Mifflin-St Jeor (Mifflin et al., Am J Clin Nutr 1990). The one BMR in the app. */
+export function bmrOf(demo: Demographics | null | undefined): number | null {
   if (!demo || !demo.heightCm || !demo.weightKg || !demo.age || !demo.gender) return null;
-  const bmr =
-    10 * demo.weightKg + 6.25 * demo.heightCm - 5 * demo.age + (demo.gender === 'female' ? -161 : 5);
-  return Math.round(bmr * ACTIVITY_FACTORS[demo.activity || 'moderate'].v);
+  return 10 * demo.weightKg + 6.25 * demo.heightCm - 5 * demo.age + (demo.gender === 'female' ? -161 : 5);
+}
+
+export function maintenanceOf(demo: Demographics | null | undefined): number | null {
+  const bmr = bmrOf(demo);
+  if (bmr == null) return null;
+  return Math.round(bmr * ACTIVITY_FACTORS[demo?.activity || 'moderate'].v);
+}
+
+/**
+ * The lowest daily target the app will set (E21, 12-10): never under resting burn, and never under
+ * 1,200 kcal for women / 1,500 for men, the usual floor for an unsupervised diet (NIH NHLBI
+ * "Clinical Guidelines on Overweight and Obesity", 1998: 1,000-1,200 women, 1,200-1,600 men; the
+ * top of each range, since no one here is supervised). Rounded up to the next 10.
+ */
+export function calorieFloor(demo: Demographics | null | undefined): number {
+  const bmr = bmrOf(demo) ?? 0;
+  const sexFloor = demo?.gender === 'female' ? 1200 : 1500;
+  return Math.ceil(Math.max(bmr, sexFloor) / 10) * 10;
 }
 
 export type DayTargets = Totals & {
@@ -159,6 +176,8 @@ export type DayTargets = Totals & {
   lbPerWeek: number;
   projected: string | null; // YYYY-MM-DD the goal weight lands at this pace
   fromBody: boolean;
+  /** Set when the plan asked for fewer calories than the floor: what it asked, and what was set. */
+  floored: { asked: number; floor: number } | null;
 };
 
 export function dayTargets(plan: NutritionPlan, demo: Demographics | null | undefined, own: Goals): DayTargets {
@@ -166,7 +185,7 @@ export function dayTargets(plan: NutritionPlan, demo: Demographics | null | unde
   const weightLb = demo?.weightKg ? demo.weightKg * LB : null;
   if (plan.mode === 'own' || !maintenance || !weightLb) {
     const delta = maintenance ? own.cal - maintenance : 0;
-    return { cal: own.cal, p: own.p, c: own.c, f: own.f, maintenance, delta, lbPerWeek: (delta * 7) / KCAL_PER_LB, projected: null, fromBody: false };
+    return { cal: own.cal, p: own.p, c: own.c, f: own.f, maintenance, delta, lbPerWeek: (delta * 7) / KCAL_PER_LB, projected: null, fromBody: false, floored: null };
   }
 
   let delta = PHASE_DELTA[plan.phase];
@@ -177,7 +196,18 @@ export function dayTargets(plan: NutritionPlan, demo: Demographics | null | unde
     if (plan.phase === 'cut' || plan.phase === 'recomp') delta = -Math.min(1000, Math.max(250, -needed));
     if (plan.phase === 'leanbulk' || plan.phase === 'bulk') delta = Math.min(500, Math.max(150, needed));
   }
-  const cal = Math.round((maintenance + delta) / 10) * 10;
+  // The floor (E21): a cut never goes under it. The deficit shrinks to fit, so the projected date
+  // below moves out to match what is actually set; `floored` lets the screens say so.
+  const asked = Math.round((maintenance + delta) / 10) * 10;
+  const floor = calorieFloor(demo);
+  let floored: DayTargets['floored'] = null;
+  if (delta < 0 && asked < floor) {
+    floored = { asked, floor };
+    // The honest delta: floor − maintenance. When maintenance itself is under the floor it is ≥ 0, so
+    // the rows add up ("Maintenance 1,440 / +60 / Your day 1,500") and no loss date is promised.
+    delta = floor - maintenance;
+  }
+  const cal = floored ? floor : asked;
   const perLb = plan.preset === 'balanced' ? 0.8 : plan.phase === 'cut' || plan.phase === 'recomp' ? 1.0 : 0.9;
   const p = Math.round(weightLb * perLb);
   const f = Math.round((cal * (plan.preset === 'balanced' ? 0.3 : 0.25)) / 9);
@@ -188,7 +218,30 @@ export function dayTargets(plan: NutritionPlan, demo: Demographics | null | unde
     const days = (Math.abs(goalLb - weightLb) * KCAL_PER_LB) / Math.abs(delta);
     projected = localDateStr(new Date(Date.now() + days * 86_400_000));
   }
-  return { cal, p, c, f, maintenance, delta, lbPerWeek: (delta * 7) / KCAL_PER_LB, projected, fromBody: true };
+  return { cal, p, c, f, maintenance, delta, lbPerWeek: (delta * 7) / KCAL_PER_LB, projected, fromBody: true, floored };
+}
+
+/** A plan date as people read it (E21): "Mar 3" this year-ish, "Mar 2028" when it's 11+ months out,
+ *  "more than 2 years away" past that, so a tiny floored deficit never reads as a near date. */
+export function planDateLabel(ymd: string): string {
+  const d = new Date(ymd + 'T12:00:00');
+  const days = (d.getTime() - Date.now()) / 86_400_000;
+  if (days > 730) return 'more than 2 years away';
+  if (days > 330) return d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/** The one plain line a screen shows when the floor kicked in (E21). Null when it didn't.
+ *  `picked`: they chose a date (it moved, so "New date"); otherwise the date is our estimate. */
+export function floorLine(t: Pick<DayTargets, 'floored' | 'projected'>, picked: boolean): string | null {
+  if (!t.floored) return null;
+  const set = t.floored.floor.toLocaleString();
+  if (!t.projected) return `That cut would go under a safe minimum, so we set ${set} a day. At that, your weight should hold.`;
+  const when = planDateLabel(t.projected);
+  const label = picked ? 'New date' : 'Est. date';
+  return picked
+    ? `Your date needs fewer calories than is safe, so we set ${set}. ${label}: ${when}.`
+    : `A faster cut would go under a safe minimum, so we set ${set}. ${label}: ${when}.`;
 }
 
 /** Each meal's slice of the day: calories by share, macros tilted by kind and re-balanced so they still add up. */

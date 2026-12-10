@@ -21,12 +21,10 @@ import { useSelectPop } from './SelectPop';
 import {
   ACTIVITY_FACTORS,
   GOAL_FACTORS,
-  computeNutritionGoalsFromDemographics,
   type ActivityId,
   type Demographics,
   type Gender,
   type GoalId,
-  type NutritionGoals,
 } from '../lib/demographics';
 import { Icon } from './Icon';
 import { commitField, decimalInput, digitsOnly, readField } from '../lib/numericField';
@@ -337,7 +335,7 @@ export function DemographicsSheet({
 }: {
   initial: Demographics | null;
   onClose: () => void;
-  onSave: (demo: Demographics, goals: NutritionGoals | null) => void;
+  onSave: (demo: Demographics) => void;
 }) {
   const { colors } = useTheme();
   const [age, setAge] = useState<number>(initial?.age ?? 28);
@@ -387,8 +385,7 @@ export function DemographicsSheet({
       activity,
       goal: goalSel,
     };
-    const goals = computeNutritionGoalsFromDemographics(demo);
-    onSave(demo, goals);
+    onSave(demo);
   };
 
   const LS = fieldLabel(colors);

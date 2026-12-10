@@ -134,8 +134,41 @@ export function sizeMeal(target: Totals, picks: AiPick[], find: (id: string) => 
       have = addTotals(have, totalsOf(f, s));
     }
   }
-  return out;
+  return fitCalories(out, target.cal);
 }
+
+/** Over the meal's calories by more than this, the meal is scaled back (E21). */
+const CAL_SLACK = 1.15;
+
+/**
+ * The calorie check sizeMeal never had (E21, 12-10): each macro pass counts only its own macro, so
+ * a protein food's fat and a recipe at a full serving could push a meal far past its share of the
+ * day (a 900 kcal recipe in a 250 kcal snack). If the meal is more than 15% over its calories,
+ * recipes drop to half a serving first, then the sized foods scale down together, never under
+ * half a portion. Light extras (veg, a sauce) are left alone. What is left over is shown honestly:
+ * the meal's own totals are what the screens print.
+ */
+function fitCalories(items: Sized[], cal: number): Sized[] {
+  if (cal <= 0) return items;
+  const total = () => items.reduce((s, x) => s + x.t.cal, 0);
+  if (total() <= cal * CAL_SLACK) return items;
+  items = items.map((x) => (x.recipe && x.servings > 0.5 ? { ...x, servings: 0.5, t: scaleTotals(x.t, 0.5 / x.servings) } : x));
+  const over = total() - cal;
+  if (over <= cal * (CAL_SLACK - 1)) return items;
+  const sized = items.filter((x) => x.food && x.t.cal >= 60);
+  const sizedCal = sized.reduce((s, x) => s + x.t.cal, 0);
+  if (sizedCal <= 0) return items;
+  const k = Math.max(0, (sizedCal - over) / sizedCal);
+  return items.map((x) => {
+    if (!x.food || !sized.includes(x)) return x;
+    const unit = portionMult(x.food);
+    const portions = Math.max(0.5, Math.round(((x.servings / unit) * k) * 2) / 2);
+    const s = portions * unit;
+    return { ...x, servings: s, t: totalsOf(x.food, s) };
+  });
+}
+
+const scaleTotals = (t: Totals, k: number): Totals => ({ cal: t.cal * k, p: t.p * k, c: t.c * k, f: t.f * k });
 
 export const sumSized = (xs: Sized[]) => xs.reduce((s, x) => addTotals(s, x.t), { ...ZERO });
 

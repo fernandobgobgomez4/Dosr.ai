@@ -10,6 +10,7 @@ import { routeFor } from '../../lib/liftLoaders';
 import { plateUnit, barsFor } from '../../lib/plates';
 import { STACK_STEPS } from '../lifts/StackLoader';
 import { ASSIST_STEPS } from '../lifts/AssistLoader';
+import { dumbbellStart, stackSteps } from '../../lib/startLoad';
 import { localDateStr } from '../../lib/dates';
 import { startRest, endRest } from '../../lib/restTimer';
 import { haptic } from '../../lib/haptics';
@@ -59,19 +60,21 @@ export function useGymActions() {
   const unit = plateUnit(unitSystem);
   const askReview = useReviewPrompt();
 
-  /** Where a lift with no history starts, in kg: the empty bar, 20 lb dumbbells, 5 plates, or just you. */
+  /** Where a lift with no history starts, in kg: the empty bar, light dumbbells or a few stack plates by
+   *  lift type and level (lib/startLoad.ts, E21), or just you. */
+  const level = gymPlan.level;
   const startKg = useCallback(
     (id: string): number => {
       const ex = all.find((e) => e.id === id);
       const { loader } = routeFor(ex, machineSetups[id]?.loader);
       const toKg = (d: number) => (unit === 'lb' ? d / LB : d);
       if (loader === 'barbell') return toKg(barsFor(id, unit)[0]);
-      if (loader === 'dumbbell') return toKg(unit === 'lb' ? 20 : 10);
-      if (loader === 'stack') return toKg(STACK_STEPS[unit][0].step * 5);
+      if (loader === 'dumbbell') return toKg(dumbbellStart(id, unit, level));
+      if (loader === 'stack') return toKg(STACK_STEPS[unit][0].step * stackSteps(id, level));
       return 0;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [machineSetups, unit, customExercises],
+    [machineSetups, unit, customExercises, level],
   );
 
   /** A lift's starting load (kg): last time's top set, else where a new one starts. Assisted lifts carry

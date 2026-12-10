@@ -13,7 +13,7 @@ import { haptic } from '../../lib/haptics';
 import { track } from '../../lib/analytics';
 import { useAppData } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES } from '../../lib/lifts';
-import { BEST_FIT, DAY_NAME, DEFAULT_DAYS, SPLITS, liftsFor, type GymPlan, type SplitKey } from '../../lib/gymPlan';
+import { BEST_FIT, DAY_NAME, DEFAULT_DAYS, SPLITS, liftsFor, splitWhy, type GymPlan, type SplitKey } from '../../lib/gymPlan';
 import { gymState, useGymLive } from '../../lib/gymSession';
 
 const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -115,7 +115,7 @@ function StepCount({ count, split, onCount, onSplit }: { count: number; split: F
                 </View>
               )}
             </View>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, color: colors.text }}>{SPLITS[s].why}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, color: colors.text }}>{splitWhy(s, count)}</Text>
           </Pressable>
         );
       })}

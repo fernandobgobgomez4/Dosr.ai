@@ -39,57 +39,12 @@ export const ACTIVITY_FACTORS: Record<
   athlete: { v: 1.9, l: 'Athlete', sub: '2×/day or heavy physical job' },
 };
 
-// Body-comp goals — TDEE multiplier + protein per lb body weight.
-export const GOAL_FACTORS: Record<
-  GoalId,
-  { v: number; l: string; sub: string; proteinPerLb: number }
-> = {
-  cut: { v: 0.8, l: 'Cut', sub: 'Lose fat (20% deficit)', proteinPerLb: 1.0 },
-  maintain: { v: 1.0, l: 'Maintain', sub: 'Hold current weight', proteinPerLb: 0.8 },
-  bulk: { v: 1.1, l: 'Lean bulk', sub: 'Build muscle (10% surplus)', proteinPerLb: 1.0 },
+// Body-comp goal picked on the stats sheet. Labels only (E21, 12-10): the numbers come from ONE
+// engine, lib/nutritionPlan.ts dayTargets (phase deltas, protein preset, the calorie floor). The old
+// formula here (cut -20%, bulk +10%, 1 g/lb, water 35 mL/kg) was computed and thrown away by every
+// caller, and its "20% deficit" label promised a number the app never set.
+export const GOAL_FACTORS: Record<GoalId, { l: string; sub: string }> = {
+  cut: { l: 'Cut', sub: 'Lose fat, keep muscle' },
+  maintain: { l: 'Maintain', sub: 'Hold current weight' },
+  bulk: { l: 'Lean bulk', sub: 'Build muscle, gain slowly' },
 };
-
-// Personalized calorie + macro goals from a Demographics block.
-//   BMR     — Mifflin-St Jeor (gender-specific)
-//   TDEE    — BMR × activity factor
-//   Target  — TDEE × goal factor
-//   Protein — g per lb body weight (1.0 cut/bulk, 0.8 maintain)
-//   Fat     — 25% of target calories (within 20–35% AMDR)
-//   Carbs   — remaining calories after protein + fat
-//   Fiber   — 14g per 1000 kcal (USDA)
-//   Water   — 35 mL per kg, in 8oz cups, min 8 cups
-export function computeNutritionGoalsFromDemographics(
-  demo: Demographics | null | undefined,
-): NutritionGoals | null {
-  if (!demo || !demo.heightCm || !demo.weightKg || !demo.age || !demo.gender)
-    return null;
-  const { age, gender, heightCm, weightKg } = demo;
-  const activity = ACTIVITY_FACTORS[demo.activity || 'moderate'];
-  const goal = GOAL_FACTORS[demo.goal || 'maintain'];
-
-  const bmr =
-    gender === 'female'
-      ? 10 * weightKg + 6.25 * heightCm - 5 * age - 161
-      : 10 * weightKg + 6.25 * heightCm - 5 * age + 5;
-  const tdee = bmr * activity.v;
-  const target = Math.round(tdee * goal.v);
-
-  const lb = weightKg * 2.20462;
-  const proteinG = Math.round(lb * goal.proteinPerLb);
-  const fatG = Math.round((target * 0.25) / 9);
-  const remaining = Math.max(0, target - proteinG * 4 - fatG * 9);
-  const carbG = Math.round(remaining / 4);
-  const fiberG = Math.round((target / 1000) * 14);
-  const cups = Math.max(8, Math.round((weightKg * 35) / 237));
-
-  return {
-    cal: target,
-    p: proteinG,
-    c: carbG,
-    f: fatG,
-    fib: fiberG,
-    water: cups,
-    bmr: Math.round(bmr),
-    tdee: Math.round(tdee),
-  };
-}

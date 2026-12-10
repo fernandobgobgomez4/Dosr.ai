@@ -50,7 +50,7 @@ import { INJECTION_SITES } from '../lib/sites';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
 import type { HandKey } from './home/TodayHand';
-import { useNutrition, type Phase } from '../lib/nutritionPlan';
+import { planDateLabel, useNutrition, type Phase } from '../lib/nutritionPlan';
 import { useNutritionOnboarded } from './nutrition/onboarding/state';
 import { ShutterMark } from './onboarding/Shutter';
 
@@ -888,13 +888,16 @@ function useOnboardingPlan() {
     ? `${DIRECTION_LABEL[profile.direction]}${profile.goalWeightKg ? ` → ${weight(profile.goalWeightKg)} ${unit}` : ''}`
     : '';
   // The food plan's end date: the one they set, or where this pace lands.
-  const end = plan.targetDate ?? targets.projected;
+  // E21: a floored plan can't reach their date; show the date the safe pace lands on.
+  const end = targets.floored ? targets.projected : plan.targetDate ?? targets.projected;
   const endMs = end ? new Date(`${end}T12:00:00`).getTime() : NaN;
   const weeks = Number.isFinite(endMs) ? Math.max(1, Math.round((endMs - Date.now()) / (7 * 86_400_000))) : null;
   const moving = plan.phase !== 'maintain';
+  // E21: the same date wording as the floor line (a year when it's far out); no chip past 2 years.
+  const endLabel = end && Number.isFinite(endMs) ? planDateLabel(end) : '';
   const chip =
-    moving && plan.goalWeightKg && Number.isFinite(endMs)
-      ? `${weight(plan.goalWeightKg)} ${unit} by ${MONTHS[new Date(endMs).getMonth()]} ${new Date(endMs).getDate()}`
+    moving && plan.goalWeightKg && endLabel && endLabel !== 'more than 2 years away'
+      ? `${weight(plan.goalWeightKg)} ${unit} by ${endLabel}`
       : '';
   const { rows, also } = onboardingRows(profile.focus, foodDone, foodDone ? targets.cal : 0);
   return {
