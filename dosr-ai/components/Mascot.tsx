@@ -22,6 +22,7 @@ import { Pressable } from './Pressable';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useRouter, usePathname } from 'expo-router';
 import { PandaFigure, usePanda } from './Panda';
+import { KumaCloset, useKumaCloset } from './KumaCloset';
 import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
 import { haptic } from '../lib/haptics';
@@ -182,8 +183,8 @@ export function MascotProvider({ children }: { children: React.ReactNode }) {
 // Pinned in the bottom-LEFT corner, just above the tab bar. Reads the global
 // pose + bubble from context.
 //
-// Tap behaviour: if a bubble is showing, dismiss it; otherwise open the AI
-// Coach. (No quick-action menu — tapping the mascot is simply "talk to DOSR".)
+// Tap behaviour (E28): dismiss any bubble and open Kuma's sheet: "Ask Kuma" (the AI coach) on top,
+// his closet under it (components/KumaCloset.tsx).
 //
 // Bubble enters with Reanimated FadeIn and exits with FadeOut. Rendered inside
 // each route group's _layout so it composites above pushed Stack screens.
@@ -311,31 +312,28 @@ export function MascotCorner() {
     if (!onHome || hidden || !coachFoundHydrated || !hintDayHydrated || coachFound || !firstWeek || hintDay === today) return;
     const t = setTimeout(() => {
       setHintDay(today);
-      say('Tap me anytime to ask your coach.');
+      say('Tap me anytime. Ask me anything.');
     }, 6000);
     return () => clearTimeout(t);
   }, [onHome, hidden, coachFoundHydrated, hintDayHydrated, coachFound, firstWeek, hintDay, today, setHintDay, say]);
 
   // Set before the early return so the hook order never changes.
   const shrugging = useRef(false);
+  // E28: a tap opens Kuma's sheet (Ask Kuma + his closet); the closet's unlocks land while he's on screen.
+  const [sheet, setSheet] = useState(false);
+  useKumaCloset();
   if (hidden) return null;
 
   const onTap = () => {
     haptic('light');
     // Step 11's gate — any corner tap counts. Hard no-op outside the tour.
     emitTourEvent('mascot:tapped');
-    if (bubble) {
-      dismissBubble();
-      return;
-    }
+    if (bubble) dismissBubble();
     // While the tour runs, the tap's job is completing the gate; the tour
     // owns navigation, so skip the Coach push (no sub-second screen flash,
     // and the free tier's coach surface is never opened by the tour).
     if (isTourEventsActive()) return;
-    const openCoach = () => {
-      if (!coachFound) setCoachFound(true);
-      router.push({ pathname: '/more/assistant', params: { from: 'panda' } });
-    };
+    const openCoach = () => setSheet(true);
     // Sulking on Home: he shrugs, then opens the coach anyway. The sulk used to
     // swallow every tap until something was logged, so the coach felt frozen (11-04).
     if (onHome && panda?.sulking) {
@@ -371,18 +369,28 @@ export function MascotCorner() {
           ref={btnRef}
           onLayout={measureCorner}
           onPress={onTap}
-          accessibilityLabel="Open AI Coach"
+          accessibilityLabel="Kuma: ask him anything, or open his closet"
           style={styles.mascotBtn}
         >
           {/* Sweatband off until Alex's DOSR-AI headband art lands (10-29); it read as a stray accent strip. */}
           <PandaFigure home={onHome} sweatband={false} />
-          {coachFoundHydrated && !coachFound && (
+          {coachFoundHydrated && !coachFound && !sheet && (
             <View pointerEvents="none" style={[styles.chatBadge, { backgroundColor: colors.em, borderColor: colors.bg }]}>
               <Icon name="msg" size={11} color="#04110b" strokeWidth={2.6} />
             </View>
           )}
         </Pressable>
       </View>
+      {sheet && (
+        <KumaCloset
+          onClose={() => setSheet(false)}
+          onAsk={() => {
+            setSheet(false);
+            if (!coachFound) setCoachFound(true);
+            router.push({ pathname: '/more/assistant', params: { from: 'panda' } });
+          }}
+        />
+      )}
     </View>
   );
 }

@@ -39,6 +39,9 @@ import { useRevenueCat } from '../lib/RevenueCatContext';
 import { useCalmMotion } from '../lib/useCalmMotion';
 import { useLiteLiftOpen } from '../lib/liteLift';
 import { useGymLive } from '../lib/gymSession';
+import { useMascot } from './Mascot';
+import { useKumaWearing } from './KumaCloset';
+import { OUTFITS, REACTION_LINES } from '../lib/kuma';
 
 const IMG = {
   'peek-neutral': require('../assets/mascot/peek-neutral.png'),
@@ -149,6 +152,10 @@ export function PandaProvider({ children }: { children: React.ReactNode }) {
   const busy = useRef(false);
   const last = useRef<Partial<Record<string, number>>>({});
   const lastWater = useRef(0);
+  const lastLine = useRef<Partial<Record<string, number>>>({});
+  // E28: he says a line with each reaction (lib/kuma.ts REACTION_LINES), in the corner's bubble.
+  // The bubble follows Settings → mascot chatter; a water blink stays silent.
+  const { say } = useMascot();
   const firstMealDay = useRef('');
   const sleepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -211,12 +218,19 @@ export function PandaProvider({ children }: { children: React.ReactNode }) {
       if (r.kind === 'none') return;
       haptic(event === 'pr' ? 'medium' : 'light');
       if (queue.current.length >= 2) return; // max two waiting; extras drop
+      if (r.kind !== 'peek' || event === 'meal') {
+        const lines = REACTION_LINES[key];
+        let j = Math.floor(Math.random() * lines.length);
+        if (lines.length > 1 && j === lastLine.current[key]) j = (j + 1) % lines.length;
+        lastLine.current[key] = j;
+        say(lines[j], { urgent: true, duration: 3200 });
+      }
       const sound: SoundName =
         event === 'pr' ? 'pr' : event === 'goal' || event === 'pro' ? 'chime' : event === 'water' ? 'sip' : key === 'meal-first' ? 'patter' : event === 'meal' ? 'munch' : 'pop';
       queue.current.push({ r, sound });
       if (!busy.current) playNext();
     },
-    [calm, playNext],
+    [calm, playNext, say],
   );
 
   const value = useMemo<PandaCtx>(
@@ -472,10 +486,14 @@ function Pop({ steps, reduced, onDone }: { steps: { pose: Pose; ms: number }[]; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const st = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }], opacity: o.value }));
+  // E28: the proud pose wears his outfit, once that outfit's art exists (lib/kuma.ts OUTFITS art slots).
+  const wearing = useKumaWearing();
+  const outfitArt = OUTFITS.find((x) => x.id === wearing)?.art ?? null;
+  const src = steps[i].pose === 'proud' && outfitArt ? outfitArt : IMG[steps[i].pose];
   return (
     <View style={styles.popClip} pointerEvents="none">
       <Animated.View style={st}>
-        <Image source={IMG[steps[i].pose]} style={styles.pop} resizeMode="contain" />
+        <Image source={src} style={styles.pop} resizeMode="contain" />
       </Animated.View>
     </View>
   );

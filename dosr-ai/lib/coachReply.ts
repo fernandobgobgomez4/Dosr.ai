@@ -58,7 +58,7 @@ export type CoachContext = {
 };
 
 export function coachGreeting(userName: string): string {
-  return `Hey ${userName || 'there'} — I'm here to help with your stack, training, nutrition, and recovery. Ask me anything, or try one of the suggestions below.`;
+  return `Hey ${userName || 'there'}, I'm Kuma. I'm here to help with your stack, training, nutrition, and recovery. Ask me anything, or try one of the suggestions below.`;
 }
 
 export type CoachSuggestion = { l: string; icon: string };

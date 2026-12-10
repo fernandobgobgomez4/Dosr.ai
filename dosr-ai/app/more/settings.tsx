@@ -950,7 +950,7 @@ export default function SettingsScreen() {
               lineHeight: 16,
             }}
           >
-            Tap the mascot any time to jump straight into the AI Coach.
+            Tap Kuma any time to ask him anything or open his closet.
           </Text>
         </View>
 

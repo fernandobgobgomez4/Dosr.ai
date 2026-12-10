@@ -582,7 +582,7 @@ export default function AssistantScreen() {
                 textTransform: 'uppercase',
               }}
             >
-              Your AI coach
+              Your coach · knows your plan
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.xs }}>
               <Text
@@ -595,7 +595,7 @@ export default function AssistantScreen() {
                   letterSpacing: -0.6,
                 }}
               >
-                DOSR
+                Kuma
               </Text>
               <View
                 style={{
@@ -836,7 +836,7 @@ export default function AssistantScreen() {
             maxLength={2000}
             value={draft}
             onChangeText={setDraft}
-            placeholder="Ask anything…"
+            placeholder="Ask Kuma anything…"
             placeholderTextColor={colors.muted}
             multiline
             onSubmitEditing={() => send()}
@@ -924,7 +924,7 @@ export default function AssistantScreen() {
                     letterSpacing: -0.3,
                   }}
                 >
-                  AI Coach uses cloud AI
+                  Kuma uses cloud AI
                 </Text>
               </View>
               <Text
@@ -936,7 +936,7 @@ export default function AssistantScreen() {
                   marginBottom: SPACE.md,
                 }}
               >
-                To answer your questions, the AI Coach sends your message and your relevant tracked
+                To answer your questions, Kuma (the AI coach) sends your message and your relevant tracked
                 data — including your protocols, dose logs, body weight, training and nutrition logs,
                 streak, and basic profile details (age/sex/weight) — to Anthropic, a third-party AI
                 provider, through our secure server. Your conversation history is included so the
