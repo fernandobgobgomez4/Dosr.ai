@@ -7,7 +7,8 @@ import { ShutterLoader } from '../ShutterLoader';
 import { AppTextInput } from '../Input';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { A, BOLD, Btn, Sheet, SheetTitle, useKit } from './kit';
+import { A, BOLD, Btn, Sheet, SheetTitle, Tag, useKit } from './kit';
+import { foodCheck } from '../../lib/foodCheck';
 import { RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { Icon } from '../Icon';
 import { haptic } from '../../lib/haptics';
@@ -16,6 +17,9 @@ import { useAppData } from '../../lib/AppDataContext';
 import { aiFail, recipeFrom, type DroppedRecipe, type RecipeSource } from '../../lib/nutritionAi';
 
 const isLink = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
+// D17: a Reel / TikTok / Short. The server reads its caption; a video with no written recipe says so.
+// Same hosts as VIDEO_HOST in supabase/functions/nutrition-ai.
+const isVideoLink = (s: string) => isLink(s) && /^https?:\/\/([a-z0-9-]+\.)*(instagram\.com|tiktok\.com|youtube\.com|youtu\.be|facebook\.com|fb\.watch)\//i.test(s.trim());
 
 export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (r: DroppedRecipe) => void }) {
   const k = useKit();
@@ -32,6 +36,11 @@ export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (
     const r = await recipeFrom(src, nutritionCustomFoods);
     setBusy(false);
     if (!r.ok) {
+      if (r.reason === 'no_recipe' && 'url' in src && isVideoLink(src.url)) {
+        // The server can't tell "no caption" from "the page didn't load", so neither is claimed.
+        setErr({ text: "Couldn't find a written recipe in this video. Send a screenshot of the recipe instead.", paywall: false });
+        return;
+      }
       setErr(aiFail(r.reason, isPaid));
       return;
     }
@@ -68,6 +77,8 @@ export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (
 
   const matched = got?.lines.filter((l) => l.food) ?? [];
   const missed = got?.lines.filter((l) => !l.food) ?? [];
+  // D17: each line's share of ONE serving (the AI gives whole-recipe grams), checked like any other entry.
+  const checks = matched.map((l) => foodCheck(l.food!, l.servings / Math.max(1, got?.servings ?? 1)));
 
   return (
     <Sheet onClose={onClose} top="full">
@@ -109,12 +120,18 @@ export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (
         <>
           <View style={{ gap: SPACE.sm }}>
             {matched.map((l, i) => ( // index key: items have no identity (matched lines, read-only)
-              <View key={`m${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 44, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: k.line }}>
+              <View key={`m${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 44, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: 2, borderColor: checks[i] ? A.amber : k.line }}>
                 <Icon name="check" size={13} color={k.accent} strokeWidth={3} />
                 <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: k.white }} numberOfLines={1}>{l.food!.name}</Text>
+                {checks[i] ? <Tag text="Check this" color={A.amber} textColor={A.ink} /> : null}
                 <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{l.grams > 0 ? `${l.grams} g` : ''}</Text>
               </View>
             ))}
+            {checks.some(Boolean) && (
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.amber, marginTop: SPACE.xs }}>
+                The marked lines look off for one serving. Save it, then fix them in the recipe.
+              </Text>
+            )}
             {missed.length > 0 && (
               <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, marginTop: SPACE.xs }}>
                 No match yet for {missed.map((l) => l.name).join(', ')}. They go in the notes so you can add them from the food list.

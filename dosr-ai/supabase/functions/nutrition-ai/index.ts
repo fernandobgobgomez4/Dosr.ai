@@ -165,6 +165,44 @@ function privateHost(host: string): boolean {
   return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
 }
 
+// Video hosts whose links are captions, not recipe pages. Same list as isVideoLink in components/nutrition/RecipeDrop.tsx.
+const VIDEO_HOST = /(^|\.)(instagram\.com|tiktok\.com|youtube\.com|youtu\.be|facebook\.com|fb\.watch)$/i;
+
+/** A numeric entity's character; one past Unicode's range (fromCodePoint would throw) stays as written. */
+const cp = (n: number, raw: string) => (Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : raw);
+
+/** HTML entities in a meta tag's content: named basics plus numeric (&#39; &#x2F;). */
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&#x([0-9a-f]+);/gi, (m, h: string) => cp(parseInt(h, 16), m))
+    .replace(/&#(\d+);/g, (m, d: string) => cp(Number(d), m))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&');
+}
+
+/** The caption of a video page, from its meta tags (longest of og:/twitter:/plain description, plus the title). */
+function videoCaption(html: string): string | null {
+  const metas = [...html.matchAll(/<meta\b[^>]*>/gi)].map((m) => m[0]);
+  const attr = (tag: string, name: string) => tag.match(new RegExp('\\b' + name + '\\s*=\\s*("([^"]*)"|\'([^\']*)\')', 'i'));
+  const texts: string[] = [];
+  let title = '';
+  for (const tag of metas) {
+    const key = (attr(tag, 'property') ?? attr(tag, 'name'))?.slice(2).find((v) => v != null)?.toLowerCase() ?? '';
+    const content = attr(tag, 'content')?.slice(2).find((v) => v != null);
+    if (!content) continue;
+    if (key === 'og:description' || key === 'description' || key === 'twitter:description') texts.push(decodeEntities(content));
+    else if (key === 'og:title' && !title) title = decodeEntities(content);
+  }
+  const caption = texts.sort((a, b) => b.length - a.length)[0]?.trim() ?? '';
+  // Under ~40 characters is a "Watch this video on TikTok" line, not a recipe.
+  if (caption.length < 40) return null;
+  return [title && `Title: ${title}`, caption].filter(Boolean).join('\n').slice(0, MAX_RECIPE_TEXT);
+}
+
 /**
  * A recipe page as text. Most recipe sites publish a schema.org Recipe in JSON-LD (it's what
  * Google reads), so that comes first: name, yield, ingredient lines, steps. Otherwise the page
@@ -181,9 +219,11 @@ async function readRecipePage(raw: string): Promise<string | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   let html = '';
+  let video = VIDEO_HOST.test(url.hostname);
   try {
     const res = await fetch(url.toString(), { signal: ctrl.signal, redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 (compatible; DOSR-AI recipe import)', accept: 'text/html' } });
     if (!res.ok || privateHost(new URL(res.url).hostname)) return null;
+    video = video || VIDEO_HOST.test(new URL(res.url).hostname); // a short link (vm.tiktok.com) lands here
     const reader = res.body?.getReader();
     if (!reader) return null;
     const chunks: Uint8Array[] = [];
@@ -207,6 +247,11 @@ async function readRecipePage(raw: string): Promise<string | null> {
   } finally {
     clearTimeout(timer);
   }
+
+  // D17: a Reel / TikTok / Short is a video page: the recipe, when there is one, is in its caption, which
+  // the page carries in its meta tags (og:description, description, twitter:description). The tag strip
+  // below would throw those away, so read them first. No caption = null (the app says "no written recipe").
+  if (video) return videoCaption(html);
 
   // JSON-LD first.
   const blocks = [...html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);

@@ -21,6 +21,7 @@ import { haptic } from '../../lib/haptics';
 import { FOOD_DB, portionMult, portionOf, servGrams, type Food } from '../../lib/foods';
 import { isBarcode, lookupBarcode, ownFoodForBarcode, searchFoods, type FoodSourceId } from '../../lib/foodSearch';
 import { LabelFoodForm } from './LabelFoodForm';
+import { foodCheck } from '../../lib/foodCheck';
 import { rankLocal } from '../../lib/quickParse';
 import { MACROS, dominantMacro, macroOf, type Macro, type Totals } from '../../lib/nutritionPlan';
 import { recipeTotals, useKitchen, type Recipe } from '../../lib/kitchen';
@@ -605,6 +606,8 @@ function SizeCard({
 }) {
   const k = useKit();
   const m = macroOf(macro);
+  // D17: numbers that can't be right (or an entry over 3,000 cal) say so before Add; Add still works.
+  const check = foodCheck(food, servings);
   const g1 = servGrams(food);
   const portion = portionOf(food);
   const pm = portionMult(food);
@@ -643,8 +646,9 @@ function SizeCard({
             {food.source === 'usda' ? ' · USDA' : ''}
           </Text>
         </View>
-        {fillsIt ? <Tag text="Fills it" color={m.color} textColor={A.ink} /> : null}
+        {check ? <Tag text="Check this" color={A.amber} textColor={A.ink} /> : fillsIt ? <Tag text="Fills it" color={m.color} textColor={A.ink} /> : null}
       </Pressable>
+      {check ? <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.amber }}>{check}</Text> : null}
 
       <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
         {quick.map((x) => {

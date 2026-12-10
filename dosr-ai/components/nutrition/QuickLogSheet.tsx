@@ -38,6 +38,7 @@ import { RowAlternates, type Alt } from './RowAlternates';
 import { useWinFeedback } from '../winFeedback';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { aiFail, photoToText } from '../../lib/nutritionAi';
+import { foodCheck } from '../../lib/foodCheck';
 import { haptic } from '../../lib/haptics';
 import { useAppData } from '../../lib/AppDataContext';
 import { useKitchen } from '../../lib/kitchen';
@@ -569,13 +570,15 @@ export function QuickLogSheet({
                 // "Toast · White Bread": what you said, then what it matched (just the name when they're the same).
                 const label = food ? matchLabel(x.i < EXTRA_BASE ? x.phrase || x.text : undefined, food.name) : null;
                 const open = openRow === x.i && !!food;
+                // D17: a scanned/label/AI number that can't be right, or an entry over 3,000 cal: flagged, never blocked.
+                const check = food ? foodCheck(food, x.servings) : null;
                 return (
                   <View key={x.i} style={{ marginTop: SPACE.xs, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: open ? k.white : k.line }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md }}>
-                      {food && (pantry || x.guessedSize || x.unsure) && (
+                      {food && (check || pantry || x.guessedSize || x.unsure) && (
                         <Tag
-                          text={x.unsure ? 'best guess · tap' : x.guessedSize ? 'guessed size · tap' : 'from pantry'}
-                          color={x.unsure || x.guessedSize ? A.amber : k.accent}
+                          text={check ? 'check this · tap' : x.unsure ? 'best guess · tap' : x.guessedSize ? 'guessed size · tap' : 'from pantry'}
+                          color={check || x.unsure || x.guessedSize ? A.amber : k.accent}
                           textColor={A.ink}
                           style={{ position: 'absolute', top: -12, right: 12, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }}
                         />
@@ -648,6 +651,9 @@ export function QuickLogSheet({
                         </Pressable>
                       )}
                     </View>
+                    {open && check && (
+                      <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.amber, paddingHorizontal: SPACE.md, paddingBottom: SPACE.sm }}>{check}</Text>
+                    )}
                     {open && (
                       <RowAlternates
                         alts={altsFor(x)}
