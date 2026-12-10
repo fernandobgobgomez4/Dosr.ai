@@ -39,8 +39,9 @@ export type LiftSession = {
   cardio?: Cardio;
 };
 
-// Body-weight log entry (Progress screen). Keyed by date — one entry per day.
-export type WeightEntry = { date: string; kg: number };
+// Body-weight log entry (Progress screen). Keyed by date — one entry per day. `source` (E24) marks a
+// weigh-in imported from Apple Health / Health Connect; their own entries have none, and win.
+export type WeightEntry = { date: string; kg: number; source?: string };
 
 // Progress photo (Progress screen). `dataUrl` holds a local file:// URI (and,
 // once cloud sync lands, a Storage path); `weightKg` is a snapshot of the latest

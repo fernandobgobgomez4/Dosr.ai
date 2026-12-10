@@ -23,6 +23,7 @@ import { useToday } from './useToday';
 import { DEFAULT_PLAN as NUTRITION_DEFAULT_PLAN, NUTRITION_PLAN_KEY, isTrainingDay, type NutritionPlan } from './nutritionPlan';
 import { useAppData } from './AppDataContext';
 import { rescheduleWaterNudges } from './waterNudges';
+import { removeHealthWater, writeHealthWater } from './health';
 
 // Water's colour follows the part-colour rule (lib/theme.ts partColors, 11-10): Cyan, or Violet for a
 // Cyan-accent user. Call waterColor() / waterTint(a) at render time; there is no fixed WATER constant.
@@ -335,11 +336,19 @@ export function useWater() {
         stored = t;
         return [...p, { t, oz, ...(kind && kind !== 'water' ? { kind } : {}) }].sort((a, b) => a.t - b.t);
       });
+      // E24: plain water goes to Apple Health / Health Connect when connected (coffee and tea don't).
+      if (!kind || kind === 'water') void writeHealthWater(stored, oz);
       return stored;
     },
     [writeEntries],
   );
-  const remove = useCallback((t: number) => writeEntries((p) => p.filter((e) => e.t !== t)), [writeEntries]);
+  const remove = useCallback(
+    (t: number) => {
+      writeEntries((p) => p.filter((e) => e.t !== t));
+      void removeHealthWater(t);
+    },
+    [writeEntries],
+  );
 
   // Nudges follow the numbers: every change re-plans the rest of today.
   useEffect(() => {

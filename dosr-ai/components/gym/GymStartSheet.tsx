@@ -21,6 +21,7 @@ import { haptic } from '../../lib/haptics';
 import { flushPersistentWrites } from '../../lib/storage';
 import { track } from '../../lib/analytics';
 import { CardioSheet } from '../lifts/CardioSheet';
+import { useStepsToday } from '../../lib/health';
 
 /** focus + forDay (E13): a lift tapped on the Lifts page, on the day the page shows (after a workout ended today
  *  that is today's day, not the next one in the split); Start Gym Mode opens on it. */
@@ -31,6 +32,7 @@ export function GymStartSheet({ above, onClose, onLogOne, focus, forDay }: { abo
   const [repeated, setRepeated] = useState<LiftSession | null>(null);
   const lastRepeatAt = useRef(0);
   const { start, addLift } = useGymActions();
+  const steps = useStepsToday(); // E24: today's steps, when Apple Health / Health Connect is connected
   const [adding, setAdding] = useState(false);
   // Edit mode lives here, not in PlanEditor: "Add a lift" swaps the editor out, and this keeps the
   // user in Edit when they come back (remount audit #1).
@@ -80,7 +82,7 @@ export function GymStartSheet({ above, onClose, onLogOne, focus, forDay }: { abo
   return (
     <LiteSheet
       title={adding ? 'Add a lift' : `${dayName(gymPlan, day)} day`}
-      sub={adding ? `Adds to your ${dayName(gymPlan, day)} day` : `${lead ? `Starts with ${nameOf(lead)}` : `Next in your ${splitName(gymPlan)} plan`} · ${sets} sets · about ${Math.max(10, Math.round(sets * 3.5))} min`}
+      sub={adding ? `Adds to your ${dayName(gymPlan, day)} day` : `${lead ? `Starts with ${nameOf(lead)}` : `Next in your ${splitName(gymPlan)} plan`} · ${sets} sets · about ${Math.max(10, Math.round(sets * 3.5))} min${steps ? ` · ${steps.toLocaleString()} steps today` : ''}`}
       above={adding ? undefined : above}
       onClose={adding ? () => setAdding(false) : onClose}
       footer={

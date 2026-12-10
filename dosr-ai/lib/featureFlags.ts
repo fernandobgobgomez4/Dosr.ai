@@ -1,3 +1,5 @@
+import Constants from 'expo-constants';
+
 // Feature flags — compile-time constants that gate incomplete or v1.1 features.
 // Flip a flag to `true` to re-enable the feature in a later version.
 //
@@ -21,3 +23,9 @@ export const SOCIAL_PLACEHOLDER = false; // visible "coming soon" entry only (no
 // system. Precedence when several are on: SOCIAL_ENABLED > SOCIAL_PLACEHOLDER >
 // LEARN_TAB, and the early-returns in app/(tabs)/social.tsx use that same order.
 export const LEARN_TAB = true; // Learn tab in the 5th slot (educational content)
+
+// Apple Health (iOS) + Health Connect (Android), E24 (lib/health.ts). The ONE switch is HEALTH in
+// app.config.js: it adds or drops the native config (HealthKit entitlement, Health Connect
+// permissions) and sets extra.healthSync, which this reads. So the code can never ask for Health in a
+// build that doesn't have it, and a build without it carries no unused entitlement.
+export const HEALTH_SYNC = Constants.expoConfig?.extra?.healthSync === true;

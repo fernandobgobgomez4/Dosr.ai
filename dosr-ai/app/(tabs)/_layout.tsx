@@ -16,6 +16,7 @@ import { MascotCorner } from '../../components/Mascot';
 import { RouteErrorFallback } from '../../components/ErrorBoundary';
 import { LEARN_TAB, SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../../lib/featureFlags';
 import { useTheme } from '../../lib/ThemeContext';
+import { HealthSync } from '../../lib/health';
 
 // Wraps every tab screen (via the navigator's screenLayout) in the app
 // background — the navigator's scene container defaults to the nav-theme WHITE.
@@ -33,6 +34,7 @@ export default function TabsLayout() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <HealthSync />
       <Tabs
         // Keep all four tab screens ATTACHED natively. The default detaches
         // inactive screens, so every revisit paid a full native re-attach +

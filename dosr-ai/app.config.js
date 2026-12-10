@@ -37,8 +37,38 @@ const withAndroidPush = (config) => {
   return config;
 };
 
+// Apple Health + Health Connect (E24): THE one switch. Off = no HealthKit entitlement, no Health
+// Connect permissions or privacy activity, and the app's code sees extra.healthSync false
+// (lib/featureFlags.ts HEALTH_SYNC), so no row, no ask, no calls. A native change: store build only.
+const HEALTH = true;
+const PRIVACY_URL = 'https://fernandobgobgomez4.github.io/Dosr-ai-legal/privacy-policy';
+const HEALTH_PERMISSIONS = ['READ_WEIGHT', 'READ_STEPS', 'READ_EXERCISE', 'WRITE_EXERCISE', 'WRITE_HYDRATION'].map((p) => `android.permission.health.${p}`);
+const withHealth = (config) => {
+  // minSdk 26 stays either way: react-native-health-connect is still installed and autolinked when the
+  // switch is off, and its client library needs Android 8+.
+  const base = { ...config, extra: { ...(config.extra || {}), healthSync: HEALTH }, plugins: [...(config.plugins || []), ['expo-build-properties', { android: { minSdkVersion: 26 } }]] };
+  if (!HEALTH) return base;
+  config = base;
+  return {
+    ...config,
+    android: { ...(config.android || {}), permissions: [...((config.android && config.android.permissions) || []), ...HEALTH_PERMISSIONS] },
+    plugins: [
+      ...(config.plugins || []),
+      [
+        '@kingstinct/react-native-healthkit',
+        {
+          NSHealthShareUsageDescription: 'DOSR-AI reads your weigh-ins, steps and workouts so your progress and plan use them.',
+          NSHealthUpdateUsageDescription: 'DOSR-AI saves the workouts and water you log here to Apple Health.',
+          background: false,
+        },
+      ],
+      ['./plugins/withHealthConnectPrivacy', { url: PRIVACY_URL }],
+    ],
+  };
+};
+
 module.exports = ({ config: base }) => {
-  const config = withAndroidPush(base);
+  const config = withHealth(withAndroidPush(base));
   const iosClientId = (process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '').trim();
   if (!iosClientId) {
     if (process.env.EAS_BUILD) {

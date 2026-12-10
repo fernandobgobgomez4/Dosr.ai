@@ -14,6 +14,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useAppData } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
+import { removeHealthWorkout, writeHealthCardio } from '../../lib/health';
 import { haptic } from '../../lib/haptics';
 import { flushPersistentWrites } from '../../lib/storage';
 import { track } from '../../lib/analytics';
@@ -60,7 +61,8 @@ export function CardioSheet({ inline, enter, onClose, onBack, onDone }: { inline
     setLiftSessions((prev) => [...prev, s].sort((a, b) => a.date.localeCompare(b.date)));
     flushPersistentWrites();
     track('log_added', { kind: 'lift' }); // cardio counts as a lift log in the funnel
-    // TODO(E24): writeHealthCardio({ id: s.id, exerciseId: s.exerciseId, minutes: s.cardio!.min }) from lib/health.ts once feat/e24-health merges.
+    // E24: into Apple Health / Health Connect when connected (ends now; the entry is today's).
+    if (s.cardio) void writeHealthCardio({ id: s.id, exerciseId: s.exerciseId, minutes: s.cardio.min });
   };
   const repeat = () => {
     if (!last) return;
@@ -72,6 +74,7 @@ export function CardioSheet({ inline, enter, onClose, onBack, onDone }: { inline
       haptic('light');
       setLiftSessions((prev) => prev.filter((x) => x.id !== id));
       flushPersistentWrites();
+      void removeHealthWorkout(id);
       setRepeated(null);
       return;
     }

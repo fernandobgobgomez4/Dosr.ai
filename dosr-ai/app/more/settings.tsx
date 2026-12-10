@@ -17,7 +17,7 @@
 import { trackHabit } from '../../lib/habitEvents';
 import { track } from '../../lib/analytics';
 import { isUntouched } from '../../lib/gymPlan';
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { AccentDot } from '../../components/AccentDot';
@@ -31,6 +31,7 @@ import { Backdrop } from '../../components/Backdrop';
 import { useAppData } from '../../lib/AppDataContext';
 import { haptic, setHapticsEnabled, useHapticsEnabled } from '../../lib/haptics';
 import { notice } from '../../lib/dialogs';
+import { HEALTH_NAME, connectHealth, disconnectHealth, healthAvailable, useHealth } from '../../lib/health';
 import { Icon } from '../../components/Icon';
 import { ENTITLEMENT_ID, useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePanda } from '../../components/Panda';
@@ -79,6 +80,15 @@ export default function SettingsScreen() {
   const router = useRouter();
   const hapticsOn = useHapticsEnabled();
   const { colors, accentKey, setAccentKey, themeKey, setThemeKey } = useTheme();
+  const health = useHealth();
+  const [healthOk, setHealthOk] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void healthAvailable().then((ok) => live && setHealthOk(ok));
+    return () => {
+      live = false;
+    };
+  }, []);
   const onAccent = useOnAccent();
   const {
     unitSystem,
@@ -518,6 +528,44 @@ export default function SettingsScreen() {
             {gymPlan.level == null ? 'Not set yet. ' : ''}Sets where new lifts start. Your logs and edited days stay as they are.
           </Text>
         </View>
+
+        {/* Apple Health / Health Connect (E24): one row, only on a phone that has it. */}
+        {healthOk && (
+          <View>
+            <SectionTitle text="Health" colors={colors} />
+            <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+              <View style={{ flex: 1 }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>{HEALTH_NAME}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+                  Sends your workouts and water. Brings in your weigh-ins and steps.
+                </Text>
+              </View>
+              <Toggle
+                on={health.connected}
+                label={HEALTH_NAME}
+                onToggle={() => {
+                  haptic('light');
+                  if (health.connected) {
+                    void disconnectHealth();
+                    return;
+                  }
+                  void connectHealth().then((ok) => {
+                    if (!ok)
+                      notice({
+                        title: `${HEALTH_NAME} isn't connected`,
+                        body: Platform.OS === 'android' ? 'Allow at least one item in Health Connect, then try again. If it asks, update Health Connect first.' : 'Try again, and allow the items you want in the sheet.',
+                      });
+                  });
+                }}
+              />
+            </View>
+            {health.connected && Platform.OS === 'ios' && (
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: SPACE.sm, lineHeight: 16 }}>
+                Off stops DOSR-AI reading and writing. To change what it can see, open the Health app, then Sharing, then Apps.
+              </Text>
+            )}
+          </View>
+        )}
 
         {/* Accent Color */}
         <View>

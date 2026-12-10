@@ -15,6 +15,7 @@ import { localDateStr } from '../../lib/dates';
 import { startRest, endRest } from '../../lib/restTimer';
 import { haptic } from '../../lib/haptics';
 import { track } from '../../lib/analytics';
+import { noteWorkoutForHealthAsk, writeHealthWorkout } from '../../lib/health';
 import { useReviewPrompt } from '../../lib/reviewPrompt';
 import { applyPending, lastTop, liftsFor, nextDay, type DayKey, type PlanLift } from '../../lib/gymPlan';
 import {
@@ -243,6 +244,12 @@ export function useGymActions() {
       endRest();
       endWorkout(quiet);
       track('gym_mode', { action: allDone(w) ? 'finish' : logged ? 'end_early' : 'end_empty' });
+      // E24: a workout with logged sets goes to Apple Health / Health Connect (when connected), and a
+      // first one queues the one "connect" ask, shown on Home once the summary closes.
+      if (logged) {
+        void writeHealthWorkout({ id: w.id, kind: 'strength', start: new Date(w.startedAt), end: new Date(w.lastSetAt ?? Date.now()) });
+        if (!quiet) noteWorkoutForHealthAsk();
+      }
       // A PR this workout: the store rating ask, the same one the Log a lift sheet makes. It waits for
       // the end (nothing pops up mid-workout) and lands after the summary; its own gates decide if it shows.
       // Only a PR that beat a real earlier best asks (a lift's first session is a PR too, but not this moment).
