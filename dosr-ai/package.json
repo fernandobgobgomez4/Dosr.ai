@@ -86,5 +86,12 @@
     "eslint-config-expo": "~10.0.0",
     "typescript": "~5.9.2"
   },
-  "private": true
+  "private": true,
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "exclude": ["@kingstinct/react-native-healthkit", "@react-native-healthkit/core"]
+      }
+    }
+  }
 }
