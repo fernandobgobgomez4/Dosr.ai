@@ -18,6 +18,7 @@ import { LIFT_EXERCISES, sessionBest1RM } from '../../lib/lifts';
 import { ALL_MARKERS, judgeMarker } from '../../lib/bloodworkPanels';
 import { bpBand, ratePctPerWeek, trendSeries, type ScoreInput } from '../../lib/progress/score';
 import { dayOffset } from '../../lib/progress/useProgress';
+import { LearnText } from '../learn/LearnText';
 import { FEEL_LABEL } from '../../lib/progress/copy';
 import { bladeColor, mixHex } from './Shutter';
 
@@ -154,7 +155,9 @@ export function StrengthChart({ input }: { input: ScoreInput }) {
           </View>
         );
       })}
-      <Text style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: SIZE.xs }}>Estimated one-rep max. Each lift sits on its own scale, so small lifts aren’t dwarfed by big ones.</Text>
+      <LearnText style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: SIZE.xs }}>
+        {'Estimated [[one-rep max|1RM]]. Each lift sits on its own scale, so small lifts aren’t dwarfed by big ones.'}
+      </LearnText>
     </View>
   );
 }

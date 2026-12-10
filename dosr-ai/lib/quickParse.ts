@@ -129,6 +129,8 @@ const SYNONYMS: [string, string][] = [
   ['fruit salad', 'Fruit Salad'],
   ['potato salad', 'Potato Salad'],
   ['tuna salad', 'Tuna Salad'],
+  ['tuna salad sandwich', 'Tuna Salad Sandwich'],
+  ['tuna sandwich', 'Tuna Salad Sandwich'],
   ['greens', 'Spinach (raw)'],
   ['lettuce', 'Romaine Lettuce'],
   ['spinach', 'Spinach (raw)'],
@@ -236,12 +238,22 @@ function synonymMatch(phrase: string[], foods: Food[]): Food | null {
 //   0.25 the name is the words once plain words (cooked, whole, raw…) and brackets drop
 //        ("chicken breast" = Chicken Breast (cooked), "oats" = Rolled Oats (dry))
 //   0.5  the plain-word synonym, when its words are all that was said ("toast" = White Bread)
-//   1    the name starts with the words · 2 they're whole words in it
+//   1    the name starts with the words · 2 they're whole words in it (rankLocal sorts a tier-1 name that is the
+//        words + one dish word at 2.2: "potato" → Potato Chips, Potato Salad after Red Potato)
 //   2.5  still typing: a name word starts with the last word ("chi" = Chicken…), kept in the list's
 //        own order (most-used foods first, recent ones first), as before
 //   3    the text is somewhere in the name (or a real brand; "Generic" never counts)
 // Ties: the synonym's row ("eggs" = Whole Eggs before Egg White), USDA plain rows, then the shorter
 // name. "toast" used to open on Avocado Toast (12-07).
+// D15: a name that is the words plus one dish word ("potato" → Potato Chips, Potato Salad) is a different food:
+// in the list it sorts at 2.2, after the kinds of it (Red Potato, Sweet Potato, tier 2). Ordering only: localTier
+// keeps tier 1 for it, so splitOn ("turkey on rye") and sureTier are unchanged. Never when the dish word was said too.
+const DISH_HEAD = new Set(['chips', 'salad', 'soup', 'sticks', 'pie', 'cake', 'fries', 'skins', 'casserole', 'sandwich', 'sauce', 'dip', 'crisps', 'snacks'].map(stem));
+const dishOf = (text: string, f: Food) => {
+  const { q } = queryOf(text);
+  const { name } = tokensOf(f);
+  return name.length === q.length + 1 && DISH_HEAD.has(name[q.length]);
+};
 type Query = { text: string; want: string[]; q: string[]; last: string; head: string[]; syn: string | null };
 let lastQuery: Query | null = null;
 // Worked out once per search, not once per food (rankLocal runs over ~700 foods per keystroke).
@@ -283,7 +295,7 @@ export function rankLocal(text: string, foods: Food[]): Food[] {
   const { syn } = queryOf(text);
   const isSyn = (f: Food) => (syn && f.name.toLowerCase() === syn ? 0 : 1);
   return foods
-    .map((f, i) => ({ f, i, t: localTier(text, f) }))
+    .map((f, i) => { const t = localTier(text, f); return { f, i, t: t === 1 && dishOf(text, f) ? 2.2 : t }; })
     .filter((x) => x.t >= 0)
     .sort((a, b) => a.t - b.t || (a.t >= 2.5 ? a.i - b.i : 0) || isSyn(a.f) - isSyn(b.f) || plainness(a.f) - plainness(b.f) || tokensOf(a.f).name.length - tokensOf(b.f).name.length || a.f.name.length - b.f.name.length || a.i - b.i)
     .map((x) => x.f);

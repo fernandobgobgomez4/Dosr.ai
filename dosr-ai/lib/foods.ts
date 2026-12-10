@@ -773,6 +773,9 @@ export const FOOD_DB: Food[] = [
   // so 1/2 cup = 138 g); Tuna salad, made with mayonnaise (FDC 2706828; 1 cup = 238 g, so 1/2 cup = 119 g).
   { id: 'f975', name: 'Potato Salad', brand: 'Generic', serv: '100g', cal: 168, p: 1.5, c: 15.8, f: 11.1, fib: 1.5, cat: 'carb', portion: { label: '1/2 cup', grams: 138 } },
   { id: 'f976', name: 'Tuna Salad', brand: 'Generic', serv: '100g', cal: 194, p: 10.1, c: 2.9, f: 15.8, fib: 0.4, cat: 'protein', portion: { label: '1/2 cup', grams: 119 } },
+  // D15: "tuna salad sandwich" kept the tuna salad and dropped the bread. USDA FNDDS 2021-2023 (published 2024-10-31),
+  // per 100 g: Tuna salad sandwich on white (FDC 2707034; 1 regular = 180 g).
+  { id: 'f977', name: 'Tuna Salad Sandwich', brand: 'Generic', serv: '100g', cal: 218, p: 9.9, c: 18.3, f: 11.8, fib: 1, cat: 'protein', portion: { label: '1 sandwich', grams: 180 } },
 ];
 
 // ── Serving-size intelligence ────────────────────────────────────────────────
