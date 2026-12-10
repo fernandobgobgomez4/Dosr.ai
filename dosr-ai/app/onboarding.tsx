@@ -1975,7 +1975,8 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
     <>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealRank, { color: partColor[k] }]}>{RANK[k]}</Text>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealTitle, { color: k === firstKey ? colors.white : colors.text }]} numberOfLines={2}>
+        {/* E18 (his words): the card's wording in its suit colour, as the Hand above wears it. */}
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealTitle, { color: partColor[k] }]} numberOfLines={2}>
           {rows[k][0]}
         </Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealSub, { color: colors.mutedHi }]}>{rows[k][1]}</Text>
@@ -2024,7 +2025,7 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
       </Card>
       {onPro && (
         <Reveal delay={base && base + 900 + order.length * 120 + 120} style={{ marginTop: SPACE.lg }}>
-          <PlanProRows focus={focus} onPress={onPro} />
+          <PlanProRows focus={focus} tints={partColor} lead={firstKey} onPress={onPro} />
         </Reveal>
       )}
       {sheet && open && (

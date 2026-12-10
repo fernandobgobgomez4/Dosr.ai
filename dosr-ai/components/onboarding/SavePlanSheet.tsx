@@ -8,6 +8,9 @@
 // an account offers to sign in with it right here. Continuing under the agree line accepts the
 // disclaimer, as on the sign-in and sign-up screens.
 //
+// E18 (D14 lab HACNxsZJPe8NGKGgqJgora, his pick P1): "Keep your plan", with the plan's four numbers
+// (PlanStrip) so the ask names what it keeps, and "Free" up front. The real Apple / Google buttons.
+//
 // `onAccount` runs once an account exists (a session, or an email sign-up waiting on its link);
 // app/onboarding.tsx then saves the plan onto it and carries on to where they were headed.
 import React, { useState } from 'react';
@@ -17,6 +20,7 @@ import { Pressable } from '../Pressable';
 import { SocialSignIn, socialShown } from '../SocialSignIn';
 import { AppTextInput, fieldLabel, fieldStyle } from '../Input';
 import { Btn, Sheet, SheetTitle } from '../nutrition/kit';
+import { PlanStrip } from './PlanStrip';
 import { useTheme } from '../../lib/ThemeContext';
 import { useEmailSignUp } from '../../lib/emailSignUp';
 import { usePersistentState } from '../../lib/storage';
@@ -105,10 +109,11 @@ export function SavePlanSheet({ onClose, onAccount }: { onClose: () => void; onA
   return (
     <Sheet onClose={busy ? () => {} : onClose} top="full">
       <SheetTitle
-        title="Save your plan"
-        sub="One tap. Your plan, logs and streak live on your account, so a new phone never loses them."
+        title="Keep your plan"
+        sub="Free. Your plan, logs and streak live on your account, so a new phone never loses them."
         onClose={onClose}
       />
+      <PlanStrip />
       <SocialSignIn mode="save-plan" stay divider={false} onBusyChange={setBusy} onSignedIn={afterSocial} />
       {emailOpen ? (
         <View style={{ gap: SPACE.md }}>
