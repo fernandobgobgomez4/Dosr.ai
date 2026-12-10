@@ -13,6 +13,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Pressable } from '../Pressable';
+import { Icon } from '../Icon';
 import { DatePickerField } from '../DatePickerField';
 import { useTheme } from '../../lib/ThemeContext';
 import { useOnAccent } from '../nutrition/kit';
@@ -64,6 +65,18 @@ function exifDay(exif: Record<string, unknown> | null | undefined, today: string
   if (!m) return null;
   const d = `${m[1]}-${m[2]}-${m[3]}`;
   return d > '1990-01-01' && d <= today ? d : null;
+}
+
+/** E27 (12-10): a progress photo or a check-in is a log; it keeps the day's flame (lib/useStreak.ts). Said plainly
+ *  wherever one is added. */
+export function KeepsFlame({ style }: { style?: object }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm }, style]}>
+      <Icon name="flame" size={14} color={colors.amber} strokeWidth={2.2} />
+      <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.xs }}>Keeps your flame</Text>
+    </View>
+  );
 }
 
 export type PickedPhoto = { id: string; date: string; /** false = a library photo with no date in it: ask. */ dated: boolean };
@@ -220,7 +233,10 @@ export function CheckInSheet({ last, editing, onSave, onClose }: { last?: CheckI
         })}
       </View>
 
-      <Text style={[s.label, { color: colors.mutedHi, marginTop: SPACE.lg }]}>PHOTO · ONLY YOU CAN SEE IT</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACE.lg, marginBottom: SPACE.sm }}>
+        <Text style={[s.label, { color: colors.mutedHi, marginTop: 0, marginBottom: 0 }]}>PHOTO · ONLY YOU CAN SEE IT</Text>
+        <KeepsFlame />
+      </View>
       {photoId ? (
         <View style={[s.row, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
           <Text style={{ color: colors.emHi, fontFamily: fonts.semibold, fontSize: SIZE.sm, flex: 1 }}>{photoIsOld ? 'Photo on this check-in' : 'Photo added to your time-lapse'}</Text>

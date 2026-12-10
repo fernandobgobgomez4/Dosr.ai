@@ -1,7 +1,6 @@
-// History's two sections (11-05 wheel rework): the History wedge now covers
-// everything you've logged about your body — Doses (app/more/history.tsx) and
-// Safety (symptoms + interactions, app/more/safety.tsx), which lost its own
-// wedge. Two big text tabs with an underline, so it reads as a section switch,
+// History's sections (11-05 wheel rework; E27 12-10): History (every log, the binder,
+// components/history/HistoryHome.tsx), Pins (the dose log, app/more/history.tsx?tab=pins) and
+// Safety (symptoms + interactions, app/more/safety.tsx), which lost its own wedge. Two big text tabs with an underline, so it reads as a section switch,
 // distinct from each screen's own pill strip underneath.
 import React from 'react';
 import { Text, View } from 'react-native';
@@ -12,11 +11,12 @@ import { SIZE, SPACE, fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 
 const SECTIONS = [
-  { id: 'doses', l: 'Pins', route: '/more/history' },
+  { id: 'all', l: 'History', route: '/more/history' },
+  { id: 'doses', l: 'Pins', route: '/more/history?tab=pins' },
   { id: 'safety', l: 'Safety', route: '/more/safety' },
 ] as const;
 
-export function HistorySwitch({ active }: { active: 'doses' | 'safety' }) {
+export function HistorySwitch({ active }: { active: 'all' | 'doses' | 'safety' }) {
   const { colors } = useTheme();
   const router = useRouter();
   return (

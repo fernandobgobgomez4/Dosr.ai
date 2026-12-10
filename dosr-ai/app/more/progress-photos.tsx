@@ -16,7 +16,7 @@ import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { localDateStr } from '../../lib/dates';
 import { useAppData } from '../../lib/AppDataContext';
-import { PSheet, pickProgressPhoto, redateProgressPhoto, weightOnDay } from '../../components/progress/Sheets';
+import { KeepsFlame, PSheet, pickProgressPhoto, redateProgressPhoto, weightOnDay } from '../../components/progress/Sheets';
 import { DatePickerField } from '../../components/DatePickerField';
 import type { ProgressPhoto } from '../../lib/lifts';
 import { deleteProgressPhotoCloud } from '../../lib/progressSync';
@@ -171,6 +171,7 @@ export default function ProgressPhotos() {
           </Pressable>
         ))}
       </View>
+      <KeepsFlame style={{ marginTop: SPACE.sm }} />
 
       {ask && (
         <PSheet title="When was this taken?" sub="This photo has no date in it. Pick the day so it sits in the right place in your time-lapse." onClose={() => setAsk(null)}>

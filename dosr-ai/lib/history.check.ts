@@ -1,6 +1,6 @@
 // Sanity checks for lib/history.ts. Run: npx tsx lib/history.check.ts
 // Not shipped (no screen imports it).
-import { compoundsOf, daysWith, foodTotals, historyDays, liftTotals, mealsOf } from './history';
+import { compoundsOf, daysWith, foodTotals, historyDays, liftTotals, mealsOf, withTodayWater } from './history';
 import type { Food } from './foods';
 
 let fails = 0;
@@ -15,7 +15,7 @@ const foods: Record<string, Food> = {
 ok(historyDays({ doses: [], liftSessions: [], nutritionLogs: [], findFood: () => undefined, waterHistory: {} }).length === 0, 'empty: no days');
 
 // 2. Every type on one day, and a second day with only water.
-const days = historyDays({
+const input: Parameters<typeof historyDays>[0] = {
   doses: [
     { id: 2, peptide: 'TB-500', date: '2026-12-09', time: '20:00', route: 'SubQ' },
     { id: 1, peptide: 'BPC-157', date: '2026-12-09', time: '08:00', route: 'SubQ', site: 'abd-ul' },
@@ -33,7 +33,8 @@ const days = historyDays({
   findFood: (id) => foods[id],
   waterHistory: { '2026-12-09': 96, '2026-12-08': 64, '2026-12-07': 0 },
   waterToday: { date: '2026-12-10', entries: [{ t: 1, oz: 16 }], totalOz: 16 },
-});
+};
+const days = historyDays(input);
 ok(days.map((d) => d.date).join() === '2026-12-10,2026-12-09,2026-12-08', 'days newest first; a 0 oz day is not a day');
 const d9 = days[1];
 ok(d9.parts.join() === 'dose,lift,food,water', 'full day: all four parts in Hand order');
@@ -50,6 +51,15 @@ ok(d9.water?.oz === 96, 'past water from history');
 ok(days[0].parts.join() === 'water' && days[0].water?.entries.length === 1, "today's water from today's sips");
 ok(days[2].parts.join() === 'water', 'a water-only day still counts');
 ok(daysWith(days, 'water', '2026-12-08') === 3 && daysWith(days, 'dose', '2026-12-10') === 0, 'daysWith counts from a day');
+
+// withTodayWater (the hook's two-step build) gives the same days as one pass.
+{
+  const { waterToday, ...rest } = { ...input };
+  const two = withTodayWater(historyDays(rest), waterToday);
+  ok(JSON.stringify(two) === JSON.stringify(days), "two-step build (today's water on top) matches one pass");
+  const onDay = withTodayWater(historyDays(rest), { date: '2026-12-09', entries: [], totalOz: 20 });
+  ok(onDay.find((d) => d.date === '2026-12-09')?.water?.oz === 20, "today's water replaces a day's total, never adds");
+}
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

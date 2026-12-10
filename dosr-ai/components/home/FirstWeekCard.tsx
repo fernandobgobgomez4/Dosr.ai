@@ -13,6 +13,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData, useLiftSessions, useFoodLogs } from '../../lib/AppDataContext';
+import { useCheckIns } from '../../lib/progress/checkins';
 import { useProfile } from '../../lib/profile';
 import { useWater } from '../../lib/water';
 import { usePersistentState } from '../../lib/storage';
@@ -48,7 +49,8 @@ export function FirstWeekCard({ onLog }: { onLog: () => void }) {
 function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: string; onLog: () => void }) {
   const { colors, themeKey } = useTheme();
   const router = useRouter();
-  const { doses, weights, symptomEntries, siteLogs } = useAppData();
+  const { doses, weights, symptomEntries, siteLogs, progressPhotos } = useAppData();
+  const { checkins } = useCheckIns();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const water = useWater();
@@ -70,13 +72,15 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
       ...(weights || []).map((l) => l.date.slice(0, 10)),
       ...(symptomEntries || []).map((l) => l.date.slice(0, 10)),
       ...(siteLogs || []).map((l) => l.date.slice(0, 10)),
+      ...(progressPhotos || []).map((p) => p.date.slice(0, 10)), // photos and check-ins seal a day too (E27)
+      ...(checkins || []).map((c) => c.date.slice(0, 10)),
       ...Object.entries(water.history).filter(([, oz]) => oz > 0).map(([d]) => d),
       ...(water.totalOz > 0 ? [today] : []),
       ...lessonDays,
     ]);
     const days = [...set].filter((d) => d >= since && d <= today);
     return { habitDays: Math.min(GUIDE_LAST_DAY, days.length), loggedToday: set.has(today) };
-  }, [doses, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water.history, water.totalOz, lessonDays, today, since]);
+  }, [doses, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, progressPhotos, checkins, water.history, water.totalOz, lessonDays, today, since]);
 
   // The seal: once per day, the first time the card sees today logged. Logged
   // while the card is up, it plays now; logged elsewhere (the notification's

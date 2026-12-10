@@ -169,7 +169,7 @@ export function CompoundsTop({ next, vials }: { next: { day: string; compound: s
 
       {recent.length > 0 && (
         <>
-          <Label colors={colors} text="Recent pins" right="All pins" onRight={() => router.push('/more/history' as never)} />
+          <Label colors={colors} text="Recent pins" right="All pins" onRight={() => router.push('/more/history?tab=pins' as never)} />
           <View style={card}>
             {recent.map((d, i) => {
               const where = spotName(d.site);

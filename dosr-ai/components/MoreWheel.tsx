@@ -57,7 +57,7 @@ export type WheelItem = { route: string; l: string; c: string; ic: IconName };
 export const WHEEL_ITEMS: WheelItem[] = [
   { route: 'profile',  l: 'You',      c: C.violet, ic: 'user' },
   { route: 'calc',     l: 'Calc',     c: C.em, ic: 'calc' },
-  { route: 'history',  l: 'Pins',     c: ACCENTS.violet.hi, ic: 'body' },
+  { route: 'history',  l: 'History',  c: ACCENTS.violet.hi, ic: 'body' },
   { route: 'training', l: 'Lifts',    c: C.cyan, ic: 'activity' },
   { route: 'stacks',   l: 'Compounds', c: C.emHi, ic: 'rotate' },
   { route: 'labs',     l: 'Labs',     c: ACCENTS.rose.hi, ic: 'droplet' },

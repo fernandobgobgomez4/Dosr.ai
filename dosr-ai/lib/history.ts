@@ -98,6 +98,20 @@ export function historyDays(x: HistoryInput): HistoryDay[] {
 
 const mins = (t: string) => { const [h, m] = t.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 
+/** Today's water folded onto days built without it: only today's day is copied, so a sip doesn't rebuild
+ *  the whole history (E27 verifier). Same result as passing `waterToday` to historyDays. */
+export function withTodayWater(days: HistoryDay[], t: HistoryInput['waterToday']): HistoryDay[] {
+  if (!t?.date || !(t.totalOz > 0)) return days;
+  const water = { oz: Math.round(t.totalOz), entries: t.entries };
+  const i = days.findIndex((d) => d.date === t.date);
+  const base: HistoryDay = i >= 0 ? days[i] : { date: t.date, dose: [], lift: [], food: [], water: null, parts: [] };
+  const next: HistoryDay = { ...base, water };
+  next.parts = HISTORY_PARTS.filter((p) => (p === 'water' ? true : next[p].length > 0));
+  if (i >= 0) return [...days.slice(0, i), next, ...days.slice(i + 1)];
+  const at = days.findIndex((d) => d.date < t.date);
+  return at < 0 ? [...days, next] : [...days.slice(0, at), next, ...days.slice(at)];
+}
+
 /** A day's food totals, summed raw and rounded once (kcal whole, protein to 0.1 g). */
 export function foodTotals(items: FoodItem[]) {
   const t = items.reduce((a, f) => ({ kcal: a.kcal + f.kcal, p: a.p + f.p }), { kcal: 0, p: 0 });

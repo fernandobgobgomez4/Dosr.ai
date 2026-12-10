@@ -3,21 +3,24 @@
 // (computeStreak): any log keeps a day alive, an overdue scheduled dose breaks it.
 // A finished Learn lesson is a log too (F1, his 12-05 pick): it keeps its day alive, and since
 // days are counted once, two lessons in a day still count once. No separate lesson streak.
+// A progress photo or a weekly check-in is a log too (E27, 12-10): it keeps its day alive, the day it's dated.
 import { useCallback, useMemo } from 'react';
 import { useAppData, useWaterCount, useLiftSessions, useFoodLogs } from './AppDataContext';
 import { localDateStr } from './dates';
 import { useToday } from './useToday';
 import { useLessonReadDates } from './learn/progress';
+import { useCheckIns } from './progress/checkins';
 import { computeStreak, computeStreakDetail, type Dose, type StreakDetail, type StreakExtras } from './streak';
 
 export function useStreak(): { streak: number; detail: StreakDetail; streakWith: (dose: Dose) => number } {
-  const { doses, protocols, weights, symptomEntries, siteLogs } = useAppData();
+  const { doses, protocols, weights, symptomEntries, siteLogs, progressPhotos } = useAppData();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const { water, waterDate } = useWaterCount();
   // A new day re-reads the streak even when no data changed (Home audit 11-21 #1).
   const today = useToday();
   const lessonDays = useLessonReadDates();
+  const { checkins } = useCheckIns();
 
   const extras = useMemo<StreakExtras>(
     () => ({
@@ -31,10 +34,12 @@ export function useStreak(): { streak: number; detail: StreakDetail; streakWith:
         // Water keeps only today's count, so it can only keep today alive.
         ...(water > 0 && waterDate === localDateStr() ? [waterDate] : []),
         ...lessonDays,
+        ...(progressPhotos || []).map((p) => p.date),
+        ...(checkins || []).map((c) => c.date),
       ],
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- today re-runs it on a new day
-    [protocols, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water, waterDate, lessonDays, today],
+    [protocols, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water, waterDate, lessonDays, progressPhotos, checkins, today],
   );
 
   const detail = useMemo(() => computeStreakDetail(doses || [], extras), [doses, extras]);

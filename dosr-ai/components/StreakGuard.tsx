@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as Notifications from 'expo-notifications';
 import { useAppData, useWaterCount, useLiftSessions, useFoodLogs } from '../lib/AppDataContext';
+import { useCheckIns } from '../lib/progress/checkins';
 import { useStreak } from '../lib/useStreak';
 import { useLessonReadDates } from '../lib/learn/progress';
 import { localDateStr, parseLocalDate } from '../lib/dates';
@@ -37,7 +38,8 @@ async function cancelStreakNudges() {
 }
 
 export function StreakGuard() {
-  const { doses, weights, symptomEntries, siteLogs, hydrated } = useAppData();
+  const { doses, weights, symptomEntries, siteLogs, progressPhotos, hydrated } = useAppData();
+  const { checkins } = useCheckIns();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const { water, waterDate } = useWaterCount();
@@ -58,9 +60,11 @@ export function StreakGuard() {
       ...(weights || []).map((l) => l.date),
       ...(symptomEntries || []).map((l) => l.date),
       ...(siteLogs || []).map((l) => l.date),
+      ...(progressPhotos || []).map((p) => p.date), // a photo or check-in keeps the day too (E27, 12-10)
+      ...(checkins || []).map((c) => c.date),
     ];
     return days.some((d) => (d || '').slice(0, 10) === today) || (water > 0 && waterDate === today) || lessonDays.includes(today);
-  }, [doses, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, water, waterDate, lessonDays, today]);
+  }, [doses, nutritionLogs, liftSessions, weights, symptomEntries, siteLogs, progressPhotos, checkins, water, waterDate, lessonDays, today]);
 
   // 1. The evening nudges.
   useEffect(() => {

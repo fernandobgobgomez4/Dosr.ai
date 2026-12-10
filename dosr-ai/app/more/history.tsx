@@ -20,7 +20,7 @@ import {
 import { Pressable } from '../../components/Pressable';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
@@ -38,6 +38,7 @@ import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import type { Dose } from '../../lib/streak';
 import { Backdrop } from '../../components/Backdrop';
 import { HistorySwitch } from '../../components/HistorySwitch';
+import { HistoryHome } from '../../components/history/HistoryHome';
 import { Icon } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { CalendarView } from '../../components/CalendarView';
@@ -875,7 +876,39 @@ const DoseRow = React.memo(function DoseRow({
 });
 
 // ── Screen ───────────────────────────────────────────────────────────────────
-export default function DoseLogScreen() {
+// E27 (12-10): the wedge opens History, every log as the binder (free). Pins, the dose log below, is
+// the ?tab=pins section of the same route, so the switch, back button and deep links stay one screen.
+export default function HistoryScreen() {
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  return tab === 'pins' ? <DoseLogScreen /> : <AllHistory />;
+}
+
+function AllHistory() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Backdrop />
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 138 /* own geometry: clears the tab bar */, gap: SPACE.md }} showsVerticalScrollIndicator={false}>
+          <View style={{ gap: SPACE.sm }}>
+            <Pressable onPress={() => router.back()} hitSlop={6} accessibilityRole="button" accessibilityLabel="Go back" style={{ width: 36, height: 36, borderRadius: RADIUS.md, backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
+            </Pressable>
+            <View style={{ alignItems: 'center', marginTop: 2 }}>
+              <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 1.1, textTransform: 'uppercase' }}>{"Everything you've logged"}</Text>
+              <Text style={{ fontSize: SIZE.xxl, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, lineHeight: 30.8, marginTop: SPACE.xs, letterSpacing: -0.84 }}>History</Text>
+            </View>
+          </View>
+          <HistorySwitch active="all" />
+          <HistoryHome />
+        </ScrollView>
+      </SafeAreaView>
+    </View>
+  );
+}
+
+function DoseLogScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const { doses, removeDose, editDose, addDose, setSiteLogs, siteLogs } = useAppData();
