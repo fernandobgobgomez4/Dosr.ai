@@ -29,7 +29,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { useAppData, type ChatMessage , SocialPost, PostComment, Protocol } from '../../lib/AppDataContext';
+import { useAppData, type ChatMessage, SocialPost, PostComment, Protocol, useStack } from '../../lib/AppDataContext';
 
 import { haptic } from '../../lib/haptics';
 import { uploadImage } from '../../lib/storageUploads';
@@ -157,7 +157,7 @@ function PostCard({
   onToggleReplyLike: (commentId: string, replyId: string) => void;
 }) {
   const { colors } = useTheme();
-  const { protocols } = useAppData();
+  const { protocols } = useStack();
   const [showComments, setShowComments] = useState(false);
   const [draft, setDraft] = useState('');
   const [menuAnchor, setMenuAnchor] = useState<AnchorRect | null>(null);
@@ -921,7 +921,7 @@ type Counts = Record<string, { likes: number; copies: number }>;
 
 function TemplatesTab() {
   const { colors } = useTheme();
-  const { protocols, addProtocol } = useAppData();
+  const { protocols, addProtocol } = useStack();
 
   const [adopted, setAdopted] = useState<Set<string>>(() => new Set());
   // Templates this user has ALREADY been counted as an adopter of — re-copying
@@ -1402,7 +1402,7 @@ function PostComposer({
   prefillBody?: string;
 }) {
   const { colors } = useTheme();
-  const { protocols } = useAppData();
+  const { protocols } = useStack();
   const [body, setBody] = useState(prefillBody);
   const [attached, setAttached] = useState<string | null>(null);
   const [images, setImages] = useState<string[]>(prefillImage ? [prefillImage] : []);
@@ -2195,7 +2195,7 @@ function MessagesTab({
 // ── Creator profile sheet ────────────────────────────────────────────────────
 function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => void }) {
   const { colors } = useTheme();
-  const { addProtocol } = useAppData();
+  const { addProtocol } = useStack();
   const [following, setFollowing] = useState(false);
   const [adopted, setAdopted] = useState<Set<string>>(() => new Set());
 
@@ -2415,6 +2415,9 @@ export default function SocialScreen() {
   if (!SOCIAL_ENABLED && SOCIAL_PLACEHOLDER) return <SocialComingSoon />;
   if (!SOCIAL_ENABLED && LEARN_TAB) return <LearnHome />;
   if (!SOCIAL_ENABLED) return <Redirect href="/" />;
+  // The flags above are build-time constants, so these hooks run in the same order on every render of
+  // a given build; the linter can't see that (pre-existing pattern, surfaced when D35 touched the file).
+  /* eslint-disable react-hooks/rules-of-hooks */
   const { colors } = useTheme();
   const win = useWinFeedback();
   // Friends + DM threads live in AppDataContext now so the Supabase mirror can
@@ -2429,6 +2432,7 @@ export default function SocialScreen() {
   const [tab, setTab] = useState('feed');
   const [showCompose, setShowCompose] = useState(false);
   const [openedCreatorId, setOpenedCreatorId] = useState<string | null>(null);
+  /* eslint-enable react-hooks/rules-of-hooks */
 
   const toggleFriend = (id: string) =>
     setFriends((s) => {

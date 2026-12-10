@@ -24,7 +24,7 @@ import { AppState, Platform, type AppStateStatus } from 'react-native';
 import * as Linking from 'expo-linking';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import { useAppData, useFoodLogs, useLiftSessions, useWaterCount, type PostComment } from './AppDataContext';
+import { useAppData, useFoodLogs, useLiftSessions, useWaterCount, type PostComment, useDoses, useStack, useBodyLogs, useGymSetup, usePrefs, useFoodSetup } from './AppDataContext';
 import { pullProfile, pushProfile } from './profileSync';
 import { pullStacks, pushStacks } from './stacksSync';
 import { pullDoseLogs, pushDoseLogs } from './doseLogsSync';
@@ -192,74 +192,16 @@ function mergeRecordById<T extends { id: string | number }>(
 }
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
-  const {
-    username,
-    userName,
-    nickname,
-    bio,
-    profilePic,
-    usernameLastChanged,
-    hydrated,
-    setUsername,
-    setUserName,
-    setNickname,
-    setBio,
-    setProfilePic,
-    setUsernameLastChanged,
-    doses,
-    setDoses,
-    protocols,
-    setProtocols,
-    customCompounds,
-    setCustomCompounds,
-    symptomEntries,
-    setSymptomEntries,
-    customSymptoms,
-    setCustomSymptoms,
-    posts,
-    setPosts,
-    postComments,
-    setPostComments,
-    weights,
-    setWeights,
-    setLiftSessions,
-    customExercises,
-    setCustomExercises,
-    progressPhotos,
-    setProgressPhotos,
-    bloodworkDraws,
-    setBloodworkDraws,
-    siteLogs,
-    setSiteLogs,
-    restPeriods,
-    setRestPeriods,
-    setNutritionLogs,
-    nutritionCustomFoods,
-    setNutritionCustomFoods,
-    nutritionGoals,
-    setNutritionGoals,
-    setWater,
-    setWaterDate,
-    foodFavorites,
-    setFoodFavorites,
-    demographics,
-    setDemographics,
-    unitSystem,
-    setUnitSystem,
-    mascotChatter,
-    setMascotChatter,
-    homeSections,
-    setHomeSections,
-    gymPlan,
-    setGymPlan,
-    socialFriends,
-    setSocialFriends,
-    socialThreads,
-    setSocialThreads,
-  } = useAppData();
-  const { nutritionLogs } = useFoodLogs();
-  const { liftSessions } = useLiftSessions();
-  const { water, waterDate } = useWaterCount();
+  const { username, userName, nickname, bio, profilePic, usernameLastChanged, setUsername, setUserName, setNickname, setBio, setProfilePic, setUsernameLastChanged, customSymptoms, setCustomSymptoms, posts, setPosts, postComments, setPostComments, setDemographics, mascotChatter, setMascotChatter, homeSections, setHomeSections, socialFriends, setSocialFriends, socialThreads, setSocialThreads } = useAppData();
+  const { doses, setDoses, siteLogs, setSiteLogs, restPeriods, setRestPeriods } = useDoses();
+  const { protocols, setProtocols, customCompounds, setCustomCompounds, bloodworkDraws, setBloodworkDraws } = useStack();
+  const { symptomEntries, setSymptomEntries, weights, setWeights, progressPhotos, setProgressPhotos } = useBodyLogs();
+  const { customExercises, setCustomExercises, gymPlan, setGymPlan } = useGymSetup();
+  const { hydrated, unitSystem, setUnitSystem } = usePrefs();
+  const { setWater, setWaterDate, water, waterDate } = useWaterCount();
+  const { setLiftSessions, liftSessions } = useLiftSessions();
+  const { setNutritionLogs, nutritionLogs } = useFoodLogs();
+  const { nutritionCustomFoods, setNutritionCustomFoods, nutritionGoals, setNutritionGoals, foodFavorites, setFoodFavorites, demographics } = useFoodSetup();
   const { accentKey, setAccentKey, themeKey, setThemeKey } = useTheme();
 
   const [session, setSession] = useState<Session | null>(null);

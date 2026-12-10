@@ -40,7 +40,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
-import { useAppData, useFoodLogs, useLiftSessions } from '../../lib/AppDataContext';
+import { useAppData, useFoodLogs, useLiftSessions, useDoses, useStack, useBodyLogs, useGymSetup, usePrefs, useFoodSetup } from '../../lib/AppDataContext';
 import { useSession } from '../../lib/SessionContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePersistentState } from '../../lib/storage';
@@ -231,10 +231,13 @@ export default function AssistantScreen() {
   // Opened by tapping the panda: he takes off and pulls this screen up behind him.
   const { from } = useLocalSearchParams<{ from?: string }>();
   // ── User context — what the coach knows about you ────────────────────────
-  const {
-    doses, protocols, userName, weights, customExercises,
-    nutritionGoals, demographics, unitSystem,
-  } = useAppData();
+  const { userName } = useAppData();
+  const { doses } = useDoses();
+  const { protocols } = useStack();
+  const { weights } = useBodyLogs();
+  const { customExercises } = useGymSetup();
+  const { unitSystem } = usePrefs();
+  const { nutritionGoals, demographics } = useFoodSetup();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   // No goals sent until they're theirs: the coach must never coach to the app's defaults (11-18).

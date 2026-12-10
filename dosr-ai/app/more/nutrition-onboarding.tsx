@@ -8,7 +8,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, usePrefs, useFoodSetup } from '../../lib/AppDataContext';
 import { dayTargets, useNutrition } from '../../lib/nutritionPlan';
 import { useWater } from '../../lib/water';
 import { useKitchen } from '../../lib/kitchen';
@@ -35,7 +35,9 @@ export default function NutritionOnboarding() {
   const router = useRouter();
   const { then, back: backTo } = useLocalSearchParams<{ then?: string; back?: string }>();
   const win = useWinFeedback();
-  const { demographics, setDemographics, unitSystem, setUnitSystem, nutritionGoals } = useAppData();
+  const { setDemographics } = useAppData();
+  const { unitSystem, setUnitSystem } = usePrefs();
+  const { demographics, nutritionGoals } = useFoodSetup();
   const n = useNutrition();
   const water = useWater();
   const kitchen = useKitchen();

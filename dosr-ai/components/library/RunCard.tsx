@@ -7,7 +7,7 @@ import React, { useMemo } from 'react';
 import { Text, View, type TextStyle } from 'react-native';
 import { useTheme } from '../../lib/ThemeContext';
 import { useDepth } from '../../lib/depth';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useDoses, useStack, useBodyLogs, usePrefs } from '../../lib/AppDataContext';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { compoundRun, type RunDay } from '../../lib/compoundRun';
@@ -53,7 +53,11 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
 export function RunCard({ compound }: { compound: string }) {
   const { colors } = useTheme();
   const depth = useDepth();
-  const { protocols, doses, symptomEntries, customSymptoms, weights, unitSystem } = useAppData();
+  const { customSymptoms } = useAppData();
+  const { doses } = useDoses();
+  const { protocols } = useStack();
+  const { symptomEntries, weights } = useBodyLogs();
+  const { unitSystem } = usePrefs();
   const today = localDateStr();
   const run = useMemo(
     () => compoundRun(compound, protocols, (doses || []) as Dose[], symptomEntries || [], weights || [], today),

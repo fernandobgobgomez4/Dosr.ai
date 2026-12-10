@@ -18,7 +18,7 @@ import { Bounce } from './Bounce';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
-import { useAppData, useLiftSessions, useFoodLogs } from '../lib/AppDataContext';
+import { useLiftSessions, useFoodLogs, useDoses, useStack, useGymSetup, usePrefs } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
@@ -101,7 +101,10 @@ const label12 = (t: string) => {
 export function ReminderAsk() {
   const { colors, themeKey } = useTheme();
   const light = themeKey === 'light';
-  const { doses, protocols, gymPlan, hydrated } = useAppData();
+  const { doses } = useDoses();
+  const { protocols } = useStack();
+  const { gymPlan } = useGymSetup();
+  const { hydrated } = usePrefs();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const water = useWater();

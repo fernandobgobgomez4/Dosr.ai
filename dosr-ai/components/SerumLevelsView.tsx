@@ -22,7 +22,7 @@ import Svg, {
 import { useTheme } from '../lib/ThemeContext';
 import { useOnAccent } from './nutrition/kit';
 import { CARD_DEPTH } from '../lib/depth';
-import { useAppData } from '../lib/AppDataContext';
+import { useDoses, useStack, useBodyLogs, usePrefs } from '../lib/AppDataContext';
 import { usePersistentState } from '../lib/storage';
 import { useLocalUserId, scopedKey } from '../lib/localUserId';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
@@ -59,7 +59,10 @@ const SAMPLES = 240; // plus a sample at every dose (pk.ts sampleTimes, C7 #27)
 export function SerumLevelsView() {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
-  const { doses, protocols, weights, unitSystem, customCompounds } = useAppData();
+  const { doses } = useDoses();
+  const { protocols, customCompounds } = useStack();
+  const { weights } = useBodyLogs();
+  const { unitSystem } = usePrefs();
   const { userId } = useLocalUserId();
 
   // Body weight that scales the PK model. null = no manual override — follow

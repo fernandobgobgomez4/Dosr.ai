@@ -1,7 +1,7 @@
 // Progress tab v2: everything the screen needs, from the app's real data.
 // Builds the engine's input (lib/progress/score.ts) from AppData, nutrition,
 // blood pressure, check-ins and the onboarding profile, then scores it.
-import { useAppData, useFoodLogs, useLiftSessions } from '../AppDataContext';
+import { useBodyLogs, useDoses, useFoodLogs, useFoodSetup, useLiftSessions, useStack } from '../AppDataContext';
 import { goalWeightOf, useNutrition } from '../nutritionPlan';
 import { useBloodPressure } from '../bloodPressure';
 import { useProfile } from '../profile';
@@ -29,7 +29,8 @@ const SCORED: Slot<ReturnType<typeof weekChange>> = {};
 const SIGNALS: Slot<ReturnType<typeof buildSignals>> = {};
 
 export function useProgress() {
-  const app = useAppData();
+  // D35: only the slices Progress reads (a social or profile change no longer re-runs it).
+  const app = { ...useDoses(), ...useStack(), ...useBodyLogs(), ...useFoodSetup() };
   const { liftSessions } = useLiftSessions();
   const { nutritionLogs } = useFoodLogs();
   const { findFood, targets, hasTargets, plan } = useNutrition();
@@ -104,7 +105,7 @@ function buildSignals(
   checkins: CheckIn[],
   measures: BodyMeasures,
   goalWeightKg: number | null,
-  demographics: ReturnType<typeof useAppData>['demographics'],
+  demographics: ReturnType<typeof useFoodSetup>['demographics'],
   today: string,
 ) {
   const heightIn = demographics?.heightCm ? demographics.heightCm / 2.54 : null;

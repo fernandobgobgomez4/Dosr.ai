@@ -8,7 +8,7 @@ import { Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
-import { useAppData } from '../lib/AppDataContext';
+import { useDoses, useBodyLogs, usePrefs } from '../lib/AppDataContext';
 import { haptic } from '../lib/haptics';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../lib/theme';
 import { LIBRARY, CATEGORIES } from '../lib/compounds';
@@ -30,7 +30,9 @@ function tintHex(cnt: number, accent: string, fallback: string): string {
 
 export function CalendarView() {
   const { colors } = useTheme();
-  const { doses, weights, unitSystem } = useAppData();
+  const { doses } = useDoses();
+  const { weights } = useBodyLogs();
+  const { unitSystem } = usePrefs();
 
   const today = new Date();
   const [shown, setShown] = useState<{ y: number; m: number }>({

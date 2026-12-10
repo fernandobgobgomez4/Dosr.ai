@@ -13,7 +13,7 @@ import { useOnAccent } from '../../components/nutrition/kit';
 import { Toggle } from '../../components/Toggle';
 import { haptic } from '../../lib/haptics';
 import { notice } from '../../lib/dialogs';
-import { useAppData } from '../../lib/AppDataContext';
+import { usePrefs } from '../../lib/AppDataContext';
 import { useProgress, dayOffset } from '../../lib/progress/useProgress';
 import { statusWord, trendSeries } from '../../lib/progress/score';
 import { BladeGlyph, BLADE_NAME, Shutter } from '../../components/progress/Shutter';
@@ -34,7 +34,7 @@ export default function ProgressShare() {
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C6 #6)
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const { unitSystem } = useAppData();
+  const { unitSystem } = usePrefs();
   const P = useProgress();
   const card = useRef<View>(null);
   const [showScore, setShowScore] = useState(true);

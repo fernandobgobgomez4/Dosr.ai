@@ -24,7 +24,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useDoses, useBodyLogs } from '../../lib/AppDataContext';
 import { daysBetween, localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import type { Dose } from '../../lib/streak';
 import { haptic } from '../../lib/haptics';
@@ -265,7 +265,8 @@ function LogSymptomSheet({
   onSave: (e: SymptomEntry) => void;
 }) {
   const { colors } = useTheme();
-  const { customSymptoms, addCustomSymptom, doses } = useAppData();
+  const { customSymptoms, addCustomSymptom } = useAppData();
+  const { doses } = useDoses();
   const win = useWinFeedback();
 
   const [step, setStep] = useState<'pick' | 'detail' | 'custom'>(prefill ? 'detail' : 'pick');
@@ -779,7 +780,8 @@ function SymptomDetailSheet({
   onClose: () => void;
 }) {
   const { colors } = useTheme();
-  const { symptomEntries, customSymptoms } = useAppData();
+  const { customSymptoms } = useAppData();
+  const { symptomEntries } = useBodyLogs();
   const allSymptoms = [...SYMPTOMS, ...customSymptoms];
   const sym = allSymptoms.find((s) => s.id === symptomId);
   const myEntries = symptomEntries
@@ -1172,8 +1174,9 @@ function ClearConfirmSheet({
 export default function SymptomsScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { symptomEntries, setSymptomEntries, addSymptomEntry, clearSymptomEntries, customSymptoms, doses } =
-    useAppData();
+  const { clearSymptomEntries, customSymptoms } = useAppData();
+  const { symptomEntries, setSymptomEntries, addSymptomEntry } = useBodyLogs();
+  const { doses } = useDoses();
   const entries = symptomEntries;
   // The latest list, for Undo: it restores into whatever was logged since, not a stale copy.
   const entriesRef = useRef(entries);

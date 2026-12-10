@@ -19,7 +19,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { useOnAccent } from '../nutrition/kit';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData } from '../../lib/AppDataContext';
+import { useBodyLogs, usePrefs, useFoodSetup } from '../../lib/AppDataContext';
 import { deleteProgressPhotoCloud } from '../../lib/progressSync';
 import { localDateStr } from '../../lib/dates';
 import { useToday } from '../../lib/useToday';
@@ -84,7 +84,7 @@ export type PickedPhoto = { id: string; date: string; /** false = a library phot
 /** Copy a picked photo into the app's folder so it survives reloads. A camera shot is dated `date`; a
  *  library pick takes the day it was taken from its EXIF (C6 #13), with that day's trend weight. */
 export async function pickProgressPhoto(
-  setProgressPhotos: ReturnType<typeof useAppData>['setProgressPhotos'],
+  setProgressPhotos: ReturnType<typeof useBodyLogs>['setProgressPhotos'],
   date: string,
   weightFor: (date: string) => number | null,
   source: 'camera' | 'library',
@@ -112,13 +112,13 @@ export async function pickProgressPhoto(
 }
 
 /** Move a photo to the day it was really taken, with that day's weight. */
-export function redateProgressPhoto(setProgressPhotos: ReturnType<typeof useAppData>['setProgressPhotos'], id: string, date: string, weightKg: number | null) {
+export function redateProgressPhoto(setProgressPhotos: ReturnType<typeof useBodyLogs>['setProgressPhotos'], id: string, date: string, weightKg: number | null) {
   setProgressPhotos((prev) => prev.map((p) => (p.id === id ? { ...p, date, weightKg } : p)));
 }
 
 /** Insert or replace a weigh-in for a day. Every weight on this tab goes through here. */
 export function useSaveWeight() {
-  const { setWeights } = useAppData();
+  const { setWeights } = useBodyLogs();
   return (kg: number, date: string) =>
     setWeights((prev) => [...prev.filter((w) => w.date !== date), { date, kg: Math.round(kg * 100) / 100 }].sort((a, b) => a.date.localeCompare(b.date)));
 }
@@ -158,7 +158,8 @@ function PrimaryBtn({ label, on, onPress }: { label: string; on: boolean; onPres
  *  filled in with that check-in and saves back onto its day (C6 #2). */
 export function CheckInSheet({ last, editing, onSave, onClose }: { last?: CheckIn; editing?: CheckIn; onSave: (c: CheckInPatch) => void; onClose: () => void }) {
   const { colors } = useTheme();
-  const { unitSystem, weights, progressPhotos, setProgressPhotos } = useAppData();
+  const { weights, progressPhotos, setProgressPhotos } = useBodyLogs();
+  const { unitSystem } = usePrefs();
   const saveWeight = useSaveWeight();
   const win = useWinFeedback();
   const imp = unitSystem === 'imperial';
@@ -270,7 +271,7 @@ function fmtCheckInDay(d: string) {
 
 /** A weigh-in on a past day (the "Missing something?" fix for Body). */
 export function PastWeighInSheet({ onClose }: { onClose: () => void }) {
-  const { unitSystem } = useAppData();
+  const { unitSystem } = usePrefs();
   const saveWeight = useSaveWeight();
   const win = useWinFeedback();
   const imp = unitSystem === 'imperial';
@@ -292,7 +293,8 @@ export function PastWeighInSheet({ onClose }: { onClose: () => void }) {
 /** Neck (everyone) and hips (women): the tape numbers the body-fat estimate needs. Asked once, re-asked every 3 months. */
 export function BodyMeasuresSheet({ onClose }: { onClose: () => void }) {
   const { colors } = useTheme();
-  const { unitSystem, demographics } = useAppData();
+  const { unitSystem } = usePrefs();
+  const { demographics } = useFoodSetup();
   const { measures, setNeck, setHips } = useBodyMeasures();
   const win = useWinFeedback();
   const imp = unitSystem === 'imperial';

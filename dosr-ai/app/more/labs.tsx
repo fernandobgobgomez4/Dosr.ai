@@ -14,7 +14,7 @@ import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { useAppData } from '../../lib/AppDataContext';
+import { useStack, useFoodSetup } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
@@ -1003,7 +1003,7 @@ function BloodworkLocked({ savedCount, onUnlock }: { savedCount: number; onUnloc
 // so a paying user never sees the lock flash on a cold start.
 function BloodworkView() {
   const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
-  const { bloodworkDraws } = useAppData();
+  const { bloodworkDraws } = useStack();
   if (entitlementsKnown && !isPro) {
     return <BloodworkLocked savedCount={bloodworkDraws?.length ?? 0} onUnlock={() => presentPaywall()} />;
   }
@@ -1016,7 +1016,8 @@ function BloodworkContent() {
   const onAccent = accentKey === 'rose' ? '#fff' : '#000';
   // bloodworkDraws lives in AppDataContext now so the Supabase mirror can
   // observe + sync it (same AsyncStorage key as before).
-  const { bloodworkDraws: draws, setBloodworkDraws: setDraws, demographics } = useAppData();
+  const { bloodworkDraws: draws, setBloodworkDraws: setDraws } = useStack();
+  const { demographics } = useFoodSetup();
   const sex = demographics?.gender ?? undefined;
   const win = useWinFeedback();
   const sortedDraws = useMemo(

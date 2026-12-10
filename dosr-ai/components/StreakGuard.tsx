@@ -10,7 +10,7 @@
 // permission itself.
 import { useEffect, useMemo, useState } from 'react';
 import * as Notifications from 'expo-notifications';
-import { useAppData, useWaterCount, useLiftSessions, useFoodLogs } from '../lib/AppDataContext';
+import { useWaterCount, useLiftSessions, useFoodLogs, useDoses, useBodyLogs, usePrefs } from '../lib/AppDataContext';
 import { useCheckIns } from '../lib/progress/checkins';
 import { useStreak } from '../lib/useStreak';
 import { useLessonReadDates } from '../lib/learn/progress';
@@ -39,7 +39,9 @@ async function cancelStreakNudges() {
 }
 
 export function StreakGuard() {
-  const { doses, weights, symptomEntries, siteLogs, progressPhotos, hydrated } = useAppData();
+  const { doses, siteLogs } = useDoses();
+  const { weights, symptomEntries, progressPhotos } = useBodyLogs();
+  const { hydrated } = usePrefs();
   const { checkins } = useCheckIns();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();

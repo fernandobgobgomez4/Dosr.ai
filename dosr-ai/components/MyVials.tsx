@@ -22,7 +22,7 @@ import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { useLessons } from '../lib/learn/content';
 import { haptic } from '../lib/haptics';
 import { undoable } from '../lib/dialogs';
-import { useAppData } from '../lib/AppDataContext';
+import { useDoses, useStack } from '../lib/AppDataContext';
 import { useRecordDose } from '../lib/useRecordDose';
 import { useVials } from '../lib/useVials';
 import { parseLocalDate } from '../lib/dates';
@@ -53,7 +53,8 @@ function tagLine(r: Runway) {
 
 export function MyVials({ onAddVial }: { onAddVial: () => void }) {
   const { colors } = useTheme();
-  const { protocols, doses, customCompounds } = useAppData();
+  const { doses } = useDoses();
+  const { protocols, customCompounds } = useStack();
   const recordDose = useRecordDose();
   // The same ending as Sites' Log Dose (C8 #51): the "Dose logged" toast and the first-dose paywall.
   const win = useWinFeedback();
@@ -309,7 +310,7 @@ const PIN_IM: Lesson = { id: 'how-to-pin-im', icon: 'droplet' };
 function LessonLink({ vials = [] }: { vials?: Vial[] }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const { customCompounds } = useAppData();
+  const { customCompounds } = useStack();
   const all = useLessons();
   const picks = useMemo(() => {
     if (!vials.length) return [MIX, PIN_SUBQ];

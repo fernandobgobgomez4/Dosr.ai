@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { handColors } from '../home/TodayHand';
 import { useTheme } from '../../lib/ThemeContext';
-import { useAppData } from '../../lib/AppDataContext';
+import { useStack, useGymSetup } from '../../lib/AppDataContext';
 import { useNutrition } from '../../lib/nutritionPlan';
 import { fmt as fmtWater, useWater } from '../../lib/water';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
@@ -13,7 +13,8 @@ import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 export function PlanStrip() {
   const { colors, accentKey } = useTheme();
   const pc = handColors(accentKey);
-  const { gymPlan, protocols } = useAppData();
+  const { protocols } = useStack();
+  const { gymPlan } = useGymSetup();
   const nutrition = useNutrition();
   const waterHook = useWater();
   // Only a lift plan they built: a non-lifter's gymPlan is the 6-day default, never theirs.

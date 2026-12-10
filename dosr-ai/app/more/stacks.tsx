@@ -22,7 +22,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useStack, useDoses, usePrefs } from '../../lib/AppDataContext';
 import type { Protocol, ProtocolItem, CustomCompound } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
@@ -606,7 +606,7 @@ function CreateProtocolSheet({
   onSave: (p: Omit<Protocol, 'id'>) => void;
 }) {
   const { colors } = useTheme();
-  const { customCompounds } = useAppData();
+  const { customCompounds } = useStack();
   const [name, setName] = useState('');
   const [weeks, setWeeks] = useState('');
   const [cycleOn, setCycleOn] = useState('');
@@ -1074,7 +1074,7 @@ function EditStackSheet({
   onClose: () => void;
 }) {
   const { colors } = useTheme();
-  const { customCompounds, updateProtocol } = useAppData();
+  const { customCompounds, updateProtocol } = useStack();
   const [picker, setPicker] = useState(false);
 
   // A local draft (audit C8 #22): each keystroke used to write the whole app context (every
@@ -1380,7 +1380,10 @@ export default function StacksScreen() {
   const { colors, accentKey } = useTheme();
   const onAccent = accentKey === 'rose' ? '#fff' : '#000';
   const router = useRouter();
-  const { protocols, doses, addProtocol, removeProtocol, duplicateProtocol, reorderProtocol, updateProtocol, hydrated, customCompounds } = useAppData();
+  const { duplicateProtocol, reorderProtocol } = useAppData();
+  const { doses } = useDoses();
+  const { protocols, addProtocol, removeProtocol, updateProtocol, customCompounds } = useStack();
+  const { hydrated } = usePrefs();
   const { vials } = useVials();
   const win = useWinFeedback();
   const { isPro, presentPaywall } = useRevenueCat();

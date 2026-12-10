@@ -9,7 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../lib/ThemeContext';
-import { AppDataProvider, useAppData, useLiftSessions, useFoodLogs } from '../lib/AppDataContext';
+import { AppDataProvider, useLiftSessions, useFoodLogs, useDoses, useStack, useGymSetup, usePrefs } from '../lib/AppDataContext';
 import { SessionProvider, useSession } from '../lib/SessionContext';
 import { RevenueCatProvider, useRevenueCat } from '../lib/RevenueCatContext';
 import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
@@ -278,7 +278,10 @@ const currentZoneDay = () => {
 };
 
 function ReminderRearm() {
-  const { doses, protocols, gymPlan, customExercises, customCompounds, hydrated } = useAppData();
+  const { doses } = useDoses();
+  const { protocols, customCompounds } = useStack();
+  const { gymPlan, customExercises } = useGymSetup();
+  const { hydrated } = usePrefs();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const { userId: rid, hydrated: ridReady } = useLocalUserId();

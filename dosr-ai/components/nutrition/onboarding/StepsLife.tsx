@@ -16,7 +16,7 @@ import { Vessel } from '../../water/parts';
 import { A, BOLD, Btn, Chip, Chips, CornerBtn, MONO, NoteBox, Seg, SparkIcon, Stepper, Tag, useKit } from '../kit';
 import { RADIUS, SIZE, SPACE } from '../../../lib/theme';
 import { haptic } from '../../../lib/haptics';
-import { useAppData } from '../../../lib/AppDataContext';
+import { useFoodSetup } from '../../../lib/AppDataContext';
 import { MACROS, dayTargets, floorLine, mealTargets } from '../../../lib/nutritionPlan';
 import { autoGoal, fmt, rangeLabel, toUnit, type CoffeeCount, type WaterButton } from '../../../lib/water';
 import { photoToText } from '../../../lib/nutritionAi';
@@ -543,7 +543,7 @@ export function AnythingStep({ a, set, next, back }: StepProps) {
 // ── Your plan (Ob8) ──────────────────────────────────────────────────────────
 export function YourPlan({ a, back, onStart, onAdjust }: StepProps & { onStart: () => void; onAdjust: () => void }) {
   const k = useKit();
-  const { nutritionGoals, demographics } = useAppData();
+  const { nutritionGoals, demographics } = useFoodSetup();
   const plan = planOf(a);
   const demo = demographicsOf(a, demographics);
   const t = dayTargets(plan, demo, nutritionGoals);

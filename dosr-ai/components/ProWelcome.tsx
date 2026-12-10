@@ -51,7 +51,7 @@ import { CARD_DEPTH, heroGlow } from '../lib/depth';
 import { ACCENTS, PICKABLE_THEMES, SIZE, THEMES, fonts, type AccentKey, SPACE } from '../lib/theme';
 import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
-import { useAppData } from '../lib/AppDataContext';
+import { useAppData, useDoses, usePrefs, useFoodSetup } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { DEFAULT_REST, INJECTION_SITES, SITE_STATE_COLOR, allSiteStatuses, nextSite } from '../lib/sites';
 import { defaultRotation, rotationNext, rotationPlan, rotationSites, useSiteRotation } from '../lib/siteRotation';
@@ -114,7 +114,10 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
   const insets = useSafeAreaInsets();
   const { colors, accentKey, setAccentKey, themeKey, setThemeKey } = useTheme();
   const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
-  const { doses, nickname, siteLogs, restPeriods, demographics, unitSystem } = useAppData();
+  const { nickname } = useAppData();
+  const { doses, siteLogs, restPeriods } = useDoses();
+  const { unitSystem } = usePrefs();
+  const { demographics } = useFoodSetup();
   const { customerInfo, offerings } = useRevenueCat();
   const reduced = useReducedMotion();
   const k = useLabScale();

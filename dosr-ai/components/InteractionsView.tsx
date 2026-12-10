@@ -9,7 +9,7 @@ import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from 'reac
 import { useTheme } from '../lib/ThemeContext';
 import { useOnAccent } from './nutrition/kit';
 import { CARD_DEPTH } from '../lib/depth';
-import { useAppData } from '../lib/AppDataContext';
+import { useStack } from '../lib/AppDataContext';
 import type { Protocol } from '../lib/AppDataContext';
 import { haptic } from '../lib/haptics';
 import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
@@ -586,7 +586,7 @@ export function InteractionsView() {
   const learn = useLearnProgress();
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
-  const { protocols } = useAppData();
+  const { protocols } = useStack();
   const [pickStack, setPickStack] = useState(false);
   const [scanningStack, setScanningStack] = useState<Protocol | null>(null);
 

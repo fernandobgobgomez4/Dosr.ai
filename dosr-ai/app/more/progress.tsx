@@ -34,7 +34,7 @@ import {
   type CustomExercise,
   type LiftSession,
 } from '../../lib/lifts';
-import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
+import { useLiftSessions, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
 import { ThisWeekHero, TrackedPreviewCard } from '../../components/lifts/LiftsOverview';
@@ -333,8 +333,9 @@ export function ProgressScreen() {
 
   // liftSessions (useLiftSessions slice, D24) / customExercises / unitSystem live in AppDataContext so the
   // Supabase mirror can observe + sync them (same AsyncStorage keys as before).
-  const { setLiftSessions, customExercises, setCustomExercises, unitSystem } = useAppData();
-  const { liftSessions } = useLiftSessions();
+  const { customExercises, setCustomExercises } = useGymSetup();
+  const { unitSystem } = usePrefs();
+  const { setLiftSessions, liftSessions } = useLiftSessions();
 
   const [showLiftLog, setShowLiftLog] = useState(false);
   const [showCardio, setShowCardio] = useState(false);

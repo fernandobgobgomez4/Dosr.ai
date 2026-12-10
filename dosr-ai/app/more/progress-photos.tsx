@@ -15,7 +15,7 @@ import { useOnAccent } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { localDateStr } from '../../lib/dates';
-import { useAppData } from '../../lib/AppDataContext';
+import { useBodyLogs, usePrefs } from '../../lib/AppDataContext';
 import { KeepsFlame, PSheet, pickProgressPhoto, redateProgressPhoto, weightOnDay } from '../../components/progress/Sheets';
 import { DatePickerField } from '../../components/DatePickerField';
 import type { ProgressPhoto } from '../../lib/lifts';
@@ -29,7 +29,8 @@ export default function ProgressPhotos() {
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C6 #6)
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const { progressPhotos, setProgressPhotos, unitSystem, weights } = useAppData();
+  const { progressPhotos, setProgressPhotos, weights } = useBodyLogs();
+  const { unitSystem } = usePrefs();
   const imp = unitSystem === 'imperial';
   const photos = [...progressPhotos].sort((a, b) => a.date.localeCompare(b.date)); // oldest first: a time-lapse runs forward
   const [idx, setIdx] = useState(Math.max(0, photos.length - 1));

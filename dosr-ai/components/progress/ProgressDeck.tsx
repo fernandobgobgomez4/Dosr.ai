@@ -29,7 +29,7 @@ import { haptic } from '../../lib/haptics';
 import { useCalmMotion } from '../../lib/useCalmMotion';
 import { listLayout } from '../../lib/motionAnims';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
-import { useAppData } from '../../lib/AppDataContext';
+import { useStack, useBodyLogs, usePrefs } from '../../lib/AppDataContext';
 import { useWater } from '../../lib/water';
 import { useProgress } from '../../lib/progress/useProgress';
 import { dosesOnSchedule, statusWord, trendSeries, type BladeId, type BladeResult } from '../../lib/progress/score';
@@ -245,7 +245,9 @@ function PillOrganiser({ P, color, w }: { P: Prog; color: string; w: number }) {
 // ── One card's face ──────────────────────────────────────────────────────────
 function CardFace({ P, c, w }: { P: Prog; c: CardData; w: number }) {
   const kit = useKit();
-  const { unitSystem, progressPhotos, bloodworkDraws } = useAppData();
+  const { bloodworkDraws } = useStack();
+  const { progressPhotos } = useBodyLogs();
+  const { unitSystem } = usePrefs();
   const inner = w - 2 * SPACE.lg - 3;
   const photo = c.id === 'body' ? [...(progressPhotos || [])].sort((a, b) => (a.date < b.date ? 1 : -1))[0] : null;
   const draw = c.id === 'stack' ? [...(bloodworkDraws || [])].sort((a, b) => (a.date < b.date ? 1 : -1))[0] : null;
@@ -438,7 +440,7 @@ function Shot({ path, label }: { path: string; label: string }) {
 
 function PhotoStrip({ onAdd }: { onAdd: () => void }) {
   const kit = useKit();
-  const { progressPhotos } = useAppData();
+  const { progressPhotos } = useBodyLogs();
   const photos = useMemo(() => [...(progressPhotos || [])].sort((a, b) => (a.date < b.date ? -1 : 1)), [progressPhotos]);
   const last = photos[photos.length - 1];
   if (!last)
@@ -479,7 +481,7 @@ function PhotoStrip({ onAdd }: { onAdd: () => void }) {
 export function ProgressHome() {
   const kit = useKit();
   const router = useRouter();
-  const { progressPhotos } = useAppData();
+  const { progressPhotos } = useBodyLogs();
   const { P, today, cards } = useDeck();
   const [win, setWin] = useState<Area | null>(null);
   const [checkin, setCheckin] = useState(false);

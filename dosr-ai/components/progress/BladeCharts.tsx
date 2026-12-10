@@ -12,7 +12,7 @@ import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg
 import { useTheme } from '../../lib/ThemeContext';
 import { useOnAccent } from '../nutrition/kit';
 import { C, fonts, MACRO, RADIUS, SIZE, SPACE } from '../../lib/theme';
-import { useAppData, useFoodLogs } from '../../lib/AppDataContext';
+import { useFoodLogs, usePrefs, useGymSetup } from '../../lib/AppDataContext';
 import { useNutrition } from '../../lib/nutritionPlan';
 import { LIFT_EXERCISES, sessionBest1RM } from '../../lib/lifts';
 import { ALL_MARKERS, judgeMarker } from '../../lib/bloodworkPanels';
@@ -47,7 +47,7 @@ function Legend({ items }: { items: { c: string; l: string; dash?: boolean; holl
 // ── Body ─────────────────────────────────────────────────────────────────
 export function BodyChart({ input, goalKg }: { input: ScoreInput; goalKg: number | null }) {
   const { colors, accentKey } = useTheme();
-  const { unitSystem } = useAppData();
+  const { unitSystem } = usePrefs();
   const imp = unitSystem === 'imperial';
   const W = useW(), H = 170, pl = 34, pr = 8, pt = 10, pb = 20;
   const today = input.today!;
@@ -108,7 +108,8 @@ export function BodyChart({ input, goalKg }: { input: ScoreInput; goalKg: number
 // ── Strength ─────────────────────────────────────────────────────────────
 export function StrengthChart({ input }: { input: ScoreInput }) {
   const { colors, accentKey } = useTheme();
-  const { unitSystem, customExercises } = useAppData();
+  const { customExercises } = useGymSetup();
+  const { unitSystem } = usePrefs();
   const imp = unitSystem === 'imperial';
   const c = bladeColor('strength', colors.em, accentKey);
   const today = input.today!;

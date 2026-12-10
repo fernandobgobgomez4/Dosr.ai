@@ -6,7 +6,7 @@ import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
-import { useAppData } from '../../lib/AppDataContext';
+import { useStack } from '../../lib/AppDataContext';
 import { findCompound } from '../../lib/compounds';
 import { SPACE, TYPE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
@@ -18,7 +18,7 @@ export default function CompoundScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const { name } = useLocalSearchParams<{ name?: string }>();
-  const { customCompounds } = useAppData();
+  const { customCompounds } = useStack();
   const compound = useMemo(() => (name ? findCompound(name, customCompounds) : undefined), [name, customCompounds]);
   const back = useCallback(() => (router.canGoBack() ? router.back() : goTab('/library')), [router]);
 

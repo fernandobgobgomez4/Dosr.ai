@@ -13,7 +13,7 @@ import { useNextSite } from '../home/useNextSite';
 import { VialGlyph } from '../VialGlyph';
 import { A, BOLD, useKit } from '../nutrition/kit';
 import { useTheme } from '../../lib/ThemeContext';
-import { useAppData } from '../../lib/AppDataContext';
+import { useDoses, useStack } from '../../lib/AppDataContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
 import { getScheduledToday } from '../../lib/streak';
@@ -62,7 +62,8 @@ export function CompoundsTop({ next, vials }: { next: { day: string; compound: s
   const kit = useKit();
   const { colors, accentKey } = useTheme();
   const dose = partColors(accentKey).dose;
-  const { protocols, doses, customCompounds } = useAppData();
+  const { doses } = useDoses();
+  const { protocols, customCompounds } = useStack();
   const today = localDateStr();
 
   // The hero: the same count as the A card on Home (scheduled today, done when logged as often as due).

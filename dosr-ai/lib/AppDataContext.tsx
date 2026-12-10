@@ -112,7 +112,7 @@ export const HOME_SECTIONS_DEFAULT: HomeSection[] = [
   { id: 'glance',    l: 'At a glance',       sub: 'Pending doses tile',                         required: false, visible: true },
 ];
 
-type AppDataValue = {
+type AppDataAll = {
   doses: Dose[];
   setDoses: (d: Dose[]) => void; // whole-array replace, for cloud hydration
   addDose: (d: Omit<Dose, 'id'> & { id?: number }) => void;
@@ -261,33 +261,37 @@ export type FoodLogsValue = {
 const FoodLogsContext = createContext<FoodLogsValue | null>(null);
 /** D33: what useNutrition needs besides the log: goals, custom foods, favourites, body stats. */
 export type FoodSetupValue = Pick<
-  AppDataValue,
+  AppDataAll,
   'nutritionGoals' | 'setNutritionGoals' | 'nutritionCustomFoods' | 'setNutritionCustomFoods' | 'foodFavorites' | 'setFoodFavorites' | 'demographics'
 >;
 const FoodSetupContext = createContext<FoodSetupValue | null>(null);
+// D35: the dose, stack and body-log VALUES live only in their slices (useDoses, useStack, useBodyLogs), so
+// a logged dose or weight no longer re-renders every useAppData() reader. Their setters stay here too.
+type SlicedOut = 'doses' | 'siteLogs' | 'restPeriods' | 'protocols' | 'customCompounds' | 'bloodworkDraws' | 'weights' | 'symptomEntries' | 'progressPhotos';
+type AppDataValue = Omit<AppDataAll, SlicedOut>;
 // D34: the slices Home's cards read, so a dose only re-renders what shows doses, and so on.
 export type DosesValue = Pick<
-  AppDataValue,
+  AppDataAll,
   'doses' | 'setDoses' | 'addDose' | 'removeDose' | 'editDose' | 'siteLogs' | 'setSiteLogs' | 'restPeriods' | 'setRestPeriods'
 >;
 const DosesContext = createContext<DosesValue | null>(null);
 export type StackValue = Pick<
-  AppDataValue,
+  AppDataAll,
   'protocols' | 'setProtocols' | 'addProtocol' | 'removeProtocol' | 'updateProtocol' | 'customCompounds' | 'setCustomCompounds' | 'addCustomCompound' | 'bloodworkDraws' | 'setBloodworkDraws'
 >;
 const StackContext = createContext<StackValue | null>(null);
 export type BodyLogsValue = Pick<
-  AppDataValue,
+  AppDataAll,
   'weights' | 'setWeights' | 'symptomEntries' | 'setSymptomEntries' | 'addSymptomEntry' | 'progressPhotos' | 'setProgressPhotos'
 >;
 const BodyLogsContext = createContext<BodyLogsValue | null>(null);
 export type GymSetupValue = Pick<
-  AppDataValue,
+  AppDataAll,
   'gymPlan' | 'setGymPlan' | 'customExercises' | 'setCustomExercises' | 'machineSetups' | 'setMachineSetups'
 >;
 const GymSetupContext = createContext<GymSetupValue | null>(null);
 export type PrefsValue = Pick<
-  AppDataValue,
+  AppDataAll,
   'unitSystem' | 'setUnitSystem' | 'hydrated'
 >;
 const PrefsContext = createContext<PrefsValue | null>(null);
@@ -624,12 +628,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<AppDataValue>(
     () => ({
-      doses,
       setDoses,
       addDose,
       removeDose,
       editDose,
-      protocols,
       setProtocols,
       addProtocol,
       removeProtocol,
@@ -637,7 +639,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       renameProtocol,
       duplicateProtocol,
       reorderProtocol,
-      customCompounds,
       setCustomCompounds,
       addCustomCompound,
       removeCustomCompound,
@@ -651,7 +652,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       toggleCommentLike,
       addCommentReply,
       toggleReplyLike,
-      symptomEntries,
       setSymptomEntries,
       addSymptomEntry,
       clearSymptomEntries,
@@ -678,20 +678,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setHomeSections,
       gymPlan,
       setGymPlan,
-      weights,
       setWeights,
       setLiftSessions,
       customExercises,
       setCustomExercises,
       machineSetups,
       setMachineSetups,
-      progressPhotos,
       setProgressPhotos,
-      bloodworkDraws,
       setBloodworkDraws,
-      siteLogs,
       setSiteLogs,
-      restPeriods,
       setRestPeriods,
       setNutritionLogs,
       nutritionCustomFoods,
@@ -744,12 +739,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       userIdHydrated,
-      doses,
       setDoses,
       addDose,
       removeDose,
       editDose,
-      protocols,
       setProtocols,
       addProtocol,
       removeProtocol,
@@ -757,7 +750,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       renameProtocol,
       duplicateProtocol,
       reorderProtocol,
-      customCompounds,
       setCustomCompounds,
       addCustomCompound,
       removeCustomCompound,
@@ -771,7 +763,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       toggleCommentLike,
       addCommentReply,
       toggleReplyLike,
-      symptomEntries,
       setSymptomEntries,
       addSymptomEntry,
       clearSymptomEntries,
@@ -798,20 +789,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setHomeSections,
       gymPlan,
       setGymPlan,
-      weights,
       setWeights,
       setLiftSessions,
       customExercises,
       setCustomExercises,
       machineSetups,
       setMachineSetups,
-      progressPhotos,
       setProgressPhotos,
-      bloodworkDraws,
       setBloodworkDraws,
-      siteLogs,
       setSiteLogs,
-      restPeriods,
       setRestPeriods,
       setNutritionLogs,
       nutritionCustomFoods,

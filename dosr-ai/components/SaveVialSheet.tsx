@@ -16,7 +16,7 @@ import { Toggle } from './Toggle';
 import { useTheme } from '../lib/ThemeContext';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
-import { useAppData } from '../lib/AppDataContext';
+import { useDoses, useStack } from '../lib/AppDataContext';
 import { EVERY_OPTIONS, sameCompound, type Vial } from '../lib/vials';
 import { LIBRARY, categoryMeta, compoundAliases } from '../lib/compounds';
 import { parseLocalDate } from '../lib/dates';
@@ -34,7 +34,8 @@ export function SaveVialSheet({
   onSave: (v: Omit<Vial, 'id' | 'taken' | 'opened' | 'createdAt'>, spares: number) => void;
 }) {
   const { colors } = useTheme();
-  const { protocols, doses, customCompounds } = useAppData();
+  const { doses } = useDoses();
+  const { protocols, customCompounds } = useStack();
   const [compound, setCompound] = useState(draft.compound ?? '');
   const [spares, setSpares] = useState(0);
   // No default schedule: a pre-picked "Daily" would suggest a dose pattern we

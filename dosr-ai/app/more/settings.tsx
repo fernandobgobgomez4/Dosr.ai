@@ -28,7 +28,7 @@ import { CARD_DEPTH } from '../../lib/depth';
 import { ACCENTS, PICKABLE_THEMES, THEMES, fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE, type AccentKey, type Palette, type ThemeKey } from '../../lib/theme';
 import { useOnAccent } from '../../components/nutrition/kit';
 import { Backdrop } from '../../components/Backdrop';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { haptic, setHapticsEnabled, useHapticsEnabled } from '../../lib/haptics';
 import { notice } from '../../lib/dialogs';
 import { HEALTH_NAME, connectHealth, disconnectHealth, healthAvailable, useHealth } from '../../lib/health';
@@ -91,14 +91,9 @@ export default function SettingsScreen() {
     };
   }, []);
   const onAccent = useOnAccent();
-  const {
-    unitSystem,
-    setUnitSystem,
-    mascotChatter,
-    setMascotChatter,
-    gymPlan,
-    setGymPlan,
-  } = useAppData();
+  const { mascotChatter, setMascotChatter } = useAppData();
+  const { gymPlan, setGymPlan } = useGymSetup();
+  const { unitSystem, setUnitSystem } = usePrefs();
   // Paywall access. `presentPaywall` opens the single app-wide <Paywall>
   // rendered at the root; it drives both the production Upgrade row below
   // (shown only to non-Pro users) and the __DEV__ QA preview row.

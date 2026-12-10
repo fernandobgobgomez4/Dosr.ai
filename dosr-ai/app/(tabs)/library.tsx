@@ -33,7 +33,7 @@ import { FilterKey } from '../../components/lifts/LiftFilters';
 import { CARD_DEPTH } from '../../lib/depth';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { useSelectPop } from '../../components/SelectPop';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useDoses, useStack, useBodyLogs } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, hasHl, compoundKey, compoundMatchesQuery, compoundSearchKeys, resolveCompound, type Compound } from '../../lib/compounds';
 import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
@@ -360,15 +360,10 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
   const win = useWinFeedback();
-  const {
-    protocols,
-    addProtocol,
-    updateProtocol,
-    removeCustomCompound,
-    doses,
-    symptomEntries,
-    customSymptoms,
-  } = useAppData();
+  const { removeCustomCompound, customSymptoms } = useAppData();
+  const { doses } = useDoses();
+  const { protocols, addProtocol, updateProtocol } = useStack();
+  const { symptomEntries } = useBodyLogs();
   const { isPro, presentPaywall } = useRevenueCat();
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -1186,7 +1181,7 @@ function CustomCompoundSheet({
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
   const win = useWinFeedback();
-  const { customCompounds } = useAppData();
+  const { customCompounds } = useStack();
   const [name, setName] = useState(() => applyRule(TEXT_RULES.compound, initialName ?? '').value);
   const [cat, setCat] = useState('peptide');
   const [risk, setRisk] = useState<'Low' | 'Medium' | 'High'>('Low');
@@ -2075,7 +2070,8 @@ const CompoundRow = React.memo(function CompoundRow({
 export default function LibraryScreen() {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
-  const { customCompounds, addCustomCompound, doses } = useAppData();
+  const { doses } = useDoses();
+  const { customCompounds, addCustomCompound } = useStack();
   const { isPro, presentPaywall } = useRevenueCat();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');

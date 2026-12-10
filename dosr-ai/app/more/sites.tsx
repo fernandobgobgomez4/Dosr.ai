@@ -38,7 +38,7 @@ import {
   type SiteLog,
   type SiteStatus,
 } from '../../lib/sites';
-import { useAppData } from '../../lib/AppDataContext';
+import { useDoses, useFoodSetup, useStack } from '../../lib/AppDataContext';
 import { Icon } from '../../components/Icon';
 import { useWinFeedback } from '../../components/winFeedback';
 import { Bounce } from '../../components/Bounce';
@@ -428,7 +428,7 @@ function SiteLogModal({
   onDelete?: () => void;
 }) {
   const { colors } = useTheme();
-  const { protocols, customCompounds } = useAppData();
+  const { protocols, customCompounds } = useStack();
   const [siteId, setSiteId] = useState(editing.siteId);
   const [compound, setCompound] = useState(editing.compound);
   const [dose, setDose] = useState(editing.dose !== '—' ? editing.dose : '');
@@ -875,10 +875,11 @@ function SiteLogModal({
 export default function SiteTrackerScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  // siteLogs + restPeriods + demographics live in AppDataContext now so the
-  // Supabase mirror can observe + sync them (same AsyncStorage keys as before).
-  const { siteLogs, setSiteLogs, restPeriods, setRestPeriods, demographics, doses, editDose, protocols, customCompounds } =
-    useAppData();
+  // siteLogs + restPeriods come from the dose slice and demographics from food setup (D35); the
+  // Supabase mirror still observes + syncs them (same AsyncStorage keys as before).
+  const { siteLogs, setSiteLogs, restPeriods, setRestPeriods, doses, editDose } = useDoses();
+  const { protocols, customCompounds } = useStack();
+  const { demographics } = useFoodSetup();
   const recordDose = useRecordDose();
   const showFirstDosePaywall = useFirstDosePaywall();
   const win = useWinFeedback();

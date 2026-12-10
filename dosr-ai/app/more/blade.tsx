@@ -12,7 +12,7 @@ import { Backdrop } from '../../components/Backdrop';
 import { useOnAccent } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { localDateStr } from '../../lib/dates';
-import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
+import { useAppData, useFoodSetup, useGymSetup, useLiftSessions, usePrefs, useStack } from '../../lib/AppDataContext';
 import { useRecordDose } from '../../lib/useRecordDose';
 import { useWinFeedback } from '../../components/winFeedback';
 import { useProgress, dayOffset } from '../../lib/progress/useProgress';
@@ -41,7 +41,7 @@ export default function BladePage() {
   const params = useLocalSearchParams<{ id?: string }>();
   const id: BladeId = (BLADE_ORDER as readonly string[]).includes(params.id ?? '') ? (params.id as BladeId) : 'body';
   const P = useProgress();
-  const app = useAppData();
+  const app = { ...useAppData(), ...useStack(), ...useGymSetup(), ...usePrefs(), ...useFoodSetup() };
   const { liftSessions } = useLiftSessions();
   const recordDose = useRecordDose();
   const win = useWinFeedback();

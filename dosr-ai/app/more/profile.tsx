@@ -41,7 +41,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, type Palette } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
-import { useAppData, useFoodLogs, useLiftSessions } from '../../lib/AppDataContext';
+import { useAppData, useFoodLogs, useLiftSessions, useDoses, useStack, useBodyLogs, useGymSetup, useFoodSetup } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
 import { uploadImage } from '../../lib/storageUploads';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
@@ -685,36 +685,12 @@ export default function ProfileScreen() {
   const router = useRouter();
   const tutorial = useTour();
   const { colors } = useTheme();
-  const {
-    userName,
-    nickname,
-    bio,
-    profilePic,
-    username,
-    usernameLastChanged,
-    doses,
-    protocols,
-    symptomEntries,
-    weights,
-    bloodworkDraws,
-    siteLogs,
-    customCompounds,
-    customSymptoms,
-    customExercises,
-    nutritionGoals,
-    nutritionCustomFoods,
-    foodFavorites,
-    demographics,
-    progressPhotos,
-    gymPlan,
-    machineSetups,
-    restPeriods,
-    setUsername,
-    setNickname,
-    setBio,
-    setProfilePic,
-    setUsernameLastChanged,
-  } = useAppData();
+  const { userName, nickname, bio, profilePic, username, usernameLastChanged, customSymptoms, setUsername, setNickname, setBio, setProfilePic, setUsernameLastChanged } = useAppData();
+  const { doses, siteLogs, restPeriods } = useDoses();
+  const { protocols, bloodworkDraws, customCompounds } = useStack();
+  const { symptomEntries, weights, progressPhotos } = useBodyLogs();
+  const { customExercises, gymPlan, machineSetups } = useGymSetup();
+  const { nutritionGoals, nutritionCustomFoods, foodFavorites, demographics } = useFoodSetup();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   // The export reads the same per-account stores the app's own screens read (C9 #8).

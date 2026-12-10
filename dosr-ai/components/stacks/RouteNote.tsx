@@ -9,7 +9,7 @@ import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData } from '../../lib/AppDataContext';
+import { useStack } from '../../lib/AppDataContext';
 import { ROUTE_DIFF, routeInfo } from '../../lib/routeInfo';
 import { useLessons } from '../../lib/learn/content';
 
@@ -21,7 +21,7 @@ import { useLessons } from '../../lib/learn/content';
 export function RouteNote({ compound, onLeave }: { compound: string; onLeave?: () => void }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const { customCompounds } = useAppData();
+  const { customCompounds } = useStack();
   const [open, setOpen] = useState(false);
   // Titles from the lesson data (C5 #19), so a remote lesson edit shows here too.
   const lessons = useLessons();

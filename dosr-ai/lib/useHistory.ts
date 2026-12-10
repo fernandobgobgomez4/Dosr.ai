@@ -2,14 +2,17 @@
 // Every log type in one read: doses, lifts, cardio, food, water. The screen's layout comes after
 // Fernando's pick in the E27 lab; this is the data underneath either layout.
 import { useCallback, useMemo } from 'react';
-import { useAppData, useLiftSessions, useFoodLogs } from './AppDataContext';
+import { useLiftSessions, useFoodLogs, useDoses, useGymSetup, usePrefs, useFoodSetup } from './AppDataContext';
 import { useWater } from './water';
 import { FOOD_DB } from './foods';
 import { LIFT_EXERCISES } from './lifts';
 import { historyDays, withTodayWater } from './history';
 
 export function useHistory() {
-  const { doses, nutritionCustomFoods, customExercises, unitSystem } = useAppData();
+  const { doses } = useDoses();
+  const { customExercises } = useGymSetup();
+  const { unitSystem } = usePrefs();
+  const { nutritionCustomFoods } = useFoodSetup();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const w = useWater();

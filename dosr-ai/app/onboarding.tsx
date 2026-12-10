@@ -89,7 +89,7 @@ import {
 import { localDateStr, parseLocalDate } from '../lib/dates';
 import { BUNDLED_LESSONS } from '../lib/learn/content';
 import { firstKeyOf } from '../lib/firstWeek';
-import { useAppData } from '../lib/AppDataContext';
+import { useAppData, useStack, useGymSetup, usePrefs, useFoodSetup } from '../lib/AppDataContext';
 import { useOnboarded } from '../lib/onboardingFlag';
 import { useSession } from '../lib/SessionContext';
 import { usePendingEmail, usePendingFirstStep } from '../lib/pendingEmail';
@@ -339,12 +339,11 @@ export default function Onboarding() {
   const { colors, accentKey } = useTheme();
   const router = useRouter();
   const reduced = useReducedMotion();
-  const {
-    nickname, setNickname, setUserName, protocols, setProtocols, addProtocol, customCompounds, setCustomCompounds, addCustomCompound,
-    demographics,
-    setDemographics, unitSystem, setUnitSystem, gymPlan, setGymPlan, nutritionGoals, setNutritionGoals,
-    hydrated: dataHydrated,
-  } = useAppData();
+  const { nickname, setNickname, setUserName, setDemographics } = useAppData();
+  const { protocols, setProtocols, addProtocol, customCompounds, setCustomCompounds, addCustomCompound } = useStack();
+  const { gymPlan, setGymPlan } = useGymSetup();
+  const { unitSystem, setUnitSystem, hydrated: dataHydrated } = usePrefs();
+  const { demographics, nutritionGoals, setNutritionGoals } = useFoodSetup();
   // Food targets they already have (a plan built, or their own goals) are never overwritten.
   const hadTargets = useHasTargets();
   const { setOnboarded } = useOnboarded();
@@ -1908,7 +1907,7 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
   onPro?: () => void;
 }) {
   const { colors, accentKey } = useTheme();
-  const { gymPlan } = useAppData();
+  const { gymPlan } = useGymSetup();
   const nutrition = useNutrition();
   const water = useWater();
   const [open, setOpen] = useState<HandKey | null>(null);

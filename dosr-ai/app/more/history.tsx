@@ -25,7 +25,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH, heroGlow } from '../../lib/depth';
-import { useAppData } from '../../lib/AppDataContext';
+import { useDoses } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
@@ -911,7 +911,7 @@ function AllHistory() {
 function DoseLogScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { doses, removeDose, editDose, addDose, setSiteLogs, siteLogs } = useAppData();
+  const { doses, removeDose, editDose, addDose, setSiteLogs, siteLogs } = useDoses();
   const { giveBackDose, retakeDraw, all: allVials } = useVials();
   const [editing, setEditing] = useState<Dose | null>(null);
   const [showImport, setShowImport] = useState(false);

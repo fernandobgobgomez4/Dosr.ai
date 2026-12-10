@@ -9,7 +9,7 @@ import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { BodyMap, useSitePositions } from '../BodyMap';
 import { useTheme } from '../../lib/ThemeContext';
-import { useAppData } from '../../lib/AppDataContext';
+import { useDoses, useFoodSetup } from '../../lib/AppDataContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
@@ -20,7 +20,8 @@ const LEGEND: SiteState[] = ['ready', 'resting', 'today', 'overused', 'fresh'];
 export function PinsMap({ selectedId, onSelect, count, view, onView }: { selectedId: string | null; onSelect: (id: string | null) => void; count: number; view: 'front' | 'back'; onView: (v: 'front' | 'back') => void }) {
   const router = useRouter();
   const { colors } = useTheme();
-  const { siteLogs, restPeriods, demographics } = useAppData();
+  const { siteLogs, restPeriods } = useDoses();
+  const { demographics } = useFoodSetup();
   const gender: 'male' | 'female' = demographics?.gender === 'female' ? 'female' : 'male';
   const { sites } = useSitePositions(gender);
   const statuses = useMemo(() => allSiteStatuses(siteLogs, restPeriods), [siteLogs, restPeriods]);

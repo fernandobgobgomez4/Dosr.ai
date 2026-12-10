@@ -53,7 +53,8 @@ export function useLatestMarkers(ids: readonly string[]) {
  */
 export function AddSexLine() {
   const { colors } = useTheme();
-  const { demographics, setDemographics } = useAppData();
+  const { setDemographics } = useAppData();
+  const { demographics } = useFoodSetup();
   const [open, setOpen] = useState(false);
   if (demographics?.gender) return null;
   return (

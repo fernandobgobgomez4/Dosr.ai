@@ -12,7 +12,7 @@ import { haptic } from '../../lib/haptics';
 import { Icon } from '../../components/Icon';
 import { Backdrop } from '../../components/Backdrop';
 import { Sparkline } from '../../components/lifts/Sparkline';
-import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
+import { useLiftSessions, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES } from '../../lib/lifts';
 import { agoLabel, prsWithin, shownValue, summarise } from '../../lib/liftStats';
 import { roundWeight } from '../../lib/plates';
@@ -23,7 +23,8 @@ type Sort = 'recent' | 'improved' | 'az';
 export default function TrackedLiftsScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { customExercises, unitSystem } = useAppData();
+  const { customExercises } = useGymSetup();
+  const { unitSystem } = usePrefs();
   const { liftSessions } = useLiftSessions();
   const isImperial = unitSystem === 'imperial';
   const unit = isImperial ? 'lb' : 'kg';

@@ -27,7 +27,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { Chip, useOnAccent } from '../nutrition/kit';
 import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
+import { useLiftSessions, useGymSetup } from '../../lib/AppDataContext';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, type LiftExercise } from '../../lib/lifts';
 import { liftPoster } from '../../lib/liftAnim';
 import { LiftGuideView } from './LiftGuideView';
@@ -40,7 +40,7 @@ import { FilterKey, LiftFilterSheet, labelOf, matches, MOVES } from './LiftFilte
 export function LibraryLifts({ switcher, hidden = false }: { switcher: React.ReactNode; hidden?: boolean }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
-  const { customExercises } = useAppData();
+  const { customExercises } = useGymSetup();
   const { liftSessions } = useLiftSessions();
   const { width } = useWindowDimensions();
   // openId: the page on screen now. shownId: the page kept mounted (the last one opened).

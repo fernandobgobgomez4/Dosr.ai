@@ -43,7 +43,7 @@ import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
 import { TRIAL_REMINDER_TITLE, trialReminderBody } from '../lib/trialReminder';
 import { hasNotificationPermission, notePaywallGrant, requestNotificationPermission } from '../lib/notifications';
-import { useAppData } from '../lib/AppDataContext';
+import { useAppData, useDoses, usePrefs } from '../lib/AppDataContext';
 import { useFreeTrial, usePaywallPurchase } from '../lib/usePaywallPurchase';
 import { ALL_MARKERS, markerStatus, statusColor, statusLabel } from '../lib/bloodworkPanels';
 import { INJECTION_SITES } from '../lib/sites';
@@ -120,7 +120,7 @@ function FirstDosePaywallSheet({
   const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
   const light = themeKey === 'light';
   const tone = useTone(colors, light);
-  const { doses } = useAppData();
+  const { doses } = useDoses();
   const insets = useSafeAreaInsets();
   const pw = usePaywallPurchase({ visible, onClose });
   // 'onboarding': step 1 is their plan, not the generic safety screen (lib/useOnboardingPaywall.ts).
@@ -880,7 +880,8 @@ function onboardingRows(focus: Pillar[], food: boolean, cal: number): { rows: Pr
 
 /** Everything the onboarding sheet shows about them, read from what the app already saved. */
 function useOnboardingPlan() {
-  const { userName, nickname, unitSystem } = useAppData();
+  const { userName, nickname } = useAppData();
+  const { unitSystem } = usePrefs();
   const [profile] = useProfile();
   const { plan, targets } = useNutrition();
   const [foodDone] = useNutritionOnboarded();
