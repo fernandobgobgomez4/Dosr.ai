@@ -733,7 +733,7 @@ export default function ProfileScreen() {
   const { measures: bodyMeasures } = useBodyMeasures();
   const { all: vials } = useVials();
 
-  const { isPaid, presentPaywall } = useRevenueCat();
+  const { isPaid, isPro, presentPaywall } = useRevenueCat();
   const [, setPendingSignupUserId] = usePendingSignupUserId();
   const [, setPendingEmail] = usePendingEmail();
 
@@ -773,7 +773,7 @@ export default function ProfileScreen() {
   };
 
   const exportProtocolsCsv = async () => {
-    if (!isPaid) {
+    if (!isPro) {
       promptUpgrade();
       return;
     }
@@ -816,7 +816,7 @@ export default function ProfileScreen() {
   };
 
   const exportLogsJson = async () => {
-    if (!isPaid) {
+    if (!isPro) {
       promptUpgrade();
       return;
     }
@@ -1127,7 +1127,7 @@ export default function ProfileScreen() {
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.3 }}>{displayName}</Text>
             <Text numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 1 }}>
-              {SOCIAL_ENABLED ? `${handleAt} · ` : ''}{isPaid ? 'DOSR-AI Pro' : 'Free plan'} · photo and name
+              {SOCIAL_ENABLED ? `${handleAt} · ` : ''}{isPaid ? 'DOSR-AI Pro' : isPro ? 'Pro free week' : 'Free plan'} · photo and name
             </Text>
           </View>
           <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.em }}>Edit</Text>

@@ -53,7 +53,7 @@ export default function PantryScreen() {
   const k = useKit();
   const kitchen = useKitchen();
   const n = useNutrition();
-  const { isPaid, presentPaywall } = useRevenueCat();
+  const { isPro, presentPaywall } = useRevenueCat();
   const params = useLocalSearchParams<{ shelf?: Shelf }>();
   const [list, setList] = useState<Shelf | null>(params.shelf ?? null);
   const [filter, setFilter] = useState<Filter>('all');
@@ -90,7 +90,7 @@ export default function PantryScreen() {
       const small = await ImageManipulator.manipulateAsync(res.assets[0].uri, [{ resize: { width: 1024 } }], { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG, base64: true });
       const r = await photoToText(small.base64 ?? '', 'image/jpeg');
       if (!r.ok) {
-        const f = aiFail(r.reason, isPaid);
+        const f = aiFail(r.reason, isPro);
         return setSnap({ msg: f.text, paywall: f.paywall });
       }
       const found = parseQuickLog(r.data).filter((p) => p.food);

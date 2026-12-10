@@ -34,6 +34,7 @@ import { notice } from '../../lib/dialogs';
 import { HEALTH_NAME, connectHealth, disconnectHealth, healthAvailable, useHealth } from '../../lib/health';
 import { Icon } from '../../components/Icon';
 import { ENTITLEMENT_ID, useRevenueCat } from '../../lib/RevenueCatContext';
+import { trialEndDay } from '../../lib/proTrial';
 import { usePanda } from '../../components/Panda';
 import { Toggle } from '../../components/Toggle';
 import { TimePickerField } from '../../components/TimePickerField';
@@ -101,32 +102,32 @@ export default function SettingsScreen() {
   // Paywall access. `presentPaywall` opens the single app-wide <Paywall>
   // rendered at the root; it drives both the production Upgrade row below
   // (shown only to non-Pro users) and the __DEV__ QA preview row.
-  const { isPaid, entitlementsKnown, customerInfo, presentPaywall, presentWelcome } = useRevenueCat();
+  const { isPaid, isPro, trial, entitlementsKnown, customerInfo, presentPaywall, presentWelcome } = useRevenueCat();
   // Pro feature: accent colors. Free users get the upsell instead of the
   // swap (the palette itself stays on their current accent).
   const pickAccent = useCallback(
     (k: AccentKey) => {
       haptic('light');
-      if (!isPaid) {
+      if (!isPro) {
         presentPaywall();
         return;
       }
       setAccentKey(k);
     },
-    [isPaid, presentPaywall, setAccentKey],
+    [isPro, presentPaywall, setAccentKey],
   );
   // Pro feature, like the accent: the look (Dark Premium / Midnight). The Pro welcome promised
   // "change either any time in Settings" (C9 #2). Light is held back (PICKABLE_THEMES).
   const pickTheme = useCallback(
     (k: ThemeKey) => {
       haptic('tick');
-      if (!isPaid) {
+      if (!isPro) {
         presentPaywall();
         return;
       }
       setThemeKey(k);
     },
-    [isPaid, presentPaywall, setThemeKey],
+    [isPro, presentPaywall, setThemeKey],
   );
 
   // Daily reminder (local notification). Persisted under dosr_; the keys are
@@ -251,14 +252,55 @@ export default function SettingsScreen() {
         </View>
 
         {/* Upgrade — the always-available path to the paywall. Every other
-            trigger in the app is a usage gate (coach cap, history cutoff,
+            trigger in the app is a usage gate (coach cap, AI reads,
             custom-compound cap, locked draws), so without this row a free user
             who never hits a cap has no way to reach the purchase screen.
             Hidden once the entitlement is active — never upsell an existing
             Pro subscriber. Also withheld until entitlementsKnown, or that
             promise breaks on cold start: isPaid is false while the entitlement
             is still resolving, which flashed this upsell at paying users. */}
-        {entitlementsKnown && !isPaid && (
+        {/* The reverse trial (D20): the one quiet place it shows. Nothing to cancel, so no Manage;
+            a tap opens the plans for anyone who wants to keep Pro after it ends. */}
+        {entitlementsKnown && trial && !isPaid && (
+          <View>
+            <SectionTitle text="Subscription" colors={colors} />
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                presentPaywall('default', { placement: 'trial_row' });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Pro free, ${trial.daysLeft} ${trial.daysLeft === 1 ? 'day' : 'days'} left. See plans`}
+              style={{
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: RADIUS.lg,
+                paddingVertical: SPACE.lg,
+                paddingHorizontal: SPACE.lg,
+                minHeight: 44,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flex: 1 }}>
+                <Icon name="spark" size={15} color={colors.em} strokeWidth={2} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>
+                    Pro free · {trial.daysLeft} {trial.daysLeft === 1 ? 'day' : 'days'} left
+                  </Text>
+                  <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 15 }}>
+                    Ends {trialEndDay(trial)}. No payment set up. After that you’re on free, and everything you logged stays.
+                  </Text>
+                </View>
+              </View>
+              <Icon name="chevR" size={15} color={colors.mutedHi} strokeWidth={2.2} />
+            </Pressable>
+          </View>
+        )}
+
+        {entitlementsKnown && !isPro && (
           <View>
             <SectionTitle text="Subscription" colors={colors} />
             <Pressable
@@ -298,7 +340,7 @@ export default function SettingsScreen() {
                       lineHeight: 15,
                     }}
                   >
-                    Unlimited coach messages, full history, and data export.
+                    More coach messages, bloodwork, photo logs and data export.
                   </Text>
                 </View>
               </View>

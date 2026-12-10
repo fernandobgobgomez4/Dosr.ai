@@ -23,7 +23,7 @@ const isVideoLink = (s: string) => isLink(s) && /^https?:\/\/([a-z0-9-]+\.)*(ins
 
 export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (r: DroppedRecipe) => void }) {
   const k = useKit();
-  const { isPaid, presentPaywall } = useRevenueCat();
+  const { isPro, presentPaywall } = useRevenueCat();
   const { nutritionCustomFoods } = useAppData();
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,7 +41,7 @@ export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (
         setErr({ text: "Couldn't find a written recipe in this video. Send a screenshot of the recipe instead.", paywall: false });
         return;
       }
-      setErr(aiFail(r.reason, isPaid));
+      setErr(aiFail(r.reason, isPro));
       return;
     }
     haptic('success');

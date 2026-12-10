@@ -53,7 +53,7 @@ export function useOnboardingPaywall() {
   const [afterVerify, setAfterVerify, verifyHydrated] = usePersistentState<boolean>(scopedKey('onboardingPaywallAfterVerify', userId), false);
   // When they left The Deal (ms), 0 = not waiting on a first log.
   const [afterLogAt, setAfterLogAt, afterLogHydrated] = usePersistentState<number>(scopedKey('onboardingPaywallAfterLogAt', userId), 0);
-  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
+  const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
   const budget = useAutoPaywallBudget();
   const ready = userHydrated && shownHydrated && pendingHydrated && verifyHydrated && afterLogHydrated;
 
@@ -64,12 +64,12 @@ export function useOnboardingPaywall() {
       setPendingAt(0); // one chance: a miss (entitlement unknown, Pro, mid-workout) doesn't carry over
       // The email and first-log paths wait for their moment instead: only Pro or an actual showing
       // ends them, so a log mid-workout doesn't lose it (it opens on the next Home without one).
-      if (isPaid) {
+      if (isPro) {
         setAfterVerify(false);
         setAfterLogAt(0);
       }
       // Due but not shown: say why (PostHog paywall_skipped), once per decision.
-      const skip = !entitlementsKnown ? 'pro_unknown' : isPaid ? 'already_pro' : gymState().workout ? 'workout_live' : null;
+      const skip = !entitlementsKnown ? 'pro_unknown' : isPro ? 'already_pro' : gymState().workout ? 'workout_live' : null;
       // The first-log offer waits through an unknown entitlement (Home opens it once it's known):
       // that's not a miss, so no skip event, or PostHog would count a skip and a showing.
       const waits = placement === 'after_first_log' || placement === 'no_log_48h';
@@ -106,13 +106,13 @@ export function useOnboardingPaywall() {
       } else present();
       return true;
     },
-    [ready, shown, userId, afterLogAt, entitlementsKnown, isPaid, setShown, setPendingAt, setAfterVerify, setAfterLogAt, presentPaywall, budget],
+    [ready, shown, userId, afterLogAt, entitlementsKnown, isPro, setShown, setPendingAt, setAfterVerify, setAfterLogAt, presentPaywall, budget],
   );
 
   /** The food-plan path: remember to offer it when the builder finishes. */
   const defer = useCallback(() => {
-    if (ready && !shown && !isPaid) setPendingAt(Date.now());
-  }, [ready, shown, isPaid, setPendingAt]);
+    if (ready && !shown && !isPro) setPendingAt(Date.now());
+  }, [ready, shown, isPro, setPendingAt]);
 
   /** The email path: remember to offer it on their first Home once they have a session. */
   const deferUntilVerified = useCallback(() => {
@@ -121,8 +121,8 @@ export function useOnboardingPaywall() {
 
   /** Leaving The Deal: remember to offer it right after their first log. */
   const deferUntilFirstLog = useCallback(() => {
-    if (ready && !shown && !isPaid) setAfterLogAt(Date.now());
-  }, [ready, shown, isPaid, setAfterLogAt]);
+    if (ready && !shown && !isPro) setAfterLogAt(Date.now());
+  }, [ready, shown, isPro, setAfterLogAt]);
 
   /**
    * Your plan's "Pro adds to this plan" (Fernando 12-06, paywall-after-plan lab, option B): a tap

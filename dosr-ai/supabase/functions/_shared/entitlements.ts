@@ -61,6 +61,7 @@ export type TierSource =
   | 'cache-stale-ok' // stale row, REST reconcile failed, cache honoured anyway
   | 'rest'           // fetched from RevenueCat and written back
   | 'no-row'         // no row and REST could not confirm Pro
+  | 'trial'          // not paid, inside the account's 7-day reverse trial (D20)
   | 'error';         // lookup failed outright — see FAIL POLARITY above
 
 export type TierResult = {
@@ -146,7 +147,29 @@ async function fetchFromRevenueCat(
 // Resolve a user's tier. NEVER throws and never rejects a caller: every failure
 // path returns { tier: 'free' } with a source explaining why, and logs the uid so
 // the fallback rate is observable in the function logs.
-export async function resolveTier(admin: SupabaseClient, userId: string): Promise<TierResult> {
+// ── Reverse trial (D20) ──────────────────────────────────────────────────────
+// Every account is Pro for its first 7 days from auth.users.created_at: no payment, no store trial.
+// MUST match lib/proTrial.ts (PRO_TRIAL_DAYS) in the app, which reads the same created_at.
+export const PRO_TRIAL_DAYS = 7;
+export function proTrialEndsAt(createdAt: string | null | undefined, now = Date.now()): string | null {
+  const t = createdAt ? Date.parse(createdAt) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const end = t + PRO_TRIAL_DAYS * 86_400_000;
+  return now < end ? new Date(end).toISOString() : null;
+}
+
+/**
+ * The caller's tier. A paid entitlement always wins; otherwise an account inside its reverse trial is
+ * Pro until the trial ends. Pass the caller's created_at (from auth.getUser()); without it no trial.
+ */
+export async function resolveTier(admin: SupabaseClient, userId: string, createdAt?: string | null): Promise<TierResult> {
+  const paid = await resolvePaidTier(admin, userId);
+  if (paid.tier === 'pro') return paid;
+  const trialEnd = proTrialEndsAt(createdAt);
+  return trialEnd ? { tier: 'pro', source: 'trial', expiresAt: trialEnd } : paid;
+}
+
+async function resolvePaidTier(admin: SupabaseClient, userId: string): Promise<TierResult> {
   let row:
     | { is_active: boolean; expires_at: string | null; updated_at: string; last_event_ms: number | null }
     | null = null;

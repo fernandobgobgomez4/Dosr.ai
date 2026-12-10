@@ -1002,9 +1002,9 @@ function BloodworkLocked({ savedCount, onUnlock }: { savedCount: number; onUnloc
 // entitlement is still resolving (entitlementsKnown false) the normal view shows,
 // so a paying user never sees the lock flash on a cold start.
 function BloodworkView() {
-  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
+  const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
   const { bloodworkDraws } = useAppData();
-  if (entitlementsKnown && !isPaid) {
+  if (entitlementsKnown && !isPro) {
     return <BloodworkLocked savedCount={bloodworkDraws?.length ?? 0} onUnlock={() => presentPaywall()} />;
   }
   return <BloodworkContent />;

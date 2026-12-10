@@ -6,7 +6,7 @@
 // Call the returned function right after recordDose(). It decides:
 //   • first dose ever for this account (nothing in `doses` before this one)
 //   • free tier, and the entitlement is actually known (never on the
-//     cold-start window where isPaid is a placeholder false)
+//     cold-start window where isPro is a placeholder false)
 //   • not shown before for this account — a per-user flag, same keying as
 //     the rest of the account's data (lib/localUserId.ts)
 // and then opens the 'first-dose' paywall after the toast. A miss (say the
@@ -67,7 +67,7 @@ export function useFirstDosePaywall() {
     scopedKey('firstDosePaywallShown', userId),
     false,
   );
-  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
+  const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
   // Shared with the milestone moments: one automatic paywall a day.
   const budget = useAutoPaywallBudget();
   // Queue #49 B (12-03): right after The Deal, the first log's sheet is the onboarding one.
@@ -82,7 +82,7 @@ export function useFirstDosePaywall() {
       heldOpen.current = null;
       syncComing();
       // Went Pro during the workout: nothing to offer.
-      if (!isPaid) openAfterToast(open);
+      if (!isPro) openAfterToast(open);
       else trackPaywallSkip('first_dose', 'already_pro');
       return;
     }
@@ -91,7 +91,7 @@ export function useFirstDosePaywall() {
     syncComing();
     // Same checks as the immediate path: they may have gone Pro, or spent today's paywall, meanwhile.
     if (shown) return;
-    const skip = firstDoseSkip(entitlementsKnown, isPaid, budget.available);
+    const skip = firstDoseSkip(entitlementsKnown, isPro, budget.available);
     if (skip) {
       trackPaywallSkip('first_dose', skip);
       return;
@@ -115,7 +115,7 @@ export function useFirstDosePaywall() {
     if (!hydrated || !userHydrated || !shownHydrated || shown) return false;
     if (doses.length > 0) return false;
     // Due but not shown (cold start, Pro, or a milestone paywall already showed today): say why.
-    const skip = firstDoseSkip(entitlementsKnown, isPaid, budget.available);
+    const skip = firstDoseSkip(entitlementsKnown, isPro, budget.available);
     if (skip) {
       trackPaywallSkip('first_dose', skip);
       return false;
@@ -136,7 +136,7 @@ export function useFirstDosePaywall() {
     shown,
     doses.length,
     entitlementsKnown,
-    isPaid,
+    isPro,
     setShown,
     presentPaywall,
     budget,

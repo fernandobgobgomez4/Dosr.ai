@@ -26,7 +26,6 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH, heroGlow } from '../../lib/depth';
 import { useAppData } from '../../lib/AppDataContext';
-import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
@@ -62,17 +61,6 @@ const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 
 const TEMPLATE =
   'date,time,compound,amount,unit,route,notes\n2025-01-15,08:00,BPC-157,250,mcg,SubQ,Morning dose\n2025-01-15,20:00,Ipamorelin,200,mcg,SubQ,Pre-bed';
-
-// ── Free-tier history wall ────────────────────────────────────────────────────
-// Entries OLDER than this many days are locked for free users (visible but grayed
-// + content obscured). Paid users see everything. (Locked product spec — the same
-// 30-day rule is mirrored in components/CalendarView.tsx for the calendar tab.)
-const FREE_HISTORY_DAYS = 30;
-
-// Oldest date a FREE user can view in full: local today minus 30 days. Dose
-// dates are stored as local 'YYYY-MM-DD', so a lexical `date >= cutoff`
-// comparison is correct.
-const freeHistoryCutoff = () => shiftDays(-FREE_HISTORY_DAYS);
 
 // Split one CSV line into fields, honouring RFC-4180 quoting: fields may be
 // wrapped in double quotes, contain commas inside the quotes, and use "" for a
@@ -713,7 +701,7 @@ function CSVImportSheet({
 // on screen are built (B2 #4). Every piece of a day is its own top-level,
 // memoised component; the spacing the old ScrollView got from `gap` is
 // reproduced with margins/padding of 7 under a day's title, 6 between rows,
-// 7 above the locked banner, 13 between days.
+// 13 between days. (The free 30-day lock is gone since D20: history is free for everyone.)
 // key = the date, so a day keeps its cells when days above it come or go (SectionList keys cells
 // by section.key, else by position, which remounts every later day on delete/undo).
 type DaySection = { key: string; date: string; data: Dose[]; first: boolean; last: boolean };
@@ -740,120 +728,29 @@ function dayLabel(date: string, count: number) {
   })} · ${count} dose${count > 1 ? 's' : ''}`;
 }
 
-const DayHeader = React.memo(function DayHeader({
-  date,
-  count,
-  locked,
-  onLockedPress,
-}: {
-  date: string;
-  count: number;
-  locked: boolean;
-  onLockedPress: () => void;
-}) {
-  const { colors } = useTheme();
-  const label = (
-    <Text
-      style={{
-        fontSize: SIZE.xs,
-        color: locked ? colors.muted : colors.mutedHi,
-        fontWeight: '700',
-        fontFamily: fonts.bold,
-        letterSpacing: 1.2,
-        textTransform: 'uppercase',
-        paddingLeft: 2,
-      }}
-    >
-      {dayLabel(date, count)}
-    </Text>
-  );
-  if (!locked) return <View>{label}</View>;
-  return <Pressable onPress={onLockedPress}>{label}</Pressable>;
-});
-
-// Locked day (free tier, older than the cutoff): the row is obscured, has no
-// Edit/Delete, and taps through to the paywall. The 7/6 spacing above it is
-// padding inside the Pressable, so the gaps tap through too, like the old
-// one-Pressable-per-day group.
-const LockedDoseRow = React.memo(function LockedDoseRow({
-  first,
-  onPress,
-}: {
-  first: boolean;
-  onPress: () => void;
-}) {
+const DayHeader = React.memo(function DayHeader({ date, count }: { date: string; count: number }) {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} style={{ paddingTop: first ? 7 : 6 }}>
-      <View
+    <View>
+      <Text
         style={{
-          backgroundColor: colors.card,
-          ...CARD_DEPTH,
-          borderWidth: 1,
-          borderColor: colors.border,
-          borderRadius: RADIUS.md,
-          paddingVertical: SPACE.md,
-          paddingHorizontal: SPACE.md,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: SPACE.md,
-          opacity: 0.5,
+          fontSize: SIZE.xs,
+          color: colors.mutedHi,
+          fontWeight: '700',
+          fontFamily: fonts.bold,
+          letterSpacing: 1.2,
+          textTransform: 'uppercase',
+          paddingLeft: 2,
         }}
       >
-        <Icon name="lock" size={SIZE.sm} color={colors.mutedHi} />
-        <View style={{ flex: 1, gap: SPACE.sm }}>
-          <View style={{ height: 9, width: '55%', borderRadius: 4, backgroundColor: colors.sub }} />
-          <View style={{ height: 8, width: '35%', borderRadius: 4, backgroundColor: colors.sub }} />
-        </View>
-      </View>
-    </Pressable>
+        {dayLabel(date, count)}
+      </Text>
+    </View>
   );
 });
 
-const DayFooter = React.memo(function DayFooter({
-  locked,
-  last,
-  onLockedPress,
-}: {
-  locked: boolean;
-  last: boolean;
-  onLockedPress: () => void;
-}) {
-  const { colors } = useTheme();
-  const gapBelow = last ? 0 : DAY_GAP;
-  if (!locked) return <View style={{ height: gapBelow }} />;
-  return (
-    <View style={{ marginBottom: gapBelow }}>
-      <Pressable onPress={onLockedPress} style={{ paddingTop: SPACE.sm }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: SPACE.sm,
-            backgroundColor: colors.emDim,
-            borderWidth: 1,
-            borderColor: colors.emLine,
-            borderRadius: RADIUS.md,
-            paddingVertical: SPACE.sm,
-          }}
-        >
-          <Icon name="lock" size={SIZE.xs} color={colors.em} />
-          <Text
-            style={{
-              fontSize: SIZE.xs,
-              color: colors.em,
-              fontWeight: '700',
-              fontFamily: fonts.bold,
-              letterSpacing: 0.3,
-            }}
-          >
-            Unlock with Pro
-          </Text>
-        </View>
-      </Pressable>
-    </View>
-  );
+const DayFooter = React.memo(function DayFooter({ last }: { last: boolean }) {
+  return <View style={{ height: last ? 0 : DAY_GAP }} />;
 });
 
 const DoseRow = React.memo(function DoseRow({
@@ -983,9 +880,6 @@ export default function DoseLogScreen() {
   const router = useRouter();
   const { doses, removeDose, editDose, addDose, setSiteLogs, siteLogs } = useAppData();
   const { giveBackDose, retakeDraw, all: allVials } = useVials();
-  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
-  // Free-tier history wall cutoff (local today − 30 days). Stable for the session.
-  const historyCutoff = useMemo(() => freeHistoryCutoff(), []);
   const [editing, setEditing] = useState<Dose | null>(null);
   const [showImport, setShowImport] = useState(false);
   const [tab, setTab] = useState<'history' | 'calendar'>('history');
@@ -1057,11 +951,6 @@ export default function DoseLogScreen() {
     vialsRef.current = allVials;
   }, [siteLogs, allVials]);
 
-  const openPaywall = useCallback(() => {
-    haptic('light');
-    presentPaywall();
-  }, [presentPaywall]);
-
   const onDelete = useCallback(
     (d: Dose) => {
       haptic('light');
@@ -1099,40 +988,20 @@ export default function DoseLogScreen() {
     [removeDose, giveBackDose, setSiteLogs, addDose, retakeDraw, seen],
   );
 
-  // entitlementsKnown: never redact a Pro user's own history during the
-  // cold-start window before the entitlement resolves.
-  const isLocked = useCallback(
-    (date: string) => entitlementsKnown && !isPaid && date < historyCutoff,
-    [entitlementsKnown, isPaid, historyCutoff],
-  );
-
   const renderSectionHeader = useCallback(
-    ({ section }: { section: DaySection }) => (
-      <DayHeader date={section.date} count={section.data.length} locked={isLocked(section.date)} onLockedPress={openPaywall} />
-    ),
-    [isLocked, openPaywall],
+    ({ section }: { section: DaySection }) => <DayHeader date={section.date} count={section.data.length} />,
+    [],
   );
 
   const renderItem = useCallback(
-    ({ item, index, section }: { item: Dose; index: number; section: DaySection }) => {
-      // Locked day: header + count stay (you see THAT entries exist), but the
-      // content is obscured, Edit/Delete are removed, and every part of the
-      // day taps through to the paywall.
-      if (isLocked(section.date)) return <LockedDoseRow first={index === 0} onPress={openPaywall} />;
+    ({ item, index, section }: { item: Dose; index: number; section: DaySection }) => (
       // The top entry is the screen's one hero.
-      return (
-        <DoseRow dose={item} first={index === 0} hero={section.first && index === 0} onEdit={setEditing} onDelete={onDelete} seen={seen} />
-      );
-    },
-    [isLocked, openPaywall, onDelete, seen],
+      <DoseRow dose={item} first={index === 0} hero={section.first && index === 0} onEdit={setEditing} onDelete={onDelete} seen={seen} />
+    ),
+    [onDelete, seen],
   );
 
-  const renderSectionFooter = useCallback(
-    ({ section }: { section: DaySection }) => (
-      <DayFooter locked={isLocked(section.date)} last={section.last} onLockedPress={openPaywall} />
-    ),
-    [isLocked, openPaywall],
-  );
+  const renderSectionFooter = useCallback(({ section }: { section: DaySection }) => <DayFooter last={section.last} />, []);
 
   const header = (
     <View style={{ marginBottom: SPACE.md }}>

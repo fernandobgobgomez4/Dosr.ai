@@ -366,7 +366,7 @@ Deno.serve(async (req: Request) => {
 
   // ── Tier + per-user daily limit (fail closed) ──
   const enforce = boolEnv('NUTRITION_AI_ENTITLEMENT_ENFORCE', true);
-  const { tier, source } = await resolveTier(admin, userId);
+  const { tier, source } = await resolveTier(admin, userId, userData.user.created_at);
   const isPro = tier === 'pro' || !enforce;
   const limit = isPro ? LIMITS[task].pro : LIMITS[task].free;
   console.log(`[nutrition-ai] uid=${userId} task=${task} tier=${tier} source=${source} enforce=${enforce} limit=${limit}`);

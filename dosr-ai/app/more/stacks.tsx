@@ -1383,13 +1383,13 @@ export default function StacksScreen() {
   const { protocols, doses, addProtocol, removeProtocol, duplicateProtocol, reorderProtocol, updateProtocol, hydrated, customCompounds } = useAppData();
   const { vials } = useVials();
   const win = useWinFeedback();
-  const { isPaid, presentPaywall } = useRevenueCat();
+  const { isPro, presentPaywall } = useRevenueCat();
   // Free-tier stack cap. Returns true (and opens the paywall) when this creation
   // must be blocked, so every add path early-returns on a single call. Paid users
   // always get false. Editing existing stacks is intentionally NOT capped;
   // duplicate goes through the same check at its own call site.
   const stackCapBlocked = () => {
-    if (!isPaid && protocols.length >= FREE_STACK_LIMIT) {
+    if (!isPro && protocols.length >= FREE_STACK_LIMIT) {
       haptic('light');
       presentPaywall();
       return true;

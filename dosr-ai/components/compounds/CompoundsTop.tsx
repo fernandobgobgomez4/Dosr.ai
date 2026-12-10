@@ -21,10 +21,9 @@ import { freqLabel } from '../../lib/stackStats';
 import { nextVial, type Vial } from '../../lib/vials';
 import { INJECTION_SITES, takesSpot } from '../../lib/sites';
 import { LIBRARY } from '../../lib/compounds';
-import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { goTab } from '../../lib/navigation';
 import { agoLabel } from '../../lib/liftStats';
-import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
+import { localDateStr, parseLocalDate } from '../../lib/dates';
 
 /** The A rank and its pip, in a corner (turned in the far one): the same drawing as the K card's. */
 function Corner({ color, turned }: { color: string; turned?: boolean }) {
@@ -51,8 +50,6 @@ function Label({ text, right, onRight, colors }: { text: string; right?: string;
   );
 }
 
-// Free accounts see 30 days of history (app/more/history.tsx FREE_HISTORY_DAYS); recent pins follow it.
-const FREE_DAYS = 30;
 
 const dayWord = (d: string, today: string) => {
   const a = agoLabel(d, today);
@@ -66,7 +63,6 @@ export function CompoundsTop({ next, vials }: { next: { day: string; compound: s
   const { colors, accentKey } = useTheme();
   const dose = partColors(accentKey).dose;
   const { protocols, doses, customCompounds } = useAppData();
-  const { isPaid, entitlementsKnown } = useRevenueCat();
   const today = localDateStr();
 
   // The hero: the same count as the A card on Home (scheduled today, done when logged as often as due).
@@ -92,8 +88,7 @@ export function CompoundsTop({ next, vials }: { next: { day: string; compound: s
   const many = protocols.length > 1;
   const sorted = useMemo(() => [...doses].sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? '').localeCompare(a.time ?? '')), [doses]);
   const lastOf = (c: string) => sorted.find((d) => d.peptide.toLowerCase() === c.toLowerCase());
-  const cutoff = shiftDays(-FREE_DAYS);
-  const recent = sorted.filter((d) => !entitlementsKnown || isPaid || d.date >= cutoff).slice(0, 5);
+  const recent = sorted.slice(0, 5);
   const spotName = (id?: string) => (id ? INJECTION_SITES.find((s) => s.id === id)?.name : undefined);
 
   const card = { backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden' as const };

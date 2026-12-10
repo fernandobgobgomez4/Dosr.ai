@@ -367,7 +367,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
     symptomEntries,
     customSymptoms,
   } = useAppData();
-  const { isPaid, presentPaywall } = useRevenueCat();
+  const { isPro, presentPaywall } = useRevenueCat();
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const cmeta = categoryMeta(compound.cat);
@@ -458,7 +458,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
     if (stackId === '__new__') {
       // Free-tier cap: creating a new stack from the compound sheet counts the same
       // as creating one on the Stacks screen. Upsell instead of adding.
-      if (!isPaid && protocols.length >= FREE_STACK_LIMIT) {
+      if (!isPro && protocols.length >= FREE_STACK_LIMIT) {
         haptic('light');
         setPickerOpen(false);
         // The paywall is a Modal too: iOS won't present it while the picker is still closing, so
@@ -2074,7 +2074,7 @@ export default function LibraryScreen() {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
   const { customCompounds, addCustomCompound } = useAppData();
-  const { isPaid, presentPaywall } = useRevenueCat();
+  const { isPro, presentPaywall } = useRevenueCat();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
   const [catSheet, setCatSheet] = useState(false);
@@ -2194,13 +2194,13 @@ export default function LibraryScreen() {
     if (!name) return;
     router.setParams({ addCompound: undefined });
     changeSection('compounds');
-    if (!isPaid && customCompounds.length >= FREE_CUSTOM_COMPOUND_LIMIT) {
+    if (!isPro && customCompounds.length >= FREE_CUSTOM_COMPOUND_LIMIT) {
       presentPaywall();
       return;
     }
     setAddFromLog(name);
     setShowAdd(true);
-  }, [params.addCompound, isPaid, customCompounds.length, presentPaywall, changeSection, router]);
+  }, [params.addCompound, isPro, customCompounds.length, presentPaywall, changeSection, router]);
 
   // Compounds | Lifts — the shared split header (11-08), drawn the same on
   // both views. Both halves stay mounted (#7); each draws its own copy.
@@ -2305,7 +2305,7 @@ export default function LibraryScreen() {
           onPress={() => {
             haptic('light');
             // Free-tier cap: block at 5 and upsell instead of opening the add sheet.
-            if (!isPaid && customCompounds.length >= FREE_CUSTOM_COMPOUND_LIMIT) {
+            if (!isPro && customCompounds.length >= FREE_CUSTOM_COMPOUND_LIMIT) {
               presentPaywall();
               return;
             }

@@ -100,7 +100,7 @@ export default function PlanWeekScreen() {
   const router = useRouter();
   const k = useKit();
   const win = useWinFeedback();
-  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
+  const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
   const { nutritionLogs } = useAppData();
   const n = useNutrition();
   const kitchen = useKitchen();
@@ -128,7 +128,7 @@ export default function PlanWeekScreen() {
   const [busy, setBusy] = useState<string | null>(null); // 'all' or a date being redone
   const [error, setError] = useState<{ text: string; paywall?: boolean } | null>(null);
   const [proposal, setProposal] = useState<{ days: DayCtx[]; meals: Proposal; how: How; from?: string } | null>(null);
-  const locked = entitlementsKnown && !isPaid;
+  const locked = entitlementsKnown && !isPro;
   // Which proposal is current: a new week build, Try another and Back from the skeleton all bump
   // it, so an answer that lands for a proposal they already left is dropped (week or Redo).
   const gen = useRef(0);
@@ -215,7 +215,7 @@ export default function PlanWeekScreen() {
       router.push('/more/nutrition-onboarding');
       return;
     }
-    if (!isPaid) return presentPaywall();
+    if (!isPro) return presentPaywall();
     const days = (only ? [only] : sorted).map(dayCtx);
     if (!days.length) return;
     setError(null);
@@ -245,7 +245,7 @@ export default function PlanWeekScreen() {
     if (!only) setBusy(null);
     if (!r) return setError({ text: "Couldn't build it this time. Try again." });
     if (!r.ok) {
-      const f = aiFail(r.reason, isPaid);
+      const f = aiFail(r.reason, isPro);
       return setError({ text: f.text, paywall: f.paywall });
     }
     if (!Object.keys(r.data).length) return setError({ text: 'Nothing came back that fits. Try again.' });

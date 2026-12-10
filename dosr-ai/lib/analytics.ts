@@ -44,6 +44,8 @@ export type PaywallPlacement =
   | 'milestone_pr'
   | 'milestone_protein'
   | 'lock'
+  | 'trial_row' // Settings' "Pro free · N days left" row (D20 reverse trial)
+  | 'trial_notice' // the one notice near the trial's end
   | 'preview'
   | 'unknown';
 
@@ -75,12 +77,19 @@ type Events = {
   onboarding_paywall: { placement: 'after_first_log' | 'no_log_48h' | 'after_food_plan' | 'after_verify' | 'plan_rows' };
   // variant + placement = the sheet that was open when they bought ('unknown' if none was).
   purchase: { result: 'ok' | 'cancelled' | 'failed'; plan: string; variant: string; placement: PaywallPlacement };
+  // A plan's buy button tapped, before the store's own sheet (D20): started vs purchase = the store's drop.
+  purchase_started: { plan: string; variant: string; placement: PaywallPlacement; step: number };
+  // The reverse trial's end notice (D20): shown, and what they tapped.
+  trial_notice: { action: 'shown' | 'keep_pro' | 'dismiss' };
   // How onboarding ended: the first-step card, Go to Home, or the food builder; skipped = header Skip used.
   onboarding_exit: { to: 'first_step' | 'home' | 'account'; skipped: boolean };
   // "Save your plan" opened on Your plan (12-06): what they tapped that asked for the account.
   save_plan_shown: { from: 'first_step' | 'home' | 'pro' };
   // The trial flow's steps (0 safety, 1 reminder, 2 plans) as they're reached.
   paywall_step: { step: number };
+  // Each paywall screen as it comes on screen (D20): step 0 safety, 1 reminder, 2 plans; stepped = the
+  // three-step trial flow (false = straight to the plain plans sheet, step 2).
+  paywall_view: { variant: string; placement: PaywallPlacement; step: number; stepped: boolean };
   restore: { result: 'ok' | 'none' | 'cancelled' | 'failed' };
   // Account created / signed in (C4 #23): which screen, which way in, how it ended. No address, ever.
   auth: { screen: 'sign_up' | 'sign_in' | 'save_plan'; method: 'email' | 'apple' | 'google'; result: 'ok' | 'cancelled' | 'failed' };

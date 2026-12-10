@@ -184,6 +184,8 @@ type LiftSession = {
   exerciseId: string;
   sets: LiftSet[];
   notes?: string;
+  /** A cardio entry (D19): no sets, minutes instead. */
+  cardio?: { kind?: string; min?: number; km?: number };
 };
 type FoodLog = {
   id: string;
@@ -343,7 +345,10 @@ function buildContextBlock(ctx: Partial<CoachContext>, todayStr: string): string
   }
 
   // ── Lifts ────────────────────────────────────────────────────────────────────
-  const lifts = ctx.liftSessions || [];
+  // Cardio entries (D19) carry minutes, not sets: kept apart so a walk never reads as "0 sets".
+  const all = ctx.liftSessions || [];
+  const lifts = all.filter((s) => !s.cardio);
+  const cardio = all.filter((s) => s.cardio && Number(s.cardio.min) > 0);
   if (lifts.length) {
     const last = [...lifts].sort((a, b) => b.date.localeCompare(a.date))[0];
     lines.push(
@@ -351,6 +356,13 @@ function buildContextBlock(ctx: Partial<CoachContext>, todayStr: string): string
     );
   } else {
     lines.push('Lift sessions: none logged.');
+  }
+  if (cardio.length) {
+    const last = [...cardio].sort((a, b) => b.date.localeCompare(a.date))[0];
+    const km = Number(last.cardio?.km);
+    lines.push(
+      `Cardio: ${cardio.length} logged; most recent ${last.date} (${String(last.cardio?.kind ?? 'cardio').slice(0, 20)}, ${Math.round(Number(last.cardio?.min))} min${Number.isFinite(km) && km > 0 ? `, ${km} km` : ''}).`,
+    );
   }
 
   // ── Nutrition ─────────────────────────────────────────────────────────────────
@@ -447,7 +459,7 @@ Deno.serve(async (req: Request) => {
   // The flag is read PER INVOCATION so enforcement can be turned on with
   // `supabase secrets set COACH_ENTITLEMENT_ENFORCE=true` and no redeploy.
   const enforceEntitlement = boolEnv('COACH_ENTITLEMENT_ENFORCE', false);
-  const tierResult = await resolveTier(admin, userId);
+  const tierResult = await resolveTier(admin, userId, userData.user.created_at);
   const tierLimit =
     tierResult.tier === 'pro' ? PRO_COACH_DAILY_LIMIT : FREE_COACH_DAILY_LIMIT;
 

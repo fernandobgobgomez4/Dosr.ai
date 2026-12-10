@@ -170,7 +170,7 @@ Deno.serve(async (req: Request) => {
   // `supabase secrets set SCAN_ENTITLEMENT_ENFORCE=true` and no redeploy. It is a
   // SEPARATE flag from the coach's so the two gates can go live independently.
   const enforceEntitlement = boolEnv('SCAN_ENTITLEMENT_ENFORCE', false);
-  const tierResult = await resolveTier(admin, userId);
+  const tierResult = await resolveTier(admin, userId, userData.user.created_at);
 
   // ── Free-tier LIFETIME gate ───────────────────────────────────────────────
   // Checked BEFORE the daily bump so an exhausted free user does not also inflate

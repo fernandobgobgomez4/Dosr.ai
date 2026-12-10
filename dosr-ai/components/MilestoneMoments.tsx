@@ -49,7 +49,7 @@ const madeAt = (id: string) => Number(/\d{13}/.exec(id)?.[0] ?? 0);
 export function MilestoneMoments() {
   const { nutritionLogs, liftSessions, hydrated, unitSystem, customExercises } = useAppData();
   const { eaten, targets, hasTargets, findFood } = useNutrition();
-  const { isPaid, entitlementsKnown, presentPaywall, paywallVisible, welcomeVisible } = useRevenueCat();
+  const { isPro, entitlementsKnown, presentPaywall, paywallVisible, welcomeVisible } = useRevenueCat();
   const celebrate = useCelebrate();
   // One automatic paywall a day, shared with the first-dose sheet.
   const budget = useAutoPaywallBudget();
@@ -103,7 +103,7 @@ export function MilestoneMoments() {
     // The first that earned a paywall, and why it didn't get one (PostHog paywall_skipped).
     const skip = !entitlementsKnown
       ? 'pro_unknown'
-      : isPaid
+      : isPro
         ? 'already_pro'
         : !budget.available
           ? 'daily_budget'

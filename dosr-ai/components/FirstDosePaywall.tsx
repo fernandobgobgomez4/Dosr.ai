@@ -8,12 +8,12 @@
 //
 // What is different is the top half. It is about THEIR log, not a feature
 // list: a bloodwork draw as the hero (the Labs marker row, same math and
-// status colours as app/more/labs.tsx), a rail from Entry #1 to the day-30
-// history lock (the one real deadline the free tier has), and what Pro opens
-// as six small drawings of the app's own objects, grey for the free cap and
-// accent for Pro. Every number is a shipped gate:
-//   Coach 2/day (assistant.tsx) · History 30 days (history.tsx) · Stacks 2 ·
-//   Bloodwork draws 3 (labs.tsx) · accent picker (settings.tsx) · CSV + JSON.
+// status colours as app/more/labs.tsx), a rail from Entry #1 through every
+// entry after it (history is free for everyone since D20; the rail says so),
+// and what Pro opens as six small drawings of the app's own objects, grey for
+// the free cap and accent for Pro. Every number is a shipped gate:
+//   Coach 3/day (assistant.tsx) · Photo logs 1 → 10 a day (nutrition-ai) · Stacks 2 ·
+//   Bloodwork (labs.tsx) · accent picker (settings.tsx) · CSV + JSON.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../lib/motion';
 import { Image, Linking, Modal, ScrollView, Text, View, type TextStyle } from 'react-native';
@@ -36,7 +36,7 @@ import { PlanOption, PlanSkeleton, PRIVACY_URL, TERMS_URL } from './Paywall';
 import { useTheme } from '../lib/ThemeContext';
 import { useOnAccent } from './nutrition/kit';
 import { useOpenMount } from '../lib/useOpenMount';
-import { setOpenPaywallStep, track } from '../lib/analytics';
+import { getOpenPaywall, setOpenPaywallStep, track } from '../lib/analytics';
 import { CARD_DEPTH } from '../lib/depth';
 import { ACCENTS, fonts, MACRO, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { Backdrop } from './Backdrop';
@@ -56,8 +56,6 @@ import { ShutterMark } from './onboarding/Shutter';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
-// The free history window, as gated in app/more/history.tsx (FREE_HISTORY_DAYS).
-const FREE_HISTORY_DAYS = 30;
 
 // The hero draw: three real priority markers from lib/bloodworkPanels.ts, by
 // id, with illustrative values — one of them borderline, so the card shows
@@ -68,11 +66,11 @@ const HERO: [string, number][] = [
   ['hct', 45.1],
 ];
 
-type TileKey = 'coach' | 'history' | 'stacks' | 'labs' | 'accent' | 'export';
+type TileKey = 'coach' | 'photo' | 'stacks' | 'labs' | 'accent' | 'export';
 // The six tiles: [key, title, free cap, Pro].
 const TILES: [TileKey, string, string, string][] = [
   ['coach', 'Coach', '3 A DAY', '100 A DAY'],
-  ['history', 'Pins', '30 DAYS', 'ALL OF IT'],
+  ['photo', 'Photo log', '1 A DAY', '10 A DAY'],
   ['stacks', 'Stacks', '2 STACKS', 'UNLIMITED'],
   ['labs', 'Bloodwork', '—', 'LOG + SCAN'],
   ['accent', 'Accent', 'EMERALD', '5 COLORS'],
@@ -143,7 +141,6 @@ function FirstDosePaywallSheet({
         .filter(Boolean)
         .join(' · ')
     : '';
-  const cutoff = plusDaysLabel(entry?.date, FREE_HISTORY_DAYS);
 
   // One light tick as the sheet lands, like the lab.
   useEffect(() => {
@@ -192,9 +189,18 @@ function FirstDosePaywallSheet({
     setStep(0);
   }, [visible, hasTrial]);
   // The step on screen, so paywall_closed can say where they left (lib/analytics.ts).
+  // paywall_view (D20): every screen that comes on, forward, back or straight to the plans, so the
+  // funnel shows each step's views next to paywall_closed's step (where they left).
   useEffect(() => {
-    if (visible) setOpenPaywallStep(step);
-  }, [visible, step]);
+    if (!visible) return;
+    setOpenPaywallStep(step);
+    // Sent once the step settles: on open the sheet renders its last step before it resets.
+    const t = setTimeout(() => {
+      const { variant, placement } = getOpenPaywall();
+      track('paywall_view', { variant, placement, step, stepped });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [visible, step, stepped]);
   // null = not asked yet in this sheet; false = they said no (step 3 says so).
   const [notifOk, setNotifOk] = useState<boolean | null>(null);
   const next = () => {
@@ -351,7 +357,7 @@ function FirstDosePaywallSheet({
                 ? `Both start with ${days} days free. Cancel before ${chargeDay} and you pay nothing.`
                 : onboarding
                   ? 'Everything below works on your plan from today.'
-                  : 'Free keeps 30 days. Pro keeps everything, plus bloodwork.'}
+                  : 'Free keeps every entry. Pro adds bloodwork, more coach messages and more photo logs.'}
             </Text>
           </View>
 
@@ -462,7 +468,7 @@ function FirstDosePaywallSheet({
               {!!entryMeta && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { letterSpacing: 0.6 }]}>{entryMeta}</Text>}
             </Stop>
             <Stop node="tick" dashed delay={525} enter={enter} colors={colors} kicker={null}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.muted, letterSpacing: 0.6 }]}>ENTRIES #2 → #30</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.muted, letterSpacing: 0.6 }]}>EVERY ENTRY AFTER IT</Text>
             </Stop>
             <Stop
               node="gate"
@@ -470,7 +476,7 @@ function FirstDosePaywallSheet({
               delay={610}
               enter={enter}
               colors={colors}
-              kicker={<Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>DAY 30 · {cutoff.toUpperCase()}</Text>}
+              kicker={<Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>YOUR LOG</Text>}
             >
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
@@ -481,10 +487,10 @@ function FirstDosePaywallSheet({
                   lineHeight: 17,
                 }}
               >
-                Free stops here.
+                Free keeps all of it.
               </Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.em, fontWeight: '700', letterSpacing: 0.6, fontFamily: fonts.bold }]}>
-                PRO KEEPS GOING
+                PRO ADDS BLOODWORK AND MORE COACH
               </Text>
             </Stop>
           </View>
@@ -838,7 +844,8 @@ function CtaFoot({ colors, tone, label, note, onPress, disabled, busy, children 
 // they just built), then three things Pro adds to it. Every row is a shipped gate:
 //   Coach 3 → 100 a day (assistant.tsx) · Fill my day, Plan the week (fill.tsx,
 //   plan-week.tsx, Pro only) · Stacks 2 / custom compounds 5 (stacks.tsx,
-//   library.tsx) · Bloodwork (labs.tsx, Pro only) · History 30 days (history.tsx).
+//   library.tsx) · Bloodwork (labs.tsx, Pro only) · Photo logs 1 → 10 a day (nutrition-ai).
+// History is free for everyone (D20), so no row sells it.
 // Lifting has no Pro gate (Gym Mode is free), so a lifter's rows never claim one.
 
 // `suit` (E18): the Hand card the row serves; Your plan's Pro block draws its icon in that suit's colour.
@@ -864,12 +871,11 @@ function onboardingRows(focus: Pillar[], food: boolean, cal: number): { rows: Pr
   const week: ProRow = { icon: 'cal', suit: 'food', title: 'Plan the week', line: 'Seven days of meals to your macros, in one tap.' };
   const stacks: ProRow = { icon: 'vial', suit: 'dose', title: 'Stacks without a cap', line: 'Free holds 2 stacks and 5 custom compounds.' };
   const labs: ProRow = { icon: 'droplet', suit: 'dose', title: 'Bloodwork', line: 'Log your draws and scan lab sheets in seconds.' };
-  const history: ProRow = { icon: 'clock', title: 'Every day of your history', line: 'Free keeps 30 days. Pro keeps all of it.' };
-  const HISTORY = 'every day of your history (free keeps 30)';
-  if (hasFood && hasCmpd) return { rows: [coach, fill, labs], also: `Also included: ${HISTORY}, unlimited stacks, week plans, accent colors and CSV export.` };
-  if (hasFood) return { rows: [coach, fill, week], also: `Also included: ${HISTORY}, 10 recipe drop-ins a day, accent colors and CSV export.` };
-  if (hasCmpd) return { rows: [coach, stacks, labs], also: `Also included: ${HISTORY}, AI meal plans, accent colors and CSV export.` };
-  return { rows: [coach, history, labs], also: 'Also included: AI meal plans, unlimited stacks, accent colors and CSV export.' };
+  const photo: ProRow = { icon: 'spark', suit: 'food', title: 'Photo logs, 10 a day', line: 'Snap a meal, get the foods. Free has 1 a day.' };
+  if (hasFood && hasCmpd) return { rows: [coach, fill, labs], also: 'Also included: photo logs, unlimited stacks, week plans, accent colors and CSV export.' };
+  if (hasFood) return { rows: [coach, fill, week], also: 'Also included: 10 photo logs and 10 recipe drop-ins a day, accent colors and CSV export.' };
+  if (hasCmpd) return { rows: [coach, stacks, labs], also: 'Also included: AI meal plans, photo logs, accent colors and CSV export.' };
+  return { rows: [coach, photo, labs], also: 'Also included: AI meal plans, unlimited stacks, accent colors and CSV export.' };
 }
 
 /** Everything the onboarding sheet shows about them, read from what the app already saved. */
@@ -1132,7 +1138,7 @@ function TrialSafetyStep({ colors, tone, enter, days, zero, onNext }: { colors: 
   const cents = cut > 0 ? zero.slice(cut) : '';
   const rows: ProRow[] = [
     { icon: 'msg', title: 'AI coach, all day', line: 'Your stack, meals and training. Up to 100 messages a day.', lit: true },
-    { icon: 'cal', title: 'Every day of your history', line: 'Free keeps 30 days. Pro keeps all of it.' },
+    { icon: 'spark', title: 'Photo logs, 10 a day', line: 'Snap a meal, get the foods. Free has 1 a day.' },
     { icon: 'droplet', title: 'Bloodwork', line: 'Log your draws and scan lab sheets in seconds.' },
   ];
   return (
@@ -1775,18 +1781,19 @@ function TileArt({ tile, colors, accentKey }: { tile: TileKey; colors: Colors; a
         </>
       );
       break;
-    case 'history':
+    case 'photo':
+      // One photo log a day free, ten with Pro: ten frames, the first grey.
       body = (
         <>
-          {Array.from({ length: 40 }, (_, i) => ( // index key: static list (preview tiles)
+          {Array.from({ length: 10 }, (_, i) => ( // index key: static list (preview tiles)
             <Rect
               key={i}
-              x={(i % 10) * 9.6}
-              y={2 + Math.floor(i / 10) * 9.6}
-              width={8}
-              height={8}
-              rx={2.2}
-              fill={i < 30 ? free : pro}
+              x={(i % 5) * 19.2}
+              y={2 + Math.floor(i / 5) * 19.2}
+              width={16}
+              height={16}
+              rx={3.5}
+              fill={i < 1 ? free : pro}
             />
           ))}
         </>

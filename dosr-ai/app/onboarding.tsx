@@ -321,7 +321,7 @@ export default function Onboarding() {
   const [pendingEmail] = usePendingEmail();
   const [, setPendingFirstStep] = usePendingFirstStep();
   const proOffer = useOnboardingPaywall();
-  const { isPaid, entitlementsKnown } = useRevenueCat();
+  const { isPro, isPaid, trial, entitlementsKnown, presentPaywall } = useRevenueCat();
   const [, setProfile] = useProfile();
   const { setPlan: setWaterPlan } = useWater();
   const metric = unitSystem === 'metric';
@@ -927,11 +927,13 @@ export default function Onboarding() {
     setPendingExit(null);
     if (ex?.kind === 'leave') exitDeal(ex.to, ex.exit);
     // The Pro rows' tap: the sheet opens now; an email sign-up's waits for its link like everyone's.
-    else if (ex?.kind === 'pro' && session && entitlementsKnown && !isPaid) proOffer.openFromPlan();
+    else if (ex?.kind === 'pro' && session && entitlementsKnown && !isPro) proOffer.openFromPlan();
+    // A new account is already in its free Pro week (D20): show the plans anyway, as they asked.
+    else if (ex?.kind === 'pro' && session && entitlementsKnown && trial && !isPaid) presentPaywall('onboarding', { placement: 'trial_row' });
     // exitDeal / proOffer change identity every render; the inputs that matter are listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claiming, localId, dataHydrated, draftHydrated, session, profileReady, demographics,
-    protocols.length, unitSystem, pendingExit, proOffer.ready, entitlementsKnown, isPaid, save]);
+    protocols.length, unitSystem, pendingExit, proOffer.ready, entitlementsKnown, isPro, isPaid, trial, presentPaywall, save]);
 
   // ── The last screen: the shutter finale, then their hand (Your plan) ───────
   const [finale, setFinale] = useState(false);
@@ -1505,7 +1507,7 @@ export default function Onboarding() {
     // "Pro adds to this plan" (12-06, option B): free users with a known entitlement, never an
     // email sign-up still waiting on the link (their sheet waits for an account, app/_layout.tsx).
     // No account yet = can't be paying yet, so they show (his 12-06 call); a tap asks for the account first.
-    const showPro = (!hasAccount || (entitlementsKnown && !isPaid)) && !(!session && !!pendingEmail);
+    const showPro = (!hasAccount || (entitlementsKnown && !isPro)) && !(!session && !!pendingEmail);
     return (
       <>
         <Reveal delay={base && base - 150}>

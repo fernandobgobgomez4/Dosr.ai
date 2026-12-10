@@ -62,6 +62,7 @@ import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 import { Icon, type IconName } from '../../components/Icon';
 
 import { AppTextInput } from '../../components/Input';
+import { Btn } from '../../components/nutrition/kit';
 import { CoachReportSheet } from '../../components/CoachReportSheet';
 import { useCelebrate } from '../../components/Celebration';
 // Free-tier AI Coach allowance: messages per local calendar day. Paid users are
@@ -230,7 +231,7 @@ export default function AssistantScreen() {
   const { session } = useSession();
   const userId = session?.user?.id ?? null;
   // Pro status + global paywall trigger for the free-tier daily message cap.
-  const { isPaid, entitlementsKnown, presentPaywall } = useRevenueCat();
+  const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
   const { streak } = useStreak();
 
   // ── Cloud-AI consent ────────────────────────────────────────────────────────
@@ -289,6 +290,8 @@ export default function AssistantScreen() {
     date: todayStr(),
     count: 0,
   }));
+  // Free messages used today, for the cap line under the chat (a stored day that isn't today = 0).
+  const coachUsed = dailyCount.date === todayStr() ? dailyCount.count : 0;
   const scrollRef = useRef<ScrollView>(null);
   // Tracks which user's history has finished loading, so the save effect never
   // writes one account's messages under another's key during an account switch.
@@ -394,8 +397,8 @@ export default function AssistantScreen() {
     // ── Free-tier daily cap: 3 messages per local day. Paid users are unlimited
     // and never touch the counter. A stored date that isn't today counts as 0. ──
     const today = todayStr();
-    const usedToday = !isPaid && dailyCount.date === today ? dailyCount.count : 0;
-    if (!isPaid && usedToday >= FREE_DAILY_LIMIT) {
+    const usedToday = !isPro && dailyCount.date === today ? dailyCount.count : 0;
+    if (!isPro && usedToday >= FREE_DAILY_LIMIT) {
       // Out of free messages for today → open the paywall instead of sending.
       presentPaywall();
       return;
@@ -424,11 +427,11 @@ export default function AssistantScreen() {
     // Count this message now that it's actually being sent — after the
     // empty/in-flight guards AND the cap check (a blocked send never burns one).
     // Free users only; paid users are never counted or persisted.
-    // entitlementsKnown guards the WRITE, not just the display: isPaid is false
+    // entitlementsKnown guards the WRITE, not just the display: isPro is false
     // while the entitlement is still resolving, so without it a Pro user who
     // sends during the cold-start window burns and persists a free-tier count
     // that the tier they pay for is never supposed to touch.
-    if (entitlementsKnown && !isPaid) {
+    if (entitlementsKnown && !isPro) {
       const next = { date: today, count: usedToday + 1 };
       setDailyCount(next);
       if (userId) {
@@ -786,6 +789,17 @@ export default function AssistantScreen() {
                 </Animated.View>
               ))}
             </ScrollView>
+          </View>
+        )}
+
+        {/* The free cap, where it's hit (D20, C12): N of 3 today, and See Pro once they're out. Same
+            words and button as the photo and recipe reads. Hidden for Pro and the trial. */}
+        {entitlementsKnown && !isPro && coachUsed > 0 && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md, paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm }}>
+            <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: coachUsed >= FREE_DAILY_LIMIT ? colors.white : colors.mutedHi }}>
+              {Math.min(coachUsed, FREE_DAILY_LIMIT)} of {FREE_DAILY_LIMIT} free today · Pro has more
+            </Text>
+            {coachUsed >= FREE_DAILY_LIMIT && <Btn label="See Pro" kind="primary" size="sm" onPress={() => presentPaywall()} />}
           </View>
         )}
 

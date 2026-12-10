@@ -49,7 +49,7 @@ export default function FillScreen() {
   const router = useRouter();
   const k = useKit();
   const win = useWinFeedback();
-  const { isPaid, presentPaywall } = useRevenueCat();
+  const { isPro, presentPaywall } = useRevenueCat();
   const n = useNutrition();
   const kitchen = useKitchen();
   const open = useMemo(() => n.meals.filter((m) => m.status !== 'done' && m.target.cal - m.eaten.cal > 80), [n.meals]);
@@ -77,13 +77,13 @@ export default function FillScreen() {
       router.push('/more/nutrition-onboarding');
       return;
     }
-    if (!isPaid) return presentPaywall();
+    if (!isPro) return presentPaywall();
     if (only) setSwapping(only[0]);
     else setState('busy');
     const r = await fillToday(n.meals, ctx, { from, keep, notes: [notes.trim(), aboutMe(savedAnswers)].filter(Boolean).join('. '), only: only ?? chosen.map((m) => m.id) });
     setSwapping(null);
     if (!r.ok) {
-      const f = aiFail(r.reason, isPaid);
+      const f = aiFail(r.reason, isPro);
       return setState({ error: f.text, paywall: f.paywall });
     }
     if (!Object.keys(r.data).length) return setState({ error: 'Nothing came back that fits. Try again, or widen where it builds from.' });
@@ -328,11 +328,11 @@ export default function FillScreen() {
           <BusyRow color={A.muted} lines={['Building your plates…', 'Matching your targets…', 'Using foods you keep…']} />
         ) : (
           <Btn
-            label={!isPaid ? 'Unlock with Pro' : `Fill ${chosen.length} meal${chosen.length === 1 ? '' : 's'}`}
+            label={!isPro ? 'Unlock with Pro' : `Fill ${chosen.length} meal${chosen.length === 1 ? '' : 's'}`}
             onPress={() => run()}
             kind="primary"
             size="xl"
-            disabled={isPaid && !chosen.length}
+            disabled={isPro && !chosen.length}
             left={<SparkIcon color={k.onAccent} />}
           />
         )}

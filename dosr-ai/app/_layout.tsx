@@ -50,6 +50,7 @@ import { ProgressCloudSync } from '../components/ProgressCloudSync';
 import { LearnCloudSync } from '../components/LearnCloudSync';
 import { WelcomeBack } from '../components/WelcomeBack';
 import { StreakGuard } from '../components/StreakGuard';
+import { TrialNotice } from '../components/TrialNotice';
 import { Splash } from '../components/Splash';
 import { TabBar } from '../components/TabBar';
 import FirstDosePaywall from '../components/FirstDosePaywall';
@@ -529,6 +530,7 @@ function RootLayout() {
                           <ReminderAsk />
                           <WelcomeBack />
                           <StreakGuard />
+                          <TrialNotice />
                           <ProgressCloudSync />
                           <LearnCloudSync />
                           <UpdateNudge ready={splashDone} />

@@ -147,7 +147,7 @@ export function QuickLogSheet({
   const n = useNutrition(date || undefined);
   const { nutritionCustomFoods, nutritionLogs, liftSessions } = useAppData();
   const kitchen = useKitchen();
-  const { isPaid, presentPaywall } = useRevenueCat();
+  const { isPro, presentPaywall } = useRevenueCat();
 
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
@@ -300,7 +300,7 @@ export function QuickLogSheet({
       });
       const r = await photoToText(small.base64 ?? '', 'image/jpeg');
       if (!r.ok) {
-        const f = aiFail(r.reason, isPaid);
+        const f = aiFail(r.reason, isPro);
         setSnap({ error: f.text, paywall: f.paywall });
         return;
       }

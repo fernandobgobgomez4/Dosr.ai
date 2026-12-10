@@ -17,7 +17,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import Purchases, {
   PURCHASES_ERROR_CODE,
@@ -26,6 +26,7 @@ import Purchases, {
   type PurchasesPackage,
 } from 'react-native-purchases';
 import { useSession } from './SessionContext';
+import { proTrial, type ProTrial } from './proTrial';
 import { getOpenPaywall, setOpenPaywall, track, trackPaywallSkip, type PaywallPlacement } from './analytics';
 
 // Entitlement identifier configured in the RevenueCat dashboard. Exact spelling
@@ -108,7 +109,12 @@ function mapPurchaseError(e: unknown): {
 export type PaywallVariant = 'default' | 'first-dose' | 'onboarding';
 
 type RevenueCatValue = {
+  /** A store subscription (RevenueCat). Purchase plumbing, the welcome and Manage read this. */
   isPaid: boolean;
+  /** Pro access: a subscription OR the 7-day reverse trial (lib/proTrial.ts, D20). Feature gates read this. */
+  isPro: boolean;
+  /** The reverse trial still running for this account, or null. */
+  trial: ProTrial | null;
   // False until the entitlement state is actually known. `isPaid` collapses
   // "free tier" and "not answered yet" into the same `false`, so a screen that
   // renders a lock straight off `!isPaid` shows it to a paying subscriber
@@ -161,6 +167,20 @@ function computeIsPaid(info: CustomerInfo | null): boolean {
 export function RevenueCatProvider({ children }: { children: React.ReactNode }) {
   const { session, loaded: sessionLoaded } = useSession();
   const userId = session?.user?.id ?? null;
+  // The reverse trial (D20): from the account's created_at, the same field the server reads. `now`
+  // ticks every 10 minutes and on each return to the app, so the trial ends on time without a restart.
+  const createdAt = userId ? session?.user?.created_at ?? null : null;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 10 * 60 * 1000);
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') setNow(Date.now()); });
+    return () => { clearInterval(t); sub.remove(); };
+  }, []);
+  // Kept by value: the 10-minute tick only re-renders consumers when the days left (or the end) change.
+  const rawTrial = proTrial(createdAt, now);
+  const trialEnd = rawTrial?.endsAt ?? 0;
+  const trialLeft = rawTrial?.daysLeft ?? 0;
+  const trial = useMemo<ProTrial | null>(() => (trialEnd ? { endsAt: trialEnd, daysLeft: trialLeft } : null), [trialEnd, trialLeft]);
 
   const [offerings, setOfferings] = useState<PurchasesOfferings | null>(null);
   const [customerInfo, setCustomerInfo] = useState<CustomerInfo | null>(null);
@@ -194,6 +214,11 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     isPaidRef.current = computeIsPaid(customerInfo);
   }, [customerInfo]);
+  // In the trial nothing offers Pro on its own; only their own tap on the trial row or notice opens it.
+  const trialRef = useRef(false);
+  useEffect(() => {
+    trialRef.current = !!trial;
+  }, [trial]);
   // Callers arm in the same tick the purchase's customer info is set, before this provider's
   // isPaidRef effect has run, so isPaidRef still says whether they were Pro BEFORE it.
   const armWelcome = useCallback(() => {
@@ -211,7 +236,8 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   const presentPaywall = useCallback(
     (variant: PaywallVariant = 'default', opts?: { preview?: boolean; placement?: PaywallPlacement }) => {
       const placement: PaywallPlacement = opts?.preview ? 'preview' : (opts?.placement ?? 'lock');
-      if (isPaidRef.current && !opts?.preview) {
+      const trialAsk = placement === 'trial_row' || placement === 'trial_notice';
+      if ((isPaidRef.current || (trialRef.current && !trialAsk)) && !opts?.preview) {
         // An automatic offer whose timer outlived their free tier (went Pro during the wait).
         if (placement !== 'lock') trackPaywallSkip(placement, 'already_pro');
         return;
@@ -432,6 +458,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
     // The sheet that sold it, read before the store's own sheet (the close can't land until after).
     const { variant, placement } = getOpenPaywall();
     try {
+      track('purchase_started', { plan: pkg.packageType, variant, placement, step: getOpenPaywall().step });
       const { customerInfo: info } = await Purchases.purchasePackage(pkg);
       setCustomerInfo(info);
       track('purchase', { result: 'ok', plan: pkg.packageType, variant, placement });
@@ -459,6 +486,8 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   const value = useMemo<RevenueCatValue>(
     () => ({
       isPaid: computeIsPaid(customerInfo),
+      isPro: computeIsPaid(customerInfo) || !!trial,
+      trial,
       entitlementsKnown,
       offerings,
       customerInfo,
@@ -478,6 +507,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
     }),
     [
       customerInfo,
+      trial,
       entitlementsKnown,
       offerings,
       loading,
