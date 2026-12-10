@@ -765,9 +765,14 @@ export const FOOD_DB: Food[] = [
   { id: 'f972', name: 'Premier Protein Shake', brand: 'Premier Protein', serv: '1 bottle (325ml)', cal: 160, p: 30, c: 5, f: 3, fib: 1, cat: 'drink' },
   // E12: "egg salad" / "fruit salad" are dishes, not eggs or Fruit Snacks. Numbers per 100 g from USDA FNDDS:
   // Egg salad, made with mayonnaise (FDC 2707182; 1 cup = 222 g, so 1/2 cup = 111 g);
-  // Fruit salad, fresh or raw, including citrus fruits, no dressing (FDC 2709288).
+  // Fruit salad, fresh or raw, including citrus fruits, no dressing (FDC 2709288; 1 cup = 150 g).
   { id: 'f973', name: 'Egg Salad', brand: 'Generic', serv: '100g', cal: 257, p: 10.3, c: 1, f: 23.1, fib: 0, cat: 'protein', portion: { label: '1/2 cup', grams: 111 } },
-  { id: 'f974', name: 'Fruit Salad', brand: 'Generic', serv: '100g', cal: 56, p: 0.7, c: 13.5, f: 0.2, fib: 1.7, cat: 'produce' },
+  { id: 'f974', name: 'Fruit Salad', brand: 'Generic', serv: '100g', cal: 56, p: 0.7, c: 13.5, f: 0.2, fib: 1.7, cat: 'produce', portion: { label: '1 cup', grams: 150 } },
+  // E15: "potato salad" is not Potato Chips, "tuna salad" is not a plain can of tuna. USDA FNDDS 2021-2023
+  // (survey CSV 2024-10-31), per 100 g: Potato salad, made with mayonnaise (FDC 2709543; 1 cup = 275 g,
+  // so 1/2 cup = 138 g); Tuna salad, made with mayonnaise (FDC 2706828; 1 cup = 238 g, so 1/2 cup = 119 g).
+  { id: 'f975', name: 'Potato Salad', brand: 'Generic', serv: '100g', cal: 168, p: 1.5, c: 15.8, f: 11.1, fib: 1.5, cat: 'carb', portion: { label: '1/2 cup', grams: 138 } },
+  { id: 'f976', name: 'Tuna Salad', brand: 'Generic', serv: '100g', cal: 194, p: 10.1, c: 2.9, f: 15.8, fib: 0.4, cat: 'protein', portion: { label: '1/2 cup', grams: 119 } },
 ];
 
 // ── Serving-size intelligence ────────────────────────────────────────────────

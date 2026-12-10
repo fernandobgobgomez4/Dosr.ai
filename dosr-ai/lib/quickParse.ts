@@ -127,6 +127,8 @@ const SYNONYMS: [string, string][] = [
   ['salad', 'Garden Salad with Vinaigrette'],
   ['egg salad', 'Egg Salad'],
   ['fruit salad', 'Fruit Salad'],
+  ['potato salad', 'Potato Salad'],
+  ['tuna salad', 'Tuna Salad'],
   ['greens', 'Spinach (raw)'],
   ['lettuce', 'Romaine Lettuce'],
   ['spinach', 'Spinach (raw)'],
