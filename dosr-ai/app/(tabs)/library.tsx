@@ -28,7 +28,8 @@ import Animated, {
   FadeInDown,
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
-import { useOnAccent } from '../../components/nutrition/kit';
+import { Chip as KitChip, useOnAccent } from '../../components/nutrition/kit';
+import { FilterKey } from '../../components/lifts/LiftFilters';
 import { CARD_DEPTH } from '../../lib/depth';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { useSelectPop } from '../../components/SelectPop';
@@ -2074,7 +2075,7 @@ const CompoundRow = React.memo(function CompoundRow({
 export default function LibraryScreen() {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C7 #17)
-  const { customCompounds, addCustomCompound } = useAppData();
+  const { customCompounds, addCustomCompound, doses } = useAppData();
   const { isPro, presentPaywall } = useRevenueCat();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
@@ -2191,6 +2192,25 @@ export default function LibraryScreen() {
     ...CATEGORIES.map((c) => ({ id: c.id, l: c.l, c: c.c })),
     ...(customCompounds.length ? [{ id: 'custom', l: 'Custom', c: colors.violet }] : []),
   ];
+  // D28 quick picks: the categories this person doses most (by logged doses), then the biggest.
+  // Memoised: a search keystroke must not walk the whole dose history.
+  const quick = useMemo(() => {
+    const catOf = new Map(all.map((p) => [p.name.toLowerCase(), p.custom ? 'custom' : p.cat]));
+    const used = new Map<string, number>();
+    for (const d of doses) {
+      const c = catOf.get((d.peptide || '').toLowerCase());
+      if (c) used.set(c, (used.get(c) ?? 0) + 1);
+    }
+    const size = (id: string) => (id === 'custom' ? customCompounds.length : all.filter((p) => p.cat === id).length);
+    return tabs
+      .slice(1)
+      .map((t, i) => ({ t, u: used.get(t.id) ?? 0, n: size(t.id), i }))
+      .sort((x, y) => y.u - x.u || y.n - x.n || x.i - y.i)
+      .slice(0, 3)
+      .map((x) => x.t);
+    // tabs is rebuilt every render from CATEGORIES + the custom count; these are what it depends on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, doses, customCompounds.length, colors.violet]);
 
   // Deep link: /library?compound=<name or id> opens that compound's page.
   const router = useRouter();
@@ -2338,31 +2358,40 @@ export default function LibraryScreen() {
         </Pressable>
       </Animated.View>
 
-      {/* Category: one centred pill that opens a sheet (11-09, lab option A).
-          13 chips filled two rows; the pill says what you're looking at and
-          scales as categories are added. */}
-      <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(110)} style={{ alignItems: 'center' }}>
-        {(() => {
-          const t = tabs.find((x) => x.id === cat) ?? tabs[0];
-          return (
-            <Pressable
-              onPress={() => {
-                haptic('light');
-                setCatSheet(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={`Category: ${t.id === 'all' ? 'All compounds' : t.l}, ${catCount(t.id)}. Change category`}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 40, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: cat === 'all' ? colors.border : colors.emLine }}
-            >
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.id === 'all' ? colors.mutedHi : t.c || colors.em }} />
-              <Text maxFontSizeMultiplier={1.3} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.white }}>
-                {t.id === 'all' ? 'All compounds' : t.l}
-              </Text>
-              <Text maxFontSizeMultiplier={1.3} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{catCount(t.id)}</Text>
-              <Icon name="chevD" size={13} color={colors.mutedHi} strokeWidth={2.4} />
-            </Pressable>
-          );
-        })()}
+      {/* Category (D28, his pick F2, 12-10): the same Filter key as Lifts opens the category sheet;
+          beside it, the category you picked as one wide chip with ×, or three quick picks (the
+          categories you dose most, then the biggest), so the row is never half empty. Replaces the
+          centred "All compounds" pill (11-09), which broke up the page. */}
+      <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(110)} style={{ flexDirection: 'row', gap: SPACE.sm }}>
+        <FilterKey
+          n={cat === 'all' ? 0 : 1}
+          label="Filter compounds"
+          onPress={() => {
+            haptic('light');
+            setCatSheet(true);
+          }}
+        />
+        {cat === 'all' ? (
+          // Only the picks that fit: each chip sizes to its label, a chip that doesn't fit wraps to a
+          // second line the 44 pt row clips away, and the ones left grow to fill the width. On a narrow
+          // phone or large text, "Supplements" drops out whole instead of being cut mid-word.
+          <View style={{ flex: 1, height: 44, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
+            {quick.map((t) => (
+              <KitChip key={t.id} label={t.l} dot={t.c} onPress={() => setCat(t.id)} height={44} accessibilityLabel={`Show ${t.l}, ${catCount(t.id)}`} style={{ flexGrow: 1 }} />
+            ))}
+          </View>
+        ) : (
+          <KitChip
+            label={(tabs.find((x) => x.id === cat) ?? tabs[0]).l}
+            dot={(tabs.find((x) => x.id === cat) ?? tabs[0]).c}
+            on
+            onPress={() => setCat('all')}
+            height={44}
+            accessibilityLabel={`Remove ${(tabs.find((x) => x.id === cat) ?? tabs[0]).l} filter`}
+            right={<Icon name="x" size={11} color={onAccent} strokeWidth={2.6} />}
+            style={{ flex: 1 }}
+          />
+        )}
       </Animated.View>
 
       {/* Result count */}

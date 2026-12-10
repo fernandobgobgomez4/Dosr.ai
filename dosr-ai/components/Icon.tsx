@@ -109,6 +109,14 @@ const OUTLINE = {
       <Polyline points="14 7 21 7 21 14" />
     </>
   ),
+  // Filter (D28): three centred lines, shortest at the bottom (a funnel read as lines).
+  filter: () => (
+    <>
+      <Line x1={4} y1={7} x2={20} y2={7} />
+      <Line x1={7} y1={12} x2={17} y2={12} />
+      <Line x1={10} y1={17} x2={14} y2={17} />
+    </>
+  ),
   menu: () => (
     <>
       <Line x1={4} y1={7} x2={20} y2={7} />

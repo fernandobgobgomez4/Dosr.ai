@@ -13,6 +13,7 @@ import {
   BackHandler,
   Easing,
   FlatList,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -23,7 +24,7 @@ import { Image } from 'expo-image';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { useOnAccent } from '../nutrition/kit';
+import { Chip, useOnAccent } from '../nutrition/kit';
 import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
@@ -34,13 +35,7 @@ import { useHideMascotCorner } from '../Mascot';
 import { useIsFocused } from '@react-navigation/native';
 
 import { AppTextInput } from '../Input';
-const CATS = [
-  { id: 'all', l: 'All' },
-  { id: 'push', l: 'Push' },
-  { id: 'pull', l: 'Pull' },
-  { id: 'legs', l: 'Legs' },
-  { id: 'core', l: 'Core' },
-] as const;
+import { FilterKey, LiftFilterSheet, labelOf, matches, MOVES } from './LiftFilters';
 
 export function LibraryLifts({ switcher, hidden = false }: { switcher: React.ReactNode; hidden?: boolean }) {
   const { colors } = useTheme();
@@ -76,7 +71,8 @@ export function LibraryLifts({ switcher, hidden = false }: { switcher: React.Rea
   // left open behind another tab must not take the rest timer off every screen (Home audit 11-21).
   useHideMascotCorner(openId !== null && focused);
   const [q, setQ] = useState('');
-  const [cat, setCat] = useState<(typeof CATS)[number]['id']>('all');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [sheet, setSheet] = useState(false);
 
   const logged = useMemo(() => {
     const n = new Map<string, number>();
@@ -88,10 +84,46 @@ export function LibraryLifts({ switcher, hidden = false }: { switcher: React.Rea
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return all
-      .filter((e) => cat === 'all' || e.cat === cat)
+      .filter((e) => matches(e, picked))
       .filter((e) => !needle || `${e.l} ${e.muscle} ${LIFT_EQUIP_LABEL[e.equip] ?? ''}`.toLowerCase().includes(needle))
       .sort((a, b) => (logged.get(b.id) ?? 0) - (logged.get(a.id) ?? 0));
-  }, [all, cat, q, logged]);
+  }, [all, q, logged, picked]);
+  // D28 (his pick F2, 12-10): one Filter key; the row beside it is what you've picked, each pick a
+  // chip with ×. Nothing picked: the four movements fill the row as quick picks, so it's never half
+  // empty. Movement, type, equipment and muscle all live in `picked` (lib: ./LiftFilters).
+  // Kit Chip buzzes on its own: no second haptic here.
+  const addMove = (id: string) => setPicked([`move:${id}`]);
+  const drop = (k: string) => setPicked((p) => p.filter((x) => x !== k));
+  const filterRow = (
+    <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+      <FilterKey
+        n={picked.length}
+        label="Filter lifts"
+        onPress={() => {
+          haptic('light');
+          setSheet(true);
+        }}
+      />
+      {picked.length === 0 ? (
+        MOVES.map((m) => <Chip key={m.id} label={m.l} onPress={() => addMove(m.id)} height={44} style={{ flex: 1, paddingHorizontal: 0 }} />)
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, gap: SPACE.sm }}>
+          {picked.map((k) => (
+            <Chip
+              key={k}
+              label={labelOf(k)}
+              on
+              onPress={() => drop(k)}
+              height={44}
+              accessibilityLabel={`Remove ${labelOf(k)}`}
+              right={<Icon name="x" size={11} color={onAccent} strokeWidth={2.6} />}
+              style={{ flexGrow: 1 }}
+            />
+          ))}
+        </ScrollView>
+      )}
+    </View>
+  );
 
   const header = (
     <View style={{ gap: SPACE.md, marginBottom: 2 }}>
@@ -121,35 +153,11 @@ export function LibraryLifts({ switcher, hidden = false }: { switcher: React.Rea
           }}
         />
       </View>
-      {/* Wraps instead of scrolling sideways, like the Compounds filters (11-08) */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 /* own geometry: tight chip row */ }}>
-        {CATS.map((c) => {
-          const active = cat === c.id;
-          return (
-            <Pressable
-              key={c.id}
-              onPress={() => {
-                haptic('light');
-                setCat(c.id);
-              }}
-              hitSlop={6}
-              style={{
-                backgroundColor: active ? colors.em : colors.card,
-                borderWidth: 1,
-                borderColor: active ? 'transparent' : colors.border,
-                borderRadius: RADIUS.md,
-                paddingVertical: SPACE.sm,
-                paddingHorizontal: SPACE.md,
-              }}
-            >
-              <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: active ? onAccent : colors.text }}>{c.l}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {filterRow}
       <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 0.5, paddingHorizontal: 2 }}>
         {list.length} {list.length === 1 ? 'lift' : 'lifts'}
       </Text>
+      <LiftFilterSheet visible={sheet} picked={picked} onChange={setPicked} count={list.length} onClose={() => setSheet(false)} />
     </View>
   );
 
