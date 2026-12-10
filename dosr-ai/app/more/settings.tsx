@@ -15,6 +15,8 @@
 //     sublabels. Only Regular + Bold Geist files are bundled, so the web's
 //     600/700/800 weights all use Geist-Bold.
 import { trackHabit } from '../../lib/habitEvents';
+import { track } from '../../lib/analytics';
+import { isUntouched } from '../../lib/gymPlan';
 import React, { useCallback } from 'react';
 import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -23,7 +25,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { ACCENTS, PICKABLE_THEMES, THEMES, fonts, RADIUS, SIZE, SPACE, TYPE, type AccentKey, type Palette, type ThemeKey } from '../../lib/theme';
+import { ACCENTS, PICKABLE_THEMES, THEMES, fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE, type AccentKey, type Palette, type ThemeKey } from '../../lib/theme';
 import { useOnAccent } from '../../components/nutrition/kit';
 import { Backdrop } from '../../components/Backdrop';
 import { useAppData } from '../../lib/AppDataContext';
@@ -63,6 +65,15 @@ const UNITS = [
   { id: 'metric', l: 'Kilograms', sub: 'kg · cm · °C' },
 ];
 
+// Lifting level (E22): the same three answers onboarding asks. Sets where NEW lifts start and which
+// template lifts an unedited day serves (lib/startLoad.ts, gymPlan.templateFor). Logged sets, history
+// weights and any day they edited are never touched.
+const LEVELS: { id: 0 | 1 | 2; l: string }[] = [
+  { id: 0, l: 'New' },
+  { id: 1, l: 'Some' },
+  { id: 2, l: 'Experienced' },
+];
+
 export default function SettingsScreen() {
   const panda = usePanda();
   const router = useRouter();
@@ -74,6 +85,8 @@ export default function SettingsScreen() {
     setUnitSystem,
     mascotChatter,
     setMascotChatter,
+    gymPlan,
+    setGymPlan,
   } = useAppData();
   // Paywall access. `presentPaywall` opens the single app-wide <Paywall>
   // rendered at the root; it drives both the production Upgrade row below
@@ -465,6 +478,44 @@ export default function SettingsScreen() {
           >
             Affects weight tracking and body composition displays. Compound dosing (mg, mcg, IU) is
             unaffected.
+          </Text>
+        </View>
+
+        {/* Lifting level (E22): the Look row's segmented control, in its own card. */}
+        <View>
+          <SectionTitle text="Lifting" colors={colors} />
+          <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, padding: SPACE.lg }}>
+            <View style={{ gap: SPACE.md }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>Lifting level</Text>
+              <View accessibilityRole="radiogroup" accessibilityLabel="Lifting level" style={{ flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderHi, borderRadius: RADIUS.md, padding: SPACE.xs }}>
+                {LEVELS.map((lv) => {
+                  const on = gymPlan.level === lv.id;
+                  return (
+                    <Pressable
+                      key={lv.id}
+                      onPress={() => {
+                        if (on) return;
+                        haptic('light');
+                        // An untouched (default or onboarding-seeded) plan keeps its stamp: a fresh one would beat the
+                        // cloud copy and drop old plans' rest days (gymPlan isUntouched / hasRestDays). The push is
+                        // content-based, so the level still syncs.
+                        setGymPlan((p) => ({ ...p, level: lv.id, updatedAt: isUntouched(p) ? p.updatedAt : new Date().toISOString() }));
+                        track('gym_mode', { action: 'level_set', level: lv.id });
+                      }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: on }}
+                      accessibilityLabel={lv.l}
+                      style={{ flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: on ? colors.em : 'transparent' }}
+                    >
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: on ? onAccent : colors.mutedHi }}>{lv.l}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: SPACE.sm, lineHeight: 16 }}>
+            {gymPlan.level == null ? 'Not set yet. ' : ''}Sets where new lifts start. Your logs and edited days stay as they are.
           </Text>
         </View>
 

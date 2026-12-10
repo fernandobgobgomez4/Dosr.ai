@@ -659,7 +659,8 @@ export default function Onboarding() {
       openedAt: new Date().toISOString(),
     });
     // Gym Mode starts on the split their days + Gym/Home (+ what they have at home) suit, unless they already have a plan.
-    if (trainingDays.length) setGymPlan((p) => (fresh || isUntouched(p) ? planFromAnswers(trainingDays, trainsAt, homeGear, level.lift) : p));
+    // E22: a plan they already shaped is kept, but it still learns their level if it has none.
+    if (trainingDays.length) setGymPlan((p) => (fresh || isUntouched(p) ? planFromAnswers(trainingDays, trainsAt, homeGear, level.lift) : p.level == null && level.lift != null ? { ...p, level: level.lift, updatedAt: new Date().toISOString() } : p));
     // Their food targets, from the plan (replaces the 9-screen builder in onboarding, 12-05). Written
     // as the builder's savePlan does (plan + the synced goals), minus the "builder done" flag, so
     // Food still offers "Fine-tune your meals". Targets they already have are left alone.
@@ -1886,7 +1887,12 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
       rows: [
         ['Maintenance', `about ${n0(Math.round(food.maintenance / 10) * 10)}`],
         [phaseName(), food.delta === 0 ? '±0' : `${food.delta > 0 ? '+' : '−'}${n0(Math.abs(food.delta))}`],
-        ['Protein', metric ? `${(perLb * LB_PER_KG).toFixed(1)} g × ${weightKg} kg` : `${perLb} g × ${Math.round(weightKg * LB_PER_KG)} lb`],
+        // E22: past the useful range the plan caps protein; the row says so instead of a sum that doesn't match.
+        ['Protein', food.proteinCapped
+          ? metric
+            ? `${n0(food.p)} g (capped: 2.2 g/kg of ${food.proteinCapped.byGoal ? 'your goal weight' : `${Math.round(food.proteinCapped.refKg)} kg`})`
+            : `${n0(food.p)} g (capped: 1 g/lb of ${food.proteinCapped.byGoal ? 'your goal weight' : `${Math.round(food.proteinCapped.refKg * LB_PER_KG)} lb`})`
+          : metric ? `${(perLb * LB_PER_KG).toFixed(1)} g × ${weightKg} kg` : `${perLb} g × ${Math.round(weightKg * LB_PER_KG)} lb`],
       ],
       total: ['Your day', `${n0(food.cal)} kcal · ${n0(food.p)} g`],
       // E21: a floored cut says so before anything else.

@@ -50,7 +50,7 @@ import { INJECTION_SITES } from '../lib/sites';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
 import type { HandKey } from './home/TodayHand';
-import { planDateLabel, useNutrition, type Phase } from '../lib/nutritionPlan';
+import { isFarPlanDate, planDateLabel, useNutrition, type Phase } from '../lib/nutritionPlan';
 import { useNutritionOnboarded } from './nutrition/onboarding/state';
 import { ShutterMark } from './onboarding/Shutter';
 
@@ -894,9 +894,9 @@ function useOnboardingPlan() {
   const weeks = Number.isFinite(endMs) ? Math.max(1, Math.round((endMs - Date.now()) / (7 * 86_400_000))) : null;
   const moving = plan.phase !== 'maintain';
   // E21: the same date wording as the floor line (a year when it's far out); no chip past 2 years.
-  const endLabel = end && Number.isFinite(endMs) ? planDateLabel(end) : '';
+  const endLabel = end && Number.isFinite(endMs) && !isFarPlanDate(end) ? planDateLabel(end) : '';
   const chip =
-    moving && plan.goalWeightKg && endLabel && endLabel !== 'more than 2 years away'
+    moving && plan.goalWeightKg && endLabel
       ? `${weight(plan.goalWeightKg)} ${unit} by ${endLabel}`
       : '';
   const { rows, also } = onboardingRows(profile.focus, foodDone, foodDone ? targets.cal : 0);

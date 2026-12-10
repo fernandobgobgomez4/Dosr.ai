@@ -178,14 +178,40 @@ export type DayTargets = Totals & {
   fromBody: boolean;
   /** Set when the plan asked for fewer calories than the floor: what it asked, and what was set. */
   floored: { asked: number; floor: number } | null;
+  /** Protein was capped (E22): body-weight math went past the useful range. `byGoal`: the reference
+   *  weight is their goal weight (else the BMI-25 weight for their height). Null = not capped. */
+  proteinCapped: { refKg: number; byGoal: boolean } | null;
 };
+
+/**
+ * The most protein the plan will set, in grams (E22, 12-10): 2.2 g per kg of a reference weight,
+ * which is the larger of their goal weight and the weight a BMI of 25 gives at their height.
+ * Why: protein's benefit for muscle levels off around 1.6 g/kg, with 2.2 g/kg as the upper bound
+ * of the useful range (Morton et al., Br J Sports Med 2018 meta-analysis); for people carrying a
+ * lot of fat, guidance bases protein on goal or lean weight, not total weight (ISSN position stand,
+ * Jäger et al., J Int Soc Sports Nutr 2017). Null without a height.
+ */
+export function proteinCap(demo: Demographics | null | undefined, goalWeightKg: number | null | undefined): number | null {
+  if (!demo?.heightCm) return null;
+  const m = demo.heightCm / 100;
+  const ref = Math.max(25 * m * m, goalWeightKg ?? 0);
+  return Math.round(2.2 * ref);
+}
+
+/** The reference weight proteinCap uses, and whether it is the goal weight. */
+export function proteinRef(demo: Demographics | null | undefined, goalWeightKg: number | null | undefined): { refKg: number; byGoal: boolean } | null {
+  if (!demo?.heightCm) return null;
+  const m = demo.heightCm / 100;
+  const bmi = 25 * m * m;
+  return (goalWeightKg ?? 0) > bmi ? { refKg: goalWeightKg as number, byGoal: true } : { refKg: bmi, byGoal: false };
+}
 
 export function dayTargets(plan: NutritionPlan, demo: Demographics | null | undefined, own: Goals): DayTargets {
   const maintenance = maintenanceOf(demo);
   const weightLb = demo?.weightKg ? demo.weightKg * LB : null;
   if (plan.mode === 'own' || !maintenance || !weightLb) {
     const delta = maintenance ? own.cal - maintenance : 0;
-    return { cal: own.cal, p: own.p, c: own.c, f: own.f, maintenance, delta, lbPerWeek: (delta * 7) / KCAL_PER_LB, projected: null, fromBody: false, floored: null };
+    return { cal: own.cal, p: own.p, c: own.c, f: own.f, maintenance, delta, lbPerWeek: (delta * 7) / KCAL_PER_LB, projected: null, fromBody: false, floored: null, proteinCapped: null };
   }
 
   let delta = PHASE_DELTA[plan.phase];
@@ -209,7 +235,11 @@ export function dayTargets(plan: NutritionPlan, demo: Demographics | null | unde
   }
   const cal = floored ? floor : asked;
   const perLb = plan.preset === 'balanced' ? 0.8 : plan.phase === 'cut' || plan.phase === 'recomp' ? 1.0 : 0.9;
-  const p = Math.round(weightLb * perLb);
+  const byWeight = Math.round(weightLb * perLb);
+  const cap = proteinCap(demo, plan.goalWeightKg);
+  const capped = cap != null && byWeight > cap;
+  const p = capped && cap != null ? cap : byWeight;
+  const proteinCapped = capped ? proteinRef(demo, plan.goalWeightKg) : null;
   const f = Math.round((cal * (plan.preset === 'balanced' ? 0.3 : 0.25)) / 9);
   const c = Math.max(0, Math.round((cal - p * 4 - f * 9) / 4));
 
@@ -218,15 +248,20 @@ export function dayTargets(plan: NutritionPlan, demo: Demographics | null | unde
     const days = (Math.abs(goalLb - weightLb) * KCAL_PER_LB) / Math.abs(delta);
     projected = localDateStr(new Date(Date.now() + days * 86_400_000));
   }
-  return { cal, p, c, f, maintenance, delta, lbPerWeek: (delta * 7) / KCAL_PER_LB, projected, fromBody: true, floored };
+  return { cal, p, c, f, maintenance, delta, lbPerWeek: (delta * 7) / KCAL_PER_LB, projected, fromBody: true, floored, proteinCapped };
 }
+
+const daysUntil = (ymd: string) => (new Date(ymd + 'T12:00:00').getTime() - Date.now()) / 86_400_000;
+
+/** More than 2 years out (E22): too far to print as a date; screens may leave it out. */
+export const isFarPlanDate = (ymd: string) => daysUntil(ymd) > 730;
 
 /** A plan date as people read it (E21): "Mar 3" this year-ish, "Mar 2028" when it's 11+ months out,
  *  "more than 2 years away" past that, so a tiny floored deficit never reads as a near date. */
 export function planDateLabel(ymd: string): string {
   const d = new Date(ymd + 'T12:00:00');
-  const days = (d.getTime() - Date.now()) / 86_400_000;
-  if (days > 730) return 'more than 2 years away';
+  const days = daysUntil(ymd);
+  if (isFarPlanDate(ymd)) return 'more than 2 years away';
   if (days > 330) return d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }

@@ -94,7 +94,7 @@ type Events = {
   schedule_set: { source: 'onboarding' | 'library' | 'home'; freq: string };
   // This phone filed a new push token (lib/pushToken.ts). Platform only, never the token.
   push_registered: { platform: 'ios' | 'android' };
-  gym_mode: { action: 'start' | 'finish' | 'end_early' | 'end_empty' | 'swap' | 'split_saved' | 'undo_set' | 'reorder_today' | 'reorder_plan' | 'fix_set' };
+  gym_mode: { action: 'start' | 'finish' | 'end_early' | 'end_empty' | 'swap' | 'split_saved' | 'undo_set' | 'reorder_today' | 'reorder_plan' | 'fix_set' | 'level_set'; level?: 0 | 1 | 2 };
 };
 
 export function track<E extends keyof Events>(event: E, ...props: Events[E] extends undefined ? [] : [Events[E]]) {

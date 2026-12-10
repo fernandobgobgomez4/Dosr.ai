@@ -49,7 +49,7 @@ export const SIGNAL_INFO: Record<SignalId, { title: string; what: string; zone: 
   },
   protein: {
     title: 'Protein per weight',
-    what: 'Your 7-day protein average divided by your goal weight, or by your trend weight if you have no goal weight. Enough protein keeps muscle while you lose and builds it while you gain.',
+    what: 'Your 7-day protein average divided by your goal weight, or by your trend weight if you have no goal weight. For a bigger body it uses a reference weight for your height instead (the same one your plan uses for protein), so the number matches the plan. Enough protein keeps muscle while you lose and builds it while you gain.',
     zone: '0.7–1.0 g per lb (1.6–2.2 g per kg)',
     source: 'Morton et al., British Journal of Sports Medicine 2018',
     unlock: 'Log meals on 4 of the last 7 days and weigh in once to unlock',

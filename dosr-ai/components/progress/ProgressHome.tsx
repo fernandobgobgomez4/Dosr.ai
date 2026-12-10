@@ -47,7 +47,7 @@ export function ProgressHome() {
     { id: 'rate', value: rateV == null ? null : `${Math.abs(sg.rate!).toFixed(2)}%`, sub: sg.rate == null ? 'per week' : `${sg.rate < 0 ? 'down' : 'up'} per week`, v: rateV, range: rateRange, zone: rateZone },
     { id: 'whtr', value: sg.whtr == null ? null : sg.whtr.toFixed(2), sub: 'waist ÷ height', v: sg.whtr, range: [0.35, 0.65], zone: [0.35, 0.5] },
     // g per lb for imperial, g per kg for metric; same zone (0.7–1.0 g/lb = 1.6–2.2 g/kg).
-    { id: 'protein', value: proteinV == null ? null : `${proteinV.toFixed(imp ? 2 : 1)} g`, sub: `per ${imp ? 'lb' : 'kg'} ${sg.proteinRef === 'goal' ? 'goal' : 'body'} weight`, v: proteinV, range: imp ? [0.3, 1.3] : [0.7, 2.9], zone: imp ? [0.7, 1.0] : [1.6, 2.2] },
+    { id: 'protein', value: proteinV == null ? null : `${proteinV.toFixed(imp ? 2 : 1)} g`, sub: `per ${imp ? 'lb' : 'kg'} ${sg.proteinRef === 'goal' ? 'goal' : sg.proteinRef === 'healthy' ? 'reference' : 'body'} weight`, v: proteinV, range: imp ? [0.3, 1.3] : [0.7, 2.9], zone: imp ? [0.7, 1.0] : [1.6, 2.2] },
     {
       id: 'muscle',
       value: sg.muscle == null ? null : `${sg.muscle.liftKg >= 0 ? '+' : '−'}${Math.abs(imp ? sg.muscle.liftKg * LB : sg.muscle.liftKg).toFixed(0)} ${imp ? 'lb' : 'kg'}`,

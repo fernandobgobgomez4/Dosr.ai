@@ -112,7 +112,11 @@ function buildSignals(
   const tNow = tr[today], t90 = tr[dayOffset(today, -90)];
   // Protein per kg of goal weight, or of trend weight when no goal weight was asked (maintain,
   // recomp): the screen shows it per lb or per kg by the unit setting (C6 #8).
-  const refKg = goalWeightKg || tNow || null;
+  // E22: never above the plan's protein reference (max(goal, BMI-25 weight), proteinCap in
+  // nutritionPlan.ts), so a capped plan hit exactly reads in zone, not "below".
+  const base = goalWeightKg || tNow || null;
+  const bmi25 = demographics?.heightCm ? 25 * (demographics.heightCm / 100) ** 2 : null;
+  const refKg = base && bmi25 ? Math.min(base, Math.max(goalWeightKg || 0, bmi25)) : base;
   // Muscle check: the most-logged lift's best e1RM in the last 28 days vs 90 days ago.
   const counts = new Map<string, number>();
   input.lifts.forEach((s) => counts.set(s.exerciseId, (counts.get(s.exerciseId) || 0) + 1));
@@ -124,7 +128,8 @@ function buildSignals(
     rate: rate != null && input.weights.length >= 6 ? rate : null,
     whtr: lastWaist && heightIn ? lastWaist / heightIn : null,
     proteinPerKg: p7 != null && refKg ? p7 / refKg : null,
-    proteinRef: (goalWeightKg ? 'goal' : 'body') as 'goal' | 'body',
+    // 'healthy' (E22): the BMI-25 weight for their height capped the reference, as the plan's protein cap does.
+    proteinRef: (base && bmi25 && refKg !== base ? 'healthy' : goalWeightKg ? 'goal' : 'body') as 'goal' | 'body' | 'healthy',
     muscle: liftNow && lift90 && tNow != null && t90 != null ? { liftKg: liftNow - lift90, weightKg: tNow - t90, liftId: topLift! } : null,
     bodyFat: bf,
     trendKg: tNow ?? null,
