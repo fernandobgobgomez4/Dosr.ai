@@ -49,6 +49,7 @@ import { ALL_MARKERS, markerStatus, statusColor, statusLabel } from '../lib/bloo
 import { INJECTION_SITES } from '../lib/sites';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
+import type { HandKey } from './home/TodayHand';
 import { useNutrition, type Phase } from '../lib/nutritionPlan';
 import { useNutritionOnboarded } from './nutrition/onboarding/state';
 import { ShutterMark } from './onboarding/Shutter';
@@ -840,7 +841,8 @@ function CtaFoot({ colors, tone, label, note, onPress, disabled, busy, children 
 //   library.tsx) · Bloodwork (labs.tsx, Pro only) · History 30 days (history.tsx).
 // Lifting has no Pro gate (Gym Mode is free), so a lifter's rows never claim one.
 
-type ProRow = { icon: IconName; title: string; line: string; lit?: boolean };
+// `suit` (E18): the Hand card the row serves; Your plan's Pro block draws its icon in that suit's colour.
+type ProRow = { icon: IconName; title: string; line: string; lit?: boolean; suit?: HandKey };
 
 const PILLAR_LABEL: Record<Pillar, string> = { lift: 'Lifting', food: 'Nutrition', cmpd: 'Compounds' };
 const DIRECTION_LABEL: Record<GoalDirection, string> = { fat: 'Lose fat', muscle: 'Build muscle', both: 'Both', maintain: 'Maintain' };
@@ -855,12 +857,13 @@ function onboardingRows(focus: Pillar[], food: boolean, cal: number): { rows: Pr
   const coach: ProRow = { icon: 'msg', title: 'Coach, 100 a day', line: `Ask about ${about} any time. Free has 3 a day.`, lit: true };
   const fill: ProRow = {
     icon: 'spark',
+    suit: 'food',
     title: 'Fill my day',
     line: cal > 0 ? `Builds the rest of today's meals to hit your ${cal.toLocaleString()} cal.` : "Builds the rest of today's meals to hit your targets.",
   };
-  const week: ProRow = { icon: 'cal', title: 'Plan the week', line: 'Seven days of meals to your macros, in one tap.' };
-  const stacks: ProRow = { icon: 'vial', title: 'Stacks without a cap', line: 'Free holds 2 stacks and 5 custom compounds.' };
-  const labs: ProRow = { icon: 'droplet', title: 'Bloodwork', line: 'Log your draws and scan lab sheets in seconds.' };
+  const week: ProRow = { icon: 'cal', suit: 'food', title: 'Plan the week', line: 'Seven days of meals to your macros, in one tap.' };
+  const stacks: ProRow = { icon: 'vial', suit: 'dose', title: 'Stacks without a cap', line: 'Free holds 2 stacks and 5 custom compounds.' };
+  const labs: ProRow = { icon: 'droplet', suit: 'dose', title: 'Bloodwork', line: 'Log your draws and scan lab sheets in seconds.' };
   const history: ProRow = { icon: 'clock', title: 'Every day of your history', line: 'Free keeps 30 days. Pro keeps all of it.' };
   const HISTORY = 'every day of your history (free keeps 30)';
   if (hasFood && hasCmpd) return { rows: [coach, fill, labs], also: `Also included: ${HISTORY}, unlimited stacks, week plans, accent colors and CSV export.` };
@@ -971,22 +974,25 @@ function OnboardingHero({ colors, p }: { colors: Colors; p: ReturnType<typeof us
 }
 
 // The grouped list the trial flow uses: one surface, hairlines, the coach the only lit icon.
-function ProRows({ colors, tone, heading, rows, also, foot }: { colors: Colors; tone: Tone; heading: string; rows: ProRow[]; also?: string; foot?: React.ReactNode }) {
+function ProRows({ colors, tone, heading, rows, also, foot, tint }: { colors: Colors; tone: Tone; heading: string; rows: ProRow[]; also?: string; foot?: React.ReactNode; tint?: (r: ProRow) => string | undefined }) {
   return (
     <>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: tone.quiet, marginBottom: SPACE.md }}>{heading}</Text>
       <View style={{ backgroundColor: tone.surface, borderWidth: 1, borderColor: tone.hair, borderRadius: RADIUS.lg, overflow: 'hidden' }}>
-        {rows.map((r, i) => (
+        {rows.map((r, i) => {
+          const t = tint?.(r);
+          return (
           <View key={r.title} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderTopWidth: i ? 1 : 0, borderTopColor: tone.hair }}>
-            <View style={{ width: 36, height: 36, borderRadius: RADIUS.md, backgroundColor: r.lit ? colors.emDim : tone.chip, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name={r.icon} size={18} color={r.lit ? colors.em : tone.body} strokeWidth={2} />
+            <View style={{ width: 36, height: 36, borderRadius: RADIUS.md, backgroundColor: t ? tone.chip : r.lit ? colors.emDim : tone.chip, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name={r.icon} size={18} color={t ?? (r.lit ? colors.em : tone.body)} strokeWidth={2} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, color: tone.title, letterSpacing: -0.2 }}>{r.title}</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: tone.body, marginTop: 2 }}>{r.line}</Text>
             </View>
           </View>
-        ))}
+          );
+        })}
         {foot}
       </View>
       {!!also && (
@@ -1004,7 +1010,15 @@ function ProRows({ colors, tone, heading, rows, also, foot }: { colors: Colors; 
  * locks (the lab's recommended call): nothing opens unless they tap it. The trial line shows only
  * when RevenueCat has a free intro they can still get; prices stay on the sheet.
  */
-export function PlanProRows({ focus, onPress }: { focus: Pillar[]; onPress: () => void }) {
+export function PlanProRows({ focus, tints, lead, onPress }: {
+  focus: Pillar[];
+  /** E18 (his words: "make the assets next to them the same colour as the colour above"): the Hand's
+   *  suit colours. Each row's icon wears its suit's; a row for the whole plan (the coach) wears the
+   *  lead card's (`lead`, Your plan's START HERE card). */
+  tints?: Record<HandKey, string>;
+  lead?: HandKey;
+  onPress: () => void;
+}) {
   const { colors, themeKey } = useTheme();
   const tone = useTone(colors, themeKey === 'light');
   const trial = useFreeTrial();
@@ -1024,6 +1038,7 @@ export function PlanProRows({ focus, onPress }: { focus: Pillar[]; onPress: () =
         colors={colors}
         tone={tone}
         heading="Pro adds to this plan"
+        tint={tints ? (r) => tints[r.suit ?? lead ?? 'lift'] : undefined}
         rows={rows}
         foot={
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingHorizontal: SPACE.lg, borderTopWidth: 1, borderTopColor: tone.hair }}>
