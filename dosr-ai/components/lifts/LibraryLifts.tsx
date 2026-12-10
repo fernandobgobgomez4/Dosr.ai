@@ -163,6 +163,11 @@ export function LibraryLifts({ switcher, hidden = false }: { switcher: React.Rea
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         initialNumToRender={14}
+        // Hidden (pre-mounted behind Compounds, D24): keep only the first rows, so the rest of the list
+        // and its posters don't load for someone who never opens Lifts. Only the shown list takes the
+        // iOS status-bar tap.
+        windowSize={hidden ? 1 : undefined}
+        scrollsToTop={!hidden}
         renderItem={({ item }) => <LiftRow lift={item} logged={logged.get(item.id) ?? 0} onPress={() => openLift(item.id)} />}
         ListEmptyComponent={
           <Text style={{ fontSize: SIZE.sm, color: colors.muted, textAlign: 'center', paddingVertical: 32 /* own geometry: above the scale */, fontFamily: fonts.regular }}>No lifts match that</Text>

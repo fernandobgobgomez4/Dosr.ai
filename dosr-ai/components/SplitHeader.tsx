@@ -57,7 +57,12 @@ export function SplitSwitch<T extends string>({
   const focused = useIsFocused();
 
   useEffect(() => {
-    if (!half || !focused) return;
+    // Not laid out yet, or off screen: no slide to show, so just sit on the current side. A copy that
+    // stays mounted out of sight (Library's other half) would otherwise slide twice when it appears (D24).
+    if (!half || !focused) {
+      pos.value = idx;
+      return;
+    }
     const tap = group != null ? lastTap.get(group) : undefined;
     if (tap && Date.now() - tap.at < TAP_FRESH_MS && tap.from !== idx) {
       // This screen appeared because of a tap on the other half (a route or

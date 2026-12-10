@@ -8,6 +8,7 @@ import {
   Animated as RNAnimated,
   BackHandler,
   Easing,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -2087,13 +2088,30 @@ export default function LibraryScreen() {
   }, []);
   const [showRequest, setShowRequest] = useState(false);
   const [section, setSection] = useState<'compounds' | 'lifts'>('compounds');
-  // Lifts mounts on its first visit and then stays (hidden) so its search, filter
-  // and booted 3D player survive the Compounds | Lifts switch (C7 #7).
+  // Lifts mounts once and then stays so its search, filter and booted 3D player survive the
+  // Compounds | Lifts switch (C7 #7). D24 (switch lag): it mounts a beat after the Library opens, so the
+  // first tap on Lifts doesn't pay for building the list.
   const [liftsMounted, setLiftsMounted] = useState(false);
   const changeSection = useCallback((s: 'compounds' | 'lifts') => {
+    // The half you leave stays mounted: a search it was typing in must not keep the keyboard up.
+    Keyboard.dismiss();
     if (s === 'lifts') setLiftsMounted(true);
     setSection(s);
   }, []);
+  useEffect(() => {
+    if (liftsMounted) return;
+    const t = setTimeout(() => setLiftsMounted(true), 800);
+    return () => clearTimeout(t);
+  }, [liftsMounted]);
+  // D24: both halves stay laid out, the hidden one invisible and untouchable. `display: 'none'` made
+  // iOS tear down every native view of the half you left and rebuild the other on each switch (and
+  // Yoga lay it out from scratch); now a switch is a style flip.
+  const halfStyle = (on: boolean) => ({ ...StyleSheet.absoluteFillObject, opacity: on ? 1 : 0 });
+  const halfProps = (on: boolean) => ({
+    pointerEvents: on ? ('auto' as const) : ('none' as const),
+    accessibilityElementsHidden: !on,
+    importantForAccessibility: on ? ('auto' as const) : ('no-hide-descendants' as const),
+  });
 
   // The compound page slides in OVER the list, which stays mounted, so back
   // keeps the scroll and the header never replays (C7 #1, the LibraryLifts
@@ -2377,10 +2395,12 @@ export default function LibraryScreen() {
     // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
     // Obsidian backdrop sits over it, outside the scroller, so it never scrolls or re-renders with it.
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-    <View style={{ flex: 1, display: section === 'compounds' ? 'flex' : 'none' }}>
+    <View style={halfStyle(section === 'compounds')} {...halfProps(section === 'compounds')}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <Animated.FlatList
+        // Two lists stay on screen for iOS; only the shown one takes the status-bar tap (D24).
+        scrollsToTop={section === 'compounds'}
         data={list}
         keyExtractor={(item) => String(item.id)}
         ListHeaderComponent={header}
@@ -2469,7 +2489,7 @@ export default function LibraryScreen() {
       )}
     </View>
       {liftsMounted && (
-        <View style={{ flex: 1, display: section === 'lifts' ? 'flex' : 'none' }}>
+        <View style={halfStyle(section === 'lifts')} {...halfProps(section === 'lifts')}>
           <LibraryLifts switcher={switcher} hidden={section !== 'lifts'} />
         </View>
       )}
