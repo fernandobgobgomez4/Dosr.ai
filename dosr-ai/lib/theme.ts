@@ -210,7 +210,13 @@ export const OUTFIT_COLOR = {
   rookie: '#10b981', field: '#9a9a52', coach: '#3b82f6', photo: '#a78bfa', iron: '#ef4444',
   podium: '#eab308', lab: '#e4e4e7', midnight: '#22d3ee', dojo: '#6366f1', astro: '#cbd5e1',
 } as const;
-export const FROST = { top: '#c8dceb', bottom: '#96afc3', line: '#dcebf5' } as const;
+// The locked pod is a cryo pod (E36): cold ice over a navy silhouette, white rime, a cyan rim light.
+export const FROST = {
+  top: '#c8dceb', bottom: '#96afc3', line: '#dcebf5',
+  deep: '#5b7a91', rim: '#bfe9ff', mist: '#e8f6ff', shadow: '#13283a',
+} as const;
+/** The vault room behind Kuma's sheet (E36): wall, floor and the cold overhead light. */
+export const VAULT_ROOM = { wall: '#101014', floor: '#08080b', seam: '#ffffff', cold: '#9fd8f5' } as const;
 
 /** Macro colours, each one an accent (Fernando 11-04): protein Crimson, carbs
  *  Amber, fat Violet, fiber Emerald. Water stays Cyan (lib/water.ts). */

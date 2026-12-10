@@ -2,7 +2,7 @@
 // carousel). Tapping Kuma opens the PLATFORM: him on a lit stage in what he's wearing, "Ask Kuma" (the
 // coach chat) and the way into his vault. Swipe left (or "Open his suit vault", or the Suits tab) and the
 // VAULT slides in: ten pods in a row, the centre one forward. Earned pods are backlit in the outfit's
-// colour; locked ones are frosted glass with a lock and "Earned by …"; Pro ones carry a Pro tag. Tap a
+// colour; locked ones are frozen cryo pods (E36) with a lock and "Earned by …"; Pro ones carry a Pro tag. Tap a
 // side pod to bring it to the centre, tap the centre one (or its button) to wear it.
 //
 // Outfits are data (lib/kuma.ts OUTFITS). Until an outfit's art lands, proud.png stands in and the
@@ -12,11 +12,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Svg, { Defs, Ellipse, Line, LinearGradient, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Ellipse, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Pressable } from './Pressable';
 import { Icon } from './Icon';
 import { Btn, BOLD, Sheet, SheetTitle, useKit, A } from './nutrition/kit';
-import { FROST, fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
+import { FROST, VAULT_ROOM, fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { stopLoop, useCalmMotion } from '../lib/useCalmMotion';
 import { useFoodLogs, useLiftSessions, useDoses, useStack, useBodyLogs, useGymSetup } from '../lib/AppDataContext';
@@ -130,20 +130,89 @@ const THAW_MS = 1600;
 const POD_W = 150;
 const POD_H = 286;
 const POD_GAP = 14;
+const VAULT_PAD = 30; /* own geometry: room above the pods for the plate, and floor below */
+
+// ── The room ────────────────────────────────────────────────────────────────
+// Kuma's own place (E36): the whole sheet is a dark vault chamber in the app's palette, not a card.
+// RoomWall fills the sheet edge to edge: wall panels with faint seams and one cold light strip in the
+// ceiling. Floor draws the floor a platform or the pods stand on: a pool that runs to a vanishing point
+// and fades at its edges, so it sits in the room instead of in a frame. Drawn, not an image.
+function RoomWall({ w, h }: { w: number; h: number }) {
+  const seams = [1, 2, 3, 4, 5].map((i) => (w / 6) * i);
+  return (
+    <Svg width={w} height={h}>
+      <Defs>
+        <LinearGradient id="kv-wall" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={VAULT_ROOM.wall} />
+          <Stop offset="1" stopColor={VAULT_ROOM.floor} />
+        </LinearGradient>
+        <RadialGradient id="kv-ceil" cx="50%" cy="0%" r="60%">
+          <Stop offset="0" stopColor={VAULT_ROOM.cold} stopOpacity={0.14} />
+          <Stop offset="1" stopColor={VAULT_ROOM.cold} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Rect x={0} y={0} width={w} height={h} fill="url(#kv-wall)" />
+      {seams.map((x) => <Line key={x} x1={x} y1={0} x2={x} y2={h} stroke={VAULT_ROOM.seam} strokeOpacity={0.035} strokeWidth={1} />)}
+      <Rect x={0} y={0} width={w} height={h * 0.7} fill="url(#kv-ceil)" />
+      <Rect x={w * 0.3} y={0} width={w * 0.4} height={2} fill={VAULT_ROOM.cold} opacity={0.6} />
+    </Svg>
+  );
+}
+
+function Floor({ id, w, h, horizon, tint }: { id: string; w: number; h: number; horizon: number; tint: string }) {
+  const cx = w / 2;
+  const vp = horizon - h * 0.28;
+  const toHorizon = (xb: number) => cx + ((xb - cx) * (horizon - vp)) / (h - vp);
+  const rays = [-1.2, -0.7, -0.3, 0.3, 0.7, 1.2].map((f) => cx + f * w * 0.62);
+  return (
+    <Svg width={w} height={h} style={{ position: 'absolute', top: 0, left: 0 }}>
+      <Defs>
+        <RadialGradient id={`${id}-pool`} cx="50%" cy="0%" r="75%">
+          <Stop offset="0" stopColor={A.tile} stopOpacity={1} />
+          <Stop offset="1" stopColor={VAULT_ROOM.floor} stopOpacity={0} />
+        </RadialGradient>
+        <LinearGradient id={`${id}-line`} x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor={VAULT_ROOM.seam} stopOpacity={0} />
+          <Stop offset="0.5" stopColor={VAULT_ROOM.seam} stopOpacity={0.1} />
+          <Stop offset="1" stopColor={VAULT_ROOM.seam} stopOpacity={0} />
+        </LinearGradient>
+        <RadialGradient id={`${id}-tint`} cx="50%" cy="55%" r="55%">
+          <Stop offset="0" stopColor={tint} stopOpacity={0.16} />
+          <Stop offset="1" stopColor={tint} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Rect x={0} y={horizon} width={w} height={h - horizon} fill={`url(#${id}-pool)`} />
+      <Rect x={0} y={horizon} width={w} height={1} fill={`url(#${id}-line)`} />
+      {rays.map((xb) => <Line key={xb} x1={xb} y1={h} x2={toHorizon(xb)} y2={horizon} stroke={VAULT_ROOM.seam} strokeOpacity={0.03} strokeWidth={1} />)}
+      <Rect x={0} y={0} width={w} height={h} fill={`url(#${id}-tint)`} />
+    </Svg>
+  );
+}
+
+/** A small engraved plate in the room's corner: mono, quiet, like a label on real kit. */
+function Plate({ text }: { text: string }) {
+  const t = { fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.muted, letterSpacing: 1.2 };
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: SPACE.sm, left: 0 }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={t}>{text}</Text>
+    </View>
+  );
+}
 
 // ── The platform ────────────────────────────────────────────────────────────
-// A hero stage: a spotlight cone from above, a soft wash in the outfit's colour, and a lit ring under
-// his feet that takes that colour, so the outfit reads even before its art lands.
+// A hero stage inside the room: a spotlight cone from the ceiling strip, a soft wash in the outfit's
+// colour, and a lit ring under his feet that takes that colour, so the outfit reads before its art lands.
 function Stage({ w, h, color, art, size }: { w: number; h: number; color: string; art: number | null; size: number }) {
   const cx = w / 2;
-  const floor = h - 34;
+  const floor = h - 40;
   return (
     <View style={{ width: w, height: h }}>
+      <Floor id="kv-floor-p" w={w} h={h} horizon={floor - 34} tint={color} />
       <Svg width={w} height={h} style={{ position: 'absolute' }}>
         <Defs>
           <LinearGradient id="kv-cone" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#ffffff" stopOpacity={0.1} />
-            <Stop offset="0.85" stopColor="#ffffff" stopOpacity={0} />
+            <Stop offset="0" stopColor={VAULT_ROOM.seam} stopOpacity={0.12} />
+            <Stop offset="0.85" stopColor={VAULT_ROOM.seam} stopOpacity={0} />
           </LinearGradient>
           <RadialGradient id="kv-wash" cx="50%" cy="50%" r="50%">
             <Stop offset="0" stopColor={color} stopOpacity={0.24} />
@@ -153,12 +222,17 @@ function Stage({ w, h, color, art, size }: { w: number; h: number; color: string
             <Stop offset="0" stopColor={A.line} />
             <Stop offset="1" stopColor={A.bg} />
           </RadialGradient>
+          <RadialGradient id="kv-glow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={color} stopOpacity={0.35} />
+            <Stop offset="1" stopColor={color} stopOpacity={0} />
+          </RadialGradient>
         </Defs>
-        <Polygon points={`${cx - 26},0 ${cx + 26},0 ${cx + w * 0.34},${floor} ${cx - w * 0.34},${floor}`} fill="url(#kv-cone)" />
+        <Polygon points={`${cx - w * 0.2},0 ${cx + w * 0.2},0 ${cx + w * 0.36},${floor} ${cx - w * 0.36},${floor}`} fill="url(#kv-cone)" />
         <Ellipse cx={cx} cy={floor - size * 0.45} rx={size * 0.62} ry={size * 0.62} fill="url(#kv-wash)" />
-        <Ellipse cx={cx} cy={floor} rx={w * 0.33} ry={30} fill="url(#kv-plat)" stroke={A.line} strokeWidth={1} />
-        <Ellipse cx={cx} cy={floor} rx={w * 0.27} ry={21} fill="none" stroke={color} strokeWidth={2} opacity={0.85} />
-        <Ellipse cx={cx} cy={floor} rx={w * 0.21} ry={14} fill="none" stroke={A.hair} strokeWidth={1} />
+        <Ellipse cx={cx} cy={floor + 6} rx={w * 0.42} ry={34} fill="url(#kv-glow)" />
+        <Ellipse cx={cx} cy={floor} rx={w * 0.33} ry={28} fill="url(#kv-plat)" stroke={A.line} strokeWidth={1} />
+        <Ellipse cx={cx} cy={floor} rx={w * 0.27} ry={19} fill="none" stroke={color} strokeWidth={2} opacity={0.85} />
+        <Ellipse cx={cx} cy={floor} rx={w * 0.21} ry={13} fill="none" stroke={A.hair} strokeWidth={1} />
       </Svg>
       <Image
         source={art ?? PROUD}
@@ -166,17 +240,21 @@ function Stage({ w, h, color, art, size }: { w: number; h: number; color: string
         accessibilityIgnoresInvertColors
         style={{ position: 'absolute', width: size, height: size, left: cx - size / 2, top: floor - size + 8 }}
       />
+      <Plate text="KUMA · K-01" />
     </View>
   );
 }
 
 // ── One pod ─────────────────────────────────────────────────────────────────
 // Locked, earned and worn are the same pod with different light: a coloured backlight and two light bars
-// when it's open (the centre one breathes slowly), a dark silhouette behind frosted glass when it isn't.
-// Earning one thaws the frost over 1.6 s.
-function Pod({ o, open, centre, near, worn, calm, onPress }: { o: Outfit; open: boolean; centre: boolean; near: boolean; worn: boolean; calm: boolean; onPress: () => void }) {
+// when it's open (the centre one breathes slowly). A locked pod is a CRYO pod (E36): cold light behind a
+// blurred navy silhouette (you can make out the shape, not the outfit), ice thick at the bottom and rimed
+// at the edges, a few fracture lines, a cyan rim. Earning one thaws the ice over 1.6 s.
+function Pod({ o, index, open, centre, near, worn, calm, onPress }: { o: Outfit; index: number; open: boolean; centre: boolean; near: boolean; worn: boolean; calm: boolean; onPress: () => void }) {
   const art = outfitArt(o.id, 'proud');
   const pro = o.rule === 'pro';
+  // The fracture lines mirror on every other pod so the row doesn't look stamped.
+  const fx = (f: number) => POD_W * (index % 2 ? 1 - f : f);
   const frost = useSharedValue(open ? 0 : 1);
   const glow = useSharedValue(open ? (centre ? 0.95 : 0.35) : 0.06);
   const lift = useSharedValue(centre ? 1 : 0.8);
@@ -207,7 +285,9 @@ function Pod({ o, open, centre, near, worn, calm, onPress }: { o: Outfit; open: 
       style={{ width: POD_W, height: POD_H }}
     >
       <Animated.View style={[{ flex: 1 }, box]}>
-        <View style={{ flex: 1, borderRadius: POD_W / 2, overflow: 'hidden', borderWidth: 1, borderColor: A.line, backgroundColor: A.tile }}>
+        <View style={{ flex: 1, borderRadius: POD_W / 2, overflow: 'hidden', borderWidth: 1, borderColor: open ? A.line : FROST.deep, backgroundColor: A.tile }}>
+          {/* The cryo layers all fade with the ice, so a thaw has no hard snap. */}
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: FROST.shadow }, glass]} />
           <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, light]}>
             <Svg width={POD_W} height={POD_H}>
               <Defs>
@@ -222,30 +302,51 @@ function Pod({ o, open, centre, near, worn, calm, onPress }: { o: Outfit; open: 
               <Rect x={40} y={POD_H - 18} width={POD_W - 80} height={4} rx={2} fill={o.color} />
             </Svg>
           </Animated.View>
+          {/* Cryo: the cold light sits BEHIND the figure, so the silhouette reads as a shape against it. */}
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, glass]}>
+            <Svg width={POD_W} height={POD_H}>
+              <Defs>
+                <RadialGradient id={`kv-c-${o.id}`} cx="50%" cy="52%" r="50%">
+                  <Stop offset="0" stopColor={VAULT_ROOM.cold} stopOpacity={0.55} />
+                  <Stop offset="1" stopColor={VAULT_ROOM.cold} stopOpacity={0} />
+                </RadialGradient>
+              </Defs>
+              <Rect x={0} y={0} width={POD_W} height={POD_H} fill={`url(#kv-c-${o.id})`} />
+            </Svg>
+          </Animated.View>
           <Image
             source={art ?? PROUD}
             resizeMode="contain"
+            blurRadius={open ? 0 : 2}
             accessibilityIgnoresInvertColors
-            style={[{ position: 'absolute', left: 8, right: 8, bottom: 36, height: 150, width: POD_W - 16 }, open ? null : { tintColor: '#000000', opacity: 0.55 }]}
+            style={[{ position: 'absolute', left: 8, right: 8, bottom: 36, height: 150, width: POD_W - 16 }, open ? null : { tintColor: FROST.shadow, opacity: 0.8 }]}
           />
-          {/* Frosted glass: layered gradients and hairlines, not a live blur, so it stays smooth on phones. */}
+          {/* The ice: layered gradients and fixed fracture lines, not a live blur, so it stays smooth on phones. */}
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, glass]}>
             <Svg width={POD_W} height={POD_H}>
               <Defs>
                 <LinearGradient id={`kv-f-${o.id}`} x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor={FROST.top} stopOpacity={0.42} />
-                  <Stop offset="1" stopColor={FROST.bottom} stopOpacity={0.3} />
+                  <Stop offset="0" stopColor={FROST.mist} stopOpacity={0.14} />
+                  <Stop offset="0.6" stopColor={FROST.top} stopOpacity={0.22} />
+                  <Stop offset="1" stopColor={FROST.bottom} stopOpacity={0.62} />
                 </LinearGradient>
-                <RadialGradient id={`kv-s-${o.id}`} cx="30%" cy="22%" r="40%">
-                  <Stop offset="0" stopColor="#ffffff" stopOpacity={0.35} />
-                  <Stop offset="1" stopColor="#ffffff" stopOpacity={0} />
+                <RadialGradient id={`kv-r-${o.id}`} cx="50%" cy="50%" r="72%">
+                  <Stop offset="0.55" stopColor={FROST.mist} stopOpacity={0} />
+                  <Stop offset="1" stopColor={FROST.mist} stopOpacity={0.62} />
+                </RadialGradient>
+                <RadialGradient id={`kv-s-${o.id}`} cx="28%" cy="18%" r="38%">
+                  <Stop offset="0" stopColor={FROST.mist} stopOpacity={0.4} />
+                  <Stop offset="1" stopColor={FROST.mist} stopOpacity={0} />
                 </RadialGradient>
               </Defs>
               <Rect x={0} y={0} width={POD_W} height={POD_H} fill={`url(#kv-f-${o.id})`} />
+              <Rect x={0} y={0} width={POD_W} height={POD_H} fill={`url(#kv-r-${o.id})`} />
               <Rect x={0} y={0} width={POD_W} height={POD_H} fill={`url(#kv-s-${o.id})`} />
-              {Array.from({ length: 22 }, (_, i) => ( // index key: static list (frost hairlines)
-                <Line key={i} x1={i * 11 - 80} y1={POD_H} x2={i * 11 + 50} y2={0} stroke={FROST.line} strokeOpacity={0.1} strokeWidth={2} />
-              ))}
+              <Ellipse cx={POD_W * 0.3} cy={POD_H - 40} rx={POD_W * 0.42} ry={22} fill={FROST.mist} opacity={0.22} />
+              <Ellipse cx={POD_W * 0.72} cy={POD_H - 44} rx={POD_W * 0.36} ry={18} fill={FROST.mist} opacity={0.18} />
+              <Path d={`M ${fx(0.18)} ${POD_H * 0.3} L ${fx(0.34)} ${POD_H * 0.42} L ${fx(0.3)} ${POD_H * 0.55} M ${fx(0.34)} ${POD_H * 0.42} L ${fx(0.48)} ${POD_H * 0.46}`} stroke={FROST.mist} strokeOpacity={0.4} strokeWidth={1} fill="none" />
+              <Path d={`M ${fx(0.86)} ${POD_H * 0.62} L ${fx(0.7)} ${POD_H * 0.7} L ${fx(0.74)} ${POD_H * 0.8}`} stroke={FROST.mist} strokeOpacity={0.32} strokeWidth={1} fill="none" />
+              <Rect x={1} y={1} width={POD_W - 2} height={POD_H - 2} rx={POD_W / 2 - 1} fill="none" stroke={FROST.rim} strokeOpacity={0.45} strokeWidth={1.5} />
             </Svg>
           </Animated.View>
           {/* Glass sheen and the plinth. */}
@@ -253,8 +354,8 @@ function Pod({ o, open, centre, near, worn, calm, onPress }: { o: Outfit; open: 
           <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 34, backgroundColor: A.line, borderTopWidth: 1, borderTopColor: A.hair }} />
         </View>
         {!open && !pro && (
-          <View pointerEvents="none" style={{ position: 'absolute', top: SPACE.md, alignSelf: 'center', width: 28, height: 28, borderRadius: RADIUS.pill, backgroundColor: A.card, borderWidth: 1, borderColor: A.line, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="lock" size={12} color={A.white} strokeWidth={2.6} />
+          <View pointerEvents="none" style={{ position: 'absolute', top: SPACE.md, alignSelf: 'center', width: 28, height: 28, borderRadius: RADIUS.pill, backgroundColor: FROST.shadow, borderWidth: 1, borderColor: FROST.rim, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="lock" size={12} color={FROST.mist} strokeWidth={2.6} />
           </View>
         )}
         {!open && pro && (
@@ -272,7 +373,7 @@ function Pod({ o, open, centre, near, worn, calm, onPress }: { o: Outfit; open: 
 export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onAsk: () => void; focus?: OutfitId | null }) {
   const k = useKit();
   const calm = useCalmMotion();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const W = Math.min(width, 520) - 40; // the sheet's 20 px gutters
   const { closet, stats, wear, allTen } = useKumaCloset();
   const { presentPaywall, isPro, isPaid } = useRevenueCat();
@@ -347,7 +448,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
   const tab = (on: boolean) => ({ height: 36, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: on ? k.accent : 'transparent' });
 
   return (
-    <Sheet onClose={onClose} top="full">
+    <Sheet onClose={onClose} top="full" surface={VAULT_ROOM.wall} backdrop={<RoomWall w={width} h={height} />}>
       <SheetTitle title="Kuma" sub={`Your coach · ${earned} of ${OUTFITS.length} outfits`} onClose={onClose} />
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignSelf: 'flex-start', padding: 3 /* own geometry: segmented inset */, gap: 2, borderWidth: 1, borderColor: k.line, borderRadius: RADIUS.lg }}>
         {(['Platform', 'Suits'] as const).map((l, i) => (
@@ -361,7 +462,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
           <Animated.View style={[{ width: W * 2, flexDirection: 'row', alignItems: 'flex-start' }, pageStyle]}>
             {/* 1. The platform */}
             <View style={{ width: W, gap: SPACE.md }} accessibilityElementsHidden={screen !== 0} importantForAccessibility={screen !== 0 ? 'no-hide-descendants' : 'auto'}>
-              <Stage w={W} h={300} color={wearing?.color ?? A.line} art={outfitArt(wearing?.id, 'proud')} size={230} />
+              <Stage w={W} h={320} color={wearing?.color ?? A.line} art={outfitArt(wearing?.id, 'proud')} size={230} />
               <View style={{ alignItems: 'center', gap: SPACE.xs }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontFamily: fonts.extrabold, color: k.white, letterSpacing: -0.6 }}>{wearing?.name ?? 'Just Kuma'}</Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: A.muted, fontFamily: fonts.regular }}>{wearing ? 'Wearing it · swipe left to change' : 'No outfit on · swipe left for his vault'}</Text>
@@ -372,12 +473,15 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
 
             {/* 2. The vault */}
             <View style={{ width: W, gap: SPACE.md, overflow: 'hidden' /* the side pods never spill onto the platform */ }} accessibilityElementsHidden={screen !== 1} importantForAccessibility={screen !== 1 ? 'no-hide-descendants' : 'auto'}>
-              <View style={{ height: POD_H, overflow: 'visible' }}>
+              <View style={{ height: POD_H + VAULT_PAD * 2, paddingTop: VAULT_PAD }}>
+                <Floor id="kv-floor-v" w={W} h={POD_H + VAULT_PAD * 2} horizon={POD_H + VAULT_PAD - 26} tint={sel.color} />
+                <Plate text="SUIT VAULT" />
                 <Animated.View style={[{ flexDirection: 'row', gap: POD_GAP }, trackStyle]}>
                   {OUTFITS.map((o, i) => (
                     <Pod
                       key={o.id}
                       o={o}
+                      index={i}
                       open={isOpen(o)}
                       centre={i === idx}
                       near={Math.abs(i - idx) === 1}

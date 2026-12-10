@@ -725,6 +725,7 @@ export function StepBars({ step, total }: { step: number; total: number }) {
 /**
  * The bottom sheet: card fill, 2 px border, 28 px top radius, a 44 × 5 handle.
  * `top` = how far down it starts (the canvas's half = 446 px, full = 64 px).
+ * `surface` + `backdrop` (E36, Kuma's room): a sheet with its own place, drawn behind the content.
  */
 export function Sheet({
   children,
@@ -732,12 +733,16 @@ export function Sheet({
   top = 'half',
   scroll = true,
   footer,
+  surface,
+  backdrop,
 }: {
   children: React.ReactNode;
   onClose: () => void;
   top?: 'half' | 'full' | number;
   scroll?: boolean;
   footer?: React.ReactNode;
+  surface?: string;
+  backdrop?: React.ReactNode;
 }) {
   const k = useKit();
   const drag = useSheetDrag(onClose);
@@ -749,7 +754,8 @@ export function Sheet({
       <SheetKeyboard style={{ backgroundColor: SCRIM }}>
         <View style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
-          <KeyboardRoom closedMax={maxH as DimensionValue} style={[{ backgroundColor: k.card, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderBottomWidth: 0, borderColor: k.line }, drag.style]}>
+          <KeyboardRoom closedMax={maxH as DimensionValue} style={[{ backgroundColor: surface ?? k.card, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderBottomWidth: 0, borderColor: k.line, overflow: backdrop ? 'hidden' : undefined }, drag.style]}>
+            {backdrop ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>{backdrop}</View> : null}
             <SheetGrip drag={drag} color={k.line} />
             {scroll ? (
               <SheetScroll drag={drag} contentContainerStyle={{ paddingTop: SPACE.sm, paddingHorizontal: 20 /* own geometry: screen gutter 20 */, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
