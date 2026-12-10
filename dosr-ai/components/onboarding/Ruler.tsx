@@ -14,14 +14,34 @@
 // counts as soon as it's in range (iOS's number pad has no return key, and Continue lives outside
 // the field), and is clamped on blur. Not typeable (feet + inches): tapping the number keeps it as
 // theirs, so someone who really is the average never has to drag away and back.
-import React, { useCallback, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+//
+// E17 (12-09, a tester: "gets stuck every once in a while"). The tape used to move only when JS
+// re-rendered: every step re-drew the ticks around the new value, through a re-render of the whole
+// onboarding screen and a draft save, so on a busy phone the tape froze and then jumped. Now the
+// tape is a strip translated on the UI thread from `pos` (the needle's value, fractional while it
+// moves), so it follows the thumb whatever JS is doing; JS hears each whole step, as before. A
+// flick decays inside the range (no invisible spin past an end) and settles on a tick. And typing
+// wasn't discoverable: a typeable number has the dotted "tap me" underline (as on a glossary word;
+// dotted and emerald on iOS, plain in the text colour on Android) and a small "tap to type" under
+// it until the ruler is set (the line keeps its room after, so nothing moves under the thumb).
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { cancelAnimation, runOnJS, useAnimatedReaction, useReducedMotion, useSharedValue, withDecay } from 'react-native-reanimated';
+import Animated, {
+  cancelAnimation,
+  runOnJS,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDecay,
+  withTiming,
+} from 'react-native-reanimated';
 import { Pressable } from '../Pressable';
 import { AppTextInput, fieldStyle } from '../Input';
 import { useTheme } from '../../lib/ThemeContext';
 import { haptic } from '../../lib/haptics';
+import { MOTION } from '../../lib/motion';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 
 const PITCH = 8; // px per step
@@ -65,47 +85,110 @@ export function Ruler({
   last.current = value;
 
   const clamp = (v: number) => Math.max(min, Math.min(max, v));
+  // The needle's value on the UI thread: fractional while the tape moves, whole once it settles.
+  const pos = useSharedValue(clamp(value));
+  const lastX = useSharedValue(0);
   const set = (v: number) => {
     const next = clamp(v);
     if (next === last.current) return;
     last.current = next;
+    pos.value = next;
     haptic('tick');
     onChange(next);
   };
-  // The tape's travel in px, never reset: each whole step it crosses nudges the value by one, so a
-  // value changed from outside (sex, units) never makes the tape jump. Past an end, nudges are no-ops.
-  const offset = useSharedValue(0);
-  const from = useSharedValue(0);
-  // Stable, so the UI-thread reaction is built once, not on every step's re-render.
-  const setRef = useRef(set);
-  setRef.current = set;
-  const nudge = useCallback((d: number) => setRef.current(last.current + d), []);
+  // Each whole step the tape crosses (from the UI thread). Stable, so the reaction is built once.
+  const stepRef = useRef<(v: number) => void>(() => undefined);
+  stepRef.current = (v: number) => {
+    if (v === last.current) return;
+    last.current = v;
+    haptic('tick');
+    onChange(v);
+  };
+  const onStep = useCallback((v: number) => stepRef.current(v), []);
   useAnimatedReaction(
-    () => Math.round(-offset.value / PITCH),
+    () => Math.round(pos.value),
     (step, prev) => {
-      if (prev !== null && step !== prev) runOnJS(nudge)(step - prev);
+      if (prev !== null && step !== prev) runOnJS(onStep)(step);
     },
-    [nudge],
+    [onStep],
+  );
+  // A value changed from outside moves the tape to it: the average for the sex picked (while
+  // untouched), or a new range (units). Never mid-drag: neither can change under a finger.
+  useEffect(() => {
+    if (!touched) {
+      cancelAnimation(pos);
+      pos.value = clamp(value);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, touched]);
+  useEffect(() => {
+    cancelAnimation(pos);
+    pos.value = clamp(last.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [min, max]);
+
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetX([-6, 6])
+        .failOffsetY([-12, 12])
+        .onBegin(() => {
+          // A touch stops a spinning tape where it is.
+          cancelAnimation(pos);
+          lastX.value = 0;
+        })
+        .onUpdate((e) => {
+          // Each move from the last one, clamped: an overshoot past an end is thrown away, so the
+          // tape answers the moment the thumb turns back.
+          pos.value = Math.max(min, Math.min(max, pos.value - (e.translationX - lastX.value) / PITCH));
+          lastX.value = e.translationX;
+        })
+        .onEnd((e) => {
+          if (reduced) {
+            pos.value = Math.round(pos.value);
+            return;
+          }
+          pos.value = withDecay({ velocity: -e.velocityX / PITCH, deceleration: 0.996, clamp: [min, max] }, (done) => {
+            if (done) pos.value = withTiming(Math.round(pos.value), { duration: MOTION.duration.fast });
+          });
+        })
+        .onFinalize((_e, success) => {
+          // A touch that never became a drag (a tap, a page scroll) after stopping a spin: back onto a tick.
+          if (!success) pos.value = reduced ? Math.round(pos.value) : withTiming(Math.round(pos.value), { duration: MOTION.duration.fast });
+        }),
+    [reduced, min, max, pos, lastX],
   );
 
-  const pan = Gesture.Pan()
-    .activeOffsetX([-6, 6])
-    .failOffsetY([-12, 12])
-    .onBegin(() => {
-      // A touch stops a spinning tape where it is.
-      cancelAnimation(offset);
-      from.value = offset.value;
-    })
-    .onUpdate((e) => {
-      offset.value = from.value + e.translationX;
-    })
-    .onEnd((e) => {
-      if (!reduced) offset.value = withDecay({ velocity: e.velocityX, deceleration: 0.996 });
-    });
+  // The strip: every tick of the range, drawn once (a few hundred at most); only the UI thread
+  // slides it, so nothing JS draws depends on the live value and a frozen JS thread can't freeze it.
+  const ticks = useMemo(() => {
+    const out: React.ReactNode[] = [];
+    if (!w) return out;
+    for (let v = min; v <= max; v++) {
+      const major = v % 5 === 0;
+      out.push(
+        <View
+          key={v}
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            left: (v - min) * PITCH,
+            width: major ? 1.5 : 1,
+            height: major ? 16 : 9,
+            backgroundColor: major ? colors.mutedHi : colors.borderHi,
+          }}
+        />,
+      );
+    }
+    return out;
+  }, [w, min, max, colors.mutedHi, colors.borderHi]);
+  const strip = useAnimatedStyle(() => ({ transform: [{ translateX: w / 2 - (pos.value - min) * PITCH }] }), [w, min]);
 
   // Always reports, even when it equals what's shown: typing "30" over the average 30 makes it theirs.
   const keep = (v: number, buzz = true) => {
     last.current = v;
+    cancelAnimation(pos);
+    pos.value = v;
     if (buzz) haptic('tick');
     onChange(v);
   };
@@ -123,30 +206,8 @@ export function Ruler({
   };
   const openTyping = () => {
     haptic('light');
-    setTyping(String(value));
+    setTyping(String(clamp(Math.round(pos.value))));
   };
-
-  // Only the ticks that fit: the tape is redrawn around the value on every step.
-  const half = w ? Math.ceil(w / 2 / PITCH) + 1 : 0;
-  const ticks: React.ReactNode[] = [];
-  for (let i = -half; i <= half; i++) {
-    const v = value + i;
-    if (v < min || v > max) continue;
-    const major = v % 5 === 0;
-    ticks.push(
-      <View
-        key={v}
-        style={{
-          position: 'absolute',
-          bottom: 0,
-          left: w / 2 + i * PITCH,
-          width: major ? 1.5 : 1,
-          height: major ? 16 : 9,
-          backgroundColor: major ? colors.mutedHi : colors.borderHi,
-        }}
-      />,
-    );
-  }
 
   return (
     <GestureDetector gesture={pan}>
@@ -160,7 +221,7 @@ export function Ruler({
           const a = e.nativeEvent.actionName;
           if (a === 'activate') {
             if (typeable) openTyping();
-            else keep(value);
+            else keep(clamp(Math.round(pos.value)));
           }
           else set(last.current + (a === 'increment' ? 1 : -1));
         }}
@@ -204,15 +265,39 @@ export function Ruler({
             />
           ) : (
             <Pressable
-              onPress={typeable ? openTyping : () => keep(value)}
+              onPress={typeable ? openTyping : () => keep(clamp(Math.round(pos.value)))}
               accessibilityRole="button"
               accessibilityLabel={typeable ? `Type your ${label.toLowerCase()}` : `Keep ${big} as your ${label.toLowerCase()}`}
               hitSlop={8}
             >
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.mono, fontWeight: '700', letterSpacing: -0.3, color: touched ? colors.white : colors.muted }}>
-                {big}
+                {/* Typeable: the dotted "tap me" underline (as on a glossary word), number only. */}
+                <Text
+                  style={
+                    typeable
+                      ? {
+                          textDecorationLine: 'underline',
+                          textDecorationColor: colors.em,
+                          ...(Platform.OS === 'ios' ? { textDecorationStyle: 'dotted' as const } : null),
+                        }
+                      : undefined
+                  }
+                >
+                  {big}
+                </Text>
                 {unit ? <Text style={{ fontSize: SIZE.xs, fontWeight: '500' }}> {unit}</Text> : null}
               </Text>
+              {typeable && (
+                // Keeps its room once set (just hidden), so the card never shrinks under a thumb.
+                <Text
+                  maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                  importantForAccessibility="no"
+                  accessibilityElementsHidden
+                  style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted, textAlign: 'right', opacity: touched ? 0 : 1 }}
+                >
+                  tap to type
+                </Text>
+              )}
             </Pressable>
           )}
           {touched && !!trailing && (
@@ -222,7 +307,7 @@ export function Ruler({
           )}
         </View>
         <View style={{ height: TRACK_H, marginTop: 2 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-          {ticks}
+          <Animated.View style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, width: (max - min + 1) * PITCH }, strip]}>{ticks}</Animated.View>
           <View
             style={{
               position: 'absolute',

@@ -1244,7 +1244,7 @@ export default function Onboarding() {
               </View>
             )}
             {!direction && !helping && note('Your weight and goal go right here once you pick.')}
-            {!!direction && !weight && note('Set your weight: drag the ruler, or tap the number.')}
+            {!!direction && !weight && note('Set your weight: drag the ruler.')}
             {!!weight && !!goalWeight && !goalSideOk &&
               note(direction === 'fat' ? "A lose-fat goal sits under your weight now. This one won't be used." : "A build-muscle goal sits above your weight now. This one won't be used.", true)}
           </>
@@ -1362,7 +1362,7 @@ export default function Onboarding() {
             {seg(DAY_TYPES, dayType, setDayType)}
             {dayType ? <Text style={[s.quip, { color: colors.em }]}>activity → {activityOf(dayType, trainingDays.length)}</Text> : null}
             {note(
-              hint || bodyRange || (!age || !height ? 'Drag each ruler to your number, or tap the number.' : 'Your plan does the math on the last screen.'),
+              hint || bodyRange || (!age || !height ? 'Drag each ruler to your number.' : 'Your plan does the math on the last screen.'),
               !!(hint || bodyRange),
             )}
           </>
