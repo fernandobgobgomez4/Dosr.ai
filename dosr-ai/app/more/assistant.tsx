@@ -39,7 +39,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
-import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
+import { useAppData, useFoodLogs, useLiftSessions } from '../../lib/AppDataContext';
 import { useSession } from '../../lib/SessionContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePersistentState } from '../../lib/storage';
@@ -224,8 +224,9 @@ export default function AssistantScreen() {
   // ── User context — what the coach knows about you ────────────────────────
   const {
     doses, protocols, userName, weights, customExercises,
-    nutritionLogs, nutritionGoals, demographics, unitSystem,
+    nutritionGoals, demographics, unitSystem,
   } = useAppData();
+  const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   // No goals sent until they're theirs: the coach must never coach to the app's defaults (11-18).
   const hasTargets = useHasTargets();

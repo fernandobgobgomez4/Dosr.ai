@@ -12,7 +12,7 @@ import { usePathname, useRouter, useLocalSearchParams } from 'expo-router';
 import { goTab } from '../../lib/navigation';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
-import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions, useFoodLogs } from '../../lib/AppDataContext';
 import { getScheduledOn, getScheduledToday, STREAK_MILESTONES, type Dose } from '../../lib/streak';
 import { useRecordDose } from '../../lib/useRecordDose';
 import { useFirstDosePaywall } from '../../lib/useFirstDosePaywall';
@@ -152,7 +152,7 @@ export default function HomeScreen() {
 
   const { streak, detail: streakDetail, streakWith } = useStreak();
   // The streak sheet's LONGEST is the best run ever (same rule as Welcome back), never less than now (Home audit 11-21 #2).
-  const { nutritionLogs: allFood } = useAppData();
+  const { nutritionLogs: allFood } = useFoodLogs();
   const longestRun = useMemo(
     () => Math.max(streak, bestRun([...(doses || []).map((d) => d.date), ...(allFood || []).map((l) => l.date), ...(liftSessions || []).map((l) => l.date.slice(0, 10))].filter(Boolean)).len),
     [streak, doses, allFood, liftSessions],

@@ -16,7 +16,7 @@
 import { useCallback, useMemo } from 'react';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
-import { useAppData, useLiftSessions } from './AppDataContext';
+import { useAppData, useFoodLogs, useLiftSessions } from './AppDataContext';
 import { FOOD_DB, GOALS_DEFAULT, type Food, type FoodLog, type Goals } from './foods';
 import { foodNut, itemsNut } from './foodNutrients';
 import { ACTIVITY_FACTORS, type Demographics } from './demographics';
@@ -374,7 +374,6 @@ export function useNutrition(dateArg?: string) {
   const date = dateArg ?? today;
   const { userId } = useLocalUserId();
   const {
-    nutritionLogs,
     setNutritionLogs,
     nutritionGoals,
     setNutritionGoals,
@@ -384,6 +383,7 @@ export function useNutrition(dateArg?: string) {
     setFoodFavorites,
     demographics,
   } = useAppData();
+  const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const [storedPlan, setPlan, planReady] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, userId), DEFAULT_PLAN);
   // E23: one goal weight. A plan that never got one (people who onboarded before E23 without a food

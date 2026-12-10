@@ -12,7 +12,7 @@ import { EMBER, INKS } from '../StreakFlame';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions, useFoodLogs } from '../../lib/AppDataContext';
 import { useProfile } from '../../lib/profile';
 import { useWater } from '../../lib/water';
 import { usePersistentState } from '../../lib/storage';
@@ -48,7 +48,8 @@ export function FirstWeekCard({ onLog }: { onLog: () => void }) {
 function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: string; onLog: () => void }) {
   const { colors, themeKey } = useTheme();
   const router = useRouter();
-  const { doses, nutritionLogs, weights, symptomEntries, siteLogs } = useAppData();
+  const { doses, weights, symptomEntries, siteLogs } = useAppData();
+  const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const water = useWater();
   const { streak } = useStreak();

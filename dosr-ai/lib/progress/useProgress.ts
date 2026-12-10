@@ -1,7 +1,7 @@
 // Progress tab v2: everything the screen needs, from the app's real data.
 // Builds the engine's input (lib/progress/score.ts) from AppData, nutrition,
 // blood pressure, check-ins and the onboarding profile, then scores it.
-import { useAppData, useLiftSessions } from '../AppDataContext';
+import { useAppData, useFoodLogs, useLiftSessions } from '../AppDataContext';
 import { goalWeightOf, useNutrition } from '../nutritionPlan';
 import { useBloodPressure } from '../bloodPressure';
 import { useProfile } from '../profile';
@@ -31,6 +31,7 @@ const SIGNALS: Slot<ReturnType<typeof buildSignals>> = {};
 export function useProgress() {
   const app = useAppData();
   const { liftSessions } = useLiftSessions();
+  const { nutritionLogs } = useFoodLogs();
   const { findFood, targets, hasTargets, plan } = useNutrition();
   const { entries: bp } = useBloodPressure();
   const [profile] = useProfile();
@@ -42,13 +43,13 @@ export function useProgress() {
 
   const ckKey = JSON.stringify(checkins);
   const key = [
-    app.nutritionLogs, app.weights, liftSessions, app.doses, app.protocols, app.bloodworkDraws, app.symptomEntries, app.siteLogs, app.demographics, app.nutritionCustomFoods,
+    nutritionLogs, app.weights, liftSessions, app.doses, app.protocols, app.bloodworkDraws, app.symptomEntries, app.siteLogs, app.demographics, app.nutritionCustomFoods,
     targets?.cal, targets?.p, hasTargets, profile?.direction, goalKg, profile?.trainingDays?.length, ckKey, JSON.stringify(bp || []), today,
   ];
   const input = shared(INPUT, key, (): ScoreInput => {
     // Meals → one total per day.
     const perDay = new Map<string, DayFuel>();
-    (app.nutritionLogs || []).forEach((l) => {
+    (nutritionLogs || []).forEach((l) => {
       const f = findFood(l.foodId);
       if (!f) return;
       const d = (l.date || '').slice(0, 10);
@@ -62,7 +63,7 @@ export function useProgress() {
     const goal: Goal = dir === 'fat' ? 'fat' : dir === 'muscle' ? 'muscle' : dir === 'both' ? 'recomp' : 'maintain';
     const anyLog = [
       ...(app.doses || []).map((d) => d.date),
-      ...(app.nutritionLogs || []).map((l) => l.date),
+      ...(nutritionLogs || []).map((l) => l.date),
       ...(liftSessions || []).map((s) => s.date),
       ...(app.weights || []).map((w) => w.date),
       ...(app.symptomEntries || []).map((s) => s.date),

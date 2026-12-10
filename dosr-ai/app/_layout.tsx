@@ -9,7 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../lib/ThemeContext';
-import { AppDataProvider, useAppData, useLiftSessions } from '../lib/AppDataContext';
+import { AppDataProvider, useAppData, useLiftSessions, useFoodLogs } from '../lib/AppDataContext';
 import { SessionProvider, useSession } from '../lib/SessionContext';
 import { RevenueCatProvider, useRevenueCat } from '../lib/RevenueCatContext';
 import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
@@ -278,7 +278,8 @@ const currentZoneDay = () => {
 };
 
 function ReminderRearm() {
-  const { doses, protocols, nutritionLogs, gymPlan, customExercises, customCompounds, hydrated } = useAppData();
+  const { doses, protocols, gymPlan, customExercises, customCompounds, hydrated } = useAppData();
+  const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const { userId: rid, hydrated: ridReady } = useLocalUserId();
   // Queue #61: the one reminder names whichever card is still open, so it reads what they came

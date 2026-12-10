@@ -29,7 +29,7 @@ import { A, BOLD, Btn, Chev, Chip, Chips, CornerBtn, Footer, Hint, IconBtn, Labe
 import { haptic } from '../../lib/haptics';
 import { useWinFeedback } from '../../components/winFeedback';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
-import { useAppData } from '../../lib/AppDataContext';
+import { useFoodLogs } from '../../lib/AppDataContext';
 import { localDateStr, shiftDays } from '../../lib/dates';
 import { mealTargets, mealsForDay, timeLabel, toMinutes, useNutrition, type PlanMeal, type Totals } from '../../lib/nutritionPlan';
 import { useKitchen, type Planned, type PlannedEntry, type Recipe } from '../../lib/kitchen';
@@ -101,7 +101,7 @@ export default function PlanWeekScreen() {
   const k = useKit();
   const win = useWinFeedback();
   const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
-  const { nutritionLogs } = useAppData();
+  const { nutritionLogs } = useFoodLogs();
   const n = useNutrition();
   const kitchen = useKitchen();
   const today = localDateStr();

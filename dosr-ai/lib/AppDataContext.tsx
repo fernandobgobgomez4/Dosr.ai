@@ -203,7 +203,7 @@ type AppDataValue = {
   setRestPeriods: React.Dispatch<React.SetStateAction<Record<string, number>>>;
 
   // Nutrition (lifted from the Food screen for cloud sync).
-  nutritionLogs: FoodLog[];
+  // The food log lives in its own slice (useFoodLogs, D24); the setter stays here (stable).
   setNutritionLogs: React.Dispatch<React.SetStateAction<FoodLog[]>>;
   nutritionCustomFoods: Food[];
   setNutritionCustomFoods: React.Dispatch<React.SetStateAction<Food[]>>;
@@ -254,6 +254,11 @@ export type LiftSessionsValue = {
   setLiftSessions: React.Dispatch<React.SetStateAction<LiftSession[]>>;
 };
 const LiftSessionsContext = createContext<LiftSessionsValue | null>(null);
+export type FoodLogsValue = {
+  nutritionLogs: FoodLog[];
+  setNutritionLogs: React.Dispatch<React.SetStateAction<FoodLog[]>>;
+};
+const FoodLogsContext = createContext<FoodLogsValue | null>(null);
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
   // Every field below is namespaced per account — see lib/localUserId.ts and
@@ -656,7 +661,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setSiteLogs,
       restPeriods,
       setRestPeriods,
-      nutritionLogs,
       setNutritionLogs,
       nutritionCustomFoods,
       setNutritionCustomFoods,
@@ -777,7 +781,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setSiteLogs,
       restPeriods,
       setRestPeriods,
-      nutritionLogs,
       setNutritionLogs,
       nutritionCustomFoods,
       setNutritionCustomFoods,
@@ -829,11 +832,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const waterValue = useMemo<WaterCountValue>(() => ({ water, waterDate, setWater, setWaterDate }), [water, waterDate, setWater, setWaterDate]);
   const liftsValue = useMemo<LiftSessionsValue>(() => ({ liftSessions, setLiftSessions }), [liftSessions, setLiftSessions]);
+  const foodValue = useMemo<FoodLogsValue>(() => ({ nutritionLogs, setNutritionLogs }), [nutritionLogs, setNutritionLogs]);
 
   return (
     <AppDataContext.Provider value={value}>
       <WaterCountContext.Provider value={waterValue}>
-        <LiftSessionsContext.Provider value={liftsValue}>{children}</LiftSessionsContext.Provider>
+        <LiftSessionsContext.Provider value={liftsValue}>
+          <FoodLogsContext.Provider value={foodValue}>{children}</FoodLogsContext.Provider>
+        </LiftSessionsContext.Provider>
       </WaterCountContext.Provider>
     </AppDataContext.Provider>
   );
@@ -850,6 +856,13 @@ export function useWaterCount() {
 export function useLiftSessions() {
   const ctx = useContext(LiftSessionsContext);
   if (!ctx) throw new Error('useLiftSessions must be used within <AppDataProvider>');
+  return ctx;
+}
+
+/** The food slice: every logged meal. Only its readers re-render when food is logged. */
+export function useFoodLogs() {
+  const ctx = useContext(FoodLogsContext);
+  if (!ctx) throw new Error('useFoodLogs must be used within <AppDataProvider>');
   return ctx;
 }
 

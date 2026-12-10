@@ -13,7 +13,7 @@ import { A, BOLD, Card, Chev, Footer, HeaderB, Hint, IconBtn, SCREEN_PAD, useKit
 import { haptic } from '../../lib/haptics';
 import { RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, fonts } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
-import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
+import { useAppData, useLiftSessions, useFoodLogs } from '../../lib/AppDataContext';
 import { PHASES, ZERO, addTotals, mealTargets, mealsForDay, toMinutes, totalsOf, useNutrition, type Totals } from '../../lib/nutritionPlan';
 import { useKitchen } from '../../lib/kitchen';
 import { fromPlanned } from '../../lib/nutritionAi';
@@ -94,7 +94,8 @@ function FootBtn({ label, onPress, primary, left, flex, accessibilityLabel }: { 
 export default function WeekScreen() {
   const router = useRouter();
   const k = useKit();
-  const { unitSystem, nutritionLogs } = useAppData();
+  const { unitSystem } = useAppData();
+  const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const n = useNutrition();
   const kitchen = useKitchen();

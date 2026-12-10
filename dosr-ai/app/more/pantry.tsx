@@ -28,7 +28,7 @@ import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { useWinFeedback } from '../../components/winFeedback';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
-import { useAppData } from '../../lib/AppDataContext';
+import { useFoodLogs } from '../../lib/AppDataContext';
 import { MACROS, ZERO, useNutrition, type Macro } from '../../lib/nutritionPlan';
 import { aiFail, photoToText } from '../../lib/nutritionAi';
 import { parseQuickLog } from '../../lib/quickParse';
@@ -323,7 +323,7 @@ export default function PantryScreen() {
 function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color: string; onBack: () => void; onAdd: () => void; sheet: React.ReactNode }) {
   const k = useKit();
   const kitchen = useKitchen();
-  const { nutritionLogs } = useAppData();
+  const { nutritionLogs } = useFoodLogs();
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<Sort>('az');
   const [editing, setEditing] = useState<PantryItem | null>(null);

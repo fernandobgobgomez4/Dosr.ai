@@ -29,7 +29,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { haptic } from '../lib/haptics';
 import { usePersistentState } from '../lib/storage';
-import { useAppData, useLiftSessions } from '../lib/AppDataContext';
+import { useAppData, useLiftSessions, useFoodLogs } from '../lib/AppDataContext';
 import { useWater } from '../lib/water';
 import { useNutrition } from '../lib/nutritionPlan';
 import { localDateStr } from '../lib/dates';
@@ -256,7 +256,8 @@ export function PandaProvider({ children }: { children: React.ReactNode }) {
 const SETTLE_MS = 4000;
 
 function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent) => void; onSulk: (v: boolean) => void }) {
-  const { nutritionLogs, doses } = useAppData();
+  const { doses } = useAppData();
+  const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const water = useWater();
   const nutrition = useNutrition();

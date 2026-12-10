@@ -10,7 +10,7 @@ import { Icon } from './Icon';
 import { Btn, BOLD, Sheet, SheetTitle, useKit, A } from './nutrition/kit';
 import { fonts, RADIUS, SIZE, SPACE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
-import { useAppData, useLiftSessions } from '../lib/AppDataContext';
+import { useFoodLogs, useLiftSessions } from '../lib/AppDataContext';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { useStreak } from '../lib/useStreak';
@@ -37,7 +37,7 @@ export function useKumaWearing(): OutfitId | null {
 export function useKumaCloset() {
   const { userId } = useLocalUserId();
   const [closet, setCloset, hydrated] = usePersistentState<Closet>(scopedKey(CLOSET_KEY, userId), EMPTY_CLOSET);
-  const { nutritionLogs } = useAppData();
+  const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const { streak } = useStreak();
   const water = useWater();

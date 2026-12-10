@@ -13,7 +13,7 @@ import { A, BOLD, Bar, Btn, Card, Chev, MONO, Rule, SCREEN_PAD, Stat, Tag, Tile,
 import { PlateMini, STICKERS, stickerFor } from '../../components/nutrition/plate';
 import { useWinFeedback } from '../../components/winFeedback';
 import { SplitHeader } from '../../components/SplitHeader';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useFoodLogs } from '../../lib/AppDataContext';
 import { PHASES, ZERO, addTotals, totalsOf, useNutrition, type Totals } from '../../lib/nutritionPlan';
 import { recipeTotals, useKitchen, type Planned } from '../../lib/kitchen';
 import { fromPlanned } from '../../lib/nutritionAi';
@@ -69,7 +69,8 @@ export default function NutritionPlanScreen() {
   const k = useKit();
   const insets = useSafeAreaInsets();
   const win = useWinFeedback();
-  const { unitSystem, nutritionLogs } = useAppData();
+  const { unitSystem } = useAppData();
+  const { nutritionLogs } = useFoodLogs();
   const n = useNutrition();
   const kitchen = useKitchen();
   const { plan, targets, demographics } = n;

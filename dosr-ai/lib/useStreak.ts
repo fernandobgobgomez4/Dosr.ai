@@ -4,14 +4,15 @@
 // A finished Learn lesson is a log too (F1, his 12-05 pick): it keeps its day alive, and since
 // days are counted once, two lessons in a day still count once. No separate lesson streak.
 import { useCallback, useMemo } from 'react';
-import { useAppData, useWaterCount, useLiftSessions } from './AppDataContext';
+import { useAppData, useWaterCount, useLiftSessions, useFoodLogs } from './AppDataContext';
 import { localDateStr } from './dates';
 import { useToday } from './useToday';
 import { useLessonReadDates } from './learn/progress';
 import { computeStreak, computeStreakDetail, type Dose, type StreakDetail, type StreakExtras } from './streak';
 
 export function useStreak(): { streak: number; detail: StreakDetail; streakWith: (dose: Dose) => number } {
-  const { doses, protocols, nutritionLogs, weights, symptomEntries, siteLogs } = useAppData();
+  const { doses, protocols, weights, symptomEntries, siteLogs } = useAppData();
+  const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const { water, waterDate } = useWaterCount();
   // A new day re-reads the streak even when no data changed (Home audit 11-21 #1).

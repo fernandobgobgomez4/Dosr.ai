@@ -41,7 +41,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, type Palette } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
-import { useAppData, useLiftSessions } from '../../lib/AppDataContext';
+import { useAppData, useFoodLogs, useLiftSessions } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
 import { uploadImage } from '../../lib/storageUploads';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
@@ -701,7 +701,6 @@ export default function ProfileScreen() {
     customCompounds,
     customSymptoms,
     customExercises,
-    nutritionLogs,
     nutritionGoals,
     nutritionCustomFoods,
     foodFavorites,
@@ -716,6 +715,7 @@ export default function ProfileScreen() {
     setProfilePic,
     setUsernameLastChanged,
   } = useAppData();
+  const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   // The export reads the same per-account stores the app's own screens read (C9 #8).
   const { userId: exportUserId } = useLocalUserId();

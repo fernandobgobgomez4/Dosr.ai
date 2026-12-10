@@ -12,7 +12,7 @@ import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg
 import { useTheme } from '../../lib/ThemeContext';
 import { useOnAccent } from '../nutrition/kit';
 import { C, fonts, MACRO, RADIUS, SIZE, SPACE } from '../../lib/theme';
-import { useAppData } from '../../lib/AppDataContext';
+import { useAppData, useFoodLogs } from '../../lib/AppDataContext';
 import { useNutrition } from '../../lib/nutritionPlan';
 import { LIFT_EXERCISES, sessionBest1RM } from '../../lib/lifts';
 import { ALL_MARKERS, judgeMarker } from '../../lib/bloodworkPanels';
@@ -165,7 +165,7 @@ export function StrengthChart({ input }: { input: ScoreInput }) {
 // ── Fuel ─────────────────────────────────────────────────────────────────
 export function FuelChart({ input }: { input: ScoreInput }) {
   const { colors, accentKey } = useTheme();
-  const { nutritionLogs } = useAppData();
+  const { nutritionLogs } = useFoodLogs();
   const { findFood } = useNutrition();
   const W = useW(), H = 130, pb = 18, pt = 12;
   const today = input.today!;
