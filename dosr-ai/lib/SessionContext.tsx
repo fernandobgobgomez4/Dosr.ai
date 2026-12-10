@@ -640,8 +640,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!settled(weightsSnapshotRef.current, weights)) return;
       const cloud = await pullWeights(userId);
       if (!active || !cloud || !untouched('weights', weights)) return;
-      // E24: the cloud has no source column; a weigh-in imported from Health keeps its tag here while
-      // the cloud copy still matches it (a reinstall loses the tag, never the weight).
+      // E24: before migration 0037 the cloud has no source column; a weigh-in imported from Health
+      // keeps its tag here while the cloud copy still matches it. After 0037 the tag rides the cloud
+      // too (D27), so a reinstall keeps it.
       const merged = mergeByKey(weights, cloud, (w) => w.date).map((m) => {
         const mine = weights.find((x) => x.date === m.date);
         return mine?.source && !m.source && mine.kg === m.kg ? { ...m, source: mine.source } : m;

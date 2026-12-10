@@ -8,7 +8,7 @@
 // One recognizer per phone: the screen that started it owns the events, so a second mounted
 // Quick log never writes into the wrong box.
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard } from 'react-native';
+import { Keyboard, Platform } from 'react-native';
 import { restoreSoundMode } from './sound';
 
 type Sub = { remove: () => void };
@@ -57,7 +57,11 @@ const ERROR_TEXT: Record<string, string | null> = {
   interrupted: null,
   'no-speech': "Didn't catch that. Tap the mic and try again.",
   'speech-timeout': "Didn't catch that. Tap the mic and try again.",
-  'not-allowed': 'Voice needs Microphone and Speech Recognition. Turn them on for DOSR-AI in Settings.',
+  // Android has no separate Speech Recognition permission: only the microphone (D27).
+  'not-allowed':
+    Platform.OS === 'android'
+      ? 'Voice needs the microphone. Turn it on for DOSR-AI in Settings › Apps › DOSR-AI › Permissions.'
+      : 'Voice needs Microphone and Speech Recognition. Turn them on for DOSR-AI in Settings.',
   network: 'Voice needs a connection on this phone. You can type it instead.',
   'language-not-supported': "Voice isn't available on this phone. You can type it instead.",
   'service-not-allowed': "Voice isn't available on this phone. You can type it instead.",
@@ -135,7 +139,8 @@ export function useDictation(onChange: (text: string) => void) {
     try {
       const perm = await m.requestPermissionsAsync();
       if (!perm.granted) {
-        setError(ERROR_TEXT['not-allowed']);
+        // Android lets a first "Deny" ask again: only send them to Settings once it can't (D27).
+        setError(perm.canAskAgain && Platform.OS === 'android' ? 'Voice needs the microphone. Tap the mic and allow it.' : ERROR_TEXT['not-allowed']);
         return;
       }
       Keyboard.dismiss();

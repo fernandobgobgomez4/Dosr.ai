@@ -7,7 +7,10 @@
 // neither service ever starts. The two permissions are blocked in app.json (blockedPermissions);
 // this removes the two service entries from the merged manifest (tools:node="remove").
 // expo-audio 1.1.1 has no plugin option for this. If lock-screen audio or background recording is
-// ever wanted, delete this plugin and the two blockedPermissions entries together.
+// ever wanted, delete this plugin and the FOREGROUND_SERVICE* blockedPermissions entries together.
+// D27 (12-10): RECORD_AUDIO is allowed again (the Quick log / voice-goal mic on Android, through
+// expo-speech-recognition, which listens in the foreground only). FOREGROUND_SERVICE_MICROPHONE stays
+// blocked and AudioRecordingService stays removed: dictation needs neither.
 const { withAndroidManifest } = require('@expo/config-plugins');
 
 const SERVICES = ['expo.modules.audio.service.AudioControlsService', 'expo.modules.audio.service.AudioRecordingService'];

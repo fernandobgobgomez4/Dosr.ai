@@ -27,6 +27,19 @@ const opt = (v: unknown): string | undefined => (typeof v === 'string' && v ? v 
 const numOr0 = (v: unknown): number => (typeof v === 'number' ? v : Number(v) || 0);
 
 // ── Weight entries (no local id — identity is the date) ──────────────────────
+// `source` (migration 0037, D27): the Health tag has to survive the cloud, or a reinstall brings
+// Health weights back untagged and they reach the AI coach. Same guard as nutritionSync's 0036
+// columns: a push only names the column once it's known to exist (a pull's rows show it, else one
+// probe per session), so the app works before the migration runs.
+let sourceCol: boolean | undefined;
+async function hasSourceCol(): Promise<boolean> {
+  if (sourceCol !== undefined) return sourceCol;
+  const { error } = await supabase.from('weight_entries').select('source').limit(1);
+  if (!error) sourceCol = true;
+  else if (error.code === '42703' || error.code === 'PGRST204' || /source/i.test(error.message)) sourceCol = false;
+  return sourceCol === true;
+}
+
 export async function pullWeights(userId: string): Promise<WeightEntry[] | null> {
   const { data, error } = await supabase
     .from('weight_entries')
@@ -37,20 +50,26 @@ export async function pullWeights(userId: string): Promise<WeightEntry[] | null>
     return null;
   }
   const rows = (data ?? []) as Record<string, unknown>[];
+  if (rows.length) sourceCol = 'source' in rows[0];
   // One entry per date. A push that died between its insert and its delete leaves an old
   // copy beside the new one (lib/syncRows.ts swapRows): the newest row for a date wins.
   rows.sort((a, b) => str(a.created_at).localeCompare(str(b.created_at)));
   const byDate = new Map<string, WeightEntry>();
-  for (const row of rows) byDate.set(str(row.entry_date), { date: str(row.entry_date), kg: numOr0(row.weight_kg) });
+  for (const row of rows) {
+    const source = opt(row.source);
+    byDate.set(str(row.entry_date), { date: str(row.entry_date), kg: numOr0(row.weight_kg), ...(source ? { source } : {}) });
+  }
   return [...byDate.values()];
 }
 
 // Insert the new set first, then delete the old rows by id (lib/syncRows.ts swapRows).
 export async function pushWeights(userId: string, weights: WeightEntry[]): Promise<boolean> {
+  const withSource = await hasSourceCol();
   const rows = weights.map((w) => ({
     user_id: userId,
     entry_date: w.date || null,
     weight_kg: typeof w.kg === 'number' ? w.kg : null,
+    ...(withSource ? { source: w.source ?? null } : {}),
   }));
   return swapRows('weight_entries', userId, rows, '[progressSync] weights');
 }

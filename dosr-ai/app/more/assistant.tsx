@@ -86,6 +86,9 @@ type CoachTurn = { role: 'user' | 'assistant'; content: string };
 //
 // ⚠️ Only call this once the user has granted aiCoachConsent — it transmits the
 // message, conversation history, and full CoachContext to a third party.
+/** Only the weigh-ins the user typed into DOSR-AI: Health imports carry a `source` (lib/health.ts). */
+const ownWeights = (ws: { date: string; kg: number; source?: string }[]) => ws.filter((w) => !w.source).map(({ date, kg }) => ({ date, kg }));
+
 async function getCloudCoachReply(
   text: string,
   ctx: CoachContext,
@@ -260,7 +263,7 @@ export default function AssistantScreen() {
         userName,
         protocols,
         doses,
-        weights,
+        weights: ownWeights(weights),
         liftSessions,
         customExercises,
         nutritionLogs,
@@ -443,7 +446,9 @@ export default function AssistantScreen() {
       userName,
       protocols,
       doses,
-      weights,
+      // C4 (12-10): weights read from Apple Health / Health Connect carry a `source` and never leave
+      // for the AI coach (Apple's HealthKit rules + the privacy policy). Weights typed in the app stay.
+      weights: ownWeights(weights),
       liftSessions,
       customExercises,
       nutritionLogs,

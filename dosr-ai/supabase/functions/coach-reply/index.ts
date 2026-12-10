@@ -176,7 +176,7 @@ type Protocol = {
   [k: string]: unknown;
 };
 type Dose = { id: number; peptide: string; date: string; [k: string]: unknown };
-type WeightEntry = { date: string; kg: number };
+type WeightEntry = { date: string; kg: number; source?: string };
 type LiftSet = { weight: number; reps: number };
 type LiftSession = {
   id: string;
@@ -326,7 +326,9 @@ function buildContextBlock(ctx: Partial<CoachContext>, todayStr: string): string
   lines.push(`Current streak: ${ctx.streak ?? 0} day(s).`);
 
   // ── Body weight + trend ─────────────────────────────────────────────────────
-  const weights = [...(ctx.weights || [])].sort((a, b) =>
+  // C4: a weight imported from Apple Health / Health Connect (it has a `source`) never reaches the
+  // model, even from an older app that still sends them. The app strips them too.
+  const weights = [...(ctx.weights || [])].filter((w) => !w.source).sort((a, b) =>
     a.date.localeCompare(b.date),
   );
   if (weights.length) {
