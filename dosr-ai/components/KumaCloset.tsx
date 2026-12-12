@@ -21,7 +21,7 @@ import { haptic } from '../lib/haptics';
 import { stopLoop, useCalmMotion } from '../lib/useCalmMotion';
 import { useFoodLogs, useLiftSessions, useDoses, useStack, useBodyLogs, useGymSetup } from '../lib/AppDataContext';
 import { useCheckIns } from '../lib/progress/checkins';
-import { useRevenueCat } from '../lib/RevenueCatContext';
+import { isPaidBeyondTrial, useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { useStreak } from '../lib/useStreak';
@@ -65,8 +65,9 @@ export function useKumaCloset(owner = false) {
   const { checkins } = useCheckIns();
   const { streak } = useStreak();
   const water = useWater();
-  const { isPro, isPaid, entitlementsKnown } = useRevenueCat();
-  const allTen = ALL_OUTFITS_FOR === 'paid' ? isPaid : isPro;
+  const { isPro, customerInfo, entitlementsKnown } = useRevenueCat();
+  // 'paid' = a subscription past the store's free trial: a trial unlock would be kept for good (E2).
+  const allTen = ALL_OUTFITS_FOR === 'paid' ? isPaidBeyondTrial(customerInfo) : isPro;
   const { say } = useMascot();
   // Mid-workout every saved set changes liftSessions: the numbers (the full-history PR walk included)
   // hold still until the workout ends, and so does any announcement (as PandaWatcher holds reactions).
@@ -376,10 +377,10 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
   const { width, height } = useWindowDimensions();
   const W = Math.min(width, 520) - 40; // the sheet's 20 px gutters
   const { closet, stats, wear, allTen } = useKumaCloset();
-  const { presentPaywall, isPro, isPaid } = useRevenueCat();
-  // On the 7-day trial: Pro outfits open when the subscription starts (ALL_OUTFITS_FOR 'paid'), and the
-  // paywall doesn't show during a trial, so no button that would do nothing.
-  const onTrial = isPro && !isPaid;
+  const { presentPaywall, isPro, customerInfo } = useRevenueCat();
+  // On the 7-day trial or the store's free trial: Pro outfits open when the subscription starts
+  // (ALL_OUTFITS_FOR 'paid'), and the paywall doesn't show to either, so no button that would do nothing.
+  const onTrial = isPro && !isPaidBeyondTrial(customerInfo);
   const wornIdx = OUTFITS.findIndex((o) => o.id === closet.wearing);
   const focusIdx = focus ? OUTFITS.findIndex((o) => o.id === focus) : -1;
   const [screen, setScreen] = useState<0 | 1>(focusIdx >= 0 ? 1 : 0);

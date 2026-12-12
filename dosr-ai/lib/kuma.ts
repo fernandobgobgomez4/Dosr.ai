@@ -21,11 +21,12 @@ export function onboardingLine(x: {
   direction: KumaDirection | null;
   /** The pick on this Your level screen (0 = newest), or null before one. */
   level: 0 | 1 | 2 | null | undefined;
-}): { line: string; pose: KumaPeek } {
+}): { line: string; pose: KumaPeek; cue?: string } {
   const n = x.name.trim();
   switch (x.step) {
     case 'welcome':
-      return n ? { line: `Nice to meet you, ${n}.`, pose: 'blink' } : { line: "Oh, hey. I'm Kuma. I'll walk you through this.", pose: 'neutral' };
+      // `cue`: the line's identity while the name is typed in it, so the bubble doesn't re-pop per letter (E2).
+      return n ? { line: `Nice to meet you, ${n}.`, pose: 'blink', cue: 'welcome:named' } : { line: "Oh, hey. I'm Kuma. I'll walk you through this.", pose: 'neutral' };
     case 'goal': {
       const by: Record<KumaDirection, { line: string; pose: KumaPeek }> = {
         fat: { line: 'Lose fat, keep the muscle. Food leads.', pose: 'chew' },

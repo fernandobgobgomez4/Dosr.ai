@@ -40,7 +40,10 @@ export const KUMA_ROOM = Math.ceil(
 /** `leaveAfter` (Your plan): a visit, not a stay. He says his line and ducks away after that many ms,
  *  so he never sits over the plan while it's read. Onboarding keys the visit by step, so it remounts
  *  (and rises fresh) on the way in and on the way back out. */
-export function KumaGuide({ line, pose, fits, reduced, leaveAfter }: { line: string; pose: KumaPeek; fits: boolean; reduced: boolean; leaveAfter?: number }) {
+/** `cue` (E2): the line's identity when its text changes as they type (the name on Welcome): the bubble
+ *  pops once per cue, not once per letter. Defaults to the line itself. */
+export function KumaGuide({ line, pose, fits, reduced, leaveAfter, cue }: { line: string; pose: KumaPeek; fits: boolean; reduced: boolean; leaveAfter?: number; cue?: string }) {
+  const popKey = cue ?? line;
   const { colors } = useTheme();
   const proud = pose === 'proud';
   const h = proud ? PROUD : KUMA_PEEK_H;
@@ -87,7 +90,7 @@ export function KumaGuide({ line, pose, fits, reduced, leaveAfter }: { line: str
   // Every new line (or coming back up) pops the bubble again.
   useEffect(() => {
     if (leaveAfter) return; // a visit pops its bubble once, above
-    if (!settled || !line) {
+    if (!settled || !popKey) {
       say.value = withTiming(0, { duration: 160 });
       setShown(false);
       return;
@@ -96,12 +99,14 @@ export function KumaGuide({ line, pose, fits, reduced, leaveAfter }: { line: str
     rising.current = false;
     say.value = withSequence(withTiming(0, { duration: 90 }), withDelay(delay, withTiming(1, { duration: 260 })));
     setShown(true);
-  }, [line, settled, say, leaveAfter]);
+  }, [popKey, settled, say, leaveAfter]);
 
-  // iOS has no live regions: announce each line, only once the page really fits him.
+  // iOS has no live regions: announce each line, only once the page really fits him. A cued line
+  // changes as they type (their name, E2): never announced, so VoiceOver doesn't talk over every letter;
+  // the bubble's label still carries the whole line for a swipe.
   useEffect(() => {
-    if (fits && line) AccessibilityInfo.announceForAccessibility(`Kuma says: ${line}`);
-  }, [line, fits]);
+    if (fits && line && !cue) AccessibilityInfo.announceForAccessibility(`Kuma says: ${line}`);
+  }, [line, fits, cue]);
 
   useEffect(() => {
     if (proud || !settled) return;
@@ -115,8 +120,9 @@ export function KumaGuide({ line, pose, fits, reduced, leaveAfter }: { line: str
   const body = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   const bubble = useAnimatedStyle(() => ({ opacity: say.value, transform: [{ translateY: 6 * (1 - say.value) }] }));
   if (reduced) {
-    // Reduce Motion: no rising panda, the line still reads as his, above Continue.
-    return line ? (
+    // Reduce Motion: no rising panda, the line still reads as his, above Continue. It follows the same
+    // `shown` as the animated bubble (E2): off a page that doesn't fit him, gone after a visit's leaveAfter.
+    return line && shown ? (
       <View pointerEvents="none" style={st.wrap}>
         <View style={[st.bubble, { bottom: SPACE.xs, right: 0, backgroundColor: colors.cardHi, borderColor: colors.borderHi }]}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={BUBBLE_LINES} style={[st.text, { color: colors.text }]}>Kuma: {line}</Text>

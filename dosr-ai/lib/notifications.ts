@@ -177,7 +177,9 @@ export async function scheduleReminderPlan(
 export async function cancelDailyReminder(withSnooze = false): Promise<void> {
   try {
     const all = await Notifications.getAllScheduledNotificationsAsync();
-    const others = [PREFIX.water, PREFIX.vial, PREFIX.bp, PREFIX.trial, PREFIX.streak, PREFIX.rest];
+    // PREFIX.royal (E2): the 19:00 Hand nudge is HandNudges' own; this rebuild runs after every dose
+    // change and used to wipe it right after it was scheduled.
+    const others = [PREFIX.water, PREFIX.vial, PREFIX.bp, PREFIX.trial, PREFIX.streak, PREFIX.rest, PREFIX.royal];
     await Promise.all(
       all
         .filter((n) => !others.some((p) => n.identifier.startsWith(p)))

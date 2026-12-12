@@ -164,6 +164,14 @@ function computeIsPaid(info: CustomerInfo | null): boolean {
   return !!info?.entitlements.active[ENTITLEMENT_ID];
 }
 
+/** Paid and past the store's free trial (E2, 12-12): the entitlement is active during the App Store /
+ *  Play intro trial too (periodType 'TRIAL'), so anything kept for good after a purchase (Kuma's Pro
+ *  outfits) waits for this, not for isPaid. A discounted intro price ('INTRO') counts as paid. */
+export function isPaidBeyondTrial(info: CustomerInfo | null): boolean {
+  const e = info?.entitlements.active[ENTITLEMENT_ID];
+  return !!e && e.periodType !== 'TRIAL';
+}
+
 export function RevenueCatProvider({ children }: { children: React.ReactNode }) {
   const { session, loaded: sessionLoaded } = useSession();
   const userId = session?.user?.id ?? null;
