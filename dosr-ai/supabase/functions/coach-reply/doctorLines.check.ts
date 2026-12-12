@@ -42,5 +42,26 @@ same('a provider named without a "go ask" verb stays', 'Your physician-prescribe
 same('a reply that is only a referral is never emptied', 'Please consult your physician.');
 check('plural "doctors" is caught too', stripDoctorLines('Rest 2 min between sets. Doctors say to check with your doctors first.'), 'Rest 2 min between sets.');
 
+// Verifier r1 (12-12): refusals worded without "dose" keep their provider pointer.
+same('refusal in mg keeps its decline', "I can't tell you how many mg to take, so talk to your provider about that. Semaglutide is a GLP-1 agonist.");
+same('refusal of amounts keeps "ask your prescriber"', "I can't recommend specific amounts. Ask your prescriber. What I can do is chart your logs.");
+same('refusal of a protocol keeps its pointer', "I can't give you a protocol for this. Please discuss it with your physician. Track your weekly weight meanwhile.");
+// Verifier r1: a sentence that only mentions their physician is not a referral line.
+same('mention, then an unrelated verb', 'Since your physician has you on TRT, check your logged injections each Monday.');
+same('"see your physician-prescribed meds" is a mention', "You'll see your physician-prescribed meds on the Stack card.");
+same('"ask yourself" is not a referral', 'Ask yourself whether sleep is the bottleneck: your provider notes show 5 h nights.');
+check('a bracketed referral goes, the training line stays', stripDoctorLines('Squat 3x5 (talk to your doctors first). Then bench.'), 'Squat 3x5. Then bench.');
+// Verifier r1: the skips are narrow, so normal answers lose their referral line.
+check('"stop the set" is not a safety reply', stripDoctorLines('Stop the set 1-2 reps short of failure. Consult your physician if your knee hurts.'), 'Stop the set 1-2 reps short of failure.');
+check('"reaction time" is not a safety reply', stripDoctorLines('Your reaction time improves with sleep. Talk to a healthcare provider about it.'), 'Your reaction time improves with sleep.');
+check('"can\'t out-train" without dosing talk is not a refusal', stripDoctorLines("You can't out-train a bad diet. Check with your GP before cutting hard."), "You can't out-train a bad diet.");
+// More stock phrasings.
+check('"consult a qualified professional"', stripDoctorLines('Deload this week. Consult a qualified professional before changing anything.'), 'Deload this week.');
+check('"under medical supervision"', stripDoctorLines('Fasting 24 h is a big jump. Only do it under medical supervision.'), 'Fasting 24 h is a big jump.');
+check('"seek advice from your physician"', stripDoctorLines('Walk 20 min after dinner. Seek advice from your physician first.'), 'Walk 20 min after dinner.');
+same('a dietitian referral stays (not a referral line here)', 'Hit 180 g protein. Check with a registered dietitian if you want a meal plan.');
+check('nested list keeps its indent', stripDoctorLines('Plan:\n  - Bench 3x5. Ask your doctors first.\n  - Row 3x8'), 'Plan:\n  - Bench 3x5.\n  - Row 3x8');
+same('"er" is not the ER', 'Er, your streak is 6 days. Log a meal to keep it.');
+
 console.log(fails ? `\n${fails} FAIL` : '\nall passed');
 if (fails) process.exit(1);
