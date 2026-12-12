@@ -54,8 +54,18 @@ check('a bracketed referral goes, the training line stays', stripDoctorLines('Sq
 // Verifier r1: the skips are narrow, so normal answers lose their referral line.
 check('"stop the set" is not a safety reply', stripDoctorLines('Stop the set 1-2 reps short of failure. Consult your physician if your knee hurts.'), 'Stop the set 1-2 reps short of failure.');
 check('"reaction time" is not a safety reply', stripDoctorLines('Your reaction time improves with sleep. Talk to a healthcare provider about it.'), 'Your reaction time improves with sleep.');
-check('"can\'t out-train" without dosing talk is not a refusal', stripDoctorLines("You can't out-train a bad diet. Check with your GP before cutting hard."), "You can't out-train a bad diet.");
+same('any can\'t keeps the reply whole (accepted trade, verifier r2)', "You can't out-train a bad diet. Check with your GP before cutting hard.");
 // More stock phrasings.
+// Verifier r2: refusals worded with no dosing word keep their pointer.
+same('refusal: how much you should take', "I can't tell you how much you should take. Talk to your provider about that. BPC-157 is a peptide fragment.");
+same('refusal: a schedule', "I can't give you a schedule for this. Ask your prescriber. I can chart your logs.");
+same('refusal: how often', "I won't say how often to run it. Check with your doctors. Your logs show 3 a week.");
+same('refusal: a starting point', "I can't pick a starting point for you. Please consult your healthcare provider. Track your weight meanwhile.");
+same('refusal: not a call I can make', "That's not a call I can make for you. Consult your physician on timing. Your streak is 9 days.");
+// Verifier r2: coach / label mentions are not medical referrals.
+same('a professional powerlifter is not a referral', "See a professional powerlifter's setup on YouTube. Then film your own.");
+same('a professional trainer is a coach referral (stays)', 'Speak to a professional trainer about form. Film one set.');
+same("the provider's label is a mention", "Check the provider's label for the concentration. Log it on the vial.");
 check('"consult a qualified professional"', stripDoctorLines('Deload this week. Consult a qualified professional before changing anything.'), 'Deload this week.');
 check('"under medical supervision"', stripDoctorLines('Fasting 24 h is a big jump. Only do it under medical supervision.'), 'Fasting 24 h is a big jump.');
 check('"seek advice from your physician"', stripDoctorLines('Walk 20 min after dinner. Seek advice from your physician first.'), 'Walk 20 min after dinner.');
