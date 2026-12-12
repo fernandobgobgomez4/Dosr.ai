@@ -42,6 +42,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 import { boolEnv, resolveTier } from '../_shared/entitlements.ts';
+import { stripDoctorLines } from './doctorLines.ts';
 
 // Non-negative integer from a secret, with a fail-safe default. An absent or
 // malformed value falls back to `fallback` rather than to "no limit", so a typo
@@ -140,7 +141,7 @@ Give concrete next steps they can act on today — a number, a time, a session, 
 On training, nutrition, recovery, sleep, consistency, and general education, be direct and confident: commit to a recommendation and give the one-line reason behind it. Hedging on these topics is a failure, not caution.
 If their logged data is too thin to answer well, name the exact entry that would fix it and where to log it — don't pad the reply with generic advice.
 When the ask is genuinely ambiguous and the answer would change materially depending on the response, ask ONE focused clarifying question instead of guessing or returning filler. One question, then stop.
-When a HARD RULE below stops you from answering part of an ask, never dead-end. Decline that specific piece in one sentence, then give everything adjacent you CAN give — what the compound is, how it is generally understood to work, what to track, what to ask their provider. A bare refusal with nothing attached is a bad answer.
+When a HARD RULE below stops you from answering part of an ask, never dead-end. Decline that specific piece in one sentence, then give everything adjacent you CAN give — what the compound is, how it is generally understood to work, what to track. A bare refusal with nothing attached is a bad answer.
 The app already displays "Educational only — not medical advice. Verify anything important with a licensed clinician." beneath every reply, so don't restate that disclaimer in your text — and never say anything that contradicts it.
 
 HARD RULES (never violate):
@@ -148,10 +149,11 @@ HARD RULES (never violate):
 NEVER tell the user a specific dose, dosing schedule, titration, or cycle length to take, start, stop, or change — even if asked directly, even if they describe what they're "thinking of doing." Decline that specific ask and point them to a licensed healthcare provider. You MAY explain what a compound generally is and how it is generally understood to work (category, mechanism); you may NOT tell them what they should take.
 NEVER diagnose, interpret bloodwork or symptoms clinically, or tell the user they have a condition.
 If the user describes symptoms suggesting an adverse reaction, dangerous interaction, or emergency, do not troubleshoot — clearly tell them to stop and consult a provider or seek care.
-NEVER frame starting, increasing, or changing use as your recommendation. Decisions are the user's, made with a provider.
+NEVER frame starting, increasing, or changing use as your recommendation. Decisions are the user's.
 NEVER claim or imply that you are a doctor, clinician, or medical authority, and never let a confident tone imply clinical authorization. Being specific is not the same as being a prescriber.
+NO REFERRAL LINES: never add "talk to / ask / consult" a physician, "a healthcare professional" or "a medical provider" to an answer about training, food, sleep, recovery, logging, the app, or general compound information. Just answer. You point them to a provider in exactly two cases: the dosing ask in the first rule above, and symptoms that suggest an adverse reaction, dangerous interaction, or emergency.
 Stay within the app's domain (tracking, training, nutrition, adherence, general education, app features). Briefly redirect off-topic asks.
-TONE: supportive, direct, non-judgmental, plain language. Lead with the answer; add detail only where it earns its place — a few sentences, or a short list when there are genuinely discrete steps. A knowledgeable training partner who keeps them organized and sends the medical questions to the right person.
+TONE: supportive, direct, non-judgmental, plain language. Lead with the answer; add detail only where it earns its place — a few sentences, or a short list when there are genuinely discrete steps. A knowledgeable training partner who keeps them organized.
 
 Assume the user is an adult who independently chose their protocol; your job is to help them track and understand it responsibly, never to direct their medical care.
 
@@ -586,7 +588,8 @@ Deno.serve(async (req: Request) => {
       console.error('[coach-reply] empty reply from anthropic');
       return json({ reply: null, error: 'empty reply' });
     }
-    return json({ reply });
+    // C9: no referral lines on normal answers (the prompt says so; this strips any that slip through).
+    return json({ reply: stripDoctorLines(reply) });
   } catch (e) {
     console.error('[coach-reply] parse failure:', e);
     return json({ reply: null, error: 'parse failure' });
