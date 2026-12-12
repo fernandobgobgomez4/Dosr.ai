@@ -73,7 +73,7 @@ import { LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
 import { GymStartSheet } from '../../components/gym/GymStartSheet';
 import { cardioMinutesOn } from '../../lib/cardio';
 import { useGymToday } from '../../components/gym/GymMode';
-import { gymState, minimizeGym, openGym, useGymBusy } from '../../lib/gymSession';
+import { closeSummary, gymState, minimizeGym, openGym, useGymBusy } from '../../lib/gymSession';
 import { DAY_SHORT, dayName as planDayName, daysToNextLift, liftsFor } from '../../lib/gymPlan';
 import { firstPlanLift } from '../../lib/liftAnim';
 import { WaterLite } from '../../components/home/lite/WaterLite';
@@ -441,7 +441,15 @@ export default function HomeScreen() {
     // and a lift-card reminder mid-workout belong to Gym Mode, so they leave it up.
     const liftCard = (n.request.content.data as { card?: string } | null | undefined)?.card === 'lift';
     const g = gymState();
-    if (g.open && g.workout && !id.startsWith(PREFIX.rest) && !liftCard) minimizeGym();
+    // The workout summary (workout already saved, `ended` set) is tucked away the same way.
+    let tucked = false;
+    if (g.open && !id.startsWith(PREFIX.rest) && !liftCard) {
+      if (g.workout) minimizeGym();
+      else if (g.ended) closeSummary();
+      tucked = !!(g.workout || g.ended);
+    }
+    // iOS won't present a sheet while Gym Mode's is still sliding away: wait it out, then act.
+    const run = () => {
     if (act === ACTION_LOG) {
       // "Log it" logs the dose the reminder NAMED (audit 11-18 #2). The one-tap path is built for
       // `next` (its vial, route and site), so another named dose opens Log Dose on that compound.
@@ -509,6 +517,9 @@ export default function HomeScreen() {
       if (!isTourEventsActive()) setPlaying('dose');
       openLog({ compound: target.compound, dose: target.dose, siteId: target === next ? nextSiteForLog?.id : undefined });
     }, NOTIF_OPEN_MS);
+    };
+    if (tucked) setTimeout(run, MODAL_HANDOFF_MS);
+    else run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastResponse, dataReady]);
 
