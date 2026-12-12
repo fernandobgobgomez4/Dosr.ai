@@ -73,7 +73,7 @@ import { LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
 import { GymStartSheet } from '../../components/gym/GymStartSheet';
 import { cardioMinutesOn } from '../../lib/cardio';
 import { useGymToday } from '../../components/gym/GymMode';
-import { gymState, openGym, useGymBusy } from '../../lib/gymSession';
+import { gymState, minimizeGym, openGym, useGymBusy } from '../../lib/gymSession';
 import { DAY_SHORT, dayName as planDayName, daysToNextLift, liftsFor } from '../../lib/gymPlan';
 import { firstPlanLift } from '../../lib/liftAnim';
 import { WaterLite } from '../../components/home/lite/WaterLite';
@@ -434,6 +434,14 @@ export default function HomeScreen() {
       });
       return;
     }
+    // C8 (12-12): a reminder never ends a workout (nothing below touches it; it's saved in
+    // lib/gymSession). But Gym Mode is a full-screen Modal, so whatever a tap opens (Home, Log Dose,
+    // My vials, a lesson) would land UNDER it and the tap would look dead. Tuck Gym Mode down first:
+    // the workout keeps running and the GymPill / "Back to Gym Mode" bring it back. Rest's "Rest is up"
+    // and a lift-card reminder mid-workout belong to Gym Mode, so they leave it up.
+    const liftCard = (n.request.content.data as { card?: string } | null | undefined)?.card === 'lift';
+    const g = gymState();
+    if (g.open && g.workout && !id.startsWith(PREFIX.rest) && !liftCard) minimizeGym();
     if (act === ACTION_LOG) {
       // "Log it" logs the dose the reminder NAMED (audit 11-18 #2). The one-tap path is built for
       // `next` (its vial, route and site), so another named dose opens Log Dose on that compound.
