@@ -38,6 +38,7 @@ import { prsWithin, summarise } from '../../lib/liftStats';
 import { CheckInSheet, KeepsFlame } from './Sheets';
 import { photoAddedDay } from '../../lib/lifts';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { useSession } from '../../lib/SessionContext';
 
 const LB = 2.20462;
 type Prog = ReturnType<typeof useProgress>;
@@ -310,7 +311,7 @@ function PhotoFace() {
 const TAB = 44; // tap-sized (44 pt): how much of each card behind shows above the one in front
 const FACE = 300;
 
-function Deck({ P, cards, photoDue, paused, onOpen, onPhoto }: { P: Prog; cards: CardData[]; photoDue: boolean; paused: boolean; onOpen: (id: Area) => void; onPhoto: () => void }) {
+function Deck({ P, cards, photoDue, paused, locked, onOpen, onPhoto }: { P: Prog; cards: CardData[]; photoDue: boolean; paused: boolean; locked?: boolean; onOpen: (id: Area) => void; onPhoto: () => void }) {
   const kit = useKit();
   const { width } = useWindowDimensions();
   const W = Math.min(width, 480) - 32;
@@ -382,7 +383,7 @@ function Deck({ P, cards, photoDue, paused, onOpen, onPhoto }: { P: Prog; cards:
             onPress={() => { hold(); haptic('light'); if (top === 'photo') onPhoto(); else onOpen(top); }}
             accessibilityRole="button"
             accessibilityHint="Swipe sideways for the next card"
-            accessibilityLabel={top === 'photo' ? 'Take pictures to track your progress' : `${NAME[top]}: ${byId(top).score ?? 'not tracked yet'}${byId(top).score == null ? '' : byId(top).pctScore ? ' percent on time' : ' of 100'}. Open`}
+            accessibilityLabel={top === 'photo' ? 'Take pictures to track your progress' : `${NAME[top]}: ${byId(top).score ?? 'not tracked yet'}${byId(top).score == null ? '' : byId(top).pctScore ? ' percent on time' : ' of 100'}. ${locked ? 'Opening it is part of Pro' : 'Open'}`}
             style={{ flex: 1, borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: color(top), backgroundColor: kit.card, padding: SPACE.lg }}
           >
             {top === 'photo' ? <PhotoFace /> : <CardFace P={P} c={byId(top)} w={W} />}
@@ -509,9 +510,13 @@ export function ProgressHome() {
   const router = useRouter();
   // Free = known and not Pro (past the 7-day trial, no subscription). While the entitlement is still
   // loading the full page shows, so a subscriber never sees the Pro card flash on a cold start.
+  // No session = an email sign-up still waiting on its link (day 0, trial not started yet): never locked
+  // (same guard as onboarding's Pro rows).
   const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
-  const locked = entitlementsKnown && !isPro;
+  const { session } = useSession();
+  const locked = entitlementsKnown && !isPro && !!session;
   const unlock = () => presentPaywall('default', { placement: 'progress' });
+  const unlockFromCard = () => presentPaywall('default', { placement: 'progress_card' });
   const { progressPhotos } = useBodyLogs();
   const { P, today, cards } = useDeck();
   const [win, setWin] = useState<Area | null>(null);
@@ -535,25 +540,28 @@ export function ProgressHome() {
         </View>
 
         {/* Free: a tap on an area card is the "click on it": the paywall, not the window. */}
-        {P.hydrated ? <Deck P={P} cards={cards} photoDue={photoDue} paused={!!win || checkin} onOpen={locked ? unlock : setWin} onPhoto={photos} /> : <View style={{ height: FACE + TAB * 3 }} />}
+        {P.hydrated ? <Deck P={P} cards={cards} photoDue={photoDue} paused={!!win || checkin} locked={locked} onOpen={locked ? unlockFromCard : setWin} onPhoto={photos} /> : <View style={{ height: FACE + TAB * 3 }} />}
 
         {locked && <ProgressLocked onUnlock={unlock} />}
 
-        {/* Free: what Pro adds, dimmed and out of reach (no taps, hidden from screen readers). */}
-        <View
-          pointerEvents={locked ? 'none' : 'auto'}
-          accessibilityElementsHidden={locked}
-          importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
-          style={{ gap: SPACE.lg, opacity: locked ? 0.28 : 1 }}
-        >
-        <PhotoStrip onAdd={photos} />
-
-        <Pressable onPress={() => { haptic('light'); setCheckin(true); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: P.checkedInThisWeek ? kit.line2 : `${kit.accent}66`, backgroundColor: P.checkedInThisWeek ? kit.card : `${kit.accent}14`, padding: SPACE.md }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'CHECKED IN THIS WEEK' : 'WEEKLY CHECK-IN · 30 SEC'}</Text>
-            <Text style={{ fontSize: SIZE.sm, color: kit.text, fontFamily: fonts.regular, marginTop: 2 }}>{P.checkedInThisWeek ? 'Tap to update it.' : 'Weight, waist, a photo, how the week felt.'}</Text>
-          </View>
-          <Text style={{ fontSize: SIZE.sm, ...BOLD, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'Edit' : 'Start ›'}</Text>
+        {/* Free: what Pro adds, dimmed. Its own rows take no taps and are hidden from screen readers; a tap
+            anywhere on it opens the paywall ("when they click on it they find out"). Always mounted, so the
+            lock flipping (a purchase, the trial ending) never resets the scroll. */}
+        <Pressable onPress={unlock} disabled={!locked} feel="none" accessible={false}>
+          <View
+            pointerEvents={locked ? 'none' : 'auto'}
+            accessibilityElementsHidden={locked}
+            importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+            style={{ gap: SPACE.lg, opacity: locked ? 0.28 : 1 }}
+          >
+          <PhotoStrip onAdd={photos} />
+  
+          <Pressable onPress={() => { haptic('light'); setCheckin(true); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: P.checkedInThisWeek ? kit.line2 : `${kit.accent}66`, backgroundColor: P.checkedInThisWeek ? kit.card : `${kit.accent}14`, padding: SPACE.md }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'CHECKED IN THIS WEEK' : 'WEEKLY CHECK-IN · 30 SEC'}</Text>
+              <Text style={{ fontSize: SIZE.sm, color: kit.text, fontFamily: fonts.regular, marginTop: 2 }}>{P.checkedInThisWeek ? 'Tap to update it.' : 'Weight, waist, a photo, how the week felt.'}</Text>
+            </View>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'Edit' : 'Start ›'}</Text>
         </Pressable>
 
         <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
@@ -565,6 +573,7 @@ export function ProgressHome() {
           ))}
         </View>
         </View>
+        </Pressable>
       </ScrollView>
 
       {win && <AreaWindow c={cards.find((c) => c.id === win)!} onClose={() => setWin(null)} />}
