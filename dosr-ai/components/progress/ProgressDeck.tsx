@@ -37,6 +37,7 @@ import { BLADE_BLURB } from '../../lib/progress/copy';
 import { prsWithin, summarise } from '../../lib/liftStats';
 import { CheckInSheet, KeepsFlame } from './Sheets';
 import { photoAddedDay } from '../../lib/lifts';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
 
 const LB = 2.20462;
 type Prog = ReturnType<typeof useProgress>;
@@ -477,10 +478,40 @@ function PhotoStrip({ onAdd }: { onAdd: () => void }) {
   );
 }
 
+// ── Free account (E3, his call C7, 12-12): "we don't tell them it's locked; when they click on it they
+// find out." No lock on the tab. Opened, the header and the deck show their own data; under the deck one
+// plain Pro card (the Labs › Bloodwork locked card, in this screen's kit) says what Pro adds and opens the
+// shared paywall, where the price is. The rest of the page sits dimmed under it, untouchable, so they see
+// what they'd get. Logs stay free (History); a photo from the deck's photo card still works.
+function ProgressLocked({ onUnlock }: { onUnlock: () => void }) {
+  const kit = useKit();
+  return (
+    <View style={{ alignItems: 'center', borderRadius: RADIUS.lg, borderWidth: 1, borderColor: kit.line2, backgroundColor: kit.card, paddingTop: SPACE.xl, paddingHorizontal: SPACE.lg, paddingBottom: SPACE.lg }}>
+      <View style={{ width: 44, height: 44, borderRadius: RADIUS.md, backgroundColor: `${kit.accent}14`, borderWidth: 1, borderColor: `${kit.accent}66`, alignItems: 'center', justifyContent: 'center', marginBottom: SPACE.md }}>
+        <Icon name="lock" size={SIZE.lg} color={kit.accent} />
+      </View>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1.1, color: kit.accent }}>PRO</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, ...BOLD, color: kit.white, letterSpacing: -0.3, textAlign: 'center', marginTop: SPACE.xs }}>Progress is part of Pro</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: kit.text, fontFamily: fonts.regular, lineHeight: 19, textAlign: 'center', marginTop: SPACE.sm, maxWidth: 300 }}>
+        Each area opened up with what moved this week, your photos then and now, and the weekly check-in.
+      </Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular, textAlign: 'center', marginTop: SPACE.sm }}>
+        Everything you log stays free in History.
+      </Text>
+      <Btn kind="primary" size="lg" label="Unlock with Pro" onPress={onUnlock} style={{ alignSelf: 'stretch', marginTop: SPACE.lg }} />
+    </View>
+  );
+}
+
 // ── The screen ───────────────────────────────────────────────────────────────
 export function ProgressHome() {
   const kit = useKit();
   const router = useRouter();
+  // Free = known and not Pro (past the 7-day trial, no subscription). While the entitlement is still
+  // loading the full page shows, so a subscriber never sees the Pro card flash on a cold start.
+  const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
+  const locked = entitlementsKnown && !isPro;
+  const unlock = () => presentPaywall('default', { placement: 'progress' });
   const { progressPhotos } = useBodyLogs();
   const { P, today, cards } = useDeck();
   const [win, setWin] = useState<Area | null>(null);
@@ -503,8 +534,18 @@ export function ProgressHome() {
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, ...BOLD, color: kit.white, letterSpacing: -0.8 }}>Progress</Text>
         </View>
 
-        {P.hydrated ? <Deck P={P} cards={cards} photoDue={photoDue} paused={!!win || checkin} onOpen={setWin} onPhoto={photos} /> : <View style={{ height: FACE + TAB * 3 }} />}
+        {/* Free: a tap on an area card is the "click on it": the paywall, not the window. */}
+        {P.hydrated ? <Deck P={P} cards={cards} photoDue={photoDue} paused={!!win || checkin} onOpen={locked ? unlock : setWin} onPhoto={photos} /> : <View style={{ height: FACE + TAB * 3 }} />}
 
+        {locked && <ProgressLocked onUnlock={unlock} />}
+
+        {/* Free: what Pro adds, dimmed and out of reach (no taps, hidden from screen readers). */}
+        <View
+          pointerEvents={locked ? 'none' : 'auto'}
+          accessibilityElementsHidden={locked}
+          importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+          style={{ gap: SPACE.lg, opacity: locked ? 0.28 : 1 }}
+        >
         <PhotoStrip onAdd={photos} />
 
         <Pressable onPress={() => { haptic('light'); setCheckin(true); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: P.checkedInThisWeek ? kit.line2 : `${kit.accent}66`, backgroundColor: P.checkedInThisWeek ? kit.card : `${kit.accent}14`, padding: SPACE.md }}>
@@ -522,6 +563,7 @@ export function ProgressHome() {
               <Text style={{ fontSize: SIZE.xs, ...BOLD, color: kit.text }}>{d.l}</Text>
             </Pressable>
           ))}
+        </View>
         </View>
       </ScrollView>
 

@@ -48,6 +48,7 @@ export type PaywallPlacement =
   | 'trial_row' // Settings' "Pro free · N days left" row (D20 reverse trial)
   | 'trial_notice' // the one notice near the trial's end
   | 'kuma_vault' // a Pro outfit's "Unlock with Pro" in Kuma's suit vault (E35)
+  | 'progress' // Progress opened on a free account: the Pro card or an area card tapped (E3, C7)
   | 'preview'
   | 'unknown';
 
