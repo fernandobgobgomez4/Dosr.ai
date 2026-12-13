@@ -26,7 +26,7 @@
         { "upTo": 40, "label": "Rest", "title": "Almost a week off", "body": "Fine after a hard block or a rough week of sleep. You'll feel fresh, maybe a little rusty." },
         { "upTo": 70, "label": "Lighter", "title": "A common deload", "body": "Fewer sets, at your usual weights. Coaches in a 2023 expert panel agreed that works. There's no set number, so pick a cut that feels easy." },
         { "upTo": 90, "label": "Small cut", "title": "A small cut", "body": "If it doesn't feel easy, cut a bit more." },
-        { "upTo": 100, "label": "Normal", "title": "That's a normal week", "body": "Go a bit lower. If it doesn't feel easy, it isn't doing its job." }
+        { "upTo": 100, "label": "Usual", "title": "That's a normal week", "body": "Go a bit lower. If it doesn't feel easy, it isn't doing its job." }
       ]
     },
     {
