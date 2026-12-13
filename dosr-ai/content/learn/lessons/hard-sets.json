@@ -23,9 +23,9 @@
       "unit": "sets",
       "zones": [
         { "upTo": 4, "label": "Low", "title": "A start", "body": "A few hard sets a week is a start, and fine for a busy stretch. In the research, more sets built more muscle." },
-        { "upTo": 9, "label": "Some", "title": "Growing, slowly", "body": "Most people still grow here, just not as fast as they could." },
-        { "upTo": 20, "label": "Typical", "title": "Where growth was biggest", "body": "In the research, 10 or more hard sets a week was the group that grew the most." },
-        { "upTo": 30, "label": "High", "title": "More isn't always better", "body": "The research put everything from 10 sets up in one group, so it can't say this adds more. Add sets slowly and watch your chart." }
+        { "upTo": 9, "label": "Some", "title": "Growing, slowly", "body": "Muscle still grew here in the research, just less than at 10 or more." },
+        { "upTo": 20, "label": "Typical", "title": "Where growth was biggest", "body": "In the research, 10 or more hard sets a week was the group that grew the most on average." },
+        { "upTo": 30, "label": "High", "title": "Past what was compared", "body": "The research put everything from 10 sets up in one group, so it can't say this adds more. Add sets slowly and watch your chart." }
       ]
     }
   ],
