@@ -29,7 +29,7 @@ import { pullProfile, pushProfile } from './profileSync';
 import { pullStacks, pushStacks } from './stacksSync';
 import { pullDoseLogs, pushDoseLogs } from './doseLogsSync';
 import { prevList } from './syncRows';
-import { bumpPush, noteSync, resetSyncHealth, retryNow, syncGen, useSyncRetry } from './syncHealth';
+import { bumpPush, noteSettled, noteSync, resetSyncHealth, retryNow, syncGen, useSyncRetry } from './syncHealth';
 import { identifyUser } from './analytics';
 import { usePushTokenSync } from './pushToken';
 import { pullCustomCompounds, pushCustomCompounds } from './customCompoundsSync';
@@ -333,8 +333,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const userId = session?.user?.id ?? null;
   // Analytics knows the account by its random id only (lib/analytics.ts).
   useEffect(() => identifyUser(userId), [userId]);
-  // A new account (or signed out) starts with a clean sync record.
-  useEffect(() => resetSyncHealth(), [userId]);
+  // A new account (or signed out) starts with a clean sync record; its 12 h clock comes back from the phone.
+  useEffect(() => resetSyncHealth(userId), [userId]);
   // Files this phone's push token once a day when notifications are already allowed (never asks).
   usePushTokenSync(userId);
 
@@ -369,6 +369,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           profilePic: p.avatarUrl || profilePic,
           usernameLastChanged: p.usernameLastChanged || usernameLastChanged,
         });
+        noteSettled('profile', snapshotRef.current);
       }
       setProfileReady(true);
     })();
@@ -511,6 +512,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // push effect propagates them up; otherwise seed it to skip an echo push.
       const localOnly = doses.some((d) => !cloud.some((c) => c.id === d.id));
       dosesSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      noteSettled('doseLogs', dosesSnapshotRef.current);
       setDosesSyncReady(true);
     })();
     (async () => {
@@ -521,6 +523,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (changed(protocols, merged)) setProtocols(merged);
       const localOnly = protocols.some((p) => !cloud.some((c) => c.id === p.id));
       protocolsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      noteSettled('stacks', protocolsSnapshotRef.current);
       setProtocolsSyncReady(true);
     })();
     (async () => {
@@ -531,6 +534,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (changed(customCompounds, merged)) setCustomCompounds(merged);
       const localOnly = customCompounds.some((c) => !cloud.some((x) => x.id === c.id));
       customCompoundsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      noteSettled('customCompounds', customCompoundsSnapshotRef.current);
       setCustomCompoundsSyncReady(true);
     })();
     (async () => {
@@ -541,6 +545,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (changed(symptomEntries, merged)) setSymptomEntries(merged);
       const localOnly = symptomEntries.some((e) => !cloud.some((x) => x.id === e.id));
       symptomEntriesSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      noteSettled('symptomEntries', symptomEntriesSnapshotRef.current);
       setSymptomEntriesSyncReady(true);
     })();
     (async () => {
@@ -551,6 +556,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (changed(customSymptoms, merged)) setCustomSymptoms(merged);
       const localOnly = customSymptoms.some((c) => !cloud.some((x) => x.id === c.id));
       customSymptomsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      noteSettled('customSymptoms', customSymptomsSnapshotRef.current);
       setCustomSymptomsSyncReady(true);
     })();
     (async () => {
@@ -564,6 +570,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (changed(posts, merged)) setPosts(merged);
       const localOnly = posts.some((p) => !cloud.some((x) => x.id === p.id));
       postsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      noteSettled('posts', postsSnapshotRef.current);
       setPostsSyncReady(true);
     })();
     (async () => {
@@ -579,6 +586,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         arr.some((c) => !(cloud[pid] ?? []).some((x) => x.id === c.id)),
       );
       postCommentsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      noteSettled('postComments', postCommentsSnapshotRef.current);
       setPostCommentsSyncReady(true);
     })();
     (async () => {
@@ -595,6 +603,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (changed(weights, merged)) setWeights(merged);
       const localOnly = weights.some((w) => !cloud.some((x) => x.date === w.date));
       weightsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      noteSettled('weights', weightsSnapshotRef.current);
       setWeightsSyncReady(true);
     })();
     (async () => {
@@ -624,6 +633,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         return changed(base, merged) ? merged : ahead.size ? [...base] : base;
       });
       liftSessionsSnapshotRef.current = snapshot;
+      noteSettled('liftSessions', liftSessionsSnapshotRef.current);
       setLiftSessionsSyncReady(true);
     })();
     (async () => {
@@ -634,6 +644,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (changed(customExercises, merged)) setCustomExercises(merged);
       const localOnly = customExercises.some((e) => !cloud.some((x) => x.id === e.id));
       customExercisesSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      noteSettled('customExercises', customExercisesSnapshotRef.current);
       setCustomExercisesSyncReady(true);
     })();
     (async () => {
@@ -647,6 +658,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (changed(progressPhotos, merged)) setProgressPhotos(merged);
       const localOnly = progressPhotos.some((e) => !cloud.some((x) => x.id === e.id));
       progressPhotosSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      noteSettled('progressPhotos', progressPhotosSnapshotRef.current);
       setProgressPhotosSyncReady(true);
     })();
     (async () => {
@@ -657,6 +669,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (changed(bloodworkDraws, merged)) setBloodworkDraws(merged);
       const localOnly = bloodworkDraws.some((d) => !cloud.some((x) => x.id === d.id));
       bloodworkSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      noteSettled('bloodworkDraws', bloodworkSnapshotRef.current);
       setBloodworkSyncReady(true);
     })();
     (async () => {
@@ -667,6 +680,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (changed(siteLogs, merged)) setSiteLogs(merged);
       const localOnly = siteLogs.some((l) => !cloud.some((x) => x.id === l.id));
       siteLogsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      noteSettled('siteLogs', siteLogsSnapshotRef.current);
       setSiteLogsSyncReady(true);
     })();
     (async () => {
@@ -677,6 +691,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (changed(restPeriods, merged)) setRestPeriods(merged);
       const localOnly = Object.keys(restPeriods).some((k) => !(k in cloud));
       restPeriodsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      noteSettled('restPeriods', restPeriodsSnapshotRef.current);
       setRestPeriodsSyncReady(true);
     })();
     (async () => {
@@ -694,6 +709,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // this pull. The bump makes that push run even when nothing local changed (a refresh pull).
       const behind = kept.filled && nutrientColumns('nutrition_logs') === true;
       nutritionLogsSnapshotRef.current = localOnly ? '' : JSON.stringify(behind ? mergeById(nutritionLogs, cloud) : merged);
+      noteSettled('nutritionLogs', nutritionLogsSnapshotRef.current);
       setNutritionLogsSyncReady(true);
       if (behind && !localOnly) bumpPush('nutritionLogs');
     })();
@@ -708,6 +724,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // Behind: same as the food logs above (cloud's view as the snapshot, never '', then push).
       const behind = kept.filled && nutrientColumns('nutrition_custom_foods') === true;
       customFoodsSnapshotRef.current = localOnly ? '' : JSON.stringify(behind ? mergeById(nutritionCustomFoods, cloud) : merged);
+      noteSettled('customFoods', customFoodsSnapshotRef.current);
       setCustomFoodsSyncReady(true);
       if (behind && !localOnly) bumpPush('customFoods');
     })();
@@ -743,6 +760,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
             waterDate: cloud.waterDate,
             favorites: mergedFavs,
           });
+      noteSettled('nutritionPrefs', nutritionPrefsSnapshotRef.current);
       setNutritionPrefsSyncReady(true);
     })();
     (async () => {
@@ -754,6 +772,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       demographicsSnapshotRef.current = localOnly
         ? ''
         : JSON.stringify(res.demographics ?? demographics);
+      noteSettled('demographics', demographicsSnapshotRef.current);
       setDemographicsSyncReady(true);
     })();
     (async () => {
@@ -779,6 +798,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
             theme: c.theme ?? themeKey,
           })
         : '';
+      noteSettled('settings', settingsSnapshotRef.current);
       setSettingsSyncReady(true);
     })();
     (async () => {
@@ -800,6 +820,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // so nothing is re-pushed (revivePlan's key order never matches the raw local object).
       const pushLocal = cloud != null && (local.updatedAt > cloud.updatedAt || fillLevel);
       gymPlanSnapshotRef.current = !cloud ? '' : JSON.stringify(pushLocal ? cloud : applied);
+      noteSettled('gymPlan', pushLocal ? '' : gymPlanSnapshotRef.current); // a newer local plan is still owed
       setGymPlanSyncReady(true);
     })();
     (async () => {
@@ -813,6 +834,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setSocialFriends(merged);
       const localOnly = [...socialFriends].some((f) => !res.friends.includes(f));
       socialFriendsSnapshotRef.current = localOnly ? '' : JSON.stringify([...merged].sort());
+      noteSettled('socialFriends', socialFriendsSnapshotRef.current);
       setSocialFriendsSyncReady(true);
     })();
     (async () => {
@@ -828,6 +850,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         msgs.some((m) => !(cloud[tid] ?? []).some((x) => x.id === m.id)),
       );
       socialThreadsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      noteSettled('threads', socialThreadsSnapshotRef.current);
       setSocialThreadsSyncReady(true);
     })();
     return () => {
@@ -1222,6 +1245,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // Push only if the merge added something the cloud lacks.
       nutritionV2SnapshotRef.current = merged === JSON.stringify({ plan: cloud.plan, water: cw }) ? merged : '';
       nutritionV2ReadyRef.current = true;
+      noteSettled('nutritionV2', nutritionV2SnapshotRef.current);
       setNutritionV2SyncReady(true);
     })();
     return () => {
@@ -1307,6 +1331,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (cloud) setKitchenBase(cloud);
       const json = JSON.stringify(merged);
       kitchenSnapshotRef.current = cloud && json === JSON.stringify(cloud) ? json : '';
+      noteSettled('kitchen', kitchenSnapshotRef.current);
       setKitchenSyncReady(true);
     })();
     return () => {
