@@ -29,6 +29,11 @@ export function LearnCloudSync() {
 
   const [pulledFor, setPulledFor] = useState('');
   const lastSent = useRef('');
+  // The phone's progress for the pull below to compare with, without re-running the pull on every change.
+  const latest = useRef(progress);
+  useEffect(() => {
+    latest.current = progress;
+  }, [progress]);
 
   // 1 + 2: pull once per account, merge into the phone.
   useEffect(() => {
@@ -43,7 +48,7 @@ export function LearnCloudSync() {
         // What the account holds now; the push below only sends when the phone differs.
         lastSent.current = data ? JSON.stringify(cloud) : '';
         // The phone held nothing the account lacks: a stored "Not synced" clock is stale (E1 12-13).
-        noteSettled(TAG, lastSent.current !== '' && lastSent.current === JSON.stringify(progress) ? lastSent.current : '');
+        noteSettled(TAG, lastSent.current !== '' && lastSent.current === JSON.stringify(latest.current) ? lastSent.current : '');
         setPulledFor(uid);
       } catch {
         // Offline: try again next app start.
