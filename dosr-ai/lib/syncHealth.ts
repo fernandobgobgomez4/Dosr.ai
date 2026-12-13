@@ -20,10 +20,12 @@
 //     chip shows, and why. Stricter than useSyncTrouble: offline is normal use, so a table failing
 //     on the network only counts once its oldest unsent change has waited 12 h; a server error or
 //     an expired sign-in counts after 3 failures in a row (about 80 s of retries).
+//     The 12 h clock is kept on the phone per account, so a relaunch doesn't start it over (E1 12-13).
 //   · syncGen() is captured when a push starts; a result from before an account switch
 //     (resetSyncHealth) is ignored, so one account's failures never land on the next.
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Sentry from '@sentry/react-native';
 import { noticeFrom, TROUBLE_AFTER, type FailKind, type SyncNotice } from './syncNotice';
 
@@ -124,7 +126,10 @@ export function noteSync(tag: string, ok: boolean, error?: unknown, startedGen =
   const wasTrouble = hasTrouble();
   if (ok) {
     kinds.delete(tag);
-    since.delete(tag);
+    const had = since.delete(tag);
+    const hadStored = restored.delete(tag);
+    cleared.add(tag);
+    if (had || hadStored) saveSince();
     streak.delete(tag);
     if (!fails.delete(tag)) return;
     if (timer && ![...fails.values()].some((n) => n <= TIMED_RETRIES)) {
@@ -142,7 +147,10 @@ export function noteSync(tag: string, ok: boolean, error?: unknown, startedGen =
     const kind: FailKind = offline ? 'network' : f?.status === 401 || (f?.status === 403 && f?.code !== '42501') ? 'auth' : 'server';
     streak.set(tag, kinds.get(tag) === kind ? (streak.get(tag) ?? 0) + 1 : 1);
     kinds.set(tag, kind);
-    if (!since.has(tag)) since.set(tag, Date.now());
+    if (!since.has(tag)) {
+      since.set(tag, restored.get(tag) ?? Date.now());
+      saveSince();
+    }
     if (n >= TROUBLE_AFTER && !offline) {
       reportOnce(tag, `Sync push failing: ${tag}`, {
         failuresInARow: n,
@@ -153,6 +161,45 @@ export function noteSync(tag: string, ok: boolean, error?: unknown, startedGen =
     scheduleRetry();
   }
   if (hasTrouble() !== wasTrouble || noticeKey() !== lastNotice) emit();
+}
+
+// ── The 12 h clock survives a relaunch (E1 12-13, 1.1 sweep R2) ─────────────
+// `since` lived only in memory, so closing and reopening the app restarted every table's 12 h wait:
+// a phone opened every few hours while offline never showed the chip. Each table's start time is now
+// kept on the phone for the signed-in account, and the first failure after a launch picks it back up.
+// A push that goes through drops it, so an old time never counts against a later, fresh failure.
+const SINCE_KEY = 'dosr.syncSince.v1';
+type StoredSince = { owner: string; since: Record<string, number> };
+let owner: string | null = null;
+/** Start times read back from the phone, for tables that haven't failed again yet this launch. */
+const restored = new Map<string, number>();
+/** Tables that pushed fine this launch: a stored time read back late must not bring them back. */
+const cleared = new Set<string>();
+
+function saveSince() {
+  if (!owner) return;
+  const rec: StoredSince = { owner, since: Object.fromEntries([...restored, ...since]) };
+  AsyncStorage.setItem(SINCE_KEY, JSON.stringify(rec)).catch(() => {});
+}
+
+function loadSince(forOwner: string, forGen: number) {
+  AsyncStorage.getItem(SINCE_KEY)
+    .then((raw) => {
+      if (gen !== forGen || !raw) return;
+      const rec = JSON.parse(raw) as StoredSince;
+      if (rec?.owner !== forOwner || !rec.since || typeof rec.since !== 'object') return;
+      const now = Date.now();
+      for (const [tag, t] of Object.entries(rec.since)) {
+        if (typeof t !== 'number' || !Number.isFinite(t) || t > now || cleared.has(tag)) continue;
+        restored.set(tag, t);
+        // Already failing again this launch (the read came back late): the older time is the real one.
+        const cur = since.get(tag);
+        if (cur !== undefined && t < cur) since.set(tag, t);
+      }
+      saveSince();
+      if (noticeKey() !== lastNotice) emit();
+    })
+    .catch(() => {});
 }
 
 function hasTrouble() {
@@ -179,8 +226,14 @@ function getNotice(): SyncNotice {
   return notice;
 }
 
-/** Forget everything (sign-out / account switch): another user's failures aren't yours. */
-export function resetSyncHealth() {
+/** Forget everything (sign-out / account switch): another user's failures aren't yours.
+ *  `userId` = the account now signed in (null when signed out): its stored 12 h clock is read back. */
+export function resetSyncHealth(userId: string | null = null) {
+  const prev = owner;
+  owner = userId;
+  restored.clear();
+  cleared.clear();
+  if (prev && prev !== userId) AsyncStorage.removeItem(SINCE_KEY).catch(() => {});
   gen += 1;
   fails.clear();
   kinds.clear();
@@ -192,6 +245,7 @@ export function resetSyncHealth() {
     clearTimeout(timer);
     timer = null;
   }
+  if (userId) loadSince(userId, gen);
   emit();
 }
 

@@ -333,8 +333,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const userId = session?.user?.id ?? null;
   // Analytics knows the account by its random id only (lib/analytics.ts).
   useEffect(() => identifyUser(userId), [userId]);
-  // A new account (or signed out) starts with a clean sync record.
-  useEffect(() => resetSyncHealth(), [userId]);
+  // A new account (or signed out) starts with a clean sync record; its 12 h clock comes back from the phone.
+  useEffect(() => resetSyncHealth(userId), [userId]);
   // Files this phone's push token once a day when notifications are already allowed (never asks).
   usePushTokenSync(userId);
 
