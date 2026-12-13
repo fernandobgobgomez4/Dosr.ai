@@ -18,9 +18,9 @@
       "start": 8,
       "unit": "reps",
       "zones": [
-        { "upTo": 5, "label": "Strength", "title": "Mostly strength", "body": "Heavy weight, long rest: 2 to 5 minutes between sets." },
-        { "upTo": 12, "label": "Muscle", "title": "The classic muscle range", "body": "Moderate weight. Rest 1 to 3 minutes." },
-        { "upTo": 30, "label": "Muscle + endurance", "title": "Muscle and endurance", "body": "Lighter weight. It still builds muscle when the set ends close to failure. Rest about a minute." }
+        { "upTo": 5, "label": "Heavy", "title": "Mostly strength", "body": "Heavy weight, long rest: 2 to 5 minutes between sets." },
+        { "upTo": 12, "label": "Muscle", "title": "The classic muscle range", "body": "Moderate weight. Rest 2 to 3 minutes on big lifts, 1 to 2 on small ones like curls." },
+        { "upTo": 30, "label": "Muscle + endurance", "title": "Muscle and endurance", "body": "Lighter weight. It still builds muscle when the set ends close to failure. Rest 1 to 2 minutes." }
       ]
     },
     {
@@ -43,5 +43,5 @@
     }
   ],
   "action": { "kind": "open", "label": "Log a lift", "route": "/more/lifts", "done": "Opened Lifts" },
-  "source": "Schoenfeld et al., 2017, J Strength Cond Res (low vs high load meta-analysis) · Helms et al., 2016, Strength Cond J (RIR scale) · Schoenfeld et al., 2016, J Strength Cond Res (1 vs 3 min rest in trained men)"
+  "source": "Schoenfeld et al., 2017, J Strength Cond Res (low vs high load meta-analysis) · Helms et al., 2016, Strength Cond J (RIR scale) · Schoenfeld et al., 2016, J Strength Cond Res (1 vs 3 min rest in trained men) · ACSM position stand, Ratamess et al., 2009, Med Sci Sports Exerc (rest periods by goal)"
 }

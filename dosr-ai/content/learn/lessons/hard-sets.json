@@ -12,7 +12,7 @@
     {
       "type": "text",
       "title": "Count hard sets, per muscle, per week",
-      "body": "Warm-ups don't count. [[hard sets]] do: sets that end within about three reps of failure. Add them up for each muscle over a week."
+      "body": "Warm-ups don't count. [[hard sets]] do: sets that end close to failure. Add them up for each muscle over a week."
     },
     {
       "type": "slider",
@@ -22,10 +22,10 @@
       "start": 12,
       "unit": "sets",
       "zones": [
-        { "upTo": 4, "label": "Low", "title": "Enough to keep it", "body": "A few hard sets a week keeps the muscle and strength you have. Good for a busy stretch." },
-        { "upTo": 9, "label": "Some", "title": "Growing, slowly", "body": "Most people still grow here, just not as fast as they could." },
-        { "upTo": 20, "label": "Typical", "title": "Where most people grow best", "body": "About 10 to 20 hard sets a week is the usual range in the research." },
-        { "upTo": 30, "label": "High", "title": "More isn't always better", "body": "Some people grow here, but recovery gets harder. Add sets slowly and watch your chart." }
+        { "upTo": 4, "label": "Low", "title": "A start", "body": "A few hard sets a week is a start, and fine for a busy stretch. In the research, more sets built more muscle." },
+        { "upTo": 9, "label": "Some", "title": "Growing, slowly", "body": "Muscle still grew here in the research, just less than at 10 or more." },
+        { "upTo": 20, "label": "Typical", "title": "Where growth was biggest", "body": "In the research, 10 or more hard sets a week was the group that grew the most on average." },
+        { "upTo": 30, "label": "High", "title": "Past what was compared", "body": "The research put everything from 10 sets up in one group, so it can't say this adds more. Add sets slowly and watch your chart." }
       ]
     }
   ],
