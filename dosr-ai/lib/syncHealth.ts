@@ -167,7 +167,10 @@ export function noteSync(tag: string, ok: boolean, error?: unknown, startedGen =
 // `since` lived only in memory, so closing and reopening the app restarted every table's 12 h wait:
 // a phone opened every few hours while offline never showed the chip. Each table's start time is now
 // kept on the phone for the signed-in account, and the first failure after a launch picks it back up.
-// A push that goes through drops it, so an old time never counts against a later, fresh failure.
+// A push that goes through drops it, and so does a launch pull that finds the table already in sync
+// (noteSettled: the cloud copy won, nothing is left to send), so an old time never counts against a
+// later, fresh failure. Known limit: a log table whose launch pull fails (offline) never pushes, so
+// it can't fail and the chip can't show for it until the pull succeeds; that was true before too.
 const SINCE_KEY = 'dosr.syncSince.v1';
 type StoredSince = { owner: string; since: Record<string, number> };
 let owner: string | null = null;
@@ -189,17 +192,28 @@ function loadSince(forOwner: string, forGen: number) {
       const rec = JSON.parse(raw) as StoredSince;
       if (rec?.owner !== forOwner || !rec.since || typeof rec.since !== 'object') return;
       const now = Date.now();
+      let kept = false;
       for (const [tag, t] of Object.entries(rec.since)) {
         if (typeof t !== 'number' || !Number.isFinite(t) || t > now || cleared.has(tag)) continue;
         restored.set(tag, t);
+        kept = true;
         // Already failing again this launch (the read came back late): the older time is the real one.
         const cur = since.get(tag);
         if (cur !== undefined && t < cur) since.set(tag, t);
       }
-      saveSince();
+      // Rewrite only to drop what this launch already settled (or a record that's all stale).
+      if (!kept || cleared.size) saveSince();
       if (noticeKey() !== lastNotice) emit();
     })
     .catch(() => {});
+}
+
+/** The launch pull left `tag` in sync (its echo snapshot was seeded, non-empty): a stored start time
+ *  belongs to a change that's no longer waiting, so drop it. Same effect as a push that went through. */
+export function noteSettled(tag: string, snapshot: string) {
+  if (snapshot === '' || since.has(tag)) return;
+  cleared.add(tag);
+  if (restored.delete(tag)) saveSince();
 }
 
 function hasTrouble() {
