@@ -21,12 +21,12 @@
     {
       "type": "text",
       "title": "The in-between can feel rough",
-      "body": "Low energy, low sex drive, low mood and poor sleep are common while hormones restart. For most people it's temporary."
+      "body": "Low energy, low sex drive and low mood are common while hormones restart. For most people it's temporary."
     },
     {
       "type": "text",
       "title": "Recovery labs",
-      "body": "Check testosterone, LH and FSH about 3 months after stopping. If testosterone is still low, the guideline has doctors recheck, and refer you to a hormone specialist (an endocrinologist) if it's still low at around 6 months."
+      "body": "Check testosterone, LH and FSH about 3 months after stopping. If testosterone is still low, the guideline has doctors recheck every few months, and refer you to a hormone specialist (an endocrinologist) if it hasn't recovered after about 6 months of testing."
     },
     {
       "type": "text",
@@ -34,5 +34,5 @@
       "body": "Set your phase to Coming off in the app. Your numbers and charts show what the cycle did, and that it's coming back down."
     }
   ],
-  "source": "Smit et al., Disruption and recovery of testicular function during and after androgen abuse: the HAARLEM study, Hum Reprod 2021; Gibbons et al., Essential blood testing in the patient using androgenic anabolic steroids, Br J Gen Pract 2024 (PMC10962511)"
+  "source": "Smit et al., Disruption and recovery of testicular function during and after androgen abuse: the HAARLEM study, Hum Reprod 2021; Gibbons et al., Essential blood testing in the patient using androgenic anabolic steroids, Br J Gen Pract 2024 (PMC10962511); Kanayama, Hudson & Pope, Illicit anabolic-androgenic steroid use, Horm Behav 2010 (PMC2883629)"
 }

@@ -27,7 +27,7 @@
     {
       "type": "text",
       "title": "What to check",
-      "body": "A guideline written for doctors who see steroid users checks:\n\n• Full blood count, including hematocrit\n• Cholesterol (HDL, LDL, triglycerides)\n• Liver tests (ALT, AST, bilirubin)\n• Kidney tests\n• Estradiol\n• Blood pressure\n\nTestosterone itself is only worth testing once you've stopped."
+      "body": "A guideline written for doctors who see steroid users checks:\n\n• Full blood count, including hematocrit\n• Cholesterol (HDL, LDL, triglycerides)\n• Liver tests (like ALT)\n• Kidney tests\n• Estradiol\n• Blood pressure\n\nTestosterone itself is only worth testing once you've stopped."
     },
     {
       "type": "text",
@@ -37,7 +37,7 @@
     {
       "type": "text",
       "title": "Tell your doctor what you take",
-      "body": "They can't read your results right without knowing. That same guideline tells doctors to ask about steroids when someone's \"good\" HDL cholesterol is very low, because steroids are a common cause. Being upfront gets you better care."
+      "body": "They can't read your results right without knowing. That same guideline tells doctors to ask about steroids when someone's \"good\" HDL cholesterol is very low, because steroids can push it down. Being upfront gets you better care."
     }
   ],
   "source": "Gibbons et al., Essential blood testing in the patient using androgenic anabolic steroids, Br J Gen Pract 2024 (PMC10962511); Smit et al., Prospective study on blood pressure, lipid metabolism and erythrocytosis during and after androgen abuse, Andrologia 2022"

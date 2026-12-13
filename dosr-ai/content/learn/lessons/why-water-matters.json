@@ -22,8 +22,8 @@
       "type": "scale",
       "title": "You lifted hard for an hour and feel a dull headache after. What's the first thing to try?",
       "options": [
-        { "label": "Painkiller", "title": "Treats the signal, not the cause", "body": "If you're low on water, the headache is the warning. A pill hides it and you stay dehydrated." },
-        { "label": "Drink water", "title": "Start here", "body": "Sweat losses of 0.5 to 2 liters an hour are normal in training. Drink, and a dehydration headache usually eases within half an hour to a few hours.", "sweet": true },
+        { "label": "Painkiller", "title": "Treats the signal, not the cause", "body": "If you're low on water, the headache is the warning. Drink first." },
+        { "label": "Drink water", "title": "Start here", "body": "Sweat losses of about half a liter to 2 liters an hour are normal in training. Drink, and if dehydration is the cause, the headache usually eases.", "sweet": true },
         { "label": "Wait it out", "title": "Slow, and you keep losing", "body": "Your body keeps losing water through breath and urine, so waiting usually makes it worse first." }
       ]
     },

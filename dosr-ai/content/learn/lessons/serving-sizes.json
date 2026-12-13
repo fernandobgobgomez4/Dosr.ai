@@ -18,7 +18,7 @@
       "title": "Peanut butter says 2 tbsp is 190 calories. You use one big spoonful from the drawer. What did you have?",
       "options": [
         { "label": "Less", "title": "Usually not", "body": "A drawer spoon heaped with peanut butter is rarely smaller than a measuring tablespoon." },
-        { "label": "About 2 tbsp", "title": "Often right", "body": "A heaped spoon is often close to the full serving.", "sweet": true },
+        { "label": "About 2 tbsp", "title": "Maybe", "body": "Spoons vary a lot, so check once." },
         { "label": "No idea", "title": "Weigh it once", "body": "Put the jar on a kitchen scale, take a spoonful, and see how much it dropped. After one try your eye gets much better.", "sweet": true }
       ]
     },

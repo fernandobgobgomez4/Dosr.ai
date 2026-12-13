@@ -11,7 +11,7 @@
     {
       "type": "text",
       "title": "Start from maintenance",
-      "body": "Your [[maintenance]] is about what you burn in a day. DOSR-AI estimates it from your height, weight, age and how active you are. Estimates like this usually land within about 10% of the real number."
+      "body": "Your [[maintenance]] is about what you burn in a day. DOSR-AI estimates it from your height, weight, age and how active you are. The resting part of this formula lands within about 10% for most people. The activity part is rougher, so treat the number as a first guess."
     },
     {
       "type": "scale",
@@ -29,5 +29,5 @@
     }
   ],
   "action": { "kind": "open", "label": "Build my plan", "route": "/more/nutrition-onboarding", "done": "Opened your plan setup" },
-  "source": "Mifflin et al., 1990, Am J Clin Nutr (resting energy equation); Hall and Chow, 2013, Int J Obes (why the 3,500-calorie rule is only a starting point)"
+  "source": "Mifflin et al., 1990, Am J Clin Nutr (resting energy equation); Hall and Chow, 2013, Int J Obes (why the 3,500-calorie rule is only a starting point); Frankenfield et al., 2005, J Am Diet Assoc (accuracy of resting energy equations)"
 }

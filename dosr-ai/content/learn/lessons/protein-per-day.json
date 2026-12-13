@@ -25,7 +25,7 @@
         { "upTo": 0.4, "label": "Floor", "title": "The general minimum", "body": "About 0.36 g per lb is the everyday minimum for adults. It isn't set with lifting in mind." },
         { "upTo": 0.6, "label": "Some", "title": "Better, not quite there", "body": "More than the minimum, but under the range studies find best for building muscle." },
         { "upTo": 1.0, "label": "Typical", "title": "Where lifters do best", "body": "About 0.7 to 1.0 g per lb is the range most research supports when you train. Your plan sits here." },
-        { "upTo": 1.4, "label": "High", "title": "Fine, but not extra muscle", "body": "Above about 1 g per lb, the extra doesn't seem to build more. It can still help you feel full on a cut." }
+        { "upTo": 1.4, "label": "High", "title": "Fine, but not extra muscle", "body": "Past about 0.7 g per lb, the big review found little extra muscle. Going up to 1 g per lb just covers people who need a bit more. Higher is fine, but it won't build more." }
       ]
     }
   ],

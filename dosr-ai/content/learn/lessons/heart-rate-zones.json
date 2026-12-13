@@ -23,7 +23,7 @@
       "unit": "% max",
       "zones": [
         { "upTo": 60, "label": "Zone 1", "title": "Very easy", "body": "Walking, warm-ups, recovery days. You could chat for an hour. Breathe through your nose." },
-        { "upTo": 70, "label": "Zone 2", "title": "Easy, but working", "body": "You can still talk in full sentences. This builds your aerobic base and helps you recover between sets. Most of your cardio should live here." },
+        { "upTo": 70, "label": "Zone 2", "title": "Easy, but working", "body": "You can still talk in full sentences. This builds your aerobic base. Most of your cardio should live here." },
         { "upTo": 80, "label": "Zone 3", "title": "Steady and harder", "body": "Short sentences only. Useful, but easy to drift into on every run; mix it in rather than living here." },
         { "upTo": 90, "label": "Zone 4", "title": "Hard", "body": "A few words at a time. Intervals of a few minutes. Breathe out fully and let the inhale come on its own." },
         { "upTo": 100, "label": "Zone 5", "title": "All out", "body": "Short sprints, under a minute. No talking. Rest fully between efforts." }
@@ -37,8 +37,8 @@
     {
       "type": "text",
       "title": "A simple week",
-      "body": "Most endurance athletes do about 80% of their cardio easy and 20% hard. For lifters, two or three easy sessions a week plus one harder one is plenty, and it won't cost you strength."
+      "body": "Most endurance athletes do about 80% of their cardio easy and 20% hard. For lifters, two or three easy sessions a week plus one harder one is a solid start."
     }
   ],
-  "source": "ACSM's Guidelines for Exercise Testing and Prescription, 11th ed., 2021 (intensity zones); Seiler, 2010, Int J Sports Physiol Perform (training intensity distribution in endurance athletes); Tanaka et al., 2001, J Am Coll Cardiol (age-predicted maximal heart rate); Reed & Pipe, 2014, Ann Fam Med (the talk test)"
+  "source": "Zones 1 to 5: a common coaching split by % of max heart rate; Seiler, 2010, Int J Sports Physiol Perform (training intensity distribution in endurance athletes); Tanaka et al., 2001, J Am Coll Cardiol (age-predicted maximal heart rate); Reed & Pipe, 2014, Ann Fam Med (the talk test)"
 }
