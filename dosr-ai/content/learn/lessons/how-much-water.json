@@ -25,14 +25,14 @@
         {
           "upTo": 48,
           "label": "Low",
-          "title": "Below most adults' needs",
-          "body": "Many people get by here, but most adults need more, especially if they train."
+          "title": "Below the guidelines",
+          "body": "Below what the guidelines suggest. Fine for some, but most active adults drink more."
         },
         {
           "upTo": 72,
           "label": "Some",
           "title": "The old 8 glasses",
-          "body": "64 oz is the famous rule. It's a fine floor, but under the guidelines for most men."
+          "body": "64 oz is the famous rule. It's a fair floor, but under the guidelines for most adults."
         },
         {
           "upTo": 104,
@@ -51,7 +51,7 @@
     {
       "type": "text",
       "title": "Training adds to it",
-      "body": "Sweat rates in exercise run from about half a liter to over two liters an hour, depending on heat, effort and your body. That's why your goal adds water on training days. Thirst and pale urine tell you if the number fits you."
+      "body": "Sweat rates in exercise run from about half a liter to 2 liters an hour, depending on heat, effort and your body. That's why your goal adds water on training days. Thirst and pale urine tell you if the number fits you."
     }
   ],
   "action": {

@@ -15,7 +15,7 @@
         {
           "label": "Not at all",
           "title": "That's the myth",
-          "body": "Caffeine makes you pee a bit more, but nowhere near enough to cancel the water in the cup."
+          "body": "A normal amount of coffee doesn't dry you out. Studies found it hydrates about like water for regular drinkers."
         },
         {
           "label": "Mostly",
@@ -26,7 +26,7 @@
         {
           "label": "Fully",
           "title": "Close, but play it safe",
-          "body": "It's near enough that counting part of it is a fair middle ground, which is what DOSR-AI does by default."
+          "body": "For regular coffee drinkers, a few cups a day hydrate about as well as water. Counting part of it is just a cautious default, which is what DOSR-AI does."
         }
       ]
     },

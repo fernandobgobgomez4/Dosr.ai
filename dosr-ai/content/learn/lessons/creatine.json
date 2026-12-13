@@ -16,7 +16,7 @@
     {
       "type": "text",
       "title": "What it does for lifters",
-      "body": "With training, it helps you squeeze out a rep or two more per set, and over weeks that adds up to a bit more strength and muscle. It works best for people who eat little meat, since they start with lower stores."
+      "body": "With training, it helps you get a bit more out of hard sets, and over weeks that adds up to a bit more strength and muscle. People who eat little meat start with lower stores, so they may see a bigger boost."
     },
     {
       "type": "scale",
@@ -24,7 +24,7 @@
       "options": [
         { "label": "Daily", "title": "Right: take it every day", "body": "It works by building up in the muscle over a few weeks, so the habit matters more than the timing. Before or after the gym both work.", "sweet": true },
         { "label": "Loading", "title": "Optional", "body": "A loading week fills the stores faster. Skipping it gets you to the same place in about a month." },
-        { "label": "Water weight", "title": "A little, inside the muscle", "body": "Expect a small jump on the scale early on. It's water stored in the muscle, not fat or bloating under the skin." }
+        { "label": "Water weight", "title": "A little, inside the muscle", "body": "Expect the scale to go up a bit early on. Most of it is water pulled into the muscle, not fat." }
       ]
     },
     {

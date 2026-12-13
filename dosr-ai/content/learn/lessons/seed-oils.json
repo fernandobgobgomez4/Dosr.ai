@@ -18,19 +18,19 @@
       "title": "Where do most seed oils in a diet come from?",
       "options": [
         { "label": "Cooking", "title": "A small share", "body": "A spoon of oil in a pan at home is a small part of most people's intake." },
-        { "label": "Processed food", "title": "Right: most of it", "body": "Fried food, fast food and packaged snacks carry most of it. That's why cutting seed oils usually means cutting those foods.", "sweet": true },
+        { "label": "Processed food", "title": "Often the biggest share", "body": "Fried food, fast food and packaged snacks are big sources for many people. That's why cutting seed oils usually means cutting those foods.", "sweet": true },
         { "label": "Salad dressing", "title": "Some", "body": "Bottled dressings and mayo add up, but less than fried and packaged food." }
       ]
     },
     {
       "type": "text",
       "title": "What the research shows",
-      "body": "Large reviews find that swapping butter and other saturated fats for these oils lowers LDL cholesterol and heart-disease risk. Claims that they cause hormone problems or acne haven't held up in human studies so far."
+      "body": "Large reviews find that swapping butter and other saturated fats for these oils lowers LDL cholesterol and heart-disease risk."
     },
     {
       "type": "text",
       "title": "Why skipping them can still help",
-      "body": "People who skip seed oils end up eating far less fried and ultra-processed food, and that part is well supported: in a controlled study, people on ultra-processed diets ate about 500 more calories a day without noticing. Cooking at home with olive oil gets you both."
+      "body": "Skipping seed oils usually means skipping fried and packaged food, and that part is well supported: in a controlled study, people on an ultra-processed diet ate about 500 more calories a day. Cooking at home with olive oil gets you both."
     }
   ],
   "action": { "kind": "open", "label": "Log a meal", "route": "/more/quick-log", "done": "Opened Quick log" },

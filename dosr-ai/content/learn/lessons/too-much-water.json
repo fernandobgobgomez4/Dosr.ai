@@ -24,7 +24,7 @@
       "zones": [
         { "upTo": 0.5, "label": "Little", "title": "You kept up", "body": "What you drank roughly matched what you sweated. Keep doing what you did." },
         { "upTo": 2, "label": "Some", "title": "Drink it back over the next hours", "body": "Sports guidelines say about 24 oz for every pound lost, since you keep peeing some out while you rehydrate." },
-        { "upTo": 3.5, "label": "A lot", "title": "Near the 2% line", "body": "For a 180 lb person, 3.6 lb is 2% of body weight, where performance starts to slip. Drink more during the next session." },
+        { "upTo": 3.5, "label": "A lot", "title": "Near the 2% line", "body": "For a 180 lb person, 3.6 lb is 2% of body weight, where endurance starts to slip. Drink more during the next session." },
         { "upTo": 5, "label": "Too much", "title": "Past 2% for most people", "body": "Bring water to the next session and sip through it. Heat and long sessions are usually the reason." }
       ]
     },
@@ -36,7 +36,7 @@
     {
       "type": "text",
       "title": "Who it actually happens to",
-      "body": "It's rare in normal life. It shows up in long endurance events: in one Boston Marathon study, 13% of finishers had low blood sodium, and gaining weight during the race was the biggest warning sign. The fix is simple: drink to thirst, and don't force fluids beyond it."
+      "body": "It's rare in normal life. It shows up in long endurance events: in one Boston Marathon study, 13% of tested runners had low blood sodium. The biggest warning signs were gaining weight during the race and finishing in over 4 hours. The fix is simple: drink to thirst, and don't force fluids beyond it."
     }
   ],
   "action": { "kind": "open", "label": "Check my water goal", "route": "/more/water", "done": "Opened Water" },
