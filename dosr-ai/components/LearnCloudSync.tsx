@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/SessionContext';
-import { noteSync, syncGen, useSyncRetry } from '../lib/syncHealth';
+import { noteSettled, noteSync, syncGen, useSyncRetry } from '../lib/syncHealth';
 import { reviveLearnProgress, useLearnProgress } from '../lib/learn/progress';
 
 const TABLE = 'learn_progress';
@@ -42,6 +42,8 @@ export function LearnCloudSync() {
         mergeCloud(cloud);
         // What the account holds now; the push below only sends when the phone differs.
         lastSent.current = data ? JSON.stringify(cloud) : '';
+        // The phone held nothing the account lacks: a stored "Not synced" clock is stale (E1 12-13).
+        noteSettled(TAG, lastSent.current !== '' && lastSent.current === JSON.stringify(progress) ? lastSent.current : '');
         setPulledFor(uid);
       } catch {
         // Offline: try again next app start.

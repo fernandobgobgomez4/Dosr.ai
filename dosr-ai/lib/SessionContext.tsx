@@ -820,7 +820,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // so nothing is re-pushed (revivePlan's key order never matches the raw local object).
       const pushLocal = cloud != null && (local.updatedAt > cloud.updatedAt || fillLevel);
       gymPlanSnapshotRef.current = !cloud ? '' : JSON.stringify(pushLocal ? cloud : applied);
-      noteSettled('gymPlan', gymPlanSnapshotRef.current);
+      noteSettled('gymPlan', pushLocal ? '' : gymPlanSnapshotRef.current); // a newer local plan is still owed
       setGymPlanSyncReady(true);
     })();
     (async () => {
