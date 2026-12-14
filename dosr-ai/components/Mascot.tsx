@@ -23,7 +23,13 @@ import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay,
 import { useCalmMotion, stopLoop } from '../lib/useCalmMotion';
 import { useRouter, usePathname } from 'expo-router';
 import { PandaFigure, usePanda } from './Panda';
-import { KumaCloset, takeAnnouncedOutfit, useKumaCloset } from './KumaCloset';
+import { announceOutfit, hasAnnouncedOutfit, KumaCloset, NEW_OUTFITS, NEWS_LINE, takeAnnouncedOutfit, useKumaCloset, useKumaNews } from './KumaCloset';
+import { useRevenueCat } from '../lib/RevenueCatContext';
+import { useGymBusy } from '../lib/gymSession';
+import { graceActive, useGraceMark } from '../lib/progressGrace';
+import { useLiteSheetOpen } from '../lib/liteSheetOpen';
+import { useSheetComing } from '../lib/sheetComing';
+import { useUpdateCardUp } from './UpdateNudge';
 import type { OutfitId } from '../lib/kuma';
 import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
@@ -372,10 +378,47 @@ export function MascotCorner() {
     return () => clearTimeout(t);
   }, [onHome, hidden, coachFoundHydrated, hintDayHydrated, coachFound, firstWeek, giftWaiting, hintDay, today, setHintDay, say]);
 
+  // New in the vault (D11, 12-14): Pro and trial accounts hear once, on Home, that Night Shift and Caped
+  // Kuma are in; the next tap on him or the bubble opens the vault on them. Never on an open that has the
+  // welcome gift or the Progress grace note (C12), never over the paywall, Pro welcome, Gym Mode or the tour.
+  const { isPro, entitlementsKnown, entitlementsFor, paywallVisible, welcomeVisible } = useRevenueCat();
+  // Only once RevenueCat answers for THIS account (as ProgressGraceNote): never the last account's Pro.
+  const { mark: graceMark, userId: sessionUser } = useGraceMark();
+  const identified = entitlementsKnown && !!sessionUser && (entitlementsFor === sessionUser || entitlementsFor === '*');
+  const liteOpen = useLiteSheetOpen();
+  const sheetComing = useSheetComing();
+  const updateUp = useUpdateCardUp();
+  // E28: a tap opens Kuma's sheet (Ask Kuma + his closet). Declared here so the news can wait for it.
+  const [sheet, setSheet] = useState(false);
+  const gymBusy = useGymBusy();
+  const [news, setNews, newsHydrated] = useKumaNews();
+  const giftThisRun = useRef<{ user: string; gift: boolean }>({ user: userId, gift: false });
+  if (giftThisRun.current.user !== userId) giftThisRun.current = { user: userId, gift: false };
+  if (giftWaiting) giftThisRun.current.gift = true;
+  const [graceSeen, , graceSeenHydrated] = usePersistentState<boolean>(scopedKey('progressGraceSeen', userId), false);
+  const graceSeenAtLaunch = useRef<{ user: string; seen: boolean } | null>(null);
+  if (graceSeenHydrated && graceSeenAtLaunch.current?.user !== userId) graceSeenAtLaunch.current = { user: userId, seen: graceSeen };
+  const graceNoteThisRun = graceActive(graceMark) && graceSeenAtLaunch.current?.seen === false;
+  const newsDue =
+    onHome && !hidden && newsHydrated && !news.told && closetHydrated && closet.welcomed && !giftThisRun.current.gift &&
+    identified && isPro && graceSeenHydrated && !graceNoteThisRun && !paywallVisible && !welcomeVisible && !gymBusy && !tour.active &&
+    // Every other launch notice waits for these too; and he never talks over his own line (an unlock).
+    !liteOpen && !sheetComing && !updateUp && !sheet && !bubble && !hasAnnouncedOutfit();
+  useEffect(() => {
+    if (!newsDue) return;
+    const t = setTimeout(() => {
+      if (isTourEventsActive()) return;
+      setNews((prev) => ({ ...prev, told: true }));
+      announceOutfit(NEW_OUTFITS[0]);
+      say(NEWS_LINE, { urgent: true, pose: 'proud', duration: 6000 });
+    }, 3000);
+    return () => clearTimeout(t);
+    // setNews and say are stable; newsDue flipping is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newsDue]);
+
   // Set before the early return so the hook order never changes.
   const shrugging = useRef(false);
-  // E28: a tap opens Kuma's sheet (Ask Kuma + his closet); the closet's unlocks land while he's on screen.
-  const [sheet, setSheet] = useState(false);
   // After "New in my vault…", the next tap opens the vault centred on that outfit (E35).
   const [focus, setFocus] = useState<OutfitId | null>(null);
   if (hidden) return null;
@@ -418,7 +461,7 @@ export function MascotCorner() {
         {bubble && (
           <Animated.View entering={FadeIn.duration(MOTION.duration.nav)} exiting={FadeOut.duration(MOTION.duration.fast)}>
             <Pressable
-              onPress={dismissBubble}
+              onPress={() => (bubble.text === NEWS_LINE ? onTap() : dismissBubble())}
               style={[styles.bubble, { backgroundColor: colors.card, borderColor: colors.emLine }]}
             >
               <Text style={[styles.bubbleText, { color: colors.text }]}>{bubble.text}</Text>

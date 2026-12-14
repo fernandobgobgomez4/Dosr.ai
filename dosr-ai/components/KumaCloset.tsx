@@ -45,6 +45,24 @@ export function takeAnnouncedOutfit(): OutfitId | null {
   announced = null;
   return id;
 }
+/** Kuma says something about an outfit: the next tap on him (or his bubble) opens the vault on it. */
+export function announceOutfit(id: OutfitId) {
+  announced = id;
+}
+export function hasAnnouncedOutfit(): boolean {
+  return announced != null;
+}
+
+// New in 1.1 (D11, 12-14): the two Pro outfits E8 added. Every account sees a NEW mark on their pods until
+// it has looked at them in the vault; Pro and trial accounts also get one line from Kuma, once
+// (MascotCorner). Stored per account on this device, like the closet itself.
+export const NEW_OUTFITS: OutfitId[] = ['nightshift', 'caped'];
+export const NEWS_LINE = 'New in my vault: Night Shift and Caped Kuma. Tap me to see them.';
+export type KumaNews = { told?: boolean; viewed?: OutfitId[] };
+export function useKumaNews() {
+  const { userId } = useLocalUserId();
+  return usePersistentState<KumaNews>(scopedKey('kumaNews', userId), {});
+}
 
 /** The stored closet, read-only: what he's wearing (Panda's full-body poses swap to it once art exists). */
 export function useKumaWearing(): OutfitId | null {
@@ -253,7 +271,8 @@ function Stage({ w, h, color, art, size }: { w: number; h: number; color: string
 // when it's open (the centre one breathes slowly). A locked pod is a CRYO pod (E36): cold light behind a
 // blurred navy silhouette (you can make out the shape, not the outfit), ice thick at the bottom and rimed
 // at the edges, a few fracture lines, a cyan rim. Earning one thaws the ice over 1.6 s.
-function Pod({ o, index, open, centre, near, worn, calm, onPress }: { o: Outfit; index: number; open: boolean; centre: boolean; near: boolean; worn: boolean; calm: boolean; onPress: () => void }) {
+function Pod({ o, index, open, centre, near, worn, fresh, calm, onPress }: { o: Outfit; index: number; open: boolean; centre: boolean; near: boolean; worn: boolean; fresh: boolean; calm: boolean; onPress: () => void }) {
+  const k = useKit();
   const art = outfitArt(o.id, 'proud');
   const pro = o.rule === 'pro';
   // The fracture lines mirror on every other pod so the row doesn't look stamped.
@@ -283,7 +302,7 @@ function Pod({ o, index, open, centre, near, worn, calm, onPress }: { o: Outfit;
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: centre }}
-      accessibilityLabel={`${o.name}, ${state}`}
+      accessibilityLabel={`${o.name}, ${state}${fresh ? ', new' : ''}`}
       feel="none"
       style={{ width: POD_W, height: POD_H }}
     >
@@ -361,6 +380,12 @@ function Pod({ o, index, open, centre, near, worn, calm, onPress }: { o: Outfit;
             <Icon name="lock" size={12} color={FROST.mist} strokeWidth={2.6} />
           </View>
         )}
+        {/* New in 1.1 (D11): a still tag on the plinth until he has looked at it. No motion, so calm needs nothing. */}
+        {fresh && (
+          <View pointerEvents="none" style={{ position: 'absolute', bottom: 7 /* own geometry: centred on the 34 px plinth */, alignSelf: 'center', height: 20, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.pill, backgroundColor: k.accent, justifyContent: 'center' }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1, color: k.onAccent }}>NEW</Text>
+          </View>
+        )}
         {!open && pro && (
           <View pointerEvents="none" style={{ position: 'absolute', top: SPACE.md, alignSelf: 'center', height: 22, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.pill, backgroundColor: A.amber, flexDirection: 'row', alignItems: 'center', gap: 4 /* own geometry: tag icon gap */ }}>
             <Icon name="lock" size={10} color={A.ink} strokeWidth={3} />
@@ -391,6 +416,25 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
   const isOpen = (o: Outfit) => closet.unlocked.includes(o.id);
   const wearing = OUTFITS[wornIdx] ?? null;
   const earned = closet.unlocked.length;
+  // NEW marks: a pod he centres in the vault counts as seen. The marks stay up while the sheet is open
+  // (so he sees which ones they were) and are gone the next time.
+  const [news, setNews, newsHydrated] = useKumaNews();
+  // Frozen once the stored list has loaded, so a mark never blinks off mid-visit.
+  const [freshAtOpen, setFreshAtOpen] = useState<OutfitId[] | null>(null);
+  useEffect(() => {
+    if (newsHydrated && freshAtOpen === null) setFreshAtOpen(NEW_OUTFITS.filter((id) => !(news.viewed ?? []).includes(id)));
+  }, [newsHydrated, freshAtOpen, news.viewed]);
+  const looked = useRef(new Set<OutfitId>());
+  useEffect(() => {
+    if (screen === 1 && freshAtOpen?.includes(OUTFITS[idx].id)) looked.current.add(OUTFITS[idx].id);
+  }, [screen, idx, freshAtOpen]);
+  useEffect(() => () => {
+    if (!looked.current.size) return;
+    const ids = [...looked.current];
+    setNews((prev) => ({ ...prev, viewed: [...new Set([...(prev.viewed ?? []), ...ids])] }));
+    // On close only; setNews is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const page = useSharedValue(screen === 1 ? -W : 0);
   const track = useSharedValue((W - POD_W) / 2 - idx * (POD_W + POD_GAP));
@@ -490,6 +534,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
                       centre={i === idx}
                       near={Math.abs(i - idx) === 1}
                       worn={closet.wearing === o.id}
+                      fresh={!!freshAtOpen?.includes(o.id)}
                       calm={calm}
                       onPress={() => { if (i === idx) podTap(); else { haptic('tick'); setIdx(i); } }}
                     />
