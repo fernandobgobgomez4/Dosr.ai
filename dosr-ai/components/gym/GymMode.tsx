@@ -57,6 +57,7 @@ import { CardioSheet } from '../lifts/CardioSheet';
 
 import { canUndoSet, UNDO_SET_MS, useGymActions } from './useGymActions';
 import { SplitSetupSheet } from './SplitSetup';
+import { useSheetView } from '../../lib/analytics';
 
 /** Search words that keep the Cardio row in Add a lift (cardio isn't in the lift list itself). */
 const CARDIO_WORDS = ['cardio', 'walk', 'walking', 'run', 'running', 'bike', 'cycling', 'incline', 'treadmill', 'row', 'rowing', 'stairs', 'stairmaster', 'elliptical', 'jog'];
@@ -134,6 +135,7 @@ export function GymHost() {
 // ─────────────────────────────────────────────────────────────────────────────
 type GymSheet = null | 'swap' | 'plan' | 'end' | 'pick' | 'add' | 'split' | 'cardio';
 function GymScreen() {
+  useSheetView('gym_mode');
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const g = useGym();

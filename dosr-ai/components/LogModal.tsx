@@ -53,6 +53,7 @@ import { commaToDot, parseNum } from '../lib/numericField';
 
 import { AppTextInput, FocusBox } from './Input';
 import { Btn, useOnAccent } from './nutrition/kit';
+import { useSheetView } from '../lib/analytics';
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 // iOS won't present a Modal while another is still dismissing (Home uses the same beat).
 const MODAL_HANDOFF_MS = 450;
@@ -140,6 +141,7 @@ export function LogModal({
   /** Drawn over the shade, under the sheet: Home's played Ace, lifted at its spot in the hand. */
   above?: React.ReactNode;
 }) {
+  useSheetView('log_dose');
   const { colors } = useTheme();
   const onAccent = useOnAccent();
   const router = useRouter();

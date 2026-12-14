@@ -9,6 +9,7 @@
 // No key (dev, web, a build without EXPO_PUBLIC_POSTHOG_KEY) = every call is a no-op.
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
+import { useSegments } from 'expo-router';
 import PostHog from 'posthog-react-native';
 import { useLiftSessions, useFoodLogs, useDoses, usePrefs } from './AppDataContext';
 
@@ -63,6 +64,10 @@ export type PaywallSkipReason =
 export type CoachReportReason = 'unsafe' | 'offensive' | 'other';
 
 type Events = {
+  // Which screen is up (E6, 12-13), so a funnel can show where people leave. `screen` is the route's
+  // file pattern ('learn/[id]', 'more/food', 'home'), never an id or a value, or a big sheet that acts
+  // as a screen ('sheet/gym_mode', 'sheet/log_dose', 'sheet/kuma_closet'). Sent once per change.
+  screen_view: { screen: string };
   onboarding_step: { step: string; index: number };
   onboarding_done: undefined;
   paywall_shown: { variant: string; placement: PaywallPlacement };
@@ -186,6 +191,55 @@ export function useLogEvents() {
   useEffect(() => scan('lift', liftSessions.map((s) => s.id)), [liftSessions.length, hydrated]);
   useEffect(() => scan('meal', nutritionLogs.map((l) => l.id)), [nutritionLogs.length, hydrated]);
   /* eslint-enable react-hooks/exhaustive-deps */
+}
+
+// ── Screen views (E6, 12-13) ────────────────────────────────────────────────
+// The route comes from useSegments, which gives the route FILE pattern ('[id]', not the id), with
+// groups like '(tabs)' and 'index' dropped. A big sheet that acts as a screen covers the route while
+// it's mounted; when it closes, the route under it is sent again (that's where they went back to).
+// The paywall has its own paywall_view events, so it isn't one of these.
+// Nothing is sent until the startup gate has put them on their first real screen: the app always
+// starts on Home under the splash, so without the wait every new install would "reach Home" first.
+export type SheetScreen = 'gym_mode' | 'log_dose' | 'kuma_closet';
+let screensReady = false;
+let routeScreen = '';
+const openSheets: SheetScreen[] = [];
+let lastScreen = '';
+function sendScreen() {
+  const top = openSheets[openSheets.length - 1];
+  const screen = top ? `sheet/${top}` : routeScreen;
+  if (!screensReady || !screen || screen === lastScreen) return;
+  lastScreen = screen;
+  track('screen_view', { screen });
+}
+/** 'learn/[id]' for /learn/sets-reps-rest, 'home' for the Home tab. */
+export function screenFromSegments(segments: readonly string[]): string {
+  const parts = segments.filter((p) => !(p.startsWith('(') && p.endsWith(')')) && p !== 'index');
+  return parts.length ? parts.join('/') : 'home';
+}
+/** Mounted once in the root layout. `ready` = the launch splash is done (the gate has routed them). */
+export function ScreenViews({ ready }: { ready: boolean }) {
+  const screen = screenFromSegments(useSegments());
+  useEffect(() => {
+    if (!ready) return;
+    screensReady = true;
+    routeScreen = screen;
+    sendScreen();
+  }, [screen, ready]);
+  return null;
+}
+/** Call at the top of a sheet that acts as a screen; it counts as open while mounted. */
+export function useSheetView(name: SheetScreen) {
+  useEffect(() => {
+    openSheets.push(name);
+    sendScreen();
+    return () => {
+      const i = openSheets.lastIndexOf(name);
+      if (i >= 0) openSheets.splice(i, 1);
+      // A tick later, so a close that also navigates (Kuma's "Ask") sends the new screen, not the old one.
+      setTimeout(sendScreen, 0);
+    };
+  }, [name]);
 }
 
 /** Mounted once in the root layout, inside AppDataProvider. Renders nothing. */
