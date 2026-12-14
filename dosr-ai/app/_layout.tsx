@@ -531,7 +531,7 @@ function RootLayout() {
                           <DialogHost />
                           <MilestoneMoments />
                           <LogEvents />
-                          <ScreenViews />
+                          <ScreenViews ready={splashDone} />
                           <TrialReminderWatcher />
                           <ReminderAsk />
                           <WelcomeBack />

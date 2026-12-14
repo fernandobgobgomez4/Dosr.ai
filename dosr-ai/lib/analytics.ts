@@ -198,13 +198,17 @@ export function useLogEvents() {
 // groups like '(tabs)' and 'index' dropped. A big sheet that acts as a screen covers the route while
 // it's mounted; when it closes, the route under it is sent again (that's where they went back to).
 // The paywall has its own paywall_view events, so it isn't one of these.
+// Nothing is sent until the startup gate has put them on their first real screen: the app always
+// starts on Home under the splash, so without the wait every new install would "reach Home" first.
 export type SheetScreen = 'gym_mode' | 'log_dose' | 'kuma_closet';
+let screensReady = false;
 let routeScreen = '';
-let sheetScreen: SheetScreen | null = null;
+const openSheets: SheetScreen[] = [];
 let lastScreen = '';
 function sendScreen() {
-  const screen = sheetScreen ? `sheet/${sheetScreen}` : routeScreen;
-  if (!screen || screen === lastScreen) return;
+  const top = openSheets[openSheets.length - 1];
+  const screen = top ? `sheet/${top}` : routeScreen;
+  if (!screensReady || !screen || screen === lastScreen) return;
   lastScreen = screen;
   track('screen_view', { screen });
 }
@@ -213,23 +217,27 @@ export function screenFromSegments(segments: readonly string[]): string {
   const parts = segments.filter((p) => !(p.startsWith('(') && p.endsWith(')')) && p !== 'index');
   return parts.length ? parts.join('/') : 'home';
 }
-/** Mounted once in the root layout. Renders nothing. */
-export function ScreenViews() {
+/** Mounted once in the root layout. `ready` = the launch splash is done (the gate has routed them). */
+export function ScreenViews({ ready }: { ready: boolean }) {
   const screen = screenFromSegments(useSegments());
   useEffect(() => {
+    if (!ready) return;
+    screensReady = true;
     routeScreen = screen;
     sendScreen();
-  }, [screen]);
+  }, [screen, ready]);
   return null;
 }
 /** Call at the top of a sheet that acts as a screen; it counts as open while mounted. */
 export function useSheetView(name: SheetScreen) {
   useEffect(() => {
-    sheetScreen = name;
+    openSheets.push(name);
     sendScreen();
     return () => {
-      if (sheetScreen === name) sheetScreen = null;
-      sendScreen();
+      const i = openSheets.lastIndexOf(name);
+      if (i >= 0) openSheets.splice(i, 1);
+      // A tick later, so a close that also navigates (Kuma's "Ask") sends the new screen, not the old one.
+      setTimeout(sendScreen, 0);
     };
   }, [name]);
 }
