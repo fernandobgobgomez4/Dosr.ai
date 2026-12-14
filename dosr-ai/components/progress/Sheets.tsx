@@ -111,6 +111,16 @@ export async function pickProgressPhoto(
   return { id, date: day, dated: source === 'camera' || !!taken };
 }
 
+/** Remove a photo for good (an Undo with no 5 s window): the entry, the local file and the cloud copy,
+ *  or the next pull brings it back (11-19). Shared by the check-in and the free photo sheet. */
+function dropProgressPhoto(photos: ReturnType<typeof useBodyLogs>['progressPhotos'], setProgressPhotos: ReturnType<typeof useBodyLogs>['setProgressPhotos'], id: string) {
+  const p = photos.find((x) => x.id === id);
+  setProgressPhotos((prev) => prev.filter((x) => x.id !== id));
+  if (!p) return;
+  if (p.dataUrl.startsWith('file://')) FileSystem.deleteAsync(p.dataUrl, { idempotent: true }).catch(() => {});
+  void deleteProgressPhotoCloud(p);
+}
+
 /** Move a photo to the day it was really taken, with that day's weight. */
 export function redateProgressPhoto(setProgressPhotos: ReturnType<typeof useBodyLogs>['setProgressPhotos'], id: string, date: string, weightKg: number | null) {
   setProgressPhotos((prev) => prev.map((p) => (p.id === id ? { ...p, date, weightKg } : p)));
@@ -176,11 +186,7 @@ export function CheckInSheet({ last, editing, onSave, onClose }: { last?: CheckI
   // Undo here is final (no 5 s window): drop the local file and the cloud copy too, or the
   // next pull brings the photo back (11-19).
   const undoPhoto = (id: string) => {
-    const p = progressPhotos.find((x) => x.id === id);
-    setProgressPhotos((prev) => prev.filter((x) => x.id !== id));
-    if (!p) return;
-    if (p.dataUrl.startsWith('file://')) FileSystem.deleteAsync(p.dataUrl, { idempotent: true }).catch(() => {});
-    void deleteProgressPhotoCloud(p);
+    dropProgressPhoto(progressPhotos, setProgressPhotos, id);
   };
   const today = useToday();
   const date = editing?.date ?? today;
@@ -260,6 +266,61 @@ export function CheckInSheet({ last, editing, onSave, onClose }: { last?: CheckI
       )}
       {!sane && <Text style={[s.hint, { color: colors.amber }]}>That number looks off. Check the unit.</Text>}
       <PrimaryBtn label={editing ? 'Update check-in' : 'Save check-in'} on={any && sane} onPress={save} />
+    </PSheet>
+  );
+}
+
+/** Free account, the deck's photo card (D10, his C21): take and save a progress photo (it keeps the
+ *  flame), without the time-lapse. "Compare then and now" is the Pro part: it opens the paywall. */
+export function PhotoSheet({ onCompare, onClose }: { onCompare: () => void; onClose: () => void }) {
+  const { colors } = useTheme();
+  const { weights, progressPhotos, setProgressPhotos } = useBodyLogs();
+  const win = useWinFeedback();
+  const today = useToday();
+  const lastKg = weights.length ? weights[weights.length - 1].kg : null;
+  const photoKg = (d: string) => (d === today ? lastKg : weightOnDay(weights, d));
+  const [photoId, setPhotoId] = useState<string | null>(null);
+  // A library photo with no date in it: ask when it was taken (C6 #13).
+  const [askDate, setAskDate] = useState<string | null>(null);
+  // Undo is final here, as in the check-in: drop the file and the cloud copy too (11-19).
+  const undoPhoto = (id: string) => {
+    dropProgressPhoto(progressPhotos, setProgressPhotos, id);
+  };
+  const done = () => {
+    haptic('success');
+    win.small({ title: 'Photo saved', body: 'Keeps your flame' });
+    onClose();
+  };
+
+  return (
+    <PSheet title="Progress photo" sub="Same spot, same light, once a week. Only you can see it." onClose={onClose}>
+      <View style={{ marginTop: SPACE.lg }}>
+        {photoId ? (
+          <View style={[s.row, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
+            <Text style={{ color: colors.emHi, fontFamily: fonts.semibold, fontSize: SIZE.sm, flex: 1 }}>Photo saved</Text>
+            <Pressable onPress={() => { undoPhoto(photoId); setPhotoId(null); setAskDate(null); }} hitSlop={8}><Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.xs }}>Undo</Text></Pressable>
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+            {(['camera', 'library'] as const).map((src) => (
+              <Pressable key={src} onPress={async () => { haptic('light'); const got = await pickProgressPhoto(setProgressPhotos, today, photoKg, src); if (got) { setPhotoId(got.id); setAskDate(got.dated ? null : got.date); } }} style={[s.row, { flex: 1, borderColor: colors.border, backgroundColor: colors.card, justifyContent: 'center' }]}>
+                <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{src === 'camera' ? 'Take photo' : 'From library'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </View>
+      {photoId && askDate != null && (
+        <View style={{ marginTop: SPACE.sm }}>
+          <Text style={[s.hint, { color: colors.mutedHi, marginBottom: SPACE.sm }]}>This photo has no date in it. When was it taken?</Text>
+          <DatePickerField value={askDate} onChange={(d) => { setAskDate(d); redateProgressPhoto(setProgressPhotos, photoId, d, photoKg(d)); }} />
+        </View>
+      )}
+      <KeepsFlame style={{ marginTop: SPACE.md }} />
+      <PrimaryBtn label="Done" on={!!photoId} onPress={done} />
+      <Pressable onPress={() => { haptic('light'); onClose(); onCompare(); }} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: SPACE.sm, minHeight: 44, justifyContent: 'center' }}>
+        <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>Compare your photos then and now ›</Text>
+      </Pressable>
     </PSheet>
   );
 }

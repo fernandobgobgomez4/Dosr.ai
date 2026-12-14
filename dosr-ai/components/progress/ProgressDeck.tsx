@@ -35,7 +35,7 @@ import { useProgress } from '../../lib/progress/useProgress';
 import { dosesOnSchedule, statusWord, trendSeries, type BladeId, type BladeResult } from '../../lib/progress/score';
 import { BLADE_BLURB } from '../../lib/progress/copy';
 import { prsWithin, summarise } from '../../lib/liftStats';
-import { CheckInSheet, KeepsFlame } from './Sheets';
+import { CheckInSheet, KeepsFlame, PhotoSheet } from './Sheets';
 import { photoAddedDay } from '../../lib/lifts';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useSession } from '../../lib/SessionContext';
@@ -51,6 +51,8 @@ const STACK_BLURB = 'Doses taken on schedule over the last four weeks, and your 
 /** The deck turns every TURN ms; a touch holds it for HOLD ms. */
 const TURN = 9000;
 const HOLD = 30000;
+// The photo sheet slides away before the paywall comes up (two modals at once drop the second on iOS).
+const MODAL_HANDOFF_MS = 450;
 /** The photo card stays out of the deck for this many days after a photo. */
 const PHOTO_REST_DAYS = 10;
 
@@ -525,6 +527,13 @@ export function ProgressHome() {
   const { P, today, cards } = useDeck();
   const [win, setWin] = useState<Area | null>(null);
   const [checkin, setCheckin] = useState(false);
+  // Free: the photo card takes and saves a photo; the time-lapse (then and now) is Pro (D10, C21).
+  const [photoSheet, setPhotoSheet] = useState(false);
+  // Compare waits for the sheet to slide away; decided when it fires (a purchase mid-sheet opens the time-lapse).
+  const handoff = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lockedNow = useRef(false);
+  useEffect(() => { lockedNow.current = locked; }, [locked]);
+  useEffect(() => () => { if (handoff.current) clearTimeout(handoff.current); }, []);
   const lastCheck = P.checkins[P.checkins.length - 1];
   // The photo card rests from the day the last photo was ADDED (C25), not the day in it.
   const lastPhoto = (progressPhotos || []).reduce((m, p) => { const d = photoAddedDay(p); return d > m ? d : m; }, '');
@@ -554,7 +563,7 @@ export function ProgressHome() {
         </View>
 
         {/* Free: a tap on an area card is the "click on it": the paywall, not the window. */}
-        {P.hydrated ? <Deck P={P} cards={cards} photoDue={photoDue} paused={!!win || checkin} locked={locked} onOpen={locked ? unlockFromCard : setWin} onPhoto={photos} /> : <View style={{ height: FACE + TAB * 3 }} />}
+        {P.hydrated ? <Deck P={P} cards={cards} photoDue={photoDue} paused={!!win || checkin || photoSheet} locked={locked} onOpen={locked ? unlockFromCard : setWin} onPhoto={locked ? () => { if (handoff.current) clearTimeout(handoff.current); setPhotoSheet(true); } : photos} /> : <View style={{ height: FACE + TAB * 3 }} />}
 
         {locked && checkInRow}
 
@@ -595,6 +604,7 @@ export function ProgressHome() {
           onClose={() => setCheckin(false)}
         />
       )}
+      {photoSheet && <PhotoSheet onCompare={() => { if (handoff.current) clearTimeout(handoff.current); handoff.current = setTimeout(() => (lockedNow.current ? unlock() : photos()), MODAL_HANDOFF_MS); }} onClose={() => setPhotoSheet(false)} />}
     </SafeAreaView>
   );
 }
