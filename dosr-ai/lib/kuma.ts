@@ -116,7 +116,7 @@ export const OUTFITS: Outfit[] = [
   { id: 'podium', name: 'Podium', rule: 'firstPr', line: 'Track jacket and a gold medal.', color: OUTFIT_COLOR.podium },
   { id: 'lab', name: 'Lab Coat', rule: 'pro', line: 'White coat and goggles. For the calculator crowd.', color: OUTFIT_COLOR.lab },
   { id: 'midnight', name: 'Midnight Runner', rule: 'pro', line: 'Reflective running kit for the dark-mile people.', color: OUTFIT_COLOR.midnight },
-  { id: 'dojo', name: 'Dojo', rule: 'pro', line: 'Indigo gi, black belt. Kuma is Japanese for bear.', color: OUTFIT_COLOR.dojo },
+  { id: 'dojo', name: 'Dojo', rule: 'pro', line: 'Indigo gi, black belt, straw kasa. Kuma is Japanese for bear.', color: OUTFIT_COLOR.dojo },
   { id: 'astro', name: 'Astronaut', rule: 'pro', line: 'Flight suit and mission patch. The long-game outfit.', color: OUTFIT_COLOR.astro },
   { id: 'nightshift', name: 'Night Shift', rule: 'pro', line: 'Armored plates, teal piping, a short cape. For the 5 a.m. crowd.', color: OUTFIT_COLOR.nightshift },
   { id: 'caped', name: 'Caped Kuma', rule: 'pro', line: 'Navy suit, cyan cape, hands on hips. Every rep counts.', color: OUTFIT_COLOR.caped },

@@ -205,11 +205,11 @@ export const THEMES: Record<string, Theme> = {
 export type AccentKey = keyof typeof ACCENTS;
 
 // Kuma's suit vault (E35, lab L4): one stand-in colour per outfit (the pod's backlight and the
-// platform's ring until each outfit's art lands), and the locked pod's frosted glass.
+// platform's ring, under the art), and the locked pod's frosted glass.
 export const OUTFIT_COLOR = {
   rookie: '#10b981', field: '#9a9a52', coach: '#3b82f6', photo: '#a78bfa', iron: '#ef4444',
   podium: '#eab308', lab: '#e4e4e7', midnight: '#22d3ee', dojo: '#6366f1', astro: '#cbd5e1',
-  nightshift: '#0891b2', caped: '#1d4ed8', // E8: from the art (teal piping on steel; navy suit)
+  nightshift: '#64748b', caped: '#1e40af', // E8: from the art (gunmetal armour; deep navy suit), apart from Midnight's cyan
 } as const;
 // The locked pod is a cryo pod (E36): cold ice over a navy silhouette, white rime, a cyan rim light.
 export const FROST = {
