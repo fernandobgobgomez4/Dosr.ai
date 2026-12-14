@@ -90,8 +90,8 @@ export const UNLOCKS: Record<UnlockId, { how: string; need: (s: KumaStats) => [n
 //   peek     peeking over the tab bar, bottom right (same 300 x 285 frame as peek-neutral)
 //   avatar   the coach screen's header
 // E8 (12-14): one full-body image per outfit, assets/mascot/kuma-<id>.webp, 690 px (the closet stage's
-// 230 pt at 3x; same framing as proud.png), fills proud and avatar. No outfit has peek art yet: a
-// full-body image doesn't fit the peek frame, so the peek stays the plain panda (null).
+// 230 pt at 3x; same framing as proud.png), fills proud and avatar. E9: each outfit also has
+// a head-and-shoulders peek crop (kuma-<id>-peek.webp, 300 x 285, made by peek_crop.py beside the art).
 // Originals (1024 PNG) in vault WIKI/Dosr-AI/labs/kuma/art/. The image imports live in lib/kumaArt.ts
 // (outfitArt), so this file stays plain data the node checks can load.
 // A missing file = null = the plain pose (proud.png stands in, lit in the outfit's colour).

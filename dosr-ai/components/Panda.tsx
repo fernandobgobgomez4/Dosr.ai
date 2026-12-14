@@ -442,8 +442,11 @@ export function PandaFigure({ home, sweatband }: { home: boolean; sweatband: boo
 
   const peekPose: Pose = playing?.kind === 'peek' ? playing.pose : idle.pose;
   // The Home peek is a hero spot (C22): on Home, with an outfit on and its peek art in, his resting
-  // faces (neutral, blink, look) are the dressed peek, one image until per-pose art exists. The chew
-  // (the meal reaction), sad and asleep stay the plain panda, and so does every other screen.
+  // faces (neutral, blink, look) are the dressed peek, one image until per-pose art exists (E9: the
+  // crop's eyes are the happy closed ones, so a blink changes nothing, and a look doesn't mirror him:
+  // the outfits' props are one-sided and Caped Kuma's head sits off-centre for his cape). The
+  // chew (the meal reaction), sad, asleep and the workout sweatband stay the plain panda, so those
+  // reactions still read, and so does every other screen.
   const peekArt = outfitArt(useKumaWearing(), 'peek');
   const dressed = home && peekArt && (peekPose === 'peek-neutral' || peekPose === 'peek-blink' || peekPose === 'peek-look');
   const hidePeek = playing?.kind === 'pop' || playing?.kind === 'run';
@@ -453,7 +456,7 @@ export function PandaFigure({ home, sweatband }: { home: boolean; sweatband: boo
       <Animated.View style={{ opacity: hidePeek ? 0 : 1 }}>
         <Image
           source={dressed ? peekArt : IMG[sweatband && peekPose === 'peek-neutral' ? 'peek-sweatband' : peekPose]}
-          style={[styles.peek, idle.flip && !playing ? { transform: [{ scaleX: -1 }] } : null]}
+          style={[styles.peek, idle.flip && !playing && !dressed ? { transform: [{ scaleX: -1 }] } : null]}
           resizeMode="contain"
         />
       </Animated.View>
