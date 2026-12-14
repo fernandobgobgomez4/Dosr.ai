@@ -60,7 +60,7 @@ import { supabase } from '../../lib/supabase';
 import { deviceTimeZone, localDateStr } from '../../lib/dates';
 import { Mascot, type MascotPose } from '../../components/Mascot';
 import { KumaCloset, useKumaWearing } from '../../components/KumaCloset';
-import { outfitArt } from '../../lib/kuma';
+import { outfitArt } from '../../lib/kumaArt';
 import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 import { Icon, type IconName } from '../../components/Icon';
 

@@ -4,14 +4,14 @@ let failed = 0;
 const ok = (name: string, cond: boolean) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}`); if (!cond) failed++; };
 const zero = { joined: 0, logs: 0, plan: 0, photos: 0, streak: 0, prs: 0 };
 
-ok('ten outfits: six earned, four Pro', OUTFITS.length === 10 && OUTFITS.filter((o) => o.rule === 'pro').length === 4);
-ok('ids are unique', new Set(OUTFITS.map((o) => o.id)).size === 10);
+ok('twelve outfits: six earned, six Pro', OUTFITS.length === 12 && OUTFITS.filter((o) => o.rule === 'pro').length === 6);
+ok('ids are unique', new Set(OUTFITS.map((o) => o.id)).size === 12);
 ok('nothing earned at zero', earnedNow(zero).length === 0);
 ok('joining earns Rookie', earnedNow({ ...zero, joined: 1 }).join() === 'rookie');
 ok('6 days of flame is not Iron Week, 7 is', !earnedNow({ ...zero, streak: 6 }).includes('iron') && earnedNow({ ...zero, streak: 7 }).includes('iron'));
-ok('Pro outfits never open by numbers', !earnedNow({ joined: 1, logs: 99, plan: 1, photos: 9, streak: 99, prs: 9 }).some((id) => ['lab', 'midnight', 'dojo', 'astro'].includes(id)));
+ok('Pro outfits never open by numbers', !earnedNow({ joined: 1, logs: 99, plan: 1, photos: 9, streak: 99, prs: 9 }).some((id) => ['lab', 'midnight', 'dojo', 'astro', 'nightshift', 'caped'].includes(id)));
 ok('every rule met = the six earned', earnedNow({ joined: 1, logs: 1, plan: 1, photos: 1, streak: 7, prs: 1 }).length === 6);
-ok('paid opens all ten', withUnlocks(EMPTY_CLOSET, zero, true).closet.unlocked.length === 10);
+ok('paid opens all twelve', withUnlocks(EMPTY_CLOSET, zero, true).closet.unlocked.length === 12);
 const kept = withUnlocks({ unlocked: ['iron', 'lab'], wearing: 'lab' }, zero, false);
 ok('earned stays earned (streak broke, subscription ended)', kept.closet.unlocked.join() === 'iron,lab' && kept.fresh.length === 0);
 ok('welcome puts Rookie on', openWelcome(EMPTY_CLOSET).wearing === 'rookie');

@@ -3,7 +3,7 @@
 //   onboardingLine() — his line on each onboarding page (call 1A: every page; 2B: on the compounds page
 //                      he only says "Optional. Skip it if you like.")
 //   REACTION_LINES   — what he says when you log (components/Panda.tsx plays the pose + chirp)
-//   OUTFITS          — the suit vault: ten outfits (six earned, four Pro), each with its rule and art slots
+//   OUTFITS          — the suit vault: twelve outfits (six earned, six Pro), each with its rule and art slots
 //
 // Rules from Alex's mascot spec stay: no line ever mentions an amount, and he never reacts to a dose or
 // compound log. Never the headband panda.
@@ -63,15 +63,15 @@ export const REACTION_LINES: Record<KumaReaction, string[]> = {
 };
 
 // ── The suit vault ───────────────────────────────────────────────────────────
-// Ten full outfits (E35, lab L4 QKyxNFEWL1VXxFtPuVTaXJ option A; names, art lines and stand-in colours
+// Twelve full outfits (E35; Night Shift and Caped Kuma added E8 12-14, lab L4 QKyxNFEWL1VXxFtPuVTaXJ option A; names, art lines and stand-in colours
 // in vault WIKI/Dosr-AI/labs/kuma/Outfit-Concepts-12-10.md):
-//   - six EARNED free, each by one rule (`UNLOCKS`); four PRO, opened by a paid subscription;
-//   - a paid subscription opens all ten; earned stays earned (a broken streak or an ended
+//   - six EARNED free, each by one rule (`UNLOCKS`); six PRO, opened by a paid subscription;
+//   - a paid subscription opens all twelve; earned stays earned (a broken streak or an ended
 //     subscription never takes one back: the closet stores them);
 //   - the rules are data: swap a rule here and nothing else changes.
 // The E30 ids (hoodie, bottle…) never shipped in a store build; `closetOf` still maps them, so a
 // test phone that had them keeps what it earned.
-export type OutfitId = 'rookie' | 'field' | 'coach' | 'photo' | 'iron' | 'podium' | 'lab' | 'midnight' | 'dojo' | 'astro';
+export type OutfitId = 'rookie' | 'field' | 'coach' | 'photo' | 'iron' | 'podium' | 'lab' | 'midnight' | 'dojo' | 'astro' | 'nightshift' | 'caped';
 /** What the vault counts. `joined` = the welcome gift was opened (1 once, for good). */
 export type KumaStats = { joined: number; logs: number; plan: number; photos: number; streak: number; prs: number };
 export type UnlockId = 'join' | 'firstLog' | 'plan' | 'firstPhoto' | 'flame7' | 'firstPr';
@@ -85,13 +85,16 @@ export const UNLOCKS: Record<UnlockId, { how: string; need: (s: KumaStats) => [n
   firstPr: { how: 'your first PR', need: (s) => [Math.min(s.prs, 1), 1] },
 };
 
-// ART SLOTS (one full image per outfit): the outfit shows only in his HERO spots; every other pose is
-// the plain panda. Per outfit, three files in assets/mascot/ (transparent PNG):
-//   kuma-<id>-proud.png   the vault pod, the platform, and his proud pop on Home
-//   kuma-<id>-peek.png    peeking over the tab bar, bottom right (same 300 x 285 frame as peek-neutral)
-//   kuma-<id>-avatar.png  the coach screen's header
+// ART SLOTS: the outfit shows only in his HERO spots; every other pose is the plain panda.
+//   proud    the vault pod, the platform, and his proud pop on Home
+//   peek     peeking over the tab bar, bottom right (same 300 x 285 frame as peek-neutral)
+//   avatar   the coach screen's header
+// E8 (12-14): one full-body image per outfit, assets/mascot/kuma-<id>.webp, 690 px (the closet stage's
+// 230 pt at 3x; same framing as proud.png), fills proud and avatar. No outfit has peek art yet: a
+// full-body image doesn't fit the peek frame, so the peek stays the plain panda (null).
+// Originals (1024 PNG) in vault WIKI/Dosr-AI/labs/kuma/art/. The image imports live in lib/kumaArt.ts
+// (outfitArt), so this file stays plain data the node checks can load.
 // A missing file = null = the plain pose (proud.png stands in, lit in the outfit's colour).
-// To add one: drop the file in and set its require() below.
 export type ArtSlot = 'proud' | 'peek' | 'avatar';
 export type Outfit = {
   id: OutfitId;
@@ -102,33 +105,29 @@ export type Outfit = {
   line: string;
   /** The pod's backlight and the platform's ring: the outfit reads before its art lands. */
   color: string;
-  art: Record<ArtSlot, number | null>;
 };
-const NO_ART = { proud: null, peek: null, avatar: null };
 
 export const OUTFITS: Outfit[] = [
-  { id: 'rookie', name: 'Rookie', rule: 'join', line: 'Team-issue welcome kit: hoodie, joggers, white trainers.', color: OUTFIT_COLOR.rookie, art: NO_ART },
-  { id: 'field', name: 'Field Notes', rule: 'firstLog', line: 'Utility vest, pocket notebook, bottle sling.', color: OUTFIT_COLOR.field, art: NO_ART },
-  { id: 'coach', name: 'Head Coach', rule: 'plan', line: 'Polo, cap, whistle, clipboard.', color: OUTFIT_COLOR.coach, art: NO_ART },
-  { id: 'photo', name: 'Photo Day', rule: 'firstPhoto', line: 'Tank, shorts, camera strap.', color: OUTFIT_COLOR.photo, art: NO_ART },
-  { id: 'iron', name: 'Iron Week', rule: 'flame7', line: 'Singlet, lifting belt, knee sleeves, chalk.', color: OUTFIT_COLOR.iron, art: NO_ART },
-  { id: 'podium', name: 'Podium', rule: 'firstPr', line: 'Track jacket and a gold medal.', color: OUTFIT_COLOR.podium, art: NO_ART },
-  { id: 'lab', name: 'Lab Coat', rule: 'pro', line: 'White coat and goggles. For the calculator crowd.', color: OUTFIT_COLOR.lab, art: NO_ART },
-  { id: 'midnight', name: 'Midnight Runner', rule: 'pro', line: 'Reflective running kit for the dark-mile people.', color: OUTFIT_COLOR.midnight, art: NO_ART },
-  { id: 'dojo', name: 'Dojo', rule: 'pro', line: 'Indigo gi, black belt. Kuma is Japanese for bear.', color: OUTFIT_COLOR.dojo, art: NO_ART },
-  { id: 'astro', name: 'Astronaut', rule: 'pro', line: 'Flight suit and mission patch. The long-game outfit.', color: OUTFIT_COLOR.astro, art: NO_ART },
+  { id: 'rookie', name: 'Rookie', rule: 'join', line: 'Team-issue welcome kit: hoodie, joggers, white trainers.', color: OUTFIT_COLOR.rookie },
+  { id: 'field', name: 'Field Notes', rule: 'firstLog', line: 'Utility vest, pocket notebook, bottle sling.', color: OUTFIT_COLOR.field },
+  { id: 'coach', name: 'Head Coach', rule: 'plan', line: 'Polo, cap, whistle, clipboard.', color: OUTFIT_COLOR.coach },
+  { id: 'photo', name: 'Photo Day', rule: 'firstPhoto', line: 'Tank, shorts, camera strap.', color: OUTFIT_COLOR.photo },
+  { id: 'iron', name: 'Iron Week', rule: 'flame7', line: 'Singlet, lifting belt, knee sleeves, chalk.', color: OUTFIT_COLOR.iron },
+  { id: 'podium', name: 'Podium', rule: 'firstPr', line: 'Track jacket and a gold medal.', color: OUTFIT_COLOR.podium },
+  { id: 'lab', name: 'Lab Coat', rule: 'pro', line: 'White coat and goggles. For the calculator crowd.', color: OUTFIT_COLOR.lab },
+  { id: 'midnight', name: 'Midnight Runner', rule: 'pro', line: 'Reflective running kit for the dark-mile people.', color: OUTFIT_COLOR.midnight },
+  { id: 'dojo', name: 'Dojo', rule: 'pro', line: 'Indigo gi, black belt. Kuma is Japanese for bear.', color: OUTFIT_COLOR.dojo },
+  { id: 'astro', name: 'Astronaut', rule: 'pro', line: 'Flight suit and mission patch. The long-game outfit.', color: OUTFIT_COLOR.astro },
+  { id: 'nightshift', name: 'Night Shift', rule: 'pro', line: 'Armored plates, teal piping, a short cape. For the 5 a.m. crowd.', color: OUTFIT_COLOR.nightshift },
+  { id: 'caped', name: 'Caped Kuma', rule: 'pro', line: 'Navy suit, cyan cape, hands on hips. Every rep counts.', color: OUTFIT_COLOR.caped },
 ];
-/** Who opens all ten. 'paid' = a bought subscription only: the 7-day trial does NOT (Command's call
+/** Who opens all twelve. 'paid' = a bought subscription only: the 7-day trial does NOT (Command's call
  *  12-10, option b), so free and trial users see the earning ladder. 'pro' = the trial counts too. */
 export const ALL_OUTFITS_FOR: 'paid' | 'pro' = 'paid';
 
 /** The welcome gift is the outfit earned by joining. */
 export const WELCOME_FIT: OutfitId = OUTFITS.find((o) => o.rule === 'join')!.id;
 
-/** An outfit's art for one hero slot, or null (plain pose) when nothing is worn or the file isn't in. */
-export function outfitArt(id: OutfitId | null | undefined, slot: ArtSlot): number | null {
-  return (id && OUTFITS.find((o) => o.id === id)?.art[slot]) || null;
-}
 
 /** Earned outfits whose rule is met now (Pro ones never open by numbers). */
 export function earnedNow(s: KumaStats): OutfitId[] {
@@ -159,7 +158,7 @@ export function closetOf(c: Closet | null | undefined): Closet {
 }
 
 /** Fold today's numbers into the stored closet: new unlocks are added, none are ever removed.
- *  `paid`: all ten, kept (stored) if the subscription ends. */
+ *  `paid`: all twelve, kept (stored) if the subscription ends. */
 export function withUnlocks(c: Closet, s: KumaStats, paid = false): { closet: Closet; fresh: OutfitId[] } {
   const earned = paid ? OUTFITS.map((o) => o.id) : earnedNow(s);
   const fresh = earned.filter((id) => !c.unlocked.includes(id));

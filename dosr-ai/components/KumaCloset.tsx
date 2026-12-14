@@ -1,12 +1,12 @@
 // Kuma's platform and suit vault (E35; lab L4 QKyxNFEWL1VXxFtPuVTaXJ, his pick 12-10: take A, the pod
 // carousel). Tapping Kuma opens the PLATFORM: him on a lit stage in what he's wearing, "Ask Kuma" (the
 // coach chat) and the way into his vault. Swipe left (or "Open his suit vault", or the Suits tab) and the
-// VAULT slides in: ten pods in a row, the centre one forward. Earned pods are backlit in the outfit's
+// VAULT slides in: twelve pods in a row, the centre one forward. Earned pods are backlit in the outfit's
 // colour; locked ones are frozen cryo pods (E36) with a lock and "Earned by …"; Pro ones carry a Pro tag. Tap a
 // side pod to bring it to the centre, tap the centre one (or its button) to wear it.
 //
-// Outfits are data (lib/kuma.ts OUTFITS). Until an outfit's art lands, proud.png stands in and the
-// outfit's colour lights the pod and the platform ring. Reduce Motion: no breathing, no slides, the
+// Outfits are data (lib/kuma.ts OUTFITS), their art in lib/kumaArt.ts (E8). The outfit's colour lights the
+// pod and the platform ring. Reduce Motion: no breathing, no slides, the
 // frost clears at once.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Text, View, useWindowDimensions } from 'react-native';
@@ -27,7 +27,8 @@ import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { useStreak } from '../lib/useStreak';
 import { useWater } from '../lib/water';
 import { prsWithin, summarise } from '../lib/liftStats';
-import { ALL_OUTFITS_FOR, closetOf, EMPTY_CLOSET, openWelcome, OUTFITS, outfitArt, UNLOCKS, WELCOME_FIT, withUnlocks, type Closet, type KumaStats, type Outfit, type OutfitId } from '../lib/kuma';
+import { ALL_OUTFITS_FOR, closetOf, EMPTY_CLOSET, openWelcome, OUTFITS, UNLOCKS, WELCOME_FIT, withUnlocks, type Closet, type KumaStats, type Outfit, type OutfitId } from '../lib/kuma';
+import { outfitArt } from '../lib/kumaArt';
 import { useMascot } from './Mascot';
 import { useGymLive } from '../lib/gymSession';
 import { useSheetView } from '../lib/analytics';
