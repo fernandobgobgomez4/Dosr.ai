@@ -442,8 +442,10 @@ export function PandaFigure({ home, sweatband }: { home: boolean; sweatband: boo
 
   const peekPose: Pose = playing?.kind === 'peek' ? playing.pose : idle.pose;
   // The Home peek is a hero spot (C22): on Home, with an outfit on and its peek art in, his resting
-  // faces (neutral, blink, look) are the dressed peek, one image until per-pose art exists. The chew
-  // (the meal reaction), sad and asleep stay the plain panda, and so does every other screen.
+  // faces (neutral, blink, look) are the dressed peek, one image until per-pose art exists (E9: the
+  // crop's eyes are the happy closed ones, so a blink changes nothing; a look still mirrors him). The
+  // chew (the meal reaction), sad, asleep and the workout sweatband stay the plain panda, so those
+  // reactions still read, and so does every other screen.
   const peekArt = outfitArt(useKumaWearing(), 'peek');
   const dressed = home && peekArt && (peekPose === 'peek-neutral' || peekPose === 'peek-blink' || peekPose === 'peek-look');
   const hidePeek = playing?.kind === 'pop' || playing?.kind === 'run';
