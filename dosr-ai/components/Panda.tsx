@@ -41,7 +41,8 @@ import { useLiteLiftOpen } from '../lib/liteLift';
 import { useGymLive } from '../lib/gymSession';
 import { useMascot } from './Mascot';
 import { useKumaWearing } from './KumaCloset';
-import { outfitArt, REACTION_LINES } from '../lib/kuma';
+import { REACTION_LINES } from '../lib/kuma';
+import { outfitArt } from '../lib/kumaArt';
 
 const IMG = {
   'peek-neutral': require('../assets/mascot/peek-neutral.png'),

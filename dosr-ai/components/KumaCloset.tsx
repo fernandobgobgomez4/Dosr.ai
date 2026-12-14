@@ -1,12 +1,12 @@
 // Kuma's platform and suit vault (E35; lab L4 QKyxNFEWL1VXxFtPuVTaXJ, his pick 12-10: take A, the pod
 // carousel). Tapping Kuma opens the PLATFORM: him on a lit stage in what he's wearing, "Ask Kuma" (the
 // coach chat) and the way into his vault. Swipe left (or "Open his suit vault", or the Suits tab) and the
-// VAULT slides in: ten pods in a row, the centre one forward. Earned pods are backlit in the outfit's
+// VAULT slides in: twelve pods in a row, the centre one forward. Earned pods are backlit in the outfit's
 // colour; locked ones are frozen cryo pods (E36) with a lock and "Earned by …"; Pro ones carry a Pro tag. Tap a
 // side pod to bring it to the centre, tap the centre one (or its button) to wear it.
 //
-// Outfits are data (lib/kuma.ts OUTFITS). Until an outfit's art lands, proud.png stands in and the
-// outfit's colour lights the pod and the platform ring. Reduce Motion: no breathing, no slides, the
+// Outfits are data (lib/kuma.ts OUTFITS), their art in lib/kumaArt.ts (E8). The outfit's colour lights the
+// pod and the platform ring. Reduce Motion: no breathing, no slides, the
 // frost clears at once.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Text, View, useWindowDimensions } from 'react-native';
@@ -27,7 +27,8 @@ import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { useStreak } from '../lib/useStreak';
 import { useWater } from '../lib/water';
 import { prsWithin, summarise } from '../lib/liftStats';
-import { ALL_OUTFITS_FOR, closetOf, EMPTY_CLOSET, openWelcome, OUTFITS, outfitArt, UNLOCKS, WELCOME_FIT, withUnlocks, type Closet, type KumaStats, type Outfit, type OutfitId } from '../lib/kuma';
+import { ALL_OUTFITS_FOR, closetOf, EMPTY_CLOSET, openWelcome, OUTFITS, UNLOCKS, WELCOME_FIT, withUnlocks, type Closet, type KumaStats, type Outfit, type OutfitId } from '../lib/kuma';
+import { outfitArt } from '../lib/kumaArt';
 import { useMascot } from './Mascot';
 import { useGymLive } from '../lib/gymSession';
 import { useSheetView } from '../lib/analytics';
@@ -68,7 +69,7 @@ export function useKumaCloset(owner = false) {
   const water = useWater();
   const { isPro, customerInfo, entitlementsKnown } = useRevenueCat();
   // 'paid' = a subscription past the store's free trial: a trial unlock would be kept for good (E2).
-  const allTen = ALL_OUTFITS_FOR === 'paid' ? isPaidBeyondTrial(customerInfo) : isPro;
+  const allOutfits = ALL_OUTFITS_FOR === 'paid' ? isPaidBeyondTrial(customerInfo) : isPro;
   const { say } = useMascot();
   // Mid-workout every saved set changes liftSessions: the numbers (the full-history PR walk included)
   // hold still until the workout ends, and so does any announcement (as PandaWatcher holds reactions).
@@ -99,13 +100,13 @@ export function useKumaCloset(owner = false) {
   useEffect(() => {
     // Wait for the entitlement: a subscriber's first pass must not run as free (and announce).
     if (!owner || !hydrated || gymLive || !entitlementsKnown) return;
-    const { fresh } = withUnlocks(c, stats, allTen);
+    const { fresh } = withUnlocks(c, stats, allOutfits);
     if (!fresh.length) return;
     // Built from the latest stored closet, so a wear tap or the gift in the same tick isn't lost.
-    setCloset((prev) => withUnlocks(closetOf(prev), stats, allTen).closet);
-    // Quiet: a subscription opens all ten (the Pro reaction has its own line), the welcome fit has its own
+    setCloset((prev) => withUnlocks(closetOf(prev), stats, allOutfits).closet);
+    // Quiet: a subscription opens all twelve (the Pro reaction has its own line), the welcome fit has its own
     // moment, and nothing is announced while the welcome gift is still waiting (one ask at a time).
-    if (allTen || !c.welcomed || (fresh.length === 1 && fresh[0] === WELCOME_FIT)) return;
+    if (allOutfits || !c.welcomed || (fresh.length === 1 && fresh[0] === WELCOME_FIT)) return;
     const o = OUTFITS.find((x) => x.id === fresh[0])!;
     announced = o.id;
     say(
@@ -114,7 +115,7 @@ export function useKumaCloset(owner = false) {
     );
     // c is read through the stored value; stats changing is what matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [owner, stats, hydrated, gymLive, allTen, entitlementsKnown]);
+  }, [owner, stats, hydrated, gymLive, allOutfits, entitlementsKnown]);
 
   const wear = (id: OutfitId) => setCloset((prev) => {
     const cur = closetOf(prev);
@@ -122,7 +123,7 @@ export function useKumaCloset(owner = false) {
   });
   /** The welcome gift (C20): one time, the fit is his and he puts it on (`quiet`: older accounts). */
   const welcome = (quiet = false) => setCloset((prev) => openWelcome(closetOf(prev), quiet));
-  return { closet: c, stats, wear, welcome, hydrated, allTen };
+  return { closet: c, stats, wear, welcome, hydrated, allOutfits };
 }
 
 // ── Motion ──────────────────────────────────────────────────────────────────
@@ -203,7 +204,7 @@ function Plate({ text }: { text: string }) {
 
 // ── The platform ────────────────────────────────────────────────────────────
 // A hero stage inside the room: a spotlight cone from the ceiling strip, a soft wash in the outfit's
-// colour, and a lit ring under his feet that takes that colour, so the outfit reads before its art lands.
+// colour, and a lit ring under his feet that takes that colour, so the outfit reads at a glance.
 function Stage({ w, h, color, art, size }: { w: number; h: number; color: string; art: number | null; size: number }) {
   const cx = w / 2;
   const floor = h - 40;
@@ -378,7 +379,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
   const calm = useCalmMotion();
   const { width, height } = useWindowDimensions();
   const W = Math.min(width, 520) - 40; // the sheet's 20 px gutters
-  const { closet, stats, wear, allTen } = useKumaCloset();
+  const { closet, stats, wear, allOutfits } = useKumaCloset();
   const { presentPaywall, isPro, customerInfo } = useRevenueCat();
   // On the 7-day trial or the store's free trial: Pro outfits open when the subscription starts
   // (ALL_OUTFITS_FOR 'paid'), and the paywall doesn't show to either, so no button that would do nothing.
@@ -515,7 +516,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
                   </View>
                 )}
                 {selOpen && <Btn kind={selWorn ? 'secondary' : 'primary'} size="md" label={selWorn ? 'Take it off' : `Wear ${sel.name}`} onPress={act} />}
-                {!selOpen && selPro && !allTen && !onTrial && <Btn kind="primary" size="md" label="Unlock with Pro" onPress={act} />}
+                {!selOpen && selPro && !allOutfits && !onTrial && <Btn kind="primary" size="md" label="Unlock with Pro" onPress={act} />}
                 {!selOpen && selPro && onTrial && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.amber }}>OPENS WHEN YOUR SUBSCRIPTION STARTS</Text>}
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
