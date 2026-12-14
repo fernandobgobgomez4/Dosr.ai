@@ -15,25 +15,25 @@
         {
           "label": "Not at all",
           "title": "That's the myth",
-          "body": "A normal amount of coffee doesn't dry you out. Studies found it hydrates about like water for regular drinkers."
+          "body": "A normal amount of coffee doesn't dry you out. In a 2014 study, men drinking about 4 cups a day stayed as hydrated as on the same amount of water."
         },
         {
           "label": "Mostly",
-          "title": "Right for most people",
-          "body": "For regular coffee drinkers, a few cups a day hydrate about as well as the same amount of water.",
-          "sweet": true
+          "title": "Closer, but it counts in full",
+          "body": "In a 2014 study, men drinking about 4 cups a day stayed as hydrated as on the same amount of water. No discount needed."
         },
         {
           "label": "Fully",
-          "title": "Close, but play it safe",
-          "body": "For regular coffee drinkers, a few cups a day hydrate about as well as water. Counting part of it is just a cautious default, which is what DOSR-AI does."
+          "title": "Right, for a normal amount",
+          "body": "In a 2014 study, men drinking about 4 cups a day stayed as hydrated as on the same amount of water. DOSR-AI counts it half by default to play it safe. Change that below.",
+          "sweet": true
         }
       ]
     },
     {
       "type": "text",
       "title": "You choose how it counts",
-      "body": "In Water settings you can count coffee and tea fully, half or not at all. Tea works the same way."
+      "body": "In Water settings you can count coffee and tea fully, half or not at all. Half is the default. Tea works the same way."
     }
   ],
   "action": {
