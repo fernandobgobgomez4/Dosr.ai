@@ -54,7 +54,7 @@ export function hasAnnouncedOutfit(): boolean {
 }
 
 // New in 1.1 (D11, 12-14): the two Pro outfits E8 added. Every account sees a NEW mark on their pods until
-// it has looked at them in the vault; Pro and trial accounts also get one line from Kuma, once
+// it has looked at them in the vault; paid accounts (the ones who can wear them) also get one line from Kuma, once
 // (MascotCorner). Stored per account on this device, like the closet itself.
 export const NEW_OUTFITS: OutfitId[] = ['nightshift', 'caped'];
 export const NEWS_LINE = 'New in my vault: Night Shift and Caped Kuma. Tap me to see them.';
