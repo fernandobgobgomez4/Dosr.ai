@@ -158,7 +158,7 @@ function CoachPanda({ size, pose, still }: { size: number; pose: MascotPose; sti
         }}
       />
       <Animated.View style={style}>
-        {/* The coach header is a hero spot (C22): his outfit's avatar art, once it's in. Thinking stays plain. */}
+        {/* The coach header is a hero spot (C22): his outfit's full-body art. Thinking is the look pose, which <Mascot> dresses in the outfit's peek crop (E10). */}
         {avatar && pose !== 'thinking' ? (
           <Image source={avatar} style={{ width: size, height: size }} resizeMode="contain" accessibilityIgnoresInvertColors />
         ) : (

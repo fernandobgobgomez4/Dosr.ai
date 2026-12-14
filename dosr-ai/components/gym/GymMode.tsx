@@ -19,6 +19,8 @@ import { Icon } from '../Icon';
 import { SheetGrip, SheetRoot, useSheetDrag } from '../SheetDrag';
 import { RestPill } from '../lifts/RestPill';
 import { useBottomChromeHidden } from '../Mascot';
+import { useKumaWearing } from '../KumaCloset';
+import { outfitArt } from '../../lib/kumaArt';
 import { A, Btn, IconBtn, useKit, useOnAccent } from '../nutrition/kit';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partAccents, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
@@ -298,6 +300,8 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
   const cue = cues.length ? cues[Math.max(0, i) % cues.length] : null;
   const delta = lastTopKg == null ? 'new' : roundWeight(display - shown(lastTopKg), unit);
   const [coach, setCoach] = useState<{ pose: Pose; line: string; key: number } | null>(null);
+  // His proud pose wears the chosen outfit (E10: same framing as proud.png); towel, sip, overhead, flex stay plain until their art exists.
+  const proudArt = outfitArt(useKumaWearing(), 'proud');
   const rest = useRest();
 
   // Rest's up: the panda says so once per rest.
@@ -553,7 +557,7 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
           ) : coach ? (
             <Animated.View key={coach.key} entering={FadeInDown.duration(MOTION.duration.nav)} exiting={FadeOut.duration(MOTION.duration.fast)} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
               <View style={{ width: 40, height: 40, borderRadius: RADIUS.pill, overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderHi }}>
-                <Image source={POSE[coach.pose]} style={{ position: 'absolute', left: -9, top: -3, width: 58, height: 58 }} />
+                <Image source={coach.pose === 'proud' && proudArt ? proudArt : POSE[coach.pose]} style={{ position: 'absolute', left: -9, top: -3, width: 58, height: 58 }} />
               </View>
               <View style={{ backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi, borderRadius: RADIUS.md, borderBottomLeftRadius: 4, paddingVertical: 6 /* own geometry: two lines fit the 44 row */, paddingHorizontal: SPACE.md, maxWidth: 290 }}>
                 <Text numberOfLines={2} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.white }}>{coach.line}</Text>
