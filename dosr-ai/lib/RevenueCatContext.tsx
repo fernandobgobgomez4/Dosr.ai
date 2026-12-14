@@ -123,6 +123,10 @@ type RevenueCatValue = {
   // Action handlers (a tap that opens the paywall) don't need it — they can't
   // fire before the user has had time to tap.
   entitlementsKnown: boolean;
+  /** Whose entitlement `isPaid` describes: the signed-in user id it was settled for, null for signed
+   *  out, '*' where no store is reachable (free is the answer for anyone). A one-time decision about an
+   *  account (lib/progressGrace.ts) waits until this is that account, not the anonymous read before logIn. */
+  entitlementsFor: string | null;
   offerings: PurchasesOfferings | null;
   customerInfo: CustomerInfo | null;
   loading: boolean;
@@ -195,6 +199,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
   const [loading, setLoading] = useState(true);
   const [offeringsError, setOfferingsError] = useState(false);
   const [entitlementsKnown, setEntitlementsKnown] = useState(false);
+  const [entitlementsFor, setEntitlementsFor] = useState<string | null>(null);
   const [paywallVisible, setPaywallVisible] = useState(false);
   const [paywallVariant, setPaywallVariant] = useState<PaywallVariant>('default');
   const [welcomeVisible, setWelcomeVisible] = useState(false);
@@ -290,6 +295,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       // — i.e. the whole free tier unlocks itself. That is a far worse bug than
       // the cold-start flash this flag exists to fix.
       setEntitlementsKnown(true);
+      setEntitlementsFor('*');
       return;
     }
     let active = true;
@@ -306,6 +312,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       // resolves. Free tier is the final answer — mark it known or the locks
       // never render.
       setEntitlementsKnown(true);
+      setEntitlementsFor('*');
       return;
     }
 
@@ -375,6 +382,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       if (!active) return;
       setCustomerInfo(info);
       setEntitlementsKnown(true);
+      setEntitlementsFor(userId);
     };
     (async () => {
       try {
@@ -431,6 +439,9 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
         // recovers their actual status instead of being redacted.
         try {
           settle(await Purchases.getCustomerInfo());
+          // A cached read after a failed logIn may still be the anonymous customer: good enough to
+          // render locks, not to decide anything once per account on (entitlementsFor).
+          if (active) setEntitlementsFor(null);
         } catch (cacheErr) {
           // Nothing locally recoverable either. Deliberately leave
           // entitlementsKnown FALSE so no lock renders at all: an unresolvable
@@ -497,6 +508,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       isPro: computeIsPaid(customerInfo) || !!trial,
       trial,
       entitlementsKnown,
+      entitlementsFor,
       offerings,
       customerInfo,
       loading,
@@ -517,6 +529,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       customerInfo,
       trial,
       entitlementsKnown,
+      entitlementsFor,
       offerings,
       loading,
       offeringsError,

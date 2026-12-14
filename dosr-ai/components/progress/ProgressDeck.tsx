@@ -37,6 +37,9 @@ import { BLADE_BLURB } from '../../lib/progress/copy';
 import { prsWithin, summarise } from '../../lib/liftStats';
 import { CheckInSheet, KeepsFlame } from './Sheets';
 import { photoAddedDay } from '../../lib/lifts';
+import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { useSession } from '../../lib/SessionContext';
+import { useProgressGrace } from '../../lib/progressGrace';
 
 const LB = 2.20462;
 type Prog = ReturnType<typeof useProgress>;
@@ -309,7 +312,7 @@ function PhotoFace() {
 const TAB = 44; // tap-sized (44 pt): how much of each card behind shows above the one in front
 const FACE = 300;
 
-function Deck({ P, cards, photoDue, paused, onOpen, onPhoto }: { P: Prog; cards: CardData[]; photoDue: boolean; paused: boolean; onOpen: (id: Area) => void; onPhoto: () => void }) {
+function Deck({ P, cards, photoDue, paused, locked, onOpen, onPhoto }: { P: Prog; cards: CardData[]; photoDue: boolean; paused: boolean; locked?: boolean; onOpen: (id: Area) => void; onPhoto: () => void }) {
   const kit = useKit();
   const { width } = useWindowDimensions();
   const W = Math.min(width, 480) - 32;
@@ -381,7 +384,7 @@ function Deck({ P, cards, photoDue, paused, onOpen, onPhoto }: { P: Prog; cards:
             onPress={() => { hold(); haptic('light'); if (top === 'photo') onPhoto(); else onOpen(top); }}
             accessibilityRole="button"
             accessibilityHint="Swipe sideways for the next card"
-            accessibilityLabel={top === 'photo' ? 'Take pictures to track your progress' : `${NAME[top]}: ${byId(top).score ?? 'not tracked yet'}${byId(top).score == null ? '' : byId(top).pctScore ? ' percent on time' : ' of 100'}. Open`}
+            accessibilityLabel={top === 'photo' ? 'Take pictures to track your progress' : `${NAME[top]}: ${byId(top).score ?? 'not tracked yet'}${byId(top).score == null ? '' : byId(top).pctScore ? ' percent on time' : ' of 100'}. ${locked ? 'Opening it is part of Pro' : 'Open'}`}
             style={{ flex: 1, borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: color(top), backgroundColor: kit.card, padding: SPACE.lg }}
           >
             {top === 'photo' ? <PhotoFace /> : <CardFace P={P} c={byId(top)} w={W} />}
@@ -477,10 +480,47 @@ function PhotoStrip({ onAdd }: { onAdd: () => void }) {
   );
 }
 
+// ── Free account (E3, his call C7, 12-12): "we don't tell them it's locked; when they click on it they
+// find out." No lock on the tab. Opened, the header and the deck show their own data; under the deck one
+// plain Pro card (the Labs › Bloodwork locked card, in this screen's kit) says what Pro adds and opens the
+// shared paywall, where the price is. The rest of the page sits dimmed under it, untouchable, so they see
+// what they'd get. Logs stay free (History); a photo from the deck's photo card still works, and the
+// weekly check-in stays free above this card (E7, his C10/C11).
+function ProgressLocked({ onUnlock }: { onUnlock: () => void }) {
+  const kit = useKit();
+  return (
+    <View style={{ alignItems: 'center', borderRadius: RADIUS.lg, borderWidth: 1, borderColor: kit.line2, backgroundColor: kit.card, paddingTop: SPACE.xl, paddingHorizontal: SPACE.lg, paddingBottom: SPACE.lg }}>
+      <View style={{ width: 44, height: 44, borderRadius: RADIUS.md, backgroundColor: `${kit.accent}14`, borderWidth: 1, borderColor: `${kit.accent}66`, alignItems: 'center', justifyContent: 'center', marginBottom: SPACE.md }}>
+        <Icon name="lock" size={SIZE.lg} color={kit.accent} />
+      </View>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1.1, color: kit.accent }}>PRO</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, ...BOLD, color: kit.white, letterSpacing: -0.3, textAlign: 'center', marginTop: SPACE.xs }}>Progress is part of Pro</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: kit.text, fontFamily: fonts.regular, lineHeight: 19, textAlign: 'center', marginTop: SPACE.sm, maxWidth: 300 }}>
+        Each area opened up with what moved this week. Compare your photos then and now.
+      </Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular, textAlign: 'center', marginTop: SPACE.sm }}>
+        Everything you log stays free in History.
+      </Text>
+      <Btn kind="primary" size="lg" label="Unlock with Pro" onPress={onUnlock} style={{ alignSelf: 'stretch', marginTop: SPACE.lg }} />
+    </View>
+  );
+}
+
 // ── The screen ───────────────────────────────────────────────────────────────
 export function ProgressHome() {
   const kit = useKit();
   const router = useRouter();
+  // Free = known and not Pro (past the 7-day trial, no subscription). While the entitlement is still
+  // loading the full page shows, so a subscriber never sees the Pro card flash on a cold start.
+  // No session = an email sign-up still waiting on its link (day 0, trial not started yet): never locked
+  // (same guard as onboarding's Pro rows).
+  const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
+  const { session } = useSession();
+  // A 1.0.x account (Progress was free there) keeps it open 7 more days from its first 1.1 open (C12).
+  const grace = useProgressGrace();
+  const locked = entitlementsKnown && !isPro && !!session && !grace.active;
+  const unlock = () => presentPaywall('default', { placement: 'progress' });
+  const unlockFromCard = () => presentPaywall('default', { placement: 'progress_card' });
   const { progressPhotos } = useBodyLogs();
   const { P, today, cards } = useDeck();
   const [win, setWin] = useState<Area | null>(null);
@@ -490,6 +530,16 @@ export function ProgressHome() {
   const lastPhoto = (progressPhotos || []).reduce((m, p) => { const d = photoAddedDay(p); return d > m ? d : m; }, '');
   const photoDue = !lastPhoto || lastPhoto < dayMinus(today, PHOTO_REST_DAYS);
   const photos = () => router.push('/more/progress-photos' as Href);
+  // The weekly check-in is free (C10): for a free account it sits above the Pro card, not dimmed under it.
+  const checkInRow = (
+    <Pressable onPress={() => { haptic('light'); setCheckin(true); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: P.checkedInThisWeek ? kit.line2 : `${kit.accent}66`, backgroundColor: P.checkedInThisWeek ? kit.card : `${kit.accent}14`, padding: SPACE.md }}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'CHECKED IN THIS WEEK' : 'WEEKLY CHECK-IN · 30 SEC'}</Text>
+        <Text style={{ fontSize: SIZE.sm, color: kit.text, fontFamily: fonts.regular, marginTop: 2 }}>{P.checkedInThisWeek ? 'Tap to update it.' : 'Weight, waist, a photo, how the week felt.'}</Text>
+      </View>
+      <Text style={{ fontSize: SIZE.sm, ...BOLD, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'Edit' : 'Start ›'}</Text>
+    </Pressable>
+  );
   const doors: { l: string; icon: React.ComponentProps<typeof Icon>['name']; go: Href }[] = [
     { l: 'Timeline', icon: 'clock', go: '/more/progress-timeline' as Href },
     { l: 'Photos', icon: 'camera', go: '/more/progress-photos' as Href },
@@ -503,17 +553,26 @@ export function ProgressHome() {
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, ...BOLD, color: kit.white, letterSpacing: -0.8 }}>Progress</Text>
         </View>
 
-        {P.hydrated ? <Deck P={P} cards={cards} photoDue={photoDue} paused={!!win || checkin} onOpen={setWin} onPhoto={photos} /> : <View style={{ height: FACE + TAB * 3 }} />}
+        {/* Free: a tap on an area card is the "click on it": the paywall, not the window. */}
+        {P.hydrated ? <Deck P={P} cards={cards} photoDue={photoDue} paused={!!win || checkin} locked={locked} onOpen={locked ? unlockFromCard : setWin} onPhoto={photos} /> : <View style={{ height: FACE + TAB * 3 }} />}
 
-        <PhotoStrip onAdd={photos} />
+        {locked && checkInRow}
 
-        <Pressable onPress={() => { haptic('light'); setCheckin(true); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: P.checkedInThisWeek ? kit.line2 : `${kit.accent}66`, backgroundColor: P.checkedInThisWeek ? kit.card : `${kit.accent}14`, padding: SPACE.md }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'CHECKED IN THIS WEEK' : 'WEEKLY CHECK-IN · 30 SEC'}</Text>
-            <Text style={{ fontSize: SIZE.sm, color: kit.text, fontFamily: fonts.regular, marginTop: 2 }}>{P.checkedInThisWeek ? 'Tap to update it.' : 'Weight, waist, a photo, how the week felt.'}</Text>
-          </View>
-          <Text style={{ fontSize: SIZE.sm, ...BOLD, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'Edit' : 'Start ›'}</Text>
-        </Pressable>
+        {locked && <ProgressLocked onUnlock={unlock} />}
+
+        {/* Free: what Pro adds, dimmed. Its own rows take no taps and are hidden from screen readers; a tap
+            anywhere on it opens the paywall ("when they click on it they find out"). Always mounted, so the
+            lock flipping (a purchase, the trial ending) never resets the scroll. */}
+        <Pressable onPress={unlock} disabled={!locked} feel="none" accessible={false}>
+          <View
+            pointerEvents={locked ? 'none' : 'auto'}
+            accessibilityElementsHidden={locked}
+            importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+            style={{ gap: SPACE.lg, opacity: locked ? 0.28 : 1 }}
+          >
+          <PhotoStrip onAdd={photos} />
+
+          {!locked && checkInRow}
 
         <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
           {doors.map((d) => (
@@ -523,6 +582,8 @@ export function ProgressHome() {
             </Pressable>
           ))}
         </View>
+        </View>
+        </Pressable>
       </ScrollView>
 
       {win && <AreaWindow c={cards.find((c) => c.id === win)!} onClose={() => setWin(null)} />}
