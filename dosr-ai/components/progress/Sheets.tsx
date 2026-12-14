@@ -111,7 +111,6 @@ export async function pickProgressPhoto(
   return { id, date: day, dated: source === 'camera' || !!taken };
 }
 
-/** Move a photo to the day it was really taken, with that day's weight. */
 /** Remove a photo for good (an Undo with no 5 s window): the entry, the local file and the cloud copy,
  *  or the next pull brings it back (11-19). Shared by the check-in and the free photo sheet. */
 function dropProgressPhoto(photos: ReturnType<typeof useBodyLogs>['progressPhotos'], setProgressPhotos: ReturnType<typeof useBodyLogs>['setProgressPhotos'], id: string) {
@@ -122,6 +121,7 @@ function dropProgressPhoto(photos: ReturnType<typeof useBodyLogs>['progressPhoto
   void deleteProgressPhotoCloud(p);
 }
 
+/** Move a photo to the day it was really taken, with that day's weight. */
 export function redateProgressPhoto(setProgressPhotos: ReturnType<typeof useBodyLogs>['setProgressPhotos'], id: string, date: string, weightKg: number | null) {
   setProgressPhotos((prev) => prev.map((p) => (p.id === id ? { ...p, date, weightKg } : p)));
 }
