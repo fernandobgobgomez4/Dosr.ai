@@ -37,6 +37,8 @@ import { INKS, SIG } from './StreakFlame';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useUpdateCardUp } from './UpdateNudge';
 import { useGymBusy } from '../lib/gymSession';
+import { setSheetComing } from '../lib/sheetComing';
+import { useLiteSheetOpen } from '../lib/liteSheetOpen';
 
 // Let the app settle (splash, update nudge) before anything slides up.
 const AFTER_OPEN_MS = 1500;
@@ -72,7 +74,14 @@ export function WelcomeBack() {
   const updateUp = useUpdateCardUp();
   // Rule 12: never over a live Gym workout (C9 #29).
   const gymBusy = useGymBusy();
-  const covered = paywallVisible || welcomeVisible || updateUp || gymBusy;
+  // liteOpen / sheetComing (E7): this is its own Modal, and iOS shows one at a time, so it waits for a
+  // LiteSheet notice (the Progress grace note) and, while open, holds the others back the same way.
+  const liteOpen = useLiteSheetOpen();
+  const covered = paywallVisible || welcomeVisible || updateUp || gymBusy || liteOpen;
+  useEffect(() => {
+    setSheetComing('welcomeBack', open);
+    return () => setSheetComing('welcomeBack', false);
+  }, [open]);
   const ready = hydrated && userHydrated && seenHydrated && paywall.ready;
   // Past the first week: by onboarding date, or by their first log for older accounts.
   const accountDay = guideDay(profile.openedAt?.slice(0, 10) ?? info?.first ?? null) ?? 0;
