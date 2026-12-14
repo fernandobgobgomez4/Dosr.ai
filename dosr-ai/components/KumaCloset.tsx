@@ -30,6 +30,7 @@ import { prsWithin, summarise } from '../lib/liftStats';
 import { ALL_OUTFITS_FOR, closetOf, EMPTY_CLOSET, openWelcome, OUTFITS, outfitArt, UNLOCKS, WELCOME_FIT, withUnlocks, type Closet, type KumaStats, type Outfit, type OutfitId } from '../lib/kuma';
 import { useMascot } from './Mascot';
 import { useGymLive } from '../lib/gymSession';
+import { useSheetView } from '../lib/analytics';
 
 const PROUD = require('../assets/mascot/proud.png');
 const CLOSET_KEY = 'kumaCloset';
@@ -372,6 +373,7 @@ function Pod({ o, index, open, centre, near, worn, calm, onPress }: { o: Outfit;
 
 // ── The sheet ───────────────────────────────────────────────────────────────
 export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onAsk: () => void; focus?: OutfitId | null }) {
+  useSheetView('kuma_closet');
   const k = useKit();
   const calm = useCalmMotion();
   const { width, height } = useWindowDimensions();
