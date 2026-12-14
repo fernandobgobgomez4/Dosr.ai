@@ -39,6 +39,7 @@ import { CheckInSheet, KeepsFlame } from './Sheets';
 import { photoAddedDay } from '../../lib/lifts';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useSession } from '../../lib/SessionContext';
+import { useProgressGrace } from '../../lib/progressGrace';
 
 const LB = 2.20462;
 type Prog = ReturnType<typeof useProgress>;
@@ -483,7 +484,8 @@ function PhotoStrip({ onAdd }: { onAdd: () => void }) {
 // find out." No lock on the tab. Opened, the header and the deck show their own data; under the deck one
 // plain Pro card (the Labs › Bloodwork locked card, in this screen's kit) says what Pro adds and opens the
 // shared paywall, where the price is. The rest of the page sits dimmed under it, untouchable, so they see
-// what they'd get. Logs stay free (History); a photo from the deck's photo card still works.
+// what they'd get. Logs stay free (History); a photo from the deck's photo card still works, and the
+// weekly check-in stays free above this card (E7, his C10/C11).
 function ProgressLocked({ onUnlock }: { onUnlock: () => void }) {
   const kit = useKit();
   return (
@@ -494,7 +496,7 @@ function ProgressLocked({ onUnlock }: { onUnlock: () => void }) {
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1.1, color: kit.accent }}>PRO</Text>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, ...BOLD, color: kit.white, letterSpacing: -0.3, textAlign: 'center', marginTop: SPACE.xs }}>Progress is part of Pro</Text>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: kit.text, fontFamily: fonts.regular, lineHeight: 19, textAlign: 'center', marginTop: SPACE.sm, maxWidth: 300 }}>
-        Each area opened up with what moved this week, your photos then and now, and the weekly check-in.
+        Each area opened up with what moved this week. Compare your photos then and now.
       </Text>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular, textAlign: 'center', marginTop: SPACE.sm }}>
         Everything you log stays free in History.
@@ -514,7 +516,9 @@ export function ProgressHome() {
   // (same guard as onboarding's Pro rows).
   const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
   const { session } = useSession();
-  const locked = entitlementsKnown && !isPro && !!session;
+  // A 1.0.x account (Progress was free there) keeps it open 7 more days from its first 1.1 open (C12).
+  const grace = useProgressGrace();
+  const locked = entitlementsKnown && !isPro && !!session && !grace.active;
   const unlock = () => presentPaywall('default', { placement: 'progress' });
   const unlockFromCard = () => presentPaywall('default', { placement: 'progress_card' });
   const { progressPhotos } = useBodyLogs();
@@ -526,6 +530,16 @@ export function ProgressHome() {
   const lastPhoto = (progressPhotos || []).reduce((m, p) => { const d = photoAddedDay(p); return d > m ? d : m; }, '');
   const photoDue = !lastPhoto || lastPhoto < dayMinus(today, PHOTO_REST_DAYS);
   const photos = () => router.push('/more/progress-photos' as Href);
+  // The weekly check-in is free (C10): for a free account it sits above the Pro card, not dimmed under it.
+  const checkInRow = (
+    <Pressable onPress={() => { haptic('light'); setCheckin(true); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: P.checkedInThisWeek ? kit.line2 : `${kit.accent}66`, backgroundColor: P.checkedInThisWeek ? kit.card : `${kit.accent}14`, padding: SPACE.md }}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'CHECKED IN THIS WEEK' : 'WEEKLY CHECK-IN · 30 SEC'}</Text>
+        <Text style={{ fontSize: SIZE.sm, color: kit.text, fontFamily: fonts.regular, marginTop: 2 }}>{P.checkedInThisWeek ? 'Tap to update it.' : 'Weight, waist, a photo, how the week felt.'}</Text>
+      </View>
+      <Text style={{ fontSize: SIZE.sm, ...BOLD, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'Edit' : 'Start ›'}</Text>
+    </Pressable>
+  );
   const doors: { l: string; icon: React.ComponentProps<typeof Icon>['name']; go: Href }[] = [
     { l: 'Timeline', icon: 'clock', go: '/more/progress-timeline' as Href },
     { l: 'Photos', icon: 'camera', go: '/more/progress-photos' as Href },
@@ -542,6 +556,8 @@ export function ProgressHome() {
         {/* Free: a tap on an area card is the "click on it": the paywall, not the window. */}
         {P.hydrated ? <Deck P={P} cards={cards} photoDue={photoDue} paused={!!win || checkin} locked={locked} onOpen={locked ? unlockFromCard : setWin} onPhoto={photos} /> : <View style={{ height: FACE + TAB * 3 }} />}
 
+        {locked && checkInRow}
+
         {locked && <ProgressLocked onUnlock={unlock} />}
 
         {/* Free: what Pro adds, dimmed. Its own rows take no taps and are hidden from screen readers; a tap
@@ -555,14 +571,8 @@ export function ProgressHome() {
             style={{ gap: SPACE.lg, opacity: locked ? 0.28 : 1 }}
           >
           <PhotoStrip onAdd={photos} />
-  
-          <Pressable onPress={() => { haptic('light'); setCheckin(true); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: P.checkedInThisWeek ? kit.line2 : `${kit.accent}66`, backgroundColor: P.checkedInThisWeek ? kit.card : `${kit.accent}14`, padding: SPACE.md }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'CHECKED IN THIS WEEK' : 'WEEKLY CHECK-IN · 30 SEC'}</Text>
-              <Text style={{ fontSize: SIZE.sm, color: kit.text, fontFamily: fonts.regular, marginTop: 2 }}>{P.checkedInThisWeek ? 'Tap to update it.' : 'Weight, waist, a photo, how the week felt.'}</Text>
-            </View>
-            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'Edit' : 'Start ›'}</Text>
-        </Pressable>
+
+          {!locked && checkInRow}
 
         <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
           {doors.map((d) => (
