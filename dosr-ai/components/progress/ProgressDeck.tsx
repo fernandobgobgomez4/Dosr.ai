@@ -529,6 +529,11 @@ export function ProgressHome() {
   const [checkin, setCheckin] = useState(false);
   // Free: the photo card takes and saves a photo; the time-lapse (then and now) is Pro (D10, C21).
   const [photoSheet, setPhotoSheet] = useState(false);
+  // Compare waits for the sheet to slide away; decided when it fires (a purchase mid-sheet opens the time-lapse).
+  const handoff = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lockedNow = useRef(false);
+  useEffect(() => { lockedNow.current = locked; }, [locked]);
+  useEffect(() => () => { if (handoff.current) clearTimeout(handoff.current); }, []);
   const lastCheck = P.checkins[P.checkins.length - 1];
   // The photo card rests from the day the last photo was ADDED (C25), not the day in it.
   const lastPhoto = (progressPhotos || []).reduce((m, p) => { const d = photoAddedDay(p); return d > m ? d : m; }, '');
@@ -558,7 +563,7 @@ export function ProgressHome() {
         </View>
 
         {/* Free: a tap on an area card is the "click on it": the paywall, not the window. */}
-        {P.hydrated ? <Deck P={P} cards={cards} photoDue={photoDue} paused={!!win || checkin || photoSheet} locked={locked} onOpen={locked ? unlockFromCard : setWin} onPhoto={locked ? () => setPhotoSheet(true) : photos} /> : <View style={{ height: FACE + TAB * 3 }} />}
+        {P.hydrated ? <Deck P={P} cards={cards} photoDue={photoDue} paused={!!win || checkin || photoSheet} locked={locked} onOpen={locked ? unlockFromCard : setWin} onPhoto={locked ? () => { if (handoff.current) clearTimeout(handoff.current); setPhotoSheet(true); } : photos} /> : <View style={{ height: FACE + TAB * 3 }} />}
 
         {locked && checkInRow}
 
@@ -599,7 +604,7 @@ export function ProgressHome() {
           onClose={() => setCheckin(false)}
         />
       )}
-      {photoSheet && <PhotoSheet onCompare={() => setTimeout(unlock, MODAL_HANDOFF_MS)} onClose={() => setPhotoSheet(false)} />}
+      {photoSheet && <PhotoSheet onCompare={() => { if (handoff.current) clearTimeout(handoff.current); handoff.current = setTimeout(() => (lockedNow.current ? unlock() : photos()), MODAL_HANDOFF_MS); }} onClose={() => setPhotoSheet(false)} />}
     </SafeAreaView>
   );
 }

@@ -112,6 +112,16 @@ export async function pickProgressPhoto(
 }
 
 /** Move a photo to the day it was really taken, with that day's weight. */
+/** Remove a photo for good (an Undo with no 5 s window): the entry, the local file and the cloud copy,
+ *  or the next pull brings it back (11-19). Shared by the check-in and the free photo sheet. */
+function dropProgressPhoto(photos: ReturnType<typeof useBodyLogs>['progressPhotos'], setProgressPhotos: ReturnType<typeof useBodyLogs>['setProgressPhotos'], id: string) {
+  const p = photos.find((x) => x.id === id);
+  setProgressPhotos((prev) => prev.filter((x) => x.id !== id));
+  if (!p) return;
+  if (p.dataUrl.startsWith('file://')) FileSystem.deleteAsync(p.dataUrl, { idempotent: true }).catch(() => {});
+  void deleteProgressPhotoCloud(p);
+}
+
 export function redateProgressPhoto(setProgressPhotos: ReturnType<typeof useBodyLogs>['setProgressPhotos'], id: string, date: string, weightKg: number | null) {
   setProgressPhotos((prev) => prev.map((p) => (p.id === id ? { ...p, date, weightKg } : p)));
 }
@@ -176,11 +186,7 @@ export function CheckInSheet({ last, editing, onSave, onClose }: { last?: CheckI
   // Undo here is final (no 5 s window): drop the local file and the cloud copy too, or the
   // next pull brings the photo back (11-19).
   const undoPhoto = (id: string) => {
-    const p = progressPhotos.find((x) => x.id === id);
-    setProgressPhotos((prev) => prev.filter((x) => x.id !== id));
-    if (!p) return;
-    if (p.dataUrl.startsWith('file://')) FileSystem.deleteAsync(p.dataUrl, { idempotent: true }).catch(() => {});
-    void deleteProgressPhotoCloud(p);
+    dropProgressPhoto(progressPhotos, setProgressPhotos, id);
   };
   const today = useToday();
   const date = editing?.date ?? today;
@@ -278,11 +284,7 @@ export function PhotoSheet({ onCompare, onClose }: { onCompare: () => void; onCl
   const [askDate, setAskDate] = useState<string | null>(null);
   // Undo is final here, as in the check-in: drop the file and the cloud copy too (11-19).
   const undoPhoto = (id: string) => {
-    const p = progressPhotos.find((x) => x.id === id);
-    setProgressPhotos((prev) => prev.filter((x) => x.id !== id));
-    if (!p) return;
-    if (p.dataUrl.startsWith('file://')) FileSystem.deleteAsync(p.dataUrl, { idempotent: true }).catch(() => {});
-    void deleteProgressPhotoCloud(p);
+    dropProgressPhoto(progressPhotos, setProgressPhotos, id);
   };
   const done = () => {
     haptic('success');
@@ -316,7 +318,7 @@ export function PhotoSheet({ onCompare, onClose }: { onCompare: () => void; onCl
       )}
       <KeepsFlame style={{ marginTop: SPACE.md }} />
       <PrimaryBtn label="Done" on={!!photoId} onPress={done} />
-      <Pressable onPress={() => { haptic('light'); onClose(); onCompare(); }} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: SPACE.md, paddingVertical: SPACE.xs }}>
+      <Pressable onPress={() => { haptic('light'); onClose(); onCompare(); }} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: SPACE.sm, minHeight: 44, justifyContent: 'center' }}>
         <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>Compare your photos then and now ›</Text>
       </Pressable>
     </PSheet>
