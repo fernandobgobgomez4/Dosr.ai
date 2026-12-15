@@ -92,8 +92,10 @@ export function SplitSetupSheet({ inline, enter, onClose }: { inline?: boolean; 
     </View>
   );
   const sub = `Step ${step + 1} of 3 · saved to your account`;
-  if (inline) return <InSheet title="Edit your split" sub={sub} enter={enter} onClose={onClose} footer={footer}>{body}</InSheet>;
-  return <LiteSheet title="Edit your split" sub={sub} onClose={onClose} footer={footer}>{body}</LiteSheet>;
+  // "Edit" once they have a split; a first setup still says Set up (E19).
+  const title = gymPlan.daysChosen ? 'Edit your split' : 'Set up your split';
+  if (inline) return <InSheet title={title} sub={sub} enter={enter} onClose={onClose} footer={footer}>{body}</InSheet>;
+  return <LiteSheet title={title} sub={sub} onClose={onClose} footer={footer}>{body}</LiteSheet>;
 }
 
 function StepCount({ count, split, onCount, onSplit }: { count: number; split: Fixed; onCount: (n: number) => void; onSplit: (s: Fixed) => void }) {

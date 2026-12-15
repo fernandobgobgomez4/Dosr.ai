@@ -26,8 +26,6 @@ export default function TrackedLiftsScreen() {
   const { colors, accentKey } = useTheme();
   // Lift-domain marks (PR count, sort pick, trend line, gain) wear the K card's red, never the accent (C47 A).
   const liftC = partColors(accentKey).lift;
-  const dom = liftC;
-  const domHi = liftC;
   const [showCardio, setShowCardio] = useState(false);
   const router = useRouter();
   const { customExercises } = useGymSetup();
@@ -60,7 +58,7 @@ export default function TrackedLiftsScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.sm, alignItems: 'center' }}>
       {/* own geometry: kicker inside the three-up stat tiles; 'PRS · 30D' at 11 crowds a 375pt phone */}
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.72, textTransform: 'uppercase' }}>{label}</Text>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, color: accent ? dom : colors.white, fontWeight: '800', fontFamily: fonts.mono, marginTop: SPACE.xs }}>{value}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, color: accent ? liftC : colors.white, fontWeight: '800', fontFamily: fonts.mono, marginTop: SPACE.xs }}>{value}</Text>
     </View>
   );
 
@@ -86,7 +84,6 @@ export default function TrackedLiftsScreen() {
     </View>
   );
   const bench = isImperial ? [135, 135, 140, 145, 145, 150, 155] : [60, 60, 62.5, 65, 65, 67.5, 70];
-  const squat = isImperial ? [155, 165, 165, 175, 185, 185, 195] : [70, 75, 75, 80, 85, 85, 90];
   // A new user (nothing logged yet) gets how the page works + an example row, not 0/0/0 tiles (L1 A).
   const fresh = rows.length === 0;
   const steps: [string, string][] = [
@@ -163,7 +160,7 @@ export default function TrackedLiftsScreen() {
                 accessibilityState={{ selected: sel }}
                 style={{ minHeight: 34, paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, justifyContent: 'center', backgroundColor: sel ? `${liftC}1f` : colors.card, borderWidth: 1, borderColor: sel ? `${liftC}66` : colors.border }}
               >
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: sel ? dom : colors.mutedHi }}>{label}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: sel ? liftC : colors.mutedHi }}>{label}</Text>
               </Pressable>
             );
           })}
@@ -216,7 +213,7 @@ export default function TrackedLiftsScreen() {
                       {v(s.best)}
                       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>{vUnit}</Text>
                     </Text>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.mono, color: s.stalling ? colors.mutedHi : domHi }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.mono, color: s.stalling ? colors.mutedHi : liftC }}>
                       {s.delta >= 0 ? '+' : '−'}
                       {Math.abs(Math.round((v(s.last) - v(s.first)) * 10) / 10)}
                     </Text>

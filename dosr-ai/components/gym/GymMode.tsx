@@ -817,11 +817,18 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const dy = useSharedValue(0);
   const rowH = useSharedValue(84);
+  // On a drop every row snaps to translate 0 with no spring, in the same frame the list re-orders, so
+  // nothing slides twice (the live workout re-renders through its store before React clears the drag).
+  const settling = useSharedValue(0);
   const dropAt = (from: number, to: number) => {
     haptic(from !== to ? 'soft' : 'tick'); // drop: felt either way
-    if (from !== to) moveLift(from, to, day, live ? 'today' : 'plan');
+    settling.value = 1;
     setDrag(null);
+    if (from !== to) moveLift(from, to, day, live ? 'today' : 'plan');
+    requestAnimationFrame(() => requestAnimationFrame(() => { settling.value = 0; }));
   };
+  // Live: removing the last open lift ends the workout, so that row has no x (E19).
+  const openLeft = live ? live.lifts.filter((l) => l.sets.some((x) => !x.done)).length : Infinity;
   const rows = live
     ? live.lifts.map((l, k) => ({ id: l.exerciseId, sets: l.sets.length, reps: l.sets.find((x) => !x.done)?.reps ?? l.sets[0]?.reps ?? 0, kg: l.sets[0]?.kg ?? 0, done: l.sets.filter((x) => x.done).length, now: k === live.li }))
     : liftsFor(gymPlan, day).map((p) => ({ id: p.exerciseId, sets: p.sets, reps: p.reps, kg: null as number | null, done: 0, now: false }));
@@ -833,7 +840,7 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{splitName(gymPlan)}{gymPlan.pending ? ' · new split next time' : ''} · Edit ›</Text>
         </Pressable>
       )}
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>{rows.length} lifts · {rows.reduce((t, r) => t + r.sets, 0)} sets · hold ≡ to reorder</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>{rows.length} lifts · {rows.reduce((t, r) => t + r.sets, 0)} sets · drag ≡ to reorder</Text>
       <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
         {rows.map((r, k) => {
           const ex = all.find((e) => e.id === r.id);
@@ -842,7 +849,7 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
           const shift = !drag || k === drag.from ? 0 : drag.from < drag.to && k > drag.from && k <= drag.to ? -1 : drag.from > drag.to && k >= drag.to && k < drag.from ? 1 : 0;
           const name = ex?.l ?? r.id;
           return (
-            <DragRow key={`${r.id}${k}`} active={drag?.from === k} shift={shift} dy={dy} rowH={rowH} onLayoutH={k === 0 ? (h) => { rowH.value = h; } : undefined} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm, paddingVertical: SPACE.md, paddingRight: SPACE.md, paddingLeft: SPACE.xs, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : finished ? `${lift}14` : colors.card }}>
+            <DragRow key={`${r.id}:${rows.slice(0, k).filter((x) => x.id === r.id).length}`} active={drag?.from === k} shift={shift} dy={dy} rowH={rowH} settling={settling} onLayoutH={k === 0 ? (h) => { rowH.value = h; } : undefined} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm, paddingVertical: SPACE.md, paddingRight: SPACE.md, paddingLeft: SPACE.xs, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : finished ? `${lift}14` : colors.card }}>
               {rows.length > 1 ? (
                 <DragHandle
                   index={k}
@@ -865,14 +872,18 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
                       {finished ? 'Done' : r.done > 0 ? `${r.done} of ${r.sets} done` : `${ex?.muscle ?? ''}${r.kg != null && r.kg > 0 ? ` · ${shown(r.kg)} ${unit}` : ''}`}
                     </Text>
                   </View>
-                  {r.done === 0 && rows.length > 1 && (
+                  {r.done === 0 && rows.length > 1 && openLeft !== 1 && (
                     <Pressable onPress={() => { haptic('tick'); removeLift(k, day); }} hitSlop={10} accessibilityLabel={`Remove ${name}`} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
                       <Icon name="x" size={13} color={colors.mutedHi} strokeWidth={2.4} />
                     </Pressable>
                   )}
                 </View>
-                {!finished && (
-                  <View style={{ flexDirection: 'row', gap: SPACE.md }}>
+                {/* Every row keeps the stepper line's height (a finished row shows a blank one), so the drag's
+                    one measured row height fits them all. Wraps on a narrow phone or large text. */}
+                {finished ? (
+                  <View style={{ height: 34 }} />
+                ) : (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: SPACE.md, rowGap: SPACE.xs }}>
                     <Stepper label="Sets" value={r.sets} onDown={() => setCount(k, day, -1)} onUp={() => setCount(k, day, 1)} />
                     <Stepper label="Reps" value={r.reps} onDown={() => setReps(k, day, -1)} onUp={() => setReps(k, day, 1)} />
                   </View>
@@ -901,9 +912,12 @@ function Stepper({ label, value, onDown, onUp }: { label: string; value: number;
 }
 
 /** A plan row that lifts and follows the finger while dragged; the others glide aside by one slot. */
-function DragRow({ active, shift, dy, rowH, onLayoutH, style, children }: { active: boolean; shift: number; dy: SharedValue<number>; rowH: SharedValue<number>; onLayoutH?: (h: number) => void; style: object; children: React.ReactNode }) {
+function DragRow({ active, shift, dy, rowH, settling, onLayoutH, style, children }: { active: boolean; shift: number; dy: SharedValue<number>; rowH: SharedValue<number>; settling: SharedValue<number>; onLayoutH?: (h: number) => void; style: object; children: React.ReactNode }) {
   const a = useAnimatedStyle(() => ({
-    transform: [{ translateY: active ? dy.value : withSpring(shift * rowH.value, MOTION.spring.snappy) }, { scale: withTiming(active ? 1.02 : 1, { duration: MOTION.duration.fast }) }],
+    transform: [
+      { translateY: settling.value ? 0 : active ? dy.value : withSpring(shift * rowH.value, MOTION.spring.snappy) },
+      { scale: settling.value ? 1 : withTiming(active ? 1.02 : 1, { duration: MOTION.duration.fast }) },
+    ],
     zIndex: active ? 2 : 0,
     shadowOpacity: active ? 0.35 : 0,
     shadowRadius: 12,

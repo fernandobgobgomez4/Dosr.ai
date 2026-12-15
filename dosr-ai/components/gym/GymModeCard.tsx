@@ -113,7 +113,8 @@ export function GymModeCard() {
         </View>
 
         {selDay !== 'rest' && (open ? (
-          <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden' }}>
+          // Tap the list to fold it back to one line (and the button back to Edit split).
+          <Pressable onPress={() => { haptic('tick'); setOpen(false); }} accessibilityRole="button" accessibilityLabel="Hide the lift list" feel="dim" style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden' }}>
             {plan.map((p, k) => {
               const ex = all.find((e) => e.id === p.exerciseId);
               return (
@@ -126,7 +127,11 @@ export function GymModeCard() {
                 </View>
               );
             })}
-          </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.xs, minHeight: 44, borderTopWidth: 1, borderTopColor: colors.border }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.mutedHi }}>Hide</Text>
+              <Icon name="chevU" size={12} color={colors.mutedHi} strokeWidth={2.4} />
+            </View>
+          </Pressable>
         ) : (
           <Pressable onPress={() => { haptic('tick'); setOpen(true); }} accessibilityRole="button" accessibilityLabel={`See all ${plan.length} lifts`} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 44 }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.text }}>{preview}</Text>
