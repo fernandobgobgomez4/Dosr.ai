@@ -8,7 +8,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { useStack } from '../../lib/AppDataContext';
 import { findCompound } from '../../lib/compounds';
-import { SPACE, TYPE } from '../../lib/theme';
+import { SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import { Pressable } from '../../components/Pressable';
 import { goTab } from '../../lib/navigation';
@@ -28,10 +28,10 @@ export default function CompoundScreen() {
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <Backdrop />
         <SafeAreaView style={{ flex: 1, padding: SPACE.lg, gap: SPACE.md }}>
-          <Text style={{ ...TYPE.sheetTitle, color: colors.white }}>Compound not found</Text>
-          <Text style={{ ...TYPE.body, color: colors.mutedHi }}>It may have been removed from your library.</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.sheetTitle, color: colors.white }}>Compound not found</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.mutedHi }}>It may have been removed from your library.</Text>
           <Pressable onPress={back} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
-            <Text style={{ ...TYPE.body, color: colors.em }}>Back</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.em }}>Back</Text>
           </Pressable>
         </SafeAreaView>
       </View>

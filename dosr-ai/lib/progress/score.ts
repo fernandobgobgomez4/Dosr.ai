@@ -255,6 +255,8 @@ export function dosesOnSchedule(doses: Dose[], protocols: Protocol[], today: str
   }));
   return expected ? taken / expected : null;
 }
+/** The consistency part that IS the Stack card's number; the deck's Stack window picks it by this label (E15). */
+export const DOSES_PART = 'Doses on schedule';
 function consistency(i: ScoreInput, today: string): BladeResult {
   const logged = new Set(i.anyLogDays.filter((d) => inLast(d, today, 28)).map(day)).size;
   const hasStack = (i.protocols || []).some((p) => (p.items || []).length > 0);
@@ -262,7 +264,7 @@ function consistency(i: ScoreInput, today: string): BladeResult {
   const sched = hasStack ? dosesOnSchedule(i.doses, i.protocols, today) : null;
   const ck = Math.min(4, i.checkins.filter((c) => inLast(c.date, today, 28)).length);
   const parts: Part[] = [];
-  if (sched != null) parts.push({ label: 'Doses on schedule', score: sched * 100, weight: 50 });
+  if (sched != null) parts.push({ label: DOSES_PART, score: sched * 100, weight: 50 });
   parts.push({ label: 'Days logged', score: clamp((logged / 26) * 100), weight: sched != null ? 30 : 60 });
   parts.push({ label: 'Check-ins', score: ck * 25, weight: sched != null ? 20 : 40 });
   return { id: 'consistency', state: 'active', score: weighted(parts), parts };

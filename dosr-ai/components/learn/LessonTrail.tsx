@@ -65,10 +65,10 @@ export function LessonTrail({ lessons, held }: { lessons: Lesson[]; held?: (l: L
               ) : null}
               <LessonDot state={st} n={k + 1} next={isNext && st === 'new'} />
               <View style={{ flex: 1, minWidth: 0, paddingTop: SPACE.xs, gap: SPACE.xs }}>
-                <Text style={{ ...TYPE.rowTitle, color: st === 'new' && !isNext ? colors.text : colors.white }}>{l.title}</Text>
-                <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: st === 'new' && !isNext ? colors.text : colors.white }}>{l.title}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.caption, color: colors.mutedHi }}>
                   {st === 'half' ? 'Read · do it to finish' : `${l.minutes} min`}
-                  {isHeld ? <Text style={{ color: colors.amber }}>{' · Being updated'}</Text> : null}
+                  {isHeld ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.amber }}>{' · Being updated'}</Text> : null}
                 </Text>
                 {isNext ? (
                   <View

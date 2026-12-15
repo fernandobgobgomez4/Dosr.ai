@@ -18,7 +18,7 @@ import { outfitArt } from '../lib/kumaArt';
 import { Pressable } from './Pressable';
 import { Bounce } from './Bounce';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useLiftSessions, useFoodLogs, useDoses, useStack, useGymSetup, usePrefs } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
@@ -238,13 +238,13 @@ export function ReminderAsk() {
           <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.sub, marginBottom: SPACE.md }} />
           {/* He stands there in the outfit he wears (E10). */}
           <Image source={outfitArt(wearing, 'proud') ?? require('../assets/mascot/proud.png')} style={{ width: 96, height: 96 }} resizeMode="contain" />
-          <Text style={{ fontSize: SIZE.xl, lineHeight: 27, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.6, color: title, textAlign: 'center', marginTop: SPACE.xs }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, lineHeight: 27, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.6, color: title, textAlign: 'center', marginTop: SPACE.xs }}>
             {ASK[kind].title}
           </Text>
-          <Text style={{ fontSize: SIZE.md, lineHeight: 21, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.sm, maxWidth: 320 }}>
-            One reminder at <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}>{label12(time)}</Text>{ASK[kind].after(kind === 'lift' ? liftDays(gymPlan) : null, withLessons)}
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, lineHeight: 21, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.sm, maxWidth: 320 }}>
+            One reminder at <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}>{label12(time)}</Text>{ASK[kind].after(kind === 'lift' ? liftDays(gymPlan) : null, withLessons)}
           </Text>
-          <Text style={{ ...TYPE.kicker, color: body, marginTop: SPACE.lg, marginBottom: SPACE.sm }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: body, marginTop: SPACE.lg, marginBottom: SPACE.sm }}>
             Tie it to
           </Text>
           <AnchorChips value={anchor} onChange={setAnchor} center />
@@ -257,10 +257,10 @@ export function ReminderAsk() {
             scaleTo={0.98}
             style={{ alignSelf: 'stretch', height: 56, borderRadius: RADIUS.lg, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center', marginTop: SPACE.xl }}
           >
-            <Text style={{ fontSize: 16 /* own geometry: matches FirstDosePaywall CTA */, fontFamily: fonts.bold, fontWeight: '700', color: onAccent, letterSpacing: -0.2 }}>Turn on reminders</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16 /* own geometry: matches FirstDosePaywall CTA */, fontFamily: fonts.bold, fontWeight: '700', color: onAccent, letterSpacing: -0.2 }}>Turn on reminders</Text>
           </Bounce>
           <Pressable onPress={() => close('no')} hitSlop={10} style={{ paddingVertical: SPACE.lg }}>
-            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.medium, fontWeight: '500', color: body }}>Not now</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.medium, fontWeight: '500', color: body }}>Not now</Text>
           </Pressable>
         </Pressable>
       </Pressable>

@@ -18,7 +18,7 @@ import { LiftPlayer } from '../LiftPlayer';
 import { LogLiftSheet } from './LogLiftSheet';
 import { useWinFeedback } from '../winFeedback';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useLiftSessions, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, type LiftSession } from '../../lib/lifts';
@@ -84,7 +84,7 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
       style={{ alignSelf: 'flex-start', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingLeft: SPACE.md, paddingRight: SPACE.lg, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}
     >
       <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
-      <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>{backLabel}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>{backLabel}</Text>
     </Pressable>
   );
 
@@ -95,7 +95,7 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <View style={{ padding: SPACE.lg, gap: SPACE.lg }}>
           {back}
-          <Text style={{ color: colors.text, fontFamily: fonts.regular, textAlign: 'center' }}>That lift is not in the library.</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.text, fontFamily: fonts.regular, textAlign: 'center' }}>That lift is not in the library.</Text>
         </View>
       </SafeAreaView>
       </View>
@@ -126,10 +126,10 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
       <ScrollView ref={scroll} contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 140 /* own geometry: scroll-end clearance */ }} showsVerticalScrollIndicator={false}>
         {back}
         <View style={{ gap: SPACE.xs, marginTop: SPACE.xs }}>
-          <Text style={kicker}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>
             {lift.muscle} · {LIFT_EQUIP_LABEL[lift.equip] ?? lift.equip}
           </Text>
-          <Text style={{ fontSize: SIZE.xxl, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.8 }}>{lift.l}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.8 }}>{lift.l}</Text>
         </View>
 
         {/* Player: the lift, or the muscle view when it has no animation yet */}
@@ -147,13 +147,13 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
                 accessibilityLabel={b === 'm' ? 'Male body' : 'Female body'}
                 style={{ paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, backgroundColor: body === b ? colors.em : 'transparent' }}
               >
-                <Text style={{ fontSize: SIZE.xs, fontWeight: '800', fontFamily: fonts.extrabold, color: body === b ? onAccent : colors.mutedHi }}>{b === 'm' ? 'M' : 'F'}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontWeight: '800', fontFamily: fonts.extrabold, color: body === b ? onAccent : colors.mutedHi }}>{b === 'm' ? 'M' : 'F'}</Text>
               </Pressable>
             ))}
           </View>
           {!anim && (
             <View style={{ position: 'absolute', left: 12, bottom: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}>
-              <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Muscles worked</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Muscles worked</Text>
             </View>
           )}
         </View>
@@ -166,7 +166,7 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
               return (
                 <View key={p} style={{ flex: 1, alignItems: 'center', gap: SPACE.xs }}>
                   <View style={{ alignSelf: 'stretch', height: 4, borderRadius: 2, backgroundColor: on ? colors.em : colors.border }} />
-                  <Text style={{ fontSize: 10.5 /* own geometry: one cell per phase, single line */, fontWeight: '700', fontFamily: fonts.bold, color: on ? colors.em : colors.mutedHi }} numberOfLines={1}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5 /* own geometry: one cell per phase, single line */, fontWeight: '700', fontFamily: fonts.bold, color: on ? colors.em : colors.mutedHi }} numberOfLines={1}>
                     {p}
                   </Text>
                 </View>
@@ -177,11 +177,11 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
 
         {/* Muscles */}
         <View style={[card, { gap: SPACE.md }]}>
-          <Text style={kicker}>Muscles</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>Muscles</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
             {muscles.map((m) => (
               <View key={m} style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}>
-                <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>{m}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>{m}</Text>
               </View>
             ))}
           </View>
@@ -190,16 +190,16 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
         {/* Cues + the common mistake */}
         {anim && anim.cues.length > 0 && (
           <View style={[card, { gap: SPACE.md }]}>
-            <Text style={kicker}>Cues</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>Cues</Text>
             {anim.cues.map((c, i) => (
               <View key={c} style={{ flexDirection: 'row', gap: SPACE.md, alignItems: 'flex-start' }}>
-                <Text style={{ width: 18, fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.mono, color: colors.em }}>{i + 1}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ width: 18, fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.mono, color: colors.em }}>{i + 1}</Text>
                 <LearnText terms={cueTerms[i]} style={{ flex: 1, fontSize: SIZE.md, lineHeight: 20, fontFamily: fonts.regular, color: colors.text }}>{c}</LearnText>
               </View>
             ))}
             {!!anim.mistake && (
               <View style={{ marginTop: 2, padding: SPACE.md, borderRadius: RADIUS.md, backgroundColor: 'rgba(251,191,36,0.08)', borderWidth: 1, borderColor: 'rgba(251,191,36,0.28)', gap: SPACE.xs }}>
-                <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase', color: '#fbbf24' }}>Common mistake</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase', color: '#fbbf24' }}>Common mistake</Text>
                 <LearnText terms={cueTerms[anim.cues.length]} style={{ fontSize: SIZE.sm, lineHeight: 19, fontFamily: fonts.regular, color: colors.text }}>{anim.mistake}</LearnText>
               </View>
             )}
@@ -215,11 +215,11 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
             style={[card, { flexDirection: 'row', alignItems: 'center', gap: SPACE.md }]}
           >
             <View style={{ flex: 1, gap: SPACE.xs }}>
-              <Text style={kicker}>Your history</Text>
-              <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>Your history</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>
                 {summary.metric === 'weight' ? `Best ${show(summary.best)} ${unit}` : `Best ${summary.best} reps`} · {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}
               </Text>
-              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi }}>Last logged {shortDate(summary.lastDate)}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi }}>Last logged {shortDate(summary.lastDate)}</Text>
             </View>
             <Icon name="chevR" size={13} color={colors.mutedHi} />
           </Pressable>
@@ -234,7 +234,7 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
           style={{ backgroundColor: colors.em, borderRadius: RADIUS.lg, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm }}
         >
           <Icon name="plus" size={16} color={onAccent} strokeWidth={2.8} />
-          <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent }}>Log this lift</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent }}>Log this lift</Text>
         </Pressable>
       </ScrollView>
 

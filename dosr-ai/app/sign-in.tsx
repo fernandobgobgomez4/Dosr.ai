@@ -17,7 +17,7 @@ import { supabase } from '../lib/supabase';
 import { DosrLogo } from '../components/Brand';
 import { PrimaryButton, TextField } from '../components/ui';
 import { SocialSignIn } from '../components/SocialSignIn';
-import { fonts, SIZE, SPACE } from '../lib/theme';
+import { fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { Backdrop } from '../components/Backdrop';
 import { usePersistentState } from '../lib/storage';
 import { usePendingEmail } from '../lib/pendingEmail';
@@ -76,8 +76,8 @@ export default function SignIn() {
       <Pressable style={styles.body} onPress={() => Keyboard.dismiss()}>
         <View style={styles.head}>
           <DosrLogo size={56} accent={colors.em} />
-          <Text style={[styles.title, { color: colors.white }]}>Welcome back</Text>
-          <Text style={[styles.sub, { color: colors.mutedHi }]}>Sign in to your DOSR-AI account.</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Welcome back</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sub, { color: colors.mutedHi }]}>Sign in to your DOSR-AI account.</Text>
         </View>
 
         <View style={{ gap: SPACE.md }}>
@@ -107,7 +107,7 @@ export default function SignIn() {
             onSubmitEditing={() => canSubmit && void submit()}
           />
           {!!error && (
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 color: colors.red,
                 fontSize: SIZE.sm,
@@ -121,7 +121,7 @@ export default function SignIn() {
           )}
           {unconfirmed && (
             <Pressable onPress={() => router.push('/verify-email')} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={{ alignSelf: 'center', minHeight: 36, justifyContent: 'center' }}>
-              <Text style={[styles.link, { color: colors.em }]}>Send a new link</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.link, { color: colors.em }]}>Send a new link</Text>
             </Pressable>
           )}
           <PrimaryButton
@@ -130,9 +130,9 @@ export default function SignIn() {
             onPress={submit}
             disabled={!canSubmit}
           />
-          <Text style={{ fontSize: SIZE.sm, lineHeight: 17, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 17, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
             By signing in you agree to the{' '}
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               onPress={() => router.push('/disclaimer?view=1' as never)}
               style={{ color: colors.em, fontFamily: fonts.semibold }}
             >
@@ -143,14 +143,14 @@ export default function SignIn() {
         </View>
 
         <Pressable onPress={() => router.push('/forgot-password')} hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }}>
-          <Text style={[styles.link, { color: colors.em }]}>Forgot password?</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.link, { color: colors.em }]}>Forgot password?</Text>
         </Pressable>
 
         {/* No account: onboarding first, the account is made on its last screen (12-06). Back to
             the Welcome they came from, or a fresh onboarding when sign-in is the first screen. */}
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/onboarding'))} hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }}>
-          <Text style={[styles.link, { color: colors.mutedHi }]}>
-            No account? <Text style={{ color: colors.em }}>Create one</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.link, { color: colors.mutedHi }]}>
+            No account? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>Create one</Text>
           </Text>
         </Pressable>
       </Pressable>

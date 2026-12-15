@@ -10,8 +10,8 @@ import React, { useMemo } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { useOnAccent } from '../nutrition/kit';
-import { C, fonts, MACRO, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { inkOn, useOnAccent } from '../nutrition/kit';
+import { C, fonts, MACRO, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useFoodLogs, usePrefs, useGymSetup } from '../../lib/AppDataContext';
 import { useNutrition } from '../../lib/nutritionPlan';
 import { LIFT_EXERCISES, sessionBest1RM } from '../../lib/lifts';
@@ -28,7 +28,7 @@ const shortDay = (d: string) => { const [y, m, dd] = d.split('-').map(Number); r
 
 function Empty({ text }: { text: string }) {
   const { colors } = useTheme();
-  return <Text style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: SIZE.sm, paddingVertical: SPACE.lg, textAlign: 'center' }}>{text}</Text>;
+  return <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: SIZE.sm, paddingVertical: SPACE.lg, textAlign: 'center' }}>{text}</Text>;
 }
 function Legend({ items }: { items: { c: string; l: string; dash?: boolean; hollow?: boolean }[] }) {
   const { colors } = useTheme();
@@ -37,7 +37,7 @@ function Legend({ items }: { items: { c: string; l: string; dash?: boolean; holl
       {items.map((x) => (
         <View key={x.l} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
           <View style={{ width: x.dash ? 12 : 8, height: x.dash ? 0 : 8, borderRadius: 4, backgroundColor: x.hollow || x.dash ? 'transparent' : x.c, borderWidth: x.hollow ? 1.5 : x.dash ? 0 : 0, borderColor: x.c, borderTopWidth: x.dash ? 1.5 : x.hollow ? 1.5 : 0, borderStyle: x.dash ? 'dashed' : 'solid' }} />
-          <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.xs }}>{x.l}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.xs }}>{x.l}</Text>
         </View>
       ))}
     </View>
@@ -69,7 +69,7 @@ export function BodyChart({ input, goalKg }: { input: ScoreInput; goalKg: number
   const d0 = days(from), d1 = days(projTo);
   const x = (d: string) => pl + ((days(d) - d0) / (d1 - d0)) * (W - pl - pr);
   const y = (kg: number) => pt + (1 - (kg - lo) / (hi - lo)) * (H - pt - pb);
-  const c = bladeColor('body', colors.em, accentKey);
+  const c = partColors(accentKey).water; // the Body card's colour (E15)
   const line = data.pts.map(([d, v], i) => `${i ? 'L' : 'M'}${x(d).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   // A flat 1-2 kg range read "80 · 80 · 81": one decimal when the shown span is under 3 units (C6 #35).
   const show = (kg: number) => (imp ? kg * LB : kg).toFixed((imp ? (hi - lo) * LB : hi - lo) < 3 ? 1 : 0);
@@ -111,7 +111,7 @@ export function StrengthChart({ input }: { input: ScoreInput }) {
   const { customExercises } = useGymSetup();
   const { unitSystem } = usePrefs();
   const imp = unitSystem === 'imperial';
-  const c = bladeColor('strength', colors.em, accentKey);
+  const c = partColors(accentKey).lift; // the Strength card's colour (E15)
   const today = input.today!;
   const rows = useMemo(() => {
     const counts = new Map<string, number>();
@@ -136,8 +136,8 @@ export function StrengthChart({ input }: { input: ScoreInput }) {
         return (
           <View key={r.id}>
             <View style={cs.rowBetween}>
-              <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{r.name}</Text>
-              <Text style={{ color: ch == null ? colors.muted : ch >= 0 ? colors.em : colors.amber, fontFamily: fonts.mono, fontSize: SIZE.xs }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{r.name}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: ch == null ? colors.muted : ch >= 0 ? colors.em : colors.amber, fontFamily: fonts.mono, fontSize: SIZE.xs }}>
                 {ch == null ? 'new' : `${ch >= 0 ? '+' : '−'}${Math.abs(ch).toFixed(1)}%`}
               </Text>
             </View>
@@ -150,8 +150,8 @@ export function StrengthChart({ input }: { input: ScoreInput }) {
               {r.now != null && <View style={[cs.plate, { left: pos(r.now), borderColor: c, backgroundColor: c }]} />}
             </View>
             <View style={cs.rowBetween}>
-              <Text style={cs.mono(colors.muted)}>{r.then ? `${show(r.then)} · 3 mo ago` : 'no data 3 mo ago'}</Text>
-              <Text style={cs.mono(colors.mutedHi)}>{r.now ? `now ${show(r.now)} ${imp ? 'lb' : 'kg'}` : '—'}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cs.mono(colors.muted)}>{r.then ? `${show(r.then)} · 3 mo ago` : 'no data 3 mo ago'}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cs.mono(colors.mutedHi)}>{r.now ? `now ${show(r.now)} ${imp ? 'lb' : 'kg'}` : '—'}</Text>
             </View>
           </View>
         );
@@ -178,7 +178,7 @@ export function FuelChart({ input }: { input: ScoreInput }) {
   const max = Math.max(showTarget ? target * 1.3 : 1, ...input.fuel.filter((f) => days.includes(f.date)).map((f) => f.protein));
   const bw = (W - 13 * 5) / 14;
   const y = (g: number) => pt + (1 - g / max) * (H - pt - pb);
-  const c = bladeColor('fuel', colors.em, accentKey);
+  const c = partColors(accentKey).food; // the Fuel card's colour (E15)
   const split = useMemo(() => {
     let p = 0, cb = 0, f = 0;
     (nutritionLogs || []).forEach((l) => {
@@ -207,7 +207,7 @@ export function FuelChart({ input }: { input: ScoreInput }) {
       {showTarget ? <Legend items={[{ c, l: 'Hit 90% of protein' }, { c: colors.borderHi, l: 'Under' }, { c: colors.white, l: 'Target', dash: true }]} /> : <Legend items={[{ c: colors.borderHi, l: 'Protein eaten · build your plan for a target' }]} />}
       {split && (
         <View style={{ marginTop: SPACE.lg }}>
-          <Text style={cs.mono(colors.mutedHi)}>THIS WEEK’S CALORIES BY MACRO</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cs.mono(colors.mutedHi)}>THIS WEEK’S CALORIES BY MACRO</Text>
           <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', marginTop: SPACE.sm, gap: 2 }}>
             <View style={{ flex: split.p, backgroundColor: MACRO.p }} />
             <View style={{ flex: split.c, backgroundColor: MACRO.c }} />
@@ -215,7 +215,7 @@ export function FuelChart({ input }: { input: ScoreInput }) {
           </View>
           <View style={[cs.rowBetween, { marginTop: SPACE.sm }]}>
             {([['Protein', split.p, MACRO.p], ['Carbs', split.c, MACRO.c], ['Fat', split.f, MACRO.f]] as const).map(([l, v, col]) => (
-              <Text key={l} style={{ color: col, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{l} {Math.round(v * 100)}%</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} key={l} style={{ color: col, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{l} {Math.round(v * 100)}%</Text>
             ))}
           </View>
         </View>
@@ -266,15 +266,15 @@ export function RecoveryChart({ input }: { input: ScoreInput }) {
             </View>
             {/* The depth is in the fill only, so the numeral stays full strength on low weeks (C6 #30). */}
             <View style={{ width: '100%', aspectRatio: 0.7, borderRadius: RADIUS.sm, marginTop: SPACE.xs, backgroundColor: fill, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: w.feel ? tileInk(fill) : colors.muted, fontFamily: fonts.mono, fontSize: SIZE.sm, fontWeight: '700' }}>{w.feel ?? '·'}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: w.feel ? tileInk(fill) : colors.muted, fontFamily: fonts.mono, fontSize: SIZE.sm, fontWeight: '700' }}>{w.feel ?? '·'}</Text>
             </View>
-            <Text style={[cs.mono(colors.muted), { fontSize: 9, marginTop: SPACE.xs }]}>{shortDay(w.start).split(' ')[1] ?? ''}</Text>
-            <Text style={[cs.mono(w.trained >= 7 ? colors.amber : colors.muted), { fontSize: 9 }]}>{w.trained}d</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[cs.mono(colors.muted), { fontSize: 9, marginTop: SPACE.xs }]}>{shortDay(w.start).split(' ')[1] ?? ''}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[cs.mono(w.trained >= 7 ? colors.amber : colors.muted), { fontSize: 9 }]}>{w.trained}d</Text>
           </View>
           );
         })}
       </View>
-      <Text style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: SIZE.xs, marginTop: SPACE.md }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: SIZE.xs, marginTop: SPACE.md }}>
         Each tile is a week’s check-in, 1 {FEEL_LABEL[0]} to 5 {FEEL_LABEL[4]}. Below it: days trained. An amber mark is a week you started a compound.
       </Text>
     </View>
@@ -282,8 +282,9 @@ export function RecoveryChart({ input }: { input: ScoreInput }) {
 }
 
 // ── Consistency ──────────────────────────────────────────────────────────
-export function ConsistencyChart({ input }: { input: ScoreInput }) {
-  const { colors } = useTheme();
+/** `dosesOnly` (Doses on time, E15): dose days only, in the Stack card's colour; no logged-something days or check-ins. */
+export function ConsistencyChart({ input, dosesOnly = false }: { input: ScoreInput; dosesOnly?: boolean }) {
+  const { colors, accentKey } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C6 #6)
   const today = input.today!;
   const doseDays = new Set(input.doses.map((d) => d.date.slice(0, 10)));
@@ -292,30 +293,31 @@ export function ConsistencyChart({ input }: { input: ScoreInput }) {
   const start = dayOffset(today, -27);
   const hasStack = input.protocols.some((p) => (p.items || []).length > 0);
   const weeks = Array.from({ length: 4 }, (_, w) => Array.from({ length: 7 }, (_, d) => dayOffset(start, w * 7 + d)));
-  const em = colors.em;
+  const em = dosesOnly ? partColors(accentKey).dose : colors.em;
   return (
     <View>
       {weeks.map((wk, wi) => ( // index key: static list (week rows)
         <View key={wi} style={{ flexDirection: 'row', gap: 5 /* own geometry: seven day pills per row, gaps kept */, marginBottom: 5 /* own geometry: matches the pill gap */ }}>
           {wk.map((d) => {
-            const dose = doseDays.has(d), any = anyDays.has(d), ck = ckDays.has(d);
+            const dose = doseDays.has(d), any = !dosesOnly && anyDays.has(d), ck = !dosesOnly && ckDays.has(d);
             return (
               <View key={d} style={{ flex: 1, height: 30, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: dose ? em : any ? colors.emLine : colors.border, backgroundColor: dose ? em : any ? colors.emDim : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: dose ? onAccent : any ? colors.emHi : colors.muted, fontFamily: fonts.mono, fontSize: 10 /* own geometry: fixed 30 px pill */, fontWeight: dose ? '700' : '400' }}>{Number(d.slice(8))}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: dose ? (dosesOnly ? inkOn(em) : onAccent) : any ? colors.emHi : colors.muted, fontFamily: fonts.mono, fontSize: 10 /* own geometry: fixed 30 px pill */, fontWeight: dose ? '700' : '400' }}>{Number(d.slice(8))}</Text>
                 {ck && <View style={{ position: 'absolute', top: 3, right: 5, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.amber }} />}
               </View>
             );
           })}
         </View>
       ))}
-      <Legend items={[...(hasStack ? [{ c: em, l: 'Dose taken' }] : []), { c: colors.emLine, l: 'Logged something' }, { c: colors.border, l: 'Nothing', hollow: true }, { c: colors.amber, l: 'Check-in' }]} />
+      <Legend items={dosesOnly ? [{ c: em, l: 'Dose taken' }, { c: colors.border, l: 'No dose', hollow: true }] : [...(hasStack ? [{ c: em, l: 'Dose taken' }] : []), { c: colors.emLine, l: 'Logged something' }, { c: colors.border, l: 'Nothing', hollow: true }, { c: colors.amber, l: 'Check-in' }]} />
     </View>
   );
 }
 
 // ── Health ───────────────────────────────────────────────────────────────
 export function HealthChart({ input }: { input: ScoreInput }) {
-  const { colors } = useTheme();
+  const { colors, accentKey } = useTheme();
+  const okColor = partColors(accentKey).dose; // Blood work sits on the Stack card: its colour (E15)
   const draws = [...input.draws].sort((a, b) => (a.date < b.date ? 1 : -1));
   const [latest, prev] = draws;
   const bp28 = input.bp.filter((b) => b.date.slice(0, 10) > dayOffset(input.today!, -28));
@@ -331,7 +333,7 @@ export function HealthChart({ input }: { input: ScoreInput }) {
   if (!rows.length && bp28.length < 3) return <Empty text="Add bloodwork or 3 blood-pressure readings to see this." />;
   return (
     <View style={{ gap: SPACE.md }}>
-      {latest && <Text style={cs.mono(colors.mutedHi)}>LATEST DRAW · {shortDay(latest.date).toUpperCase()}{prev ? ` · VS ${shortDay(prev.date).toUpperCase()}` : ''}</Text>}
+      {latest && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cs.mono(colors.mutedHi)}>LATEST DRAW · {shortDay(latest.date).toUpperCase()}{prev ? ` · VS ${shortDay(prev.date).toUpperCase()}` : ''}</Text>}
       {rows.map(({ m, v, pv }) => {
         // The range that judged it (E10): the lab's when the sheet printed one, else typical for the user's sex.
         const j = judgeMarker(m, v, input.labSex, latest?.meta?.[m.id]);
@@ -341,12 +343,12 @@ export function HealthChart({ input }: { input: ScoreInput }) {
         const st = j.status;
         const ok = !st || st === 'ok' || st.startsWith('borderline');
         // No range to judge it against: no band, a neutral dot (never green, never amber).
-        const dot = !st ? colors.mutedHi : ok ? colors.em : colors.amber;
+        const dot = !st ? colors.mutedHi : ok ? okColor : colors.amber;
         return (
           <View key={m.id}>
             <View style={cs.rowBetween}>
-              <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{m.name}</Text>
-              <Text style={{ color: ok ? colors.mutedHi : colors.amber, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{v} {m.unit}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{m.name}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: ok ? colors.mutedHi : colors.amber, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{v} {m.unit}</Text>
             </View>
             <View style={{ height: 16, justifyContent: 'center', marginTop: SPACE.xs }}>
               <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.sub }} />
@@ -357,14 +359,14 @@ export function HealthChart({ input }: { input: ScoreInput }) {
           </View>
         );
       })}
-      {rows.length > 0 && <Legend items={[{ c: colors.emLine, l: 'Range (lab or typical)' }, { c: colors.em, l: 'Latest' }, ...(prev ? [{ c: colors.mutedHi, l: 'Previous', hollow: true }] : [])]} />}
+      {rows.length > 0 && <Legend items={[{ c: colors.emLine, l: 'Range (lab or typical)' }, { c: okColor, l: 'Latest' }, ...(prev ? [{ c: colors.mutedHi, l: 'Previous', hollow: true }] : [])]} />}
       {bp28.length >= 3 && (() => {
         const sys = Math.round(bp28.reduce((t, b) => t + b.sys, 0) / bp28.length), dia = Math.round(bp28.reduce((t, b) => t + b.dia, 0) / bp28.length);
         const band = bpBand(sys, dia);
         return (
           <View style={[cs.rowBetween, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingTop: SPACE.md }]}>
-            <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>Blood pressure · 28-day average</Text>
-            <Text style={{ color: band.score >= 75 ? colors.mutedHi : colors.amber, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{sys}/{dia} · {band.label}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>Blood pressure · 28-day average</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: band.score >= 75 ? colors.mutedHi : colors.amber, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{sys}/{dia} · {band.label}</Text>
           </View>
         );
       })()}

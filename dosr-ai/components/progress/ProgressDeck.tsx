@@ -32,7 +32,7 @@ import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { useStack, useBodyLogs, usePrefs } from '../../lib/AppDataContext';
 import { useWater } from '../../lib/water';
 import { useProgress } from '../../lib/progress/useProgress';
-import { dosesOnSchedule, statusWord, trendSeries, type BladeId, type BladeResult } from '../../lib/progress/score';
+import { DOSES_PART, dosesOnSchedule, statusWord, trendSeries, type BladeId, type BladeResult } from '../../lib/progress/score';
 import { BLADE_BLURB } from '../../lib/progress/copy';
 import { prsWithin, summarise } from '../../lib/liftStats';
 import { CheckInSheet, KeepsFlame, PhotoSheet } from './Sheets';
@@ -58,7 +58,8 @@ const PHOTO_REST_DAYS = 10;
 
 const dayMinus = (date: string, n: number) => { const d = parseLocalDate(date); d.setDate(d.getDate() - n); return localDateStr(d); };
 const pct = (v: number | null) => (v == null ? null : Math.round(v * 100));
-const arrow = (d: number | null, unit = '') => (d == null || d === 0 ? 'Even this week' : `${d > 0 ? '▲' : '▼'} ${Math.abs(d)}${unit} this week`);
+/** "▲ 3 this week" / "Even this week": the deck's change line; the part page uses it too (E15). */
+export const arrow = (d: number | null, unit = '') => (d == null || d === 0 ? 'Even this week' : `${d > 0 ? '▲' : '▼'} ${Math.abs(d)}${unit} this week`);
 const shortDate = (d: string) => parseLocalDate(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 // ── Each card's numbers ──────────────────────────────────────────────────────
@@ -402,7 +403,11 @@ function Deck({ P, cards, photoDue, paused, locked, onOpen, onPhoto }: { P: Prog
 function AreaWindow({ c, onClose }: { c: CardData; onClose: () => void }) {
   const kit = useKit();
   const router = useRouter();
-  const parts = [...(c.blade?.parts ?? []), ...(c.id === 'stack' ? (c.extra?.parts ?? []) : [])];
+  // Stack is doses: of the consistency blend it shows only the doses part (the card's own number), then
+  // the blood-work parts; days logged and check-ins aren't doses (E15).
+  const parts = c.id === 'stack'
+    ? [...(c.blade?.parts ?? []).filter((p) => p.label === DOSES_PART), ...(c.extra?.parts ?? [])]
+    : (c.blade?.parts ?? []);
   const go = (id: BladeId) => { onClose(); router.push(`/more/blade?id=${id}` as Href); };
   return (
     <Sheet onClose={onClose} top="half">

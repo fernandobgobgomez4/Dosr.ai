@@ -20,7 +20,7 @@ import { Pressable } from './Pressable';
 import { Bounce } from './Bounce';
 import { useTheme } from '../lib/ThemeContext';
 import { useOnAccent } from './nutrition/kit';
-import { RADIUS, SCRIM, SIZE, SPACE, fonts } from '../lib/theme';
+import { RADIUS, SCRIM, SIZE, SPACE, fonts, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useLiftSessions, useFoodLogs, useDoses, usePrefs } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
@@ -151,33 +151,33 @@ export function WelcomeBack() {
           <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.sub, marginBottom: SPACE.md }} />
           {/* The look pose, dressed in his outfit's peek crop when he wears one (E10, the peek's rule). */}
           <Image source={outfitArt(wearing, 'peek') ?? require('../assets/mascot/peek-look.png')} style={{ width: 96, height: 96 }} resizeMode="contain" />
-          <Text style={{ fontSize: SIZE.xl, lineHeight: 27, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.6, color: title, textAlign: 'center', marginTop: SPACE.xs }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, lineHeight: 27, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.6, color: title, textAlign: 'center', marginTop: SPACE.xs }}>
             Welcome back.
           </Text>
-          <Text style={{ fontSize: SIZE.md, lineHeight: 21, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.sm, maxWidth: 320 }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, lineHeight: 21, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.sm, maxWidth: 320 }}>
             {monday ? 'New week, clean start.' : 'Today is a clean start.'} Your best run and your habit days are all still here.
           </Text>
           <View style={{ flexDirection: 'row', alignSelf: 'stretch', marginTop: SPACE.lg, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, backgroundColor: colors.surface, overflow: 'hidden' }}>
             <View style={{ flex: 1, paddingHorizontal: SPACE.md, paddingVertical: SPACE.md }}>
               <FlameMark />
-              <Text style={[sb.lab, { color: colors.mutedHi }]}>THIS RUN</Text>
-              <Text style={[sb.big, { color: title }]}>{streak}</Text>
-              <Text style={[sb.tier, { color: colors.muted }]}>Starts with one log</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[sb.lab, { color: colors.mutedHi }]}>THIS RUN</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[sb.big, { color: title }]}>{streak}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[sb.tier, { color: colors.muted }]}>Starts with one log</Text>
             </View>
             <View style={{ flex: 1, paddingHorizontal: SPACE.md, paddingVertical: SPACE.md, borderLeftWidth: 1, borderLeftColor: colors.border }}>
               <FlameMark ink={ink?.line} heart={ink?.heart} />
-              <Text style={[sb.lab, { color: colors.mutedHi }]}>BEST</Text>
-              <Text style={[sb.big, { color: title }]}>{best.len}</Text>
-              <Text style={[sb.tier, { color: ink?.line ?? colors.mutedHi }]}>{tier.label}</Text>
-              {!!span && <Text style={[sb.when, { color: colors.muted }]}>{span}</Text>}
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[sb.lab, { color: colors.mutedHi }]}>BEST</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[sb.big, { color: title }]}>{best.len}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[sb.tier, { color: ink?.line ?? colors.mutedHi }]}>{tier.label}</Text>
+              {!!span && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[sb.when, { color: colors.muted }]}>{span}</Text>}
             </View>
           </View>
-          <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.md }}>
-            <Text style={{ fontFamily: fonts.mono, color: title }}>{Math.max(0, best.len - streak)}</Text> days to catch it ·{' '}
-            <Text style={{ fontFamily: fonts.mono, color: title }}>{info.days}</Text> habit days kept
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.md }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, color: title }}>{Math.max(0, best.len - streak)}</Text> days to catch it ·{' '}
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, color: title }}>{info.days}</Text> habit days kept
           </Text>
           {hasDoses && (
-            <Text style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.md }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.md }}>
               Took doses while away? Log them with their real day (Log Dose → When).
             </Text>
           )}
@@ -187,10 +187,10 @@ export function WelcomeBack() {
             scaleTo={0.98}
             style={{ alignSelf: 'stretch', height: 56, borderRadius: RADIUS.lg, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center', marginTop: SPACE.lg }}
           >
-            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: onAccent, letterSpacing: -0.2 }}>Log today</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: onAccent, letterSpacing: -0.2 }}>Log today</Text>
           </Bounce>
           <Pressable onPress={close} hitSlop={10} style={{ paddingVertical: SPACE.lg }}>
-            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.medium, fontWeight: '500', color: body }}>Just looking</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.medium, fontWeight: '500', color: body }}>Just looking</Text>
           </Pressable>
         </Pressable>
       </Pressable>

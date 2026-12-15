@@ -46,7 +46,7 @@ import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePersistentState } from '../../lib/storage';
 import { scopedKey } from '../../lib/localUserId';
 import { useStreak } from '../../lib/useStreak';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import { haptic } from '../../lib/haptics';
 import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
@@ -601,7 +601,7 @@ export default function AssistantScreen() {
             <CoachPanda size={72} pose={thinking ? 'thinking' : coachPose} />
           </Pressable>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: SIZE.xs,
                 color: colors.mutedHi,
@@ -614,7 +614,7 @@ export default function AssistantScreen() {
               Your coach · knows your plan
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.xs }}>
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.xl,
                   fontWeight: '800',
@@ -634,7 +634,7 @@ export default function AssistantScreen() {
                   backgroundColor: colors.em,
                 }}
               />
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.xs,
                   color: colors.em,
@@ -689,7 +689,7 @@ export default function AssistantScreen() {
                     maxWidth: '86%',
                   }}
                 >
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.md,
                       color: isUser ? '#000' : colors.text,
@@ -702,10 +702,10 @@ export default function AssistantScreen() {
                     {m.text}
                   </Text>
                   {!isUser && !!m.basis && (
-                    <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: SPACE.sm }}>{m.basis}</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: SPACE.sm }}>{m.basis}</Text>
                   )}
                   {!isUser && m.local && (
-                    <Text
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
                         fontSize: SIZE.xs,
                         color: colors.muted,
@@ -803,7 +803,7 @@ export default function AssistantScreen() {
                     }}
                   >
                     <Icon name={s.icon as IconName} size={11} color={colors.mutedHi} />
-                    <Text
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
                         fontSize: SIZE.sm,
                         color: colors.text,
@@ -825,7 +825,7 @@ export default function AssistantScreen() {
             words and button as the photo and recipe reads. Hidden for Pro and the trial. */}
         {entitlementsKnown && !isPro && coachUsed > 0 && (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md, paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm }}>
-            <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: coachUsed >= FREE_DAILY_LIMIT ? colors.white : colors.mutedHi }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: coachUsed >= FREE_DAILY_LIMIT ? colors.white : colors.mutedHi }}>
               {Math.min(coachUsed, FREE_DAILY_LIMIT)} of {FREE_DAILY_LIMIT} free today · Pro has more
             </Text>
             {coachUsed >= FREE_DAILY_LIMIT && <Btn label="See Pro" kind="primary" size="sm" onPress={() => presentPaywall()} />}
@@ -833,7 +833,7 @@ export default function AssistantScreen() {
         )}
 
         {/* Persistent disclaimer — visible the whole session, not just at the start */}
-        <Text
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{
             fontSize: SIZE.xs,
             color: colors.muted,
@@ -944,7 +944,7 @@ export default function AssistantScreen() {
               />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.md }}>
                 <Icon name={'spark' as IconName} size={18} color={colors.em} strokeWidth={2} />
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: SIZE.lg,
                     fontWeight: '800',
@@ -956,7 +956,7 @@ export default function AssistantScreen() {
                   Kuma uses cloud AI
                 </Text>
               </View>
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.sm,
                   color: colors.text,
@@ -971,7 +971,7 @@ export default function AssistantScreen() {
                 provider, through our secure server. Your conversation history is included so the
                 coach has context.
               </Text>
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.xs,
                   color: colors.mutedHi,
@@ -994,7 +994,7 @@ export default function AssistantScreen() {
                   justifyContent: 'center',
                 }}
               >
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: SIZE.md,
                     fontWeight: '800',
@@ -1016,7 +1016,7 @@ export default function AssistantScreen() {
                   marginTop: SPACE.sm,
                 }}
               >
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{ fontSize: SIZE.sm, fontWeight: '700', color: colors.mutedHi, fontFamily: fonts.bold }}
                 >
                   Not now

@@ -44,7 +44,7 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
       </Text>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, minWidth: 0, ...NUM, fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>
         {value}
-        {sub ? <Text style={{ fontFamily: fonts.regular, fontWeight: '400', color: colors.mutedHi }}>{` ${sub}`}</Text> : null}
+        {sub ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.regular, fontWeight: '400', color: colors.mutedHi }}>{` ${sub}`}</Text> : null}
       </Text>
     </View>
   );

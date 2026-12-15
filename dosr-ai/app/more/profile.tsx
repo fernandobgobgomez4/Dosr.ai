@@ -39,7 +39,7 @@ import * as Sharing from 'expo-sharing';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, type Palette } from '../../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, type Palette, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import { useAppData, useFoodLogs, useLiftSessions, useDoses, useStack, useBodyLogs, useGymSetup, useFoodSetup } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
@@ -93,8 +93,8 @@ function ListRow({ icon, title, value, open, danger, last, colors, onPress }: { 
       style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 52, paddingHorizontal: SPACE.lg, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.sub }}
     >
       <Icon name={icon} size={16} color={danger ? colors.red : colors.mutedHi} strokeWidth={1.9} />
-      <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, color: danger ? colors.red : colors.text }}>{title}</Text>
-      {value ? <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{value}</Text> : null}
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, color: danger ? colors.red : colors.text }}>{title}</Text>
+      {value ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{value}</Text> : null}
       {danger ? null : <Icon name={open ? 'chevD' : 'chevR'} size={13} color={colors.muted} strokeWidth={2} />}
     </Pressable>
   );
@@ -380,7 +380,7 @@ function EditProfileModal({
                 }}
               >
                 <View style={{ flex: 1 }}>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xl,
                       fontWeight: '800',
@@ -391,7 +391,7 @@ function EditProfileModal({
                   >
                     Edit profile
                   </Text>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.sm,
                       color: colors.mutedHi,
@@ -449,7 +449,7 @@ function EditProfileModal({
                         justifyContent: 'center',
                       }}
                     >
-                      <Text
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{
                           fontSize: 32, // own geometry: initials in the fixed 104pt avatar
                           fontFamily: fonts.extrabold,
@@ -484,7 +484,7 @@ function EditProfileModal({
                     )}
                   </View>
                 </Pressable>
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: SIZE.xs,
                     color: colors.mutedHi,
@@ -498,7 +498,7 @@ function EditProfileModal({
 
               {/* Username */}
               <View style={{ marginBottom: SPACE.lg }}>
-                <Text style={labelStyle}>Username (optional)</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Username (optional)</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <View
                     style={{
@@ -513,7 +513,7 @@ function EditProfileModal({
                       opacity: usernameLocked ? 0.5 : 1,
                     }}
                   >
-                    <Text
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{ fontSize: SIZE.md, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}
                     >
                       @
@@ -540,7 +540,7 @@ function EditProfileModal({
                   />
                 </View>
                 {handleRefused && usernameVal.trim().replace(/^@/, '') === takenHandle ? (
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{ fontSize: SIZE.xs, color: colors.red, marginTop: SPACE.sm, fontFamily: fonts.regular, lineHeight: 15 }}
                   >
                     @{takenHandle} is taken. Pick another, or leave it blank. The rest of your profile saved.
@@ -555,14 +555,14 @@ function EditProfileModal({
                     }}
                   >
                     <Icon name="clock" size={11} color={colors.amber} strokeWidth={2} />
-                    <Text
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{ fontSize: SIZE.xs, color: colors.amber, fontFamily: fonts.regular, lineHeight: 15 }}
                     >
                       Locked — changeable again in {daysRemaining} day{daysRemaining === 1 ? '' : 's'}.
                     </Text>
                   </View>
                 ) : (
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xs,
                       color: colors.mutedHi,
@@ -578,7 +578,7 @@ function EditProfileModal({
 
               {/* Nickname */}
               <View style={{ marginBottom: SPACE.lg }}>
-                <Text style={labelStyle}>Nickname</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Nickname</Text>
                 <AppTextInput
                   maxLength={80}
                   value={nicknameVal}
@@ -591,7 +591,7 @@ function EditProfileModal({
 
               {/* Bio */}
               <View style={{ marginBottom: SPACE.xl }}>
-                <Text style={labelStyle}>Bio</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Bio</Text>
                 <AppTextInput
                   value={bioVal}
                   onChangeText={setBioVal}
@@ -618,7 +618,7 @@ function EditProfileModal({
                 }}
               >
                 {!uploading && <Icon name="check" size={15} color={onAccent} strokeWidth={2.5} />}
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: SIZE.md,
                     fontWeight: '800',
@@ -1093,7 +1093,7 @@ export default function ProfileScreen() {
         >
           <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
         </Pressable>
-        <Text style={{ fontSize: SIZE.xxl, fontFamily: fonts.extrabold, color: colors.white, lineHeight: 31, letterSpacing: -0.8 }}>You</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontFamily: fonts.extrabold, color: colors.white, lineHeight: 31, letterSpacing: -0.8 }}>You</Text>
 
         {/* Identity: photo and name, one row. Username and bio stay in the Edit sheet (social is part 2). */}
         <Pressable
@@ -1106,16 +1106,16 @@ export default function ProfileScreen() {
             <SignedImage path={profilePic} contentFit="cover" style={{ width: 48, height: 48, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: colors.emLine }} />
           ) : (
             <View style={{ width: 48, height: 48, borderRadius: RADIUS.pill, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.em }}>{initials}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.em }}>{initials}</Text>
             </View>
           )}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.3 }}>{displayName}</Text>
-            <Text numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 1 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.3 }}>{displayName}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 1 }}>
               {SOCIAL_ENABLED ? `${handleAt} · ` : ''}{isPaid ? 'DOSR-AI Pro' : isPro ? 'Pro free week' : 'Free plan'} · photo and name
             </Text>
           </View>
-          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.em }}>Edit</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.em }}>Edit</Text>
         </Pressable>
 
         {/* Settings: the one card with the accent edge. */}
@@ -1129,8 +1129,8 @@ export default function ProfileScreen() {
             <Icon name="gear" size={20} color={colors.em} strokeWidth={1.9} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white }}>Settings</Text>
-            <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2 }}>Reminders · units · look · mascot</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white }}>Settings</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2 }}>Reminders · units · look · mascot</Text>
           </View>
           <Icon name="chevR" size={14} color={colors.em} strokeWidth={2} />
         </Pressable>
@@ -1142,8 +1142,8 @@ export default function ProfileScreen() {
         <View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.sm }}>
             <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
-            <Text style={{ ...TYPE.kicker, color: colors.mutedHi, flex: 1 }}>Achievements</Text>
-            <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi, flex: 1 }}>Achievements</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted }}>
               {(() => { const nx = badges.find((b) => !b.unlocked); return nx ? `next · ${nx.l}` : 'all earned'; })()}
             </Text>
           </View>
@@ -1151,7 +1151,7 @@ export default function ProfileScreen() {
             {badges.map((b) => (
               <View key={b.l} accessible accessibilityLabel={`${b.l}${b.unlocked ? ', earned' : ', not yet'}`} style={{ alignItems: 'center', gap: SPACE.xs, flex: 1, opacity: b.unlocked ? 1 : 0.4 }}>
                 <Icon name={b.ic} size={20} color={b.unlocked ? b.c : colors.muted} strokeWidth={1.8} filled={b.unlocked} />
-                <Text numberOfLines={1} style={{ fontSize: 10, /* own geometry: label under a one-sixth-width medal */ fontFamily: fonts.bold, color: b.unlocked ? b.c : colors.muted }}>{b.l}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: 10, /* own geometry: label under a one-sixth-width medal */ fontFamily: fonts.bold, color: b.unlocked ? b.c : colors.muted }}>{b.l}</Text>
               </View>
             ))}
           </View>
@@ -1175,11 +1175,11 @@ export default function ProfileScreen() {
                 ].map((line) => (
                   <View key={line} style={{ flexDirection: 'row', gap: SPACE.sm }}>
                     <Icon name="shield" size={13} color={colors.em} />
-                    <Text style={{ flex: 1, fontSize: SIZE.sm, lineHeight: 18, color: colors.text, fontFamily: fonts.regular }}>{line}</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, lineHeight: 18, color: colors.text, fontFamily: fonts.regular }}>{line}</Text>
                   </View>
                 ))}
                 <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} hitSlop={6} style={{ alignSelf: 'flex-start', marginTop: 2 }}>
-                  <Text style={{ fontSize: SIZE.sm, color: colors.em, fontFamily: fonts.bold }}>Read the privacy policy ›</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.em, fontFamily: fonts.bold }}>Read the privacy policy ›</Text>
                 </Pressable>
               </View>
               <View style={{ gap: SPACE.sm }}>
@@ -1198,8 +1198,8 @@ export default function ProfileScreen() {
                       style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, minHeight: 44, opacity: exportBusy && !busy ? 0.5 : 1 }}
                     >
                       <Icon name={b.icon} size={14} color={colors.em} />
-                      <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.em }}>{b.label}</Text>
-                      {busy && <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>Preparing…</Text>}
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.em }}>{b.label}</Text>
+                      {busy && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>Preparing…</Text>}
                     </Pressable>
                   );
                 })}
@@ -1221,7 +1221,7 @@ export default function ProfileScreen() {
           <DosrLogo size={28} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
             <DosrWordmark size={11} color={colors.muted} accent={colors.em} />
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: SIZE.xs,
                 fontFamily: fonts.bold,
@@ -1298,7 +1298,7 @@ export default function ProfileScreen() {
               >
                 <Icon name="warn" size={26} color={colors.red} strokeWidth={2.2} />
               </View>
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.lg,
                   fontFamily: fonts.extrabold,
@@ -1310,7 +1310,7 @@ export default function ProfileScreen() {
               >
                 Delete account
               </Text>
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.sm,
                   fontFamily: fonts.regular,
@@ -1327,7 +1327,7 @@ export default function ProfileScreen() {
               </Text>
             </View>
 
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: SIZE.xs,
                 fontFamily: fonts.bold,
@@ -1378,7 +1378,7 @@ export default function ProfileScreen() {
                   alignItems: 'center',
                 }}
               >
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: SIZE.sm,
                     fontFamily: fonts.extrabold,
@@ -1403,7 +1403,7 @@ export default function ProfileScreen() {
                   opacity: deleting ? 0.5 : 1,
                 }}
               >
-                <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
                   Cancel
                 </Text>
               </Pressable>
@@ -1490,7 +1490,7 @@ export default function ProfileScreen() {
               >
                 <Icon name="warn" size={26} color={colors.red} strokeWidth={2.2} />
               </View>
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.lg,
                   fontFamily: fonts.extrabold,
@@ -1502,7 +1502,7 @@ export default function ProfileScreen() {
               >
                 Sign out of {providerLabel}?
               </Text>
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.sm,
                   fontFamily: fonts.regular,
@@ -1529,7 +1529,7 @@ export default function ProfileScreen() {
                   justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, fontWeight: '800', color: signingOut ? colors.muted : '#fff' }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, fontWeight: '800', color: signingOut ? colors.muted : '#fff' }}>
                   {signingOut ? 'Signing out…' : 'Sign out'}
                 </Text>
               </Pressable>
@@ -1548,7 +1548,7 @@ export default function ProfileScreen() {
                   justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}>
                   Cancel
                 </Text>
               </Pressable>

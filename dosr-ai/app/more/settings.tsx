@@ -57,7 +57,7 @@ function SectionTitle({ text, colors }: { text: string; colors: Palette }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.sm, marginBottom: SPACE.md }}>
       <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
-      <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>{text}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>{text}</Text>
     </View>
   );
 }
@@ -219,7 +219,7 @@ export default function SettingsScreen() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 138 /* own geometry: scroll-end clearance */, gap: SPACE.md }}>
         {/* Header — centered per request (the web original is left-aligned) */}
         <View style={{ marginBottom: 2, alignItems: 'center' }}>
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
               fontSize: SIZE.xs,
               fontFamily: fonts.semibold,
@@ -231,7 +231,7 @@ export default function SettingsScreen() {
           >
             Personalize
           </Text>
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
               fontSize: SIZE.xxl,
               fontFamily: fonts.extrabold,
@@ -282,10 +282,10 @@ export default function SettingsScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flex: 1 }}>
                 <Icon name="spark" size={15} color={colors.em} strokeWidth={2} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>
                     Pro free · {trial.daysLeft} {trial.daysLeft === 1 ? 'day' : 'days'} left
                   </Text>
-                  <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 15 }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 15 }}>
                     Ends {trialEndDay(trial)}. No payment set up. After that you’re on free, and everything you logged stays.
                   </Text>
                 </View>
@@ -321,12 +321,12 @@ export default function SettingsScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flex: 1 }}>
                 <Icon name="spark" size={15} color={colors.em} strokeWidth={2} />
                 <View style={{ flex: 1 }}>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}
                   >
                     Upgrade to Pro
                   </Text>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xs,
                       fontFamily: fonts.regular,
@@ -380,12 +380,12 @@ export default function SettingsScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flex: 1 }}>
                 <Icon name="spark" size={15} color={colors.em} strokeWidth={2} />
                 <View style={{ flex: 1 }}>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.em }}
                   >
                     Manage subscription
                   </Text>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xs,
                       fontFamily: fonts.regular,
@@ -436,7 +436,7 @@ export default function SettingsScreen() {
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                 <Icon name="flask" size={15} color={colors.em} strokeWidth={2} />
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.text }}
                 >
                   {label}
@@ -486,7 +486,7 @@ export default function SettingsScreen() {
                     justifyContent: 'center',
                   }}
                 >
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.sm,
                       fontFamily: fonts.extrabold,
@@ -497,7 +497,7 @@ export default function SettingsScreen() {
                   >
                     {u.l}
                   </Text>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xs,
                       fontFamily: fonts.mono,
@@ -514,7 +514,7 @@ export default function SettingsScreen() {
               );
             })}
           </View>
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
               fontSize: SIZE.xs,
               fontFamily: fonts.regular,
@@ -561,7 +561,7 @@ export default function SettingsScreen() {
               </View>
             </View>
           </View>
-          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: SPACE.sm, lineHeight: 16 }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: SPACE.sm, lineHeight: 16 }}>
             {gymPlan.level == null ? 'Not set yet. ' : ''}Sets where new lifts start. Your logs and edited days stay as they are.
           </Text>
         </View>
@@ -624,7 +624,7 @@ export default function SettingsScreen() {
             </View>
             {/* Look: the same segmented control as the Pro welcome's. */}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md, marginTop: SPACE.md, paddingTop: SPACE.md, borderTopWidth: 1, borderTopColor: colors.sub }}>
-              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>Look</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.text }}>Look</Text>
               <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderHi, borderRadius: RADIUS.md, padding: SPACE.xs }}>
                 {PICKABLE_THEMES.map((key) => {
                   const on = key === themeKey;
@@ -638,7 +638,7 @@ export default function SettingsScreen() {
                       // 44 pt target (C9 verifier)
                       style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, backgroundColor: on ? colors.em : 'transparent' }}
                     >
-                      <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: on ? onAccent : colors.mutedHi }}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: on ? onAccent : colors.mutedHi }}>
                         {key === 'dark' ? 'Dark' : THEMES[key].name}
                       </Text>
                     </Pressable>
@@ -667,7 +667,7 @@ export default function SettingsScreen() {
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.sm,
                   fontFamily: fonts.bold,
@@ -678,7 +678,7 @@ export default function SettingsScreen() {
               >
                 Daily reminder
               </Text>
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.xs,
                   fontFamily: fonts.regular,
@@ -709,7 +709,7 @@ export default function SettingsScreen() {
                 gap: SPACE.md,
               }}
             >
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.sm,
                   fontFamily: fonts.bold,
@@ -740,7 +740,7 @@ export default function SettingsScreen() {
                 gap: SPACE.sm,
               }}
             >
-              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
                 Tie it to
               </Text>
               <AnchorChips
@@ -750,7 +750,7 @@ export default function SettingsScreen() {
                   if (v) trackHabit('anchor_set', { anchor: v });
                 }}
               />
-              <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.caption, color: colors.mutedHi }}>
                 The reminder says it back to you, like &quot;After breakfast: your dose.&quot; Optional.
               </Text>
             </View>
@@ -773,10 +773,10 @@ export default function SettingsScreen() {
               }}
             >
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
                   Discreet
                 </Text>
-                <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
                   Keeps compound names off your lock screen
                 </Text>
               </View>
@@ -800,8 +800,8 @@ export default function SettingsScreen() {
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>Blood pressure check</Text>
-              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>Blood pressure check</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
                 A weekly nudge on Sundays. Tap it to log a reading.
               </Text>
             </View>
@@ -827,7 +827,7 @@ export default function SettingsScreen() {
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.sm,
                   fontFamily: fonts.bold,
@@ -838,7 +838,7 @@ export default function SettingsScreen() {
               >
                 Tips & remarks
               </Text>
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.xs,
                   fontFamily: fonts.regular,
@@ -869,10 +869,10 @@ export default function SettingsScreen() {
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
                 Calm mascot
               </Text>
-              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
                 He stays put as your coach button, but stops reacting and moving around.
               </Text>
             </View>
@@ -894,10 +894,10 @@ export default function SettingsScreen() {
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
                 Sounds
               </Text>
-              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
                 Soft sounds when you log something and when the mascot reacts. Follows your silent switch.
               </Text>
             </View>
@@ -919,10 +919,10 @@ export default function SettingsScreen() {
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
                 Vibration
               </Text>
-              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
                 A light tap in your hand when you press buttons, log something or hit a PR.
               </Text>
             </View>
@@ -936,7 +936,7 @@ export default function SettingsScreen() {
               }}
             />
           </View>
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
               fontSize: SIZE.xs,
               fontFamily: fonts.regular,

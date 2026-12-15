@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import { useOnAccent } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
@@ -15,10 +15,11 @@ import { localDateStr } from '../../lib/dates';
 import { useAppData, useFoodSetup, useGymSetup, useLiftSessions, usePrefs, useStack } from '../../lib/AppDataContext';
 import { useRecordDose } from '../../lib/useRecordDose';
 import { useWinFeedback } from '../../components/winFeedback';
-import { useProgress, dayOffset } from '../../lib/progress/useProgress';
+import { dayOffset } from '../../lib/progress/useProgress';
 import { BLADE_ORDER, statusWord, type BladeId } from '../../lib/progress/score';
 import { BLADE_BLURB, FIX_LABEL, FOCUS_TIP } from '../../lib/progress/copy';
 import { BLADE_NAME, bladeColor } from '../../components/progress/Shutter';
+import { arrow, NAME, useDeck, type Area } from '../../components/progress/ProgressDeck';
 import { BodyChart, ConsistencyChart, FuelChart, HealthChart, RecoveryChart, StrengthChart } from '../../components/progress/BladeCharts';
 import { BodyMeasuresSheet, CheckInSheet, PastWeighInSheet, PSheet } from '../../components/progress/Sheets';
 import { DemographicsSheet } from '../../components/DemographicsSheet';
@@ -30,6 +31,14 @@ import { DatePickerField } from '../../components/DatePickerField';
 import type { LiftSession } from '../../lib/lifts';
 import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
 
+// The deck card each part opens from (E15): its name, colour and number lead this page, so a tap on
+// "92% on time" lands on 92% on time. Recovery has no card since the deck (E27) and keeps its own.
+const AREA_OF: Record<BladeId, Area | null> = { strength: 'strength', body: 'body', fuel: 'fuel', consistency: 'stack', health: 'stack', recovery: null };
+const TITLE: Partial<Record<BladeId, string>> = { consistency: 'Doses on time', health: 'Blood work' };
+const DOSES_BLURB = 'Doses taken on schedule over the last four weeks.';
+const DOSES_NO_STACK = 'Add a stack to track doses on time.';
+const DOSES_NO_DOSE = 'Log a dose from your stack to start this.';
+
 type Fix = null | 'weigh' | 'lift' | 'meal' | 'checkin' | 'dose' | 'bp' | 'measures' | 'stats';
 // iOS won't present a Modal while another is still dismissing: the day picker drops, then Quick log opens.
 const MODAL_HANDOFF_MS = 450;
@@ -40,7 +49,7 @@ export default function BladePage() {
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
   const id: BladeId = (BLADE_ORDER as readonly string[]).includes(params.id ?? '') ? (params.id as BladeId) : 'body';
-  const P = useProgress();
+  const { P, cards } = useDeck();
   const app = { ...useAppData(), ...useStack(), ...useGymSetup(), ...usePrefs(), ...useFoodSetup() };
   const { liftSessions } = useLiftSessions();
   const recordDose = useRecordDose();
@@ -56,9 +65,17 @@ export default function BladePage() {
   const b = P.now.blades.find((x) => x.id === id)!;
   const delta = P.blades[id];
   const on = b.state !== 'off' && b.score != null;
-  const c = bladeColor(id, colors.em, accentKey);
-  const isFocus = P.now.focus === id;
-  const word = !on ? 'Not tracked' : b.state === 'stale' ? 'Out of date' : statusWord(b.score!);
+  const area = AREA_OF[id];
+  const card = area ? cards.find((x) => x.id === area) ?? null : null;
+  // Doses on time IS the Stack card's number (a share of doses, not a /100 blend); the other deck parts
+  // read their card's score, status and change, which come from the same engine.
+  const doses = id === 'consistency';
+  const heroOn = doses ? card?.score != null : on;
+  const hero = doses ? card?.score ?? null : on ? Math.round(b.score!) : null;
+  const heroDelta = doses || (card && id !== 'health') ? card?.delta ?? null : delta != null ? Math.round(delta) : null;
+  const c = card?.color ?? bladeColor(id, colors.em, accentKey);
+  const word = !heroOn ? 'Not tracked' : b.state === 'stale' && !doses ? 'Out of date' : (doses || (card && id !== 'health') ? card?.status : null) ?? statusWord(b.score!);
+  const title = TITLE[id] ?? (area && id !== 'health' ? NAME[area] : BLADE_NAME[id]);
   const lastCheck = P.checkins[P.checkins.length - 1];
   const { measures } = useBodyMeasures();
 
@@ -79,7 +96,7 @@ export default function BladePage() {
     : id === 'strength' ? [{ label: FIX_LABEL.strength, go: 'lift' }]
     : id === 'fuel' ? [{ label: FIX_LABEL.fuel, go: 'meal' }]
     : id === 'recovery' ? [{ label: P.checkedInThisWeek ? 'Edit this week’s check-in' : 'Do this week’s check-in', go: 'checkin' }]
-    : id === 'consistency' ? [{ label: FIX_LABEL.consistency, go: 'dose' }, { label: 'Do a check-in', go: 'checkin' }]
+    : id === 'consistency' ? [{ label: FIX_LABEL.consistency, go: 'dose' }]
     : [{ label: 'Add a blood-pressure reading', go: 'bp' }];
 
   // The sheet saved the lift set by set (one lift logger, 12-06); this only confirms it.
@@ -95,36 +112,43 @@ export default function BladePage() {
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 120 /* own geometry: scroll-end clearance */, gap: SPACE.md }} showsVerticalScrollIndicator={false}>
         <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" style={{ alignSelf: 'flex-start', paddingVertical: SPACE.xs }}>
-          <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
         </Pressable>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
           {/* The deck's colour dot, not the old shutter blade (E12). Back is the ‹ Progress link above, like Timeline and Photos. */}
-          <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: on ? c : colors.muted }} />
+          <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: heroOn ? c : colors.muted }} />
           <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>{BLADE_NAME[id]}</Text>
-            <Text style={{ color: !on ? colors.muted : isFocus || b.state === 'stale' ? colors.amber : c, fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.8 }}>
-              {isFocus && on ? 'THIS WEEK’S FOCUS · ' : ''}{word.toUpperCase()}
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>{title}</Text>
+            {/* No "this week's focus" (E15): the deck has no focus, and it could point at the hidden Recovery. */}
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: !heroOn ? colors.muted : b.state === 'stale' && !doses ? colors.amber : c, fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.8 }}>
+              {word.toUpperCase()}
             </Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             {/* own geometry: the part's hero score numeral */}
-            <Text style={{ color: on ? colors.white : colors.muted, fontFamily: fonts.mono, fontSize: 32, fontWeight: '700' }}>{on ? Math.round(b.score!) : '—'}</Text>
-            {on && delta != null && delta !== 0 && <Text style={{ color: delta > 0 ? colors.em : colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{delta > 0 ? '+' : '−'}{Math.abs(Math.round(delta))} this week</Text>}
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: heroOn ? colors.white : colors.muted, fontFamily: fonts.mono, fontSize: 32, fontWeight: '700' }}>{hero == null ? '—' : doses ? `${hero}%` : hero}</Text>
+            {heroOn && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: heroDelta && heroDelta > 0 ? c : colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{arrow(heroDelta, doses ? ' pts' : '')}</Text>}
           </View>
         </View>
-        <Text style={[s.body, { color: colors.mutedHi }]}>{BLADE_BLURB[id]}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.body, { color: colors.mutedHi }]}>{doses ? DOSES_BLURB : BLADE_BLURB[id]}</Text>
 
         {b.cap && (
           <View style={[s.card, { backgroundColor: colors.amberDim, borderColor: colors.amberLine }]}>
-            <Text style={{ color: colors.amber, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{b.cap.why}</Text>
-            <Text style={[s.body, { color: colors.text }]}>The score is held at {b.cap.at} until this is back in range. This is not a diagnosis.</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.amber, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{b.cap.why}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.body, { color: colors.text }]}>The score is held at {b.cap.at} until this is back in range. This is not a diagnosis.</Text>
           </View>
         )}
-        {(b.note || (!on && b.invite)) && (
+        {/* Doses on time speaks only about doses (E15): the consistency blade's own invite ("log anything on 7 days") never lights it. */}
+        {doses ? (
+          !heroOn && (
+            <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{P.input.protocols.some((p) => (p.items || []).length > 0) ? DOSES_NO_DOSE : DOSES_NO_STACK}</Text>
+            </View>
+          )
+        ) : (b.note || (!on && b.invite)) && (
           <View style={[s.card, { backgroundColor: colors.card, borderColor: b.state === 'stale' ? colors.amberLine : colors.border }]}>
-            <Text style={{ color: b.state === 'stale' ? colors.amber : colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{b.note ?? b.invite}</Text>
-            {!on && <Text style={[s.body, { color: colors.mutedHi }]}>Until then this part is left out of your overall score.</Text>}
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: b.state === 'stale' ? colors.amber : colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{b.note ?? b.invite}</Text>
           </View>
         )}
 
@@ -133,33 +157,33 @@ export default function BladePage() {
           {id === 'strength' && <StrengthChart input={P.input} />}
           {id === 'fuel' && <FuelChart input={P.input} />}
           {id === 'recovery' && <RecoveryChart input={P.input} />}
-          {id === 'consistency' && <ConsistencyChart input={P.input} />}
+          {id === 'consistency' && <ConsistencyChart input={P.input} dosesOnly />}
           {id === 'health' && <HealthChart input={P.input} />}
         </View>
 
         {id === 'body' && (
           <View style={[s.card, { backgroundColor: colors.card, borderColor: neckOld ? colors.amberLine : colors.border }]}>
             <View style={s.rowBetween}>
-              <Text style={[s.kicker, { color: colors.mutedHi }]}>BODY-FAT ESTIMATE</Text>
-              {bf.value && <Text style={{ color: colors.white, fontFamily: fonts.mono, fontSize: SIZE.xl, fontWeight: '700' }}>{bf.value}</Text>}
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.kicker, { color: colors.mutedHi }]}>BODY-FAT ESTIMATE</Text>
+              {bf.value && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.mono, fontSize: SIZE.xl, fontWeight: '700' }}>{bf.value}</Text>}
             </View>
-            <Text style={[s.body, { color: neckOld ? colors.amber : colors.mutedHi }]}>{bf.line}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.body, { color: neckOld ? colors.amber : colors.mutedHi }]}>{bf.line}</Text>
             {bf.action && (
               <Pressable onPress={() => { haptic('light'); setFix(bf.go); }} hitSlop={6} style={{ alignSelf: 'flex-start', marginTop: SPACE.sm }}>
-                <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{bf.action} ›</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{bf.action} ›</Text>
               </Pressable>
             )}
           </View>
         )}
 
-        {on && b.parts.length > 0 && (
+        {on && !doses && b.parts.length > 0 && (
           <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border, gap: SPACE.md }]}>
-            <Text style={[s.kicker, { color: colors.mutedHi }]}>WHAT THE SCORE IS MADE OF</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.kicker, { color: colors.mutedHi }]}>WHAT THE SCORE IS MADE OF</Text>
             {b.parts.map((p) => (
               <View key={p.label}>
                 <View style={s.rowBetween}>
-                  <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm, flexShrink: 1 }}>{p.label}</Text>
-                  <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{Math.round(p.score)} · {p.weight}%</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm, flexShrink: 1 }}>{p.label}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{Math.round(p.score)} · {p.weight}%</Text>
                 </View>
                 <View style={[s.bar, { backgroundColor: colors.sub }]}>
                   <View style={{ width: `${Math.max(2, p.score)}%`, height: '100%', borderRadius: 2, backgroundColor: p.score >= 70 ? c : colors.amber }} />
@@ -169,27 +193,27 @@ export default function BladePage() {
           </View>
         )}
 
-        {on && (
+        {(doses ? heroOn : on) && (
           <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[s.kicker, { color: colors.mutedHi }]}>ONE MOVE</Text>
-            <Text style={[s.body, { color: colors.text }]}>{FOCUS_TIP[id]}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.kicker, { color: colors.mutedHi }]}>ONE MOVE</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.body, { color: colors.text }]}>{FOCUS_TIP[id]}</Text>
           </View>
         )}
 
-        <Text style={[s.kicker, { color: colors.mutedHi, marginTop: SPACE.sm }]}>MISSING SOMETHING?</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.kicker, { color: colors.mutedHi, marginTop: SPACE.sm }]}>MISSING SOMETHING?</Text>
         {fixes.map((f) => (
           <Pressable key={f.label} onPress={() => { haptic('light'); setFix(f.go); }} style={[s.card, s.rowBetween, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>{f.label}</Text>
-            <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: SIZE.lg }}>+</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>{f.label}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: SIZE.lg }}>+</Text>
           </Pressable>
         ))}
         {id === 'health' && (
           <Pressable onPress={() => router.push('/more/labs')} style={[s.card, s.rowBetween, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>Add bloodwork</Text>
-            <Text style={{ color: colors.mutedHi, fontSize: SIZE.lg }}>›</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>Add bloodwork</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontSize: SIZE.lg }}>›</Text>
           </Pressable>
         )}
-        <Text style={[s.body, { color: colors.muted, fontSize: SIZE.xs }]}>Back-dated entries count on their real day. Fixing or deleting an old entry anywhere in the app updates this score.</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.body, { color: colors.muted, fontSize: SIZE.xs }]}>Back-dated entries count on their real day. Fixing or deleting an old entry anywhere in the app updates this score.</Text>
       </ScrollView>
 
       {fix === 'weigh' && <PastWeighInSheet onClose={() => setFix(null)} />}
@@ -221,7 +245,7 @@ export default function BladePage() {
             <DatePickerField value={mealDate} onChange={setMealDate} />
           </View>
           <Pressable onPress={() => { setFix(null); if (handoff.current) clearTimeout(handoff.current); handoff.current = setTimeout(() => setQuickDate(mealDate), MODAL_HANDOFF_MS); }} style={[s.btn, { backgroundColor: colors.em }]}>
-            <Text style={{ color: onAccent, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>Continue</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: onAccent, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>Continue</Text>
           </Pressable>
         </PSheet>
       )}

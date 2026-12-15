@@ -48,7 +48,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { inkOn, useOnAccent } from './nutrition/kit';
 import { useOpenMount } from '../lib/useOpenMount';
 import { CARD_DEPTH, heroGlow } from '../lib/depth';
-import { ACCENTS, PICKABLE_THEMES, SIZE, THEMES, fonts, type AccentKey, SPACE } from '../lib/theme';
+import { ACCENTS, PICKABLE_THEMES, SIZE, THEMES, fonts, type AccentKey, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
 import { useAppData, useDoses, usePrefs, useFoodSetup } from '../lib/AppDataContext';
@@ -261,10 +261,10 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                       <Dash text={`Unlocked · ${dateLabel(new Date())}`} colors={colors} k={k} />
                     </Animated.View>
                     <ProWord color={colors.em} glow={colors.emGlow} reduced={reduced} k={k} />
-                    <Animated.Text entering={enter(190)} style={{ fontSize: SIZE.xl * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.7 * k, color: colors.white }}>
+                    <Animated.Text maxFontSizeMultiplier={TEXT_SCALE_CAP} entering={enter(190)} style={{ fontSize: SIZE.xl * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.7 * k, color: colors.white }}>
                       {name ? `Welcome in, ${name}.` : 'Welcome in.'}
                     </Animated.Text>
-                    <Animated.Text entering={enter(245)} style={lede}>
+                    <Animated.Text maxFontSizeMultiplier={TEXT_SCALE_CAP} entering={enter(245)} style={lede}>
                       Everything’s open. Here’s what changed.
                     </Animated.Text>
                   </View>
@@ -278,7 +278,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                         <Dash text="Entry #1" colors={colors} k={k} />
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 * k }}>
-                          <Text style={[kicker, { fontSize: 10 * k, letterSpacing: 0.6 * k, fontFamily: fonts.regular }]}>{entryWhen.toUpperCase()}</Text>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { fontSize: 10 * k, letterSpacing: 0.6 * k, fontFamily: fonts.regular }]}>{entryWhen.toUpperCase()}</Text>
                           <Pressable
                             onPress={() => {
                               haptic('light');
@@ -293,19 +293,19 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                         </View>
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 * k }}>
-                        <Text style={{ fontSize: 17 * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.3 * k, color: colors.white, flexShrink: 1 }} numberOfLines={1}>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 17 * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.3 * k, color: colors.white, flexShrink: 1 }} numberOfLines={1}>
                           {entry.peptide}
                         </Text>
-                        {!!doseLine && <Text style={{ fontSize: SIZE.sm * k, fontWeight: '700', fontFamily: fonts.mono, color: colors.em }}>{doseLine}</Text>}
+                        {!!doseLine && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm * k, fontWeight: '700', fontFamily: fonts.mono, color: colors.em }}>{doseLine}</Text>}
                       </View>
-                      {!!entryHow && <Text style={[kicker, { fontSize: 10.5 * k, letterSpacing: 0.4 * k, fontFamily: fonts.regular }]}>{entryHow}</Text>}
+                      {!!entryHow && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { fontSize: 10.5 * k, letterSpacing: 0.4 * k, fontFamily: fonts.regular }]}>{entryHow}</Text>}
                       <View style={{ marginTop: 4 * k }}>
                         <SyringeStrip spec={draw.spec} frac={draw.frac} fill={colors.em} />
                       </View>
                     </Animated.View>
                   )}
 
-                  <Animated.Text entering={enter(355)} style={[kicker, { fontSize: 10 * k, letterSpacing: 0.4 * k, color: colors.muted, textAlign: 'center', marginTop: -4 * k, fontFamily: fonts.regular }]}>
+                  <Animated.Text maxFontSizeMultiplier={TEXT_SCALE_CAP} entering={enter(355)} style={[kicker, { fontSize: 10 * k, letterSpacing: 0.4 * k, color: colors.muted, textAlign: 'center', marginTop: -4 * k, fontFamily: fonts.regular }]}>
                     {subline}
                   </Animated.Text>
 
@@ -328,8 +328,8 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                           <Icon name={icon} size={14 * k} color={colors.em} strokeWidth={2} />
                         </View>
                         <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={rowText}>{t}</Text>
-                          <Text style={[kicker, { letterSpacing: 0.6 * k, marginTop: 1 }]} numberOfLines={1}>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={rowText}>{t}</Text>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { letterSpacing: 0.6 * k, marginTop: 1 }]} numberOfLines={1}>
                             {s}
                           </Text>
                         </View>
@@ -351,8 +351,8 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     <Back colors={colors} k={k} onPress={() => go('pro', -1)} />
                     <Dash text="Pro · make it yours" colors={colors} k={k} />
                   </View>
-                  <Text style={h2}>Choose your accent.</Text>
-                  <Text style={[lede, { marginTop: -4 * k }]}>Every button, ring and glow follows it. So does your app icon.</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={h2}>Choose your accent.</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[lede, { marginTop: -4 * k }]}>Every button, ring and glow follows it. So does your app icon.</Text>
 
                   <Preview
                     accentKey={tryKey}
@@ -384,7 +384,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                             }}
                             style={{ paddingVertical: SPACE.sm * k, paddingHorizontal: SPACE.md * k, borderRadius: 7 * k, backgroundColor: on ? colors.em : 'transparent' }}
                           >
-                            <Text style={{ fontSize: 11.5 * k, fontWeight: '700', fontFamily: fonts.bold, color: on ? onAccent : colors.mutedHi }}>
+                            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5 * k, fontWeight: '700', fontFamily: fonts.bold, color: on ? onAccent : colors.mutedHi }}>
                               {key === 'dark' ? 'Dark' : THEMES[key].name}
                             </Text>
                           </Pressable>
@@ -405,7 +405,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                       }}
                     />
                     <Quiet label="Keep the default" colors={colors} k={k} onPress={() => go('done')} />
-                    <Text style={[kicker, { fontSize: 10 * k, letterSpacing: 0.2 * k, color: colors.muted, textAlign: 'center', fontFamily: fonts.regular }]}>Change either any time in Settings.</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { fontSize: 10 * k, letterSpacing: 0.2 * k, color: colors.muted, textAlign: 'center', fontFamily: fonts.regular }]}>Change either any time in Settings.</Text>
                   </View>
                 </>
               )}
@@ -415,13 +415,13 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <Brand colors={colors} k={k} />
                     <View style={chip}>
-                      <Text style={chipText}>PRO</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={chipText}>PRO</Text>
                     </View>
                   </View>
-                  <Animated.Text entering={enter(140)} style={h2}>
+                  <Animated.Text maxFontSizeMultiplier={TEXT_SCALE_CAP} entering={enter(140)} style={h2}>
                     {name ? `You’re set, ${name}.` : 'You’re set.'}
                   </Animated.Text>
-                  <Animated.Text entering={enter(185)} style={[lede, { marginTop: -6 * k }]}>
+                  <Animated.Text maxFontSizeMultiplier={TEXT_SCALE_CAP} entering={enter(185)} style={[lede, { marginTop: -6 * k }]}>
                     Entry #1 is in. DOSR-AI tracks more than doses.
                   </Animated.Text>
 
@@ -434,15 +434,15 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                       {/* Lifting is free (no Pro gate), so the card never says Pro (C4 #5). */}
                       <Dash text="Lifts" colors={colors} k={k} />
                     </View>
-                    <Text style={{ fontSize: SIZE.xl * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.7 * k, lineHeight: 25 * k, color: colors.white, marginTop: 4 * k }}>Track your lift day.</Text>
-                    <Text style={{ fontSize: 11.5 * k, lineHeight: 16 * k, fontFamily: fonts.regular, color: colors.mutedHi }}>Top set, est. 1RM and the plates to load, every session.</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.7 * k, lineHeight: 25 * k, color: colors.white, marginTop: 4 * k }}>Track your lift day.</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5 * k, lineHeight: 16 * k, fontFamily: fonts.regular, color: colors.mutedHi }}>Top set, est. 1RM and the plates to load, every session.</Text>
                     <Barbell unit={unit} bar={LIFT[unit].bar} plates={LIFT[unit].plates} colors={colors} reduced={reduced} />
                     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 * k, marginTop: 2 * k }}>
-                      <Text style={{ fontSize: 14.5 * k, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>Bench press</Text>
-                      <Text style={{ fontSize: SIZE.sm * k, fontWeight: '700', fontFamily: fonts.mono, color: colors.em }}>{LIFT[unit].top}</Text>
-                      <Text style={[kicker, { marginLeft: 'auto', letterSpacing: 0.8 * k }]}>{LIFT[unit].e1rm}</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 14.5 * k, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>Bench press</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm * k, fontWeight: '700', fontFamily: fonts.mono, color: colors.em }}>{LIFT[unit].top}</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { marginLeft: 'auto', letterSpacing: 0.8 * k }]}>{LIFT[unit].e1rm}</Text>
                     </View>
-                    <Text style={[kicker, { color: colors.muted, letterSpacing: 0.8 * k }]}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.muted, letterSpacing: 0.8 * k }]}>
                       {`BAR ${LIFT[unit].bar} · ${LIFT[unit].plates.join(' · ')} EACH SIDE`}
                     </Text>
                   </Animated.View>
@@ -456,18 +456,18 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     </View>
                     <View style={{ flex: 1, minWidth: 0, gap: SPACE.xs * k }}>
                       <Dash text="Entry #2 · tomorrow" colors={colors} k={k} />
-                      <Text style={{ fontSize: SIZE.sm * k, fontFamily: fonts.regular, color: colors.mutedHi }} numberOfLines={1}>
-                        <Text style={{ fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>{time12(reminderTime)}</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm * k, fontFamily: fonts.regular, color: colors.mutedHi }} numberOfLines={1}>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>{time12(reminderTime)}</Text>
                         {next ? ' · ' : ''}
-                        {next && <Text style={{ fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>{stripRoute(next.name)}</Text>}
+                        {next && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>{stripRoute(next.name)}</Text>}
                       </Text>
-                      <Text style={[kicker, { color: colors.em, letterSpacing: 0.8 * k }]} numberOfLines={1}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.em, letterSpacing: 0.8 * k }]} numberOfLines={1}>
                         {[latest?.peptide, latestLine].filter(Boolean).join(' · ').toUpperCase() || 'NEXT IN ROTATION'}
                       </Text>
                     </View>
                     <Pressable onPress={() => go('rotation')} hitSlop={8} style={{ alignItems: 'center', gap: 4 * k }}>
                       <Icon name="rotate" size={13 * k} color={colors.em} strokeWidth={2.2} />
-                      <Text style={{ fontSize: SIZE.xs * k, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Change</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs * k, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Change</Text>
                     </Pressable>
                   </Animated.View>
 
@@ -475,19 +475,19 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                   <Animated.View entering={enter(320)} style={[card, { flexDirection: 'row', alignItems: 'center', gap: SPACE.md * k, paddingVertical: SPACE.md * k, paddingHorizontal: 12 * k }]}>
                     <Mascot pose="happy" size={34 * k} />
                     <View style={{ flex: 1, minWidth: 0, gap: 2 * k }}>
-                      <Text style={[kicker, { fontSize: 9 * k, letterSpacing: 1.4 * k, color: colors.muted, fontFamily: fonts.regular }]}>COACH</Text>
-                      <Text style={{ fontSize: 12 * k, lineHeight: 16 * k, fontFamily: fonts.regular, color: colors.text }}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { fontSize: 9 * k, letterSpacing: 1.4 * k, color: colors.muted, fontFamily: fonts.regular }]}>COACH</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12 * k, lineHeight: 16 * k, fontFamily: fonts.regular, color: colors.text }}>
                         {rotation ? 'Rotation set. I’ll say where each one goes.' : 'Want me to plan the whole rotation?'}
                       </Text>
                     </View>
                     {rotation ? (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs * k }}>
                         <Icon name="check" size={12 * k} color={colors.em} strokeWidth={2.6} />
-                        <Text style={{ fontSize: 10 * k, fontWeight: '700', fontFamily: fonts.mono, letterSpacing: 1 * k, color: colors.em }}>GOT IT</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10 * k, fontWeight: '700', fontFamily: fonts.mono, letterSpacing: 1 * k, color: colors.em }}>GOT IT</Text>
                       </View>
                     ) : (
                       <Bounce onPress={() => go('rotation')} style={{ backgroundColor: colors.em, borderRadius: 9 * k, paddingVertical: 8 * k, paddingHorizontal: SPACE.md * k }}>
-                        <Text style={{ fontSize: 11.5 * k, fontWeight: '700', fontFamily: fonts.bold, color: onAccent }}>Set it up</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5 * k, fontWeight: '700', fontFamily: fonts.bold, color: onAccent }}>Set it up</Text>
                       </Bounce>
                     )}
                   </Animated.View>
@@ -505,8 +505,8 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     <Back colors={colors} k={k} onPress={() => go('done', -1)} />
                     <Dash text="Coach · site rotation" colors={colors} k={k} />
                   </View>
-                  <Text style={h2}>Your rotation.</Text>
-                  <Text style={[lede, { marginTop: -4 * k }]}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={h2}>Your rotation.</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[lede, { marginTop: -4 * k }]}>
                     {`Six sites, in turn. Each one rests ${restDays} day${restDays === 1 ? '' : 's'} before it’s used again.`}
                   </Text>
 
@@ -524,7 +524,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                       ].map(([label, c]) => (
                         <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm * k }}>
                           <View style={{ width: 9 * k, height: 9 * k, borderRadius: 4.5 * k, backgroundColor: c }} />
-                          <Text style={[kicker, { letterSpacing: 0.8 * k, color: colors.mutedHi }]}>{label}</Text>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { letterSpacing: 0.8 * k, color: colors.mutedHi }]}>{label}</Text>
                         </View>
                       ))}
                     </View>
@@ -538,16 +538,16 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                       const day = n === 0 ? 'TOMORROW' : `${DAYS[when.getDay()]} ${when.getDate()}`.toUpperCase();
                       return (
                         <View key={`${site.id}-${n}`} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md * k, paddingVertical: 8 * k, paddingHorizontal: 12 * k, borderTopWidth: n ? 1 : 0, borderTopColor: colors.sub }}>
-                          <Text style={{ width: 34 * k, fontSize: SIZE.xs * k, fontWeight: '700', fontFamily: fonts.mono, color: n === 0 ? colors.em : colors.muted }}>{`#${n + 2}`}</Text>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ width: 34 * k, fontSize: SIZE.xs * k, fontWeight: '700', fontFamily: fonts.mono, color: n === 0 ? colors.em : colors.muted }}>{`#${n + 2}`}</Text>
                           <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm * k }}>
-                            <Text style={rowText} numberOfLines={1}>{stripRoute(site.name)}</Text>
+                            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={rowText} numberOfLines={1}>{stripRoute(site.name)}</Text>
                             {n === 0 && (
                               <View style={[chip, { borderRadius: 5 * k, paddingVertical: 2 * k, paddingHorizontal: SPACE.xs * k }]}>
-                                <Text style={[chipText, { fontSize: 8.5 * k, letterSpacing: 1 * k, fontFamily: fonts.regular }]}>NEXT</Text>
+                                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[chipText, { fontSize: 8.5 * k, letterSpacing: 1 * k, fontFamily: fonts.regular }]}>NEXT</Text>
                               </View>
                             )}
                           </View>
-                          <Text style={[kicker, { fontSize: 10 * k, letterSpacing: 0.6 * k, textAlign: 'right', fontFamily: fonts.regular }]}>{`${day} · ${time12(reminderTime).toUpperCase()}`}</Text>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { fontSize: 10 * k, letterSpacing: 0.6 * k, textAlign: 'right', fontFamily: fonts.regular }]}>{`${day} · ${time12(reminderTime).toUpperCase()}`}</Text>
                         </View>
                       );
                     })}
@@ -593,7 +593,7 @@ function ProWord({ color, glow, reduced, k }: { color: string; glow: string; red
   const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ scale: 1.35 - 0.35 * p.value }] }));
   return (
     <View style={{ height: 70 * k, justifyContent: 'center', alignItems: 'center', marginTop: 2 * k }}>
-      <Animated.Text
+      <Animated.Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
         style={[
           {
             fontSize: 64 * k,
@@ -623,7 +623,7 @@ function Dash({ text, colors, k = 1 }: { text: string; colors: Colors; k?: numbe
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm * k, flexShrink: 1 }}>
       <View style={{ width: 14 * k, height: 2 * k, borderRadius: 1 * k, backgroundColor: colors.em }} />
-      <Text numberOfLines={1} style={{ fontSize: 10.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 1.4 * k, textTransform: 'uppercase', color: colors.mutedHi }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: 10.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 1.4 * k, textTransform: 'uppercase', color: colors.mutedHi }}>
         {text}
       </Text>
     </View>
@@ -635,8 +635,8 @@ function Brand({ colors, k = 1 }: { colors: Colors; k?: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 * k }}>
       <LogoMark px={Math.round(26 * k)} accent={colors.em} blade={themeKey === 'light' ? '#cfd8d2' : '#e6efe8'} disc="#0c0f0c" dot={colors.emHi} />
-      <Text style={{ fontSize: 14 * k, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.5 * k, color: colors.white }}>
-        DOSR<Text style={{ color: colors.em }}>-AI</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 14 * k, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.5 * k, color: colors.white }}>
+        DOSR<Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>-AI</Text>
       </Text>
     </View>
   );
@@ -651,7 +651,7 @@ function Cta({ label, colors, k = 1, onPress }: { label: string; colors: Colors;
       haptic="medium"
       style={{ width: '100%', backgroundColor: colors.em, minHeight: 50 * k, borderRadius: 13 * k, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 0px ${24 * k}px ${colors.emGlow}` }}
     >
-      <Text style={{ fontSize: SIZE.md * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2 * k, color: onAccent }}>{label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2 * k, color: onAccent }}>{label}</Text>
     </Bounce>
   );
 }
@@ -659,7 +659,7 @@ function Cta({ label, colors, k = 1, onPress }: { label: string; colors: Colors;
 function Quiet({ label, colors, k = 1, onPress }: { label: string; colors: Colors; k?: number; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} hitSlop={6} style={{ height: 40 * k, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontSize: 14 * k, fontWeight: '600', fontFamily: fonts.semibold, color: colors.text }}>{label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 14 * k, fontWeight: '600', fontFamily: fonts.semibold, color: colors.text }}>{label}</Text>
     </Pressable>
   );
 }
@@ -711,36 +711,36 @@ const Preview = React.memo(function Preview({
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm * k }}>
           <LogoMark px={Math.round(18 * k)} accent={a.base} blade={themeKey === 'light' ? '#cfd8d2' : '#e6efe8'} disc="#0c0f0c" dot={a.hi} />
-          <Text style={{ fontSize: 12 * k, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.4 * k, color: colors.white }}>
-            DOSR<Text style={{ color: a.base }}>-AI</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12 * k, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.4 * k, color: colors.white }}>
+            DOSR<Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: a.base }}>-AI</Text>
           </Text>
         </View>
         <View style={{ width: 24 * k, height: 24 * k, borderRadius: 12 * k, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.amberDim, borderWidth: 1, borderColor: 'rgba(245,158,11,.4)' }}>
-          <Text style={{ fontSize: 10 * k, fontWeight: '700', fontFamily: fonts.mono, color: '#fbbf24' }}>1</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10 * k, fontWeight: '700', fontFamily: fonts.mono, color: '#fbbf24' }}>1</Text>
         </View>
       </View>
       <View style={{ gap: 4 * k }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm * k }}>
             <View style={{ width: 14 * k, height: 2 * k, borderRadius: 1 * k, backgroundColor: a.base }} />
-            <Text style={{ fontSize: 10.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 1.4 * k, color: colors.mutedHi }}>ENTRY #1</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 1.4 * k, color: colors.mutedHi }}>ENTRY #1</Text>
           </View>
           {!!nextName && (
             <View style={{ backgroundColor: a.dim, borderWidth: 1, borderColor: a.line, borderRadius: 6 * k, paddingVertical: SPACE.xs * k, paddingHorizontal: 8 * k }}>
-              <Text style={{ fontSize: 9.5 * k, fontWeight: '700', fontFamily: fonts.mono, color: a.base }}>{`NEXT · ${nextName.toUpperCase()}`}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5 * k, fontWeight: '700', fontFamily: fonts.mono, color: a.base }}>{`NEXT · ${nextName.toUpperCase()}`}</Text>
             </View>
           )}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 * k }}>
-          <Text style={{ fontSize: 14 * k, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, flexShrink: 1 }} numberOfLines={1}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 14 * k, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, flexShrink: 1 }} numberOfLines={1}>
             {entry?.peptide ?? 'Your compound'}
           </Text>
-          {!!entry?.dose && <Text style={{ fontSize: 12 * k, fontWeight: '700', fontFamily: fonts.mono, color: a.base }}>{entry.dose}</Text>}
+          {!!entry?.dose && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12 * k, fontWeight: '700', fontFamily: fonts.mono, color: a.base }}>{entry.dose}</Text>}
         </View>
         <SyringeStrip spec={draw.spec} frac={draw.frac} fill={a.base} />
       </View>
       <View style={{ height: 40 * k, borderRadius: 12 * k, backgroundColor: a.base, alignItems: 'center', justifyContent: 'center', boxShadow: `0px ${10 * k}px ${24 * k}px ${a.glow}` }}>
-        <Text style={{ fontSize: SIZE.sm * k, fontWeight: '800', fontFamily: fonts.extrabold, color: onA }}>+ Log dose</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm * k, fontWeight: '800', fontFamily: fonts.extrabold, color: onA }}>+ Log dose</Text>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingTop: 8 * k, borderTopWidth: 1, borderTopColor: colors.sub }}>
         {[0, 1, 2, 3, 4].map((i) =>
@@ -835,7 +835,7 @@ function Barbell({ unit, bar, plates, colors, reduced }: { unit: PlateUnit; bar:
         )}
         {label ? (
           <View style={{ position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' }}>
-            <Text style={{ width: 40 * k, textAlign: 'center', fontSize: fs * k, fontFamily: fonts.mono, fontWeight: '800', color: '#e4e4e7', transform: [{ rotate: side === 'L' ? '-90deg' : '90deg' }] }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ width: 40 * k, textAlign: 'center', fontSize: fs * k, fontFamily: fonts.mono, fontWeight: '800', color: '#e4e4e7', transform: [{ rotate: side === 'L' ? '-90deg' : '90deg' }] }}>
               {label}
             </Text>
           </View>

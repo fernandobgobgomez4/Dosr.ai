@@ -17,7 +17,7 @@ export function TextField({
   const { colors } = useTheme();
   return (
     <View>
-      {label ? <Text style={fieldLabel(colors)}>{label}</Text> : null}
+      {label ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={fieldLabel(colors)}>{label}</Text> : null}
       <AppTextInput
         maxLength={props.multiline ? 1000 : 80}
         {...props}

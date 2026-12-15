@@ -164,8 +164,8 @@ export default function SignUp() {
                   <View style={{ marginBottom: SPACE.lg }}>
                     <DosrLogo size={56} accent={colors.em} />
                   </View>
-                  <Text style={[kicker, { textAlign: 'center' }]}>Welcome</Text>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { textAlign: 'center' }]}>Welcome</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xxl,
                       fontFamily: fonts.extrabold,
@@ -177,7 +177,7 @@ export default function SignUp() {
                   >
                     Create your account
                   </Text>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.sm,
                       color: colors.mutedHi,
@@ -196,7 +196,7 @@ export default function SignUp() {
                   <SocialSignIn mode="sign-up" onSignedIn={redeemAfterSocial} />
                 </View>
 
-                <Text style={LS}>Email</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Email</Text>
                 <AppTextInput
                   maxLength={254}
                   autoCapitalize="none"
@@ -212,7 +212,7 @@ export default function SignUp() {
                 />
 
                 <View style={{ marginTop: SPACE.lg }}>
-                  <Text style={LS}>Password</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Password</Text>
                   <AppTextInput
                     maxLength={128}
                     secureTextEntry
@@ -226,7 +226,7 @@ export default function SignUp() {
                     placeholderTextColor={colors.muted}
                     style={IS}
                   />
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xs,
                       color: password.length > 0 && !passwordOk ? ACCENTS.amber.hi : colors.mutedHi,
@@ -241,7 +241,7 @@ export default function SignUp() {
                 {/* Friend's invite code — optional, hidden behind a link so the screen stays one step. */}
                 {inviteOpen ? (
                   <View style={{ marginTop: SPACE.lg }}>
-                    <Text style={LS}>Invite code (optional)</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Invite code (optional)</Text>
                     <AppTextInput
                       maxLength={8}
                       autoCapitalize="characters"
@@ -256,7 +256,7 @@ export default function SignUp() {
                       accessibilityLabel="Friend's invite code, optional"
                       style={{ ...IS, fontFamily: fonts.mono, letterSpacing: 1.5, borderColor: inviteCode ? colors.emLine : colors.border }}
                     />
-                    <Text
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
                         fontSize: SIZE.xs,
                         color: inviteBad ? ACCENTS.amber.hi : colors.mutedHi,
@@ -273,12 +273,12 @@ export default function SignUp() {
                   </View>
                 ) : (
                   <Pressable onPress={() => setInviteOpen(true)} feel="dim" hitSlop={8} accessibilityRole="button" style={{ marginTop: SPACE.lg, alignSelf: 'flex-start' }}>
-                    <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.em }}>Have an invite code?</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.em }}>Have an invite code?</Text>
                   </Pressable>
                 )}
 
                 {!!error && (
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       color: colors.red,
                       fontSize: SIZE.sm,
@@ -295,7 +295,7 @@ export default function SignUp() {
                   {primary('Agree and create account', createAccount, !accountReady)}
                 </View>
 
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     marginTop: SPACE.lg,
                     fontSize: SIZE.sm,
@@ -307,7 +307,7 @@ export default function SignUp() {
                 >
                   DOSR-AI is a tracking and education tool, not medical advice. Always talk to a licensed
                   professional before changing anything you take.{' '}
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     onPress={() => router.push('/disclaimer?view=1' as never)}
                     style={{ color: colors.em, fontFamily: fonts.semibold }}
                   >
@@ -320,7 +320,7 @@ export default function SignUp() {
                   hitSlop={6}
                   style={{ marginTop: SPACE.lg, paddingVertical: SPACE.md, minHeight: 44, justifyContent: 'center' }}
                 >
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       textAlign: 'center',
                       color: colors.mutedHi,
@@ -328,7 +328,7 @@ export default function SignUp() {
                       fontFamily: fonts.semibold,
                     }}
                   >
-                    Already have an account? <Text style={{ color: colors.em }}>Sign in</Text>
+                    Already have an account? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>Sign in</Text>
                   </Text>
                 </Pressable>
             </>

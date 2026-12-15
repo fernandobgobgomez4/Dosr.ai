@@ -3,6 +3,16 @@
 
 export type RiskLevel = 'Low' | 'Medium' | 'High';
 
+/** A compound's risk only when someone actually rated it (E16); null = unrated, which shows no badge.
+ *  The library's own entries are always rated. Before E16, onboarding saved every name typed there as
+ *  'Low' with nothing else filled in (cls '', desc '', hl '—', mg, SubQ): that exact shape reads as
+ *  unrated, so an unknown compound is never shown as Low. */
+export function riskOf(c: { risk?: unknown; custom?: boolean; cls?: string; desc?: unknown; hl?: unknown; unit?: string; route?: string }): RiskLevel | null {
+  const r = c.risk === 'Low' || c.risk === 'Medium' || c.risk === 'High' ? c.risk : null;
+  if (r === 'Low' && c.custom && !c.cls && !c.desc && c.hl === '—' && c.unit === 'mg' && c.route === 'SubQ') return null;
+  return r;
+}
+
 export type Compound = {
   id: number;
   name: string;

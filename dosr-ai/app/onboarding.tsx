@@ -742,8 +742,9 @@ export default function Onboarding() {
       .filter((c) => !known.has(c.toLowerCase()))
       .forEach((c, i) =>
         addCustomCompound({
-          // A name typed in onboarding is unknown to us: filed as Other, not Peptides (E14).
-          id: 1000 + Date.now() + i, name: c, cat: 'other', cls: '', hl: '—', risk: 'Low',
+          // A name typed in onboarding is unknown to us: filed as Other, not Peptides (E14), and unrated,
+          // never 'Low' (E16): no one has assessed it.
+          id: 1000 + Date.now() + i, name: c, cat: 'other', cls: '', hl: '—', risk: null,
           unit: 'mg', route: 'SubQ', desc: '', custom: true,
         }),
       );
@@ -1047,11 +1048,11 @@ export default function Onboarding() {
 
   // ── Shared bits ────────────────────────────────────────────────────────────
   const firstName = name.trim() || 'you';
-  const em = (t: string) => <Text style={{ color: colors.em }}>{t}</Text>;
-  const title = (children: React.ReactNode) => <Text style={[s.title, { color: colors.white }]}>{children}</Text>;
-  const sub = (t: string) => <Text style={[s.sub, { color: colors.mutedHi }]}>{t}</Text>;
-  const label = (t: string) => <Text style={[s.label, { color: colors.mutedHi }]}>{t}</Text>;
-  const note = (t: string, warn = false) => <Text style={[s.note, { color: warn ? colors.amber : colors.muted }]}>{t}</Text>;
+  const em = (t: string) => <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>{t}</Text>;
+  const title = (children: React.ReactNode) => <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.title, { color: colors.white }]}>{children}</Text>;
+  const sub = (t: string) => <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.sub, { color: colors.mutedHi }]}>{t}</Text>;
+  const label = (t: string) => <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.label, { color: colors.mutedHi }]}>{t}</Text>;
+  const note = (t: string, warn = false) => <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.note, { color: warn ? colors.amber : colors.muted }]}>{t}</Text>;
   const wRange = RANGE[metric ? 'kg' : 'lb'];
 
   function seg<T extends string | number>(options: readonly { id: T; l: string }[], value: T | null | undefined, onPick: (v: T) => void) {
@@ -1086,7 +1087,7 @@ export default function Onboarding() {
       hitSlop={{ top: SPACE.xs, bottom: SPACE.xs }}
       style={[s.chip, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
     >
-      <Text style={[s.chipText, { color: on ? colors.em : colors.text }]}>{text}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.chipText, { color: on ? colors.em : colors.text }]}>{text}</Text>
     </Pressable>
   );
   const check = (on: boolean) => (
@@ -1104,8 +1105,8 @@ export default function Onboarding() {
       style={[s.opt, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
     >
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{t}</Text>
-        <Text style={[s.optSub, { color: colors.mutedHi }]}>{subText}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{t}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.optSub, { color: colors.mutedHi }]}>{subText}</Text>
       </View>
       {check(on)}
     </Pressable>
@@ -1131,7 +1132,7 @@ export default function Onboarding() {
   };
   const unitToggle = () => (
     <Pressable onPress={flipUnits} hitSlop={8} accessibilityRole="button" accessibilityLabel={metric ? 'Switch to feet and pounds' : 'Switch to centimetres and kilograms'}>
-      <Text style={[s.label, { color: colors.em }]}>{metric ? 'cm · kg' : 'ft · lb'} ⇄</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.label, { color: colors.em }]}>{metric ? 'cm · kg' : 'ft · lb'} ⇄</Text>
     </Pressable>
   );
 
@@ -1148,8 +1149,8 @@ export default function Onboarding() {
             <View style={s.ticker}>
               {[[String(LIFT_COUNT), 'lifts'], [String(LIFT_3D_COUNT), 'in 3D'], [String(LIBRARY.length), 'compounds']].map(([n, l]) => (
                 <View key={l} style={[s.tick, { borderColor: colors.border }]}>
-                  <Text style={[s.tickText, { color: colors.mutedHi }]}>
-                    <Text style={{ color: colors.white, fontFamily: fonts.bold }}>{n}</Text> {l}
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.tickText, { color: colors.mutedHi }]}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.bold }}>{n}</Text> {l}
                   </Text>
                 </View>
               ))}
@@ -1211,8 +1212,8 @@ export default function Onboarding() {
                     accessibilityState={{ selected: on }}
                     style={[s.dir, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
                   >
-                    <Text style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{d.l}</Text>
-                    <Text style={[s.optSub, { color: colors.mutedHi }]}>{d.sub}</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{d.l}</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.optSub, { color: colors.mutedHi }]}>{d.sub}</Text>
                   </Pressable>
                 );
               })}
@@ -1227,8 +1228,8 @@ export default function Onboarding() {
                     : { backgroundColor: 'transparent', borderColor: colors.borderHi, borderStyle: 'dashed' },
                 ]}
               >
-                <Text style={[s.optTitle, { color: helping ? colors.em : colors.white }]}>Not sure? Build it for me</Text>
-                <Text style={[s.optSub, { color: colors.mutedHi }]}>Two quick picks and we suggest one</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.optTitle, { color: helping ? colors.em : colors.white }]}>Not sure? Build it for me</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.optSub, { color: colors.mutedHi }]}>Two quick picks and we suggest one</Text>
               </Pressable>
             </View>
             {helping && (
@@ -1245,8 +1246,8 @@ export default function Onboarding() {
                         accessibilityState={{ selected: on }}
                         style={[s.dir, { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border }]}
                       >
-                        <Text style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{w.l}</Text>
-                        <Text style={[s.optSub, { color: colors.mutedHi }]}>{w.sub}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{w.l}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.optSub, { color: colors.mutedHi }]}>{w.sub}</Text>
                       </Pressable>
                     );
                   })}
@@ -1269,8 +1270,8 @@ export default function Onboarding() {
                               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.rtagText, { color: onAccent }]}>Recommended</Text>
                             </View>
                           )}
-                          <Text style={[s.optTitle, { color: i === 0 ? colors.em : colors.white }]}>{GOAL_NAME[id]}</Text>
-                          <Text style={[s.optSub, { color: colors.mutedHi }]}>{why}</Text>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.optTitle, { color: i === 0 ? colors.em : colors.white }]}>{GOAL_NAME[id]}</Text>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.optSub, { color: colors.mutedHi }]}>{why}</Text>
                         </Pressable>
                       ))}
                     </View>
@@ -1438,15 +1439,15 @@ export default function Onboarding() {
                         accessibilityState={{ selected: on }}
                         style={[s.day, { backgroundColor: on ? colors.em : colors.card, borderColor: on ? colors.em : colors.border }]}
                       >
-                        <Text style={[s.dayText, { color: on ? onAccent : colors.mutedHi }]}>{d}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dayText, { color: on ? onAccent : colors.mutedHi }]}>{d}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
-                <Text style={[s.quip, { color: colors.em }]}>{quip || 'Tap the days you train.'}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.quip, { color: colors.em }]}>{quip || 'Tap the days you train.'}</Text>
               </View>
             ) : preset ? (
-              <Text style={[s.quip, { color: colors.em }]}>{preset.sub}{quip ? ` · ${quip}` : ''}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.quip, { color: colors.em }]}>{preset.sub}{quip ? ` · ${quip}` : ''}</Text>
             ) : (
               <View style={{ height: SPACE.sm }} />
             )}
@@ -1524,7 +1525,7 @@ export default function Onboarding() {
                 {/* The privacy promise where people decide whether to trust us with it (research #6). */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.md }}>
                   <Icon name="shield" size={12} color={colors.em} />
-                  <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular }}>Private to you. Never sold. Name them however you like.</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular }}>Private to you. Never sold. Name them however you like.</Text>
                 </View>
                 <FocusBox style={[s.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   <Icon name="search" size={16} color={colors.mutedHi} />
@@ -1554,24 +1555,24 @@ export default function Onboarding() {
                         onPress={() => pickCompound(c)}
                         style={[s.res, { backgroundColor: colors.card, borderColor: on ? colors.em : colors.border }]}
                       >
-                        <Text style={[s.resText, { color: on ? colors.em : colors.text }]}>{c}</Text>
-                        <Text style={[s.resMeta, { color: colors.mutedHi }]}>{on ? 'added' : '+ add'}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.resText, { color: on ? colors.em : colors.text }]}>{c}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.resMeta, { color: colors.mutedHi }]}>{on ? 'added' : '+ add'}</Text>
                       </Pressable>
                     );
                   })}
                   {!exact && (
                     <Pressable onPress={addOwn} style={[s.res, { borderColor: colors.em, borderStyle: 'dashed', backgroundColor: 'transparent' }]}>
-                      <Text style={[s.resText, { color: colors.em }]} numberOfLines={1}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.resText, { color: colors.em }]} numberOfLines={1}>
                         + Add “{query.trim()}”
                       </Text>
-                      <Text style={[s.resMeta, { color: colors.mutedHi }]}>custom</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.resMeta, { color: colors.mutedHi }]}>custom</Text>
                     </Pressable>
                   )}
                 </View>
                 <View style={[s.stack, { borderColor: colors.borderHi }]}>
                   <View style={[s.stackHead, { backgroundColor: colors.surface }]}>
-                    <Text style={[s.label, { color: colors.mutedHi, marginBottom: 0 }]}>Stack 1</Text>
-                    <Text style={[s.label, { color: colors.mutedHi, marginBottom: 0 }]}>{stack.length}</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.label, { color: colors.mutedHi, marginBottom: 0 }]}>Stack 1</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.label, { color: colors.mutedHi, marginBottom: 0 }]}>{stack.length}</Text>
                   </View>
                   {stack.length ? (
                     stack.map((c) => (
@@ -1581,10 +1582,10 @@ export default function Onboarding() {
                         style={[s.stackRow, { borderTopColor: colors.border }]}
                       >
                         <View style={s.rowBetween}>
-                          <Text style={[s.resText, { color: colors.white, flex: 1 }]} numberOfLines={1}>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.resText, { color: colors.white, flex: 1 }]} numberOfLines={1}>
                             {c}
                           </Text>
-                          <Text style={[s.resMeta, { color: freqs[c] ? colors.mutedHi : colors.amber }]}>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.resMeta, { color: freqs[c] ? colors.mutedHi : colors.amber }]}>
                             {freqs[c] ? 'dose · set on Home' : 'how often? · or later'}
                           </Text>
                           <Pressable onPress={() => pickCompound(c)} hitSlop={10} accessibilityLabel={`Remove ${c}`} style={{ marginLeft: SPACE.md }}>
@@ -1595,7 +1596,7 @@ export default function Onboarding() {
                       </Animated.View>
                     ))
                   ) : (
-                    <Text style={[s.empty, { color: colors.muted, borderTopColor: colors.border }]}>Nothing yet. You can add them later too.</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.empty, { color: colors.muted, borderTopColor: colors.border }]}>Nothing yet. You can add them later too.</Text>
                   )}
                 </View>
               </Animated.View>
@@ -1840,7 +1841,7 @@ export default function Onboarding() {
               style={s.homeLink}
             >
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.homeLinkText, { color: colors.mutedHi }]}>
-                I already have an account · <Text style={{ color: colors.em }}>Sign in</Text>
+                I already have an account · <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>Sign in</Text>
               </Text>
             </Pressable>
           )}
@@ -2119,7 +2120,7 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
           >
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.promiseText, { color: colors.mutedHi }]}>
               {promise.lead}
-              <Text style={{ color: colors.white, fontFamily: fonts.bold }}>{promise.bold}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.bold }}>{promise.bold}</Text>
               {promise.tail}
             </Text>
           </Pressable>
