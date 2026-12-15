@@ -1,0 +1,322 @@
+diff --git a/dosr-ai/app/more/food.tsx b/dosr-ai/app/more/food.tsx
+index 57f9966..0f24ddb 100644
+--- a/dosr-ai/app/more/food.tsx
++++ b/dosr-ai/app/more/food.tsx
+@@ -17,6 +17,7 @@ import { A, BOLD, MONO as MONO_TEXT, Btn, Card, Chev, Fraction, IconBtn, round,
+ import { Sticker, stickerFor } from '../../components/nutrition/plate';
+ import { DayTop } from '../../components/nutrition/DayTop';
+ import { JackTop } from '../../components/water/WaterJack';
++import { HandPair } from '../../components/nutrition/HandPair';
+ import { MealSheet } from '../../components/nutrition/MealSheet';
+ import { useNutritionOnboarded, useOnboardingCardHidden } from '../../components/nutrition/onboarding/state';
+ import { dominantMacro, timeLabel, useNutrition, ZERO, type LoggedItem, type MealState } from '../../lib/nutritionPlan';
+@@ -36,6 +37,10 @@ import { Backdrop } from '../../components/Backdrop';
+ import { MOTION } from '../../lib/motion';
+ import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
+ 
++// L2 lab (12-15, Food Today round 2): window.__labVariant.food = 'A' (held cards, meals below) | 'B' (meals, then the
++// flat pair) | 'C' (two slim strips, meals below); unset = today's page. Each card logs from itself.
++const LAB = ((globalThis as { __labVariant?: { food?: string } }).__labVariant ?? {}).food;
++
+ export default function NutritionToday() {
+   const router = useRouter();
+   const k = useKit();
+@@ -173,6 +178,42 @@ export default function NutritionToday() {
+     );
+   };
+ 
++  // ── L2 lab body ──
++  const dayKicker = n.hasTargets ? paceWord : past ? `Calories · ${dayWord}` : 'Calories today';
++  const dayKickerColor = n.hasTargets ? (paceWord === 'Behind' || paceWord === 'Over target' ? A.amber : k.white) : A.muted;
++  const hand = (shape: 'tilt' | 'flat' | 'slim') => (
++    <HandPair shape={shape} eaten={eaten} targets={targets} hasTargets={n.hasTargets} kicker={dayKicker} kickerColor={dayKickerColor}
++      onOpenDay={() => (n.items.length ? setDayOpen(true) : setLogging({}))}
++      onMacro={() => setLogging({ meal: nextMeal?.id ?? clockNow?.id })}
++      w={w} onLog={logWater} onOpenWater={() => router.push('/more/water')} />
++  );
++  const mealList = meals.length > 0 && (
++    <View style={{ gap: SPACE.sm }}>
++      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 2 }}>
++        <Text style={{ ...TYPE.kicker, color: foodColor }}>{past ? `Meals · ${dayWord}` : "Today's meals"}</Text>
++        <Text style={{ fontSize: SIZE.sm, ...MONO_TEXT, color: A.muted }}>{doneLabels.length} of {meals.length}</Text>
++      </View>
++      {meals.map((m) => (
++        <MealRow key={m.id} meal={m} hasTargets={n.hasTargets} next={m.id === nextMeal?.id ? foodColor : undefined} onPress={() => (m.items.length ? setShown(m.id) : setLogging({ meal: m.id }))} />
++      ))}
++      {up && plannedUp.length > 0 && (
++        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
++          <Btn label={`Log the planned ${up.label.toLowerCase()}`} size="md" flex={1} onPress={logPlan} />
++        </View>
++      )}
++    </View>
++  );
++  const fineTuneLine = !onboarded && !cardHidden && !past && (
++    <Pressable onPress={() => router.push('/more/nutrition-onboarding')} accessibilityRole="link" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm }}>
++      <Icon name="spark" size={14} color={foodColor} strokeWidth={2.4} />
++      <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Fine-tune meal times and sizes · <Text style={{ color: foodColor }}>2 min</Text></Text>
++    </Pressable>
++  );
++  const labBody =
++    LAB === 'B' ? (<>{mealList}{hand('flat')}{fineTuneLine}</>)
++    : LAB === 'C' ? (<>{hand('slim')}{mealList}{fineTuneLine}</>)
++    : (<>{hand('tilt')}{mealList}{fineTuneLine}</>);
++
+   return (
+     // Insets from context, not <SafeAreaView>: that one measures after its first frame, so a
+     // freshly pushed screen drew without the notch gap and jumped (Today -> Plan, Alex 1.0.5).
+@@ -203,6 +244,7 @@ export default function NutritionToday() {
+           value="today"
+           onChange={(v) => v === 'plan' && router.push('/more/nutrition-plan')}
+         />
++        {LAB ? labBody : (<>
+ 
+         {/* TOP: the Home Q card, opened up (D5, 12-08) */}
+         <DayTop past={past} eaten={eaten} targets={targets} hasTargets={n.hasTargets} kicker={n.hasTargets ? paceWord : past ? `Calories · ${dayWord}` : 'Calories today'} kickerColor={n.hasTargets ? paceColor : A.muted} onPress={() => (n.items.length ? setDayOpen(true) : setLogging({}))} pressLabel={n.items.length ? "Open the day's nutrients" : 'Log food'} />
+@@ -304,8 +346,7 @@ export default function NutritionToday() {
+             )}
+           </Card>
+         )}
+-
+-
++        </>)}
+       </ScrollView>
+     </View>
+     {dayOpen && <MealSheet meal={{ label: past ? dateLine : 'Today', items: n.items, eaten }} onClose={() => setDayOpen(false)} />}
+@@ -365,7 +406,7 @@ export default function NutritionToday() {
+ }
+ 
+ /** One meal on the page (D5): its first food's sticker or an empty ring, the foods or its time, cal. */
+-function MealRow({ meal: m, hasTargets, onPress }: { meal: MealState; hasTargets: boolean; onPress: () => void }) {
++function MealRow({ meal: m, hasTargets, onPress, next }: { meal: MealState; hasTargets: boolean; onPress: () => void; next?: string }) {
+   const k = useKit();
+   const logged = m.items.length > 0;
+   return (
+@@ -373,19 +414,23 @@ function MealRow({ meal: m, hasTargets, onPress }: { meal: MealState; hasTargets
+       onPress={onPress}
+       accessibilityRole="button"
+       accessibilityLabel={logged ? `${m.label}, ${round(m.eaten.cal)} calories, open` : `${m.label}, nothing yet, log food`}
+-      style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 60, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile }}
++      style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 60, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, ...(next ? { borderWidth: 1.5, borderColor: next, backgroundColor: k.card } : null) }}
+     >
+       <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+         {logged ? (
+           <Sticker id={stickerFor(m.items[0].food, m.items[0].macro)} size={40} />
++        ) : (
++          next ? (
++          <View style={{ width: 30, height: 30, borderRadius: RADIUS.pill, borderWidth: 1.5, borderColor: next, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={14} color={next} strokeWidth={2.6} /></View>
+         ) : (
+           <View style={{ width: 30, height: 30, borderRadius: RADIUS.pill, borderWidth: 1.5, borderStyle: 'dashed', borderColor: k.line }} />
++        )
+         )}
+       </View>
+       <View style={{ flex: 1, gap: 1 }}>
+         <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>{m.label}</Text>
+-        <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }} numberOfLines={1}>
+-          {logged ? m.items.map((i) => i.food.name).join(' · ') : `${timeLabel(m.time)} · nothing yet`}
++        <Text style={{ fontSize: SIZE.xs, ...BOLD, color: next && !logged ? next : A.muted }} numberOfLines={1}>
++          {logged ? m.items.map((i) => i.food.name).join(' · ') : next ? `Up next · ${timeLabel(m.time)} · tap to log` : `${timeLabel(m.time)} · nothing yet`}
+         </Text>
+       </View>
+       {hasTargets ? (
+diff --git a/dosr-ai/components/nutrition/HandPair.tsx b/dosr-ai/components/nutrition/HandPair.tsx
+new file mode 100644
+index 0000000..c8a2dbe
+--- /dev/null
++++ b/dosr-ai/components/nutrition/HandPair.tsx
+@@ -0,0 +1,168 @@
++// L2 lab (12-15, Food Today round 2): the Q (food) and J (water) Hand cards, small, each one logs from itself.
++// Q: + on every macro opens Quick log on the next meal. J: + Glass logs at once. Tap a card's count to open
++// the day (Q) or Water (J). Three shapes: 'tilt' (held like two cards), 'flat' (side by side), 'slim' (two strips).
++// Domain colours only (partColors food / water), never the accent.
++import React from 'react';
++import { Text, View } from 'react-native';
++import { Pressable } from '../Pressable';
++import { Icon } from '../Icon';
++import { Pip } from '../home/TodayHand';
++import { A, BOLD, inkOn, useKit } from './kit';
++import { MACROS, type Macro } from '../../lib/nutritionPlan';
++import { useTheme } from '../../lib/ThemeContext';
++import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
++import { Amt, paceOf, waterKeys } from '../water/WaterJack';
++import { toUnit, type useWater } from '../../lib/water';
++
++type Totals = { cal: number; p: number; c: number; f: number };
++export type HandShape = 'tilt' | 'flat' | 'slim';
++type Props = {
++  shape: HandShape;
++  eaten: Totals;
++  targets: Totals;
++  hasTargets: boolean;
++  kicker: string;
++  kickerColor: string;
++  onOpenDay: () => void;
++  onMacro: (m: Macro) => void;
++  w: ReturnType<typeof useWater>;
++  onLog: (oz: number) => void;
++  onOpenWater: () => void;
++};
++
++const r0 = (v: number) => Math.round(v);
++
++function Index({ letter, k, color, small }: { letter: string; k: 'food' | 'water'; color: string; small?: boolean }) {
++  return (
++    <View style={{ alignItems: 'center' }}>
++      <Text style={{ fontSize: small ? SIZE.md : SIZE.lg, lineHeight: small ? 18 : 22, fontFamily: fonts.extrabold, color }}>{letter}</Text>
++      <Pip k={k} size={small ? 9 : 11} filled color={color} />
++    </View>
++  );
++}
++
++/** The + on a macro: a small square key in the macro's colour. */
++function PlusKey({ color, label, onPress, size = 30 }: { color: string; label: string; onPress: () => void; size?: number }) {
++  return (
++    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={label}
++      style={{ width: size, height: size, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: `${color}80`, backgroundColor: `${color}1f`, alignItems: 'center', justifyContent: 'center' }}>
++      <Icon name="plus" size={size * 0.45} color={color} strokeWidth={2.6} />
++    </Pressable>
++  );
++}
++
++export function HandPair(p: Props) {
++  const k = useKit();
++  const { accentKey } = useTheme();
++  const { food, water } = partColors(accentKey);
++  const u = p.w.plan.units;
++  const pace = paceOf(p.w);
++  const [glass] = waterKeys(p.w.plan);
++  const togo = (m: Macro) => (p.hasTargets && p.targets[m] > 0 ? Math.max(0, p.targets[m] - p.eaten[m]) : p.eaten[m]);
++  const macroWord = p.hasTargets ? 'to go' : '';
++  const frame = (c: string) => <View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, right: 6, bottom: 6, borderWidth: 1, borderColor: `${c}4d`, borderRadius: RADIUS.md }} />;
++  const glassKey = glass && (
++    <Pressable onPress={() => p.onLog(glass.oz)} accessibilityRole="button" accessibilityLabel={`Log ${glass.word}`}
++      style={{ height: 40, borderRadius: RADIUS.md, backgroundColor: water, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm, paddingHorizontal: SPACE.md }}>
++      <Text style={{ fontSize: SIZE.sm, ...BOLD, color: inkOn(water) }}>+ {glass.word}</Text>
++      <Amt oz={glass.oz} u={u} size={SIZE.sm} color={inkOn(water)} />
++    </Pressable>
++  );
++
++  // ── Slim: two strips, one per card ──
++  if (p.shape === 'slim') {
++    return (
++      <View style={{ gap: SPACE.sm }}>
++        <View style={{ borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: food, backgroundColor: k.card, padding: SPACE.md, gap: SPACE.md }}>
++          {frame(food)}
++          <Pressable onPress={p.onOpenDay} accessibilityRole="button" accessibilityLabel="Open the day's nutrients" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
++            <Index letter="Q" k="food" color={food} />
++            <Text style={{ flex: 1, fontFamily: fonts.mono, fontSize: 26, color: k.white, letterSpacing: -0.8 }} numberOfLines={1}>
++              {r0(p.eaten.cal).toLocaleString()}
++              {p.hasTargets && <Text style={{ fontSize: SIZE.sm, color: A.muted, letterSpacing: 0 }}>/{r0(p.targets.cal).toLocaleString()} cal</Text>}
++            </Text>
++            <Text style={{ ...TYPE.kicker, color: p.kickerColor }}>{p.kicker}</Text>
++          </Pressable>
++          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
++            {MACROS.map((m) => (
++              <View key={m.k} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: RADIUS.md, backgroundColor: k.tile, paddingLeft: SPACE.sm, paddingRight: 4, height: 40 }}>
++                <View style={{ flex: 1 }}>
++                  <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: m.color }} numberOfLines={1}>{r0(togo(m.k))}g</Text>
++                  <Text style={{ fontSize: 10, ...BOLD, color: A.muted }} numberOfLines={1}>{m.l.toLowerCase()}</Text>
++                </View>
++                <PlusKey color={m.color} size={28} label={`Log ${m.l.toLowerCase()}`} onPress={() => p.onMacro(m.k)} />
++              </View>
++            ))}
++          </View>
++        </View>
++        <View style={{ borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: water, backgroundColor: k.card, padding: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
++          {frame(water)}
++          <Pressable onPress={p.onOpenWater} accessibilityRole="button" accessibilityLabel="Open water" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
++            <Index letter="J" k="water" color={water} />
++            <View style={{ flex: 1 }}>
++              <Text style={{ fontFamily: fonts.mono, fontSize: 26, color: k.white, letterSpacing: -0.8 }} numberOfLines={1}>
++                {toUnit(p.w.totalOz, u)}<Text style={{ fontSize: SIZE.sm, color: A.muted, letterSpacing: 0 }}>/{toUnit(p.w.goalOz, u)} {u}</Text>
++              </Text>
++              <Text style={{ ...TYPE.kicker, color: pace.behind ? A.amber : water }} numberOfLines={1}>{pace.lead}</Text>
++            </View>
++          </Pressable>
++          {glassKey}
++        </View>
++      </View>
++    );
++  }
++
++  // ── Flat / tilt: two half-width cards ──
++  const tilt = p.shape === 'tilt';
++  const qCard = (
++    <View style={{ flex: 1, borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: food, backgroundColor: k.card, padding: SPACE.md, gap: SPACE.sm, transform: tilt ? [{ rotate: '-3.5deg' }, { translateY: 4 }] : undefined }}>
++      {frame(food)}
++      <Pressable onPress={p.onOpenDay} accessibilityRole="button" accessibilityLabel="Open the day's nutrients" style={{ gap: SPACE.sm }}>
++        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
++          <Index letter="Q" k="food" color={food} />
++          <Text style={{ ...TYPE.kicker, color: p.kickerColor, marginTop: 2 }} numberOfLines={1}>{p.kicker}</Text>
++        </View>
++        <View>
++          <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.mono, fontSize: 30, lineHeight: 36, color: k.white, letterSpacing: -1 }}>{r0(p.eaten.cal).toLocaleString()}</Text>
++          <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.muted }} numberOfLines={1}>{p.hasTargets ? `of ${r0(p.targets.cal).toLocaleString()} cal` : 'calories'}</Text>
++        </View>
++      </Pressable>
++      <View style={{ height: 1, backgroundColor: `${food}40` }} />
++      <View style={{ gap: 6 }}>
++        {MACROS.map((m) => (
++          <View key={m.k} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
++            <View style={{ flex: 1 }}>
++              <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: m.color, lineHeight: 17 }} numberOfLines={1}>{r0(togo(m.k))}g</Text>
++              <Text style={{ fontSize: 10, ...BOLD, color: A.muted, lineHeight: 13 }} numberOfLines={1}>{m.l.toLowerCase()} {macroWord}</Text>
++            </View>
++            <PlusKey color={m.color} label={`Log ${m.l.toLowerCase()}`} onPress={() => p.onMacro(m.k)} />
++          </View>
++        ))}
++      </View>
++    </View>
++  );
++  const jCard = (
++    <View style={{ flex: 1, borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: water, backgroundColor: k.card, padding: SPACE.md, gap: SPACE.sm, transform: tilt ? [{ rotate: '3.5deg' }, { translateY: 4 }] : undefined }}>
++      {frame(water)}
++      <Pressable onPress={p.onOpenWater} accessibilityRole="button" accessibilityLabel="Open water" style={{ gap: SPACE.sm }}>
++        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
++          <Index letter="J" k="water" color={water} />
++          <Text style={{ ...TYPE.kicker, color: pace.behind ? A.amber : water, marginTop: 2 }} numberOfLines={1}>{pace.behind ? 'Behind' : pace.lead}</Text>
++        </View>
++        <View>
++          <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.mono, fontSize: 30, lineHeight: 36, color: k.white, letterSpacing: -1 }}>{toUnit(p.w.totalOz, u)}</Text>
++          <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.muted }}>of {toUnit(p.w.goalOz, u)} {u}</Text>
++        </View>
++      </Pressable>
++      <View style={{ height: 1, backgroundColor: `${water}40` }} />
++      <Text style={{ fontSize: SIZE.xs, ...BOLD, color: k.white, lineHeight: 16 }} numberOfLines={2}>{pace.sub}</Text>
++      <View style={{ flex: 1, justifyContent: 'flex-end' }}>{glassKey}</View>
++    </View>
++  );
++  return (
++    <View style={{ flexDirection: 'row', gap: tilt ? SPACE.md : SPACE.sm, alignItems: 'stretch', paddingHorizontal: tilt ? SPACE.xs : 0, paddingVertical: tilt ? SPACE.sm : 0 }}>
++      {qCard}
++      {jCard}
++    </View>
++  );
++}
+diff --git a/dosr-ai/components/water/WaterJack.tsx b/dosr-ai/components/water/WaterJack.tsx
+index 41b9402..877aa31 100644
+--- a/dosr-ai/components/water/WaterJack.tsx
++++ b/dosr-ai/components/water/WaterJack.tsx
+@@ -36,12 +36,12 @@ type WaterDayView = { plan: WaterPlan; totalOz: number; goalOz: number; behindOz
+ type Key = { oz: number; word: string };
+ /** The log keys: the user's own buttons (Water settings / onboarding: order, sizes, names, "first =
+  *  main"), all of them (MAX_BUTTONS). New and untouched plans lead with the Glass (DEFAULT_PLAN). */
+-function waterKeys(plan: WaterPlan): Key[] {
++export function waterKeys(plan: WaterPlan): Key[] {
+   return plan.buttons.slice(0, MAX_BUTTONS).map((b) => ({ oz: b.oz, word: b.label }));
+ }
+ 
+ /** The pace, said plainly: where you stand, then what's next. */
+-function paceOf(w: WaterDayView) {
++export function paceOf(w: WaterDayView) {
+   const u = w.plan.units;
+   if (w.goalOz > 0 && w.totalOz >= w.goalOz) {
+     const over = w.totalOz - w.goalOz;
+@@ -63,7 +63,7 @@ function paceOf(w: WaterDayView) {
+ }
+ 
+ /** An amount: the number in mono, the unit after it. */
+-function Amt({ oz, u, size, color }: { oz: number; u: 'oz' | 'ml'; size: number; color: string }) {
++export function Amt({ oz, u, size, color }: { oz: number; u: 'oz' | 'ml'; size: number; color: string }) {
+   return (
+     <Text style={{ fontSize: size, ...MONO, color }}>
+       {toUnit(oz, u).toLocaleString()}

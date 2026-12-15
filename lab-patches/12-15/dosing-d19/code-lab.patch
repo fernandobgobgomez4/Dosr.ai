@@ -1,0 +1,198 @@
+diff --git a/dosr-ai/app/(tabs)/library.tsx b/dosr-ai/app/(tabs)/library.tsx
+index f8cec19..df504c1 100644
+--- a/dosr-ai/app/(tabs)/library.tsx
++++ b/dosr-ai/app/(tabs)/library.tsx
+@@ -48,6 +48,7 @@ import { LearnText } from '../../components/learn/LearnText';
+ import { LearnProgressContext, useLearnProgress } from '../../lib/learn/progress';
+ import { COMPOUND_TERMS } from '../../lib/learn/compoundTerms';
+ import { MechanismAnim, compoundMechType } from '../../components/MechanismAnim';
++import { LabDosing, hasLabDose } from '../../components/LabDosing'; // D19 LAB
+ import { RunCard } from '../../components/library/RunCard';
+ import { LessonTrail } from '../../components/learn/LessonTrail';
+ import { useLessons } from '../../lib/learn/content';
+@@ -760,8 +761,10 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
+           </Animated.View>
+         )}
+ 
++        {/* D19 LAB: the reshaped dosing section for the six lab compounds. */}
++        {hasLabDose(compound.name) && <LabDosing name={compound.name} accent={cmcol} header={sectionHeader} />}
+         {/* Typical Dosing — hidden for custom compounds (no catalogued dose). */}
+-        {showDosing && (
++        {showDosing && !hasLabDose(compound.name) && (
+           <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(130)}>
+           {sectionHeader('Typical Dosing', cmcol, 'vial')}
+           <View
+diff --git a/dosr-ai/components/LabDosing.tsx b/dosr-ai/components/LabDosing.tsx
+new file mode 100644
+index 0000000..92f5911
+--- /dev/null
++++ b/dosr-ai/components/LabDosing.tsx
+@@ -0,0 +1,165 @@
++// D19 LAB ONLY (never merge): two compliant reshapes of the compound page's "Typical Dosing".
++// window.__labDose = 'A' (What studies used) | 'B' (Approval first). Figures are only the ones
++// checked against a primary source on 12-15; a row with no checked figure says so.
++import React from 'react';
++import { Text, View } from 'react-native';
++import { useTheme } from '../lib/ThemeContext';
++import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../lib/theme';
++import { Icon, type IconName } from './Icon';
++
++export const LAB_DOSE: 'A' | 'B' | null = (typeof window !== 'undefined' && (window as any).__labDose) || null;
++
++type Row = { dose: string; per?: string; who: string; result?: string; src: string };
++type Entry = {
++  studies: Row[];            // A
++  none?: string;             // A: when no human study exists
++  status: string;            // B: approval chip
++  approved: boolean;
++  kind: 'rx' | 'research' | 'vet' | 'supplement';
++  label?: { range: string; per: string; how: string; src: string };   // B, approved only
++  intake?: { range: string; per: string; how: string; src: string };  // B, supplements
++  studied?: Row;             // B, research: what the closest study used
++  noDose?: string;           // B, research/vet headline
++};
++
++const DATA: Record<string, Entry> = {
++  Semaglutide: {
++    studies: [
++      { dose: '2.4 mg', per: 'once weekly', who: '1,961 adults with obesity or overweight', result: '68 weeks · body weight −14.9% (placebo −2.4%)', src: 'STEP 1 · Wilding · NEJM · 2021' },
++    ],
++    status: 'FDA-approved · Wegovy', approved: true, kind: 'rx',
++    label: { range: '0.25 → 2.4 mg', per: 'once weekly', how: 'Starts at 0.25 mg and steps up every 4 weeks to the 2.4 mg maintenance dose.', src: 'Wegovy label · FDA · DailyMed 2026' },
++  },
++  'Testosterone Cypionate': {
++    studies: [
++      { dose: '50–400 mg', per: 'every 2–4 weeks', who: 'Men with low testosterone (the approved label)', result: 'Deep muscle injection, set from morning bloodwork', src: 'Depo-Testosterone label · FDA' },
++      { dose: '25–600 mg', per: 'weekly (enanthate)', who: '61 healthy young men, own testosterone switched off', result: '20 weeks · lean mass +3.4 kg at 125 mg, +7.9 kg at 600 mg', src: 'Bhasin · Am J Physiol Endocrinol Metab · 2001' },
++    ],
++    status: 'FDA-approved · Depo-Testosterone', approved: true, kind: 'rx',
++    label: { range: '50–400 mg', per: 'every 2 to 4 weeks', how: 'For men with confirmed low testosterone, injected deep in the muscle.', src: 'Depo-Testosterone label · FDA · DailyMed' },
++  },
++  'BPC-157': {
++    studies: [
++      { dose: 'µg/kg', per: 'per kg, into the abdomen', who: 'Rats with a cut Achilles tendon', result: 'Faster tendon healing than saline over 14 days', src: 'Staresinic · J Orthop Res · 2003' },
++    ],
++    status: 'Not approved for human use', approved: false, kind: 'research',
++    noDose: 'No approved human dose',
++    studied: { dose: 'µg/kg', per: 'in rats', who: 'Tendon, gut and muscle injury models', src: 'Staresinic · J Orthop Res · 2003' },
++  },
++  'Ostarine (MK-2866)': {
++    studies: [
++      { dose: '3 mg', per: 'daily', who: '120 men over 60 and postmenopausal women', result: '12 weeks · lean mass +1.3 kg vs placebo', src: 'Dalton · J Cachexia Sarcopenia Muscle · 2011' },
++    ],
++    status: 'Not approved · investigational (enobosarm)', approved: false, kind: 'research',
++    noDose: 'No approved dose',
++    studied: { dose: '3 mg', per: 'daily, 12 weeks', who: '120 older adults, a phase II trial', src: 'Dalton · J Cachexia Sarcopenia Muscle · 2011' },
++  },
++  'Trenbolone Acetate': {
++    studies: [],
++    none: 'No study has given trenbolone to people. Its only approved use is an ear implant for beef cattle.',
++    status: 'Veterinary only · cattle implant', approved: false, kind: 'vet',
++    noDose: 'No human dose exists',
++    studied: { dose: '140–200 mg', per: 'per cattle implant', who: 'Steers and heifers before slaughter', src: '21 CFR 522.2476 · FDA' },
++  },
++  'Vitamin D3': {
++    studies: [
++      { dose: '600 IU', per: '15 mcg a day', who: 'Adults 19–70 (800 IU over 70)', result: 'The daily intake that covers almost everyone', src: 'NIH Office of Dietary Supplements' },
++    ],
++    status: 'Dietary supplement', approved: true, kind: 'supplement',
++    intake: { range: '600 IU', per: 'a day, adults 19–70', how: '800 IU a day over 70. Bloodwork tells you if you need more.', src: 'NIH Office of Dietary Supplements' },
++  },
++};
++
++export function hasLabDose(name: string) {
++  return !!LAB_DOSE && !!DATA[name];
++}
++
++function Pending() {
++  const { colors } = useTheme();
++  return <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: colors.amber }}>figure: read the paper first</Text>;
++}
++
++function StudyRow({ r, first, accent }: { r: Row; first: boolean; accent: string }) {
++  const { colors } = useTheme();
++  const pending = r.dose === 'µg/kg';
++  return (
++    <View style={{ flexDirection: 'row', gap: SPACE.md, paddingVertical: SPACE.md, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}>
++      <View style={{ width: 104 }}>
++        {pending ? <Pending /> : <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.lg, color: colors.white, letterSpacing: -0.5 }}>{r.dose}</Text>}
++        {!!r.per && <Text style={{ ...TYPE.caption, color: colors.mutedHi, marginTop: 2 }}>{r.per}</Text>}
++      </View>
++      <View style={{ flex: 1, gap: 3 }}>
++        <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.text, lineHeight: 18 }}>{r.who}</Text>
++        {!!r.result && <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>{r.result}</Text>}
++        <Text style={{ ...TYPE.rowSub, color: accent }}>{r.src}</Text>
++      </View>
++    </View>
++  );
++}
++
++function Note({ text }: { text: string }) {
++  const { colors } = useTheme();
++  return (
++    <View style={{ marginTop: SPACE.sm, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, backgroundColor: colors.amberDim, borderWidth: 1, borderColor: colors.amberLine, borderRadius: RADIUS.sm, flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm }}>
++      <Icon name="warn" size={11} color={colors.amber} strokeWidth={2} />
++      <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.amber, fontFamily: fonts.semibold, lineHeight: 16, letterSpacing: -0.05 }}>{text}</Text>
++    </View>
++  );
++}
++
++export function LabDosing({ name, accent, header }: { name: string; accent: string; header: (label: string, color: string, icon: IconName) => React.ReactNode }) {
++  const { colors } = useTheme();
++  const d = DATA[name];
++  const box = { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md } as const;
++
++  if (LAB_DOSE === 'A') {
++    return (
++      <View>
++        {header('What studies used', accent, 'book')}
++        <View style={box}>
++          {d.studies.length ? d.studies.map((r, i) => <StudyRow key={i} r={r} first={i === 0} accent={accent} />) : (
++            <Text style={{ ...TYPE.body, color: colors.text, paddingVertical: SPACE.md }}>{d.none}</Text>
++          )}
++        </View>
++        <Note text="A record of what each study gave, and to whom. Not a dose to take. Check with your doctor before you start, stop or change anything." />
++      </View>
++    );
++  }
++
++  const title = d.kind === 'supplement' ? 'Daily intake' : d.approved ? 'Approved dose' : 'Dose status';
++  const main = d.label ?? d.intake;
++  const chipColor = d.approved ? accent : colors.mutedHi;
++  return (
++    <View>
++      {header(title, accent, 'shield')}
++      <View style={[box, { paddingVertical: SPACE.md, gap: SPACE.sm }]}>
++        <View style={{ flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: d.approved ? `${accent}66` : colors.borderHi, borderRadius: RADIUS.pill, paddingVertical: 3, paddingHorizontal: SPACE.sm }}>
++          <Icon name={d.approved ? 'check' : 'lock'} size={10} color={chipColor} strokeWidth={2.4} />
++          <Text style={{ ...TYPE.rowSub, color: chipColor }}>{d.status}</Text>
++        </View>
++        {main ? (
++          <>
++            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm, flexWrap: 'wrap' }}>
++              <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xxl, color: colors.white, letterSpacing: -1 }}>{main.range}</Text>
++              <Text style={{ ...TYPE.body, color: colors.mutedHi }}>{main.per}</Text>
++            </View>
++            <Text style={{ ...TYPE.body, color: colors.text }}>{main.how}</Text>
++            {d.kind === 'rx' && <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.white }}>Your prescriber sets your dose.</Text>}
++            <Text style={{ ...TYPE.rowSub, color: accent }}>{main.src}</Text>
++          </>
++        ) : (
++          <>
++            <Text style={{ ...TYPE.sheetTitle, fontSize: SIZE.lg, color: colors.white }}>{d.noDose}</Text>
++            {d.studied && (
++              <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: SPACE.xs }}>
++                <Text style={{ ...TYPE.kicker, color: colors.mutedHi, marginTop: SPACE.md }}>{d.kind === 'vet' ? 'Approved for animals' : 'In studies'}</Text>
++                <StudyRow r={d.studied} first accent={accent} />
++              </View>
++            )}
++          </>
++        )}
++      </View>
++      <Note text={d.kind === 'rx' ? 'The approved label, not advice. Doses above it are not approved and carry more risk (see Side effects). Check with your doctor before you change anything.' : 'Not medical advice. Check with your doctor before you start, stop or change anything.'} />
++    </View>
++  );
++}
+diff --git a/dosr-ai/lib/labColor.ts b/dosr-ai/lib/labColor.ts
+deleted file mode 100644
+index e69de29..0000000

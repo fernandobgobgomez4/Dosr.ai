@@ -1,0 +1,365 @@
+diff --git a/dosr-ai/app/(tabs)/index.tsx b/dosr-ai/app/(tabs)/index.tsx
+index fea3b44..beed2b7 100644
+--- a/dosr-ai/app/(tabs)/index.tsx
++++ b/dosr-ai/app/(tabs)/index.tsx
+@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
+ import { usePathname, useRouter, useLocalSearchParams } from 'expo-router';
+ import { goTab } from '../../lib/navigation';
+ import Animated, { FadeInDown } from 'react-native-reanimated';
+-import { useTheme } from '../../lib/ThemeContext';
++import { useTheme, PartScope } from '../../lib/ThemeContext';
+ import { useLiftSessions, useFoodLogs, useDoses, useStack, useGymSetup, usePrefs } from '../../lib/AppDataContext';
+ import { getScheduledOn, getScheduledToday, STREAK_MILESTONES, type Dose } from '../../lib/streak';
+ import { useRecordDose } from '../../lib/useRecordDose';
+@@ -1075,6 +1075,7 @@ export default function HomeScreen() {
+       )}
+ 
+       {showLog && (
++        <PartScope part="dose">{/* D18 LAB */}
+         <LogModal
+           prefill={logPrefill}
+           customCompounds={customCompounds}
+@@ -1087,6 +1088,7 @@ export default function HomeScreen() {
+           onSave={handleDoseSaved}
+           above={playing === 'dose' ? playedCard : undefined}
+         />
++        </PartScope>
+       )}
+     </SafeAreaView>
+     </View>
+diff --git a/dosr-ai/app/more/food.tsx b/dosr-ai/app/more/food.tsx
+index 57f9966..b45bec6 100644
+--- a/dosr-ai/app/more/food.tsx
++++ b/dosr-ai/app/more/food.tsx
+@@ -31,12 +31,16 @@ import { fromPlanned, logSized, sizedLabel, sumSized } from '../../lib/nutrition
+ import { useWinFeedback } from '../../components/winFeedback';
+ import { SplitHeader } from '../../components/SplitHeader';
+ import { RADIUS, TYPE, SPACE, SIZE, partColors } from '../../lib/theme';
+-import { useTheme } from '../../lib/ThemeContext';
++import { useTheme, PartScope } from '../../lib/ThemeContext';
+ import { Backdrop } from '../../components/Backdrop';
+ import { MOTION } from '../../lib/motion';
+ import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
+ 
++// D18 LAB: the page inside the food scope.
+ export default function NutritionToday() {
++  return <PartScope part="food"><NutritionTodayInner /></PartScope>;
++}
++function NutritionTodayInner() {
+   const router = useRouter();
+   const k = useKit();
+   const { accentKey } = useTheme();
+diff --git a/dosr-ai/app/more/training.tsx b/dosr-ai/app/more/training.tsx
+index 33d3120..52a9ea6 100644
+--- a/dosr-ai/app/more/training.tsx
++++ b/dosr-ai/app/more/training.tsx
+@@ -4,7 +4,8 @@
+ // because /more/lifts is already the tracked-lifts list it links to.
+ import React from 'react';
+ import { ProgressScreen } from './progress';
++import { PartScope } from '../../lib/ThemeContext'; // D18 LAB
+ 
+ export default function TrainingScreen() {
+-  return <ProgressScreen />;
++  return <PartScope part="lift"><ProgressScreen /></PartScope>;
+ }
+diff --git a/dosr-ai/components/Backdrop.tsx b/dosr-ai/components/Backdrop.tsx
+index 709e684..65edec2 100644
+--- a/dosr-ai/components/Backdrop.tsx
++++ b/dosr-ai/components/Backdrop.tsx
+@@ -8,7 +8,7 @@ import React, { memo } from 'react';
+ import { StyleSheet, View } from 'react-native';
+ import Svg, { Circle, Defs, G, LinearGradient, Path, Polygon, Polyline, Rect, Stop } from 'react-native-svg';
+ import { BACKDROP, C, type BackdropKind } from '../lib/theme';
+-import { useTheme } from '../lib/ThemeContext';
++import { useNeutralTheme as useTheme } from '../lib/ThemeContext'; // D18 LAB: the edge is chrome
+ 
+ // Same blade as the logo (components/Brand.tsx); the charged one sits at 300 degrees.
+ const BLADE = 'M 0 -36 L 22 -14 L 12 -2 Z';
+diff --git a/dosr-ai/components/LogModal.tsx b/dosr-ai/components/LogModal.tsx
+index ffb7783..b0289a1 100644
+--- a/dosr-ai/components/LogModal.tsx
++++ b/dosr-ai/components/LogModal.tsx
+@@ -16,7 +16,7 @@ import {
+ import { Pressable } from './Pressable';
+ import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from './SheetDrag';
+ import { KeyboardRoom, SheetKeyboard } from './SheetKeyboard';
+-import { useTheme } from '../lib/ThemeContext';
++import { useTheme, useNeutralTheme } from '../lib/ThemeContext';
+ import { haptic } from '../lib/haptics';
+ import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
+ import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
+@@ -142,6 +142,7 @@ export function LogModal({
+   above?: React.ReactNode;
+ }) {
+   useSheetView('log_dose');
++  const neutral = useNeutralTheme(); // D18 LAB
+   const { colors } = useTheme();
+   const onAccent = useOnAccent();
+   const router = useRouter();
+@@ -851,14 +852,15 @@ export function LogModal({
+                 <View style={[styles.unitGroup, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+                   {UNITS.map((u) => {
+                     const active = f.unit === u;
++                    const sel = neutral.colors.em; // D18 LAB: a selection is chrome (A = accent)
+                     return (
+                       <Pressable
+                         key={u}
+                         onPress={() => !doseLocked && setF((p) => ({ ...p, unit: u }))}
+                         hitSlop={4}
+-                        style={[styles.unitPill, active && { backgroundColor: colors.em }]}
++                        style={[styles.unitPill, active && { backgroundColor: sel }]}
+                       >
+-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.unitText, { color: active ? onAccent : colors.mutedHi }]}>{u}</Text>
++                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.unitText, { color: active ? (neutral.accentKey === 'rose' ? '#ffffff' : '#000000') : colors.mutedHi }]}>{u}</Text>
+                       </Pressable>
+                     );
+                   })}
+diff --git a/dosr-ai/components/SplitHeader.tsx b/dosr-ai/components/SplitHeader.tsx
+index d6456fe..94f469f 100644
+--- a/dosr-ai/components/SplitHeader.tsx
++++ b/dosr-ai/components/SplitHeader.tsx
+@@ -17,7 +17,7 @@ import { useIsFocused } from '@react-navigation/native';
+ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+ import { Pressable } from './Pressable';
+ import { Icon, type IconName } from './Icon';
+-import { useTheme } from '../lib/ThemeContext';
++import { useTheme, useNeutralTheme } from '../lib/ThemeContext';
+ import { haptic } from '../lib/haptics';
+ import { RADIUS, SIZE, SPACE, fonts, TEXT_SCALE_CAP, TYPE } from '../lib/theme';
+ import { CARD_DEPTH } from '../lib/depth';
+@@ -49,7 +49,7 @@ export function SplitSwitch<T extends string>({
+   /** Shared by screens that are two halves of one switch (separate routes). */
+   group?: string;
+ }) {
+-  const { colors, accentKey } = useTheme();
++  const { colors, accentKey } = useNeutralTheme(); // D18 LAB
+   const onAccent = accentKey === 'rose' ? '#fff' : '#000';
+   const idx = Math.max(0, options.findIndex((o) => o.id === value));
+   const [half, setHalf] = useState(0);
+diff --git a/dosr-ai/components/TabBar.tsx b/dosr-ai/components/TabBar.tsx
+index d93221f..ac0d365 100644
+--- a/dosr-ai/components/TabBar.tsx
++++ b/dosr-ai/components/TabBar.tsx
+@@ -16,6 +16,8 @@ import { useRouter, usePathname } from 'expo-router';
+ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+ import { runOnJS } from 'react-native-reanimated';
+ import { useTheme } from '../lib/ThemeContext';
++import { LAB_MODE } from '../lib/labColor'; // D18 LAB
++import { partAccents, readableAccent } from '../lib/theme';
+ import { haptic } from '../lib/haptics';
+ import { SPACE, fonts } from '../lib/theme';
+ import { Icon, type IconName } from './Icon';
+@@ -63,7 +65,11 @@ export const TAB_SLOT_COUNT = TAB_SLOTS.length;
+ const HIDDEN_ROUTES = ['/disclaimer', '/onboarding', '/sign-in', '/sign-up', '/verify-email', '/auth-callback', '/forgot-password', '/reset-password'];
+ 
+ export function TabBar() {
+-  const { colors } = useTheme();
++  // D18 LAB (B): on a logging page the bar wears that page's Hand colour.
++  const themeBase = useTheme();
++  const labPath = usePathname();
++  const labPart = LAB_MODE === 'B' ? ({ '/more/training': 'lift', '/more/food': 'food', '/more/water': 'water' } as Record<string, 'lift' | 'food' | 'water'>)[labPath] : undefined;
++  const colors = labPart ? { ...themeBase.colors, em: readableAccent(partAccents(themeBase.accentKey)[labPart]) } : themeBase.colors;
+   const insets = useSafeAreaInsets();
+   const { width, height } = useWindowDimensions();
+   const router = useRouter();
+diff --git a/dosr-ai/components/Toggle.tsx b/dosr-ai/components/Toggle.tsx
+index 1eec14a..03ae392 100644
+--- a/dosr-ai/components/Toggle.tsx
++++ b/dosr-ai/components/Toggle.tsx
+@@ -14,7 +14,8 @@ import Animated, {
+   withSpring,
+ } from 'react-native-reanimated';
+ import { useTheme } from '../lib/ThemeContext';
+-import { useOnAccent } from './nutrition/kit';
++import { A } from './nutrition/kit';
++import { useNeutralTheme } from '../lib/ThemeContext'; // D18 LAB
+ import { haptic } from '../lib/haptics';
+ 
+ export function Toggle({
+@@ -29,8 +30,8 @@ export function Toggle({
+   /** What it switches, for screen readers (the row's title). */
+   label?: string;
+ }) {
+-  const { colors } = useTheme();
+-  const onAccent = useOnAccent(); // knob on the accent track: white on Crimson (C9 #20)
++  const { colors, accentKey } = useNeutralTheme(); // D18 LAB
++  const onAccent = accentKey === 'rose' ? '#ffffff' : A.ink; // knob on the accent track: white on Crimson (C9 #20)
+   const progress = useSharedValue(on ? 1 : 0);
+ 
+   useEffect(() => {
+diff --git a/dosr-ai/components/home/HandFaces.tsx b/dosr-ai/components/home/HandFaces.tsx
+index 46af6ed..ecc5485 100644
+--- a/dosr-ai/components/home/HandFaces.tsx
++++ b/dosr-ai/components/home/HandFaces.tsx
+@@ -11,7 +11,8 @@ import React, { useState } from 'react';
+ import Svg, { Circle, ClipPath, Defs, G, Path, Text as SvgText } from 'react-native-svg';
+ import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
+ import { useTheme } from '../../lib/ThemeContext';
+-import { fonts, MACRO } from '../../lib/theme';
++import { C, fonts, MACRO } from '../../lib/theme';
++import { LAB_ON } from '../../lib/labColor'; // D18 LAB
+ 
+ export type Plate = { p: number; c: number; f: number };
+ export type Behind = { k: 'P' | 'C' | 'F'; g: number } | null;
+@@ -56,7 +57,11 @@ export function PlateFace({ size, plate, behind }: { size: number; plate: Plate;
+     { v: plate.c, c: MACRO.c },
+     { v: plate.f, c: MACRO.f },
+   ];
+-  const tint = behind ? { P: MACRO.p, C: MACRO.c, F: MACRO.f }[behind.k] : colors.text;
++  const tint = behind ? (LAB_ON ? C.amber : { P: MACRO.p, C: MACRO.c, F: MACRO.f }[behind.k]) : colors.text;
++  if (LAB_ON && behind) { // D18 LAB: the arc you're behind on wears food, the others step back
++    const ix = { P: 0, C: 1, F: 2 }[behind.k];
++    arcs.forEach((a, i) => { a.c = i === ix ? C.amber : '#52525b'; });
++  }
+   return (
+     <Svg width={size} height={size} viewBox="0 0 64 64">
+       <Circle cx={32} cy={32} r={29.5} fill={colors.surface} stroke={colors.borderHi} strokeWidth={1} />
+diff --git a/dosr-ai/components/nutrition/DayTop.tsx b/dosr-ai/components/nutrition/DayTop.tsx
+index 3d3f26d..1fa0afd 100644
+--- a/dosr-ai/components/nutrition/DayTop.tsx
++++ b/dosr-ai/components/nutrition/DayTop.tsx
+@@ -11,6 +11,7 @@ import { Pip } from '../home/TodayHand';
+ import { plateOf } from '../home/HandFaces';
+ import { A, BOLD, useKit } from './kit';
+ import { MACROS, type Macro } from '../../lib/nutritionPlan';
++import { LAB_ON } from '../../lib/labColor'; // D18 LAB
+ import { useTheme } from '../../lib/ThemeContext';
+ import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
+ 
+@@ -88,7 +89,7 @@ export function DayTop({ eaten, targets, hasTargets, past, kicker, kickerColor,
+           const words = !hasTargets || !(targets[m.k] > 0) ? m.l.toLowerCase() : hit ? `${m.l.toLowerCase()} hit` : `${m.l.toLowerCase()} to go`;
+           return (
+             <View key={m.k} style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
+-              <Text style={{ fontFamily: fonts.mono, fontSize: big ? 34 /* own geometry: the lead macro */ : SIZE.xl, color: m.color, letterSpacing: big ? -1 : -0.5 }}>
++              <Text style={{ fontFamily: fonts.mono, fontSize: big ? 34 /* own geometry: the lead macro */ : SIZE.xl, color: LAB_ON ? (big ? food : A.muted) : m.color /* D18 LAB: the one behind wears food */, letterSpacing: big ? -1 : -0.5 }}>
+                 {num}
+                 <Text style={{ fontSize: big ? SIZE.lg : SIZE.md }}>g</Text>
+               </Text>
+diff --git a/dosr-ai/components/nutrition/kit.tsx b/dosr-ai/components/nutrition/kit.tsx
+index 6a40304..fc54557 100644
+--- a/dosr-ai/components/nutrition/kit.tsx
++++ b/dosr-ai/components/nutrition/kit.tsx
+@@ -22,7 +22,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
+ import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
+ import { Pressable, type PressFeel } from '../Pressable';
+ import { Icon } from '../Icon';
+-import { useTheme } from '../../lib/ThemeContext';
++import { useTheme, useNeutralTheme } from '../../lib/ThemeContext';
+ import { C, RADIUS, SCRIM, SIZE, SPACE, fonts, waterColor, waterEdge } from '../../lib/theme';
+ import { haptic } from '../../lib/haptics';
+ import { MACROS, type Macro } from '../../lib/nutritionPlan';
+@@ -424,8 +424,9 @@ export function Chips({ children, style, wrap = true }: { children: React.ReactN
+ /** The Today / Plan switch: 1 px border, RADIUS.lg, 3 px padding, accent pill. */
+ export function Seg<T extends string>({ options, value, onChange, color, style }: { options: { id: T; label: string }[]; value: T; onChange: (v: T) => void; color?: 'accent' | 'white'; style?: ViewStyle }) {
+   const k = useKit();
+-  const fill = color === 'white' ? A.white : k.accent;
+-  const onText = color === 'white' ? A.ink : k.onAccent;
++  const n = useNeutralTheme(); // D18 LAB
++  const fill = color === 'white' ? A.white : n.colors.em;
++  const onText = color === 'white' ? A.ink : n.accentKey === 'rose' ? '#ffffff' : A.ink;
+   return (
+     <View style={[{ flexDirection: 'row', backgroundColor: k.card, borderWidth: 1, borderColor: k.line, borderRadius: RADIUS.lg, padding: SPACE.xs }, style]}>
+       {options.map((o) => {
+diff --git a/dosr-ai/lib/ThemeContext.tsx b/dosr-ai/lib/ThemeContext.tsx
+index a92fd03..0647873 100644
+--- a/dosr-ai/lib/ThemeContext.tsx
++++ b/dosr-ai/lib/ThemeContext.tsx
+@@ -8,6 +8,7 @@
+ import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+ import { View } from 'react-native';
+ import { usePersistentState } from './storage';
++import { LAB_MODE, LAB_ON } from './labColor'; // D18 LAB
+ import { setAppIconForAccent } from './appIcon';
+ import { setNotifyAccent } from './notifyBudget';
+ import {
+@@ -16,6 +17,7 @@ import {
+   THEMES,
+   PICKABLE_THEMES,
+   setPartAccent,
++  partAccents,
+   type Accent,
+   type AccentKey,
+   type Palette,
+@@ -117,3 +119,28 @@ export function useTheme() {
+   if (!ctx) throw new Error('useTheme must be used within <ThemeProvider>');
+   return ctx;
+ }
++
++// ── D18 LAB ONLY (never merge) ─────────────────────────────────────────────────────────────────
++// PartScope: everything inside a logging page wears its Hand colour (A and B). In A the neutral
++// controls inside it (switches, toggles, the backdrop edge) read the user's accent through
++// useNeutralTheme(); in B they take the page's colour too.
++type PartKeyLab = 'dose' | 'lift' | 'food' | 'water';
++const NeutralContext = createContext<ThemeContextValue | null>(null);
++export function PartScope({ part, children }: { part: PartKeyLab; children: React.ReactNode }) {
++  const parent = useTheme();
++  const value = useMemo<ThemeContextValue>(() => {
++    const key = partAccents(parent.accentKey)[part];
++    const a = ACCENTS[key];
++    return { ...parent, accent: a, accentKey: key, colors: { ...parent.colors, em: a.base, emHi: a.hi, emGlow: a.glow, emDim: a.dim, emLine: a.line } };
++  }, [parent, part]);
++  if (!LAB_ON) return <>{children}</>;
++  return (
++    <NeutralContext.Provider value={LAB_MODE === 'A' ? parent : value}>
++      <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
++    </NeutralContext.Provider>
++  );
++}
++export function useNeutralTheme() {
++  const t = useTheme();
++  return useContext(NeutralContext) ?? t;
++}
+diff --git a/dosr-ai/lib/labColor.ts b/dosr-ai/lib/labColor.ts
+new file mode 100644
+index 0000000..f1c15c8
+--- /dev/null
++++ b/dosr-ai/lib/labColor.ts
+@@ -0,0 +1,5 @@
++// D18 LAB ONLY (never merge): the color-system lab. window.__labColor = { mode: 'A' | 'B' } set by the
++// capture script before the app loads. 'live' (no flag) = the app exactly as integration 971b407 draws it.
++export type LabMode = 'live' | 'A' | 'B';
++export const LAB_MODE: LabMode = (typeof window !== 'undefined' && (window as any).__labColor?.mode) || 'live';
++export const LAB_ON = LAB_MODE !== 'live';
+diff --git a/dosr-ai/lib/theme.ts b/dosr-ai/lib/theme.ts
+index a098e5d..b84da89 100644
+--- a/dosr-ai/lib/theme.ts
++++ b/dosr-ai/lib/theme.ts
+@@ -1,4 +1,5 @@
+ // DOSR-AI — design tokens. Pure constants, no React, safe to import anywhere.
++import { LAB_MODE, LAB_ON } from './labColor'; // D18 LAB
+ 
+ export const C = {
+   bg:        '#070709',
+@@ -187,6 +188,14 @@ export const ACCENTS: Record<string, Accent> = {
+   rose:    { name: 'Crimson', base: '#b91c1c', hi: '#dc2626', rgb: '185,28,28',   glow: 'rgba(185,28,28,0.4)',   dim: 'rgba(185,28,28,0.14)',   line: 'rgba(185,28,28,0.32)' },
+ };
+ 
++// D18 LAB (A): the accent set redrawn away from the four Hand hues. Platinum is the default.
++if (LAB_MODE === 'A') {
++  Object.assign(ACCENTS, {
++    platinum: { name: 'Platinum', base: '#e4e4e7', hi: '#fafafa', rgb: '228,228,231', glow: 'rgba(228,228,231,0.3)', dim: 'rgba(228,228,231,0.10)', line: 'rgba(228,228,231,0.26)' },
++    steel: { name: 'Steel', base: '#94a3b8', hi: '#cbd5e1', rgb: '148,163,184', glow: 'rgba(148,163,184,0.35)', dim: 'rgba(148,163,184,0.12)', line: 'rgba(148,163,184,0.30)' },
++  });
++}
++
+ export type Theme = {
+   name: string;
+   desc: string;
+@@ -221,7 +230,7 @@ export const VAULT_ROOM = { wall: '#101014', floor: '#08080b', seam: '#ffffff',
+ 
+ /** Macro colours, each one an accent (Fernando 11-04): protein Crimson, carbs
+  *  Amber, fat Violet, fiber Emerald. Water stays Cyan (lib/water.ts). */
+-export const MACRO = {
++export const MACRO = LAB_ON ? { p: '#e4e4e7', c: '#a1a1aa', f: '#71717a', fib: '#a1a1aa' } /* D18 LAB: labelled, not coloured */ : {
+   p: ACCENTS.rose.hi,
+   c: ACCENTS.amber.base,
+   f: ACCENTS.violet.base,
+@@ -238,6 +247,7 @@ export type PartKey = 'dose' | 'lift' | 'food' | 'water';
+ 
+ /** Which accent each part wears for this user's accent. */
+ export function partAccents(accentKey: AccentKey): Record<PartKey, AccentKey> {
++  if (LAB_ON) return { dose: 'emerald', lift: 'rose', food: 'amber', water: 'cyan' }; // D18 LAB: the domain owns its colour
+   const key = ACCENTS[accentKey] ? accentKey : 'emerald';
+   const pick = (k: AccentKey) => (k === key ? 'violet' : k);
+   return { dose: key, lift: pick('rose'), food: pick('amber'), water: pick('cyan') };

@@ -1,0 +1,56 @@
+diff --git a/dosr-ai/lib/theme.ts b/dosr-ai/lib/theme.ts
+index b477c37..ce4b747 100644
+--- a/dosr-ai/lib/theme.ts
++++ b/dosr-ai/lib/theme.ts
+@@ -188,11 +188,19 @@ export const ACCENTS: Record<string, Accent> = {
+   // E20 (D18 colour A, his pick 12-15): accents drawn away from the four Hand hues.
+   platinum: { name: 'Platinum', base: '#e4e4e7', hi: '#fafafa', rgb: '228,228,231', glow: 'rgba(228,228,231,0.3)', dim: 'rgba(228,228,231,0.10)', line: 'rgba(228,228,231,0.26)' },
+   steel:    { name: 'Steel',    base: '#94a3b8', hi: '#cbd5e1', rgb: '148,163,184', glow: 'rgba(148,163,184,0.35)', dim: 'rgba(148,163,184,0.12)', line: 'rgba(148,163,184,0.30)' },
++  // L5 lab (12-15): accent candidates, round 2. Lab only.
++  bone: { name: 'Bone', base: '#ede3d1', hi: '#f7f1e6', rgb: '237,227,209', glow: 'rgba(237,227,209,0.35)', dim: 'rgba(237,227,209,0.12)', line: 'rgba(237,227,209,0.30)' },
++  graphite: { name: 'Graphite', base: '#82828c', hi: '#a1a1aa', rgb: '130,130,140', glow: 'rgba(130,130,140,0.35)', dim: 'rgba(130,130,140,0.12)', line: 'rgba(130,130,140,0.30)' },
++  rosegold: { name: 'Rose gold', base: '#dfa0a8', hi: '#ecbcc2', rgb: '223,160,168', glow: 'rgba(223,160,168,0.35)', dim: 'rgba(223,160,168,0.12)', line: 'rgba(223,160,168,0.30)' },
++  ink: { name: 'Ink', base: '#4a80f0', hi: '#7aa2f7', rgb: '74,128,240', glow: 'rgba(74,128,240,0.35)', dim: 'rgba(74,128,240,0.12)', line: 'rgba(74,128,240,0.30)' },
++  orchid: { name: 'Orchid', base: '#e879d6', hi: '#f0a3e4', rgb: '232,121,214', glow: 'rgba(232,121,214,0.35)', dim: 'rgba(232,121,214,0.12)', line: 'rgba(232,121,214,0.30)' },
++  blush: { name: 'Blush', base: '#f0b6c8', hi: '#f8d0dc', rgb: '240,182,200', glow: 'rgba(240,182,200,0.35)', dim: 'rgba(240,182,200,0.12)', line: 'rgba(240,182,200,0.30)' },
++  lilac: { name: 'Lilac', base: '#c9b5f0', hi: '#ddd0f7', rgb: '201,181,240', glow: 'rgba(201,181,240,0.35)', dim: 'rgba(201,181,240,0.12)', line: 'rgba(201,181,240,0.30)' },
+ };
+ 
+ /** The accents a user can pick, in picker order: THE one list (E20). The final set is still being
+  *  chosen; change it here only. Emerald, Crimson, Amber and Cyan are domain colours now, not accents. */
+-export const PICKABLE_ACCENTS = ['platinum', 'steel', 'violet'] as const;
++export const PICKABLE_ACCENTS = ['platinum', 'steel', 'violet', 'bone', 'graphite', 'rosegold', 'ink', 'orchid', 'blush', 'lilac'] as const; // L5 lab: candidates pickable
+ /** New users, and anyone whose stored accent isn't pickable (an old Emerald/Cyan/Amber/Crimson). */
+ export const DEFAULT_ACCENT = 'platinum';
+ export const isPickableAccent = (k: string): boolean => (PICKABLE_ACCENTS as readonly string[]).includes(k);
+@@ -268,6 +276,7 @@ export const MUTED_ACCENT: Record<AccentKey, string> = {
+   rose: '#c8443f',
+   platinum: '#c4c4c8',
+   steel: '#7f8ea3',
++  bone: '#cfc6b4', graphite: '#71717a', rosegold: '#c98d95', ink: '#3f6fd6', orchid: '#c968b9', blush: '#d69fb0', lilac: '#ab9ad6', // L5 lab
+ };
+ 
+ // Water is read from plain (non-hook) code in many places (lib/water, the nutrition kit), so the
+diff --git a/dosr-ai/scripts/app-icons.py b/dosr-ai/scripts/app-icons.py
+index b809839..3709773 100644
+--- a/dosr-ai/scripts/app-icons.py
++++ b/dosr-ai/scripts/app-icons.py
+@@ -26,7 +26,7 @@ import os
+ from PIL import Image, ImageDraw
+ 
+ HERE = os.path.dirname(os.path.abspath(__file__))
+-OUT = os.path.join(HERE, "..", "assets", "images", "app-icons")
++OUT = os.environ.get("ICON_OUT") or os.path.join(HERE, "..", "assets", "images", "app-icons")  # L5 lab: ICON_OUT
+ SS = 4  # supersample
+ 
+ # One blade; the other five are this one turned 60°. Same numbers as
+@@ -46,6 +46,9 @@ ACCENTS = {
+     "crimson": "#dc2626",
+     "platinum": "#fafafa",  # E20
+     "steel": "#cbd5e1",  # E20
++    # L5 lab candidates (theme hi shades)
++    "bone": "#f7f1e6", "graphite": "#a1a1aa", "rosegold": "#ecbcc2", "ink": "#7aa2f7",
++    "orchid": "#f0a3e4", "blush": "#f8d0dc", "lilac": "#ddd0f7",
+ }
+ 
+ 

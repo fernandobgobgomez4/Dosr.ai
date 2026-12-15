@@ -1,0 +1,350 @@
+diff --git a/dosr-ai/components/progress/CheckInLab.tsx b/dosr-ai/components/progress/CheckInLab.tsx
+new file mode 100644
+index 0000000..23fef39
+--- /dev/null
++++ b/dosr-ai/components/progress/CheckInLab.tsx
+@@ -0,0 +1,292 @@
++// L3 lab (12-15): the weekly check-in, made something you want to do. window.__labVariant.checkin =
++// 'A' (Then and now: the photo leads, last week's beside this week's) | 'B' (Kuma's recap: the week's wins lead,
++// then the photo). Both: waist is "+ Add a measurement", not a default field; saving shows an earned moment in
++// the sheet (the week stamped into a row of weeks, Kuma flexing), no confetti, no glow. Free, as today.
++import React, { useMemo, useState } from 'react';
++import { Image, Text, View } from 'react-native';
++import { Pressable } from '../Pressable';
++import { Icon } from '../Icon';
++import { Mascot } from '../Mascot';
++import { useTheme } from '../../lib/ThemeContext';
++import { A, BOLD, Btn, useKit } from '../nutrition/kit';
++import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
++import { haptic } from '../../lib/haptics';
++import { useBodyLogs, useLiftSessions, usePrefs } from '../../lib/AppDataContext';
++import { useStreak } from '../../lib/useStreak';
++import { prsWithin, summarise } from '../../lib/liftStats';
++import { useToday } from '../../lib/useToday';
++import { FEEL_LABEL, } from '../../lib/progress/copy';
++import type { CheckIn, Feel } from '../../lib/progress/score';
++import type { CheckInPatch } from '../../lib/progress/checkins';
++import { PSheet, pickProgressPhoto, useSaveWeight, weightOnDay } from './Sheets';
++import { AppTextInput, FocusBox } from '../Input';
++import { commaToDot, parseNum } from '../../lib/numericField';
++import { useWinFeedback } from '../winFeedback';
++
++export const CHECKIN_LAB = ((globalThis as { __labVariant?: { checkin?: string; done?: boolean } }).__labVariant ?? {});
++const LB = 2.20462;
++const minus = (d: string, n: number) => { const [y, m, dd] = d.split('-').map(Number); const t = new Date(y, m - 1, dd - n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
++const short = (d: string) => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
++
++/** What came back since the last check-in: photos then/now, workouts, PRs, the flame, weight moved. */
++function useWeek(checkins: CheckIn[]) {
++  const { progressPhotos, weights } = useBodyLogs();
++  const { liftSessions } = useLiftSessions();
++  const { streak } = useStreak();
++  const { unitSystem } = usePrefs();
++  const today = useToday();
++  const imp = unitSystem === 'imperial';
++  return useMemo(() => {
++    const last = checkins[checkins.length - 1];
++    const since = last?.date ?? minus(today, 7);
++    const photos = [...(progressPhotos || [])].sort((a, b) => a.date.localeCompare(b.date));
++    const thenPhoto = [...photos].reverse().find((p) => p.date <= since) ?? photos.filter((p) => p.date < today).pop();
++    const nowPhoto = photos.filter((p) => p.date > since).pop();
++    const workouts = new Set(liftSessions.filter((s) => s.date > since && !s.cardio).map((s) => s.date)).size;
++    const prs = prsWithin(summarise(liftSessions), 7, today);
++    const lastKg = weights.length ? weights[weights.length - 1].kg : null;
++    const fromKg = last?.weightKg ?? weightOnDay(weights, since);
++    const moved = lastKg != null && fromKg != null ? (lastKg - fromKg) * (imp ? LB : 1) : null;
++    return { last, since, thenPhoto, nowPhoto, workouts, prs, streak, moved, unit: imp ? 'lb' : 'kg', imp, lastKg, week: checkins.length + 1, today };
++  }, [checkins, progressPhotos, weights, liftSessions, streak, imp, today]);
++}
++type Week = ReturnType<typeof useWeek>;
++
++function PhotoFrame({ uri, label, empty, h = 150, onPress }: { uri?: string; label: string; empty?: string; h?: number; onPress?: () => void }) {
++  const k = useKit();
++  const body = uri ? (
++    <Image source={{ uri }} style={{ width: '100%', height: h, borderRadius: RADIUS.md }} resizeMode="cover" />
++  ) : (
++    <View style={{ height: h, borderRadius: RADIUS.md, borderWidth: 1.5, borderStyle: 'dashed', borderColor: k.line2, alignItems: 'center', justifyContent: 'center', gap: SPACE.sm, backgroundColor: k.tile }}>
++      <Icon name="camera" size={22} color={k.white} strokeWidth={2} />
++      <Text style={{ fontSize: SIZE.xs, ...BOLD, color: k.white, textAlign: 'center', paddingHorizontal: SPACE.sm }}>{empty}</Text>
++    </View>
++  );
++  return (
++    <View style={{ flex: 1, gap: 6 }}>
++      {onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={empty ?? label}>{body}</Pressable> : body}
++      <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: A.muted, textAlign: 'center' }}>{label}</Text>
++    </View>
++  );
++}
++
++/** The week's wins as three plain tiles: workouts and PRs in lift red, the flame in amber. */
++function Wins({ W }: { W: Week }) {
++  const k = useKit();
++  const { accentKey } = useTheme();
++  const lift = partColors(accentKey).lift;
++  const { colors } = useTheme();
++  const tiles: [string, string, string][] = [
++    [String(W.workouts), W.workouts === 1 ? 'workout' : 'workouts', lift],
++    [String(W.prs), W.prs === 1 ? 'new PR' : 'new PRs', lift],
++    [String(W.streak), 'day flame', colors.amber],
++  ].filter(([v]) => v !== '0') as [string, string, string][];
++  // Only what came back: a zero is never shown as a "win" (it reads as a failure).
++  if (!tiles.length) return null;
++  return (
++    <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
++      {tiles.map(([v, l, c]) => (
++        <View key={l} style={{ flex: 1, borderRadius: RADIUS.md, backgroundColor: k.tile, paddingVertical: SPACE.sm, alignItems: 'center' }}>
++          <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xl, color: c }}>{v}</Text>
++          <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>{l}</Text>
++        </View>
++      ))}
++    </View>
++  );
++}
++
++/** The row of check-in weeks: each kept week a filled square, this one stamped on save. */
++function WeekRow({ n, stamped }: { n: number; stamped: boolean }) {
++  const k = useKit();
++  const cells = Math.max(8, n);
++  return (
++    <View style={{ flexDirection: 'row', gap: 4 }}>
++      {Array.from({ length: cells }, (_, i) => {
++        const kept = i < n - 1 || (i === n - 1 && stamped);
++        const cur = i === n - 1;
++        return <View key={i} style={{ flex: 1, height: 10, borderRadius: 3, backgroundColor: kept ? k.white : 'transparent', borderWidth: 1, borderColor: kept ? k.white : cur ? k.white : k.line2, opacity: kept && !cur ? 0.55 : 1 }} />;
++      })}
++    </View>
++  );
++}
++
++// ── The box on Progress (the "selection box") ──
++const winsLine = (W: Week) => [W.workouts ? `${W.workouts} workout${W.workouts === 1 ? '' : 's'}` : '', W.prs ? `${W.prs} PR${W.prs === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
++
++export function CheckInBox({ checkins, done, onOpen }: { checkins: CheckIn[]; done: boolean; onOpen: () => void }) {
++  const k = useKit();
++  const W = useWeek(checkins);
++  const v = CHECKIN_LAB.checkin;
++  if (v === 'B') {
++    return (
++      <Pressable onPress={() => { haptic('light'); onOpen(); }} accessibilityRole="button" style={{ borderRadius: RADIUS.lg, borderWidth: 1, borderColor: done ? k.line2 : k.line2, backgroundColor: k.card, padding: SPACE.md, gap: SPACE.md }}>
++        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
++          <Mascot pose="encouraging" size={56} />
++          <View style={{ flex: 1 }}>
++            <Text style={{ ...TYPE.kicker, color: A.muted }}>{done ? `Week ${W.week - 1} · kept` : `Week ${W.week} recap is ready`}</Text>
++            <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white, marginTop: 2 }}>{done ? 'Nice. See you next week.' : W.week === 1 ? 'Your first week. Start your record?' : `${winsLine(W) || 'A week done'}. Lock it in?`}</Text>
++          </View>
++          <Icon name="chevR" size={14} color={A.muted} strokeWidth={2.4} />
++        </View>
++        <Wins W={W} />
++      </Pressable>
++    );
++  }
++  // A: then and now
++  return (
++    <Pressable onPress={() => { haptic('light'); onOpen(); }} accessibilityRole="button" style={{ borderRadius: RADIUS.lg, borderWidth: 1, borderColor: k.line2, backgroundColor: k.card, padding: SPACE.md, gap: SPACE.md }}>
++      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
++        <Text style={{ ...TYPE.kicker, color: A.muted }}>{done ? `Week ${W.week - 1} · kept` : `Week ${W.week} check-in`}</Text>
++        <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: A.muted }}>{winsLine(W)}</Text>
++      </View>
++      {W.thenPhoto ? (
++        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
++          <PhotoFrame uri={W.thenPhoto.dataUrl} label={short(W.thenPhoto.date)} h={120} />
++          <PhotoFrame uri={W.nowPhoto?.dataUrl} label="this week" empty="Add this week's" h={120} />
++        </View>
++      ) : (
++        <PhotoFrame uri={W.nowPhoto?.dataUrl} label="week 1 · the start of your time-lapse" empty="Take your first photo" h={120} />
++      )}
++      <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white, textAlign: 'center' }}>{done ? 'Side by side, week after week.' : W.thenPhoto ? 'See what a week of work looks like.' : 'In a month, this is what you compare against.'}</Text>
++    </Pressable>
++  );
++}
++
++// ── The sheet ──
++export function CheckInSheetLab({ checkins, editing, onSave, onClose }: { checkins: CheckIn[]; editing?: CheckIn; onSave: (c: CheckInPatch) => void; onClose: () => void }) {
++  const k = useKit();
++  const { colors } = useTheme();
++  const W = useWeek(checkins.filter((c) => c !== editing));
++  const { setProgressPhotos, weights } = useBodyLogs();
++  const saveWeight = useSaveWeight();
++  const win = useWinFeedback();
++  const v = CHECKIN_LAB.checkin;
++  const [w, setW] = useState('');
++  const [measure, setMeasure] = useState(false);
++  const [waist, setWaist] = useState('');
++  const [feel, setFeel] = useState<Feel | null>(null);
++  const [photoId, setPhotoId] = useState<string | null>(null);
++  const [done, setDone] = useState(!!CHECKIN_LAB.done);
++  const kg = parseNum(w) > 0 ? (W.imp ? parseNum(w) / LB : parseNum(w)) : null;
++  const waistIn = parseNum(waist) > 0 ? (W.imp ? parseNum(waist) : parseNum(waist) / 2.54) : null;
++  const photoKg = (d: string) => (d === W.today ? kg ?? W.lastKg : weightOnDay(weights, d));
++  const takePhoto = async () => { const got = await pickProgressPhoto(setProgressPhotos, W.today, photoKg, 'camera'); if (got) setPhotoId(got.id); };
++  const save = () => {
++    if (kg != null) saveWeight(kg, W.today);
++    onSave({ date: W.today, weightKg: kg ?? undefined, waistIn: waistIn ? Math.round(waistIn * 10) / 10 : undefined, feel: feel ?? undefined, photoId: photoId ?? undefined });
++    haptic('success');
++    win.small({ title: `Week ${W.week} kept`, body: 'Your Progress just updated' });
++    setDone(true);
++  };
++
++  const unit = W.imp ? 'lb' : 'kg';
++  const weightField = (
++    <View style={{ gap: 6 }}>
++      <Text style={{ ...TYPE.kicker, color: A.muted }}>Weight · optional</Text>
++      <FocusBox style={{ flexDirection: 'row', alignItems: 'center', height: 52, borderRadius: RADIUS.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: SPACE.md }}>
++        <AppTextInput value={w} onChangeText={(t) => setW(commaToDot(t).replace(/[^0-9.]/g, '').slice(0, 6))} keyboardType="decimal-pad" placeholder={W.lastKg ? (W.imp ? W.lastKg * LB : W.lastKg).toFixed(1) : '—'} placeholderTextColor={colors.muted} style={{ flex: 1, color: colors.white, fontFamily: fonts.mono, fontSize: 20 }} />
++        <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 12 }}>{unit}</Text>
++      </FocusBox>
++    </View>
++  );
++  const measureRow = measure ? (
++    <View style={{ gap: 6 }}>
++      <Text style={{ ...TYPE.kicker, color: A.muted }}>Waist · at the belly button, relaxed</Text>
++      <FocusBox style={{ flexDirection: 'row', alignItems: 'center', height: 52, borderRadius: RADIUS.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: SPACE.md }}>
++        <AppTextInput value={waist} onChangeText={(t) => setWaist(commaToDot(t).replace(/[^0-9.]/g, '').slice(0, 6))} keyboardType="decimal-pad" placeholder={W.last?.waistIn ? (W.imp ? W.last.waistIn : W.last.waistIn * 2.54).toFixed(1) : '—'} placeholderTextColor={colors.muted} style={{ flex: 1, color: colors.white, fontFamily: fonts.mono, fontSize: 20 }} />
++        <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 12 }}>{W.imp ? 'in' : 'cm'}</Text>
++      </FocusBox>
++    </View>
++  ) : (
++    <Pressable onPress={() => { haptic('tick'); setMeasure(true); }} accessibilityRole="button" style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
++      <Icon name="plus" size={14} color={k.white} strokeWidth={2.6} />
++      <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>Add a measurement</Text>
++      <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>waist, if you track it</Text>
++    </Pressable>
++  );
++  const feelRow = (
++    <View style={{ gap: 6 }}>
++      <Text style={{ ...TYPE.kicker, color: A.muted }}>How did the week feel?</Text>
++      <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
++        {FEEL_LABEL.map((l, i) => {
++          const f = (i + 1) as Feel, on = feel === f;
++          return (
++            <Pressable key={l} onPress={() => { haptic('tick'); setFeel(on ? null : f); }} style={{ flex: 1, height: 40, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? k.white : colors.border, backgroundColor: on ? k.white : colors.card }}>
++              <Text numberOfLines={1} style={{ fontSize: SIZE.xs, ...BOLD, color: on ? '#000' : colors.text }}>{l}</Text>
++            </Pressable>
++          );
++        })}
++      </View>
++    </View>
++  );
++
++  // The earned moment: the week stamped into the row of weeks, Kuma flexing, then and now side by side.
++  if (done) {
++    return (
++      <PSheet title={`Week ${W.week} kept`} sub="That's one more week on the record. We hold it for you." onClose={onClose}>
++        <View style={{ gap: SPACE.lg, marginTop: SPACE.lg }}>
++          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
++            <Mascot pose="proud" size={84} />
++            <View style={{ flex: 1, gap: SPACE.sm }}>
++              <Text style={{ fontFamily: fonts.mono, fontSize: 40, lineHeight: 44, color: k.white, letterSpacing: -1.5 }}>{W.week}<Text style={{ fontSize: SIZE.md, color: A.muted }}>{W.week === 1 ? " week kept" : " weeks in a row"}</Text></Text>
++              <WeekRow n={W.week} stamped />
++            </View>
++          </View>
++          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
++            <PhotoFrame uri={W.thenPhoto?.dataUrl} label={W.thenPhoto ? short(W.thenPhoto.date) : '—'} empty="No photo" h={170} />
++            <PhotoFrame uri={W.nowPhoto?.dataUrl} label="today" empty="No photo this week" h={170} />
++          </View>
++          <Btn kind="primary" size="xl" label="Done" onPress={onClose} />
++        </View>
++      </PSheet>
++    );
++  }
++
++  const photoBlock = (
++    <View style={{ gap: SPACE.sm }}>
++      {!W.thenPhoto ? (
++        <PhotoFrame uri={undefined} label="week 1 · the start of your time-lapse" empty={photoId ? 'Photo added' : 'Take your first photo'} h={150} onPress={takePhoto} />
++      ) : (
++      <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
++        <PhotoFrame uri={W.thenPhoto?.dataUrl} label={W.thenPhoto ? `last · ${short(W.thenPhoto.date)}` : 'your first one'} empty="Your first photo starts the time-lapse" h={v === 'B' ? 120 : 150} />
++        <PhotoFrame uri={photoId ? undefined : W.nowPhoto?.dataUrl} label="this week" empty={photoId ? 'Photo added' : 'Take this week\'s'} h={v === 'B' ? 120 : 150} onPress={takePhoto} />
++      </View>
++      )}
++    </View>
++  );
++
++  return (
++    <PSheet
++      title={v === 'B' ? `Week ${W.week} recap` : `Week ${W.week} · then and now`}
++      sub={v === 'B' ? `${W.week - 1} weeks kept. Photos stay private to you.` : `Since ${short(W.since)}. Same spot, same light; only you see it.`}
++      onClose={onClose}
++    >
++      <View style={{ gap: SPACE.md, marginTop: SPACE.md }}>
++        {v === 'B' ? (
++          <>
++            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
++              <Mascot pose="explaining" size={64} />
++              <View style={{ flex: 1, borderRadius: RADIUS.md, backgroundColor: k.tile, padding: SPACE.md }}>
++                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white, lineHeight: 19 }}>
++                  {W.prs > 0 ? `${W.prs} PRs this week. That's the work showing up.` : `${W.workouts} workouts in. Let's put this week on the record.`}
++                  {W.moved != null && Math.abs(W.moved) >= 0.2 ? ` Weight ${W.moved < 0 ? 'down' : 'up'} ${Math.abs(W.moved).toFixed(1)} ${W.unit}.` : ''}
++                </Text>
++              </View>
++            </View>
++            <Wins W={W} />
++            {photoBlock}
++          </>
++        ) : (
++          <>
++            {photoBlock}
++            <Wins W={W} />
++          </>
++        )}
++        {weightField}
++        {measureRow}
++        {feelRow}
++        <Btn kind="primary" size="xl" label={`Keep week ${W.week}`} onPress={save} />
++      </View>
++    </PSheet>
++  );
++}
+diff --git a/dosr-ai/components/progress/ProgressDeck.tsx b/dosr-ai/components/progress/ProgressDeck.tsx
+index e37b4d8..1267648 100644
+--- a/dosr-ai/components/progress/ProgressDeck.tsx
++++ b/dosr-ai/components/progress/ProgressDeck.tsx
+@@ -36,6 +36,7 @@ import { DOSES_PART, dosesOnSchedule, statusWord, trendSeries, type BladeId, typ
+ import { BLADE_BLURB } from '../../lib/progress/copy';
+ import { prsWithin, summarise } from '../../lib/liftStats';
+ import { CheckInSheet, KeepsFlame, PhotoSheet } from './Sheets';
++import { CHECKIN_LAB, CheckInBox, CheckInSheetLab } from './CheckInLab';
+ import { photoAddedDay } from '../../lib/lifts';
+ import { useRevenueCat } from '../../lib/RevenueCatContext';
+ import { useSession } from '../../lib/SessionContext';
+@@ -532,7 +533,7 @@ export function ProgressHome() {
+   const { progressPhotos } = useBodyLogs();
+   const { P, today, cards } = useDeck();
+   const [win, setWin] = useState<Area | null>(null);
+-  const [checkin, setCheckin] = useState(false);
++  const [checkin, setCheckin] = useState(!!(CHECKIN_LAB as { open?: boolean }).open);
+   // Free: the photo card takes and saves a photo; the time-lapse (then and now) is Pro (D10, C21).
+   const [photoSheet, setPhotoSheet] = useState(false);
+   // Compare waits for the sheet to slide away; decided when it fires (a purchase mid-sheet opens the time-lapse).
+@@ -546,7 +547,7 @@ export function ProgressHome() {
+   const photoDue = !lastPhoto || lastPhoto < dayMinus(today, PHOTO_REST_DAYS);
+   const photos = () => router.push('/more/progress-photos' as Href);
+   // The weekly check-in is free (C10): for a free account it sits above the Pro card, not dimmed under it.
+-  const checkInRow = (
++  const checkInRow = CHECKIN_LAB.checkin ? <CheckInBox checkins={P.checkins} done={P.checkedInThisWeek} onOpen={() => setCheckin(true)} /> : (
+     <Pressable onPress={() => { haptic('light'); setCheckin(true); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: P.checkedInThisWeek ? kit.line2 : `${kit.accent}66`, backgroundColor: P.checkedInThisWeek ? kit.card : `${kit.accent}14`, padding: SPACE.md }}>
+       <View style={{ flex: 1 }}>
+         <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'CHECKED IN THIS WEEK' : 'WEEKLY CHECK-IN · 30 SEC'}</Text>
+@@ -585,7 +586,8 @@ export function ProgressHome() {
+             importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+             style={{ gap: SPACE.lg, opacity: locked ? 0.28 : 1 }}
+           >
+-          <PhotoStrip onAdd={photos} />
++          {/* L3 lab A: the check-in box is then-and-now, so the strip steps aside */}
++          {CHECKIN_LAB.checkin !== 'A' && <PhotoStrip onAdd={photos} />}
+ 
+           {!locked && checkInRow}
+ 
+@@ -602,7 +604,10 @@ export function ProgressHome() {
+       </ScrollView>
+ 
+       {win && <AreaWindow c={cards.find((c) => c.id === win)!} onClose={() => setWin(null)} />}
+-      {checkin && (
++      {checkin && CHECKIN_LAB.checkin && (
++        <CheckInSheetLab checkins={P.checkins} editing={P.checkedInThisWeek ? lastCheck : undefined} onSave={(c) => P.saveCheckIn(c)} onClose={() => setCheckin(false)} />
++      )}
++      {checkin && !CHECKIN_LAB.checkin && (
+         <CheckInSheet
+           last={lastCheck}
+           editing={P.checkedInThisWeek ? lastCheck : undefined}
