@@ -36,7 +36,8 @@ import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
 const AREA_OF: Record<BladeId, Area | null> = { strength: 'strength', body: 'body', fuel: 'fuel', consistency: 'stack', health: 'stack', recovery: null };
 const TITLE: Partial<Record<BladeId, string>> = { consistency: 'Doses on time', health: 'Blood work' };
 const DOSES_BLURB = 'Doses taken on schedule over the last four weeks.';
-const DOSES_EMPTY = 'Add a stack to track doses on time.';
+const DOSES_NO_STACK = 'Add a stack to track doses on time.';
+const DOSES_NO_DOSE = 'Log a dose from your stack to start this.';
 
 type Fix = null | 'weigh' | 'lift' | 'meal' | 'checkin' | 'dose' | 'bp' | 'measures' | 'stats';
 // iOS won't present a Modal while another is still dismissing: the day picker drops, then Quick log opens.
@@ -142,7 +143,7 @@ export default function BladePage() {
         {doses ? (
           !heroOn && (
             <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{DOSES_EMPTY}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{P.input.protocols.some((p) => (p.items || []).length > 0) ? DOSES_NO_DOSE : DOSES_NO_STACK}</Text>
             </View>
           )
         ) : (b.note || (!on && b.invite)) && (
