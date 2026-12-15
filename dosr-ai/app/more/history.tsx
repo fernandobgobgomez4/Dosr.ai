@@ -922,7 +922,6 @@ function DoseLogScreen() {
   const { colors } = useTheme();
   // The Pins | Calendar switch is chrome: the user's accent, not dose green (E21).
   const chrome = useNeutralTheme().colors;
-  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const router = useRouter();
   const { doses, removeDose, editDose, addDose, setSiteLogs, siteLogs } = useDoses();
   const { giveBackDose, retakeDraw, all: allVials } = useVials();
