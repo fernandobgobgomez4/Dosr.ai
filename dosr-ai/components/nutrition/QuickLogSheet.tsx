@@ -51,7 +51,7 @@ import { NO_CHUNKS, SETTLE_MS, chunkTexts, endsFinished, isSettled, stepChunks, 
 import { searchFoods } from '../../lib/foodSearch';
 import { useDictation } from '../../lib/voice';
 import { DEFAULT_MEALS, MACROS, ZERO, addTotals, dominantMacro, mealsForDay, toMinutes, totalsOf, useNutrition, type MealState } from '../../lib/nutritionPlan';
-import { fonts, RADIUS, SPACE, SIZE } from '../../lib/theme';
+import { fonts, RADIUS, SPACE, SIZE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { AppTextInput } from '../Input';
 
 // iOS won't present a Modal while another is still dismissing (Home uses the same beat).
@@ -529,11 +529,11 @@ export function QuickLogSheet({
             </ModeSquare>
           </View>
           <VoiceStatus listening={voice.listening} error={voice.error} />
-          {snap === 'busy' && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>Looking…</Text>}
-          {snap === 'done' && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>From your photo. Sizes are estimates, so check them.</Text>}
+          {snap === 'busy' && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>Looking…</Text>}
+          {snap === 'done' && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>From your photo. Sizes are estimates, so check them.</Text>}
           {typeof snap === 'object' && (
             <View style={{ alignItems: 'center', gap: SPACE.sm }}>
-              <Text style={{ fontSize: SIZE.sm, lineHeight: 16, ...BOLD, color: k.text, textAlign: 'center' }}>{snap.error}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 16, ...BOLD, color: k.text, textAlign: 'center' }}>{snap.error}</Text>
               {snap.paywall && <Btn label="See Pro" kind="primary" size="md" onPress={() => void presentPaywall()} style={{ alignSelf: 'stretch' }} />}
               {snap.settings && <Btn label="Open Settings" size="md" onPress={() => void Linking.openSettings()} style={{ alignSelf: 'stretch' }} />}
             </View>
@@ -546,7 +546,7 @@ export function QuickLogSheet({
           {/* Recent · tap to add (the Home sheet's row, 11-11) */}
           {recentRow.length > 0 && (
             <View style={{ gap: SPACE.sm }}>
-              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Recent · tap to add</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Recent · tap to add</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginRight: -SPACE.lg }} contentContainerStyle={{ gap: SPACE.sm, paddingRight: SPACE.lg }}>
                 {recentRow.map(({ food, servings, fav }) => {
                   const on = onList.has(food.id);
@@ -575,8 +575,8 @@ export function QuickLogSheet({
           {items.length > 0 && (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{text.trim() ? 'We heard' : 'Adding'} · tap anything to fix</Text>
-                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{itemCount}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{text.trim() ? 'We heard' : 'Adding'} · tap anything to fix</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{itemCount}</Text>
               </View>
               {items.map((x) => {
                 const food = x.food;
@@ -619,14 +619,14 @@ export function QuickLogSheet({
                         <View style={{ flex: 1, gap: SPACE.xs }}>
                           {food && t ? (
                             <>
-                              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
-                                {label?.said ? <Text style={{ color: A.muted }}>{label.said} · </Text> : null}
+                              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
+                                {label?.said ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: A.muted }}>{label.said} · </Text> : null}
                                 {food.name}
                               </Text>
-                              <Text style={{ fontSize: 11.5 /* own geometry: one-line amount beside steppers, the cal number must not truncate */, ...MONO, color: A.muted }} numberOfLines={1}>
+                              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5 /* own geometry: one-line amount beside steppers, the cal number must not truncate */, ...MONO, color: A.muted }} numberOfLines={1}>
                                 {amountLabel(food, x.servings)} · {round(t.cal)} cal ·{' '}
                                 {MACROS.map((m) => (
-                                  <Text key={m.k} style={{ color: m.color }}>
+                                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} key={m.k} style={{ color: m.color }}>
                                     {m.letter} {round(t[m.k])}
                                     {m.k === 'f' ? '' : ' '}
                                   </Text>
@@ -635,10 +635,10 @@ export function QuickLogSheet({
                             </>
                           ) : (
                             <>
-                              <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
+                              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
                                 “{x.text}”
                               </Text>
-                              <Text style={{ fontSize: SIZE.xs, ...MONO, color: x.pending ? A.muted : k.accent }}>{x.pending ? 'Looking it up…' : 'No match · tap to pick it'}</Text>
+                              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, ...MONO, color: x.pending ? A.muted : k.accent }}>{x.pending ? 'Looking it up…' : 'No match · tap to pick it'}</Text>
                             </>
                           )}
                         </View>
@@ -657,7 +657,7 @@ export function QuickLogSheet({
                               hitSlop={4}
                               style={{ width: 34, height: 34, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}
                             >
-                              <Text style={{ fontSize: 16 /* own geometry: glyph in the 34 px stepper */, ...BOLD, color: k.white }}>{dir === 1 ? '+' : '−'}</Text>
+                              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16 /* own geometry: glyph in the 34 px stepper */, ...BOLD, color: k.white }}>{dir === 1 ? '+' : '−'}</Text>
                             </Pressable>
                           ))}
                         </View>
@@ -668,7 +668,7 @@ export function QuickLogSheet({
                       )}
                     </View>
                     {open && check && (
-                      <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.amber, paddingHorizontal: SPACE.md, paddingBottom: SPACE.sm }}>{check}</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, ...BOLD, color: A.amber, paddingHorizontal: SPACE.md, paddingBottom: SPACE.sm }}>{check}</Text>
                     )}
                     {open && (
                       <RowAlternates
@@ -689,24 +689,24 @@ export function QuickLogSheet({
               {target && n.hasTargets && matched.length > 0 && (
                 <View style={{ gap: SPACE.md, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>{target.label} after this</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>{target.label} after this</Text>
                     <Tag text={verdict.text} color={verdict.color} textColor={A.ink} style={{ borderRadius: RADIUS.sm }} />
                   </View>
                   <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                     <View style={{ flex: 1.1, gap: 1 }}>
-                      <Text style={{ fontSize: 16 /* own geometry: four-up columns, calories never shrink */, ...MONO, color: k.white }}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16 /* own geometry: four-up columns, calories never shrink */, ...MONO, color: k.white }}>
                         {round(after.cal)}
-                        <Text style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular }}> / {round(target.target.cal)}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular }}> / {round(target.target.cal)}</Text>
                       </Text>
-                      <Text style={{ fontSize: 10.5 /* own geometry: four-up columns */, ...BOLD, color: A.muted }}>calories</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5 /* own geometry: four-up columns */, ...BOLD, color: A.muted }}>calories</Text>
                     </View>
                     {MACROS.map((m) => (
                       <View key={m.k} style={{ flex: 1, gap: 1 }}>
-                        <Text style={{ fontSize: 16 /* own geometry: four-up columns, macro grams never shrink */, ...MONO, color: m.color }}>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16 /* own geometry: four-up columns, macro grams never shrink */, ...MONO, color: m.color }}>
                           {round(after[m.k])}
-                          <Text style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular }}> / {round(target.target[m.k])}</Text>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular }}> / {round(target.target[m.k])}</Text>
                         </Text>
-                        <Text style={{ fontSize: 10.5 /* own geometry: four-up columns */, ...BOLD, color: A.muted }}>{m.l.toLowerCase()}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10.5 /* own geometry: four-up columns */, ...BOLD, color: A.muted }}>{m.l.toLowerCase()}</Text>
                       </View>
                     ))}
                   </View>

@@ -28,7 +28,7 @@ import { CARD_DEPTH, heroGlow } from '../../lib/depth';
 import { useDoses } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
 import { INJECTION_SITES, takesSpot, siteLogForDose, siteLogIdForDose } from '../../lib/sites';
 import { PinsMap } from '../../components/pins/PinsMap';
@@ -170,7 +170,7 @@ function EditDoseSheet({
         paddingHorizontal: SPACE.md,
       }}
     >
-      <Text
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
         style={{
           fontSize: SIZE.sm,
           fontWeight: '700',
@@ -224,7 +224,7 @@ function EditDoseSheet({
                 }}
               >
                 <View>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.lg,
                       fontWeight: '800',
@@ -235,7 +235,7 @@ function EditDoseSheet({
                   >
                     Edit Dose
                   </Text>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}
                   >
                     {dose.peptide}
@@ -261,7 +261,7 @@ function EditDoseSheet({
 
               <View style={{ gap: SPACE.md }}>
                 <View>
-                  <Text style={LS}>Amount</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Amount</Text>
                   <AppTextInput
                     maxLength={8}
                     value={f.amount}
@@ -272,29 +272,29 @@ function EditDoseSheet({
                   />
                 </View>
                 <View>
-                  <Text style={LS}>Unit</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Unit</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
                     {UNITS.map((u) => chip(u, f.unit === u, () => setF({ ...f, unit: u })))}
                   </View>
                 </View>
                 <View>
-                  <Text style={LS}>Route</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Route</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
                     {ROUTES.map((r) => chip(r, f.route === r, () => setF({ ...f, route: r })))}
                   </View>
                 </View>
                 <View style={{ flexDirection: 'row', gap: SPACE.md }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={LS}>Date</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Date</Text>
                     <DatePickerField value={f.date} onChange={(v) => setF({ ...f, date: v })} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={LS}>Time</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Time</Text>
                     <TimePickerField value={f.time} onChange={(v) => setF({ ...f, time: v })} />
                   </View>
                 </View>
                 <View>
-                  <Text style={LS}>Notes</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Notes</Text>
                   <AppTextInput
                     maxLength={1000}
                     value={f.notes}
@@ -319,7 +319,7 @@ function EditDoseSheet({
                     justifyContent: 'center',
                   }}
                 >
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.md,
                       fontWeight: '800',
@@ -417,7 +417,7 @@ function CSVImportSheet({
               }}
             >
               <View>
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: SIZE.xs,
                     color: colors.mutedHi,
@@ -429,7 +429,7 @@ function CSVImportSheet({
                 >
                   Bulk import
                 </Text>
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: SIZE.lg,
                     fontWeight: '800',
@@ -474,7 +474,7 @@ function CSVImportSheet({
                     marginBottom: SPACE.md,
                   }}
                 >
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xs,
                       color: colors.mutedHi,
@@ -487,16 +487,16 @@ function CSVImportSheet({
                   >
                     Required columns
                   </Text>
-                  <Text style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.mono, lineHeight: 17.6 }}>
-                    <Text style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>date</Text> ·{' '}
-                    <Text style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>compound</Text> · time ·
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.mono, lineHeight: 17.6 }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>date</Text> ·{' '}
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>compound</Text> · time ·
                     amount · unit · route · notes
                   </Text>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: SPACE.xs, lineHeight: 15 }}
                   >
-                    Header row required. <Text style={{ color: colors.em }}>date</Text> and{' '}
-                    <Text style={{ color: colors.em }}>compound</Text> are required; others are
+                    Header row required. <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>date</Text> and{' '}
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>compound</Text> are required; others are
                     optional with sensible defaults.
                   </Text>
                 </View>
@@ -505,7 +505,7 @@ function CSVImportSheet({
                   onPress={pickFile}
                   style={{ backgroundColor: colors.em, borderRadius: RADIUS.md, paddingVertical: SPACE.lg, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.md,
                       fontWeight: '800',
@@ -534,7 +534,7 @@ function CSVImportSheet({
                     }}
                   >
                     <Icon name="warn" size={12} color={colors.red} />
-                    <Text
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{ flex: 1, fontSize: SIZE.xs, color: colors.red, fontFamily: fonts.semibold, fontWeight: '600', lineHeight: 15.4 }}
                     >
                       {error}
@@ -559,11 +559,11 @@ function CSVImportSheet({
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontSize: SIZE.md, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
                     {showTemplate ? 'Hide example template' : 'Show example template'}
                   </Text>
                   {showTemplate && (
-                    <Text
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
                         fontSize: SIZE.xs,
                         color: colors.text,
@@ -597,7 +597,7 @@ function CSVImportSheet({
                   }}
                 >
                   <Icon name="check" size={14} color={colors.em} strokeWidth={2.5} />
-                  <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.em, fontFamily: fonts.bold, fontWeight: '700' }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, color: colors.em, fontFamily: fonts.bold, fontWeight: '700' }}>
                     {filename} · {rows.length} valid {rows.length === 1 ? 'row' : 'rows'}
                   </Text>
                 </View>
@@ -618,15 +618,15 @@ function CSVImportSheet({
                       <View
                         style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
                       >
-                        <Text style={{ fontSize: SIZE.sm, color: colors.white, flexShrink: 1, fontWeight: '700', fontFamily: fonts.bold }}>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.white, flexShrink: 1, fontWeight: '700', fontFamily: fonts.bold }}>
                           {r.peptide}
                         </Text>
-                        <Text style={{ fontSize: SIZE.xs, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
                           {r.amount}
                           {r.unit}
                         </Text>
                       </View>
-                      <Text
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 2, fontWeight: '500' }}
                       >
                         {r.date} · {r.time} · {r.route}
@@ -634,7 +634,7 @@ function CSVImportSheet({
                     </View>
                   ))}
                   {rows.length > 50 && (
-                    <Text
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
                         fontSize: SIZE.xs,
                         color: colors.mutedHi,
@@ -667,7 +667,7 @@ function CSVImportSheet({
                       justifyContent: 'center',
                     }}
                   >
-                    <Text style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: colors.text }}>
                       Back
                     </Text>
                   </Pressable>
@@ -678,7 +678,7 @@ function CSVImportSheet({
                     }}
                     style={{ flex: 2, backgroundColor: colors.em, borderRadius: RADIUS.md, paddingVertical: SPACE.lg, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
                   >
-                    <Text
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
                         fontSize: SIZE.md,
                         fontWeight: '800',
@@ -736,7 +736,7 @@ const DayHeader = React.memo(function DayHeader({ date, count }: { date: string;
   const { colors } = useTheme();
   return (
     <View>
-      <Text
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
         style={{
           fontSize: SIZE.xs,
           color: colors.mutedHi,
@@ -821,7 +821,7 @@ const DoseRow = React.memo(function DoseRow({
         }}
       >
         <View style={{ flex: 1 }}>
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
               fontSize: SIZE.sm,
               fontWeight: '700',
@@ -832,7 +832,7 @@ const DoseRow = React.memo(function DoseRow({
           >
             {d.peptide}
           </Text>
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
               fontSize: 11.5, // own geometry: the dose line never shrinks (ladder 11 would), and 13 crowds the row
               color: colors.mutedHi,
@@ -846,7 +846,7 @@ const DoseRow = React.memo(function DoseRow({
             {siteName ? ` · ${siteName}` : takesSpot(d.route) ? ' · no spot saved' : ''}
           </Text>
           {!!d.notes && (
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: SIZE.xs,
                 color: colors.text,
@@ -899,8 +899,8 @@ function AllHistory() {
               <Icon name="chevL" size={16} color={colors.muted} strokeWidth={2} />
             </Pressable>
             <View style={{ alignItems: 'center', marginTop: 2 }}>
-              <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 1.1, textTransform: 'uppercase' }}>{"Everything you've logged"}</Text>
-              <Text style={{ fontSize: SIZE.xxl, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, lineHeight: 30.8, marginTop: SPACE.xs, letterSpacing: -0.84 }}>History</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 1.1, textTransform: 'uppercase' }}>{"Everything you've logged"}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, lineHeight: 30.8, marginTop: SPACE.xs, letterSpacing: -0.84 }}>History</Text>
             </View>
           </View>
           <HistorySwitch active="all" />
@@ -1085,13 +1085,13 @@ function DoseLogScreen() {
               }}
             >
               <Icon name="plus" size={13} color={colors.text} strokeWidth={2.2} />
-              <Text style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.06 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.06 }}>
                 Import CSV
               </Text>
             </Pressable>
           </View>
           <View style={{ alignItems: 'center', marginTop: 2 }}>
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: SIZE.xs,
                 color: colors.mutedHi,
@@ -1103,7 +1103,7 @@ function DoseLogScreen() {
             >
               Every dose, every spot
             </Text>
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: SIZE.xxl,
                 fontWeight: '800',
@@ -1153,7 +1153,7 @@ function DoseLogScreen() {
                   justifyContent: 'center',
                 }}
               >
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: SIZE.md,
                     fontWeight: '700',
@@ -1188,7 +1188,7 @@ function DoseLogScreen() {
                   alignItems: 'center',
                 }}
               >
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: 9, // own geometry: the label in a three-up stat tile
                     color: colors.mutedHi,
@@ -1214,7 +1214,7 @@ function DoseLogScreen() {
 
   const empty =
     tab === 'history' && spot ? (
-      <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center', paddingVertical: SPACE.lg }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center', paddingVertical: SPACE.lg }}>
         No pins saved at {INJECTION_SITES.find((x) => x.id === spot)?.name ?? 'this spot'} yet.
       </Text>
     ) : tab === 'history' ? (
@@ -1236,12 +1236,12 @@ function DoseLogScreen() {
         <View style={{ marginBottom: SPACE.md }}>
           <Mascot pose="idle" size={84} />
         </View>
-        <Text
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{ fontSize: SIZE.sm, color: colors.text, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13, textAlign: 'center' }}
         >
           Log your first dose and I&apos;ll start from there.
         </Text>
-        <Text
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{ fontSize: SIZE.sm, color: colors.mutedHi, marginTop: SPACE.xs, fontFamily: fonts.regular, lineHeight: 17.25, textAlign: 'center' }}
         >
           Use the Log button on Home: every dose shows up here, with the spot you picked.

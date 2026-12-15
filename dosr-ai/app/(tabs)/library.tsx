@@ -190,8 +190,8 @@ function StackPickerSheet({
               }}
             >
               <View style={{ flex: 1 }}>
-                <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Add to stack</Text>
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>Add to stack</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: SIZE.xl,
                     color: colors.white,
@@ -202,7 +202,7 @@ function StackPickerSheet({
                 >
                   {compoundName}
                 </Text>
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2 }}
                 >
                   Pick a stack to add this compound to
@@ -226,7 +226,7 @@ function StackPickerSheet({
               </Pressable>
             </View>
 
-            <Text style={{ ...TYPE.kicker, color: colors.mutedHi, marginBottom: SPACE.sm }}>How often · optional</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi, marginBottom: SPACE.sm }}>How often · optional</Text>
             <View style={{ marginBottom: SPACE.lg }}>
               <HowOftenRow value={freq} onPick={setFreq} height={40} />
             </View>
@@ -267,10 +267,10 @@ function StackPickerSheet({
                       <Icon name="vial" size={15} color={colors.em} />
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text numberOfLines={1} style={{ ...TYPE.rowTitle, color: colors.white }}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowTitle, color: colors.white }}>
                         {s.name}
                       </Text>
-                      <Text
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{
                           fontSize: SIZE.xs,
                           color: colors.mutedHi,
@@ -293,7 +293,7 @@ function StackPickerSheet({
                           paddingHorizontal: 8,
                         }}
                       >
-                        <Text
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                           style={{
                             fontSize: 9.5, // own geometry: pill badge
                             color: colors.em,
@@ -336,7 +336,7 @@ function StackPickerSheet({
                 color={protocols.length === 0 ? onAccent : colors.em}
                 strokeWidth={2.5}
               />
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.md,
                   fontFamily: fonts.extrabold,
@@ -490,7 +490,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
   const sectionHeader = (label: string, color: string, icon: IconName) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.lg, marginBottom: SPACE.sm }}>
       <Icon name={icon} size={11} color={color} strokeWidth={2.2} />
-      <Text style={{ ...TYPE.kicker, color, marginTop: 1 }}>{label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color, marginTop: 1 }}>{label}</Text>
     </View>
   );
 
@@ -525,7 +525,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
           }}
         >
           <Icon name="chevL" size={14} color={colors.em} strokeWidth={2.4} />
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
               fontSize: SIZE.sm,
               fontFamily: fonts.bold,
@@ -564,7 +564,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
             }}
           />
           <View style={{ paddingLeft: SPACE.sm }}>
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: SIZE.xs,
                 color: cmcol,
@@ -577,7 +577,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
               {cmeta.l}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flexWrap: 'wrap' }}>
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.xl,
                   color: colors.white,
@@ -597,7 +597,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                   borderRadius: 5,
                 }}
               >
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: 9, // own geometry: pill badge
                     color: risk.fg,
@@ -620,7 +620,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                     borderRadius: 5,
                   }}
                 >
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: 9, // own geometry: pill badge
                       color: colors.violet,
@@ -642,7 +642,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                 {standsFor}
               </Text>
             )}
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: SIZE.xs,
                 color: colors.mutedHi,
@@ -660,7 +660,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
         {/* Description. A custom with no notes shows nothing (C7 #34): the custom
             note below already says only what they entered is shown. */}
         {(!compound.custom || !!compound.desc) && (
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{ fontSize: SIZE.sm, color: colors.text, lineHeight: 20.6, fontFamily: fonts.regular }}
           >
             {compound.desc || 'Description not yet catalogued for this compound.'}
@@ -689,7 +689,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                 paddingHorizontal: SPACE.sm,
               }}
             >
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: 9, // own geometry: three-up tile label
                   color: colors.mutedHi,
@@ -700,7 +700,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
               >
                 {m.l}
               </Text>
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.xs,
                   fontWeight: '700',
@@ -736,7 +736,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
             }}
           >
             <Icon name="plus" size={15} color={onAccent} strokeWidth={2.6} />
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: SIZE.md,
                 fontFamily: fonts.extrabold,
@@ -799,7 +799,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
             }}
           >
             <Icon name="warn" size={11} color={colors.amber} strokeWidth={2} />
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 flex: 1,
                 fontSize: SIZE.xs,
@@ -849,7 +849,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                     {c === 1 && <View style={{ width: 1, backgroundColor: colors.border }} />}
                     <View style={{ flex: 1, minWidth: 0, padding: SPACE.md, gap: SPACE.md }}>
                       {col.length === 0 ? (
-                        <Text style={{ ...TYPE.caption, color: colors.muted }}>Not filled in</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.caption, color: colors.muted }}>Not filled in</Text>
                       ) : (
                         col.map((line, i) => ( // index key: static list (compound reference text)
                           <LearnText terms={COMPOUND_TERMS}
@@ -899,7 +899,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                       marginBottom: SPACE.xs,
                     }}
                   >
-                    <Text
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
                         fontSize: SIZE.xs,
                         color: cmcol,
@@ -911,7 +911,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                       {String(s.year)}
                     </Text>
                     {!!s.journal && (
-                      <Text
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{
                           fontSize: SIZE.xs,
                           color: colors.mutedHi,
@@ -925,7 +925,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                       </Text>
                     )}
                   </View>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{ fontSize: SIZE.xs, color: colors.text, lineHeight: 17.25, fontFamily: fonts.regular }}
                   >
                     {s.finding}
@@ -974,7 +974,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                       <Icon name={symIcon(r.sym) as IconName} size={12} color={sevC} strokeWidth={2} />
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{
                           fontSize: SIZE.xs,
                           color: colors.white,
@@ -984,7 +984,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                       >
                         {r.sym.name}
                       </Text>
-                      <Text
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{
                           fontSize: SIZE.xs,
                           color: colors.mutedHi,
@@ -1010,7 +1010,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                         paddingHorizontal: SPACE.sm,
                       }}
                     >
-                      <Text
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{
                           fontSize: SIZE.xs,
                           color: sevC,
@@ -1025,7 +1025,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                 );
               })}
             </View>
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: SIZE.xs,
                 color: colors.mutedHi,
@@ -1057,7 +1057,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
               }}
             >
               <Icon name="info" size={13} color={colors.violet} strokeWidth={2} />
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   flex: 1,
                   fontSize: SIZE.xs,
@@ -1088,7 +1088,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
               }}
             >
               <Icon name="x" size={15} color={colors.red} strokeWidth={2.6} />
-              <Text
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.md,
                   fontFamily: fonts.extrabold,
@@ -1149,7 +1149,7 @@ function Chip({
       }}
     >
       <Animated.View style={popStyle}>
-        <Text
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{
             fontSize: SIZE.sm,
             fontFamily: fonts.bold,
@@ -1269,7 +1269,7 @@ function CustomCompoundSheet({
                 }}
               >
                 <View style={{ flex: 1 }}>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.lg,
                       color: colors.white,
@@ -1279,7 +1279,7 @@ function CustomCompoundSheet({
                   >
                     Add Custom Compound
                   </Text>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xs,
                       color: colors.mutedHi,
@@ -1311,7 +1311,7 @@ function CustomCompoundSheet({
               <View style={{ gap: SPACE.md }}>
                 {/* Name */}
                 <View>
-                  <Text style={LS}>Compound name *</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Compound name *</Text>
                   <AppTextInput
                     value={name}
                     onChangeText={(t) => setName(applyRule(TEXT_RULES.compound, t).value)}
@@ -1323,7 +1323,7 @@ function CustomCompoundSheet({
                   />
                   {existing && (
                     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: SPACE.sm, marginTop: SPACE.sm }}>
-                      <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular }}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular }}>
                         {existing.name} is already in {existing.custom ? 'your compounds' : 'the Library'}
                       </Text>
                       <Pressable
@@ -1332,7 +1332,7 @@ function CustomCompoundSheet({
                         accessibilityRole="button"
                         accessibilityLabel={`Open ${existing.name}`}
                       >
-                        <Text style={{ fontSize: SIZE.xs, color: colors.em, fontFamily: fonts.bold }}>Open it</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.em, fontFamily: fonts.bold }}>Open it</Text>
                       </Pressable>
                     </View>
                   )}
@@ -1340,7 +1340,7 @@ function CustomCompoundSheet({
 
                 {/* Category chips */}
                 <View>
-                  <Text style={LS}>Category</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Category</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.xs }}>
                     {CATEGORIES.map((c) => (
                       <Chip
@@ -1356,7 +1356,7 @@ function CustomCompoundSheet({
 
                 {/* Risk */}
                 <View>
-                  <Text style={LS}>Risk</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Risk</Text>
                   <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
                     {RISK_OPTIONS.map((r) => {
                       const tint =
@@ -1376,7 +1376,7 @@ function CustomCompoundSheet({
 
                 {/* Class */}
                 <View>
-                  <Text style={LS}>Class / Description</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Class / Description</Text>
                   <AppTextInput
                     maxLength={80}
                     value={cls}
@@ -1390,7 +1390,7 @@ function CustomCompoundSheet({
                 {/* Half-life + unit row */}
                 <View style={{ flexDirection: 'row', gap: SPACE.md }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={LS}>Half-life</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Half-life</Text>
                     <AppTextInput
                       maxLength={80}
                       value={hl}
@@ -1401,7 +1401,7 @@ function CustomCompoundSheet({
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={LS}>Default unit</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Default unit</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
                       {UNIT_OPTIONS.map((u) => (
                         <Chip
@@ -1417,7 +1417,7 @@ function CustomCompoundSheet({
 
                 {/* Route */}
                 <View>
-                  <Text style={LS}>Default route</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Default route</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.xs }}>
                     {ROUTES.map((r) => (
                       <Chip key={r} label={r} active={route === r} onPress={() => setRoute(r)} />
@@ -1427,7 +1427,7 @@ function CustomCompoundSheet({
 
                 {/* Notes */}
                 <View>
-                  <Text style={LS}>Notes / description</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Notes / description</Text>
                   <AppTextInput
                     maxLength={1000}
                     value={desc}
@@ -1455,7 +1455,7 @@ function CustomCompoundSheet({
                     marginTop: SPACE.xs,
                   }}
                 >
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.md,
                       fontFamily: fonts.extrabold,
@@ -1594,7 +1594,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                 }}
               >
                 <View style={{ flex: 1 }}>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xs,
                       color: colors.mutedHi,
@@ -1605,7 +1605,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   >
                     Help us grow
                   </Text>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xl,
                       color: colors.white,
@@ -1616,7 +1616,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   >
                     Request a compound
                   </Text>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xs,
                       color: colors.mutedHi,
@@ -1676,7 +1676,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   >
                     <Icon name="check" size={26} color={colors.em} strokeWidth={3} />
                   </View>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.md,
                       color: colors.white,
@@ -1686,7 +1686,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   >
                     Request sent
                   </Text>
-                  <Text
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.sm,
                       color: colors.mutedHi,
@@ -1704,7 +1704,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                 <View style={{ gap: SPACE.md }}>
                   {/* Name */}
                   <View>
-                    <Text style={LS}>Compound name *</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Compound name *</Text>
                     <AppTextInput
                       maxLength={80}
                       value={name}
@@ -1719,7 +1719,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
 
                   {/* Category — chip picker, ends with "I don't know" */}
                   <View>
-                    <Text style={LS}>Category *</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Category *</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.xs }}>
                       {[...CATEGORIES.map((c) => c.l), "I don't know"].map((label) => {
                         const sel = category === label;
@@ -1743,7 +1743,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                               paddingHorizontal: SPACE.md,
                             }}
                           >
-                            <Text
+                            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                               style={{
                                 fontSize: SIZE.sm,
                                 fontFamily: fonts.bold,
@@ -1761,9 +1761,9 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
 
                   {/* Notes */}
                   <View>
-                    <Text style={LS}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>
                       Notes / source{' '}
-                      <Text
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{
                           color: colors.muted,
                           letterSpacing: 0,
@@ -1803,7 +1803,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                     <View style={{ marginTop: 1 }}>
                       <Icon name="info" size={14} color={colors.mutedHi} />
                     </View>
-                    <Text
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
                         flex: 1,
                         fontSize: SIZE.xs,
@@ -1832,7 +1832,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                       }}
                     >
                       <Icon name="warn" size={13} color={C.red} />
-                      <Text
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{
                           flex: 1,
                           fontSize: SIZE.xs,
@@ -1866,7 +1866,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                     {status === 'sending' ? (
                       <>
                         <Icon name="spark" size={15} color={colors.mutedHi} strokeWidth={2.4} />
-                        <Text
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                           style={{
                             fontSize: SIZE.md,
                             fontFamily: fonts.extrabold,
@@ -1885,7 +1885,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                           color={valid ? onAccent : colors.mutedHi}
                           strokeWidth={2.4}
                         />
-                        <Text
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                           style={{
                             fontSize: SIZE.md,
                             fontFamily: fonts.extrabold,
@@ -1916,7 +1916,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                     }}
                   >
                     <Icon name="send" size={13} color={colors.mutedHi} strokeWidth={2} />
-                    <Text
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
                         fontSize: SIZE.sm,
                         fontFamily: fonts.bold,
@@ -1990,7 +1990,7 @@ const CompoundRow = React.memo(function CompoundRow({
           <View
             style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flexWrap: 'wrap' }}
           >
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: SIZE.md,
                 color: colors.white,
@@ -2011,7 +2011,7 @@ const CompoundRow = React.memo(function CompoundRow({
                   borderRadius: 4,
                 }}
               >
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: 8.5, // own geometry: pill badge
                     color: colors.violet,
@@ -2025,7 +2025,7 @@ const CompoundRow = React.memo(function CompoundRow({
               </View>
             )}
           </View>
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
               fontSize: SIZE.xs,
               color: colors.mutedHi,
@@ -2050,7 +2050,7 @@ const CompoundRow = React.memo(function CompoundRow({
               borderRadius: 5,
             }}
           >
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: 8.5, // own geometry: pill badge
                 color: risk.fg,
@@ -2258,7 +2258,7 @@ export default function LibraryScreen() {
   // search above is a filled field, and this must never read as a second one.
   const requestLine = (
     <View style={{ alignItems: 'center', gap: SPACE.xs, paddingTop: SPACE.xl, paddingBottom: SPACE.sm }}>
-      <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular }}>Can&apos;t find a compound?</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular }}>Can&apos;t find a compound?</Text>
       <Pressable
         onPress={() => {
           haptic('light');
@@ -2270,7 +2270,7 @@ export default function LibraryScreen() {
         style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 32 }}
       >
         <Icon name="send" size={14} color={colors.em} strokeWidth={2.2} />
-        <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>Request it</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>Request it</Text>
       </Pressable>
     </View>
   );
@@ -2394,7 +2394,7 @@ export default function LibraryScreen() {
 
       {/* Result count */}
       <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(165)}>
-        <Text
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{
             fontSize: SIZE.xs,
             color: colors.mutedHi,
@@ -2447,7 +2447,7 @@ export default function LibraryScreen() {
           />
         )}
         ListEmptyComponent={
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{
               fontSize: SIZE.sm,
               color: colors.muted,
@@ -2548,7 +2548,7 @@ function CategorySheet({
         <Pressable style={{ flex: 1 }} onPress={onClose} feel="none" accessibilityLabel="Close" />
         <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderColor: colors.border, paddingTop: SPACE.md, paddingHorizontal: SPACE.lg, paddingBottom: 34 /* own geometry: scroll-end clearance */, gap: SPACE.lg }}>
           <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center' }} />
-          <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white, textAlign: 'center' }}>Show me</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white, textAlign: 'center' }}>Show me</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
             {tabs.map((t) => {
               const on = t.id === value;

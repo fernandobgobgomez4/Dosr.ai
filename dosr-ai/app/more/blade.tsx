@@ -110,7 +110,7 @@ export default function BladePage() {
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: 120 /* own geometry: scroll-end clearance */, gap: SPACE.md }} showsVerticalScrollIndicator={false}>
         <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" style={{ alignSelf: 'flex-start', paddingVertical: SPACE.xs }}>
-          <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
         </Pressable>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
@@ -133,13 +133,13 @@ export default function BladePage() {
 
         {b.cap && (
           <View style={[s.card, { backgroundColor: colors.amberDim, borderColor: colors.amberLine }]}>
-            <Text style={{ color: colors.amber, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{b.cap.why}</Text>
-            <Text style={[s.body, { color: colors.text }]}>The score is held at {b.cap.at} until this is back in range. This is not a diagnosis.</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.amber, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{b.cap.why}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.body, { color: colors.text }]}>The score is held at {b.cap.at} until this is back in range. This is not a diagnosis.</Text>
           </View>
         )}
         {(b.note || (!on && b.invite)) && (
           <View style={[s.card, { backgroundColor: colors.card, borderColor: b.state === 'stale' ? colors.amberLine : colors.border }]}>
-            <Text style={{ color: b.state === 'stale' ? colors.amber : colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{b.note ?? b.invite}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: b.state === 'stale' ? colors.amber : colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{b.note ?? b.invite}</Text>
           </View>
         )}
 
@@ -155,13 +155,13 @@ export default function BladePage() {
         {id === 'body' && (
           <View style={[s.card, { backgroundColor: colors.card, borderColor: neckOld ? colors.amberLine : colors.border }]}>
             <View style={s.rowBetween}>
-              <Text style={[s.kicker, { color: colors.mutedHi }]}>BODY-FAT ESTIMATE</Text>
-              {bf.value && <Text style={{ color: colors.white, fontFamily: fonts.mono, fontSize: SIZE.xl, fontWeight: '700' }}>{bf.value}</Text>}
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.kicker, { color: colors.mutedHi }]}>BODY-FAT ESTIMATE</Text>
+              {bf.value && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.mono, fontSize: SIZE.xl, fontWeight: '700' }}>{bf.value}</Text>}
             </View>
-            <Text style={[s.body, { color: neckOld ? colors.amber : colors.mutedHi }]}>{bf.line}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.body, { color: neckOld ? colors.amber : colors.mutedHi }]}>{bf.line}</Text>
             {bf.action && (
               <Pressable onPress={() => { haptic('light'); setFix(bf.go); }} hitSlop={6} style={{ alignSelf: 'flex-start', marginTop: SPACE.sm }}>
-                <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{bf.action} ›</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{bf.action} ›</Text>
               </Pressable>
             )}
           </View>
@@ -169,12 +169,12 @@ export default function BladePage() {
 
         {on && !doses && b.parts.length > 0 && (
           <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border, gap: SPACE.md }]}>
-            <Text style={[s.kicker, { color: colors.mutedHi }]}>WHAT THE SCORE IS MADE OF</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.kicker, { color: colors.mutedHi }]}>WHAT THE SCORE IS MADE OF</Text>
             {b.parts.map((p) => (
               <View key={p.label}>
                 <View style={s.rowBetween}>
-                  <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm, flexShrink: 1 }}>{p.label}</Text>
-                  <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{Math.round(p.score)} · {p.weight}%</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm, flexShrink: 1 }}>{p.label}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{Math.round(p.score)} · {p.weight}%</Text>
                 </View>
                 <View style={[s.bar, { backgroundColor: colors.sub }]}>
                   <View style={{ width: `${Math.max(2, p.score)}%`, height: '100%', borderRadius: 2, backgroundColor: p.score >= 70 ? c : colors.amber }} />
@@ -186,25 +186,25 @@ export default function BladePage() {
 
         {on && (
           <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[s.kicker, { color: colors.mutedHi }]}>ONE MOVE</Text>
-            <Text style={[s.body, { color: colors.text }]}>{FOCUS_TIP[id]}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.kicker, { color: colors.mutedHi }]}>ONE MOVE</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.body, { color: colors.text }]}>{FOCUS_TIP[id]}</Text>
           </View>
         )}
 
-        <Text style={[s.kicker, { color: colors.mutedHi, marginTop: SPACE.sm }]}>MISSING SOMETHING?</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.kicker, { color: colors.mutedHi, marginTop: SPACE.sm }]}>MISSING SOMETHING?</Text>
         {fixes.map((f) => (
           <Pressable key={f.label} onPress={() => { haptic('light'); setFix(f.go); }} style={[s.card, s.rowBetween, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>{f.label}</Text>
-            <Text style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: SIZE.lg }}>+</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>{f.label}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: SIZE.lg }}>+</Text>
           </Pressable>
         ))}
         {id === 'health' && (
           <Pressable onPress={() => router.push('/more/labs')} style={[s.card, s.rowBetween, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>Add bloodwork</Text>
-            <Text style={{ color: colors.mutedHi, fontSize: SIZE.lg }}>›</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>Add bloodwork</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontSize: SIZE.lg }}>›</Text>
           </Pressable>
         )}
-        <Text style={[s.body, { color: colors.muted, fontSize: SIZE.xs }]}>Back-dated entries count on their real day. Fixing or deleting an old entry anywhere in the app updates this score.</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.body, { color: colors.muted, fontSize: SIZE.xs }]}>Back-dated entries count on their real day. Fixing or deleting an old entry anywhere in the app updates this score.</Text>
       </ScrollView>
 
       {fix === 'weigh' && <PastWeighInSheet onClose={() => setFix(null)} />}
@@ -236,7 +236,7 @@ export default function BladePage() {
             <DatePickerField value={mealDate} onChange={setMealDate} />
           </View>
           <Pressable onPress={() => { setFix(null); if (handoff.current) clearTimeout(handoff.current); handoff.current = setTimeout(() => setQuickDate(mealDate), MODAL_HANDOFF_MS); }} style={[s.btn, { backgroundColor: colors.em }]}>
-            <Text style={{ color: onAccent, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>Continue</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: onAccent, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>Continue</Text>
           </Pressable>
         </PSheet>
       )}
