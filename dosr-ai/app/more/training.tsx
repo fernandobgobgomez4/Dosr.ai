@@ -4,7 +4,13 @@
 // because /more/lifts is already the tracked-lifts list it links to.
 import React from 'react';
 import { ProgressScreen } from './progress';
+import { PartScope } from '../../lib/ThemeContext';
 
 export default function TrainingScreen() {
-  return <ProgressScreen />;
+  // The Lifts page wears lift red (E20: the domain owns its colour).
+  return (
+    <PartScope part="lift">
+      <ProgressScreen />
+    </PartScope>
+  );
 }

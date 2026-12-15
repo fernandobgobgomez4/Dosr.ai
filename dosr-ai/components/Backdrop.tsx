@@ -8,7 +8,7 @@ import React, { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Polygon, Polyline, Rect, Stop } from 'react-native-svg';
 import { BACKDROP, C, type BackdropKind } from '../lib/theme';
-import { useTheme } from '../lib/ThemeContext';
+import { useNeutralTheme } from '../lib/ThemeContext';
 
 // Same blade as the logo (components/Brand.tsx); the charged one sits at 300 degrees.
 const BLADE = 'M 0 -36 L 22 -14 L 12 -2 Z';
@@ -89,7 +89,7 @@ function Iris({ accent, low }: { accent: string; low?: boolean }) {
 
 /** low: Iris centred low (behind the lower half), for screens with their own logo up top. */
 function BackdropImpl({ kind = 'obsidian', low }: { kind?: BackdropKind; low?: boolean }) {
-  const { accent, themeKey } = useTheme();
+  const { accent, themeKey } = useNeutralTheme(); // the edge is chrome: the user's accent (E20)
   if (themeKey !== 'dark') return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">

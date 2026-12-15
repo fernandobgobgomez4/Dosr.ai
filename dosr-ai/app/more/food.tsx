@@ -31,12 +31,20 @@ import { fromPlanned, logSized, sizedLabel, sumSized } from '../../lib/nutrition
 import { useWinFeedback } from '../../components/winFeedback';
 import { SplitHeader } from '../../components/SplitHeader';
 import { RADIUS, TYPE, SPACE, SIZE, partColors } from '../../lib/theme';
-import { useTheme } from '../../lib/ThemeContext';
+import { PartScope, useTheme } from '../../lib/ThemeContext';
 import { Backdrop } from '../../components/Backdrop';
 import { MOTION } from '../../lib/motion';
 import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
 
+// The Food page wears food amber (E20: the domain owns its colour).
 export default function NutritionToday() {
+  return (
+    <PartScope part="food">
+      <NutritionTodayInner />
+    </PartScope>
+  );
+}
+function NutritionTodayInner() {
   const router = useRouter();
   const k = useKit();
   const { accentKey } = useTheme();

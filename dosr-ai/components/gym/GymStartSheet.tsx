@@ -6,7 +6,7 @@ import { Text, View } from 'react-native';
 import { Btn } from '../nutrition/kit';
 import { Icon } from '../Icon';
 import { LiteSheet } from '../home/LiteSheet';
-import { useTheme } from '../../lib/ThemeContext';
+import { useTheme, PartScope } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useLiftSessions, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { dayName, lastTop, liftsFor, nextDay, splitName, type DayKey } from '../../lib/gymPlan';
@@ -25,7 +25,7 @@ import { useStepsToday } from '../../lib/health';
 
 /** focus + forDay (E13): a lift tapped on the Lifts page, on the day the page shows (after a workout ended today
  *  that is today's day, not the next one in the split); Start Gym Mode opens on it. */
-export function GymStartSheet({ above, onClose, onLogOne, focus, forDay }: { above?: React.ReactNode; onClose: () => void; onLogOne: () => void; focus?: string; forDay?: DayKey | null }) {
+function GymStartSheetInner({ above, onClose, onLogOne, focus, forDay }: { above?: React.ReactNode; onClose: () => void; onLogOne: () => void; focus?: string; forDay?: DayKey | null }) {
   const { colors, accentKey } = useTheme();
   const { gymPlan, customExercises } = useGymSetup();
   const { unitSystem } = usePrefs();
@@ -131,5 +131,14 @@ export function GymStartSheet({ above, onClose, onLogOne, focus, forDay }: { abo
       )}
       <View />
     </LiteSheet>
+  );
+}
+
+/** The start sheet wears lift red (C47, E20). */
+export function GymStartSheet(props: React.ComponentProps<typeof GymStartSheetInner>) {
+  return (
+    <PartScope part="lift">
+      <GymStartSheetInner {...props} />
+    </PartScope>
   );
 }

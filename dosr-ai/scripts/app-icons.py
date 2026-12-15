@@ -44,6 +44,8 @@ ACCENTS = {
     "cyan": "#67e8f9",
     "amber": "#fbbf24",
     "crimson": "#dc2626",
+    "platinum": "#fafafa",  # E20
+    "steel": "#cbd5e1",  # E20
 }
 
 

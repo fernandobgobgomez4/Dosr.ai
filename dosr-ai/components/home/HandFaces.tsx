@@ -11,7 +11,7 @@ import React, { useState } from 'react';
 import Svg, { Circle, ClipPath, Defs, G, Path, Text as SvgText } from 'react-native-svg';
 import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, MACRO } from '../../lib/theme';
+import { fonts, MACRO, partColors } from '../../lib/theme';
 
 export type Plate = { p: number; c: number; f: number };
 export type Behind = { k: 'P' | 'C' | 'F'; g: number } | null;
@@ -51,12 +51,18 @@ const W = 4.6;
 
 export function PlateFace({ size, plate, behind }: { size: number; plate: Plate; behind: Behind }) {
   const { colors } = useTheme();
-  const arcs = [
+  const arcs: { v: number; c: string }[] = [
     { v: plate.p, c: MACRO.p },
     { v: plate.c, c: MACRO.c },
     { v: plate.f, c: MACRO.f },
   ];
-  const tint = behind ? { P: MACRO.p, C: MACRO.c, F: MACRO.f }[behind.k] : colors.text;
+  // E20: macros are labelled, not coloured; the one you're behind on wears food, the rest step back.
+  const food = partColors().food;
+  const tint = behind ? food : colors.text;
+  if (behind) {
+    const ix = { P: 0, C: 1, F: 2 }[behind.k];
+    arcs.forEach((a, i) => { a.c = i === ix ? food : colors.muted; });
+  }
   return (
     <Svg width={size} height={size} viewBox="0 0 64 64">
       <Circle cx={32} cy={32} r={29.5} fill={colors.surface} stroke={colors.borderHi} strokeWidth={1} />

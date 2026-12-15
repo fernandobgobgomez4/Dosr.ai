@@ -22,7 +22,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { Pressable, type PressFeel } from '../Pressable';
 import { Icon } from '../Icon';
-import { useTheme } from '../../lib/ThemeContext';
+import { useNeutralTheme, useTheme } from '../../lib/ThemeContext';
 import { C, RADIUS, SCRIM, SIZE, SPACE, fonts, waterColor, waterEdge } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { MACROS, type Macro } from '../../lib/nutritionPlan';
@@ -440,8 +440,9 @@ export function Chips({ children, style, wrap = true }: { children: React.ReactN
 /** The Today / Plan switch: 1 px border, RADIUS.lg, 3 px padding, accent pill. */
 export function Seg<T extends string>({ options, value, onChange, color, style }: { options: { id: T; label: string }[]; value: T; onChange: (v: T) => void; color?: 'accent' | 'white'; style?: ViewStyle }) {
   const k = useKit();
-  const fill = color === 'white' ? A.white : k.accent;
-  const onText = color === 'white' ? A.ink : k.onAccent;
+  const n = useNeutralTheme(); // the Today / Plan switch is chrome: the user's accent (E20)
+  const fill = color === 'white' ? A.white : n.colors.em;
+  const onText = color === 'white' ? A.ink : inkOn(n.colors.em);
   return (
     <View style={[{ flexDirection: 'row', backgroundColor: k.card, borderWidth: 1, borderColor: k.line, borderRadius: RADIUS.lg, padding: SPACE.xs }, style]}>
       {options.map((o) => {

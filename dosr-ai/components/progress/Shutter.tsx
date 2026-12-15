@@ -15,14 +15,12 @@ import { C, fonts, MUTED_ACCENT, partAccents, type AccentKey } from '../../lib/t
 import { BLADE_ORDER, statusWord, type BladeId, type BladeResult } from '../../lib/progress/score';
 
 export const BLADE_NAME: Record<BladeId, string> = { body: 'Body', strength: 'Strength', fuel: 'Fuel', recovery: 'Recovery', consistency: 'Consistency', health: 'Health' };
-/** Muted versions of the app accents (his call 11-05: "like the accent colours, just more serious"). Consistency follows the user's accent.
- *  Since 11-10 the blades follow the part-colour rule (lib/theme.ts partAccents): Strength = lift's colour, Fuel = food's,
- *  Body = water's, so a part reads the same on Home and here. With the default Emerald accent nothing changes. Recovery is
- *  Violet, or Emerald when Violet is taken (the accent itself, or a part that stepped aside to Violet). */
-export const bladeColor = (id: BladeId, em: string, accentKey: AccentKey) => {
+/** Muted versions of the domain colours (his call 11-05: "like the accent colours, just more serious"). Since E20 the
+ *  domain owns its colour: Strength = lift, Fuel = food, Body = water, and Consistency (doses on time) = dose, so no blade
+ *  follows the user's accent and a Violet or Platinum accent can't collide with one. Recovery keeps Violet. */
+export const bladeColor = (id: BladeId, _em: string, accentKey: AccentKey) => {
   const p = partAccents(accentKey);
-  const recovery = p.dose === 'emerald' ? MUTED_ACCENT.violet : MUTED_ACCENT.emerald;
-  return { body: MUTED_ACCENT[p.water], strength: MUTED_ACCENT[p.lift], fuel: MUTED_ACCENT[p.food], recovery, consistency: em, health: '#b9c0cc' }[id];
+  return { body: MUTED_ACCENT[p.water], strength: MUTED_ACCENT[p.lift], fuel: MUTED_ACCENT[p.food], recovery: MUTED_ACCENT.violet, consistency: MUTED_ACCENT[p.dose], health: '#b9c0cc' }[id];
 };
 
 // Geometry in a 440×330 box (scaled to the screen width). 440 wide, not 400:

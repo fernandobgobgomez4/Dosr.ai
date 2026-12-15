@@ -48,7 +48,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { inkOn, useOnAccent } from './nutrition/kit';
 import { useOpenMount } from '../lib/useOpenMount';
 import { CARD_DEPTH, heroGlow } from '../lib/depth';
-import { ACCENTS, PICKABLE_THEMES, SIZE, THEMES, fonts, type AccentKey, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
+import { ACCENTS, PICKABLE_ACCENTS, PICKABLE_THEMES, SIZE, THEMES, fonts, type AccentKey, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
 import { useAppData, useDoses, usePrefs, useFoodSetup, useStack, useLiftSessions, useFoodLogs, useGymSetup } from '../lib/AppDataContext';
@@ -368,7 +368,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     <Dash text="Pro · make it yours" colors={colors} k={k} />
                   </View>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={h2}>Choose your accent.</Text>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[lede, { marginTop: -4 * k }]}>Every button, ring and glow follows it. So does your app icon.</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[lede, { marginTop: -4 * k }]}>Every button, switch and glow follows it. Your doses, lifts, food and water keep their own colours.</Text>
 
                   <Preview
                     accentKey={tryKey}
@@ -381,7 +381,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                   />
 
                   <View style={{ flexDirection: 'row', gap: SPACE.sm * k }}>
-                    {(Object.keys(ACCENTS) as AccentKey[]).map((key) => (
+                    {(PICKABLE_ACCENTS as readonly AccentKey[]).map((key) => (
                       <AccentDot key={key} accentKey={key} sel={key === tryKey} k={k} onPick={pick} />
                     ))}
                   </View>
