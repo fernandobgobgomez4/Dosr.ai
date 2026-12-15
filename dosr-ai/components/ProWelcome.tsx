@@ -51,7 +51,8 @@ import { CARD_DEPTH, heroGlow } from '../lib/depth';
 import { ACCENTS, PICKABLE_THEMES, SIZE, THEMES, fonts, type AccentKey, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
-import { useAppData, useDoses, usePrefs, useFoodSetup } from '../lib/AppDataContext';
+import { useAppData, useDoses, usePrefs, useFoodSetup, useStack, useLiftSessions, useFoodLogs, useGymSetup } from '../lib/AppDataContext';
+import { isUntouched } from '../lib/gymPlan';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { DEFAULT_REST, INJECTION_SITES, SITE_STATE_COLOR, allSiteStatuses, nextSite } from '../lib/sites';
 import { defaultRotation, rotationNext, rotationPlan, rotationSites, useSiteRotation } from '../lib/siteRotation';
@@ -83,7 +84,7 @@ function useLabScale() {
 // What just opened, with where it lives. Every line is a shipped gate.
 const UNLOCKED: [string, string, IconName][] = [
   // Pro's real cap: 100 a day (coach-reply PRO_COACH_DAILY_LIMIT, the paywall's own line) (C4 #19).
-  ['Coach · 100 a day', 'ASK KUMA · UP FROM 3 A DAY', 'comment'],
+  ['Kuma · 100 a day', 'ASK KUMA · UP FROM 3 A DAY', 'comment'],
   // History is free (D20); Progress is what Pro opens (E27). Places named as they are in 1.1 (E14).
   ['Progress · all four areas', 'PROGRESS TAB · ALL FOUR CARDS', 'trend'],
   ['Stacks & bloodwork · unlimited', 'STACKS · LIBRARY · LABS', 'flask'],
@@ -117,6 +118,17 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
   const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
   const { nickname } = useAppData();
   const { doses, siteLogs, restPeriods } = useDoses();
+  // What this person tracks (C49): the done screen shows only their parts. A lifter or food-only
+  // user never sees injection sites or a rotation.
+  const { protocols } = useStack();
+  const { liftSessions } = useLiftSessions();
+  const { nutritionLogs } = useFoodLogs();
+  const { gymPlan } = useGymSetup();
+  const tracksDoses = doses.length > 0 || protocols.some((p) => (p.items || []).length > 0);
+  const tracksLifts = liftSessions.length > 0 || !isUntouched(gymPlan);
+  const tracksFood = nutritionLogs.length > 0;
+  // The lift card is the hero for doses and lift users (as before); a food-only user gets the food one.
+  const foodHero = tracksFood && !tracksLifts && !tracksDoses;
   const { unitSystem } = usePrefs();
   const { demographics } = useFoodSetup();
   const { customerInfo, offerings } = useRevenueCat();
@@ -422,9 +434,21 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     {name ? `You’re set, ${name}.` : 'You’re set.'}
                   </Animated.Text>
                   <Animated.Text maxFontSizeMultiplier={TEXT_SCALE_CAP} entering={enter(185)} style={[lede, { marginTop: -6 * k }]}>
-                    Entry #1 is in. DOSR-AI tracks more than doses.
+                    {entry ? 'Entry #1 is in. DOSR-AI tracks more than doses.' : 'Everything you track is open now.'}
                   </Animated.Text>
 
+                  {/* Food — the hero for someone who only logs food (C49) */}
+                  {foodHero ? (
+                    <Animated.View
+                      entering={enter(230)}
+                      style={[card, heroGlow(colors.em), { borderColor: colors.emLine, backgroundColor: colors.cardHi, paddingHorizontal: SPACE.lg * k, paddingTop: SPACE.md * k, paddingBottom: 12 * k, gap: SPACE.sm * k }]}
+                    >
+                      <Dash text="Food" colors={colors} k={k} />
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.7 * k, lineHeight: 25 * k, color: colors.white, marginTop: 4 * k }}>Your plate, read for you.</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5 * k, lineHeight: 16 * k, fontFamily: fonts.regular, color: colors.mutedHi }}>Snap a meal and the macros come back. Pro reads up to 100 photos a day.</Text>
+                    </Animated.View>
+                  ) : (
+                  <>
                   {/* Lifts — the one hero (free for everyone) */}
                   <Animated.View
                     entering={enter(230)}
@@ -447,6 +471,12 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     </Text>
                   </Animated.View>
 
+                  </>
+                  )}
+
+                  {/* Tomorrow's entry and the rotation: dose users only (C49) */}
+                  {tracksDoses && (
+                  <>
                   {/* Tomorrow's entry, on the map */}
                   <Animated.View entering={enter(275)} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 12 * k, paddingVertical: SPACE.md * k, paddingHorizontal: 12 * k }]}>
                     <View style={{ width: 30 * k, height: 60 * k }} pointerEvents="none">
@@ -471,11 +501,11 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     </Pressable>
                   </Animated.View>
 
-                  {/* The Coach's one line */}
+                  {/* Kuma's one line */}
                   <Animated.View entering={enter(320)} style={[card, { flexDirection: 'row', alignItems: 'center', gap: SPACE.md * k, paddingVertical: SPACE.md * k, paddingHorizontal: 12 * k }]}>
                     <Mascot pose="happy" size={34 * k} />
                     <View style={{ flex: 1, minWidth: 0, gap: 2 * k }}>
-                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { fontSize: 9 * k, letterSpacing: 1.4 * k, color: colors.muted, fontFamily: fonts.regular }]}>COACH</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { fontSize: 9 * k, letterSpacing: 1.4 * k, color: colors.muted, fontFamily: fonts.regular }]}>KUMA</Text>
                       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12 * k, lineHeight: 16 * k, fontFamily: fonts.regular, color: colors.text }}>
                         {rotation ? 'Rotation set. I’ll say where each one goes.' : 'Want me to plan the whole rotation?'}
                       </Text>
@@ -492,10 +522,13 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     )}
                   </Animated.View>
 
+                  </>
+                  )}
+
                   <View style={{ flex: 1 }} />
                   <Animated.View entering={enter(365)} style={{ gap: 4 * k }}>
                     <Cta label="Back to today" colors={colors} k={k} onPress={close} />
-                    <Quiet label="Share Entry #1" colors={colors} k={k} onPress={() => setShareOpen(true)} />
+                    {entry && <Quiet label="Share Entry #1" colors={colors} k={k} onPress={() => setShareOpen(true)} />}
                   </Animated.View>
                 </>
               )}
@@ -503,7 +536,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                 <>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md * k }}>
                     <Back colors={colors} k={k} onPress={() => go('done', -1)} />
-                    <Dash text="Coach · site rotation" colors={colors} k={k} />
+                    <Dash text="Kuma · site rotation" colors={colors} k={k} />
                   </View>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={h2}>Your rotation.</Text>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[lede, { marginTop: -4 * k }]}>

@@ -10,7 +10,7 @@
 // block — a line starting with "•" renders as a bullet, anything else renders
 // as a paragraph.
 
-export type LearnCategory = 'Getting Started' | 'Coach' | 'Progress' | 'Safety';
+export type LearnCategory = 'Getting Started' | 'Kuma' | 'Progress' | 'Safety';
 
 export type LearnGuide = {
   id: string;
@@ -35,8 +35,8 @@ export const LEARN_GUIDES: LearnGuide[] = [
   },
   {
     id: 'coach',
-    category: 'Coach',
-    title: 'Getting the most from your coach',
+    category: 'Kuma',
+    title: 'Getting the most from Kuma',
     summary: 'A knowledgeable sounding board — not a clinician.',
     body: [
       'Your coach helps you understand your own stack, training, nutrition, and recovery.',

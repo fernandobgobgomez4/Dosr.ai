@@ -29,3 +29,7 @@ export const LEARN_TAB = true; // Learn tab in the 5th slot (educational content
 // permissions) and sets extra.healthSync, which this reads. So the code can never ask for Health in a
 // build that doesn't have it, and a build without it carries no unused entitlement.
 export const HEALTH_SYNC = Constants.expoConfig?.extra?.healthSync === true;
+
+// Invite friends (C39, 12-15): every entry point hidden (the You card, sign-up's "Have an invite code?").
+// The referral code, server function and invite/[code] route stay as they are, dormant, for later.
+export const INVITES_ENABLED = false;

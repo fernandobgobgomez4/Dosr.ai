@@ -16,7 +16,7 @@ import Svg, { Rect } from 'react-native-svg';
 import { Icon, type IconName } from '../Icon';
 import { Pip } from '../home/TodayHand';
 import { Pressable } from '../Pressable';
-import { ShutterMark } from '../onboarding/Shutter';
+import { DosrLogo } from '../Brand';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { FAMILIES, familyLessons } from '../../lib/learn/families';
@@ -95,7 +95,7 @@ function HomeArt({ tint, f, no }: { tint: string; f: LearnFamily; no: number }) 
 }
 
 // A guide's emblem: its category's icon (the Shutter is the run-through's own mark, no one else's).
-const GUIDE_ICON: Record<LearnGuide['category'], IconName> = { 'Getting Started': 'flame', Coach: 'msg', Progress: 'trend', Safety: 'shield' };
+const GUIDE_ICON: Record<LearnGuide['category'], IconName> = { 'Getting Started': 'flame', Kuma: 'msg', Progress: 'trend', Safety: 'shield' };
 
 /** The run-through's cover: the Shutter as its own mark, in the accent. A guide's cover is the
  *  same frame, quieter: its category's icon in a ring and the category instead of START HERE. */
@@ -112,7 +112,7 @@ function IntroArt({ guide }: { guide?: LearnGuide['category'] }) {
           <Icon name={GUIDE_ICON[guide]} size={24} color={colors.em} strokeWidth={2} />
         </View>
       ) : (
-        <ShutterMark size={64} lit={6} />
+        <DosrLogo size={64} accent={colors.em} />
       )}
       <Text
         maxFontSizeMultiplier={TEXT_SCALE_CAP}
@@ -188,7 +188,7 @@ export function LearnShelf({
   return (
     <View style={{ gap: SPACE.xl }}>
       <View style={{ gap: SPACE.sm }}>
-        <RowHead pip={<ShutterMark size={14} lit={6} core={false} />} title="DOSR-AI" count={`${1 + LEARN_GUIDES.length}`} />
+        <RowHead pip={<DosrLogo size={14} accent={colors.em} />} title="DOSR-AI" count={`${1 + LEARN_GUIDES.length}`} />
         <Row>
           <Book title={INTRO_LESSON.title} badge={`${INTRO_LESSON.minutes} MIN`} done={introDone} ink={colors.em} onPress={() => onOpen(INTRO_LESSON)} label={`${INTRO_LESSON.title}, ${INTRO_LESSON.minutes} min${introDone ? ', read' : ''}`}>
             <IntroArt />

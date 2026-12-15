@@ -404,6 +404,8 @@ const Pod = React.memo(function Pod({ o, index, open, centre, near, worn, fresh,
 });
 
 // ── The sheet ───────────────────────────────────────────────────────────────
+const PRO_QUIET_MS = 24 * 60 * 60 * 1000; // C50: one paywall a day from the vault
+
 export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onAsk: () => void; focus?: OutfitId | null }) {
   useSheetView('kuma_closet');
   const k = useKit();
@@ -415,6 +417,11 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
   // On the 7-day trial or the store's free trial: Pro outfits open when the subscription starts
   // (ALL_OUTFITS_FOR 'paid'), and the paywall doesn't show to either, so no button that would do nothing.
   const onTrial = isPro && !isPaidBeyondTrial(customerInfo);
+  // C50: the first tap on a locked Pro pod opens the paywall; for 24 h after that, taps show a quiet
+  // "Opens with Pro · See Pro" line instead of opening it again. Stamped when the paywall opens.
+  const { userId: uid } = useLocalUserId();
+  const [proAskedAt, setProAskedAt] = usePersistentState<number>(scopedKey('kumaVaultProAsk', uid), 0);
+  const proQuiet = Date.now() - proAskedAt < PRO_QUIET_MS;
   const wornIdx = OUTFITS.findIndex((o) => o.id === closet.wearing);
   const focusIdx = focus ? OUTFITS.findIndex((o) => o.id === focus) : -1;
   const [screen, setScreen] = useState<0 | 1>(focusIdx >= 0 ? 1 : 0);
@@ -571,20 +578,27 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
   // The button toggles (Wear / Take it off); a tap on the centre pod only ever puts it on.
   const act = () => {
     if (selOpen) { haptic('tick'); wear(sel.id); return; }
-    if (selPro && !onTrial) {
-      haptic('light');
-      onClose();
-      setTimeout(() => presentPaywall(undefined, { placement: 'kuma_vault' }), MODAL_HANDOFF_MS);
-      return;
-    }
+    if (selPro && !onTrial && !proQuiet) { openPro(); return; }
     haptic('soft');
+  };
+  const openPro = () => {
+    haptic('light');
+    setProAskedAt(Date.now());
+    onClose();
+    setTimeout(() => presentPaywall(undefined, { placement: 'kuma_vault' }), MODAL_HANDOFF_MS);
   };
   const podTap = () => {
     if (selOpen) { if (!selWorn) { haptic('tick'); wear(sel.id); } return; }
     act();
   };
   const pickRef = useRef<(i: number) => void>(() => {});
-  pickRef.current = (i) => { if (i === idx) podTap(); else { haptic('tick'); setIdx(i); } };
+  pickRef.current = (i) => {
+    if (i === idx) { podTap(); return; }
+    const o = OUTFITS[i];
+    // A tap on a side Pro pod opens the paywall straight away (C50), not a second tap later.
+    if (o.rule === 'pro' && !isOpen(o) && !onTrial && !proQuiet) { setIdx(i); openPro(); return; }
+    haptic('tick'); setIdx(i);
+  };
   const onPick = useCallback((i: number) => pickRef.current(i), []);
   const stateLabel = selOpen ? (selWorn ? 'WEARING' : 'EARNED') : selPro ? 'PRO' : 'LOCKED';
   const stateColor = selOpen ? (selWorn ? k.accent : A.muted) : selPro ? A.amber : A.muted;
@@ -657,7 +671,15 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
                   </View>
                 )}
                 {selOpen && <Btn kind={selWorn ? 'secondary' : 'primary'} size="md" label={selWorn ? 'Take it off' : `Wear ${sel.name}`} onPress={act} />}
-                {!selOpen && selPro && !allOutfits && !onTrial && <Btn kind="primary" size="md" label="Unlock with Pro" onPress={act} />}
+                {!selOpen && selPro && !allOutfits && !onTrial && !proQuiet && <Btn kind="primary" size="md" label="Unlock with Pro" onPress={act} />}
+                {!selOpen && selPro && !allOutfits && !onTrial && proQuiet && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.muted }}>OPENS WITH PRO ·</Text>
+                    <Pressable onPress={openPro} feel="dim" hitSlop={10} accessibilityRole="button" accessibilityLabel="See Pro">
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.amber }}>SEE PRO</Text>
+                    </Pressable>
+                  </View>
+                )}
                 {!selOpen && selPro && onTrial && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.amber }}>OPENS WHEN YOUR SUBSCRIPTION STARTS</Text>}
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>

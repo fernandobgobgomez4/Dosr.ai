@@ -66,6 +66,7 @@ import { LIBRARY } from '../../lib/compounds';
 import { nowHHMM } from '../../components/TimePickerField';
 import { PlayedCard, TodayHand, handColors, type CardRect, type HandKey, type HandLit, type HandPart } from '../../components/home/TodayHand';
 import { HandNudges } from '../../components/home/HandNudges';
+import { HandTeach } from '../../components/home/HandTeach';
 import { plateOf } from '../../components/home/HandFaces';
 import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
 import { TodayPlan, todayPlan } from '../../components/home/TodayPlan';
@@ -965,6 +966,7 @@ export default function HomeScreen() {
           lit={lit}
           litMeasure={litMeasureRef}
         />}
+        {profileReady && handParts.length > 0 && <HandTeach keys={handParts.map((p) => p.key)} />}
 
         {/* Not for someone who didn't come for compounds, even in week 1 (audit 11-18 #4). */}
         {!profileReady ? null : !inFirstWeek && !cameWithoutCompounds && noStack ? (

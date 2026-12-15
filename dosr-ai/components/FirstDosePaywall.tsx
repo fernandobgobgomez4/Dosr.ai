@@ -52,7 +52,7 @@ import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
 import type { HandKey } from './home/TodayHand';
 import { goalWeightOf, isFarPlanDate, planDateLabel, useNutrition, type Phase } from '../lib/nutritionPlan';
 import { useNutritionOnboarded } from './nutrition/onboarding/state';
-import { ShutterMark } from './onboarding/Shutter';
+import { DosrLogo } from './Brand';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
@@ -69,7 +69,7 @@ const HERO: [string, number][] = [
 type TileKey = 'coach' | 'photo' | 'stacks' | 'labs' | 'accent' | 'export';
 // The six tiles: [key, title, free cap, Pro].
 const TILES: [TileKey, string, string, string][] = [
-  ['coach', 'Coach', '3 A DAY', '100 A DAY'],
+  ['coach', 'Kuma', '3 A DAY', '100 A DAY'],
   ['photo', 'Photo log', '1 A DAY', '10 A DAY'],
   ['stacks', 'Stacks', '2 STACKS', 'UNLIMITED'],
   ['labs', 'Bloodwork', '—', 'LOG + SCAN'],
@@ -357,7 +357,7 @@ function FirstDosePaywallSheet({
                 ? `Both start with ${days} days free. Cancel before ${chargeDay} and you pay nothing.`
                 : onboarding
                   ? 'Everything below works on your plan from today.'
-                  : 'Free keeps every entry. Pro adds Progress, bloodwork, more coach messages and more photo logs.'}
+                  : 'Free keeps every entry. Pro adds Progress, bloodwork, more Kuma messages and more photo logs.'}
             </Text>
           </View>
 
@@ -490,7 +490,7 @@ function FirstDosePaywallSheet({
                 Free keeps all of it.
               </Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.em, fontWeight: '700', letterSpacing: 0.6, fontFamily: fonts.bold }]}>
-                PRO ADDS PROGRESS, BLOODWORK AND MORE COACH
+                PRO ADDS PROGRESS, BLOODWORK AND MORE KUMA
               </Text>
             </Stop>
           </View>
@@ -861,7 +861,7 @@ function onboardingRows(focus: Pillar[], food: boolean, cal: number): { rows: Pr
   const hasFood = food || focus.includes('food');
   const hasCmpd = focus.includes('cmpd');
   const about = hasCmpd ? 'your stack, meals and training' : focus.includes('lift') ? 'your split, meals and recovery' : 'your plan';
-  const coach: ProRow = { icon: 'msg', title: 'Coach, 100 a day', line: `Ask about ${about} any time. Free has 3 a day.`, lit: true };
+  const coach: ProRow = { icon: 'msg', title: 'Kuma, 100 a day', line: `Ask about ${about} any time. Free has 3 a day.`, lit: true };
   const fill: ProRow = {
     icon: 'spark',
     suit: 'food',
@@ -937,7 +937,7 @@ function OnboardingHero({ colors, p }: { colors: Colors; p: ReturnType<typeof us
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kick} numberOfLines={1}>
           {p.food ? 'YOUR FOOD PLAN · SAVED' : `DOSR-AI · FILE · ${p.date}`}
         </Text>
-        <ShutterMark size={18} lit={6} />
+        <DosrLogo size={18} accent={colors.em} />
       </View>
       {p.food ? (
         <>
@@ -1138,7 +1138,7 @@ function TrialSafetyStep({ colors, tone, enter, days, zero, onNext }: { colors: 
   const whole = cut > 0 ? zero.slice(0, cut) : zero;
   const cents = cut > 0 ? zero.slice(cut) : '';
   const rows: ProRow[] = [
-    { icon: 'msg', title: 'AI coach, all day', line: 'Your stack, meals and training. Up to 100 messages a day.', lit: true },
+    { icon: 'msg', title: 'Kuma, all day', line: 'Your stack, meals and training. Up to 100 messages a day.', lit: true },
     { icon: 'spark', title: 'Photo logs, 10 a day', line: 'Snap a meal, get the foods. Free has 1 a day.' },
     { icon: 'droplet', title: 'Bloodwork', line: 'Log your draws and scan lab sheets in seconds.' },
   ];
