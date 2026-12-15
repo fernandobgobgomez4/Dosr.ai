@@ -530,7 +530,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!settled(customCompoundsSnapshotRef.current, customCompounds)) return;
       const cloud = await pullCustomCompounds(userId);
       if (!active || !cloud || !untouched('customCompounds', customCompounds)) return;
-      const merged = mergeById(customCompounds, cloud);
+      // riskSetByUser has no cloud column (E17b): keep this device's marker when the cloud row wins.
+      const marks = new Map(customCompounds.filter((c) => c.riskSetByUser === true).map((c) => [c.id, true]));
+      const merged = mergeById(customCompounds, cloud).map((c) => (marks.has(c.id) && c.riskSetByUser !== true ? { ...c, riskSetByUser: true } : c));
       if (changed(customCompounds, merged)) setCustomCompounds(merged);
       const localOnly = customCompounds.some((c) => !cloud.some((x) => x.id === c.id));
       customCompoundsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);

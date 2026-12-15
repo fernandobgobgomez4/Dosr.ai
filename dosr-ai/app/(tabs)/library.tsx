@@ -1221,6 +1221,7 @@ function CustomCompoundSheet({
       cls: cls.trim(),
       hl: hl.trim() || '—',
       risk,
+      riskSetByUser: risk != null, // E17b: a Low here was picked, not defaulted
       unit,
       route,
       desc: desc.trim(),
