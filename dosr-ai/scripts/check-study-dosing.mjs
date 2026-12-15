@@ -18,7 +18,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 
 // Words that turn a record into instructions. "dose" alone is fine; "titrate up to" is not.
-const PROTOCOL = /\b(?<!methylation |hair-)(cycles?|cycling|stack(?:ed|ing|s)?|blast|cruise|PCT|titrat\w*|loading phase|run (?:it|with)|users run|protocol|requir\w* (?:an )?AI|mitigat\w*|on standby|donate blood|start at|switch to|kickstart\w*)\b/i;
+const PROTOCOL = /\b(?<!methylation |hair-)(cycles?|cycling|stack(?:ed|ing|s)?|blast|cruise|PCT|titrat\w*|loading phase|run (?:it|with)|users run|protocol|requir\w* (?:an )?AI|(?:may be |is )?required for|management needed|flag (?:this|it) to|mitigat\w*|on standby|donate blood|start at|switch to|kickstart\w*)\b/i;
 const IMPERATIVE = /^(take|inject|use|start|stop|run|add|split|dose|pin|stack|cycle|titrate|avoid|keep)\b/i;
 
 const errors = [];

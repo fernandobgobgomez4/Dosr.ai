@@ -1596,7 +1596,7 @@ export const STUDY_DOSING: Record<string, StudyDosing> = {
     rows: [
       {
         dose: '0.8 IU',
-        per: 'a day to start, under the skin, then set by IGF-I',
+        per: 'starting dose, under the skin; later doses adjusted to IGF-I in the study',
         who: '50 adults with pituitary failure',
         length: '12 weeks',
         source: { kind: 'pubmed', pmid: '9814468', year: 1998, cite: 'Drake · J Clin Endocrinol Metab' },

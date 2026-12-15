@@ -481,7 +481,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     sideEffects: [
       'Generally very well tolerated',
       'Mild GI upset at high doses',
-      'Effectiveness debated — IV NMN may be required for major effects',
+      'Size of the effect is still debated in human studies',
       'Long-term human data limited',
     ],
     studies: [
@@ -713,7 +713,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Mild GI upset in some users',
       'Water-weight gain (1-2 kg) early on — desirable in muscle, may concern weigh-in athletes',
       "Older 'kidney damage' fears were never substantiated in healthy adults",
-      'Raises creatinine artifactually on bloodwork — flag this to your doctor',
+      'Raises creatinine on bloodwork without kidney harm (a known artifact)',
     ],
     studies: [
       { year: 2017, finding: 'Creatine monohydrate is the most effective ergogenic supplement for high-intensity exercise (ISSN position stand)', journal: 'J Int Soc Sports Nutr' },
@@ -1390,7 +1390,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     mechanism: "Boldenone minus the C1-C2 double bond — essentially the DHT version of EQ. Strong AR binding affinity without aromatization. Injection pain is a property of the molecule's oil solubility, not the drug action.",
     benefits: [
       'Strong recomposition without water retention',
-      'No aromatization — no estrogen management needed',
+      'Does not convert to estrogen (no aromatization)',
       'DHT-strong AR binding',
     ],
     sideEffects: [
