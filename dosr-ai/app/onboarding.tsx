@@ -301,6 +301,15 @@ function activityOf(dayType: string | null, days: number): ActivityId {
   return (['sedentary', 'light', 'moderate', 'active', 'athlete'] as const)[Math.min(score, 4)];
 }
 
+/** What About you says back once a day type is picked (E14: was the raw "activity → sedentary"). */
+const ACTIVITY_LINE: Record<ActivityId, string> = {
+  sedentary: 'We’ll plan for a mostly seated week.',
+  light: 'We’ll plan for a lightly active week.',
+  moderate: 'We’ll plan for a moderately active week.',
+  active: 'We’ll plan for an active week.',
+  athlete: 'We’ll plan for a very active week.',
+};
+
 // Where About you's rulers start (12-06). US adult means from CDC NHANES 2015-2018 (Fryar et al.,
 // Anthropometric Reference Data, Vital Health Stat 3(46), 2021): men 69.0 in and 199.8 lb, women
 // 63.5 in and 170.8 lb, rounded to a ruler step. The report gives no single mean age; 30 is a
@@ -733,7 +742,8 @@ export default function Onboarding() {
       .filter((c) => !known.has(c.toLowerCase()))
       .forEach((c, i) =>
         addCustomCompound({
-          id: 1000 + Date.now() + i, name: c, cat: 'peptide', cls: '', hl: '—', risk: 'Low',
+          // A name typed in onboarding is unknown to us: filed as Other, not Peptides (E14).
+          id: 1000 + Date.now() + i, name: c, cat: 'other', cls: '', hl: '—', risk: 'Low',
           unit: 'mg', route: 'SubQ', desc: '', custom: true,
         }),
       );
@@ -1481,7 +1491,7 @@ export default function Onboarding() {
             </View>
             {label('Outside the gym, your day is mostly')}
             {seg(DAY_TYPES, dayType, setDayType)}
-            {dayType ? <Text style={[s.quip, { color: colors.em }]}>activity → {activityOf(dayType, chosenDays.length)}</Text> : null}
+            {dayType ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.quip, { color: colors.em }]}>{ACTIVITY_LINE[activityOf(dayType, chosenDays.length)]}</Text> : null}
             {note(
               hint || bodyRange || (!age || !height ? 'Drag each ruler to your number.' : 'Your plan does the math on the last screen.'),
               !!(hint || bodyRange),

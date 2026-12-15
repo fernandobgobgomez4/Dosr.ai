@@ -46,6 +46,7 @@ import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { useProfile } from '../lib/profile';
 import { weekDay } from '../lib/firstWeek';
 import { localDateStr } from '../lib/dates';
+import { useOnAccent } from './nutrition/kit';
 
 export type MascotPose =
   | 'idle'
@@ -305,6 +306,7 @@ export function useBottomChromeHidden(): boolean {
 export function MascotCorner() {
   const hiddenByView = useSyncExternalStore(subscribeViewHides, () => viewHides > 0);
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const { bubble, dismissBubble, say } = useMascot();
   const router = useRouter();
   const pathname = usePathname();
@@ -494,7 +496,7 @@ export function MascotCorner() {
           </GiftCue>
           {coachFoundHydrated && !coachFound && !sheet && !gift && (
             <View pointerEvents="none" style={[styles.chatBadge, { backgroundColor: colors.em, borderColor: colors.bg }]}>
-              <Icon name="msg" size={11} color="#04110b" strokeWidth={2.6} />
+              <Icon name="msg" size={11} color={onAccent} strokeWidth={2.6} />
             </View>
           )}
         </Pressable>

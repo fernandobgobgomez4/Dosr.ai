@@ -162,7 +162,7 @@ export default function SignUp() {
             <>
                 <View style={{ marginBottom: SPACE.xl, alignItems: 'center' }}>
                   <View style={{ marginBottom: SPACE.lg }}>
-                    <DosrLogo size={56} />
+                    <DosrLogo size={56} accent={colors.em} />
                   </View>
                   <Text style={[kicker, { textAlign: 'center' }]}>Welcome</Text>
                   <Text

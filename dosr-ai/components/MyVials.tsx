@@ -27,6 +27,7 @@ import { useRecordDose } from '../lib/useRecordDose';
 import { useVials } from '../lib/useVials';
 import { parseLocalDate } from '../lib/dates';
 import { MIXED_DAYS, drawOrder, left, routeOf, runway, shelfCompounds, storageOf, upcomingDoseDays, type Runway, type Vial } from '../lib/vials';
+import { useOnAccent } from './nutrition/kit';
 
 const fmtDay = (day: string) => parseLocalDate(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 const daysAgo = (day: string) => Math.max(0, Math.round((Date.now() - parseLocalDate(day).getTime()) / 86_400_000));
@@ -53,6 +54,7 @@ function tagLine(r: Runway) {
 
 export function MyVials({ onAddVial }: { onAddVial: () => void }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const { doses } = useDoses();
   const { protocols, customCompounds } = useStack();
   const recordDose = useRecordDose();
@@ -122,7 +124,7 @@ export function MyVials({ onAddVial }: { onAddVial: () => void }) {
             before you run out.
           </Text>
           <Pressable onPress={onAddVial} style={{ alignSelf: 'flex-start', marginTop: SPACE.sm, backgroundColor: colors.em, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg }}>
-            <Text style={{ color: '#000', fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>Add a vial</Text>
+            <Text style={{ color: onAccent, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>Add a vial</Text>
           </Pressable>
         </View>
         <LessonLink />
@@ -400,6 +402,7 @@ function VialSheet({
   onSetLeft: (n: number) => void;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const sealed = vial.opened === null;
   const n = left(vial);
   const pill = r.status === 'red' ? { t: 'Out', c: colors.red } : r.status === 'amber' ? { t: 'Restock soon', c: colors.amber } : { t: 'On track', c: colors.em };
@@ -520,7 +523,7 @@ function VialSheet({
 
             {r.left > 0 && (
               <Pressable onPress={onLog} style={{ marginTop: SPACE.md, backgroundColor: colors.em, borderRadius: RADIUS.md, paddingVertical: SPACE.lg, alignItems: 'center' }}>
-                <Text style={{ color: '#000', fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>Log a dose from this vial</Text>
+                <Text style={{ color: onAccent, fontFamily: fonts.extrabold, fontWeight: '800', fontSize: SIZE.md }}>Log a dose from this vial</Text>
               </Pressable>
             )}
             <Pressable onPress={onRemove} hitSlop={6} style={{ alignSelf: 'center', marginTop: SPACE.lg }}>

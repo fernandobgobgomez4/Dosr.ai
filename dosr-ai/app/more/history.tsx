@@ -48,6 +48,7 @@ import { TimePickerField } from '../../components/TimePickerField';
 import { commaToDot } from '../../lib/numericField';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
+import { useOnAccent } from '../../components/nutrition/kit';
 type CSVRow = {
   date: string;
   time: string;
@@ -139,6 +140,7 @@ function EditDoseSheet({
   onSave: (patch: Partial<Dose>) => void;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const [f, setF] = useState({
     amount: dose.amount ?? '',
     unit: dose.unit ?? 'mcg',
@@ -322,7 +324,7 @@ function EditDoseSheet({
                       fontSize: SIZE.md,
                       fontWeight: '800',
                       fontFamily: fonts.extrabold,
-                      color: '#000',
+                      color: onAccent,
                       letterSpacing: -0.13,
                     }}
                   >
@@ -347,6 +349,7 @@ function CSVImportSheet({
   onImport: (rows: CSVRow[]) => void;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const [stage, setStage] = useState<'pick' | 'preview'>('pick');
   const [rows, setRows] = useState<CSVRow[]>([]);
   const [filename, setFilename] = useState('');
@@ -507,7 +510,7 @@ function CSVImportSheet({
                       fontSize: SIZE.md,
                       fontWeight: '800',
                       fontFamily: fonts.extrabold,
-                      color: '#000',
+                      color: onAccent,
                       letterSpacing: -0.13,
                     }}
                   >
@@ -680,7 +683,7 @@ function CSVImportSheet({
                         fontSize: SIZE.md,
                         fontWeight: '800',
                         fontFamily: fonts.extrabold,
-                        color: '#000',
+                        color: onAccent,
                         letterSpacing: -0.125,
                       }}
                     >
@@ -910,6 +913,7 @@ function AllHistory() {
 
 function DoseLogScreen() {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const router = useRouter();
   const { doses, removeDose, editDose, addDose, setSiteLogs, siteLogs } = useDoses();
   const { giveBackDose, retakeDraw, all: allVials } = useVials();
@@ -1154,7 +1158,7 @@ function DoseLogScreen() {
                     fontSize: SIZE.md,
                     fontWeight: '700',
                     fontFamily: fonts.bold,
-                    color: active ? '#000' : colors.mutedHi,
+                    color: active ? onAccent : colors.mutedHi,
                   }}
                 >
                   {t === 'history' ? 'Pins' : 'Calendar'}

@@ -25,6 +25,8 @@ import { useSheetComing } from '../lib/sheetComing';
 
 const AFTER_OPEN_MS = 2500;
 const ROWS: [string, string][] = [
+  // Progress is Pro from 1.1 (E27); the trial is when a new account first has it, so it's named here first (E14).
+  ['Progress', 'Pro only (your logs and History stay free)'],
   ['Coach', '3 messages a day (Pro: up to 100)'],
   ['Photo logs and recipe drop-ins', '1 a day each (Pro: 10)'],
   ['Fill my day, Plan the week', 'Pro only'],

@@ -335,7 +335,7 @@ export default function SettingsScreen() {
                       lineHeight: 15,
                     }}
                   >
-                    More coach messages, bloodwork, photo logs and data export.
+                    Progress, more coach messages, bloodwork, photo logs and data export.
                   </Text>
                 </View>
               </View>

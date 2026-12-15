@@ -44,7 +44,7 @@ import { BloodworkUploadSheet, type BloodworkDraw } from '../../components/Blood
 import { useWinFeedback } from '../../components/winFeedback';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
-import { Btn } from '../../components/nutrition/kit';
+import { Btn, useOnAccent } from '../../components/nutrition/kit';
 import { LearnText } from '../../components/learn/LearnText';
 import { LearnProgressContext, useLearnProgress } from '../../lib/learn/progress';
 
@@ -1012,8 +1012,8 @@ function BloodworkView() {
 
 // ── Bloodwork — full screen content (Pro)
 function BloodworkContent() {
-  const { colors, accentKey } = useTheme();
-  const onAccent = accentKey === 'rose' ? '#fff' : '#000';
+  const { colors } = useTheme();
+  const onAccent = useOnAccent(); // by contrast, not by name (E14)
   // bloodworkDraws lives in AppDataContext now so the Supabase mirror can
   // observe + sync it (same AsyncStorage key as before).
   const { bloodworkDraws: draws, setBloodworkDraws: setDraws } = useStack();
@@ -1272,13 +1272,13 @@ function BloodworkContent() {
               gap: SPACE.sm,
             }}
           >
-            <Icon name="save" size={15} color="#000" strokeWidth={2.5} />
+            <Icon name="save" size={15} color={onAccent} strokeWidth={2.5} />
             <Text
               style={{
                 fontSize: SIZE.md,
                 fontWeight: '800',
                 fontFamily: fonts.extrabold,
-                color: '#000',
+                color: onAccent,
                 letterSpacing: -0.125,
               }}
             >

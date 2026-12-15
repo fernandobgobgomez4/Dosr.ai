@@ -357,7 +357,7 @@ function FirstDosePaywallSheet({
                 ? `Both start with ${days} days free. Cancel before ${chargeDay} and you pay nothing.`
                 : onboarding
                   ? 'Everything below works on your plan from today.'
-                  : 'Free keeps every entry. Pro adds bloodwork, more coach messages and more photo logs.'}
+                  : 'Free keeps every entry. Pro adds Progress, bloodwork, more coach messages and more photo logs.'}
             </Text>
           </View>
 
@@ -490,7 +490,7 @@ function FirstDosePaywallSheet({
                 Free keeps all of it.
               </Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.em, fontWeight: '700', letterSpacing: 0.6, fontFamily: fonts.bold }]}>
-                PRO ADDS BLOODWORK AND MORE COACH
+                PRO ADDS PROGRESS, BLOODWORK AND MORE COACH
               </Text>
             </Stop>
           </View>
@@ -872,10 +872,10 @@ function onboardingRows(focus: Pillar[], food: boolean, cal: number): { rows: Pr
   const stacks: ProRow = { icon: 'vial', suit: 'dose', title: 'Stacks without a cap', line: 'Free holds 2 stacks and 5 custom compounds.' };
   const labs: ProRow = { icon: 'droplet', suit: 'dose', title: 'Bloodwork', line: 'Log your draws and scan lab sheets in seconds.' };
   const photo: ProRow = { icon: 'spark', suit: 'food', title: 'Photo logs, 10 a day', line: 'Snap a meal, get the foods. Free has 1 a day.' };
-  if (hasFood && hasCmpd) return { rows: [coach, fill, labs], also: 'Also included: photo logs, unlimited stacks, week plans, accent colors and CSV export.' };
-  if (hasFood) return { rows: [coach, fill, week], also: 'Also included: 10 photo logs and 10 recipe drop-ins a day, accent colors and CSV export.' };
-  if (hasCmpd) return { rows: [coach, stacks, labs], also: 'Also included: AI meal plans, photo logs, accent colors and CSV export.' };
-  return { rows: [coach, photo, labs], also: 'Also included: AI meal plans, unlimited stacks, accent colors and CSV export.' };
+  if (hasFood && hasCmpd) return { rows: [coach, fill, labs], also: 'Also included: Progress, photo logs, unlimited stacks, week plans, accent colors and CSV export.' };
+  if (hasFood) return { rows: [coach, fill, week], also: 'Also included: Progress, 10 photo logs and 10 recipe drop-ins a day, accent colors and CSV export.' };
+  if (hasCmpd) return { rows: [coach, stacks, labs], also: 'Also included: Progress, AI meal plans, photo logs, accent colors and CSV export.' };
+  return { rows: [coach, photo, labs], also: 'Also included: Progress, AI meal plans, unlimited stacks, accent colors and CSV export.' };
 }
 
 /** Everything the onboarding sheet shows about them, read from what the app already saved. */
@@ -1171,7 +1171,7 @@ function TrialSafetyStep({ colors, tone, enter, days, zero, onNext }: { colors: 
           </View>
         </Animated.View>
         <Animated.View entering={enter(240)}>
-          <ProRows colors={colors} tone={tone} heading="What you get" rows={rows} also="Also included: AI meal plans, unlimited stacks, accent colors and CSV export." />
+          <ProRows colors={colors} tone={tone} heading="What you get" rows={rows} also="Also included: Progress, AI meal plans, unlimited stacks, accent colors and CSV export." />
         </Animated.View>
       </ScrollView>
       <CtaFoot colors={colors} tone={tone} label="Try it free" note="No payment due now. Cancel anytime." onPress={onNext} />

@@ -39,6 +39,7 @@ import { cardOrder, hasDosePlan, type CardKey } from '../lib/reminderPlan';
 import { daysToNextLift, isRestDay, type GymPlan } from '../lib/gymPlan';
 import { getScheduledOn, type Dose } from '../lib/streak';
 import type { Protocol } from '../lib/AppDataContext';
+import { useOnAccent } from './nutrition/kit';
 
 // 'plate' = food and water together (water rides with food): the Queen, then the Jack once she's in.
 type AskKind = StepKey | 'plate' | 'multi' | 'checkin';
@@ -102,6 +103,7 @@ const label12 = (t: string) => {
 
 export function ReminderAsk() {
   const { colors, themeKey } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const wearing = useKumaWearing();
   const light = themeKey === 'light';
   const { doses } = useDoses();
@@ -255,7 +257,7 @@ export function ReminderAsk() {
             scaleTo={0.98}
             style={{ alignSelf: 'stretch', height: 56, borderRadius: RADIUS.lg, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center', marginTop: SPACE.xl }}
           >
-            <Text style={{ fontSize: 16 /* own geometry: matches FirstDosePaywall CTA */, fontFamily: fonts.bold, fontWeight: '700', color: '#04110b', letterSpacing: -0.2 }}>Turn on reminders</Text>
+            <Text style={{ fontSize: 16 /* own geometry: matches FirstDosePaywall CTA */, fontFamily: fonts.bold, fontWeight: '700', color: onAccent, letterSpacing: -0.2 }}>Turn on reminders</Text>
           </Bounce>
           <Pressable onPress={() => close('no')} hitSlop={10} style={{ paddingVertical: SPACE.lg }}>
             <Text style={{ fontSize: SIZE.md, fontFamily: fonts.medium, fontWeight: '500', color: body }}>Not now</Text>

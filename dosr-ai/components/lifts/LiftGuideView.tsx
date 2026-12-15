@@ -25,6 +25,8 @@ import { LIFT_EQUIP_LABEL, LIFT_EXERCISES, type LiftSession } from '../../lib/li
 import { summarise, shortDate } from '../../lib/liftStats';
 import { liftAnim, liftMuscles, liftPoster } from '../../lib/liftAnim';
 import { LearnText } from '../learn/LearnText';
+import { useOnAccent } from '../nutrition/kit';
+import { Backdrop } from '../Backdrop';
 
 // Glossary step 2 (E13): the cue words with a sourced meaning. Each is underlined once per Cues card, in the first
 // line that has it, and at most two per card (the plan's cap); the 3D phase chips stay plain (one line, too small).
@@ -46,8 +48,8 @@ function termsByLine(lines: string[], cap = 2): string[][] {
 
 // backLabel: where Back goes. The Library tab owns it; anything else routed here says "Back" (C2 #18).
 export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library' }: { id?: string; onBack: () => void; active?: boolean; backLabel?: string }) {
-  const { colors, accentKey } = useTheme();
-  const onAccent = accentKey === 'rose' ? '#fff' : '#000';
+  const { colors } = useTheme();
+  const onAccent = useOnAccent(); // by contrast, not by name (E14)
   const router = useRouter();
   const win = useWinFeedback();
   const { customExercises, setCustomExercises } = useGymSetup();
@@ -88,12 +90,15 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
 
   if (!lift) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Backdrop />
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <View style={{ padding: SPACE.lg, gap: SPACE.lg }}>
           {back}
           <Text style={{ color: colors.text, fontFamily: fonts.regular, textAlign: 'center' }}>That lift is not in the library.</Text>
         </View>
       </SafeAreaView>
+      </View>
     );
   }
 
@@ -114,7 +119,10 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
   const card = { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, padding: SPACE.lg };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    // The compound page's backdrop on the lift page too (E14).
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView ref={scroll} contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, paddingBottom: 140 /* own geometry: scroll-end clearance */ }} showsVerticalScrollIndicator={false}>
         {back}
         <View style={{ gap: SPACE.xs, marginTop: SPACE.xs }}>
@@ -242,5 +250,6 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
         />
       )}
     </SafeAreaView>
+    </View>
   );
 }

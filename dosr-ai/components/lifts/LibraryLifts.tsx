@@ -36,6 +36,7 @@ import { useIsFocused } from '@react-navigation/native';
 
 import { AppTextInput } from '../Input';
 import { FilterKey, LiftFilterSheet, labelOf, matches, MOVES } from './LiftFilters';
+import { Backdrop } from '../Backdrop';
 
 export function LibraryLifts({ switcher, hidden = false }: { switcher: React.ReactNode; hidden?: boolean }) {
   const { colors } = useTheme();
@@ -163,7 +164,9 @@ export function LibraryLifts({ switcher, hidden = false }: { switcher: React.Rea
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    {/* The same backdrop as the Compounds half, so the look doesn't change on the switch (E14). */}
+    <Backdrop />
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <FlatList
         data={list}
         keyExtractor={(e) => e.id}
