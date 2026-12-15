@@ -201,7 +201,7 @@ export default function ShareCard({
                   alignItems: withName ? 'flex-end' : 'flex-start',
                 }}
               >
-                <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: withName ? '#04110b' : colors.mutedHi }} />
+                <View style={{ width: 18, height: 18, borderRadius: RADIUS.pill, backgroundColor: withName ? onAccent : colors.mutedHi }} />
               </View>
               <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.text }}>Include my name on the card</Text>
             </Pressable>

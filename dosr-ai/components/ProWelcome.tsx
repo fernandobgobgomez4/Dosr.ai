@@ -83,9 +83,9 @@ function useLabScale() {
 // What just opened, with where it lives. Every line is a shipped gate.
 const UNLOCKED: [string, string, IconName][] = [
   // Pro's real cap: 100 a day (coach-reply PRO_COACH_DAILY_LIMIT, the paywall's own line) (C4 #19).
-  ['Coach · 100 a day', 'TAP KUMA › ASK KUMA · UP FROM 3 A DAY', 'comment'],
+  ['Coach · 100 a day', 'ASK KUMA · UP FROM 3 A DAY', 'comment'],
   // History is free (D20); Progress is what Pro opens (E27). Places named as they are in 1.1 (E14).
-  ['Progress · all four areas', 'PROGRESS TAB · STRENGTH, BODY, FUEL, STACK', 'trend'],
+  ['Progress · all four areas', 'PROGRESS TAB · ALL FOUR CARDS', 'trend'],
   ['Stacks & bloodwork · unlimited', 'STACKS · LIBRARY · LABS', 'flask'],
   ['Export', 'YOU › EXPORT · CSV & JSON', 'upload'],
 ];

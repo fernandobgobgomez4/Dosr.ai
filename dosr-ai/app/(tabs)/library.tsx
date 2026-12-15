@@ -1360,7 +1360,7 @@ function CustomCompoundSheet({
                   <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
                     {RISK_OPTIONS.map((r) => {
                       const tint =
-                        r === 'High' ? colors.red : r === 'Medium' ? colors.amber : colors.em;
+                        r === 'High' ? colors.red : r === 'Medium' ? colors.amber : C.em; // fixed risk colours, never the accent (E14)
                       return (
                         <Chip
                           key={r}
