@@ -29,9 +29,9 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'No documented long-term human safety data',
     ],
     studies: [
-      { year: 2018, finding: 'Significantly accelerated Achilles tendon healing in rat model versus saline control', journal: 'J Orthop Res' },
+      { year: 2003, finding: 'Accelerated healing of a cut Achilles tendon in rats versus saline (Staresinic, PMID 14554208)', journal: 'J Orthop Res' },
       { year: 2014, finding: 'Demonstrated protective effect on gastric mucosa from NSAID-induced damage', journal: 'Curr Pharm Des' },
-      { year: 2011, finding: 'Counteracted muscle crush injury and improved functional recovery', journal: 'Med Sci Monit' },
+      { year: 2010, finding: 'Improved muscle healing in rats, including after crush injury and with corticosteroids (Pevec)', journal: 'Med Sci Monit' },
     ],
   },
   'TB-500': {
@@ -49,8 +49,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Limited human safety data',
     ],
     studies: [
-      { year: 2010, finding: 'Improved cardiac function recovery after myocardial infarction in mouse model', journal: 'Ann NY Acad Sci' },
-      { year: 2008, finding: 'Promoted dermal wound healing through angiogenesis', journal: 'Wound Repair Regen' },
+      { year: 2003, finding: 'Promoted dermal wound repair in diabetic and aged mice (Philp)', journal: 'Wound Repair Regen' },
     ],
   },
   Ipamorelin: {
@@ -69,8 +68,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Tachyphylaxis if dosed too frequently',
     ],
     studies: [
-      { year: 2003, finding: 'Selectively stimulated GH release without affecting cortisol or prolactin in healthy humans', journal: 'Eur J Endocrinol' },
-      { year: 1998, finding: 'Initial characterization showing high specificity for ghrelin receptor', journal: 'Peptides' },
+      { year: 1998, finding: 'First selective GH secretagogue: released GH from rat pituitary cells about as potently as GHRP-6 (Raun)', journal: 'Eur J Endocrinol' },
     ],
   },
   'CJC-1295 no DAC': {
@@ -148,8 +146,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Cardiovascular risks if E2/lipids/BP poorly managed',
     ],
     studies: [
-      { year: 2018, finding: 'TRT in hypogonadal men associated with reduced cardiovascular events vs untreated', journal: 'Eur Heart J' },
-      { year: 2010, finding: 'Testosterone replacement improved insulin sensitivity in T2D men', journal: 'Eur J Endocrinol' },
     ],
   },
   'Trenbolone Acetate': {
@@ -171,8 +167,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'No human clinical trial data — entire risk/benefit picture is veterinary + anecdote',
     ],
     studies: [
-      { year: 2010, finding: 'Greater anabolic-to-androgenic ratio than testosterone in animal models — but never tested clinically in humans', journal: 'Endocrinology' },
-      { year: 2018, finding: 'Male rats given trenbolone injections accumulated Aβ42 in brain tissue — implication for cognitive risk in chronic users', journal: 'Behav. Brain Res.' },
     ],
   },
   'Anavar (Oxandrolone)': {
@@ -192,7 +186,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Often counterfeited',
     ],
     studies: [
-      { year: 2003, finding: 'Oxandrolone improved nitrogen retention and lean mass in burn patients', journal: 'J Burn Care Rehabil' },
     ],
   },
   Anastrozole: {
@@ -230,7 +223,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Mood changes',
     ],
     studies: [
-      { year: 1994, finding: 'Cabergoline reduced prolactin levels for >14 days from a single dose', journal: 'J Clin Endocrinol Metab' },
+      { year: 1995, finding: 'Single doses of 0.5, 1.0 and 1.5 mg lowered prolactin in 12 healthy men (Andreotti)', journal: 'J Clin Endocrinol Metab' },
     ],
   },
   'MK-677 (Ibutamoren)': {
@@ -272,7 +265,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Counterfeit products common',
     ],
     studies: [
-      { year: 2013, finding: 'Ostarine preserved lean mass in cancer cachexia patients', journal: 'J Cachexia Sarcopenia Muscle' },
+      { year: 2013, finding: 'Phase 2 trial of 1 or 3 mg daily in people with cancer and weight loss (Dobs)', journal: 'Lancet Oncol' },
     ],
   },
   Rapamycin: {
@@ -294,7 +287,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     studies: [
       { year: 2009, finding: 'Rapamycin extended median lifespan in genetically heterogeneous mice', journal: 'Nature' },
-      { year: 2018, finding: 'Improved immune function in elderly humans (PEARL trial framework)', journal: 'Sci Transl Med' },
+      { year: 2018, finding: 'Low-dose mTOR (TORC1) inhibitors cut reported infections in 264 elderly adults over a year (Mannick)', journal: 'Sci Transl Med' },
     ],
   },
   Metformin: {
@@ -314,7 +307,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     studies: [
       { year: 2014, finding: 'Metformin users had lower all-cause mortality than non-diabetic controls in retrospective study', journal: 'Diabetes Obes Metab' },
-      { year: 2017, finding: 'TAME trial framework: targeting aging with metformin', journal: 'JAGS' },
     ],
   },
   'HGH (Somatropin)': {
@@ -338,7 +330,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     studies: [
       { year: 2007, finding: 'GH replacement in deficient adults improved body composition and quality of life', journal: 'Endocr Rev' },
-      { year: 2003, finding: 'GH in healthy elderly increased lean mass but adverse effects outweighed benefits', journal: 'Ann Intern Med' },
     ],
   },
   'PT-141': {
@@ -372,7 +363,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     sideEffects: ['Generally extremely well-tolerated', 'Mild fatigue (rare)', 'Limited Western clinical data'],
     studies: [
-      { year: 2015, finding: 'Selank demonstrated anxiolytic activity comparable to medazepam without sedation', journal: 'Bull Exp Biol Med (Russian)' },
+      { year: 2008, finding: 'Anxiety relief similar to medazepam in 62 patients with GAD or neurasthenia (Zozulia)', journal: 'Zh Nevrol Psikhiatr Im S S Korsakova' },
     ],
   },
   Semax: {
@@ -392,7 +383,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Limited long-term data',
     ],
     studies: [
-      { year: 2013, finding: 'Semax improved neurological recovery in acute ischemic stroke patients', journal: 'Cerebrovasc Dis' },
+      { year: 1997, finding: 'Added to acute stroke care in 30 patients, compared with 80 on standard care (Gusev)', journal: 'Zh Nevrol Psikhiatr Im S S Korsakova' },
     ],
   },
   'GHK-Cu': {
@@ -412,7 +403,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Greenish-blue discoloration of solution is normal',
     ],
     studies: [
-      { year: 2015, finding: 'GHK-Cu reset gene expression patterns in aged fibroblasts toward youthful state', journal: 'Biomed Res Int' },
+      { year: 2015, finding: 'Review of GHK-copper and the pathways it touches in skin repair (Pickart)', journal: 'Biomed Res Int' },
     ],
   },
   Tadalafil: {
@@ -475,7 +466,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Reduces oral contraceptive effectiveness',
     ],
     studies: [
-      { year: 2003, finding: 'Modafinil improved alertness and performance in sleep-deprived military personnel', journal: 'J Sleep Res' },
+      { year: 2005, finding: '400 mg compared with caffeine and dextroamphetamine in 48 healthy adults kept awake 85 hours (Wesensten)', journal: 'J Sleep Res' },
     ],
   },
   NMN: {
@@ -538,7 +529,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     studies: [
       { year: 2011, finding: 'Outperformed testosterone propionate in myotrophic-to-androgenic selectivity in castrated rat model', journal: 'ACS Med Chem Lett' },
-      { year: 2022, finding: 'Phase 1 trial in postmenopausal AR+ breast cancer: 100 mg/day max tolerated; liver enzyme elevations dose-limiting', journal: 'Clin Cancer Res' },
+      { year: 2022, finding: 'Phase 1 in 22 women with ER+ metastatic breast cancer: 100 mg/day was the highest tolerated dose (LoRusso)', journal: 'Clin Breast Cancer' },
     ],
   },
   'Cardarine (GW-501516)': {
@@ -557,7 +548,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     studies: [
       { year: 2008, finding: 'Increased running endurance in mice via PPARδ-driven shift in muscle fiber type and mitochondrial biogenesis', journal: 'Cell' },
-      { year: 2007, finding: 'Two-year rodent study showed multi-organ tumor formation at high chronic doses — basis for GSK halting development', journal: 'GSK regulatory disclosure' },
     ],
   },
   'Anadrol (Oxymetholone)': {
@@ -595,7 +585,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'HPTA suppression',
     ],
     studies: [
-      { year: 1996, finding: 'Methandrostenolone increased lean mass and strength in supraphysiologic dose study', journal: 'NEJM' },
     ],
   },
   Enclomiphene: {
@@ -614,7 +603,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Long-term safety data still limited',
     ],
     studies: [
-      { year: 2014, finding: 'Enclomiphene increased testosterone while preserving sperm parameters in hypogonadal men', journal: 'BJU Int' },
+      { year: 2016, finding: 'Raised testosterone and kept sperm counts in men with secondary hypogonadism, unlike testosterone gel (Kim)', journal: 'BJU Int' },
     ],
   },
   Turkesterone: {
@@ -631,7 +620,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Most commercial products underdosed or contain non-ecdysteroid plant material',
     ],
     studies: [
-      { year: 1988, finding: 'Soviet rat study claimed anabolic effects of Ajuga turkestanica extract — methodologically thin and never well-replicated', journal: 'Soviet pharmacology literature' },
       { year: 2019, finding: 'Ecdysteroids elevated protein synthesis in rodent muscle but human translation remains speculative', journal: 'Arch Toxicol' },
     ],
   },
@@ -668,8 +656,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Long-term safety unknown',
     ],
     studies: [
-      { year: 2008, finding: 'Rat study showed elevated serum testosterone after Fadogia Agrestis administration', journal: 'Asian J Androl' },
-      { year: 2023, finding: 'Animal study reported organ toxicity at study doses — methodology debated', journal: 'Toxicology Reports' },
+      { year: 2005, finding: 'Rats given 18–100 mg/kg showed more mating behaviour; serum testosterone measured (Yakubu)', journal: 'Asian J Androl' },
     ],
   },
   Ashwagandha: {
@@ -730,7 +717,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     studies: [
       { year: 2017, finding: 'Creatine monohydrate is the most effective ergogenic supplement for high-intensity exercise (ISSN position stand)', journal: 'J Int Soc Sports Nutr' },
-      { year: 2021, finding: 'Cognitive benefit demonstrated under sleep deprivation in healthy adults', journal: 'Exp Brain Res' },
     ],
   },
   'Omega-3 (EPA/DHA)': {
@@ -748,7 +734,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Quality is everything — rancid product is pro-oxidant, not anti-inflammatory',
     ],
     studies: [
-      { year: 2018, finding: 'REDUCE-IT: high-dose EPA reduced major cardiovascular events vs placebo in high-risk patients', journal: 'NEJM' },
+      { year: 2019, finding: 'REDUCE-IT: 2 g icosapent ethyl (EPA) twice daily cut major cardiovascular events vs placebo in statin-treated patients (Bhatt)', journal: 'N Engl J Med' },
       { year: 2012, finding: 'Omega-3 reduced inflammatory markers in resistance-trained men', journal: 'Br J Nutr' },
     ],
   },
@@ -894,7 +880,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     studies: [
       { year: 2015, finding: 'Afamelanotide implant significantly increased pain-free light exposure in erythropoietic protoporphyria', journal: 'N Engl J Med' },
-      { year: 2006, finding: 'Repeated α-MSH analogue dosing raised melanin density and UV resistance in human skin', journal: 'Arch Dermatol' },
+      { year: 2004, finding: 'Phase 1: 0.08 mg/kg a day with UV-B or sunlight, tested for tanning in volunteers (Dorr)', journal: 'Arch Dermatol' },
     ],
   },
   'Melanotan II': {

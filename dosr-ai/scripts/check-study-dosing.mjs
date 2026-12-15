@@ -36,7 +36,7 @@ for (const m of body.matchAll(/^ {2}'((?:[^'\\]|\\.)+)': \{\n([\s\S]*?)^ {2}\},$
 
 for (const name of entries.keys()) if (!names.includes(name)) err(name, 'not a catalogue compound name (typo?)');
 
-const counts = { human: 0, animalOnly: 0, none: 0, missing: 0 };
+const counts = { human: 0, noDose: 0, animalOnly: 0, none: 0, missing: 0 };
 const list = [];
 for (const name of names) {
   const e = entries.get(name);
@@ -65,10 +65,11 @@ for (const name of names) {
       if (IMPERATIVE.test(t[1])) err(at, `reads as an instruction: "${t[1]}"`);
     }
   });
-  if (human && humanRows === 0) err(name, 'humanStudy: true but every row is animal/lab');
+  if (human && humanRows === 0 && rows.length) err(name, 'humanStudy: true but every row is animal/lab');
   if (!human && humanRows > 0) err(name, 'humanStudy: false but a row has no model mark');
-  if (human) counts.human++; else if (rows.length) counts.animalOnly++; else counts.none++;
-  list.push(`${name}\t${human ? 'human' : rows.length ? 'animal/lab only' : 'none'}\t${rows.length}`);
+  const kind = human ? (rows.length ? 'human' : 'noDose') : rows.length ? 'animalOnly' : 'none';
+  counts[kind]++;
+  list.push(`${name}\t${kind}\t${rows.length}`);
 }
 
 // --- C54: Benefits / Side effects stay free of protocol advice ---
@@ -82,7 +83,7 @@ det.forEach((l, i) => {
 });
 
 if (process.argv.includes('--list')) console.log(list.join('\n'));
-console.log(`study dosing: ${names.length} compounds · ${counts.human} with human rows · ${counts.animalOnly} animal/lab only · ${counts.none} no study · ${counts.missing} not yet sourced`);
+console.log(`study dosing: ${names.length} compounds · ${counts.human} with human rows · ${counts.noDose} human studies without a stated dose · ${counts.animalOnly} animal/lab only · ${counts.none} no study · ${counts.missing} not yet sourced`);
 if (errors.length) {
   console.error(`\n${errors.length} problem(s):\n  ${errors.join('\n  ')}`);
   process.exit(1);

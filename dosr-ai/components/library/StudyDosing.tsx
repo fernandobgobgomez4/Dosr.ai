@@ -8,7 +8,7 @@ import { Icon, type IconName } from '../Icon';
 import { sourceLabel, sourceUrl, type StudyDosing as Data, type StudyRow } from '../../lib/studyDosing';
 
 const FIXED_LINE = 'What published studies used. DOSR-AI is a logger, not advice.';
-const DOCTOR_LINE = 'Not medical advice. Check with your doctor before you start, stop or change anything.';
+const DOCTOR_LINE = 'Not medical advice. Talk to a qualified clinician before you start, stop or change anything.';
 
 function Row({ r, first, accent }: { r: StudyRow; first: boolean; accent: string }) {
   const { colors } = useTheme();
@@ -19,7 +19,7 @@ function Row({ r, first, accent }: { r: StudyRow; first: boolean; accent: string
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.lg, color: colors.white, letterSpacing: -0.5 }}>{r.dose}</Text>
         {!!r.per && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.caption, color: colors.mutedHi, marginTop: 2 }}>{r.per}</Text>}
       </View>
-      <View style={{ flex: 1, gap: 3 }}>
+      <View style={{ flex: 1, gap: SPACE.xs }}>
         {!!r.model && (
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: colors.mutedHi }}>{r.model === 'animal' ? 'ANIMAL STUDY' : 'LAB STUDY'}</Text>
         )}
@@ -55,7 +55,9 @@ export function StudyDosing({ data, accent, header }: {
       <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md }}>
         {!human && (
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.text, paddingTop: SPACE.md, paddingBottom: rows.length ? 0 : SPACE.md }}>
-            No published human dosing study.
+            {data?.humanStudy
+              ? 'Published human studies exist, but none we checked states a dose in its summary.'
+              : 'No published human dosing study found.'}
           </Text>
         )}
         {rows.map((r, i) => <Row key={i} r={r} first={i === 0 && human} accent={accent} />)}
