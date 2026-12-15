@@ -272,7 +272,7 @@ export function Ruler({
             >
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.mono, fontWeight: '700', letterSpacing: -0.3, color: touched ? colors.white : colors.muted }}>
                 {/* Typeable: the dotted "tap me" underline (as on a glossary word), number only. */}
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={
                     typeable
                       ? {
@@ -285,7 +285,7 @@ export function Ruler({
                 >
                   {big}
                 </Text>
-                {unit ? <Text style={{ fontSize: SIZE.xs, fontWeight: '500' }}> {unit}</Text> : null}
+                {unit ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontWeight: '500' }}> {unit}</Text> : null}
               </Text>
               {typeable && (
                 // Keeps its room once set (just hidden), so the card never shrinks under a thumb.

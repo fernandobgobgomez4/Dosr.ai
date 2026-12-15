@@ -180,7 +180,7 @@ export function SavePlanSheet({ onClose, onAccount }: { onClose: () => void; onA
       )}
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 17, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
         By continuing you agree to the{' '}
-        <Text
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
           onPress={() => {
             // The sheet is a modal: close it so the disclaimer shows. Their plan stays put underneath.
             onClose();

@@ -7,7 +7,7 @@ import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { Pip, handColors } from '../home/TodayHand';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { DAY_SHORT } from '../../lib/gymPlan';
 import { GOAL_NAME, LEVEL_NAME, SPLIT_NAME, strip, type Goal, type SplitRec } from '../../lib/splitRec';
 
@@ -26,9 +26,9 @@ export function DayStrip({ days, onDay, labels, height = 132 }: { days: number[]
         const word = on ? (labels ? DAY_SHORT[labels[i]] ?? 'Lift' : 'Lift') : 'Rest';
         const body = (
           <>
-            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: on ? colors.white : colors.mutedHi }}>{d}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: on ? colors.white : colors.mutedHi }}>{d}</Text>
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <Text numberOfLines={1} style={{ width: 96, textAlign: 'center', transform: [{ rotate: '-90deg' }], fontSize: SIZE.sm, fontFamily: on ? fonts.extrabold : fonts.medium, letterSpacing: 0.4, color: on ? colors.em : colors.muted }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ width: 96, textAlign: 'center', transform: [{ rotate: '-90deg' }], fontSize: SIZE.sm, fontFamily: on ? fonts.extrabold : fonts.medium, letterSpacing: 0.4, color: on ? colors.em : colors.muted }}>
                 {word}
               </Text>
             </View>
@@ -59,7 +59,7 @@ function Built({ inp }: { inp: Inputs }) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.xs }}>
       {bits.map((b) => (
         <View key={b} style={{ paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
-          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{b}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{b}</Text>
         </View>
       ))}
     </View>
@@ -77,26 +77,26 @@ export function SplitReveal({ rec, inp, showing, onSwap }: { rec: SplitRec; inp:
     <View style={{ gap: SPACE.md }}>
       <View style={{ borderRadius: RADIUS.lg, borderWidth: 1, borderColor: ours ? colors.emLine : colors.borderHi, backgroundColor: colors.card, padding: SPACE.lg, gap: SPACE.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ ...TYPE.kicker, color: ours ? colors.em : colors.mutedHi }}>{ours ? 'DOSR pick' : 'Your pick'}</Text>
-          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{`${on.days.length} days · each muscle ${times(on.perMuscle)}`}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: ours ? colors.em : colors.mutedHi }}>{ours ? 'DOSR pick' : 'Your pick'}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{`${on.days.length} days · each muscle ${times(on.perMuscle)}`}</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
           <Pip k="lift" size={22} filled color={K} />
-          <Text style={{ fontSize: SIZE.xxl, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.8 }} numberOfLines={1} adjustsFontSizeToFit>{SPLIT_NAME(on.key)}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.8 }} numberOfLines={1} adjustsFontSizeToFit>{SPLIT_NAME(on.key)}</Text>
         </View>
         <DayStrip days={on.days} labels={strip(on.key, on.days)} height={92} />
-        <Text style={{ ...TYPE.body, color: colors.text }}>{on.why}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.text }}>{on.why}</Text>
         <Built inp={inp} />
       </View>
       {other && (
         <Pressable onPress={onSwap} accessibilityRole="button" accessibilityLabel={`Use ${SPLIT_NAME(other.key)} instead`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 56, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>{ours ? 'Also fits' : 'Back to DOSR pick'}</Text>
-            <Text style={{ ...TYPE.rowTitle, color: colors.white, marginTop: 2 }}>{SPLIT_NAME(other.key)}</Text>
-            <Text style={{ ...TYPE.rowSub, color: colors.mutedHi, marginTop: 2 }}>{ours ? `${rec.altNote} · ${times(other.perMuscle)} a week` : `${times(other.perMuscle)} a week · ${other.days.length} days`}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>{ours ? 'Also fits' : 'Back to DOSR pick'}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.white, marginTop: 2 }}>{SPLIT_NAME(other.key)}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: colors.mutedHi, marginTop: 2 }}>{ours ? `${rec.altNote} · ${times(other.perMuscle)} a week` : `${times(other.perMuscle)} a week · ${other.days.length} days`}</Text>
           </View>
-          <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>{ours ? 'Use' : 'Switch back'}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>{ours ? 'Use' : 'Switch back'}</Text>
         </Pressable>
       )}
     </View>

@@ -25,7 +25,7 @@ import { SheetGrip, SheetRoot, useSheetDrag } from '../SheetDrag';
 import { useTheme } from '../../lib/ThemeContext';
 import { useOnAccent } from '../nutrition/kit';
 import { haptic } from '../../lib/haptics';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../../lib/theme';
+import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { BUNDLED_LESSONS, TERMS } from '../../lib/learn/content';
 import { LearnProgressContext, useLearnProgress, type LearnProgressApi } from '../../lib/learn/progress';
 import { FACT_SOURCE } from '../../lib/nutrientFacts';
@@ -79,7 +79,7 @@ export function LearnText({ children, style, max = 2, terms }: Props) {
   const marked = useMemo(() => (terms?.length ? markTerms(children, terms) : children), [children, terms]);
   if (inLesson) return <LearnTextBody api={inLesson} style={style} max={max}>{marked}</LearnTextBody>;
   // Elsewhere (E12): plain text costs nothing; only copy that has a term reads progress itself.
-  if (!marked.includes('[[')) return <Text style={style}>{children}</Text>;
+  if (!marked.includes('[[')) return <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={style}>{children}</Text>;
   return <LearnTextOwn style={style} max={max}>{marked}</LearnTextOwn>;
 }
 
@@ -110,10 +110,10 @@ function LearnTextBody({ api, children, style, max }: { api: Api; children: stri
 
   return (
     <>
-      <Text style={style}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={style}>
         {parts.map((p, i) => // index key: items have no identity (text segments)
           p.term ? (
-            <Text
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               key={i}
               onPress={() => {
                 haptic('tick');
@@ -129,7 +129,7 @@ function LearnTextBody({ api, children, style, max }: { api: Api; children: stri
               {p.text}
             </Text>
           ) : (
-            <Text key={i}>{p.text}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} key={i}>{p.text}</Text>
           ),
         )}
       </Text>
@@ -168,14 +168,14 @@ function TermSheet({ term, learnTerm, onClose }: { term: string; learnTerm: Api[
         }, drag.style]}
       >
         <SheetGrip drag={drag} color={colors.borderHi} style={{ gap: SPACE.xs, paddingBottom: SPACE.md }}>
-          <Text style={{ ...TYPE.kicker, color: colors.em }}>Glossary</Text>
-          <Text style={{ ...TYPE.sheetTitle, color: colors.white }}>{term}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Glossary</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.sheetTitle, color: colors.white }}>{term}</Text>
         </SheetGrip>
         <GestureDetector gesture={drag.grip}>
         <View collapsable={false} style={{ gap: SPACE.md }}>
-        <Text style={{ ...TYPE.body, color: colors.text }}>{t?.meaning}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.text }}>{t?.meaning}</Text>
         {t?.source ? (
-          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>Source: {FACT_SOURCE[t.source] ?? t.source}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>Source: {FACT_SOURCE[t.source] ?? t.source}</Text>
         ) : null}
         {lesson ? (
           <Pressable
@@ -195,8 +195,8 @@ function TermSheet({ term, learnTerm, onClose }: { term: string; learnTerm: Api[
               paddingHorizontal: SPACE.md,
             }}
           >
-            <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Learn more</Text>
-            <Text style={{ ...TYPE.body, flex: 1, color: colors.text }} numberOfLines={1}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>Learn more</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, flex: 1, color: colors.text }} numberOfLines={1}>
               {lesson.title} · {lesson.minutes} min
             </Text>
           </Pressable>
@@ -215,7 +215,7 @@ function TermSheet({ term, learnTerm, onClose }: { term: string; learnTerm: Api[
             justifyContent: 'center',
           }}
         >
-          <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, color: onAccent }}>Got it</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.md, color: onAccent }}>Got it</Text>
         </Pressable>
         </View>
         </GestureDetector>

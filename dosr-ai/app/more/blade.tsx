@@ -19,7 +19,7 @@ import { dayOffset } from '../../lib/progress/useProgress';
 import { BLADE_ORDER, statusWord, type BladeId } from '../../lib/progress/score';
 import { BLADE_BLURB, FIX_LABEL, FOCUS_TIP } from '../../lib/progress/copy';
 import { BLADE_NAME, bladeColor } from '../../components/progress/Shutter';
-import { NAME, useDeck, type Area } from '../../components/progress/ProgressDeck';
+import { arrow, NAME, useDeck, type Area } from '../../components/progress/ProgressDeck';
 import { BodyChart, ConsistencyChart, FuelChart, HealthChart, RecoveryChart, StrengthChart } from '../../components/progress/BladeCharts';
 import { BodyMeasuresSheet, CheckInSheet, PastWeighInSheet, PSheet } from '../../components/progress/Sheets';
 import { DemographicsSheet } from '../../components/DemographicsSheet';
@@ -36,6 +36,7 @@ import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
 const AREA_OF: Record<BladeId, Area | null> = { strength: 'strength', body: 'body', fuel: 'fuel', consistency: 'stack', health: 'stack', recovery: null };
 const TITLE: Partial<Record<BladeId, string>> = { consistency: 'Doses on time', health: 'Blood work' };
 const DOSES_BLURB = 'Doses taken on schedule over the last four weeks.';
+const DOSES_EMPTY = 'Add a stack to track doses on time.';
 
 type Fix = null | 'weigh' | 'lift' | 'meal' | 'checkin' | 'dose' | 'bp' | 'measures' | 'stats';
 // iOS won't present a Modal while another is still dismissing: the day picker drops, then Quick log opens.
@@ -126,7 +127,7 @@ export default function BladePage() {
           <View style={{ alignItems: 'flex-end' }}>
             {/* own geometry: the part's hero score numeral */}
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: heroOn ? colors.white : colors.muted, fontFamily: fonts.mono, fontSize: 32, fontWeight: '700' }}>{hero == null ? '—' : doses ? `${hero}%` : hero}</Text>
-            {heroOn && heroDelta != null && heroDelta !== 0 && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: heroDelta > 0 ? c : colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{heroDelta > 0 ? '+' : '−'}{Math.abs(heroDelta)}{doses ? ' pts' : ''} this week</Text>}
+            {heroOn && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: heroDelta && heroDelta > 0 ? c : colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{arrow(heroDelta, doses ? ' pts' : '')}</Text>}
           </View>
         </View>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.body, { color: colors.mutedHi }]}>{doses ? DOSES_BLURB : BLADE_BLURB[id]}</Text>
@@ -137,7 +138,14 @@ export default function BladePage() {
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.body, { color: colors.text }]}>The score is held at {b.cap.at} until this is back in range. This is not a diagnosis.</Text>
           </View>
         )}
-        {(b.note || (!on && b.invite)) && (
+        {/* Doses on time speaks only about doses (E15): the consistency blade's own invite ("log anything on 7 days") never lights it. */}
+        {doses ? (
+          !heroOn && (
+            <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{DOSES_EMPTY}</Text>
+            </View>
+          )
+        ) : (b.note || (!on && b.invite)) && (
           <View style={[s.card, { backgroundColor: colors.card, borderColor: b.state === 'stale' ? colors.amberLine : colors.border }]}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: b.state === 'stale' ? colors.amber : colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{b.note ?? b.invite}</Text>
           </View>
@@ -148,7 +156,7 @@ export default function BladePage() {
           {id === 'strength' && <StrengthChart input={P.input} />}
           {id === 'fuel' && <FuelChart input={P.input} />}
           {id === 'recovery' && <RecoveryChart input={P.input} />}
-          {id === 'consistency' && <ConsistencyChart input={P.input} />}
+          {id === 'consistency' && <ConsistencyChart input={P.input} dosesOnly />}
           {id === 'health' && <HealthChart input={P.input} />}
         </View>
 
@@ -184,7 +192,7 @@ export default function BladePage() {
           </View>
         )}
 
-        {on && (
+        {(doses ? heroOn : on) && (
           <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.kicker, { color: colors.mutedHi }]}>ONE MOVE</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.body, { color: colors.text }]}>{FOCUS_TIP[id]}</Text>
