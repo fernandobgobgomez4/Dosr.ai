@@ -10,7 +10,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
-import { inkOn, useOnAccent } from '../nutrition/kit';
+import { inkOn } from '../nutrition/kit';
 import { C, fonts, MACRO, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useFoodLogs, usePrefs, useGymSetup } from '../../lib/AppDataContext';
 import { useNutrition } from '../../lib/nutritionPlan';
