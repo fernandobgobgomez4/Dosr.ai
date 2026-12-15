@@ -416,7 +416,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                       colors={colors}
                       k={k}
                       onPress={() => {
-                        if (tryKey !== accentKey) setAccentKey(tryKey);
+                        setAccentKey(tryKey, true);
                         go('done');
                       }}
                     />

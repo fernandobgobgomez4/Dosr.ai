@@ -11,7 +11,7 @@
 // settings" apart from "read failed" and skip pushing on a real error.
 import { supabase } from './supabase';
 import type { HomeSection } from './AppDataContext';
-import type { AccentKey, ThemeKey } from './theme';
+import { isPickableAccent, legacyAccent, type AccentKey, type ThemeKey } from './theme';
 
 export type CloudSettings = {
   unitSystem?: string;
@@ -38,12 +38,18 @@ export async function pullSettings(
     return null;
   }
   if (!data) return { settings: null };
+  // The real pick lives in accent_v2 (migration 0038); `accent` holds what old builds understand.
+  // v2 counts only while the legacy column still agrees with it: if an old build changed `accent`
+  // since, that newer choice wins (and maps to a pickable accent on this build).
+  const v2 = await pullAccentV2(userId);
+  const legacy = typeof data.accent === 'string' ? (data.accent as AccentKey) : undefined;
+  const accent = v2 && isPickableAccent(v2) && legacyAccent(v2) === legacy ? v2 : legacy;
   return {
     settings: {
       unitSystem: typeof data.unit_system === 'string' ? data.unit_system : undefined,
       mascotChatter: typeof data.mascot_chatter === 'boolean' ? data.mascot_chatter : undefined,
       homeSections: reviveHomeSections(data.home_sections),
-      accent: typeof data.accent === 'string' ? (data.accent as AccentKey) : undefined,
+      accent,
       theme: typeof data.theme === 'string' ? (data.theme as ThemeKey) : undefined,
     },
   };
@@ -64,7 +70,7 @@ export async function pushSettings(
     unit_system: s.unitSystem,
     mascot_chatter: s.mascotChatter,
     theme: s.theme,
-    accent: s.accent,
+    accent: legacyAccent(s.accent),
     home_sections: s.homeSections,
     updated_at: new Date().toISOString(),
   });
@@ -72,7 +78,21 @@ export async function pushSettings(
     console.warn('[settingsSync] push failed:', error.message);
     return false;
   }
+  await pushAccentV2(userId, s.accent);
   return true;
+}
+
+// accent_v2 (migration 0038) on its own calls, like gym_plan: until the migration runs these fail
+// quietly and the accent simply stays on this phone (the cloud keeps the legacy one).
+async function pullAccentV2(userId: string): Promise<AccentKey | undefined> {
+  const { data, error } = await supabase.from('user_settings').select('accent_v2').eq('user_id', userId).maybeSingle();
+  if (error || !data) return undefined;
+  const v = (data as { accent_v2?: unknown }).accent_v2;
+  return typeof v === 'string' ? (v as AccentKey) : undefined;
+}
+async function pushAccentV2(userId: string, accent: AccentKey): Promise<void> {
+  const { error } = await supabase.from('user_settings').update({ accent_v2: accent }).eq('user_id', userId);
+  if (error) console.warn('[settingsSync] accent_v2 push skipped:', error.message);
 }
 
 // ── Gym Mode plan (migration 0033: user_settings.gym_plan) ──────────────────

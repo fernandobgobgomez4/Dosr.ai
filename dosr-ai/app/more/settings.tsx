@@ -107,7 +107,7 @@ export default function SettingsScreen() {
         presentPaywall();
         return;
       }
-      setAccentKey(k);
+      setAccentKey(k, true);
     },
     [isPro, presentPaywall, setAccentKey],
   );
