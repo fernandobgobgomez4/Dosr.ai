@@ -50,6 +50,9 @@ import { AppTextInput } from '../../components/Input';
 const kgToLb = (kg: number) => kg * 2.20462;
 
 // ── Rep-max calculator — inline collapsible card ─────────────────────────────
+/** E19: the rep-max calculator is off the Lifts page; flip to bring it back. */
+const SHOW_REP_MAX = false;
+
 function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -480,9 +483,12 @@ export function ProgressScreen() {
                 />
               </Animated.View>
 
-              <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(165)}>
-                <RepMaxCalc weightUnit={weightUnit} />
-              </Animated.View>
+              {/* The rep-max calculator is stashed (E19, his call 12-15): hidden, code kept. */}
+              {SHOW_REP_MAX && (
+                <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(165)}>
+                  <RepMaxCalc weightUnit={weightUnit} />
+                </Animated.View>
+              )}
 
               {/* Recent sessions */}
               {liftSessions.length > 0 && (

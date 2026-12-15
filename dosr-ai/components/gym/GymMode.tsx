@@ -11,7 +11,7 @@ import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, 
 import { MOTION } from '../../lib/motion';
 import { AccessibilityInfo, AppState, Image, Keyboard, Modal, ScrollView, Text, View } from 'react-native';
 import { AppTextInput } from '../Input';
-import Animated, { FadeInDown, FadeOut, SlideInRight, runOnJS, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut, SlideInRight, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '../Pressable';
@@ -146,14 +146,8 @@ function GymScreen() {
   // in place instead of fading the scrim in and sliding up again (remount audit #4).
   const [{ name: sheet, hop }, setSheetState] = useState<{ name: GymSheet; hop: boolean }>({ name: null, hop: false });
   const setSheet = useCallback((next: GymSheet) => setSheetState((s) => ({ name: next, hop: s.name !== null && next !== null })), []);
-  // The plan editor's Edit mode lives here, so a trip to "Add a lift" and back keeps it (audit #1).
-  // A fresh open of the Plan sheet starts out of Edit, as before.
-  const [planEditing, setPlanEditing] = useState(false);
   const w = g.workout;
-  const openPlan = useCallback(() => {
-    setPlanEditing(false);
-    setSheet('plan');
-  }, [setSheet]);
+  const openPlan = useCallback(() => setSheet('plan'), [setSheet]);
   const openSwap = useCallback(() => setSheet('swap'), [setSheet]);
   const openEnd = useCallback(() => setSheet('end'), [setSheet]);
   // Android back: an open sheet closes first; then Gym Mode minimises (never ends).
@@ -171,7 +165,7 @@ function GymScreen() {
           {w && sheet === 'add' && <PickSheet w={w} mode="add" enter={!hop} onClose={() => setSheet('plan')} onBack={() => setSheet('plan')} onCardio={() => setSheet('cardio')} />}
           {w && sheet === 'cardio' && <CardioSheet inline enter={!hop} onClose={() => setSheet(null)} onBack={() => setSheet('add')} />}
           {/* Plan stays mounted (hidden) under Add a lift, so it comes back at the same scroll (audit #1). */}
-          {w && (sheet === 'plan' || sheet === 'add' || sheet === 'cardio') && <PlanSheet w={w} hidden={sheet !== 'plan'} enter={!hop} editing={planEditing} onEditing={setPlanEditing} onClose={() => setSheet(null)} onEnd={() => setSheet('end')} onAdd={() => setSheet('add')} onSplit={() => setSheet('split')} />}
+          {w && (sheet === 'plan' || sheet === 'add' || sheet === 'cardio') && <PlanSheet w={w} hidden={sheet !== 'plan'} enter={!hop} onClose={() => setSheet(null)} onEnd={() => setSheet('end')} onAdd={() => setSheet('add')} onSplit={() => setSheet('split')} />}
           {w && sheet === 'end' && <EndSheet w={w} enter={!hop} onClose={() => setSheet(null)} />}
           {sheet === 'split' && <SplitSetupSheet inline enter={!hop} onClose={() => setSheet(null)} />}
         </Animated.View>
@@ -475,9 +469,9 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACE.sm, paddingLeft: SPACE.lg, paddingRight: SPACE.md }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: fix ? colors.em : colors.mutedHi, minWidth: 52 }]}>{fix ? `Set ${fix.k + 1}` : 'Reps'}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.lg }}>
-                <IconBtn label={fix ? `One rep fewer on set ${fix.k + 1}` : 'One rep fewer'} onPress={() => bumpReps(-1)}><Text style={{ fontSize: 20 /* own geometry: glyph inside the fixed IconBtn */, fontFamily: fonts.bold, color: colors.white }}>−</Text></IconBtn>
+                <IconBtn label={fix ? `One rep fewer on set ${fix.k + 1}` : 'One rep fewer'} onPress={() => bumpReps(-1)}><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 20 /* own geometry: glyph inside the fixed IconBtn */, fontFamily: fonts.bold, color: colors.white }}>−</Text></IconBtn>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 30 /* own geometry: the reps number, read between sets; 28 shrinks it, 40 outgrows the ± row */, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, minWidth: 44, textAlign: 'center', fontVariant: ['tabular-nums'] }}>{reps}</Text>
-                <IconBtn label={fix ? `One rep more on set ${fix.k + 1}` : 'One rep more'} onPress={() => bumpReps(1)}><Text style={{ fontSize: 20 /* own geometry: glyph inside the fixed IconBtn */, fontFamily: fonts.bold, color: colors.white }}>+</Text></IconBtn>
+                <IconBtn label={fix ? `One rep more on set ${fix.k + 1}` : 'One rep more'} onPress={() => bumpReps(1)}><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 20 /* own geometry: glyph inside the fixed IconBtn */, fontFamily: fonts.bold, color: colors.white }}>+</Text></IconBtn>
               </View>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, minWidth: 52, textAlign: 'right' }}>{isBw ? `${reps} reps` : `${Math.round(display * reps).toLocaleString()} ${unit}`}</Text>
             </View>
@@ -485,9 +479,9 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACE.sm, paddingLeft: SPACE.lg, paddingRight: SPACE.md, borderTopWidth: 1, borderTopColor: colors.border }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi, minWidth: 52 }]}>Sets</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.lg }}>
-                <IconBtn label="One set fewer today" onPress={() => bumpSets(-1)}><Text style={{ fontSize: 20 /* own geometry: glyph inside the fixed IconBtn */, fontFamily: fonts.bold, color: colors.white }}>−</Text></IconBtn>
+                <IconBtn label="One set fewer today" onPress={() => bumpSets(-1)}><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 20 /* own geometry: glyph inside the fixed IconBtn */, fontFamily: fonts.bold, color: colors.white }}>−</Text></IconBtn>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 30 /* own geometry: matches the reps number above */, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, minWidth: 44, textAlign: 'center', fontVariant: ['tabular-nums'] }}>{L.sets.length}</Text>
-                <IconBtn label="One set more today" onPress={() => bumpSets(1)}><Text style={{ fontSize: 20 /* own geometry: glyph inside the fixed IconBtn */, fontFamily: fonts.bold, color: colors.white }}>+</Text></IconBtn>
+                <IconBtn label="One set more today" onPress={() => bumpSets(1)}><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 20 /* own geometry: glyph inside the fixed IconBtn */, fontFamily: fonts.bold, color: colors.white }}>+</Text></IconBtn>
               </View>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, minWidth: 52, textAlign: 'right' }}>{L.sets.filter((x) => !x.done).length} left</Text>
             </View>
@@ -496,21 +490,21 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
           {lastRef && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingLeft: SPACE.md, paddingRight: SPACE.sm }}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>Last time</Text>
-                <Text numberOfLines={1} style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.mono, marginTop: 1 }}>{lastRef.sets.map((x) => `${fw(x.weight)}×${x.reps}`).join(' · ')}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>Last time</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.mono, marginTop: 1 }}>{lastRef.sets.map((x) => `${fw(x.weight)}×${x.reps}`).join(' · ')}</Text>
               </View>
               <Pressable onPress={() => { haptic('tick'); if (assisted && lastAssist != null) loadAssist(shown(lastAssist)); else setWeight(shown(lastTopKg ?? 0)); }} hitSlop={6} style={{ minHeight: 36, paddingHorizontal: 10 /* own geometry: two-up beside the last-time line */, borderRadius: RADIUS.sm, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' }}>
-                <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.text }}>Load {assisted && lastAssist != null ? `−${shown(lastAssist)}` : fw(lastTopKg ?? 0)}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.text }}>Load {assisted && lastAssist != null ? `−${shown(lastAssist)}` : fw(lastTopKg ?? 0)}</Text>
               </Pressable>
               <Pressable onPress={() => { haptic('tick'); if (assisted && lastAssist != null) loadAssist(Math.max(0, shown(lastAssist) - step)); else setWeight(goTo(shown(lastTopKg ?? 0))); }} hitSlop={6} style={{ minHeight: 36, paddingHorizontal: 10 /* own geometry: two-up beside the last-time line */, borderRadius: RADIUS.sm, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, justifyContent: 'center' }}>
-                <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: colors.em }}>Go {assisted && lastAssist != null ? `−${Math.max(0, shown(lastAssist) - step)}` : isBw ? `+${goTo(shown(lastTopKg ?? 0))}` : goTo(shown(lastTopKg ?? 0))} ↑</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: colors.em }}>Go {assisted && lastAssist != null ? `−${Math.max(0, shown(lastAssist) - step)}` : isBw ? `+${goTo(shown(lastTopKg ?? 0))}` : goTo(shown(lastTopKg ?? 0))} ↑</Text>
               </Pressable>
             </View>
           )}
 
           {cue && (
             <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md }}>
-              <Text style={[TYPE.kicker, { color: colors.em }]}>Form cue · set {Math.max(0, i) + 1}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em }]}>Form cue · set {Math.max(0, i) + 1}</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.text, marginTop: SPACE.xs, lineHeight: 18 }}>{cue}</Text>
             </View>
           )}
@@ -565,12 +559,12 @@ function SetScreen({ w, onSwap }: { w: GymWorkout; onSwap: () => void }) {
             </Animated.View>
           ) : w.li === 0 && i === 0 && !rest ? (
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular }}>
-              <Text style={{ color: colors.white, fontFamily: fonts.bold }}>Tap Done</Text> after each set. Rest starts by itself.
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.bold }}>Tap Done</Text> after each set. Rest starts by itself.
             </Text>
           ) : (
             <Text numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi }}>
               {nextLift ? (
-                <>Up next · <Text style={{ color: colors.text, fontFamily: fonts.bold }}>{all.find((e) => e.id === nextLift.exerciseId)?.l}</Text> · {nextLift.sets.length}×{nextLift.sets[0]?.reps}</>
+                <>Up next · <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.text, fontFamily: fonts.bold }}>{all.find((e) => e.id === nextLift.exerciseId)?.l}</Text> · {nextLift.sets.length}×{nextLift.sets[0]?.reps}</>
               ) : (
                 'Last lift · finish after this'
               )}
@@ -694,19 +688,19 @@ function SwapSheet({ w, enter, onClose, onPickOwn }: { w: GymWorkout; enter: boo
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACE.sm }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{o.ex.l}</Text>
             <View style={{ borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, backgroundColor: o.closest ? colors.em : colors.bg, borderWidth: 1, borderColor: o.closest ? colors.em : colors.border }}>
-              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, letterSpacing: 0.6, color: o.closest ? k.onAccent : colors.mutedHi }}>{o.closest ? 'CLOSEST' : (LIFT_EQUIP_LABEL[o.ex.equip] ?? o.ex.equip).toUpperCase()}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, letterSpacing: 0.6, color: o.closest ? k.onAccent : colors.mutedHi }}>{o.closest ? 'CLOSEST' : (LIFT_EQUIP_LABEL[o.ex.equip] ?? o.ex.equip).toUpperCase()}</Text>
             </View>
           </View>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, color: colors.text }}>
-            <Text style={{ color: colors.mutedHi, fontFamily: fonts.bold }}>Why it&apos;s similar: </Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontFamily: fonts.bold }}>Why it&apos;s similar: </Text>
             {o.why}
           </Text>
-          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{o.lastTop ? `last time ${shown(o.lastTop.weight)} ${unit} × ${o.lastTop.reps}` : 'new to you'}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{o.lastTop ? `last time ${shown(o.lastTop.weight)} ${unit} × ${o.lastTop.reps}` : 'new to you'}</Text>
         </Pressable>
       ))}
-      {!opts.length && <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi }}>No close match for this muscle. Pick your own below.</Text>}
+      {!opts.length && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi }}>No close match for this muscle. Pick your own below.</Text>}
       <Pressable onPress={onPickOwn} accessibilityRole="button" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: SPACE.lg, borderRadius: RADIUS.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderHi }}>
-        <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.extrabold, color: colors.em }}>Pick my own lift</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.extrabold, color: colors.em }}>Pick my own lift</Text>
         <Icon name="chevR" size={14} color={colors.em} />
       </Pressable>
     </InSheet>
@@ -744,8 +738,8 @@ export function LiftPickerList({ exclude, prefer, actionLabel, onPick, onCardio 
       {onCardio && (!q.trim() || CARDIO_WORDS.some((x) => x.startsWith(q.trim().toLowerCase()))) && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight list row */, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, backgroundColor: colors.card }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>Cardio</Text>
-            <Text numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>Walk, run, bike, row, stairs · minutes</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>Cardio</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>Walk, run, bike, row, stairs · minutes</Text>
           </View>
           <Btn label="Log" size="sm" onPress={onCardio} />
         </View>
@@ -754,13 +748,13 @@ export function LiftPickerList({ exclude, prefer, actionLabel, onPick, onCardio 
         {list.map((e, k) => (
           <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight list row */, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{e.l}</Text>
-              <Text numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{e.muscle} · {LIFT_EQUIP_LABEL[e.equip] ?? e.equip}{logged.has(e.id) ? ' · logged before' : ''}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{e.l}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{e.muscle} · {LIFT_EQUIP_LABEL[e.equip] ?? e.equip}{logged.has(e.id) ? ' · logged before' : ''}</Text>
             </View>
             <Btn label={actionLabel} size="sm" onPress={() => onPick(e)} />
           </View>
         ))}
-        {!list.length && <Text style={{ padding: SPACE.lg, fontSize: SIZE.sm, color: colors.mutedHi }}>No lift by that name.</Text>}
+        {!list.length && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ padding: SPACE.lg, fontSize: SIZE.sm, color: colors.mutedHi }}>No lift by that name.</Text>}
       </View>
     </>
   );
@@ -788,7 +782,7 @@ function PickSheet({ w, mode, enter, onClose, onBack, onCardio }: { w: GymWorkou
   );
 }
 
-function PlanSheet({ w, hidden, enter, editing, onEditing, onClose, onEnd, onAdd, onSplit }: { w: GymWorkout; hidden: boolean; enter: boolean; editing: boolean; onEditing: (on: boolean) => void; onClose: () => void; onEnd: () => void; onAdd: () => void; onSplit: () => void }) {
+function PlanSheet({ w, hidden, enter, onClose, onEnd, onAdd, onSplit }: { w: GymWorkout; hidden: boolean; enter: boolean; onClose: () => void; onEnd: () => void; onAdd: () => void; onSplit: () => void }) {
   const { gymPlan } = useGymSetup();
   const lift = partColors(useTheme().accentKey).lift;
   const onLift = useOnLift();
@@ -806,99 +800,137 @@ function PlanSheet({ w, hidden, enter, editing, onEditing, onClose, onEnd, onAdd
         </>
       }
     >
-      <PlanEditor day={w.day} live={w} editing={editing} onEditing={onEditing} onAdd={onAdd} onSplit={onSplit} />
+      <PlanEditor day={w.day} live={w} onAdd={onAdd} onSplit={onSplit} />
     </InSheet>
   );
 }
 
-/** A day's lifts with set counts, remove and add. Live = today's workout (its done sets are kept). */
-// `editing` is owned by the host: the host swaps this editor for the lift picker on "Add a lift", and
-// state kept in here would be lost on the way back (remount audit #1).
-export function PlanEditor({ day, live, editing, onEditing, onAdd, onSplit }: { day: DayKey; live?: GymWorkout | null; editing: boolean; onEditing: (on: boolean) => void; onAdd: () => void; onSplit?: () => void }) {
-  const { colors } = useTheme();
+/** A day's lifts: drag the ≡ grip to reorder, step sets and reps in the row, remove, add (E19, C45).
+ *  Always editable, no Edit mode. Live = today's workout (its done sets are kept). */
+export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: GymWorkout | null; onAdd: () => void; onSplit?: () => void }) {
+  const { colors, accentKey } = useTheme();
+  const lift = partColors(accentKey).lift;
   const { gymPlan } = useGymSetup();
-  const { all, removeLift, setCount, moveLift } = useGymActions();
+  const { all, removeLift, setCount, setReps, moveLift } = useGymActions();
   const { shown, unit } = useUnits();
-  // Drag to reorder (handle on the right while editing). Live workout = today only; planner = the plan.
+  // Drag to reorder from the grip on the left. Live workout = today only; planner = the plan.
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const dy = useSharedValue(0);
-  const rowH = useSharedValue(62);
+  // Each row's measured height (rows differ: a finished row has no steppers, steppers can wrap), and
+  // the dragged row's height, which is how far its neighbours slide (E19).
+  const heights = useSharedValue<number[]>([]);
+  // The JS copy is the truth: each onLayout sets its slot here, then sends the WHOLE array to the UI
+  // thread, so writes that land out of order can't drop each other's heights.
+  const heightsJs = useRef<number[]>([]);
+  const dragH = useSharedValue(0);
+  // On a drop every row snaps to translate 0 with no spring, in the same frame the list re-orders, so
+  // nothing slides twice (the live workout re-renders through its store before React clears the drag).
+  const settling = useSharedValue(0);
   const dropAt = (from: number, to: number) => {
+    haptic(from !== to ? 'soft' : 'tick'); // drop: felt either way
+    settling.value = 1;
     setDrag(null);
-    if (from !== to) {
-      haptic('soft');
-      moveLift(from, to, day, live ? 'today' : 'plan');
-    }
+    if (from !== to) moveLift(from, to, day, live ? 'today' : 'plan');
+    requestAnimationFrame(() => requestAnimationFrame(() => { settling.value = 0; }));
   };
+  // Live: removing the last open lift ends the workout, so that row has no x (E19).
+  const openLeft = live ? live.lifts.filter((l) => l.sets.some((x) => !x.done)).length : Infinity;
   const rows = live
-    ? live.lifts.map((l, k) => ({ id: l.exerciseId, sets: l.sets.length, reps: l.sets[0]?.reps ?? 0, kg: l.sets[0]?.kg ?? 0, done: l.sets.filter((s) => s.done).length, now: k === live.li }))
+    ? live.lifts.map((l, k) => ({ id: l.exerciseId, sets: l.sets.length, reps: l.sets.find((x) => !x.done)?.reps ?? l.sets[0]?.reps ?? 0, kg: l.sets[0]?.kg ?? 0, done: l.sets.filter((x) => x.done).length, now: k === live.li }))
     : liftsFor(gymPlan, day).map((p) => ({ id: p.exerciseId, sets: p.sets, reps: p.reps, kg: null as number | null, done: 0, now: false }));
   return (
     <>
       {onSplit && (
         <Pressable onPress={onSplit} accessibilityRole="button" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md }}>
-          <Text style={{ fontSize: SIZE.sm, color: colors.text }}>Split</Text>
-          <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{splitName(gymPlan)}{gymPlan.pending ? ' · new split next time' : ''} · Change ›</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.text }}>Split</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{splitName(gymPlan)}{gymPlan.pending ? ' · new split next time' : ''} · Edit ›</Text>
         </Pressable>
       )}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>{rows.length} lifts · {rows.reduce((t, r) => t + r.sets, 0)} sets</Text>
-        <Btn size="sm" label={editing ? 'Done' : 'Edit'} onPress={() => onEditing(!editing)} />
-      </View>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>{rows.length} lifts · {rows.reduce((t, r) => t + r.sets, 0)} sets · drag ≡ to reorder</Text>
       <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
         {rows.map((r, k) => {
           const ex = all.find((e) => e.id === r.id);
           const finished = r.done > 0 && r.done === r.sets;
           // While a row is dragged, the rows it passes slide one slot to make room.
           const shift = !drag || k === drag.from ? 0 : drag.from < drag.to && k > drag.from && k <= drag.to ? -1 : drag.from > drag.to && k >= drag.to && k < drag.from ? 1 : 0;
+          const name = ex?.l ?? r.id;
           return (
-            <DragRow key={`${r.id}${k}`} active={drag?.from === k} shift={shift} dy={dy} rowH={rowH} onLayoutH={k === 0 ? (h) => { rowH.value = h; } : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight queue row */, paddingVertical: 11 /* own geometry: tight queue row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : finished ? colors.emDim : colors.card }}>
-              {editing && r.done === 0 && rows.length > 1 ? (
-                <Pressable onPress={() => { haptic('tick'); removeLift(k, day); }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 10 }} accessibilityLabel={`Remove ${ex?.l}`} style={{ width: 22, alignItems: 'center' }}>
-                  <Icon name="x" size={13} color={colors.mutedHi} strokeWidth={2.4} />
-                </Pressable>
+            <DragRow key={`${r.id}:${rows.slice(0, k).filter((x) => x.id === r.id).length}`} active={drag?.from === k} shift={shift} dy={dy} dragH={dragH} settling={settling} onLayoutH={(h) => { heightsJs.current[k] = h; heights.value = heightsJs.current.slice(0, rows.length); }} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm, paddingVertical: SPACE.md, paddingRight: SPACE.md, paddingLeft: SPACE.xs, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : finished ? `${lift}14` : colors.card }}>
+              {rows.length > 1 ? (
+                <DragHandle
+                  index={k}
+                  count={rows.length}
+                  dy={dy}
+                  heights={heights}
+                  dragH={dragH}
+                  label={`Move ${name}`}
+                  onStart={(at) => { haptic('tick'); setDrag({ from: at, to: at }); }}
+                  onTarget={(t) => { haptic('tick'); setDrag((d) => (d && d.to !== t ? { ...d, to: t } : d)); }}
+                  onDrop={dropAt}
+                />
               ) : (
-                <Text style={{ width: 22, fontSize: SIZE.xs, fontFamily: fonts.mono, color: finished ? colors.emHi : colors.muted }}>{finished ? '✓' : r.now ? '▸' : k + 1}</Text>
+                <View style={{ width: 34 }} />
               )}
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{ex?.l ?? r.id}</Text>
-                <Text numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>
-                  {r.done > 0 && !finished ? `${r.done} of ${r.sets} done` : `${ex?.muscle ?? ''}${r.kg != null && r.kg > 0 ? ` · ${shown(r.kg)} ${unit}` : ''}`}
-                </Text>
-              </View>
-              {editing ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
-                  <MiniBtn label="One set fewer" text="−" onPress={() => setCount(k, day, -1)} />
-                  <Text style={{ minWidth: 38, textAlign: 'center', fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', color: colors.white }}>{r.sets}×{r.reps}</Text>
-                  <MiniBtn label="One set more" text="+" onPress={() => setCount(k, day, 1)} />
-                  {rows.length > 1 && (
-                    <DragHandle
-                      index={k}
-                      count={rows.length}
-                      dy={dy}
-                      rowH={rowH}
-                      label={`Move ${ex?.l ?? 'lift'}`}
-                      onStart={(i) => { haptic('tick'); setDrag({ from: i, to: i }); }}
-                      onTarget={(t) => setDrag((d) => (d && d.to !== t ? { ...d, to: t } : d))}
-                      onDrop={dropAt}
-                    />
+              <View style={{ flex: 1, minWidth: 0, gap: SPACE.sm }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{r.now && !finished ? '▸ ' : ''}{name}</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: finished ? lift : colors.mutedHi, marginTop: 1 }}>
+                      {finished ? 'Done' : r.done > 0 ? `${r.done} of ${r.sets} done` : `${ex?.muscle ?? ''}${r.kg != null && r.kg > 0 ? ` · ${shown(r.kg)} ${unit}` : ''}`}
+                    </Text>
+                  </View>
+                  {r.done === 0 && rows.length > 1 && openLeft !== 1 && (
+                    <Pressable onPress={() => { haptic('tick'); removeLift(k, day); }} hitSlop={10} accessibilityLabel={`Remove ${name}`} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name="x" size={13} color={colors.mutedHi} strokeWidth={2.4} />
+                    </Pressable>
                   )}
                 </View>
-              ) : (
-                <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>{r.sets} × {r.reps}</Text>
-              )}
+                {/* Every row keeps the stepper line's height (a finished row shows a blank one), so the drag's
+                    one measured row height fits them all. Wraps on a narrow phone or large text. */}
+                {finished ? (
+                  <View style={{ height: 34 }} />
+                ) : (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: SPACE.md, rowGap: SPACE.xs }}>
+                    <Stepper label="Sets" value={r.sets} onDown={() => setCount(k, day, -1)} onUp={() => setCount(k, day, 1)} />
+                    <Stepper label="Reps" value={r.reps} onDown={() => setReps(k, day, -1)} onUp={() => setReps(k, day, 1)} />
+                  </View>
+                )}
+              </View>
             </DragRow>
           );
         })}
       </View>
-      {editing && <Btn label="Add a lift" onPress={onAdd} left={<Icon name="plus" size={14} color={colors.white} strokeWidth={2.6} />} />}
+      <Btn label="Add a lift" onPress={onAdd} left={<Icon name="plus" size={14} color={colors.white} strokeWidth={2.6} />} />
     </>
   );
 }
 
-/** A plan row that lifts and follows the finger while dragged; the others step aside by one slot. */
-function DragRow({ active, shift, dy, rowH, onLayoutH, style, children }: { active: boolean; shift: number; dy: SharedValue<number>; rowH: SharedValue<number>; onLayoutH?: (h: number) => void; style: object; children: React.ReactNode }) {
-  const a = useAnimatedStyle(() => ({ transform: [{ translateY: active ? dy.value : shift * rowH.value }], zIndex: active ? 2 : 0 }));
+/** Sets or reps in a row: − n + (E19). */
+function Stepper({ label, value, onDown, onUp }: { label: string; value: number; onDown: () => void; onUp: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.muted, marginRight: 2 }]}>{label}</Text>
+      <MiniBtn label={`${label}: one fewer`} text="−" onPress={onDown} />
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ minWidth: 24, textAlign: 'center', fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', color: colors.white }}>{value}</Text>
+      <MiniBtn label={`${label}: one more`} text="+" onPress={onUp} />
+    </View>
+  );
+}
+
+/** A plan row that lifts and follows the finger while dragged; the others glide aside by one slot. */
+function DragRow({ active, shift, dy, dragH, settling, onLayoutH, style, children }: { active: boolean; shift: number; dy: SharedValue<number>; dragH: SharedValue<number>; settling: SharedValue<number>; onLayoutH?: (h: number) => void; style: object; children: React.ReactNode }) {
+  const a = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: settling.value ? 0 : active ? dy.value : withSpring(shift * dragH.value, MOTION.spring.snappy) },
+      { scale: settling.value ? 1 : withTiming(active ? 1.02 : 1, { duration: MOTION.duration.fast }) },
+    ],
+    zIndex: active && !settling.value ? 2 : 0,
+    shadowOpacity: active && !settling.value ? 0.35 : 0,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: active && !settling.value ? 6 : 0,
+  }));
   return (
     <Animated.View onLayout={onLayoutH ? (e) => onLayoutH(e.nativeEvent.layout.height) : undefined} style={[style, a]}>
       {children}
@@ -907,7 +939,7 @@ function DragRow({ active, shift, dy, rowH, onLayoutH, style, children }: { acti
 }
 
 /** The grip on an editing row: drag it up or down to move the lift. */
-function DragHandle({ index, count, dy, rowH, label, onStart, onTarget, onDrop }: { index: number; count: number; dy: SharedValue<number>; rowH: SharedValue<number>; label: string; onStart: (i: number) => void; onTarget: (t: number) => void; onDrop: (from: number, to: number) => void }) {
+function DragHandle({ index, count, dy, heights, dragH, label, onStart, onTarget, onDrop }: { index: number; count: number; dy: SharedValue<number>; heights: SharedValue<number[]>; dragH: SharedValue<number>; label: string; onStart: (i: number) => void; onTarget: (t: number) => void; onDrop: (from: number, to: number) => void }) {
   const { colors } = useTheme();
   const target = useSharedValue(index);
   const pan = useMemo(
@@ -918,11 +950,21 @@ function DragHandle({ index, count, dy, rowH, label, onStart, onTarget, onDrop }
         .onStart(() => {
           target.value = index;
           dy.value = 0;
+          dragH.value = heights.value[index] ?? 84;
           runOnJS(onStart)(index);
         })
         .onUpdate((e) => {
           dy.value = e.translationY;
-          const t = Math.max(0, Math.min(count - 1, index + Math.round(e.translationY / Math.max(1, rowH.value))));
+          // Where the dragged row's centre is, against every other row's real middle.
+          const hs = heights.value;
+          const h = (j: number) => hs[j] ?? 84;
+          let top = 0;
+          const tops: number[] = [];
+          for (let j = 0; j < count; j++) { tops.push(top); top += h(j); }
+          const c = tops[index] + h(index) / 2 + e.translationY;
+          let t = index;
+          for (let j = index + 1; j < count; j++) if (c > tops[j] + h(j) / 2) t = j;
+          for (let j = index - 1; j >= 0; j--) if (c < tops[j] + h(j) / 2) t = j;
           if (t !== target.value) {
             target.value = t;
             runOnJS(onTarget)(t);
@@ -939,7 +981,7 @@ function DragHandle({ index, count, dy, rowH, label, onStart, onTarget, onDrop }
             runOnJS(onDrop)(index, index);
           }
         }),
-    [index, count, dy, rowH, target, onStart, onTarget, onDrop],
+    [index, count, dy, heights, dragH, target, onStart, onTarget, onDrop],
   );
   return (
     <GestureDetector gesture={pan}>
@@ -954,7 +996,7 @@ function MiniBtn({ label, text, onPress }: { label: string; text: string; onPres
   const { colors } = useTheme();
   return (
     <Pressable onPress={() => { haptic('tick'); onPress(); }} accessibilityLabel={label} hitSlop={6} style={{ width: 34, height: 34, borderRadius: RADIUS.md, backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontSize: 16 /* own geometry: glyph in the fixed 34 button */, fontFamily: fonts.bold, color: colors.white }}>{text}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16 /* own geometry: glyph in the fixed 34 button */, fontFamily: fonts.bold, color: colors.white }}>{text}</Text>
     </Pressable>
   );
 }
@@ -1005,14 +1047,14 @@ function Summary({ w }: { w: GymWorkout }) {
       <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingBottom: SPACE.lg, gap: SPACE.md, alignItems: 'stretch' }}>
         <Image source={POSE.flex} style={{ width: 150, height: 150, alignSelf: 'center', marginBottom: -6 /* own geometry: tucks the pose onto the card below */ }} accessibilityIgnoresInvertColors />
         <View style={{ alignItems: 'center' }}>
-          <Text style={[TYPE.kicker, { color: lift }]}>Gym Mode</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>Gym Mode</Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontFamily: fonts.black, color: colors.white, letterSpacing: -1.3, marginTop: SPACE.xs }}>{full ? `${dayName(gymPlan, w.day)} day done.` : 'Workout saved.'}</Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, marginTop: 2 }}>Every set was saved the moment you tapped Done.</Text>
         </View>
         <View style={{ flexDirection: 'row', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: RADIUS.lg, overflow: 'hidden' }}>
           {[['Sets', String(doneSets(w))], [`${unit} moved`, Math.round(vol).toLocaleString()], ['Time', `${mins}m`]].map(([l, v], k) => (
             <View key={l} style={{ flex: 1, alignItems: 'center', paddingVertical: 12, borderLeftWidth: k ? 1 : 0, borderLeftColor: colors.border }}>
-              <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>{l}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>{l}</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, marginTop: SPACE.xs }}>{v}</Text>
             </View>
           ))}
@@ -1020,18 +1062,18 @@ function Summary({ w }: { w: GymWorkout }) {
         {w.prs.map((id) => (
           <View key={id} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: colors.emLine, backgroundColor: colors.emDim, padding: SPACE.md }}>
             <View style={{ backgroundColor: colors.em, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
-              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: onAccent }}>PR</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: onAccent }}>PR</Text>
             </View>
-            <Text style={{ flex: 1, fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{all.find((e) => e.id === id)?.l}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{all.find((e) => e.id === id)?.l}</Text>
           </View>
         ))}
         <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
           {done.map((l, k) => (
             <View key={`${l.exerciseId}${k}`} style={{ flexDirection: 'row', gap: 10 /* own geometry: tight list row */, paddingVertical: 11 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
-              <Text style={{ width: 18, color: colors.emHi, fontFamily: fonts.bold }}>✓</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ width: 18, color: colors.emHi, fontFamily: fonts.bold }}>✓</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{all.find((e) => e.id === l.exerciseId)?.l}</Text>
-                <Text numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{l.sets.filter((s) => s.done).map((s) => `${all.find((e) => e.id === l.exerciseId)?.equip === 'bw' ? (s.kg > 0 ? `+${shown(s.kg)}` : 'BW') : shown(s.kg)}×${s.reps}`).join(' · ')}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{all.find((e) => e.id === l.exerciseId)?.l}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{l.sets.filter((s) => s.done).map((s) => `${all.find((e) => e.id === l.exerciseId)?.equip === 'bw' ? (s.kg > 0 ? `+${shown(s.kg)}` : 'BW') : shown(s.kg)}×${s.reps}`).join(' · ')}</Text>
               </View>
             </View>
           ))}

@@ -50,6 +50,9 @@ type LastDone = {
   at: number;
 };
 let lastDone: LastDone | null = null;
+/** The planner's reps stepper tops out here (E19). */
+const REPS_MAX = 30;
+
 export const UNDO_SET_MS = 5000;
 export const canUndoSet = () => !!lastDone && Date.now() - lastDone.at < UNDO_SET_MS && gymState().workout?.id === lastDone.workoutId;
 
@@ -438,6 +441,36 @@ export function useGymActions() {
     [gymPlan, setGymPlan],
   );
 
+  /** One rep more or fewer on a lift (E19): today's workout (sets not done yet) and the plan. */
+  const setReps = useCallback(
+    (index: number, day: DayKey, delta: 1 | -1) => {
+      const w = gymState().workout;
+      let id: string | undefined;
+      if (w && w.day === day) {
+        const L = w.lifts[index];
+        if (!L) return;
+        id = L.exerciseId;
+        updateWorkout((cur) => ({
+          ...cur,
+          lifts: cur.lifts.map((l, k) =>
+            k !== index ? l : { ...l, sets: l.sets.map((st) => (st.done ? st : { ...st, reps: Math.max(1, Math.min(REPS_MAX, st.reps + delta)) })) },
+          ),
+        }));
+      } else {
+        id = liftsFor(gymPlan, day)[index]?.exerciseId;
+      }
+      setGymPlan((cur) => {
+        const list = liftsFor(cur, day);
+        const at = id ? list.findIndex((p) => p.exerciseId === id) : index;
+        if (at < 0) return cur;
+        const reps = Math.max(1, Math.min(REPS_MAX, list[at].reps + delta));
+        if (reps === list[at].reps) return cur;
+        return { ...cur, lifts: { ...cur.lifts, [day]: list.map((p, k) => (k === at ? { ...p, reps } : p)) }, updatedAt: new Date().toISOString() };
+      });
+    },
+    [gymPlan, setGymPlan],
+  );
+
   /**
    * Move a lift (Alex 11-21, Fernando's call): in today's workout it changes TODAY only and the
    * screen stays on the lift you were on; in the planner (no live workout shown) it changes the
@@ -481,5 +514,5 @@ export function useGymActions() {
     return true;
   }, []);
 
-  return { start, jumpTo, logSet, undoSet, finish, editSet, fixSet, swap, addLift, removeLift, setCount, moveLift, all };
+  return { start, jumpTo, logSet, undoSet, finish, editSet, fixSet, swap, addLift, removeLift, setCount, setReps, moveLift, all };
 }

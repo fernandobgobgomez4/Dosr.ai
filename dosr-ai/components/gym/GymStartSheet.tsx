@@ -36,9 +36,6 @@ export function GymStartSheet({ above, onClose, onLogOne, focus, forDay }: { abo
   const { start, addLift } = useGymActions();
   const steps = useStepsToday(); // E24: today's steps, when Apple Health / Health Connect is connected
   const [adding, setAdding] = useState(false);
-  // Edit mode lives here, not in PlanEditor: "Add a lift" swaps the editor out, and this keeps the
-  // user in Edit when they come back (remount audit #1).
-  const [editing, setEditing] = useState(false);
   const [split, setSplit] = useState(false);
   // D19: Log cardio swaps this sheet for the cardio one (like the split setup); a log closes both.
   const [cardio, setCardio] = useState(false);
@@ -126,7 +123,7 @@ export function GymStartSheet({ above, onClose, onLogOne, focus, forDay }: { abo
               </View>
             </Pressable>
           )}
-          <PlanEditor day={day} editing={editing} onEditing={setEditing} onAdd={() => setAdding(true)} onSplit={() => setSplit(true)} />
+          <PlanEditor day={day} onAdd={() => setAdding(true)} onSplit={() => setSplit(true)} />
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, textAlign: 'center' }}>
             Weights start from your last time · saved to your account
           </Text>

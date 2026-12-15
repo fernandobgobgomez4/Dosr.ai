@@ -1,14 +1,14 @@
-// The tracked-lifts page's Gym Mode card (lab round 7): your split, Change split, the
-// panda coach switch, and the week strip; tap a day to see its lifts, edit it, or start it.
-// The rest of the page (Tracked lifts) stays as it was.
+// The tracked-lifts page's Gym Mode card, as the Home K card opened up small (L1 Lifts A, his pick
+// 12-15, E19): the day leads, the week under it, one line of lifts (tap for all), Edit split / Start.
+// Kuma's Gym Mode switch lives in Edit split now (C45).
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
-import { Toggle } from '../Toggle';
+import { Icon } from '../Icon';
+import { Pip } from '../home/TodayHand';
 import { Btn } from '../nutrition/kit';
 import { LiteSheet } from '../home/LiteSheet';
 import { useTheme } from '../../lib/ThemeContext';
-import { CARD_DEPTH } from '../../lib/depth';
 import { C, fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useGymSetup } from '../../lib/AppDataContext';
@@ -25,9 +25,9 @@ const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // The card reads only the live workout's day (C2 #2): a rep tap in Gym Mode doesn't redraw the
 // Tracked lifts page under it. The day editor reads the whole workout, and only while it's open.
 const selLiveDay = (s: GymState) => s.workout?.day ?? null;
-function LivePlanEditor({ day, editing, onEditing, onAdd }: { day: DayKey; editing: boolean; onEditing: (on: boolean) => void; onAdd: () => void }) {
+function LivePlanEditor({ day, onAdd }: { day: DayKey; onAdd: () => void }) {
   const w = useGymWorkout();
-  return <PlanEditor day={day} live={w?.day === day ? w : null} editing={editing} onEditing={onEditing} onAdd={onAdd} />;
+  return <PlanEditor day={day} live={w?.day === day ? w : null} onAdd={onAdd} />;
 }
 
 export function GymModeCard() {
@@ -49,37 +49,35 @@ export function GymModeCard() {
     prevToday.current = todayIdx;
   }, [todayIdx]);
   const [sheet, setSheet] = useState<null | 'split' | 'edit' | 'add'>(null);
-  // The day editor's Edit mode lives here, so "Add a lift" and back keeps it (remount audit #1).
-  const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false); // the day's full lift list, under the one-line preview
   const next = nextDay(gymPlan);
   const selDay = week[sel];
   const plan = selDay !== 'rest' ? liftsFor(gymPlan, selDay) : [];
   const editDay: DayKey | null = selDay !== 'rest' ? selDay : null;
+  const sets = plan.reduce((t, p) => t + p.sets, 0);
+  const names = plan.map((p) => all.find((e) => e.id === p.exerciseId)?.l ?? p.exerciseId);
+  const preview = names.length > 3 ? `${names.slice(0, 3).join(' · ')} +${names.length - 3}` : names.join(' · ');
+  const dayTitle = selDay === 'rest' ? 'Rest day' : `${dayName(gymPlan, selDay)} day`;
+  const dayWhen = sel === todayIdx ? `Today · ${DN[sel]}` : DN[sel];
 
   return (
     <View style={{ gap: SPACE.md }}>
-      <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, padding: SPACE.md, gap: SPACE.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>Gym Mode</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.4, marginTop: SPACE.xs }}>{splitName(gymPlan)}</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 2 }}>
-              {gymPlan.days.filter(Boolean).length} days a week{next ? ` · next up: ${dayName(gymPlan, next)}` : ''}
-              {gymPlan.pending ? ' · new split from your next workout' : ''}
-            </Text>
-          </View>
-          <Btn size="sm" label="Change split" onPress={() => setSheet('split')} />
+      <View style={{ borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: lift, backgroundColor: colors.card, padding: SPACE.lg, gap: SPACE.md }}>
+        {/* The K card's inner frame and corner index, as on Home. */}
+        <View pointerEvents="none" style={{ position: 'absolute', left: 7, top: 7, right: 7, bottom: 7, borderWidth: 1, borderColor: `${lift}4d`, borderRadius: RADIUS.md }} />
+        <View pointerEvents="none" style={{ position: 'absolute', left: SPACE.lg, top: SPACE.lg, alignItems: 'center' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, lineHeight: 30 /* own geometry: card index */, fontFamily: fonts.extrabold, color: lift }}>K</Text>
+          <Pip k="lift" size={14} filled color={lift} />
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.border, paddingTop: SPACE.md }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.text }}>Kuma</Text>
-            <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 1 }}>One line at rest, PRs and the next lift</Text>
-          </View>
-          <Toggle on={gymPlan.coach !== false} onToggle={() => setGymPlan((p) => ({ ...p, coach: p.coach === false, updatedAt: new Date().toISOString() }))} />
+        <View style={{ alignItems: 'center', gap: 2, paddingHorizontal: 36 /* own geometry: clears the corner index */ }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>{dayWhen}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.6, marginTop: 2 }}>{dayTitle}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>
+            {selDay === 'rest' ? 'Muscle grows while you recover' : `${plan.length} lifts · ${sets} sets`} · {splitName(gymPlan)}
+            {gymPlan.pending ? ' · new split next workout' : ''}
+          </Text>
         </View>
-      </View>
 
-      <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, padding: SPACE.md, gap: SPACE.md }}>
         <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
           {week.map((d, k) => {
             const on = k === sel;
@@ -114,42 +112,42 @@ export function GymModeCard() {
           })}
         </View>
 
-        {selDay === 'rest' ? (
-          <View style={{ alignItems: 'center', paddingVertical: SPACE.md }}>
-            <Text style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.white }}>Rest day</Text>
-            <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: SPACE.xs }}>Muscle grows while you recover.</Text>
-          </View>
-        ) : (
-          <>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={[TYPE.kicker, { color: colors.mutedHi }]}>{DN[sel]} · {dayName(gymPlan, selDay)} day</Text>
-              <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{plan.reduce((t, p) => t + p.sets, 0)} sets</Text>
-            </View>
-            <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden' }}>
-              {plan.map((p, k) => {
-                const ex = all.find((e) => e.id === p.exerciseId);
-                return (
-                  <View key={`${p.exerciseId}${k}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight list row */, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
-                    <Text style={{ width: 18, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted }}>{k + 1}</Text>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{ex?.l ?? p.exerciseId}</Text>
-                      <Text numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{ex?.muscle}</Text>
-                    </View>
-                    <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>{p.sets} × {p.reps}</Text>
+        {selDay !== 'rest' && (open ? (
+          // Tap the list to fold it back to one line (and the button back to Edit split).
+          <Pressable onPress={() => { haptic('tick'); setOpen(false); }} accessibilityRole="button" accessibilityLabel="Hide the lift list" feel="dim" style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden' }}>
+            {plan.map((p, k) => {
+              const ex = all.find((e) => e.id === p.exerciseId);
+              return (
+                <View key={`${p.exerciseId}${k}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight list row */, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{ex?.l ?? p.exerciseId}</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{ex?.muscle}</Text>
                   </View>
-                );
-              })}
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>{p.sets} × {p.reps}</Text>
+                </View>
+              );
+            })}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.xs, minHeight: 44, borderTopWidth: 1, borderTopColor: colors.border }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.mutedHi }}>Hide</Text>
+              <Icon name="chevU" size={12} color={colors.mutedHi} strokeWidth={2.4} />
             </View>
-            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-              <Btn label="Edit day" size="md" flex={1} onPress={() => { setEditing(false); setSheet('edit'); }} />
-              {liveDay ? (
-                <Btn kind="primary" size="md" flex={1} label="Back to Gym Mode" onPress={openGym} />
-              ) : (
-                <Btn kind="primary" size="md" flex={1} label={selDay === next ? 'Start Gym Mode' : `Start ${dayName(gymPlan, selDay)} instead`} onPress={() => start(selDay)} />
-              )}
-            </View>
-          </>
-        )}
+          </Pressable>
+        ) : (
+          <Pressable onPress={() => { haptic('tick'); setOpen(true); }} accessibilityRole="button" accessibilityLabel={`See all ${plan.length} lifts`} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 44 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.text }}>{preview}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.mutedHi }}>All {plan.length}</Text>
+            <Icon name="chevR" size={12} color={colors.mutedHi} strokeWidth={2.4} />
+          </Pressable>
+        ))}
+
+        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+          <Btn label={open && editDay ? 'Edit day' : 'Edit split'} size="md" flex={1} onPress={() => setSheet(open && editDay ? 'edit' : 'split')} />
+          {selDay !== 'rest' && (liveDay ? (
+            <Btn kind="primary" size="md" flex={1} label="Back to Gym Mode" onPress={openGym} />
+          ) : (
+            <Btn kind="primary" size="md" flex={1} label={selDay === next ? 'Start Gym Mode' : `Start ${dayName(gymPlan, selDay)} instead`} onPress={() => start(selDay)} />
+          ))}
+        </View>
       </View>
 
       {sheet === 'split' && <SplitSetupSheet onClose={() => setSheet(null)} />}
@@ -158,12 +156,12 @@ export function GymModeCard() {
           title={sheet === 'add' ? 'Add a lift' : `${dayName(gymPlan, editDay)} day`}
           sub={sheet === 'add' ? `Adds to your ${dayName(gymPlan, editDay)} day` : 'Saved to your account'}
           onClose={() => setSheet(sheet === 'add' ? 'edit' : null)}
-          footer={<Btn kind="primary" size="xl" label={sheet === 'add' ? 'Done adding' : 'Save day'} onPress={() => setSheet(sheet === 'add' ? 'edit' : null)} />}
+          footer={<Btn kind="primary" size="xl" label={sheet === 'add' ? 'Done adding' : 'Done'} onPress={() => setSheet(sheet === 'add' ? 'edit' : null)} />}
         >
           {sheet === 'add' ? (
             <LiftPickerList exclude={plan.map((p) => p.exerciseId)} actionLabel="Add" onPick={(e) => addDayLift(e.id)} />
           ) : (
-            <LivePlanEditor day={editDay} editing={editing} onEditing={setEditing} onAdd={() => setSheet('add')} />
+            <LivePlanEditor day={editDay} onAdd={() => setSheet('add')} />
           )}
         </LiteSheet>
       )}
