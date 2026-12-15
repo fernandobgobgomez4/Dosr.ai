@@ -18,7 +18,7 @@ import { useWinFeedback } from '../../components/winFeedback';
 import { useProgress, dayOffset } from '../../lib/progress/useProgress';
 import { BLADE_ORDER, statusWord, type BladeId } from '../../lib/progress/score';
 import { BLADE_BLURB, FIX_LABEL, FOCUS_TIP } from '../../lib/progress/copy';
-import { BladeGlyph, BLADE_NAME, bladeColor } from '../../components/progress/Shutter';
+import { BLADE_NAME, bladeColor } from '../../components/progress/Shutter';
 import { BodyChart, ConsistencyChart, FuelChart, HealthChart, RecoveryChart, StrengthChart } from '../../components/progress/BladeCharts';
 import { BodyMeasuresSheet, CheckInSheet, PastWeighInSheet, PSheet } from '../../components/progress/Sheets';
 import { DemographicsSheet } from '../../components/DemographicsSheet';
@@ -99,7 +99,8 @@ export default function BladePage() {
         </Pressable>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
-          <BladeGlyph id={id} score={on ? b.score : null} size={44} />
+          {/* The deck's colour dot, not the old shutter blade (E12). Back is the ‹ Progress link above, like Timeline and Photos. */}
+          <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: on ? c : colors.muted }} />
           <View style={{ flex: 1 }}>
             <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>{BLADE_NAME[id]}</Text>
             <Text style={{ color: !on ? colors.muted : isFocus || b.state === 'stale' ? colors.amber : c, fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.8 }}>

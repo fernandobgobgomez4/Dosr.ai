@@ -43,10 +43,10 @@ import { useProgressGrace } from '../../lib/progressGrace';
 
 const LB = 2.20462;
 type Prog = ReturnType<typeof useProgress>;
-type Area = 'strength' | 'body' | 'fuel' | 'stack';
+export type Area = 'strength' | 'body' | 'fuel' | 'stack';
 type Slot = Area | 'photo';
 const AREAS: Area[] = ['strength', 'body', 'fuel', 'stack'];
-const NAME: Record<Area, string> = { strength: 'Strength', body: 'Body', fuel: 'Fuel', stack: 'Stack' };
+export const NAME: Record<Area, string> = { strength: 'Strength', body: 'Body', fuel: 'Fuel', stack: 'Stack' };
 const STACK_BLURB = 'Doses taken on schedule over the last four weeks, and your latest blood work.';
 /** The deck turns every TURN ms; a touch holds it for HOLD ms. */
 const TURN = 9000;
@@ -62,7 +62,7 @@ const arrow = (d: number | null, unit = '') => (d == null || d === 0 ? 'Even thi
 const shortDate = (d: string) => parseLocalDate(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 // ── Each card's numbers ──────────────────────────────────────────────────────
-type CardData = {
+export type CardData = {
   id: Area;
   color: string;
   score: number | null;
@@ -78,7 +78,8 @@ type CardData = {
   prs: number;
 };
 
-function useDeck() {
+/** The four areas' numbers; also read by Share my week (E12). */
+export function useDeck() {
   const P = useProgress();
   const { accentKey } = useTheme();
   const today = P.input.today || localDateStr();
