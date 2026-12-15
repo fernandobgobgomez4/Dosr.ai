@@ -3,15 +3,24 @@
 
 export type RiskLevel = 'Low' | 'Medium' | 'High';
 
-/** A compound's risk only when someone actually rated it (E16); null = unrated, which shows no badge.
+/** A compound's risk only when someone actually rated it (E16, E17); null = unrated, which shows no badge.
  *  The library's own entries are always rated. Before E16, onboarding saved every name typed there as
  *  'Low' with nothing else filled in (cls '', desc '', hl '—', mg, SubQ): that exact shape reads as
  *  unrated, so an unknown compound is never shown as Low. */
-export function riskOf(c: { risk?: unknown; custom?: boolean; cls?: string; desc?: unknown; hl?: unknown; unit?: string; route?: string }): RiskLevel | null {
+export function riskOf(c: { id?: unknown; risk?: unknown; custom?: boolean; cls?: string; desc?: unknown; hl?: unknown; unit?: string; route?: string }): RiskLevel | null {
   const r = c.risk === 'Low' || c.risk === 'Medium' || c.risk === 'High' ? c.risk : null;
-  if (r === 'Low' && c.custom && !c.cls && !c.desc && c.hl === '—' && c.unit === 'mg' && c.route === 'SubQ') return null;
+  if (r !== 'Low' || !c.custom) return r;
+  if (!c.cls && !c.desc && c.hl === '—' && c.unit === 'mg' && c.route === 'SubQ') return null;
+  // Before E16 the add-compound form STARTED at Low, so a custom Low from then may be nobody's choice
+  // (E17, Command's call (b)): it reads as unrated. Custom ids are 1000 + Date.now() at creation.
+  // Medium and High always show; hiding a Low is the safe direction.
+  if (typeof c.id !== 'number' || c.id < FORM_LOW_CUTOFF) return null;
   return r;
 }
+
+/** When the form stopped defaulting to Low (E16 merged 12-15): custom Lows created before it read as unrated.
+ *  A 1.0.x app can still create a defaulted Low after this until it updates; that gap is accepted. */
+export const FORM_LOW_CUTOFF = 1000 + Date.UTC(2026, 11, 16);
 
 export type Compound = {
   id: number;
