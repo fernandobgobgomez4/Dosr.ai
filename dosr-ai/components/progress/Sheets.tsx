@@ -214,7 +214,7 @@ export function CheckInSheet({ last, editing, onSave, onClose }: { last?: CheckI
       photoId: photoId ?? clear(editing?.photoId),
     });
     haptic('success');
-    win.small({ title: editing ? 'Check-in updated' : 'Checked in', body: 'Your shutter just updated' });
+    win.small({ title: editing ? 'Check-in updated' : 'Checked in', body: 'Your Progress just updated' });
     onClose();
   };
 

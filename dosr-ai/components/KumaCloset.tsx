@@ -8,9 +8,9 @@
 // Outfits are data (lib/kuma.ts OUTFITS), their art in lib/kumaArt.ts (E8). The outfit's colour lights the
 // pod and the platform ring. Reduce Motion: no breathing, no slides, the
 // frost clears at once.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Text, View, useWindowDimensions } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Defs, Ellipse, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Pressable } from './Pressable';
@@ -18,6 +18,7 @@ import { Icon } from './Icon';
 import { Btn, BOLD, Sheet, SheetTitle, useKit, A } from './nutrition/kit';
 import { FROST, VAULT_ROOM, fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
+import { MOTION } from '../lib/motion';
 import { stopLoop, useCalmMotion } from '../lib/useCalmMotion';
 import { useFoodLogs, useLiftSessions, useDoses, useStack, useBodyLogs, useGymSetup } from '../lib/AppDataContext';
 import { useCheckIns } from '../lib/progress/checkins';
@@ -146,7 +147,11 @@ export function useKumaCloset(owner = false) {
 
 // ── Motion ──────────────────────────────────────────────────────────────────
 const EASE_OUT = Easing.bezier(0.2, 0.8, 0.2, 1);
-const SLIDE_MS = 550;
+// A pod growing into the centre (E12: was 550 ms, which read as slow once the track follows the finger).
+const SLIDE_MS = MOTION.duration.base;
+/** A swipe past this share of a step (or a flick) moves one pod; the track settles on the snappy spring. */
+const STEP_COMMIT = 0.22;
+const FLICK = 450;
 const THAW_MS = 1600;
 const POD_W = 150;
 const POD_H = 286;
@@ -271,7 +276,8 @@ function Stage({ w, h, color, art, size }: { w: number; h: number; color: string
 // when it's open (the centre one breathes slowly). A locked pod is a CRYO pod (E36): cold light behind a
 // blurred navy silhouette (you can make out the shape, not the outfit), ice thick at the bottom and rimed
 // at the edges, a few fracture lines, a cyan rim. Earning one thaws the ice over 1.6 s.
-function Pod({ o, index, open, centre, near, worn, fresh, calm, onPress }: { o: Outfit; index: number; open: boolean; centre: boolean; near: boolean; worn: boolean; fresh: boolean; calm: boolean; onPress: () => void }) {
+// Memoised with a stable onPick (E12): moving the centre re-renders the 3–4 pods whose light changes, not all 12.
+const Pod = React.memo(function Pod({ o, index, open, centre, near, worn, fresh, calm, onPick }: { o: Outfit; index: number; open: boolean; centre: boolean; near: boolean; worn: boolean; fresh: boolean; calm: boolean; onPick: (i: number) => void }) {
   const k = useKit();
   const art = outfitArt(o.id, 'proud');
   const pro = o.rule === 'pro';
@@ -299,7 +305,7 @@ function Pod({ o, index, open, centre, near, worn, fresh, calm, onPress }: { o: 
   const state = open ? (worn ? 'wearing' : 'earned') : pro ? 'Pro' : `locked, earned by ${UNLOCKS[o.rule as keyof typeof UNLOCKS].how}`;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => onPick(index)}
       accessibilityRole="button"
       accessibilityState={{ selected: centre }}
       accessibilityLabel={`${o.name}, ${state}${fresh ? ', new' : ''}`}
@@ -395,7 +401,7 @@ function Pod({ o, index, open, centre, near, worn, fresh, calm, onPress }: { o: 
       </Animated.View>
     </Pressable>
   );
-}
+});
 
 // ── The sheet ───────────────────────────────────────────────────────────────
 export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onAsk: () => void; focus?: OutfitId | null }) {
@@ -436,13 +442,25 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const STEP = POD_W + POD_GAP;
   const page = useSharedValue(screen === 1 ? -W : 0);
-  const track = useSharedValue((W - POD_W) / 2 - idx * (POD_W + POD_GAP));
+  const track = useSharedValue((W - POD_W) / 2 - idx * STEP);
+  // The UI thread's copy of where we are, so the swipe can follow the finger without a JS round trip (E12).
+  const scr = useSharedValue<number>(screen);
+  const cur = useSharedValue(idx);
+  // A swipe already springs the track/page to its target on the UI thread; the effect then only syncs state.
+  const fromSwipe = useRef<{ screen: number; idx: number } | null>(null);
   useEffect(() => {
-    const t = (v: number) => (calm ? v : withTiming(v, { duration: SLIDE_MS, easing: EASE_OUT }));
+    scr.value = screen;
+    cur.value = idx;
+    // Skip only the render that lands exactly on the swipe's own target; anything else animates as a tap would.
+    const sw = fromSwipe.current;
+    fromSwipe.current = null;
+    if (sw && sw.screen === screen && sw.idx === idx) return;
+    const t = (v: number) => (calm ? v : withSpring(v, MOTION.spring.snappy));
     page.value = t(screen === 1 ? -W : 0);
-    track.value = t((W - POD_W) / 2 - idx * (POD_W + POD_GAP));
-  }, [screen, idx, W, calm, page, track]);
+    track.value = t((W - POD_W) / 2 - idx * STEP);
+  }, [screen, idx, W, STEP, calm, page, track, scr, cur]);
   const pageStyle = useAnimatedStyle(() => ({ transform: [{ translateX: page.value }] }));
   const trackStyle = useAnimatedStyle(() => ({ transform: [{ translateX: track.value }] }));
 
@@ -452,23 +470,98 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
     setScreen(1);
   };
   const goPlatform = () => { haptic('light'); setScreen(0); };
-  const step = (d: number) => setIdx((i) => {
-    const n = Math.max(0, Math.min(OUTFITS.length - 1, i + d));
-    if (n !== i) haptic('tick');
-    return n;
-  });
-  // Swipe: on the platform, left opens the vault; in the vault, left/right moves the carousel.
-  const swipe = Gesture.Pan()
-    .runOnJS(true)
-    .activeOffsetX([-16, 16])
-    .failOffsetY([-12, 12])
-    .onEnd((e) => {
-      if (Math.abs(e.translationX) < 36) return;
-      if (screen === 0) { if (e.translationX < 0) goVault(); return; }
-      // Right from the first pod goes back to the platform.
-      if (e.translationX > 0 && idx === 0) { goPlatform(); return; }
-      step(e.translationX < 0 ? 1 : -1);
-    });
+  // Swipe results, called from the UI thread. Stable wrappers over the latest closures, so the gesture is built once.
+  const latest = useRef({ goVault, goPlatform });
+  latest.current = { goVault, goPlatform };
+  const latestIdx = useRef(idx);
+  latestIdx.current = idx;
+  const swipedTo = useCallback((to: 'vault' | 'platform' | number) => {
+    // Into the vault the effect still runs: it re-aims the same page spring and brings the track to the worn pod.
+    if (to === 'vault') latest.current.goVault();
+    else if (to === 'platform') { fromSwipe.current = { screen: 0, idx: latestIdx.current }; latest.current.goPlatform(); }
+    else { fromSwipe.current = { screen: 1, idx: to }; haptic('tick'); setIdx(to); }
+  }, []);
+  // Swipe: on the platform, left opens the vault; in the vault, left/right moves the carousel; right from the
+  // first pod goes back to the platform. The track and the page follow the finger (UI thread), then settle on
+  // the snappy spring carrying the finger's speed. Past the ends it gives a little and springs back.
+  const last = OUTFITS.length - 1;
+  // The finger moves things from where they ARE when the pan starts (a running settle is caught mid-flight,
+  // no snap), and the end picks the pod nearest where the track actually sits, plus one for a flick.
+  const startTrack = useSharedValue(0);
+  const startPage = useSharedValue(0);
+  const tx0 = useSharedValue(0);
+  // 1 while the finger is pulling the page back toward the platform (first pod), 0 while it moves the pods.
+  const pulling = useSharedValue(0);
+  const swipe = useMemo(() => {
+    const settle = (v: number, velocity: number) => {
+      'worklet';
+      return calm ? v : withSpring(v, { ...MOTION.spring.snappy, velocity });
+    };
+    const slot = (i: number) => {
+      'worklet';
+      return (W - POD_W) / 2 - i * STEP;
+    };
+    return Gesture.Pan()
+      .activeOffsetX([-8, 8])
+      .failOffsetY([-12, 12])
+      .onStart((e) => {
+        'worklet';
+        startTrack.value = track.value;
+        startPage.value = page.value;
+        tx0.value = e.translationX;
+        pulling.value = 0;
+      })
+      .onUpdate((e) => {
+        'worklet';
+        const dx = e.translationX - tx0.value;
+        if (scr.value === 0) {
+          const p = startPage.value + dx;
+          page.value = p > 0 ? p * 0.2 : Math.max(-W, p);
+          return;
+        }
+        // On the first pod a pull to the right moves the page back toward the platform; the track stays put.
+        const t = startTrack.value + dx;
+        if (cur.value === 0 && t > slot(0)) {
+          pulling.value = 1;
+          track.value = slot(0);
+          page.value = Math.min(0, startPage.value + (t - slot(0)));
+          return;
+        }
+        pulling.value = 0;
+        // Past either end the track gives a little (a quarter of the pull) and springs back on release.
+        track.value = t < slot(last) ? slot(last) + (t - slot(last)) * 0.25 : t > slot(0) ? slot(0) + (t - slot(0)) * 0.25 : t;
+      })
+      .onEnd((e) => {
+        'worklet';
+        const vx = e.velocityX;
+        const flick = Math.abs(vx) > FLICK;
+        if (scr.value === 0) {
+          const go = page.value < -W * 0.25 || (flick && vx < 0);
+          page.value = settle(go ? -W : 0, vx);
+          if (go) { scr.value = 1; runOnJS(swipedTo)('vault'); }
+          return;
+        }
+        if (pulling.value === 1) {
+          const back = page.value > -W * 0.75 || (flick && vx > 0);
+          page.value = settle(back ? 0 : -W, vx);
+          track.value = settle(slot(0), 0);
+          if (back) { scr.value = 0; runOnJS(swipedTo)('platform'); }
+          return;
+        }
+        const at = ((W - POD_W) / 2 - track.value) / STEP;
+        let n = Math.round(at);
+        if (flick) n = vx < 0 ? Math.max(n, Math.floor(at) + 1) : Math.min(n, Math.ceil(at) - 1);
+        else {
+          // A slow drag past STEP_COMMIT moves one pod the way the finger went, measured from where this pan started.
+          const s0 = ((W - POD_W) / 2 - startTrack.value) / STEP;
+          if (Math.abs(at - s0) > STEP_COMMIT && n === Math.round(s0)) n = at > s0 ? n + 1 : n - 1;
+        }
+        n = Math.max(0, Math.min(last, n));
+        page.value = settle(-W, 0);
+        track.value = settle(slot(n), vx);
+        if (n !== cur.value) { cur.value = n; runOnJS(swipedTo)(n); }
+      });
+  }, [W, STEP, calm, last, page, track, scr, cur, swipedTo, startTrack, startPage, tx0, pulling]);
 
   const sel = OUTFITS[idx];
   const selOpen = isOpen(sel);
@@ -490,6 +583,9 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
     if (selOpen) { if (!selWorn) { haptic('tick'); wear(sel.id); } return; }
     act();
   };
+  const pickRef = useRef<(i: number) => void>(() => {});
+  pickRef.current = (i) => { if (i === idx) podTap(); else { haptic('tick'); setIdx(i); } };
+  const onPick = useCallback((i: number) => pickRef.current(i), []);
   const stateLabel = selOpen ? (selWorn ? 'WEARING' : 'EARNED') : selPro ? 'PRO' : 'LOCKED';
   const stateColor = selOpen ? (selWorn ? k.accent : A.muted) : selPro ? A.amber : A.muted;
   const desc = selOpen ? sel.line : selPro ? `${sel.line} Pro also opens all six earned outfits.` : `Earned by ${UNLOCKS[sel.rule as keyof typeof UNLOCKS].how}. ${sel.line}`;
@@ -536,7 +632,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
                       worn={closet.wearing === o.id}
                       fresh={!!freshAtOpen?.includes(o.id)}
                       calm={calm}
-                      onPress={() => { if (i === idx) podTap(); else { haptic('tick'); setIdx(i); } }}
+                      onPick={onPick}
                     />
                   ))}
                 </Animated.View>
