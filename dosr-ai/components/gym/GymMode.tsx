@@ -816,7 +816,10 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
   // Drag to reorder from the grip on the left. Live workout = today only; planner = the plan.
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const dy = useSharedValue(0);
-  const rowH = useSharedValue(84);
+  // Each row's measured height (rows differ: a finished row has no steppers, steppers can wrap), and
+  // the dragged row's height, which is how far its neighbours slide (E19).
+  const heights = useSharedValue<number[]>([]);
+  const dragH = useSharedValue(0);
   // On a drop every row snaps to translate 0 with no spring, in the same frame the list re-orders, so
   // nothing slides twice (the live workout re-renders through its store before React clears the drag).
   const settling = useSharedValue(0);
@@ -849,13 +852,14 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
           const shift = !drag || k === drag.from ? 0 : drag.from < drag.to && k > drag.from && k <= drag.to ? -1 : drag.from > drag.to && k >= drag.to && k < drag.from ? 1 : 0;
           const name = ex?.l ?? r.id;
           return (
-            <DragRow key={`${r.id}:${rows.slice(0, k).filter((x) => x.id === r.id).length}`} active={drag?.from === k} shift={shift} dy={dy} rowH={rowH} settling={settling} onLayoutH={k === 0 ? (h) => { rowH.value = h; } : undefined} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm, paddingVertical: SPACE.md, paddingRight: SPACE.md, paddingLeft: SPACE.xs, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : finished ? `${lift}14` : colors.card }}>
+            <DragRow key={`${r.id}:${rows.slice(0, k).filter((x) => x.id === r.id).length}`} active={drag?.from === k} shift={shift} dy={dy} dragH={dragH} settling={settling} onLayoutH={(h) => { const next = heights.value.slice(0, rows.length); next[k] = h; heights.value = next; }} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm, paddingVertical: SPACE.md, paddingRight: SPACE.md, paddingLeft: SPACE.xs, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : finished ? `${lift}14` : colors.card }}>
               {rows.length > 1 ? (
                 <DragHandle
                   index={k}
                   count={rows.length}
                   dy={dy}
-                  rowH={rowH}
+                  heights={heights}
+                  dragH={dragH}
                   label={`Move ${name}`}
                   onStart={(at) => { haptic('tick'); setDrag({ from: at, to: at }); }}
                   onTarget={(t) => { haptic('tick'); setDrag((d) => (d && d.to !== t ? { ...d, to: t } : d)); }}
@@ -912,17 +916,17 @@ function Stepper({ label, value, onDown, onUp }: { label: string; value: number;
 }
 
 /** A plan row that lifts and follows the finger while dragged; the others glide aside by one slot. */
-function DragRow({ active, shift, dy, rowH, settling, onLayoutH, style, children }: { active: boolean; shift: number; dy: SharedValue<number>; rowH: SharedValue<number>; settling: SharedValue<number>; onLayoutH?: (h: number) => void; style: object; children: React.ReactNode }) {
+function DragRow({ active, shift, dy, dragH, settling, onLayoutH, style, children }: { active: boolean; shift: number; dy: SharedValue<number>; dragH: SharedValue<number>; settling: SharedValue<number>; onLayoutH?: (h: number) => void; style: object; children: React.ReactNode }) {
   const a = useAnimatedStyle(() => ({
     transform: [
-      { translateY: settling.value ? 0 : active ? dy.value : withSpring(shift * rowH.value, MOTION.spring.snappy) },
+      { translateY: settling.value ? 0 : active ? dy.value : withSpring(shift * dragH.value, MOTION.spring.snappy) },
       { scale: settling.value ? 1 : withTiming(active ? 1.02 : 1, { duration: MOTION.duration.fast }) },
     ],
-    zIndex: active ? 2 : 0,
-    shadowOpacity: active ? 0.35 : 0,
+    zIndex: active && !settling.value ? 2 : 0,
+    shadowOpacity: active && !settling.value ? 0.35 : 0,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
-    elevation: active ? 6 : 0,
+    elevation: active && !settling.value ? 6 : 0,
   }));
   return (
     <Animated.View onLayout={onLayoutH ? (e) => onLayoutH(e.nativeEvent.layout.height) : undefined} style={[style, a]}>
@@ -932,7 +936,7 @@ function DragRow({ active, shift, dy, rowH, settling, onLayoutH, style, children
 }
 
 /** The grip on an editing row: drag it up or down to move the lift. */
-function DragHandle({ index, count, dy, rowH, label, onStart, onTarget, onDrop }: { index: number; count: number; dy: SharedValue<number>; rowH: SharedValue<number>; label: string; onStart: (i: number) => void; onTarget: (t: number) => void; onDrop: (from: number, to: number) => void }) {
+function DragHandle({ index, count, dy, heights, dragH, label, onStart, onTarget, onDrop }: { index: number; count: number; dy: SharedValue<number>; heights: SharedValue<number[]>; dragH: SharedValue<number>; label: string; onStart: (i: number) => void; onTarget: (t: number) => void; onDrop: (from: number, to: number) => void }) {
   const { colors } = useTheme();
   const target = useSharedValue(index);
   const pan = useMemo(
@@ -943,11 +947,21 @@ function DragHandle({ index, count, dy, rowH, label, onStart, onTarget, onDrop }
         .onStart(() => {
           target.value = index;
           dy.value = 0;
+          dragH.value = heights.value[index] ?? 84;
           runOnJS(onStart)(index);
         })
         .onUpdate((e) => {
           dy.value = e.translationY;
-          const t = Math.max(0, Math.min(count - 1, index + Math.round(e.translationY / Math.max(1, rowH.value))));
+          // Where the dragged row's centre is, against every other row's real middle.
+          const hs = heights.value;
+          const h = (j: number) => hs[j] ?? 84;
+          let top = 0;
+          const tops: number[] = [];
+          for (let j = 0; j < count; j++) { tops.push(top); top += h(j); }
+          const c = tops[index] + h(index) / 2 + e.translationY;
+          let t = index;
+          for (let j = index + 1; j < count; j++) if (c > tops[j] + h(j) / 2) t = j;
+          for (let j = index - 1; j >= 0; j--) if (c < tops[j] + h(j) / 2) t = j;
           if (t !== target.value) {
             target.value = t;
             runOnJS(onTarget)(t);
@@ -964,7 +978,7 @@ function DragHandle({ index, count, dy, rowH, label, onStart, onTarget, onDrop }
             runOnJS(onDrop)(index, index);
           }
         }),
-    [index, count, dy, rowH, target, onStart, onTarget, onDrop],
+    [index, count, dy, heights, dragH, target, onStart, onTarget, onDrop],
   );
   return (
     <GestureDetector gesture={pan}>
