@@ -31,6 +31,7 @@ import { vialDrawText } from './SyringeBody';
 import { searchCompounds } from '../lib/compoundSearch';
 import { type CustomCompound, type Protocol, useDoses, useFoodSetup } from '../lib/AppDataContext';
 import { daysBetween, localDateStr, parseLocalDate } from '../lib/dates';
+import { useStreak } from '../lib/useStreak';
 import {
   INJECTION_SITES,
   DEFAULT_REST,
@@ -202,6 +203,9 @@ export function LogModal({
   const [siteTouched, setSiteTouched] = useState(!!prefillSite);
   const [doseHint, setDoseHint] = useState('');
   const [done, setDone] = useState(false);
+  // "streak extended" only when this dose really moves the streak (E14): a back-dated dose, or a second log today, doesn't.
+  const { streak, streakWith } = useStreak();
+  const [extended, setExtended] = useState(false);
   const [screen, setScreen] = useState<'form' | 'compounds' | 'map'>('form');
   const formShown = screen === 'form';
   // The form's last height on screen, so it keeps the same scroll frame while hidden.
@@ -451,6 +455,7 @@ export function LogModal({
     haptic('double');
     setDone(true);
     const dose = { id: Date.now(), ...f, ...(whenTouched ? {} : { date: localDateStr(), time: nowHHMM() }), siteId };
+    setExtended(streakWith(dose as Parameters<typeof streakWith>[0]) > streak);
     if (fromVial) setVialCount(left(fromVial));
     // The vial gives its dose in the same step the dose is saved (audit 11-18): before, it was
     // taken at once and the dose saved 2 s later, so a kill in between emptied the vial for a
@@ -585,7 +590,8 @@ export function LogModal({
                       <View style={{ flex: 1 }}>
                         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowName, { color: colors.white }]}>{c.name}</Text>
                         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowMeta, { color: colors.mutedHi }]}>
-                          {(meta?.l || c.cat)} · {c.cls} · {c.unit}
+                          {/* Empty parts are dropped, so a custom compound never shows "Other ·  · mg" (E14). */}
+                          {[meta?.l || c.cat, c.cls, c.unit].filter(Boolean).join(' · ')}
                         </Text>
                       </View>
                     </Pressable>
@@ -712,7 +718,7 @@ export function LogModal({
               </View>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doneTitle, { color: colors.white }]}>Nice work!</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doneSub, { color: colors.em }]}>
-                +1 dose{site ? ` · ${shortName(site)}` : ''} · streak extended
+                +1 dose{site ? ` · ${shortName(site)}` : ''}{extended ? ' · streak extended' : ''}
               </Text>
               {vialCount !== null && (
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doneSub, { color: colors.mutedHi, marginTop: SPACE.xs }]}>

@@ -12,6 +12,7 @@ import { capColor } from '../VialGlyph';
 import { useTheme } from '../../lib/ThemeContext';
 import { useDepth } from '../../lib/depth';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { inkOn } from '../nutrition/kit';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { dosesLeft, type Vial } from '../../lib/vials';
 import type { Protocol } from '../../lib/AppDataContext';
@@ -183,7 +184,7 @@ function DayCell({ state, color, today }: { state: DayState; color: string; toda
     case 'logged':
       return (
         <View style={[base, { backgroundColor: color }]}>
-          <Icon name="check" size={10} color="#000" strokeWidth={3.2} />
+          <Icon name="check" size={10} color={inkOn(color)} strokeWidth={3.2} />
         </View>
       );
     case 'missed':

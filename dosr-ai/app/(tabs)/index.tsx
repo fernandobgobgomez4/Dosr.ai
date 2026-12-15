@@ -88,6 +88,7 @@ import { LIFT_EXERCISES } from '../../lib/lifts';
 import { routeFor } from '../../lib/liftLoaders';
 import { HowOftenSheet, firstUnscheduled, freqId, withFreq } from '../../components/stacks/HowOften';
 import { track } from '../../lib/analytics';
+import { useOnAccent } from '../../components/nutrition/kit';
 
 // ── Screen ───────────────────────────────────────────────────────────────────
 // Notification taps already acted on (one launch can replay the same response).
@@ -108,6 +109,7 @@ const normName = (n: string | undefined) => (n || '').toLowerCase().trim();
 
 export default function HomeScreen() {
   const { colors, accentKey } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const router = useRouter();
   const { doses } = useDoses();
   const { protocols, customCompounds, updateProtocol } = useStack();
@@ -979,7 +981,7 @@ export default function HomeScreen() {
                 onPress={goStacks}
                 style={{ height: 50, borderRadius: RADIUS.lg, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.black, color: '#000' }}>Add a stack</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.black, color: onAccent }}>Add a stack</Text>
               </Pressable>
             </View>
             <View style={{ marginTop: SPACE.sm }}>

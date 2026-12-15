@@ -27,6 +27,7 @@ import { STREAK_TIERS, streakTier } from '../../lib/streak';
 import { localDateStr } from '../../lib/dates';
 import { useReminderSetting } from '../../lib/reminderSettings';
 import { photoAddedDay } from '../../lib/lifts';
+import { useOnAccent } from '../nutrition/kit';
 
 export function FirstWeekCard({ onLog }: { onLog: () => void }) {
   const [profile] = useProfile();
@@ -49,6 +50,7 @@ export function FirstWeekCard({ onLog }: { onLog: () => void }) {
  */
 function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: string; onLog: () => void }) {
   const { colors, themeKey } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const router = useRouter();
   const { doses, siteLogs } = useDoses();
   const { weights, symptomEntries, progressPhotos } = useBodyLogs();
@@ -176,7 +178,7 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
             scaleTo={0.96}
             style={[styles.logBtn, { backgroundColor: colors.em }]}
           >
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={styles.logBtnT}>Log it</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.logBtnT, { color: onAccent }]}>Log it</Text>
           </Bounce>
         )}
       </View>
@@ -278,7 +280,7 @@ const styles = StyleSheet.create({
   hero: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginTop: SPACE.md },
   heroT: { fontSize: SIZE.lg, lineHeight: 21, fontFamily: fonts.extrabold, letterSpacing: -0.4 },
   logBtn: { height: 34, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
-  logBtnT: { fontSize: SIZE.sm, fontFamily: fonts.bold, color: '#000' },
+  logBtnT: { fontSize: SIZE.sm, fontFamily: fonts.bold },
   ladderRow: { flexDirection: 'row', justifyContent: 'space-between' },
   mono: { fontSize: SIZE.xs, fontFamily: fonts.mono },
   pips: { flexDirection: 'row', gap: SPACE.xs, marginTop: SPACE.sm },

@@ -18,6 +18,7 @@ import { C, RADIUS, SIZE, SPACE, fonts } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
 import type { Dose } from '../lib/streak';
+import { useOnAccent } from './nutrition/kit';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
@@ -52,6 +53,7 @@ export default function ShareCard({
   onClose: () => void;
 }) {
   const { colors, accent } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const { nickname } = useAppData();
   const { width: screenW } = useWindowDimensions();
   const [withName, setWithName] = useState(false);
@@ -199,7 +201,7 @@ export default function ShareCard({
                   alignItems: withName ? 'flex-end' : 'flex-start',
                 }}
               >
-                <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: withName ? '#04110b' : colors.mutedHi }} />
+                <View style={{ width: 18, height: 18, borderRadius: RADIUS.pill, backgroundColor: withName ? onAccent : colors.mutedHi }} />
               </View>
               <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.text }}>Include my name on the card</Text>
             </Pressable>
@@ -213,7 +215,7 @@ export default function ShareCard({
             haptic={null}
             style={{ width: '100%', backgroundColor: colors.em, minHeight: 50, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.7 : 1 }}
           >
-            <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2, color: '#04110b' }}>{busy ? 'Sharing…' : 'Share'}</Text>
+            <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2, color: onAccent }}>{busy ? 'Sharing…' : 'Share'}</Text>
           </Bounce>
           <Text style={{ fontSize: SIZE.xs, lineHeight: 15, fontFamily: fonts.regular, color: colors.muted, textAlign: 'center' }}>
             {captureRef ? 'Instagram story, Reddit, or save to Photos.' : 'Shares the card as text in this build; the image comes with the next app update.'}

@@ -87,10 +87,12 @@ const REQUEST_ENDPOINT = 'https://formsubmit.co/ajax/352cae952f8cca65e244f226cf4
 const RISK_OPTIONS: ('Low' | 'Medium' | 'High')[] = ['Low', 'Medium', 'High'];
 const UNIT_OPTIONS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 
+// Risk is a safety signal: its colours are fixed (E14), never the accent, so Low can't turn red on
+// Crimson or match Medium on Amber. Low is the static green from the base palette.
 function riskColors(risk: string, colors: any) {
   if (risk === 'High') return { bg: colors.redDim, fg: colors.red, line: colors.redLine };
   if (risk === 'Medium') return { bg: colors.amberDim, fg: colors.amber, line: colors.amberLine };
-  return { bg: colors.emDim, fg: colors.em, line: colors.emLine };
+  return { bg: C.emDim, fg: C.em, line: C.emLine };
 }
 
 // Merges COMPOUND_DETAILS with fallbacks so every compound renders the full
@@ -1065,7 +1067,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                   letterSpacing: -0.05,
                 }}
               >
-                This is your custom compound. Only the details you entered are shown — DOSR has no
+                This is your custom compound. Only the details you entered are shown — DOSR-AI has no
                 catalogue data for it, so mechanism, dosing and effects stay blank unless you add
                 them.
               </Text>
@@ -1358,7 +1360,7 @@ function CustomCompoundSheet({
                   <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
                     {RISK_OPTIONS.map((r) => {
                       const tint =
-                        r === 'High' ? colors.red : r === 'Medium' ? colors.amber : colors.em;
+                        r === 'High' ? colors.red : r === 'Medium' ? colors.amber : C.em; // fixed risk colours, never the accent (E14)
                       return (
                         <Chip
                           key={r}

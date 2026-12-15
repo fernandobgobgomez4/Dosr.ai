@@ -9,6 +9,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../lib/theme';
 import { Icon } from './Icon';
+import { useOnAccent } from './nutrition/kit';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -43,6 +44,7 @@ export function TimePickerField({
   notAfterNow?: boolean;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const [open, setOpen] = useState(false);
   const { h, m } = parse(value);
 
@@ -179,7 +181,7 @@ export function TimePickerField({
                 onPress={() => setOpen(false)}
                 style={{ marginTop: SPACE.lg, backgroundColor: colors.em, borderRadius: RADIUS.md, paddingVertical: SPACE.lg, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
+                <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.13 }}>
                   Done
                 </Text>
               </Pressable>

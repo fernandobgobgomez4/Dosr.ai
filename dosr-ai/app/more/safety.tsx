@@ -50,6 +50,7 @@ import { MOTION } from '../../lib/motion';
 import { Backdrop } from '../../components/Backdrop';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
+import { useOnAccent } from '../../components/nutrition/kit';
 const avg = (list: SymptomEntry[]) =>
   list.length === 0 ? 0 : list.reduce((s, e) => s + e.severity, 0) / list.length;
 const sevC = (s: number) => (s >= 7 ? '#ef4444' : s >= 4 ? '#fbbf24' : '#10b981');
@@ -265,6 +266,7 @@ function LogSymptomSheet({
   onSave: (e: SymptomEntry) => void;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const { customSymptoms, addCustomSymptom } = useAppData();
   const { doses } = useDoses();
   const win = useWinFeedback();
@@ -757,7 +759,7 @@ function LogSymptomSheet({
                     onPress={save}
                     style={{ backgroundColor: colors.em, paddingVertical: SPACE.lg, minHeight: 52, justifyContent: 'center', borderRadius: RADIUS.md, alignItems: 'center', marginTop: SPACE.xs }}
                   >
-                    <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
+                    <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.13 }}>
                       Save Entry
                     </Text>
                   </Bounce>
@@ -1173,6 +1175,7 @@ function ClearConfirmSheet({
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function SymptomsScreen() {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const router = useRouter();
   const { clearSymptomEntries, customSymptoms } = useAppData();
   const { symptomEntries, setSymptomEntries, addSymptomEntry } = useBodyLogs();
@@ -1431,8 +1434,8 @@ export default function SymptomsScreen() {
               gap: SPACE.sm,
             }}
           >
-            <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
-            <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.115 }}>
+            <Icon name="plus" size={15} color={onAccent} strokeWidth={2.5} />
+            <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.115 }}>
               Log symptom
             </Text>
           </Pressable>

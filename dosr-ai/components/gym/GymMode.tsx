@@ -21,9 +21,9 @@ import { RestPill } from '../lifts/RestPill';
 import { useBottomChromeHidden } from '../Mascot';
 import { useKumaWearing } from '../KumaCloset';
 import { outfitArt } from '../../lib/kumaArt';
-import { A, Btn, IconBtn, useKit, useOnAccent } from '../nutrition/kit';
+import { Btn, IconBtn, inkOn, useKit, useOnAccent } from '../nutrition/kit';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, partAccents, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
+import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useLiftSessions, usePrefs, useGymSetup, useBodyLogs } from '../../lib/AppDataContext';
 import { useLocalUserId, scopedKey } from '../../lib/localUserId';
@@ -79,10 +79,10 @@ const POSE = {
 };
 type Pose = keyof typeof POSE;
 
-/** Ink on a lift-colour fill: white on rose (dark ink is under 4.5:1 there), else the kit's dark ink. */
+/** Ink on a lift-colour fill, by contrast against that colour (E14), not by its name. */
 function useOnLift() {
   const { accentKey } = useTheme();
-  return partAccents(accentKey).lift === 'rose' ? '#ffffff' : A.ink;
+  return inkOn(partColors(accentKey).lift);
 }
 
 function useUnits() {

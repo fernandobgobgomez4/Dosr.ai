@@ -45,7 +45,7 @@ import ShareCard from './ShareCard';
 import { SyringeStrip, useLastDraw } from './SyringeBody';
 import { AccentDot } from './AccentDot';
 import { useTheme } from '../lib/ThemeContext';
-import { A, useOnAccent } from './nutrition/kit';
+import { inkOn, useOnAccent } from './nutrition/kit';
 import { useOpenMount } from '../lib/useOpenMount';
 import { CARD_DEPTH, heroGlow } from '../lib/depth';
 import { ACCENTS, PICKABLE_THEMES, SIZE, THEMES, fonts, type AccentKey, SPACE } from '../lib/theme';
@@ -83,10 +83,11 @@ function useLabScale() {
 // What just opened, with where it lives. Every line is a shipped gate.
 const UNLOCKED: [string, string, IconName][] = [
   // Pro's real cap: 100 a day (coach-reply PRO_COACH_DAILY_LIMIT, the paywall's own line) (C4 #19).
-  ['Coach · 100 a day', 'MORE › COACH · UP FROM 3 A DAY', 'comment'],
-  ['Pins · all of them', 'EVERY ENTRY, FROM #1 ON', 'clock'],
+  ['Coach · 100 a day', 'ASK KUMA · UP FROM 3 A DAY', 'comment'],
+  // History is free (D20); Progress is what Pro opens (E27). Places named as they are in 1.1 (E14).
+  ['Progress · all four areas', 'PROGRESS TAB · ALL FOUR CARDS', 'trend'],
   ['Stacks & bloodwork · unlimited', 'STACKS · LIBRARY · LABS', 'flask'],
-  ['Export', 'PROFILE › EXPORT · CSV & JSON', 'upload'],
+  ['Export', 'YOU › EXPORT · CSV & JSON', 'upload'],
 ];
 
 // The lift example on the done screen: a bar and a 45 (or 20) each side.
@@ -332,7 +333,6 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                             {s}
                           </Text>
                         </View>
-                        <Icon name="chevR" size={14 * k} color={colors.muted} strokeWidth={2} />
                       </View>
                     ))}
                   </Animated.View>
@@ -700,8 +700,8 @@ const Preview = React.memo(function Preview({
 }) {
   const a = ACCENTS[accentKey];
   const { themeKey } = useTheme();
-  // The accent being tried, not the applied one: the kit's rule on it, white on Crimson (C4 #21).
-  const onA = accentKey === 'rose' ? '#ffffff' : A.ink;
+  // The accent being tried, not the applied one: the kit's contrast rule on it (C4 #21, E14).
+  const onA = inkOn(a.base);
   // No dip on a pick (Fernando 10-13): the card just takes the new colours.
   return (
     <Animated.View

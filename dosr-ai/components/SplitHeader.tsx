@@ -21,6 +21,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { RADIUS, SIZE, SPACE, fonts, TEXT_SCALE_CAP, TYPE } from '../lib/theme';
 import { CARD_DEPTH } from '../lib/depth';
+import { useOnAccent } from './nutrition/kit';
 
 export type SplitOption<T extends string> = { id: T; label: string; icon: IconName };
 
@@ -49,8 +50,8 @@ export function SplitSwitch<T extends string>({
   /** Shared by screens that are two halves of one switch (separate routes). */
   group?: string;
 }) {
-  const { colors, accentKey } = useTheme();
-  const onAccent = accentKey === 'rose' ? '#fff' : '#000';
+  const { colors } = useTheme();
+  const onAccent = useOnAccent(); // by contrast, not by name (E14)
   const idx = Math.max(0, options.findIndex((o) => o.id === value));
   const [half, setHalf] = useState(0);
   const pos = useSharedValue(idx);

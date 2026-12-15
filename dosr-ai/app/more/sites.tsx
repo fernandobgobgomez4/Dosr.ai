@@ -52,6 +52,7 @@ import { useRecordDose } from '../../lib/useRecordDose';
 import { useFirstDosePaywall } from '../../lib/useFirstDosePaywall';
 
 import { AppTextInput, FocusBox, fieldStyle, fieldLabel } from '../../components/Input';
+import { useOnAccent } from '../../components/nutrition/kit';
 const routeColor = (route: string) => (route === 'IM' ? C.violet : C.cyan);
 
 
@@ -149,6 +150,7 @@ function SelectedSiteCard({
   onClose: () => void;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const col = SITE_STATE_COLOR[stat.state];
   const [showAll, setShowAll] = useState(false);
   const history = [...logs].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -359,8 +361,8 @@ function SelectedSiteCard({
         onPress={onLog}
         style={{ backgroundColor: colors.em, borderRadius: RADIUS.md, paddingVertical: SPACE.lg, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.xs }}
       >
-        <Icon name="plus" size={15} color="#000" strokeWidth={2.5} />
-        <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.12 }}>
+        <Icon name="plus" size={15} color={onAccent} strokeWidth={2.5} />
+        <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.12 }}>
           Log injection here
         </Text>
       </Pressable>
@@ -874,6 +876,7 @@ function SiteLogModal({
 // ── Screen ───────────────────────────────────────────────────────────────────
 export default function SiteTrackerScreen() {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const router = useRouter();
   // siteLogs + restPeriods come from the dose slice and demographics from food setup (D35); the
   // Supabase mirror still observes + syncs them (same AsyncStorage keys as before).
@@ -971,8 +974,8 @@ export default function SiteTrackerScreen() {
                 gap: SPACE.sm,
               }}
             >
-              <Icon name="plus" size={14} color="#000" strokeWidth={2.5} />
-              <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.115 }}>
+              <Icon name="plus" size={14} color={onAccent} strokeWidth={2.5} />
+              <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.115 }}>
                 Log Dose
               </Text>
             </Pressable>

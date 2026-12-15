@@ -15,6 +15,7 @@ import { parseLocalDate } from '../lib/dates';
 import { BLOODWORK_PANELS, judgeMarker, rangeFor, rangeText, statusColor, statusLabel, type Marker, type MarkerMeta } from '../lib/bloodworkPanels';
 import { DemographicsSheet } from './DemographicsSheet';
 import { AAS_LAB_IDS, hctNote, PHASE_COLOR, PHASE_LABEL, type Phase } from '../lib/aasMode';
+import { useOnAccent } from './nutrition/kit';
 
 const MARKERS: Record<string, Marker> = Object.fromEntries(BLOODWORK_PANELS.flatMap((p) => p.markers).map((m) => [m.id, m]));
 const fmtDay = (d: string) => parseLocalDate(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -80,6 +81,7 @@ export function AddSexLine() {
 
 export function AASLabsSheet({ onClose }: { onClose: () => void }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const router = useRouter();
   const latest = useLatestMarkers(AAS_LAB_IDS);
   const sex = useFoodSetup().demographics?.gender ?? undefined;
@@ -128,7 +130,7 @@ export function AASLabsSheet({ onClose }: { onClose: () => void }) {
         }}
         style={[styles.btn, { backgroundColor: colors.em }]}
       >
-        <Text style={styles.btnText}>Add results</Text>
+        <Text style={[styles.btnText, { color: onAccent }]}>Add results</Text>
       </Pressable>
     </Sheet>
   );
@@ -215,7 +217,7 @@ const styles = StyleSheet.create({
   w: { fontSize: SIZE.xs, fontFamily: fonts.regular, marginTop: 2 },
   why: { fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, marginTop: SPACE.md },
   btn: { marginTop: SPACE.lg, height: 48, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
-  btnText: { color: '#000', fontFamily: fonts.extrabold, fontSize: SIZE.md },
+  btnText: { fontFamily: fonts.extrabold, fontSize: SIZE.md },
   opt: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.md },
   dot: { width: 10, height: 10, borderRadius: 5 },
   stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: RADIUS.md },

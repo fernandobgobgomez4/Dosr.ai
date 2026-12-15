@@ -66,10 +66,26 @@ export function shade(hex: string, amt = 0.38): string {
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
 }
 
-/** Text on an accent fill: dark, except white on Crimson. */
+/** WCAG relative luminance of a #rrggbb colour. */
+function luminance(hex: string): number {
+  const n = parseInt(hex.replace('#', ''), 16);
+  if (Number.isNaN(n)) return 0.5;
+  const ch = (v: number) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * ch((n >> 16) & 255) + 0.7152 * ch((n >> 8) & 255) + 0.0722 * ch(n & 255);
+}
+const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+/** Ink for a given fill: white or the app's dark ink, whichever reads better on it (WCAG contrast). */
+export function inkOn(fill: string): string {
+  const l = luminance(fill);
+  return contrast(l, 1) > contrast(l, luminance(A.ink)) ? '#ffffff' : A.ink;
+}
+
+/** Text on an accent fill. Picked by contrast against the live accent, not by name (E14), so a new or
+ *  changed accent (C47) gets readable ink with no edit here: today white on Crimson, dark ink on the rest. */
 export function useOnAccent() {
-  const { accentKey } = useTheme();
-  return accentKey === 'rose' ? '#ffffff' : A.ink;
+  const { colors } = useTheme();
+  return inkOn(colors.em);
 }
 
 /**
@@ -77,7 +93,7 @@ export function useOnAccent() {
  * hexes exactly; Midnight and Light swap the surfaces from the theme.
  */
 export function useKit() {
-  const { colors, themeKey, accentKey } = useTheme();
+  const { colors, themeKey } = useTheme();
   const dark = themeKey === 'dark';
   const light = themeKey === 'light';
   const accent = colors.em;
@@ -85,7 +101,7 @@ export function useKit() {
     colors,
     accent,
     accentEdge: shade(accent),
-    onAccent: accentKey === 'rose' ? '#ffffff' : A.ink,
+    onAccent: inkOn(accent),
     bg: dark ? A.bg : colors.bg,
     card: dark ? A.card : colors.card,
     tile: dark ? colors.surface : light ? '#e9e9ec' : colors.surface,

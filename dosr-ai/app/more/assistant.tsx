@@ -65,7 +65,7 @@ import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 import { Icon, type IconName } from '../../components/Icon';
 
 import { AppTextInput } from '../../components/Input';
-import { Btn } from '../../components/nutrition/kit';
+import { Btn, useOnAccent } from '../../components/nutrition/kit';
 import { CoachReportSheet } from '../../components/CoachReportSheet';
 import { useCelebrate } from '../../components/Celebration';
 // Free-tier AI Coach allowance: messages per local calendar day. Paid users are
@@ -227,6 +227,7 @@ function ThinkingDot({ delayMs }: { delayMs: number }) {
 
 export default function AssistantScreen() {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const router = useRouter();
   // Opened by tapping the panda: he takes off and pulls this screen up behind him.
   const { from } = useLocalSearchParams<{ from?: string }>();
@@ -997,7 +998,7 @@ export default function AssistantScreen() {
                   style={{
                     fontSize: SIZE.md,
                     fontWeight: '800',
-                    color: '#000',
+                    color: onAccent,
                     fontFamily: fonts.extrabold,
                     letterSpacing: -0.13,
                   }}

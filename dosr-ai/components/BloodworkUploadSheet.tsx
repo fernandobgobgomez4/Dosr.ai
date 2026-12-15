@@ -54,6 +54,7 @@ import { DatePickerField } from './DatePickerField';
 import { parseNum } from '../lib/numericField';
 
 import { AppTextInput, fieldStyle, fieldLabel } from './Input';
+import { useOnAccent } from './nutrition/kit';
 export type BloodworkDraw = {
   id: number;
   date: string;
@@ -163,6 +164,7 @@ export function BloodworkUploadSheet({
   editing?: BloodworkDraw;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const [stage, setStage] = useState<Stage>(editing ? 'manual' : initialStage);
   const [filename, setFilename] = useState(() => (editing?.source && editing.source !== 'Manual entry' ? editing.source : ''));
   // Values as typed or read, each in `units[id]` ('' = the marker's own unit). A result saved "unit not
@@ -837,7 +839,7 @@ export function BloodworkUploadSheet({
                     <Text
                       style={{
                         fontSize: SIZE.md,
-                        color: '#000',
+                        color: onAccent,
                         fontFamily: fonts.extrabold,
                         letterSpacing: -0.13,
                       }}
@@ -970,7 +972,7 @@ export function BloodworkUploadSheet({
                       style={{
                         fontSize: SIZE.md,
                         fontFamily: fonts.extrabold,
-                        color: '#000',
+                        color: onAccent,
                         letterSpacing: -0.135,
                       }}
                     >

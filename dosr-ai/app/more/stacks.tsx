@@ -47,6 +47,7 @@ import { commaToDot } from '../../lib/numericField';
 import { searchCompounds } from '../../lib/compoundSearch';
 
 import { AppTextInput, FocusBox, fieldStyle, fieldLabel } from '../../components/Input';
+import { useOnAccent } from '../../components/nutrition/kit';
 // Free-tier cap: max stacks (= Protocols) a free user can create; paid = unlimited.
 // (Locked product spec — the same cap is mirrored in app/(tabs)/library.tsx for the
 // "New stack" path in the compound detail sheet. Both must agree on FREE_STACK_LIMIT.)
@@ -466,6 +467,7 @@ function TemplatePreviewSheet({
   onAdopt: () => void;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
@@ -584,7 +586,7 @@ function TemplatePreviewSheet({
               haptic={null}
               style={{ backgroundColor: colors.em, paddingVertical: SPACE.lg, minHeight: 52, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: '#000', letterSpacing: -0.13 }}>
+              <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.13 }}>
                 Adopt this template
               </Text>
             </Bounce>
@@ -1377,8 +1379,8 @@ function EditStackSheet({
 
 // ── Stack card ───────────────────────────────────────────────────────────────
 export default function StacksScreen() {
-  const { colors, accentKey } = useTheme();
-  const onAccent = accentKey === 'rose' ? '#fff' : '#000';
+  const { colors } = useTheme();
+  const onAccent = useOnAccent(); // by contrast, not by name (E14)
   const router = useRouter();
   const { duplicateProtocol, reorderProtocol } = useAppData();
   const { doses } = useDoses();
