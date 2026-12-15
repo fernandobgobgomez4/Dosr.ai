@@ -819,6 +819,9 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
   // Each row's measured height (rows differ: a finished row has no steppers, steppers can wrap), and
   // the dragged row's height, which is how far its neighbours slide (E19).
   const heights = useSharedValue<number[]>([]);
+  // The JS copy is the truth: each onLayout sets its slot here, then sends the WHOLE array to the UI
+  // thread, so writes that land out of order can't drop each other's heights.
+  const heightsJs = useRef<number[]>([]);
   const dragH = useSharedValue(0);
   // On a drop every row snaps to translate 0 with no spring, in the same frame the list re-orders, so
   // nothing slides twice (the live workout re-renders through its store before React clears the drag).
@@ -852,7 +855,7 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
           const shift = !drag || k === drag.from ? 0 : drag.from < drag.to && k > drag.from && k <= drag.to ? -1 : drag.from > drag.to && k >= drag.to && k < drag.from ? 1 : 0;
           const name = ex?.l ?? r.id;
           return (
-            <DragRow key={`${r.id}:${rows.slice(0, k).filter((x) => x.id === r.id).length}`} active={drag?.from === k} shift={shift} dy={dy} dragH={dragH} settling={settling} onLayoutH={(h) => { const next = heights.value.slice(0, rows.length); next[k] = h; heights.value = next; }} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm, paddingVertical: SPACE.md, paddingRight: SPACE.md, paddingLeft: SPACE.xs, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : finished ? `${lift}14` : colors.card }}>
+            <DragRow key={`${r.id}:${rows.slice(0, k).filter((x) => x.id === r.id).length}`} active={drag?.from === k} shift={shift} dy={dy} dragH={dragH} settling={settling} onLayoutH={(h) => { heightsJs.current[k] = h; heights.value = heightsJs.current.slice(0, rows.length); }} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm, paddingVertical: SPACE.md, paddingRight: SPACE.md, paddingLeft: SPACE.xs, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : finished ? `${lift}14` : colors.card }}>
               {rows.length > 1 ? (
                 <DragHandle
                   index={k}
