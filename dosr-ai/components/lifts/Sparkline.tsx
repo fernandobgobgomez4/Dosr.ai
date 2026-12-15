@@ -10,11 +10,14 @@ export function Sparkline({
   width,
   height,
   stalling = false,
+  color,
 }: {
   values: number[];
   width: number;
   height: number;
   stalling?: boolean;
+  /** The line's colour (the lift pages pass lift red, E19); unset = the accent. */
+  color?: string;
 }) {
   const { colors } = useTheme();
   if (values.length < 2) return <Svg width={width} height={height} />;
@@ -33,7 +36,7 @@ export function Sparkline({
       <Polyline
         points={body.join(' ')}
         fill="none"
-        stroke={stalling ? colors.muted : colors.em}
+        stroke={stalling ? colors.muted : color ?? colors.em}
         strokeWidth={1.6}
         strokeLinejoin="round"
         strokeLinecap="round"

@@ -4,11 +4,12 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
-import { Btn, Chip, useKit } from '../nutrition/kit';
+import { Btn, Chip, inkOn } from '../nutrition/kit';
+import { Toggle } from '../Toggle';
 import { LiteSheet } from '../home/LiteSheet';
 import { InSheet } from './InSheet';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { track } from '../../lib/analytics';
 import { useGymSetup } from '../../lib/AppDataContext';
@@ -26,7 +27,8 @@ function weekOf(split: SplitKey, days: boolean[]) {
 }
 
 export function SplitSetupSheet({ inline, enter, onClose }: { inline?: boolean; enter?: boolean; onClose: () => void }) {
-  const { colors } = useTheme();
+  const { colors, accentKey } = useTheme();
+  const lift = partColors(accentKey).lift; // the lift domain's colour, never the accent (C47 A)
   const { gymPlan, setGymPlan } = useGymSetup();
   const gymLive = useGymLive();
   const startSplit: Fixed = gymPlan.pending?.split && gymPlan.pending.split !== 'custom' ? gymPlan.pending.split : gymPlan.split === 'custom' ? 'ppl' : gymPlan.split;
@@ -58,9 +60,19 @@ export function SplitSetupSheet({ inline, enter, onClose }: { inline?: boolean; 
     <>
       <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
         {[0, 1, 2].map((k) => (
-          <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k <= step ? colors.em : colors.border }} />
+          <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k <= step ? lift : colors.border }} />
         ))}
       </View>
+      {/* Kuma in Gym Mode (C45): moved here from the Lifts page card. Saves on its own, like any switch. */}
+      {step === 0 && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: RADIUS.lg, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.text }}>Kuma in Gym Mode</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 1 }}>One line at rest, PRs and the next lift</Text>
+          </View>
+          <Toggle on={gymPlan.coach !== false} onToggle={() => setGymPlan((p) => ({ ...p, coach: p.coach === false, updatedAt: new Date().toISOString() }))} />
+        </View>
+      )}
       {step === 0 && <StepCount count={count} split={split} onCount={(n) => { setCount(n); setSplit(BEST_FIT[n]); setDays(DEFAULT_DAYS[n].slice()); }} onSplit={setSplit} />}
       {step === 1 && <StepDays count={count} days={days} onToggle={(k) => setDays((d) => d.map((v, j) => (j === k ? !v : v)))} />}
       {step === 2 && <StepReview split={split} days={days} live={gymLive} />}
@@ -80,13 +92,13 @@ export function SplitSetupSheet({ inline, enter, onClose }: { inline?: boolean; 
     </View>
   );
   const sub = `Step ${step + 1} of 3 · saved to your account`;
-  if (inline) return <InSheet title="Set up your split" sub={sub} enter={enter} onClose={onClose} footer={footer}>{body}</InSheet>;
-  return <LiteSheet title="Set up your split" sub={sub} onClose={onClose} footer={footer}>{body}</LiteSheet>;
+  if (inline) return <InSheet title="Edit your split" sub={sub} enter={enter} onClose={onClose} footer={footer}>{body}</InSheet>;
+  return <LiteSheet title="Edit your split" sub={sub} onClose={onClose} footer={footer}>{body}</LiteSheet>;
 }
 
 function StepCount({ count, split, onCount, onSplit }: { count: number; split: Fixed; onCount: (n: number) => void; onSplit: (s: Fixed) => void }) {
-  const { colors } = useTheme();
-  const k = useKit();
+  const { colors, accentKey } = useTheme();
+  const lift = partColors(accentKey).lift;
   const best = BEST_FIT[count];
   const order = [best, ...(Object.keys(SPLITS) as Fixed[]).filter((s) => s !== best)];
   return (
@@ -105,13 +117,13 @@ function StepCount({ count, split, onCount, onSplit }: { count: number; split: F
             onPress={() => { haptic('tick'); onSplit(s); }}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            style={{ gap: SPACE.xs, borderRadius: RADIUS.lg, borderWidth: 2, borderBottomWidth: 4, borderColor: on ? colors.em : k.line, borderBottomColor: on ? k.accentEdge : k.line, backgroundColor: colors.card, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg }}
+            style={{ gap: SPACE.xs, borderRadius: RADIUS.lg, borderWidth: 2, borderBottomWidth: 4, borderColor: on ? lift : colors.border, borderBottomColor: on ? lift : colors.border, backgroundColor: colors.card, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg }}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACE.sm }}>
-              <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{SPLITS[s].name}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{SPLITS[s].name}</Text>
               {s === best && (
-                <View style={{ backgroundColor: colors.em, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
-                  <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: k.onAccent, letterSpacing: 0.6 }}>BEST FIT</Text>
+                <View style={{ backgroundColor: lift, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: inkOn(lift), letterSpacing: 0.6 }}>BEST FIT</Text>
                 </View>
               )}
             </View>
@@ -155,12 +167,12 @@ function StepReview({ split, days, live }: { split: Fixed; days: boolean[]; live
         {week.map((d, k) =>
           !d ? null : (
             <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight list row */, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k === week.findIndex(Boolean) ? 0 : 1, borderTopColor: colors.border }}>
-              <Text style={{ width: 32, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted }}>{DN[k]}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ width: 32, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted }}>{DN[k]}</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{DAY_NAME[d]} day</Text>
-                <Text numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{liftsFor(gymPlan, d).map((p) => name(p.exerciseId)).join(' · ')}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{DAY_NAME[d]} day</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{liftsFor(gymPlan, d).map((p) => name(p.exerciseId)).join(' · ')}</Text>
               </View>
-              <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>{liftsFor(gymPlan, d).length} lifts</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>{liftsFor(gymPlan, d).length} lifts</Text>
             </View>
           ),
         )}
