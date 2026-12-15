@@ -72,7 +72,7 @@ export function GymModeCard() {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.border, paddingTop: SPACE.md }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.text }}>Panda coach</Text>
+            <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.text }}>Kuma</Text>
             <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 1 }}>One line at rest, PRs and the next lift</Text>
           </View>
           <Toggle on={gymPlan.coach !== false} onToggle={() => setGymPlan((p) => ({ ...p, coach: p.coach === false, updatedAt: new Date().toISOString() }))} />

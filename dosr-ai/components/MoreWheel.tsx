@@ -42,6 +42,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { ACCENTS, C, SIZE, SPACE, fonts } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
 import { warmReferralStatus } from './InviteCard';
+import { INVITES_ENABLED } from '../lib/featureFlags';
 
 export type WheelItem = { route: string; l: string; c: string; ic: IconName };
 
@@ -216,7 +217,7 @@ export function MoreWheelProvider({ children }: { children: React.ReactNode }) {
 
   const open = useCallback(() => {
     // The You wedge's Invite card reads a saved status: load it while the wheel is up (D24).
-    warmReferralStatus();
+    if (INVITES_ENABLED) warmReferralStatus();
     cancelPendingClose();
     openedAtRef.current = Date.now();
     setHotState(-1);

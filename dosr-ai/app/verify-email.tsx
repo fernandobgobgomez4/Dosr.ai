@@ -148,8 +148,8 @@ export default function VerifyEmail() {
                   ? `Tap the link we sent to ${known} to finish setting up your account. Didn't get it? Send a new one below.`
                   : "Enter the email you signed up with and we'll send a fresh confirmation link."
                 : known
-                  ? `We sent a link to ${known}. Until you confirm it, your logs live only on this phone — confirming backs them up and unlocks your coach.`
-                  : "Enter the email you signed up with and we'll send a fresh confirmation link. Until you confirm it, your logs live only on this phone — confirming backs them up and unlocks your coach."}
+                  ? `We sent a link to ${known}. Until you confirm it, your logs live only on this phone — confirming backs them up and unlocks Kuma.`
+                  : "Enter the email you signed up with and we'll send a fresh confirmation link. Until you confirm it, your logs live only on this phone — confirming backs them up and unlocks Kuma."}
             </Text>
 
             {!known && (

@@ -53,7 +53,7 @@ import { supabase } from '../../lib/supabase';
 import { Icon, type IconName } from '../../components/Icon';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { useTour } from '../../components/TourOverlay';
-import { SOCIAL_ENABLED } from '../../lib/featureFlags';
+import { INVITES_ENABLED, SOCIAL_ENABLED } from '../../lib/featureFlags';
 import { InviteCard } from '../../components/InviteCard';
 import { ShutterLoader } from '../../components/ShutterLoader';
 import { signOutSocial } from '../../lib/socialAuth';
@@ -1122,7 +1122,7 @@ export default function ProfileScreen() {
         <Pressable
           onPress={() => { haptic('light'); router.push('/more/settings' as never); }}
           accessibilityRole="button"
-          accessibilityLabel="Settings: reminders, units, look, mascot"
+          accessibilityLabel="Settings: reminders, units, look, Kuma"
           style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1.5, borderColor: colors.emLine, borderRadius: RADIUS.lg, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.lg }}
         >
           <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: colors.emDim, alignItems: 'center', justifyContent: 'center' }}>
@@ -1130,13 +1130,13 @@ export default function ProfileScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white }}>Settings</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2 }}>Reminders · units · look · mascot</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2 }}>Reminders · units · look · Kuma</Text>
           </View>
           <Icon name="chevR" size={14} color={colors.em} strokeWidth={2} />
         </Pressable>
 
-        {/* Invite friends — referral progress + code (11-08) */}
-        <InviteCard delay={30} />
+        {/* Invite friends — referral progress + code (11-08). Hidden for now (C39). */}
+        {INVITES_ENABLED && <InviteCard delay={30} />}
 
         {/* Achievements: the six streak tiers in one row. */}
         <View>
@@ -1170,7 +1170,7 @@ export default function ProfileScreen() {
                 {[
                   'Your logs live on your phone and in your private account, so they sync. Only you can read them.',
                   "We never sell your data or share it with advertisers.",
-                  'AI features (coach, food photos, lab scans) send only what they need to answer you, to our AI provider.',
+                  'AI features (Ask Kuma, food photos, lab scans) send only what they need to answer you, to our AI provider.',
                   'Name compounds however you like. You never have to type a real product name.',
                 ].map((line) => (
                   <View key={line} style={{ flexDirection: 'row', gap: SPACE.sm }}>

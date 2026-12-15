@@ -72,7 +72,8 @@ import { Backdrop } from '../components/Backdrop';
 import { Pressable } from '../components/Pressable';
 import { Icon } from '../components/Icon';
 import { PillarArt } from '../components/onboarding/PillarArt';
-import { ShutterFinale, ShutterMark, ShutterOpen, ShutterWatermark } from '../components/onboarding/Shutter';
+import { ShutterFinale, ShutterOpen, ShutterWatermark } from '../components/onboarding/Shutter';
+import { DosrLogo } from '../components/Brand';
 import { TodayHand, handColors, onPartColor, type HandKey, type HandPart } from '../components/home/TodayHand';
 import { plateOf } from '../components/home/HandFaces';
 import { useTheme } from '../lib/ThemeContext';
@@ -1169,7 +1170,7 @@ export default function Onboarding() {
               onSubmitEditing={() => ready && goStep(index + 1)}
               style={[s.field, { backgroundColor: colors.card, borderColor: name ? colors.em : colors.border, color: colors.white }]}
             />
-            {note(hint || "Your name is what the coach calls you. That's it.", !!hint)}
+            {note(hint || "Your name is what Kuma calls you. That's it.", !!hint)}
           </>
         );
       case 'goal': {
@@ -1744,7 +1745,8 @@ export default function Onboarding() {
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.headText, { color: colors.mutedHi }]}>Back</Text>
           </Pressable>
           <View style={s.prog}>
-            {step !== 'welcome' && <ShutterMark size={30} lit={lit} />}
+            {/* One logo everywhere (C48): the DOSR-AI mark, as on Home and sign-in. */}
+            {step !== 'welcome' && <DosrLogo size={30} accent={colors.em} />}
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.progText, { color: colors.mutedHi }]}>
               {step === 'welcome'
                 ? ''

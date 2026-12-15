@@ -335,7 +335,7 @@ export default function SettingsScreen() {
                       lineHeight: 15,
                     }}
                   >
-                    Progress, more coach messages, bloodwork, photo logs and data export.
+                    Progress, more Kuma messages, bloodwork, photo logs and data export.
                   </Text>
                 </View>
               </View>
@@ -811,7 +811,7 @@ export default function SettingsScreen() {
 
         {/* Mascot */}
         <View>
-          <SectionTitle text="Mascot" colors={colors} />
+          <SectionTitle text="Kuma" colors={colors} />
           <View
             style={{
               backgroundColor: colors.card,
@@ -847,7 +847,7 @@ export default function SettingsScreen() {
                   lineHeight: 16,
                 }}
               >
-                When on, the corner mascot shows occasional tips (max one every 2 minutes). Milestone
+                When on, Kuma shows occasional tips (max one every 2 minutes). Milestone
                 callouts always show.
               </Text>
             </View>
@@ -870,13 +870,13 @@ export default function SettingsScreen() {
           >
             <View style={{ flex: 1 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
-                Calm mascot
+                Calm Kuma
               </Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
-                He stays put as your coach button, but stops reacting and moving around.
+                He stays in his corner, but stops reacting and moving around.
               </Text>
             </View>
-            <Toggle on={!!panda?.calm} onToggle={() => panda?.setCalm(!panda.calm)} label="Calm mascot" />
+            <Toggle on={!!panda?.calm} onToggle={() => panda?.setCalm(!panda.calm)} label="Calm Kuma" />
           </View>
           <View
             style={{
@@ -898,7 +898,7 @@ export default function SettingsScreen() {
                 Sounds
               </Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
-                Soft sounds when you log something and when the mascot reacts. Follows your silent switch.
+                Soft sounds when you log something and when Kuma reacts. Follows your silent switch.
               </Text>
             </View>
             <Toggle on={panda?.sounds ?? true} onToggle={() => panda?.setSounds(!panda.sounds)} label="Sounds" />
@@ -945,7 +945,7 @@ export default function SettingsScreen() {
               lineHeight: 16,
             }}
           >
-            Tap Kuma any time to ask him anything or open his closet.
+            Tap Kuma any time to ask him anything or change his outfit.
           </Text>
         </View>
 

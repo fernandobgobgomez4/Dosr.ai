@@ -611,7 +611,7 @@ export default function AssistantScreen() {
                 textTransform: 'uppercase',
               }}
             >
-              Your coach · knows your plan
+              Kuma · knows your plan
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.xs }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
@@ -713,7 +713,7 @@ export default function AssistantScreen() {
                         marginTop: SPACE.xs,
                       }}
                     >
-                      Answered on-device — the AI coach couldn&apos;t be reached. Ask again in a moment for a full reply.
+                      Answered on-device — Kuma couldn&apos;t be reached. Ask again in a moment for a full reply.
                     </Text>
                   )}
                 </View>
@@ -968,8 +968,8 @@ export default function AssistantScreen() {
                 To answer your questions, Kuma (the AI coach) sends your message and your relevant tracked
                 data — including your protocols, dose logs, body weight, training and nutrition logs,
                 streak, and basic profile details (age/sex/weight) — to Anthropic, a third-party AI
-                provider, through our secure server. Your conversation history is included so the
-                coach has context.
+                provider, through our secure server. Your conversation history is included so
+                Kuma has context.
               </Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
@@ -980,7 +980,7 @@ export default function AssistantScreen() {
                   marginBottom: SPACE.lg,
                 }}
               >
-                Your data is sent only to generate coach replies. You can keep using the rest of the
+                Your data is sent only to generate Kuma&apos;s replies. You can keep using the rest of the
                 app without this.
               </Text>
               <Pressable
@@ -1034,7 +1034,7 @@ export default function AssistantScreen() {
             const id = reporting;
             setReporting(null);
             if (hide) setMessages((prev) => prev.filter((x) => x.id !== id));
-            celebrate({ level: 'toast', icon: 'check', title: 'Report sent', body: hide ? 'Thanks. That reply is hidden.' : 'Thanks. It helps us fix the coach.' });
+            celebrate({ level: 'toast', icon: 'check', title: 'Report sent', body: hide ? 'Thanks. That reply is hidden.' : 'Thanks. It helps us fix Kuma.' });
           }}
         />
       )}

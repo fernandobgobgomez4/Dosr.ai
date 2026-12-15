@@ -51,7 +51,7 @@ export function CoachReportSheet({
         <Toggle on={hide} onToggle={() => setHide((h) => !h)} label="Hide this reply" />
       </View>
       <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted, paddingHorizontal: SPACE.xs }}>
-        Reports help us fix the coach. If a reply is about your health, check it with a professional.
+        Reports help us fix Kuma. If a reply is about your health, check it with a professional.
       </Text>
     </Sheet>
   );

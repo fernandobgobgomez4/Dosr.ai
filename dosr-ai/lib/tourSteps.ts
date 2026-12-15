@@ -75,7 +75,7 @@ export const TOUR_STEPS: TourStep[] = [
     pose: 'happy',
     route: '/',
     target: 'mascot:corner',
-    label: 'COACH',
+    label: 'KUMA',
     holeRadius: 46,
     dockOverride: 'top',
   },

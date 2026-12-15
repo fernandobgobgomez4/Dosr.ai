@@ -22,7 +22,7 @@ import { Icon, type IconName } from './Icon';
 // lib/learnGuides.ts stays pure content.
 function catMeta(cat: LearnCategory, colors: Palette): { icon: IconName; c: string } {
   switch (cat) {
-    case 'Coach':
+    case 'Kuma':
       return { icon: 'face', c: colors.violet };
     case 'Progress':
       return { icon: 'trend', c: colors.cyan };

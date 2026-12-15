@@ -32,6 +32,7 @@ import { ACCENTS, fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/them
 import { Backdrop } from '../components/Backdrop';
 import { DosrLogo } from '../components/Brand';
 import { clearPendingInviteCode, getPendingInviteCode, normalizeInviteCode, redeemInviteCode } from '../lib/referrals';
+import { INVITES_ENABLED } from '../lib/featureFlags';
 import { SocialSignIn } from '../components/SocialSignIn';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../components/Input';
@@ -52,7 +53,8 @@ export default function SignUp() {
   const [inviteFromLink, setInviteFromLink] = useState(false);
   useEffect(() => {
     getPendingInviteCode().then((c) => {
-      if (!c) return;
+      // Invites are dormant (C39): an old invite link files the code quietly, no field shows.
+      if (!c || !INVITES_ENABLED) return;
       setInvite(c);
       setInviteOpen(true);
       setInviteFromLink(true);
@@ -271,7 +273,7 @@ export default function SignUp() {
                           : 'Your friend gets credit once you log your first dose.'}
                     </Text>
                   </View>
-                ) : (
+                ) : INVITES_ENABLED && (
                   <Pressable onPress={() => setInviteOpen(true)} feel="dim" hitSlop={8} accessibilityRole="button" style={{ marginTop: SPACE.lg, alignSelf: 'flex-start' }}>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.em }}>Have an invite code?</Text>
                   </Pressable>
