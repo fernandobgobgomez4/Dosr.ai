@@ -16,7 +16,7 @@ import {
 import { Pressable } from './Pressable';
 import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from './SheetDrag';
 import { KeyboardRoom, SheetKeyboard } from './SheetKeyboard';
-import { useTheme } from '../lib/ThemeContext';
+import { PartScope, useNeutralTheme, useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
@@ -53,7 +53,7 @@ import { rotationPlan, rotationSites, useSiteRotation } from '../lib/siteRotatio
 import { commaToDot, parseNum } from '../lib/numericField';
 
 import { AppTextInput, FocusBox } from './Input';
-import { Btn, useOnAccent } from './nutrition/kit';
+import { Btn, inkOn, useOnAccent } from './nutrition/kit';
 import { useSheetView } from '../lib/analytics';
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 // iOS won't present a Modal while another is still dismissing (Home uses the same beat).
@@ -126,7 +126,7 @@ function Seg({
   );
 }
 
-export function LogModal({
+function LogModalInner({
   onClose,
   onSave,
   customCompounds = [],
@@ -143,6 +143,7 @@ export function LogModal({
   above?: React.ReactNode;
 }) {
   useSheetView('log_dose');
+  const neutral = useNeutralTheme(); // a unit pick is chrome: the user's accent, not the dose colour (E20)
   const { colors } = useTheme();
   const onAccent = useOnAccent();
   const router = useRouter();
@@ -862,9 +863,9 @@ export function LogModal({
                         key={u}
                         onPress={() => !doseLocked && setF((p) => ({ ...p, unit: u }))}
                         hitSlop={4}
-                        style={[styles.unitPill, active && { backgroundColor: colors.em }]}
+                        style={[styles.unitPill, active && { backgroundColor: neutral.colors.em }]}
                       >
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.unitText, { color: active ? onAccent : colors.mutedHi }]}>{u}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.unitText, { color: active ? inkOn(neutral.colors.em) : colors.mutedHi }]}>{u}</Text>
                       </Pressable>
                     );
                   })}
@@ -1188,3 +1189,12 @@ const styles = StyleSheet.create({
   doneTitle: { fontSize: SIZE.lg, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.extrabold },
   doneSub: { fontSize: SIZE.sm, fontWeight: '600', fontFamily: fonts.semibold },
 });
+
+/** Log Dose wears the dose colour (E20: the domain owns its colour), wherever it opens from. */
+export function LogModal(props: React.ComponentProps<typeof LogModalInner>) {
+  return (
+    <PartScope part="dose">
+      <LogModalInner {...props} />
+    </PartScope>
+  );
+}

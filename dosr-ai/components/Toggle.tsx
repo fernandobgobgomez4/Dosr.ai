@@ -13,8 +13,8 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import { useTheme } from '../lib/ThemeContext';
-import { useOnAccent } from './nutrition/kit';
+import { useNeutralTheme } from '../lib/ThemeContext';
+import { inkOn } from './nutrition/kit';
 import { haptic } from '../lib/haptics';
 
 export function Toggle({
@@ -29,8 +29,9 @@ export function Toggle({
   /** What it switches, for screen readers (the row's title). */
   label?: string;
 }) {
-  const { colors } = useTheme();
-  const onAccent = useOnAccent(); // knob on the accent track: white on Crimson (C9 #20)
+  // A switch is chrome: the user's accent even inside a domain's page (E20).
+  const { colors } = useNeutralTheme();
+  const onAccent = inkOn(colors.em); // knob ink by contrast
   const progress = useSharedValue(on ? 1 : 0);
 
   useEffect(() => {

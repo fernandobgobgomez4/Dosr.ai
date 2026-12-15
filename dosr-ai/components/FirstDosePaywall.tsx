@@ -38,7 +38,7 @@ import { useOnAccent } from './nutrition/kit';
 import { useOpenMount } from '../lib/useOpenMount';
 import { getOpenPaywall, setOpenPaywallStep, track } from '../lib/analytics';
 import { CARD_DEPTH } from '../lib/depth';
-import { ACCENTS, fonts, MACRO, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
+import { ACCENTS, PICKABLE_ACCENTS, fonts, MACRO, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
 import { TRIAL_REMINDER_TITLE, trialReminderBody } from '../lib/trialReminder';
@@ -1841,7 +1841,7 @@ function TileArt({ tile, colors, accentKey }: { tile: TileKey; colors: Colors; a
     case 'accent':
       body = (
         <>
-          {Object.entries(ACCENTS).map(([k, a], i) => (
+          {PICKABLE_ACCENTS.map((k) => [k, ACCENTS[k]] as const).map(([k, a], i) => (
             <React.Fragment key={k}>
               <Circle cx={12 + i * 18} cy={22} r={7} fill={a.base} />
               {k === accentKey && (

@@ -185,7 +185,17 @@ export const ACCENTS: Record<string, Accent> = {
   cyan:    { name: 'Cyan',    base: '#22d3ee', hi: '#67e8f9', rgb: '34,211,238',  glow: 'rgba(34,211,238,0.4)',  dim: 'rgba(34,211,238,0.14)',  line: 'rgba(34,211,238,0.32)' },
   amber:   { name: 'Amber',   base: '#f59e0b', hi: '#fbbf24', rgb: '245,158,11',  glow: 'rgba(245,158,11,0.4)',  dim: 'rgba(245,158,11,0.14)',  line: 'rgba(245,158,11,0.32)' },
   rose:    { name: 'Crimson', base: '#b91c1c', hi: '#dc2626', rgb: '185,28,28',   glow: 'rgba(185,28,28,0.4)',   dim: 'rgba(185,28,28,0.14)',   line: 'rgba(185,28,28,0.32)' },
+  // E20 (D18 colour A, his pick 12-15): accents drawn away from the four Hand hues.
+  platinum: { name: 'Platinum', base: '#e4e4e7', hi: '#fafafa', rgb: '228,228,231', glow: 'rgba(228,228,231,0.3)', dim: 'rgba(228,228,231,0.10)', line: 'rgba(228,228,231,0.26)' },
+  steel:    { name: 'Steel',    base: '#94a3b8', hi: '#cbd5e1', rgb: '148,163,184', glow: 'rgba(148,163,184,0.35)', dim: 'rgba(148,163,184,0.12)', line: 'rgba(148,163,184,0.30)' },
 };
+
+/** The accents a user can pick, in picker order: THE one list (E20). The final set is still being
+ *  chosen; change it here only. Emerald, Crimson, Amber and Cyan are domain colours now, not accents. */
+export const PICKABLE_ACCENTS = ['platinum', 'steel', 'violet'] as const;
+/** New users, and anyone whose stored accent isn't pickable (an old Emerald/Cyan/Amber/Crimson). */
+export const DEFAULT_ACCENT = 'platinum';
+export const isPickableAccent = (k: string): boolean => (PICKABLE_ACCENTS as readonly string[]).includes(k);
 
 export type Theme = {
   name: string;
@@ -219,35 +229,32 @@ export const FROST = {
 /** The vault room behind Kuma's sheet (E36): wall, floor and the cold overhead light. */
 export const VAULT_ROOM = { wall: '#101014', floor: '#08080b', seam: '#ffffff', cold: '#9fd8f5' } as const;
 
-/** Macro colours, each one an accent (Fernando 11-04): protein Crimson, carbs
- *  Amber, fat Violet, fiber Emerald. Water stays Cyan (lib/water.ts). */
+/** Macros are labelled, not coloured (E20, D18 A): three greys, so no macro reads as another
+ *  domain (protein red was lift, carbs amber was food). The macro you're behind on wears food. */
 export const MACRO = {
-  p: ACCENTS.rose.hi,
-  c: ACCENTS.amber.base,
-  f: ACCENTS.violet.base,
-  fib: ACCENTS.emerald.hi,
+  p: '#e4e4e7',
+  c: '#a1a1aa',
+  f: '#71717a',
+  fib: '#a1a1aa',
 } as const;
 
-// ── Part colours (Fernando 11-10, colour lab WT6m8e6rNsSYh4BCTBD1f5, "Rule 1") ──
-// The accent leads: it is the dose (the Ace), every button, the active tab, Consistency.
-// The other three parts keep one meaning on every screen: lift = Crimson, food = Amber,
-// water = Cyan. When the user's accent IS one of those, that part steps aside to Violet, on
-// every screen at once (a Violet accent collides with none of them, so Violet is always free).
-// Macros (MACRO above) are sub-parts of food and keep their own colours.
+// ── Part colours (E20, D18 colour A, his pick 12-15: "the domain owns its colour") ──
+// Each part keeps one colour on every screen, whatever the accent: dose = Emerald, lift = Crimson,
+// food = Amber, water = Cyan. The accent (PICKABLE_ACCENTS) only colours neutral parts: buttons,
+// switches, the tab bar. No pickable accent is one of the four, so nothing steps aside any more.
 export type PartKey = 'dose' | 'lift' | 'food' | 'water';
+const PART_ACCENT: Record<PartKey, AccentKey> = { dose: 'emerald', lift: 'rose', food: 'amber', water: 'cyan' };
 
-/** Which accent each part wears for this user's accent. */
-export function partAccents(accentKey: AccentKey): Record<PartKey, AccentKey> {
-  const key = ACCENTS[accentKey] ? accentKey : 'emerald';
-  const pick = (k: AccentKey) => (k === key ? 'violet' : k);
-  return { dose: key, lift: pick('rose'), food: pick('amber'), water: pick('cyan') };
+/** Which accent each part wears. Fixed since E20; the argument stays so callers don't change. */
+export function partAccents(_accentKey?: AccentKey): Record<PartKey, AccentKey> {
+  return PART_ACCENT;
 }
 
 /** An accent's readable colour on a dark card (Crimson's base is too dark; its hi is the readable red). */
 export const readableAccent = (k: AccentKey) => (k === 'rose' ? ACCENTS.rose.hi : (ACCENTS[k] ?? ACCENTS.emerald).base);
 
 /** The colour each part wears for this user's accent. */
-export function partColors(accentKey: AccentKey): Record<PartKey, string> {
+export function partColors(accentKey?: AccentKey): Record<PartKey, string> {
   const a = partAccents(accentKey);
   return { dose: readableAccent(a.dose), lift: readableAccent(a.lift), food: readableAccent(a.food), water: readableAccent(a.water) };
 }
@@ -259,6 +266,8 @@ export const MUTED_ACCENT: Record<AccentKey, string> = {
   cyan: '#2fb4c9',
   amber: '#d6952e',
   rose: '#c8443f',
+  platinum: '#c4c4c8',
+  steel: '#7f8ea3',
 };
 
 // Water is read from plain (non-hook) code in many places (lib/water, the nutrition kit), so the
@@ -272,7 +281,7 @@ export const waterColor = () => readableAccent(waterAccent);
 /** Water's colour at an alpha (tints, borders). */
 export const waterTint = (alpha: number) => `rgba(${(ACCENTS[waterAccent] ?? ACCENTS.cyan).rgb},${alpha})`;
 /** Water's darker edge (vessel buttons). */
-export const waterEdge = () => (waterAccent === 'violet' ? '#6d28d9' : '#0e7490');
+export const waterEdge = () => '#0e7490';
 export type ThemeKey = keyof typeof THEMES;
 /** The looks a user can pick. Light is held back until the palette fix (C9 #9: `colors.white` is
  *  used as "strongest text" in ~476 places and stays #ffffff on Light, so titles vanish). Anyone

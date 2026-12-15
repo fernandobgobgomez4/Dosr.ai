@@ -88,7 +88,7 @@ export function DayTop({ eaten, targets, hasTargets, past, kicker, kickerColor, 
           const words = !hasTargets || !(targets[m.k] > 0) ? m.l.toLowerCase() : hit ? `${m.l.toLowerCase()} hit` : `${m.l.toLowerCase()} to go`;
           return (
             <View key={m.k} style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
-              <Text style={{ fontFamily: fonts.mono, fontSize: big ? 34 /* own geometry: the lead macro */ : SIZE.xl, color: m.color, letterSpacing: big ? -1 : -0.5 }}>
+              <Text style={{ fontFamily: fonts.mono, fontSize: big ? 34 /* own geometry: the lead macro */ : SIZE.xl, color: big ? food : A.muted /* E20: the lead macro wears food, the rest are labelled */, letterSpacing: big ? -1 : -0.5 }}>
                 {num}
                 <Text style={{ fontSize: big ? SIZE.lg : SIZE.md }}>g</Text>
               </Text>

@@ -16,6 +16,9 @@ import {
   THEMES,
   PICKABLE_THEMES,
   setPartAccent,
+  partAccents,
+  DEFAULT_ACCENT,
+  isPickableAccent,
   type Accent,
   type AccentKey,
   type Palette,
@@ -39,7 +42,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [accentKey, setAccentKeyRaw, accentHydrated] = usePersistentState<AccentKey>(
     'accent',
-    'emerald',
+    DEFAULT_ACCENT,
   );
   const [themeKey, setThemeKeyRaw, themeHydrated] = usePersistentState<ThemeKey>('theme', 'dark');
 
@@ -51,10 +54,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       // Same accent = nothing to do. The sign-in settings pull sets the accent it finds (every
       // cloud row carries 'emerald'), and changing the icon there swapped the store icon for the
       // Emerald one and raised iOS's "You have changed the icon" alert on first sign-in (C9 #14).
-      if (k === accentNow.current) return;
-      setAccentKeyRaw(k);
-      // The home-screen icon follows (a no-op in a build without the native module).
-      void setAppIconForAccent(k);
+      // An accent that isn't pickable any more (an old cloud row, an older build) lands on the default (E20).
+      const next = isPickableAccent(k) ? k : DEFAULT_ACCENT;
+      if (next === accentNow.current) return;
+      setAccentKeyRaw(next);
+      // The home-screen icon follows (a no-op in a build without the native module). A migrated
+      // user (below) never comes through here, so nobody gets iOS's icon alert without a tap.
+      if (next === k) void setAppIconForAccent(next);
     },
     [setAccentKeyRaw],
   );
@@ -64,6 +70,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     (k: ThemeKey) => setThemeKeyRaw(PICKABLE_THEMES.includes(k) ? k : 'dark'),
     [setThemeKeyRaw],
   );
+  // E20: Emerald, Cyan, Amber and Crimson are domain colours now, not accents. A user on one of them
+  // moves to Platinum once, after the stored value loads. The icon is left as it is (changing it
+  // raises iOS's "You have changed the icon" alert); it follows the next accent they pick.
+  useEffect(() => {
+    if (accentHydrated && !isPickableAccent(accentKey)) setAccentKeyRaw(DEFAULT_ACCENT);
+  }, [accentHydrated, accentKey, setAccentKeyRaw]);
   // A user already on Light is moved to Dark Premium once, after the stored value loads. Light is
   // held until the palette fix, so this can't recur until PICKABLE_THEMES offers it again.
   useEffect(() => {
@@ -71,7 +83,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [themeHydrated, themeKey, setThemeKeyRaw]);
 
   const value = useMemo<ThemeContextValue>(() => {
-    const accent = ACCENTS[accentKey] ?? ACCENTS.emerald;
+    const accent = ACCENTS[accentKey] ?? ACCENTS[DEFAULT_ACCENT];
     // Notifications wear the accent too. Set while rendering (not in an effect) so it is in place
     // before any child effect schedules a notification on launch.
     setNotifyAccent(accent.hi);
@@ -116,4 +128,29 @@ export function useTheme() {
   const ctx = useContext(ThemeContext);
   if (!ctx) throw new Error('useTheme must be used within <ThemeProvider>');
   return ctx;
+}
+
+// ── The domain owns its colour (E20, D18 colour A) ─────────────────────────────────────────────
+// PartScope: a logging page (or sheet) wears its domain's colour as `colors.em` inside it, so the
+// page's own marks read dose / lift / food / water. The neutral chrome inside it (switches, the Seg,
+// the split switch, the backdrop edge, unit pills) reads the user's accent through useNeutralTheme().
+type ScopePart = 'dose' | 'lift' | 'food' | 'water';
+const NeutralContext = createContext<ThemeContextValue | null>(null);
+export function PartScope({ part, children }: { part: ScopePart; children: React.ReactNode }) {
+  const parent = useTheme();
+  const neutral = useContext(NeutralContext) ?? parent; // a nested scope keeps the user's accent as neutral
+  const value = useMemo<ThemeContextValue>(() => {
+    const a = ACCENTS[partAccents()[part]];
+    return { ...parent, accent: a, colors: { ...parent.colors, em: a.base, emHi: a.hi, emGlow: a.glow, emDim: a.dim, emLine: a.line } };
+  }, [parent, part]);
+  return (
+    <NeutralContext.Provider value={neutral}>
+      <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+    </NeutralContext.Provider>
+  );
+}
+/** The user's own accent, even inside a PartScope: for chrome that isn't part of any domain. */
+export function useNeutralTheme() {
+  const t = useTheme();
+  return useContext(NeutralContext) ?? t;
 }

@@ -46,6 +46,9 @@ type Character = {
 const CHARACTER: Record<string, Character> = {
   // the brand: a slow, even float. Settled, sure of itself.
   emerald: { period: 3600, lift: 4, easing: EASE_IN_OUT },
+  // E20. Platinum: the new default, the brand's slow even float. Steel: cool and level, a small tilt.
+  platinum: { period: 3600, lift: 4, easing: EASE_IN_OUT },
+  steel: { period: 3000, lift: 3.4, tilt: 3, easing: Easing.inOut(Easing.quad) },
   // drifts: slower and wider, with a little sideways sway. Dreamy.
   violet: { period: 5200, lift: 4.5, sway: 3.3, easing: EASE_IN_OUT },
   // quick and light: a small fast bob with a slight tilt. Electric.

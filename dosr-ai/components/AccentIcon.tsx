@@ -15,6 +15,8 @@ export const ACCENT_ICON: Record<AccentKey, number> = {
   cyan: require('../assets/images/app-icons/cyan-swatch.png'),
   amber: require('../assets/images/app-icons/amber-swatch.png'),
   rose: require('../assets/images/app-icons/crimson-swatch.png'),
+  platinum: require('../assets/images/app-icons/platinum-swatch.png'),
+  steel: require('../assets/images/app-icons/steel-swatch.png'),
 };
 
 // The mark alone (no tile, hub cut out), for the floating accent options.
@@ -24,6 +26,8 @@ export const ACCENT_MARK: Record<AccentKey, number> = {
   cyan: require('../assets/images/app-icons/cyan-mark.png'),
   amber: require('../assets/images/app-icons/amber-mark.png'),
   rose: require('../assets/images/app-icons/crimson-mark.png'),
+  platinum: require('../assets/images/app-icons/platinum-mark.png'),
+  steel: require('../assets/images/app-icons/steel-mark.png'),
 };
 
 /** The icon as a tile (rounded dark square). */
