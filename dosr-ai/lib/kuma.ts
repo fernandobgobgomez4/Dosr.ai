@@ -85,9 +85,11 @@ export const UNLOCKS: Record<UnlockId, { how: string; need: (s: KumaStats) => [n
   firstPr: { how: 'your first PR', need: (s) => [Math.min(s.prs, 1), 1] },
 };
 
-// ART SLOTS: the outfit shows only in his HERO spots; every other pose is the plain panda.
-//   proud    the vault pod, the platform, and his proud pop on Home
-//   peek     peeking over the tab bar, bottom right (same 300 x 285 frame as peek-neutral)
+// ART SLOTS: the outfit shows wherever a pose has outfit art (E10: everywhere he's drawn, not just
+// hero spots); a pose with none (jump, flex, chew, sad, sleep, run...) is the plain panda.
+//   proud    the vault pod, the platform, his proud pop, the reminder ask, Gym Mode's proud coach line
+//   peek     the tab-bar peek on every screen (same 300 x 285 frame as peek-neutral), Welcome back, and
+//            every <Mascot> resting or looking pose (empty states, lesson cards, the coach's thinking)
 //   avatar   the coach screen's header
 // E8 (12-14): one full-body image per outfit, assets/mascot/kuma-<id>.webp, 690 px (the closet stage's
 // 230 pt at 3x; same framing as proud.png), fills proud and avatar. E9: each outfit also has

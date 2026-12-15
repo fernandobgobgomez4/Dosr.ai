@@ -13,6 +13,8 @@ import { useSheetComing } from '../lib/sheetComing';
 import { trackHabit } from '../lib/habitEvents';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Modal, Text, View } from 'react-native';
+import { useKumaWearing } from './KumaCloset';
+import { outfitArt } from '../lib/kumaArt';
 import { Pressable } from './Pressable';
 import { Bounce } from './Bounce';
 import { useTheme } from '../lib/ThemeContext';
@@ -100,6 +102,7 @@ const label12 = (t: string) => {
 
 export function ReminderAsk() {
   const { colors, themeKey } = useTheme();
+  const wearing = useKumaWearing();
   const light = themeKey === 'light';
   const { doses } = useDoses();
   const { protocols } = useStack();
@@ -231,7 +234,8 @@ export function ReminderAsk() {
           }}
         >
           <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.sub, marginBottom: SPACE.md }} />
-          <Image source={require('../assets/mascot/proud.png')} style={{ width: 96, height: 96 }} resizeMode="contain" />
+          {/* He stands there in the outfit he wears (E10). */}
+          <Image source={outfitArt(wearing, 'proud') ?? require('../assets/mascot/proud.png')} style={{ width: 96, height: 96 }} resizeMode="contain" />
           <Text style={{ fontSize: SIZE.xl, lineHeight: 27, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.6, color: title, textAlign: 'center', marginTop: SPACE.xs }}>
             {ASK[kind].title}
           </Text>

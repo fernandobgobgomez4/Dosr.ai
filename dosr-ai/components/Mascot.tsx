@@ -23,7 +23,8 @@ import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay,
 import { useCalmMotion, stopLoop } from '../lib/useCalmMotion';
 import { useRouter, usePathname } from 'expo-router';
 import { PandaFigure, usePanda } from './Panda';
-import { announceOutfit, hasAnnouncedOutfit, KumaCloset, NEW_OUTFITS, NEWS_LINE, takeAnnouncedOutfit, useKumaCloset, useKumaNews } from './KumaCloset';
+import { announceOutfit, hasAnnouncedOutfit, KumaCloset, NEW_OUTFITS, NEWS_LINE, takeAnnouncedOutfit, useKumaCloset, useKumaNews, useKumaWearing } from './KumaCloset';
+import { outfitArt } from '../lib/kumaArt';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { useGymBusy } from '../lib/gymSession';
 import { graceActive, useGraceMark } from '../lib/progressGrace';
@@ -97,10 +98,16 @@ const PANDA_POSE: Record<MascotPose, number> = {
   empty: require('../assets/mascot/peek-sleep.png'),
 };
 
+// E10 (12-14): the poses drawn from the resting or looking peek wear his outfit's peek crop (the
+// same head-and-shoulders art as the tab-bar peek), so an empty state, a lesson card or the coach
+// looks like the Kuma he chose. The jump, flex, sad and sleep poses stay plain until their art exists.
+const DRESSABLE = new Set<MascotPose>(['idle', 'waving', 'explaining', 'encouraging', 'happy', 'thinking', 'scanning', 'searching']);
+
 export function Mascot({ pose = 'idle', size = 96 }: MascotProps) {
+  const peekArt = outfitArt(useKumaWearing(), 'peek');
   return (
     <Image
-      source={PANDA_POSE[pose] ?? PANDA_POSE.idle}
+      source={peekArt && DRESSABLE.has(pose) ? peekArt : PANDA_POSE[pose] ?? PANDA_POSE.idle}
       style={{ width: size, height: size }}
       resizeMode="contain"
       accessibilityIgnoresInvertColors

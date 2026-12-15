@@ -13,6 +13,8 @@
 // flame, so a break reads as something to catch, not something lost.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Modal, StyleSheet, Text, View } from 'react-native';
+import { useKumaWearing } from './KumaCloset';
+import { outfitArt } from '../lib/kumaArt';
 import { goTab } from '../lib/navigation';
 import { Pressable } from './Pressable';
 import { Bounce } from './Bounce';
@@ -45,6 +47,7 @@ const AFTER_OPEN_MS = 1500;
 
 export function WelcomeBack() {
   const { colors, themeKey } = useTheme();
+  const wearing = useKumaWearing();
   const onAccent = useOnAccent(); // ink on the accent button: white on Crimson (C9 #20)
   const light = themeKey === 'light';
   const { doses } = useDoses();
@@ -146,7 +149,8 @@ export function WelcomeBack() {
           }}
         >
           <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.sub, marginBottom: SPACE.md }} />
-          <Image source={require('../assets/mascot/peek-look.png')} style={{ width: 96, height: 96 }} resizeMode="contain" />
+          {/* The look pose, dressed in his outfit's peek crop when he wears one (E10, the peek's rule). */}
+          <Image source={outfitArt(wearing, 'peek') ?? require('../assets/mascot/peek-look.png')} style={{ width: 96, height: 96 }} resizeMode="contain" />
           <Text style={{ fontSize: SIZE.xl, lineHeight: 27, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.6, color: title, textAlign: 'center', marginTop: SPACE.xs }}>
             Welcome back.
           </Text>
