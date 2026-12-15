@@ -402,7 +402,11 @@ function Deck({ P, cards, photoDue, paused, locked, onOpen, onPhoto }: { P: Prog
 function AreaWindow({ c, onClose }: { c: CardData; onClose: () => void }) {
   const kit = useKit();
   const router = useRouter();
-  const parts = [...(c.blade?.parts ?? []), ...(c.id === 'stack' ? (c.extra?.parts ?? []) : [])];
+  // Stack is doses: of the consistency blend it shows only the doses part (the card's own number), then
+  // the blood-work parts; days logged and check-ins aren't doses (E15).
+  const parts = c.id === 'stack'
+    ? [...(c.blade?.parts ?? []).filter((p) => p.label === 'Doses on schedule'), ...(c.extra?.parts ?? [])]
+    : (c.blade?.parts ?? []);
   const go = (id: BladeId) => { onClose(); router.push(`/more/blade?id=${id}` as Href); };
   return (
     <Sheet onClose={onClose} top="half">
