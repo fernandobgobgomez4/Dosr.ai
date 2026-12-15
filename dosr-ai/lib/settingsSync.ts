@@ -78,8 +78,8 @@ export async function pushSettings(
     console.warn('[settingsSync] push failed:', error.message);
     return false;
   }
-  await pushAccentV2(userId, s.accent);
-  return true;
+  // A failed accent_v2 write retries with the rest (the column missing, before 0038, doesn't count).
+  return pushAccentV2(userId, s.accent);
 }
 
 // accent_v2 (migration 0038) on its own calls, like gym_plan: until the migration runs these fail
@@ -90,9 +90,12 @@ async function pullAccentV2(userId: string): Promise<AccentKey | undefined> {
   const v = (data as { accent_v2?: unknown }).accent_v2;
   return typeof v === 'string' ? (v as AccentKey) : undefined;
 }
-async function pushAccentV2(userId: string, accent: AccentKey): Promise<void> {
+async function pushAccentV2(userId: string, accent: AccentKey): Promise<boolean> {
   const { error } = await supabase.from('user_settings').update({ accent_v2: accent }).eq('user_id', userId);
-  if (error) console.warn('[settingsSync] accent_v2 push skipped:', error.message);
+  if (!error) return true;
+  const missing = error.code === '42703' || error.code === 'PGRST204';
+  console.warn('[settingsSync] accent_v2 push', missing ? 'skipped (migration 0038 not run)' : 'failed:', error.message);
+  return missing;
 }
 
 // ── Gym Mode plan (migration 0033: user_settings.gym_plan) ──────────────────

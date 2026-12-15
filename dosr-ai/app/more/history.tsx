@@ -23,7 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import { useTheme, PartScope } from '../../lib/ThemeContext';
+import { useTheme, PartScope, useNeutralTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH, heroGlow } from '../../lib/depth';
 import { useDoses } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
@@ -48,7 +48,7 @@ import { TimePickerField } from '../../components/TimePickerField';
 import { commaToDot } from '../../lib/numericField';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
-import { useOnAccent } from '../../components/nutrition/kit';
+import { useOnAccent, inkOn } from '../../components/nutrition/kit';
 type CSVRow = {
   date: string;
   time: string;
@@ -920,6 +920,8 @@ function AllHistory() {
 
 function DoseLogScreen() {
   const { colors } = useTheme();
+  // The Pins | Calendar switch is chrome: the user's accent, not dose green (E21).
+  const chrome = useNeutralTheme().colors;
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const router = useRouter();
   const { doses, removeDose, editDose, addDose, setSiteLogs, siteLogs } = useDoses();
@@ -1152,7 +1154,7 @@ function DoseLogScreen() {
                 }}
                 style={{
                   flex: 1,
-                  backgroundColor: active ? colors.em : 'transparent',
+                  backgroundColor: active ? chrome.em : 'transparent',
                   borderRadius: RADIUS.sm,
                   paddingVertical: SPACE.md,
                   minHeight: 44,
@@ -1165,7 +1167,7 @@ function DoseLogScreen() {
                     fontSize: SIZE.md,
                     fontWeight: '700',
                     fontFamily: fonts.bold,
-                    color: active ? onAccent : colors.mutedHi,
+                    color: active ? inkOn(chrome.em) : colors.mutedHi,
                   }}
                 >
                   {t === 'history' ? 'Pins' : 'Calendar'}

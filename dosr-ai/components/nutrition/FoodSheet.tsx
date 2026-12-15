@@ -27,7 +27,7 @@ import { MACROS, dominantMacro, macroOf, type Macro, type Totals } from '../../l
 import { recipeTotals, useKitchen, type Recipe } from '../../lib/kitchen';
 import { useFoodSetup } from '../../lib/AppDataContext';
 import { amountLabel, countLabel, fillSuggestions } from './amount';
-import { A, BOLD, Btn, IconBtn, Label, MacroDot, MONO, Sheet, Tag, shade, useKit } from './kit';
+import { A, BOLD, Btn, IconBtn, Label, MacroDot, MONO, Sheet, Tag, inkOn, shade, useKit } from './kit';
 import { C, RADIUS, SCRIM, SIZE, SPACE, partColors } from '../../lib/theme';
 import { parseNum } from '../../lib/numericField';
 
@@ -649,9 +649,9 @@ function SizeCard({
             {food.source === 'usda' ? ' · USDA' : ''}
           </Text>
         </View>
-        {check ? <Tag text="Check this" color={A.amber} textColor={A.ink} /> : fillsIt ? <Tag text="Fills it" color={FILL} textColor={A.ink} /> : null}
+        {check ? <Tag text="Check this" color={A.red} textColor={inkOn(A.red)} /> : fillsIt ? <Tag text="Fills it" color={FILL} textColor={A.ink} /> : null}
       </Pressable>
-      {check ? <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.amber }}>{check}</Text> : null}
+      {check ? <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.red }}>{check}</Text> : null}
 
       <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
         {quick.map((x) => {
@@ -746,7 +746,7 @@ function SizeCard({
           <Text style={{ fontSize: SIZE.sm, ...MONO, color: FILL }}>
             {r0(after)}
             <Text style={{ color: A.muted }}> / {r0(target[macro])} g</Text>
-            {over > 2 ? <Text style={{ color: A.amber }}> · {r0(over)} g over</Text> : over >= -2 ? <Text style={{ color: A.muted }}> · fills it</Text> : <Text style={{ color: A.muted }}> · {r0(-over)} g to go</Text>}
+            {over > 2 ? <Text style={{ color: A.red }}> · {r0(over)} g over</Text> : over >= -2 ? <Text style={{ color: A.muted }}> · fills it</Text> : <Text style={{ color: A.muted }}> · {r0(-over)} g to go</Text>}
           </Text>
         </View>
       )}

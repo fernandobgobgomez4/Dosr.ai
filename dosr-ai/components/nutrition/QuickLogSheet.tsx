@@ -50,9 +50,16 @@ import { parseQuickLog, saidMore, sizeFor, type Parsed } from '../../lib/quickPa
 import { NO_CHUNKS, SETTLE_MS, chunkTexts, endsFinished, isSettled, stepChunks, type Chunks } from '../../lib/quickLine';
 import { searchFoods } from '../../lib/foodSearch';
 import { useDictation } from '../../lib/voice';
-import { DEFAULT_MEALS, MACROS, ZERO, addTotals, dominantMacro, mealsForDay, toMinutes, totalsOf, useNutrition, type MealState } from '../../lib/nutritionPlan';
+import { DEFAULT_MEALS, MACROS, ZERO, type Macro, type Totals, addTotals, dominantMacro, mealsForDay, toMinutes, totalsOf, useNutrition, type MealState } from '../../lib/nutritionPlan';
 import { fonts, RADIUS, SPACE, SIZE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { AppTextInput } from '../Input';
+import { plateOf } from '../home/HandFaces';
+
+// The sheet opens on the macro you're behind on, the one it lights in food amber (E21).
+function behindMacro(eaten?: Totals, target?: Totals): Macro {
+  const b = eaten && target ? plateOf(eaten, target)?.behind : null;
+  return b ? (b.k.toLowerCase() as Macro) : 'p';
+}
 
 // iOS won't present a Modal while another is still dismissing (Home uses the same beat).
 const MODAL_HANDOFF_MS = 450;
@@ -722,7 +729,7 @@ export function QuickLogSheet({
       {typeof panel === 'number' && (
         <FoodSheet
           mealLabel={target?.label ?? 'Meal'}
-          macro={swapItem?.food ? dominantMacro(swapItem.food) : 'p'}
+          macro={swapItem?.food ? dominantMacro(swapItem.food) : behindMacro(target?.eaten, n.hasTargets ? target?.target : undefined)}
           target={n.hasTargets ? target?.target ?? ZERO : ZERO}
           eaten={target?.eaten ?? ZERO}
           recent={n.recentFoods}
@@ -741,7 +748,7 @@ export function QuickLogSheet({
       {panel === 'scan' && (
         <FoodSheet
           mealLabel={target?.label ?? 'Meal'}
-          macro="p"
+          macro={behindMacro(target?.eaten, n.hasTargets ? target?.target : undefined)}
           target={n.hasTargets ? target?.target ?? ZERO : ZERO}
           eaten={target?.eaten ?? ZERO}
           recent={n.recentFoods}
