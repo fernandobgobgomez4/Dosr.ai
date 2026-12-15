@@ -89,7 +89,7 @@ import { LIFT_EXERCISES } from '../../lib/lifts';
 import { routeFor } from '../../lib/liftLoaders';
 import { HowOftenSheet, firstUnscheduled, freqId, withFreq } from '../../components/stacks/HowOften';
 import { track } from '../../lib/analytics';
-import { useOnAccent } from '../../components/nutrition/kit';
+import { inkOn } from '../../components/nutrition/kit';
 
 // ── Screen ───────────────────────────────────────────────────────────────────
 // Notification taps already acted on (one launch can replay the same response).
@@ -110,7 +110,6 @@ const normName = (n: string | undefined) => (n || '').toLowerCase().trim();
 
 export default function HomeScreen() {
   const { colors, accentKey } = useTheme();
-  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const router = useRouter();
   const { doses } = useDoses();
   const { protocols, customCompounds, updateProtocol } = useStack();
@@ -970,8 +969,8 @@ export default function HomeScreen() {
 
         {/* Not for someone who didn't come for compounds, even in week 1 (audit 11-18 #4). */}
         {!profileReady ? null : !inFirstWeek && !cameWithoutCompounds && noStack ? (
-          <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.lg, padding: SPACE.lg }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Start here</Text>
+          <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: `${handColor.dose}55`, borderRadius: RADIUS.lg, padding: SPACE.lg }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: handColor.dose }}>Start here</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -1, marginTop: SPACE.sm }}>
               Add your first stack
             </Text>
@@ -981,14 +980,14 @@ export default function HomeScreen() {
             <View style={{ marginTop: SPACE.lg }}>
               <Pressable
                 onPress={goStacks}
-                style={{ height: 50, borderRadius: RADIUS.lg, backgroundColor: colors.em, alignItems: 'center', justifyContent: 'center' }}
+                style={{ height: 50, borderRadius: RADIUS.lg, backgroundColor: handColor.dose, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.black, color: onAccent }}>Add a stack</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.black, color: inkOn(handColor.dose) }}>Add a stack</Text>
               </Pressable>
             </View>
             <View style={{ marginTop: SPACE.sm }}>
               <Pressable onPress={() => openLog(null)} style={{ height: 40, alignItems: 'center', justifyContent: 'center' }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>Log a dose</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: handColor.dose }}>Log a dose</Text>
               </Pressable>
             </View>
           </View>

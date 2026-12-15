@@ -23,7 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import { useTheme } from '../../lib/ThemeContext';
+import { useTheme, PartScope } from '../../lib/ThemeContext';
 import { CARD_DEPTH, heroGlow } from '../../lib/depth';
 import { useDoses } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
@@ -883,7 +883,14 @@ const DoseRow = React.memo(function DoseRow({
 // the ?tab=pins section of the same route, so the switch, back button and deep links stay one screen.
 export default function HistoryScreen() {
   const { tab } = useLocalSearchParams<{ tab?: string }>();
-  return tab === 'pins' ? <DoseLogScreen /> : <AllHistory />;
+  // The dose log wears dose green (E21, C47); All history mixes parts and keeps the accent.
+  return tab === 'pins' ? (
+    <PartScope part="dose">
+      <DoseLogScreen />
+    </PartScope>
+  ) : (
+    <AllHistory />
+  );
 }
 
 function AllHistory() {

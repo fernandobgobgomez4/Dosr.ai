@@ -17,7 +17,7 @@ import { Toggle } from './Toggle';
 import { useWinFeedback } from './winFeedback';
 import { useFirstDosePaywall } from '../lib/useFirstDosePaywall';
 import { LogModal } from './LogModal';
-import { useTheme } from '../lib/ThemeContext';
+import { useTheme, PartScope } from '../lib/ThemeContext';
 import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
 import { useLessons } from '../lib/learn/content';
 import { haptic } from '../lib/haptics';
@@ -52,7 +52,15 @@ function tagLine(r: Runway) {
   return r.status === 'amber' ? `Restock · ${r.days}d` : `${r.days} days left`;
 }
 
-export function MyVials({ onAddVial }: { onAddVial: () => void }) {
+// My vials wear dose green (E21, C47).
+export function MyVials(props: React.ComponentProps<typeof MyVialsInner>) {
+  return (
+    <PartScope part="dose">
+      <MyVialsInner {...props} />
+    </PartScope>
+  );
+}
+function MyVialsInner({ onAddVial }: { onAddVial: () => void }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const { doses } = useDoses();

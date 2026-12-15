@@ -16,7 +16,7 @@ import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../../lib/ThemeContext';
+import { useTheme, PartScope } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { searchCompounds } from '../../lib/compoundSearch';
 import { haptic } from '../../lib/haptics';
@@ -874,7 +874,15 @@ function SiteLogModal({
 }
 
 // ── Screen ───────────────────────────────────────────────────────────────────
+// Sites wear dose green; the accent keeps the chrome (E21, C47).
 export default function SiteTrackerScreen() {
+  return (
+    <PartScope part="dose">
+      <SiteTrackerInner />
+    </PartScope>
+  );
+}
+function SiteTrackerInner() {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const router = useRouter();
