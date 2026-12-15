@@ -30,7 +30,8 @@ type ThemeContextValue = {
   colors: Palette;
   accent: Accent;
   accentKey: AccentKey;
-  setAccentKey: (k: AccentKey) => void;
+  /** `tapped`: the user picked it in a picker, so the icon follows even if the accent is already on. */
+  setAccentKey: (k: AccentKey, tapped?: boolean) => void;
   theme: Theme;
   themeKey: ThemeKey;
   setThemeKey: (k: ThemeKey) => void;
@@ -50,13 +51,18 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const accentNow = useRef(accentKey);
   accentNow.current = accentKey;
   const setAccentKey = useCallback(
-    (k: AccentKey) => {
+    (k: AccentKey, tapped?: boolean) => {
       // Same accent = nothing to do. The sign-in settings pull sets the accent it finds (every
       // cloud row carries 'emerald'), and changing the icon there swapped the store icon for the
       // Emerald one and raised iOS's "You have changed the icon" alert on first sign-in (C9 #14).
       // An accent that isn't pickable any more (an old cloud row, an older build) lands on the default (E20).
       const next = isPickableAccent(k) ? k : DEFAULT_ACCENT;
-      if (next === accentNow.current) return;
+      // A tap on the accent already on still points the icon at it: a migrated user (old icon kept)
+      // gets the right icon back by tapping Platinum (E21). setAppIconForAccent skips if it's right.
+      if (next === accentNow.current) {
+        if (tapped && next === k) void setAppIconForAccent(next);
+        return;
+      }
       setAccentKeyRaw(next);
       // The home-screen icon follows (a no-op in a build without the native module). A migrated
       // user (below) never comes through here, so nobody gets iOS's icon alert without a tap.

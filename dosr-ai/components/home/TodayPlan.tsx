@@ -260,8 +260,8 @@ export function TodayPlan({ cols, notes }: { cols: PlanCol[]; notes: PlanNote[] 
               accessibilityRole="link"
               style={styles.link}
             >
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.linkText, { color: colors.em }]}>{nt.link.label}</Text>
-              <Icon name="chevR" size={12} color={colors.em} strokeWidth={2.6} />
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.linkText, { color: part[nt.key] }]}>{nt.link.label}</Text>
+              <Icon name="chevR" size={12} color={part[nt.key]} strokeWidth={2.6} />
             </Pressable>
           ) : null}
         </View>

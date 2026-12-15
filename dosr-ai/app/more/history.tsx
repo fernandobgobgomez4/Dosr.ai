@@ -23,7 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import { useTheme } from '../../lib/ThemeContext';
+import { useTheme, PartScope, useNeutralTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH, heroGlow } from '../../lib/depth';
 import { useDoses } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
@@ -48,7 +48,7 @@ import { TimePickerField } from '../../components/TimePickerField';
 import { commaToDot } from '../../lib/numericField';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
-import { useOnAccent } from '../../components/nutrition/kit';
+import { useOnAccent, inkOn } from '../../components/nutrition/kit';
 type CSVRow = {
   date: string;
   time: string;
@@ -883,7 +883,14 @@ const DoseRow = React.memo(function DoseRow({
 // the ?tab=pins section of the same route, so the switch, back button and deep links stay one screen.
 export default function HistoryScreen() {
   const { tab } = useLocalSearchParams<{ tab?: string }>();
-  return tab === 'pins' ? <DoseLogScreen /> : <AllHistory />;
+  // The dose log wears dose green (E21, C47); All history mixes parts and keeps the accent.
+  return tab === 'pins' ? (
+    <PartScope part="dose">
+      <DoseLogScreen />
+    </PartScope>
+  ) : (
+    <AllHistory />
+  );
 }
 
 function AllHistory() {
@@ -913,7 +920,8 @@ function AllHistory() {
 
 function DoseLogScreen() {
   const { colors } = useTheme();
-  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
+  // The Pins | Calendar switch is chrome: the user's accent, not dose green (E21).
+  const chrome = useNeutralTheme().colors;
   const router = useRouter();
   const { doses, removeDose, editDose, addDose, setSiteLogs, siteLogs } = useDoses();
   const { giveBackDose, retakeDraw, all: allVials } = useVials();
@@ -1145,7 +1153,7 @@ function DoseLogScreen() {
                 }}
                 style={{
                   flex: 1,
-                  backgroundColor: active ? colors.em : 'transparent',
+                  backgroundColor: active ? chrome.em : 'transparent',
                   borderRadius: RADIUS.sm,
                   paddingVertical: SPACE.md,
                   minHeight: 44,
@@ -1158,7 +1166,7 @@ function DoseLogScreen() {
                     fontSize: SIZE.md,
                     fontWeight: '700',
                     fontFamily: fonts.bold,
-                    color: active ? onAccent : colors.mutedHi,
+                    color: active ? inkOn(chrome.em) : colors.mutedHi,
                   }}
                 >
                   {t === 'history' ? 'Pins' : 'Calendar'}

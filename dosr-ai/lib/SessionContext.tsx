@@ -98,6 +98,7 @@ import { pullDemographics, pushDemographics } from './demographicsSync';
 import { pullGymPlan, pullSettings, pushGymPlan, pushSettings } from './settingsSync';
 import { revivePlan } from './gymPlan';
 import { useTheme } from './ThemeContext';
+import { isPickableAccent, legacyAccent } from './theme';
 import { createSessionFromUrl, urlHasAuthError } from './authDeepLink';
 import { usePendingEmail } from './pendingEmail';
 import { SOCIAL_ENABLED } from './featureFlags';
@@ -202,7 +203,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const { setLiftSessions, liftSessions } = useLiftSessions();
   const { setNutritionLogs, nutritionLogs } = useFoodLogs();
   const { nutritionCustomFoods, setNutritionCustomFoods, nutritionGoals, setNutritionGoals, foodFavorites, setFoodFavorites, demographics } = useFoodSetup();
-  const { accentKey, setAccentKey, themeKey, setThemeKey } = useTheme();
+  const { accentKey, setAccentKey, themeKey, setThemeKey, hydrated: themeHydrated } = useTheme();
+  // The settings pull compares the cloud's legacy accent with this phone's own; it reads these at
+  // run time so the stored accent has loaded first (else a Steel phone reads as the default, E21).
+  const accentNowRef = useRef(accentKey);
+  accentNowRef.current = accentKey;
+  const themeHydratedRef = useRef(themeHydrated);
+  themeHydratedRef.current = themeHydrated;
 
   const [session, setSession] = useState<Session | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -781,7 +788,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (refresh) return; // launch-only: its snapshot is another shape, can't prove it's settled
       const res = await pullSettings(userId);
       if (!active || !res) return;
-      const c = res.settings;
+      for (let i = 0; i < 40 && !themeHydratedRef.current; i++) await new Promise((r) => setTimeout(r, 50));
+      if (!active) return;
+      const mine = accentNowRef.current;
+      const c0 = res.settings;
+      // A legacy accent (Emerald) that is just this phone's own pick written the old way (Platinum and
+      // Steel both read as Emerald there) keeps the phone's pick, e.g. before migration 0038 runs (E21).
+      const c =
+        c0?.accent && !isPickableAccent(c0.accent) && c0.accent === legacyAccent(mine)
+          ? { ...c0, accent: mine }
+          : c0;
       if (c) {
         if (c.unitSystem) setUnitSystem(c.unitSystem);
         if (typeof c.mascotChatter === 'boolean') setMascotChatter(c.mascotChatter);

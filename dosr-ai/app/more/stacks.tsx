@@ -18,7 +18,7 @@ import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { CompoundsTop } from '../../components/compounds/CompoundsTop';
-import { useTheme } from '../../lib/ThemeContext';
+import { useTheme, PartScope } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
@@ -1378,7 +1378,15 @@ function EditStackSheet({
 }
 
 // ── Stack card ───────────────────────────────────────────────────────────────
+// Stacks wear dose green; the accent keeps the chrome (E21, C47).
 export default function StacksScreen() {
+  return (
+    <PartScope part="dose">
+      <StacksInner />
+    </PartScope>
+  );
+}
+function StacksInner() {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // by contrast, not by name (E14)
   const router = useRouter();

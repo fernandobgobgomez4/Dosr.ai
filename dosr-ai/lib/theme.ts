@@ -196,6 +196,11 @@ export const PICKABLE_ACCENTS = ['platinum', 'steel', 'violet'] as const;
 /** New users, and anyone whose stored accent isn't pickable (an old Emerald/Cyan/Amber/Crimson). */
 export const DEFAULT_ACCENT = 'platinum';
 export const isPickableAccent = (k: string): boolean => (PICKABLE_ACCENTS as readonly string[]).includes(k);
+/** What the cloud's old `accent` column gets, so a phone still on an older build reads a value it knows
+ *  (E21): Violet existed before; every newer accent reads as Emerald there. A new pick only needs an
+ *  entry here if an old build already knew it. */
+const LEGACY_ACCENT: Partial<Record<AccentKey, AccentKey>> = { violet: 'violet' };
+export const legacyAccent = (k: AccentKey): AccentKey => LEGACY_ACCENT[k] ?? 'emerald';
 
 export type Theme = {
   name: string;
