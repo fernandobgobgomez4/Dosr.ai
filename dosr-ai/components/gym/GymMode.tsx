@@ -22,7 +22,7 @@ import { useBottomChromeHidden } from '../Mascot';
 import { useKumaWearing } from '../KumaCloset';
 import { outfitArt } from '../../lib/kumaArt';
 import { Btn, IconBtn, inkOn, useKit, useOnAccent } from '../nutrition/kit';
-import { useTheme, PartScope } from '../../lib/ThemeContext';
+import { useTheme, useNeutralTheme, PartScope } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useLiftSessions, usePrefs, useGymSetup, useBodyLogs } from '../../lib/AppDataContext';
@@ -606,6 +606,8 @@ const LiftPips = memo(function LiftPips({ pips, li, set, sets, color }: { pips: 
 // A set already Done is a button: tap it to fix what was really done (`fixing` = the one open).
 function SetLadder({ w, lift, fw, fixing, onTap }: { w: GymWorkout; lift: string; fw: (kg: number) => string; fixing: number | null; onTap: (k: number) => void }) {
   const { colors } = useTheme();
+  // Done sets wear the user's accent so they stand apart from the lift-red NOW set (E20).
+  const done = useNeutralTheme().colors;
   const L = w.lifts[w.li];
   const i = currentSet(w);
   // Past 4 sets the ladder wraps to two rows, so "102.5×10" isn't cut to "102.…" (C2 #10). The last
@@ -638,13 +640,13 @@ function SetLadder({ w, lift, fw, fixing, onTap }: { w: GymWorkout; lift: string
                 borderWidth: 1,
                 paddingVertical: SPACE.sm,
                 paddingHorizontal: 9, // own geometry: one cell per set, up to six across
-                backgroundColor: x.done ? colors.emDim : now ? `${lift}24` : colors.card,
-                borderColor: fix ? colors.em : x.done ? colors.emLine : now ? lift : colors.border,
+                backgroundColor: x.done ? done.emDim : now ? `${lift}24` : colors.card,
+                borderColor: fix ? done.em : x.done ? done.emLine : now ? lift : colors.border,
               }}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5 /* own geometry: one cell per set */, fontFamily: fonts.bold, letterSpacing: 1, color: x.done ? colors.emHi : now ? lift : colors.muted }}>SET {k + 1}</Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5 /* own geometry: one cell per set */, fontFamily: fonts.bold, letterSpacing: 1, color: fix ? colors.em : x.done ? colors.emHi : lift }}>{fix ? 'FIX' : x.done ? '✓' : now ? 'NOW' : ''}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5 /* own geometry: one cell per set */, fontFamily: fonts.bold, letterSpacing: 1, color: x.done ? done.emHi : now ? lift : colors.muted }}>SET {k + 1}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9.5 /* own geometry: one cell per set */, fontFamily: fonts.bold, letterSpacing: 1, color: fix ? done.em : x.done ? done.emHi : lift }}>{fix ? 'FIX' : x.done ? '✓' : now ? 'NOW' : ''}</Text>
               </View>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 13.5 /* own geometry: one cell per set, read between sets */, fontFamily: fonts.mono, fontWeight: '800', color: x.done || now ? colors.white : colors.mutedHi, marginTop: 3 /* own geometry: set cell */ }}>
                 {fw(x.kg)}×{x.reps}
@@ -791,6 +793,8 @@ function PlanSheet({ w, hidden, enter, onClose, onEnd, onAdd, onSplit }: { w: Gy
   const { gymPlan } = useGymSetup();
   const lift = partColors(useTheme().accentKey).lift;
   const onLift = useOnLift();
+  // The safe button wears the user's accent, never red, so it can't be mistaken for End workout (E20).
+  const safe = useNeutralTheme().colors.em;
   return (
     <InSheet
       title="Today's plan"
@@ -800,7 +804,7 @@ function PlanSheet({ w, hidden, enter, onClose, onEnd, onAdd, onSplit }: { w: Gy
       onClose={onClose}
       footer={
         <>
-          <Btn kind="primary" size="xl" label="Back to my set" onPress={onClose} />
+          <Btn kind="color" color={safe} textColor={inkOn(safe)} size="xl" label="Back to my set" onPress={onClose} />
           <Btn size="md" kind="color" color={lift} textColor={onLift} label="End workout" onPress={onEnd} left={<Icon name="flag" size={14} color={onLift} strokeWidth={2.4} />} />
         </>
       }

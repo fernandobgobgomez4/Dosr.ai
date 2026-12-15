@@ -285,7 +285,6 @@ export function RecoveryChart({ input }: { input: ScoreInput }) {
 /** `dosesOnly` (Doses on time, E15): dose days only, in the Stack card's colour; no logged-something days or check-ins. */
 export function ConsistencyChart({ input, dosesOnly = false }: { input: ScoreInput; dosesOnly?: boolean }) {
   const { colors, accentKey } = useTheme();
-  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C6 #6)
   const today = input.today!;
   const doseDays = new Set(input.doses.map((d) => d.date.slice(0, 10)));
   const anyDays = new Set(input.anyLogDays);
@@ -293,7 +292,8 @@ export function ConsistencyChart({ input, dosesOnly = false }: { input: ScoreInp
   const start = dayOffset(today, -27);
   const hasStack = input.protocols.some((p) => (p.items || []).length > 0);
   const weeks = Array.from({ length: 4 }, (_, w) => Array.from({ length: 7 }, (_, d) => dayOffset(start, w * 7 + d)));
-  const em = dosesOnly ? partColors(accentKey).dose : colors.em;
+  // Dose days wear dose green, the same as the Consistency blade (E20), not the user's accent.
+  const em = partColors(accentKey).dose;
   return (
     <View>
       {weeks.map((wk, wi) => ( // index key: static list (week rows)
@@ -302,7 +302,7 @@ export function ConsistencyChart({ input, dosesOnly = false }: { input: ScoreInp
             const dose = doseDays.has(d), any = !dosesOnly && anyDays.has(d), ck = !dosesOnly && ckDays.has(d);
             return (
               <View key={d} style={{ flex: 1, height: 30, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: dose ? em : any ? colors.emLine : colors.border, backgroundColor: dose ? em : any ? colors.emDim : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: dose ? (dosesOnly ? inkOn(em) : onAccent) : any ? colors.emHi : colors.muted, fontFamily: fonts.mono, fontSize: 10 /* own geometry: fixed 30 px pill */, fontWeight: dose ? '700' : '400' }}>{Number(d.slice(8))}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: dose ? inkOn(em) : any ? colors.emHi : colors.muted, fontFamily: fonts.mono, fontSize: 10 /* own geometry: fixed 30 px pill */, fontWeight: dose ? '700' : '400' }}>{Number(d.slice(8))}</Text>
                 {ck && <View style={{ position: 'absolute', top: 3, right: 5, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.amber }} />}
               </View>
             );
