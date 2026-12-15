@@ -490,6 +490,8 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
   const startTrack = useSharedValue(0);
   const startPage = useSharedValue(0);
   const tx0 = useSharedValue(0);
+  // 1 while the finger is pulling the page back toward the platform (first pod), 0 while it moves the pods.
+  const pulling = useSharedValue(0);
   const swipe = useMemo(() => {
     const settle = (v: number, velocity: number) => {
       'worklet';
@@ -507,6 +509,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
         startTrack.value = track.value;
         startPage.value = page.value;
         tx0.value = e.translationX;
+        pulling.value = 0;
       })
       .onUpdate((e) => {
         'worklet';
@@ -519,10 +522,12 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
         // On the first pod a pull to the right moves the page back toward the platform; the track stays put.
         const t = startTrack.value + dx;
         if (cur.value === 0 && t > slot(0)) {
+          pulling.value = 1;
           track.value = slot(0);
           page.value = Math.min(0, startPage.value + (t - slot(0)));
           return;
         }
+        pulling.value = 0;
         // Past either end the track gives a little (a quarter of the pull) and springs back on release.
         track.value = t < slot(last) ? slot(last) + (t - slot(last)) * 0.25 : t > slot(0) ? slot(0) + (t - slot(0)) * 0.25 : t;
       })
@@ -536,7 +541,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
           if (go) { scr.value = 1; runOnJS(swipedTo)('vault'); }
           return;
         }
-        if (cur.value === 0 && page.value > -W + 0.5) {
+        if (pulling.value === 1) {
           const back = page.value > -W * 0.75 || (flick && vx > 0);
           page.value = settle(back ? 0 : -W, vx);
           track.value = settle(slot(0), 0);
@@ -556,7 +561,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
         track.value = settle(slot(n), vx);
         if (n !== cur.value) { cur.value = n; runOnJS(swipedTo)(n); }
       });
-  }, [W, STEP, calm, last, page, track, scr, cur, swipedTo, startTrack, startPage, tx0]);
+  }, [W, STEP, calm, last, page, track, scr, cur, swipedTo, startTrack, startPage, tx0, pulling]);
 
   const sel = OUTFITS[idx];
   const selOpen = isOpen(sel);
