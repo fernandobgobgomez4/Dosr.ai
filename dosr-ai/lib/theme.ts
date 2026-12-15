@@ -232,10 +232,10 @@ export const VAULT_ROOM = { wall: '#101014', floor: '#08080b', seam: '#ffffff', 
 /** Macros are labelled, not coloured (E20, D18 A): three greys, so no macro reads as another
  *  domain (protein red was lift, carbs amber was food). The macro you're behind on wears food. */
 export const MACRO = {
-  p: '#e4e4e7',
-  c: '#a1a1aa',
-  f: '#71717a',
-  fib: '#a1a1aa',
+  p: '#fafafa',
+  c: '#d4d4d8',
+  f: '#a1a1aa', // the darkest still reads as small text on a card (about 7:1)
+  fib: '#d4d4d8',
 } as const;
 
 // ── Part colours (E20, D18 colour A, his pick 12-15: "the domain owns its colour") ──

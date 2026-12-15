@@ -9,7 +9,7 @@ import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Svg, { Rect } from 'react-native-svg';
-import { useTheme } from '../../lib/ThemeContext';
+import { useTheme, PartScope } from '../../lib/ThemeContext';
 import { useOnAccent } from '../../components/nutrition/kit';
 import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
@@ -39,7 +39,15 @@ import { useReviewPrompt } from '../../lib/reviewPrompt';
 
 type Range = '4w' | '3m' | 'all';
 
+// A lift's page wears lift red (E20).
 export default function LiftDetailScreen() {
+  return (
+    <PartScope part="lift">
+      <LiftDetailInner />
+    </PartScope>
+  );
+}
+function LiftDetailInner() {
   const askReview = useReviewPrompt();
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)

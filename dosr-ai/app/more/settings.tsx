@@ -25,7 +25,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { ACCENTS, PICKABLE_ACCENTS, PICKABLE_THEMES, THEMES, fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE, type AccentKey, type Palette, type ThemeKey } from '../../lib/theme';
+import { PICKABLE_ACCENTS, PICKABLE_THEMES, THEMES, fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE, type AccentKey, type Palette, type ThemeKey } from '../../lib/theme';
 import { useOnAccent } from '../../components/nutrition/kit';
 import { Backdrop } from '../../components/Backdrop';
 import { useAppData, useGymSetup, usePrefs } from '../../lib/AppDataContext';

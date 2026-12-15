@@ -368,7 +368,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     <Dash text="Pro · make it yours" colors={colors} k={k} />
                   </View>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={h2}>Choose your accent.</Text>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[lede, { marginTop: -4 * k }]}>Every button, ring and glow follows it. So does your app icon.</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[lede, { marginTop: -4 * k }]}>Every button, switch and glow follows it. Your doses, lifts, food and water keep their own colours.</Text>
 
                   <Preview
                     accentKey={tryKey}

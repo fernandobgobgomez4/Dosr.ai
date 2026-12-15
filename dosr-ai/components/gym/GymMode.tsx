@@ -22,7 +22,7 @@ import { useBottomChromeHidden } from '../Mascot';
 import { useKumaWearing } from '../KumaCloset';
 import { outfitArt } from '../../lib/kumaArt';
 import { Btn, IconBtn, inkOn, useKit, useOnAccent } from '../nutrition/kit';
-import { useTheme } from '../../lib/ThemeContext';
+import { useTheme, PartScope } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useLiftSessions, usePrefs, useGymSetup, useBodyLogs } from '../../lib/AppDataContext';
@@ -131,7 +131,12 @@ export function GymHost() {
     };
   }, [finish, wid, dataReady]);
   if (!show) return null;
-  return <GymScreen />;
+  // Gym Mode wears lift red (C47, E20): chips, done sets, swap picks, the PR badge and its buttons.
+  return (
+    <PartScope part="lift">
+      <GymScreen />
+    </PartScope>
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
