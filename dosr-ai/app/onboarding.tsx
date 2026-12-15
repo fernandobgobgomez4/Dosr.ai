@@ -742,8 +742,9 @@ export default function Onboarding() {
       .filter((c) => !known.has(c.toLowerCase()))
       .forEach((c, i) =>
         addCustomCompound({
-          // A name typed in onboarding is unknown to us: filed as Other, not Peptides (E14).
-          id: 1000 + Date.now() + i, name: c, cat: 'other', cls: '', hl: '—', risk: 'Low',
+          // A name typed in onboarding is unknown to us: filed as Other, not Peptides (E14), and unrated,
+          // never 'Low' (E16): no one has assessed it.
+          id: 1000 + Date.now() + i, name: c, cat: 'other', cls: '', hl: '—', risk: null,
           unit: 'mg', route: 'SubQ', desc: '', custom: true,
         }),
       );

@@ -35,7 +35,7 @@ import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { useSelectPop } from '../../components/SelectPop';
 import { useAppData, useDoses, useStack, useBodyLogs } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
-import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, hasHl, compoundKey, compoundMatchesQuery, compoundSearchKeys, resolveCompound, type Compound } from '../../lib/compounds';
+import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, hasHl, compoundKey, compoundMatchesQuery, compoundSearchKeys, resolveCompound, type Compound, riskOf } from '../../lib/compounds';
 import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
 import { haptic } from '../../lib/haptics';
@@ -373,7 +373,8 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
   const cmcol = compound.custom ? colors.violet : cmeta.c;
   const detail = resolveDetail(compound);
   const mechType = compoundMechType(compound);
-  const risk = riskColors(compound.risk, colors);
+  const rated = riskOf(compound); // null = unrated: no badge (E16)
+  const risk = riskColors(rated ?? '', colors);
 
   // Section visibility — custom compounds only render sections the user actually
   // filled in (resolveDetail returns empty for the rest), so we never show
@@ -587,28 +588,30 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
               >
                 {compound.name}
               </Text>
-              <View
-                style={{
-                  backgroundColor: risk.bg,
-                  borderWidth: 1,
-                  borderColor: risk.line,
-                  paddingVertical: SPACE.xs,
-                  paddingHorizontal: SPACE.sm,
-                  borderRadius: 5,
-                }}
-              >
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
+              {rated && (
+                <View
                   style={{
-                    fontSize: 9, // own geometry: pill badge
-                    color: risk.fg,
-                    fontFamily: fonts.bold,
-                    letterSpacing: 0.45,
-                    textTransform: 'uppercase',
+                    backgroundColor: risk.bg,
+                    borderWidth: 1,
+                    borderColor: risk.line,
+                    paddingVertical: SPACE.xs,
+                    paddingHorizontal: SPACE.sm,
+                    borderRadius: 5,
                   }}
                 >
-                  {compound.risk}
-                </Text>
-              </View>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                    style={{
+                      fontSize: 9, // own geometry: pill badge
+                      color: risk.fg,
+                      fontFamily: fonts.bold,
+                      letterSpacing: 0.45,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {rated}
+                  </Text>
+                </View>
+              )}
               {compound.custom && (
                 <View
                   style={{
@@ -1186,7 +1189,8 @@ function CustomCompoundSheet({
   const { customCompounds } = useStack();
   const [name, setName] = useState(() => applyRule(TEXT_RULES.compound, initialName ?? '').value);
   const [cat, setCat] = useState('peptide');
-  const [risk, setRisk] = useState<'Low' | 'Medium' | 'High'>('Low');
+  // Unrated until they pick one (E16): a default of Low would read as an assessment.
+  const [risk, setRisk] = useState<'Low' | 'Medium' | 'High' | null>(null);
   const [cls, setCls] = useState('');
   const [hl, setHl] = useState('');
   const [unit, setUnit] = useState('mcg');
@@ -1356,7 +1360,7 @@ function CustomCompoundSheet({
 
                 {/* Risk */}
                 <View>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Risk</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Risk · optional</Text>
                   <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
                     {RISK_OPTIONS.map((r) => {
                       const tint =
@@ -1366,7 +1370,7 @@ function CustomCompoundSheet({
                           key={r}
                           label={r}
                           active={risk === r}
-                          onPress={() => setRisk(r)}
+                          onPress={() => setRisk((cur) => (cur === r ? null : r))}
                           accent={tint}
                         />
                       );
@@ -1949,7 +1953,8 @@ const CompoundRow = React.memo(function CompoundRow({
   const { colors } = useTheme();
   const meta = categoryMeta(item.cat);
   const barColor = item.custom ? colors.violet : meta.c;
-  const risk = riskColors(item.risk, colors);
+  const rated = riskOf(item); // null = unrated: no badge (E16)
+  const risk = riskColors(rated ?? '', colors);
   return (
     <Pressable
       onPress={() => onOpen(item)}
@@ -2040,28 +2045,30 @@ const CompoundRow = React.memo(function CompoundRow({
         <View
           style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginLeft: SPACE.sm }}
         >
-          <View
-            style={{
-              backgroundColor: risk.bg,
-              borderWidth: 1,
-              borderColor: risk.line,
-              paddingVertical: SPACE.xs,
-              paddingHorizontal: SPACE.sm,
-              borderRadius: 5,
-            }}
-          >
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
+          {rated && (
+            <View
               style={{
-                fontSize: 8.5, // own geometry: pill badge
-                color: risk.fg,
-                fontFamily: fonts.bold,
-                letterSpacing: 0.43,
-                textTransform: 'uppercase',
+                backgroundColor: risk.bg,
+                borderWidth: 1,
+                borderColor: risk.line,
+                paddingVertical: SPACE.xs,
+                paddingHorizontal: SPACE.sm,
+                borderRadius: 5,
               }}
             >
-              {item.risk}
-            </Text>
-          </View>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                style={{
+                  fontSize: 8.5, // own geometry: pill badge
+                  color: risk.fg,
+                  fontFamily: fonts.bold,
+                  letterSpacing: 0.43,
+                  textTransform: 'uppercase',
+                }}
+              >
+                {rated}
+              </Text>
+            </View>
+          )}
           <Icon name="chevR" size={13} color={colors.mutedHi} />
         </View>
       </View>
