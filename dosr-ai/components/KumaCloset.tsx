@@ -449,11 +449,14 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
   const scr = useSharedValue<number>(screen);
   const cur = useSharedValue(idx);
   // A swipe already springs the track/page to its target on the UI thread; the effect then only syncs state.
-  const fromSwipe = useRef(false);
+  const fromSwipe = useRef<{ screen: number; idx: number } | null>(null);
   useEffect(() => {
     scr.value = screen;
     cur.value = idx;
-    if (fromSwipe.current) { fromSwipe.current = false; return; }
+    // Skip only the render that lands exactly on the swipe's own target; anything else animates as a tap would.
+    const sw = fromSwipe.current;
+    fromSwipe.current = null;
+    if (sw && sw.screen === screen && sw.idx === idx) return;
     const t = (v: number) => (calm ? v : withSpring(v, MOTION.spring.snappy));
     page.value = t(screen === 1 ? -W : 0);
     track.value = t((W - POD_W) / 2 - idx * STEP);
@@ -470,55 +473,86 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
   // Swipe results, called from the UI thread. Stable wrappers over the latest closures, so the gesture is built once.
   const latest = useRef({ goVault, goPlatform });
   latest.current = { goVault, goPlatform };
+  const latestIdx = useRef(idx);
+  latestIdx.current = idx;
   const swipedTo = useCallback((to: 'vault' | 'platform' | number) => {
     // Into the vault the effect still runs: it re-aims the same page spring and brings the track to the worn pod.
     if (to === 'vault') latest.current.goVault();
-    else if (to === 'platform') { fromSwipe.current = true; latest.current.goPlatform(); }
-    else { fromSwipe.current = true; haptic('tick'); setIdx(to); }
+    else if (to === 'platform') { fromSwipe.current = { screen: 0, idx: latestIdx.current }; latest.current.goPlatform(); }
+    else { fromSwipe.current = { screen: 1, idx: to }; haptic('tick'); setIdx(to); }
   }, []);
   // Swipe: on the platform, left opens the vault; in the vault, left/right moves the carousel; right from the
   // first pod goes back to the platform. The track and the page follow the finger (UI thread), then settle on
   // the snappy spring carrying the finger's speed. Past the ends it gives a little and springs back.
   const last = OUTFITS.length - 1;
+  // The finger moves things from where they ARE when the pan starts (a running settle is caught mid-flight,
+  // no snap), and the end picks the pod nearest where the track actually sits, plus one for a flick.
+  const startTrack = useSharedValue(0);
+  const startPage = useSharedValue(0);
+  const tx0 = useSharedValue(0);
   const swipe = useMemo(() => {
     const settle = (v: number, velocity: number) => {
       'worklet';
       return calm ? v : withSpring(v, { ...MOTION.spring.snappy, velocity });
     };
+    const slot = (i: number) => {
+      'worklet';
+      return (W - POD_W) / 2 - i * STEP;
+    };
     return Gesture.Pan()
       .activeOffsetX([-8, 8])
       .failOffsetY([-12, 12])
+      .onStart((e) => {
+        'worklet';
+        startTrack.value = track.value;
+        startPage.value = page.value;
+        tx0.value = e.translationX;
+      })
       .onUpdate((e) => {
         'worklet';
-        const tx = e.translationX;
-        if (scr.value === 0) { page.value = tx < 0 ? Math.max(-W, tx) : tx * 0.2; return; }
-        if (cur.value === 0 && tx > 0) { page.value = -W + Math.min(W, tx); return; }
-        const pull = cur.value === last && tx < 0 ? tx * 0.25 : tx;
-        track.value = (W - POD_W) / 2 - cur.value * STEP + pull;
+        const dx = e.translationX - tx0.value;
+        if (scr.value === 0) {
+          const p = startPage.value + dx;
+          page.value = p > 0 ? p * 0.2 : Math.max(-W, p);
+          return;
+        }
+        // On the first pod a pull to the right moves the page back toward the platform; the track stays put.
+        const t = startTrack.value + dx;
+        if (cur.value === 0 && t > slot(0)) {
+          track.value = slot(0);
+          page.value = Math.min(0, -W + (t - slot(0)));
+          return;
+        }
+        page.value = -W;
+        track.value = t < slot(last) ? slot(last) + (t - slot(last)) * 0.25 : t;
       })
       .onEnd((e) => {
         'worklet';
-        const tx = e.translationX, vx = e.velocityX;
+        const vx = e.velocityX;
         const flick = Math.abs(vx) > FLICK;
         if (scr.value === 0) {
-          const go = tx < -W * 0.25 || (flick && vx < 0 && tx < 0);
+          const go = page.value < -W * 0.25 || (flick && vx < 0);
           page.value = settle(go ? -W : 0, vx);
           if (go) { scr.value = 1; runOnJS(swipedTo)('vault'); }
           return;
         }
-        if (cur.value === 0 && tx > 0) {
-          const back = tx > W * 0.25 || (flick && vx > 0);
+        if (page.value > -W + 0.5) {
+          const back = page.value > -W * 0.75 || (flick && vx > 0);
           page.value = settle(back ? 0 : -W, vx);
+          track.value = settle(slot(0), 0);
           if (back) { scr.value = 0; runOnJS(swipedTo)('platform'); }
           return;
         }
-        let d = Math.round(-tx / STEP);
-        if (d === 0 && (Math.abs(tx) > STEP * STEP_COMMIT || flick)) d = tx < 0 ? 1 : -1;
-        const n = Math.max(0, Math.min(last, cur.value + d));
-        track.value = settle((W - POD_W) / 2 - n * STEP, vx);
+        const at = ((W - POD_W) / 2 - track.value) / STEP;
+        let n = Math.round(at);
+        if (flick) n = vx < 0 ? Math.max(n, Math.floor(at) + 1) : Math.min(n, Math.ceil(at) - 1);
+        else if (Math.abs(at - cur.value) > STEP_COMMIT && n === cur.value) n = at > cur.value ? n + 1 : n - 1;
+        n = Math.max(0, Math.min(last, n));
+        page.value = settle(-W, 0);
+        track.value = settle(slot(n), vx);
         if (n !== cur.value) { cur.value = n; runOnJS(swipedTo)(n); }
       });
-  }, [W, STEP, calm, last, page, track, scr, cur, swipedTo]);
+  }, [W, STEP, calm, last, page, track, scr, cur, swipedTo, startTrack, startPage, tx0]);
 
   const sel = OUTFITS[idx];
   const selOpen = isOpen(sel);

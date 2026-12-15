@@ -101,21 +101,22 @@ export default function ProgressShare() {
         {/* the card: always dark, so it looks the same wherever it's posted */}
         <View ref={card} collapsable={false} style={[st.card, { width: cw }]}>
           <View style={st.rowBetween}>
-            <Text style={st.kicker}>MY LAST 4 WEEKS</Text>
-            <Text style={st.kicker}>{range.toUpperCase()}</Text>
+            <Text allowFontScaling={false} style={st.kicker}>MY LAST 4 WEEKS</Text>
+            <Text allowFontScaling={false} style={st.kicker}>{range.toUpperCase()}</Text>
           </View>
           <View style={st.areas}>
             {areas.map((c) => <AreaTile key={c.id} c={c} score={showScores} />)}
           </View>
+          {!areas.some((c) => c.score != null) && <Text allowFontScaling={false} style={[st.weight, { color: C.mutedHi }]}>Log a week of lifts, weigh-ins or meals to fill your card.</Text>}
           {showWeight && wChange != null && (
-            <Text style={st.weight}>Weight {wChange <= 0 ? '−' : '+'}{Math.abs(imp ? wChange * LB : wChange).toFixed(1)} {imp ? 'lb' : 'kg'} in 4 weeks</Text>
+            <Text allowFontScaling={false} style={st.weight}>Weight {wChange <= 0 ? '−' : '+'}{Math.abs(imp ? wChange * LB : wChange).toFixed(1)} {imp ? 'lb' : 'kg'} in 4 weeks</Text>
           )}
           <View style={[st.rowBetween, st.foot]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
               <DosrLogo size={22} accent={colors.em} neutral={C.white} pupil={CARD_BG} />
               <DosrWordmark size={SIZE.sm} color={C.white} accent={colors.em} />
             </View>
-            <Text style={st.kicker}>DOSRAI.COM</Text>
+            <Text allowFontScaling={false} style={st.kicker}>DOSRAI.COM</Text>
           </View>
         </View>
 
@@ -139,13 +140,13 @@ function AreaTile({ c, score }: { c: CardData; score: boolean }) {
     <View style={[st.tile, { borderColor: on ? c.color : C.border }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
         <View style={[st.dot, { backgroundColor: c.color }]} />
-        <Text style={[st.kicker, { flex: 1, color: C.white }]}>{NAME[c.id].toUpperCase()}</Text>
-        {on && <Text style={[st.kicker, { color: c.color }]}>{c.status!.toUpperCase()}</Text>}
+        <Text allowFontScaling={false} style={[st.kicker, { flex: 1, color: C.white }]}>{NAME[c.id].toUpperCase()}</Text>
+        {on && <Text allowFontScaling={false} style={[st.kicker, { color: c.color }]}>{c.status!.toUpperCase()}</Text>}
       </View>
       {score && (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.xs, marginTop: SPACE.xs }}>
-          <Text style={[st.score, { color: on ? C.white : C.muted }]}>{on ? c.score : '—'}</Text>
-          <Text style={[st.kicker, { paddingBottom: SPACE.sm }]}>{on ? '/100' : 'NOT TRACKED YET'}</Text>
+          <Text allowFontScaling={false} style={[st.score, { color: on ? C.white : C.muted }]}>{on ? c.score : '—'}</Text>
+          <Text allowFontScaling={false} style={[st.kicker, { paddingBottom: SPACE.sm }]}>{on ? '/100' : 'NOT TRACKED YET'}</Text>
         </View>
       )}
     </View>
