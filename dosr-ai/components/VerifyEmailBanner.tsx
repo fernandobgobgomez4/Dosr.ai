@@ -55,7 +55,7 @@ export function VerifyEmailBanner() {
   const body = session
     ? `We sent a link to ${sessionEmail}. Tap it to confirm your account.`
     : knowsAddress
-      ? 'Confirm your email to back up your logs and unlock your coach.'
+      ? 'Confirm your email to back up your logs and unlock Kuma.'
       : "Your account isn't confirmed yet — your logs are only on this phone. Tap to send a new confirmation link.";
 
   // (c) has no address to resend to, so the whole banner is the affordance:

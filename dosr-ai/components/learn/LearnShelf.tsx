@@ -94,7 +94,7 @@ function HomeArt({ tint, f, no }: { tint: string; f: LearnFamily; no: number }) 
   );
 }
 
-// A guide's emblem: its category's icon (the Shutter is the run-through's own mark, no one else's).
+// A guide's emblem: its category's icon.
 const GUIDE_ICON: Record<LearnGuide['category'], IconName> = { 'Getting Started': 'flame', Kuma: 'msg', Progress: 'trend', Safety: 'shield' };
 
 /** The run-through's cover: the Shutter as its own mark, in the accent. A guide's cover is the

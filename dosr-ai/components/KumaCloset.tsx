@@ -675,7 +675,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
                 {!selOpen && selPro && !allOutfits && !onTrial && proQuiet && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.muted }}>OPENS WITH PRO ·</Text>
-                    <Pressable onPress={openPro} feel="dim" hitSlop={10} accessibilityRole="button" accessibilityLabel="See Pro">
+                    <Pressable onPress={openPro} feel="dim" hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="See Pro">
                       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.amber }}>SEE PRO</Text>
                     </Pressable>
                   </View>

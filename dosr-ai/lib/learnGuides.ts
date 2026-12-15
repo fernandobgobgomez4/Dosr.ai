@@ -39,10 +39,10 @@ export const LEARN_GUIDES: LearnGuide[] = [
     title: 'Getting the most from Kuma',
     summary: 'A knowledgeable sounding board — not a clinician.',
     body: [
-      'Your coach helps you understand your own stack, training, nutrition, and recovery.',
+      'Kuma helps you understand your own stack, training, nutrition, and recovery.',
       "• Ask specific questions — 'summarize my stack' or 'what did I log this week' beats vague prompts.",
       '• Give it context. The more you log, the more useful its answers, because it can see your real patterns.',
-      '• Know its limits. The coach is educational only — not medical advice, and no replacement for a licensed clinician. For anything affecting your health, verify with a professional.',
+      '• Know his limits. Kuma is educational only — not medical advice, and no replacement for a licensed clinician. For anything affecting your health, verify with a professional.',
     ],
   },
   {
@@ -66,7 +66,7 @@ export const LEARN_GUIDES: LearnGuide[] = [
       "DOSR-AI helps you keep honest records and understand your own patterns. It doesn't tell you what to take.",
       '• Work with a licensed provider. Decisions affecting your health belong with a qualified professional who knows your full picture.',
       "• Keep good records. Consistent logs turn 'I think I've been consistent' into real data you can bring to a provider.",
-      '• Educational, not medical. Everything here, including the coach, is for education only — verify anything important with a clinician.',
+      '• Educational, not medical. Everything here, including Kuma, is for education only — verify anything important with a clinician.',
     ],
   },
   {

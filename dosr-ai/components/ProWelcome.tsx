@@ -53,6 +53,7 @@ import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
 import { useAppData, useDoses, usePrefs, useFoodSetup, useStack, useLiftSessions, useFoodLogs, useGymSetup } from '../lib/AppDataContext';
 import { isUntouched } from '../lib/gymPlan';
+import { useProfile } from '../lib/profile';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { DEFAULT_REST, INJECTION_SITES, SITE_STATE_COLOR, allSiteStatuses, nextSite } from '../lib/sites';
 import { defaultRotation, rotationNext, rotationPlan, rotationSites, useSiteRotation } from '../lib/siteRotation';
@@ -124,9 +125,12 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
   const { liftSessions } = useLiftSessions();
   const { nutritionLogs } = useFoodLogs();
   const { gymPlan } = useGymSetup();
-  const tracksDoses = doses.length > 0 || protocols.some((p) => (p.items || []).length > 0);
-  const tracksLifts = liftSessions.length > 0 || !isUntouched(gymPlan);
-  const tracksFood = nutritionLogs.length > 0;
+  // Onboarding picks count as much as logs: someone who buys on day one has no logs yet.
+  const [profile] = useProfile();
+  const focus = profile.focus ?? [];
+  const tracksDoses = focus.includes('cmpd') || doses.length > 0 || protocols.some((p) => (p.items || []).length > 0);
+  const tracksLifts = focus.includes('lift') || liftSessions.length > 0 || !isUntouched(gymPlan);
+  const tracksFood = focus.includes('food') || nutritionLogs.length > 0;
   // The lift card is the hero for doses and lift users (as before); a food-only user gets the food one.
   const foodHero = tracksFood && !tracksLifts && !tracksDoses;
   const { unitSystem } = usePrefs();
@@ -445,7 +449,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     >
                       <Dash text="Food" colors={colors} k={k} />
                       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl * k, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.7 * k, lineHeight: 25 * k, color: colors.white, marginTop: 4 * k }}>Your plate, read for you.</Text>
-                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5 * k, lineHeight: 16 * k, fontFamily: fonts.regular, color: colors.mutedHi }}>Snap a meal and the macros come back. Pro reads up to 100 photos a day.</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 11.5 * k, lineHeight: 16 * k, fontFamily: fonts.regular, color: colors.mutedHi }}>Snap a meal and the macros come back. Pro reads up to 10 photos a day.</Text>
                     </Animated.View>
                   ) : (
                   <>

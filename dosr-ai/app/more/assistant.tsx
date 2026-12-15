@@ -1034,7 +1034,7 @@ export default function AssistantScreen() {
             const id = reporting;
             setReporting(null);
             if (hide) setMessages((prev) => prev.filter((x) => x.id !== id));
-            celebrate({ level: 'toast', icon: 'check', title: 'Report sent', body: hide ? 'Thanks. That reply is hidden.' : 'Thanks. It helps us fix the coach.' });
+            celebrate({ level: 'toast', icon: 'check', title: 'Report sent', body: hide ? 'Thanks. That reply is hidden.' : 'Thanks. It helps us fix Kuma.' });
           }}
         />
       )}

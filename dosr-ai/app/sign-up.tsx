@@ -53,7 +53,8 @@ export default function SignUp() {
   const [inviteFromLink, setInviteFromLink] = useState(false);
   useEffect(() => {
     getPendingInviteCode().then((c) => {
-      if (!c) return;
+      // Invites are dormant (C39): an old invite link files the code quietly, no field shows.
+      if (!c || !INVITES_ENABLED) return;
       setInvite(c);
       setInviteOpen(true);
       setInviteFromLink(true);
