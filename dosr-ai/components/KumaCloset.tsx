@@ -520,11 +520,11 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
         const t = startTrack.value + dx;
         if (cur.value === 0 && t > slot(0)) {
           track.value = slot(0);
-          page.value = Math.min(0, -W + (t - slot(0)));
+          page.value = Math.min(0, startPage.value + (t - slot(0)));
           return;
         }
-        page.value = -W;
-        track.value = t < slot(last) ? slot(last) + (t - slot(last)) * 0.25 : t;
+        // Past either end the track gives a little (a quarter of the pull) and springs back on release.
+        track.value = t < slot(last) ? slot(last) + (t - slot(last)) * 0.25 : t > slot(0) ? slot(0) + (t - slot(0)) * 0.25 : t;
       })
       .onEnd((e) => {
         'worklet';
@@ -536,7 +536,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
           if (go) { scr.value = 1; runOnJS(swipedTo)('vault'); }
           return;
         }
-        if (page.value > -W + 0.5) {
+        if (cur.value === 0 && page.value > -W + 0.5) {
           const back = page.value > -W * 0.75 || (flick && vx > 0);
           page.value = settle(back ? 0 : -W, vx);
           track.value = settle(slot(0), 0);
@@ -546,7 +546,11 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
         const at = ((W - POD_W) / 2 - track.value) / STEP;
         let n = Math.round(at);
         if (flick) n = vx < 0 ? Math.max(n, Math.floor(at) + 1) : Math.min(n, Math.ceil(at) - 1);
-        else if (Math.abs(at - cur.value) > STEP_COMMIT && n === cur.value) n = at > cur.value ? n + 1 : n - 1;
+        else {
+          // A slow drag past STEP_COMMIT moves one pod the way the finger went, measured from where this pan started.
+          const s0 = ((W - POD_W) / 2 - startTrack.value) / STEP;
+          if (Math.abs(at - s0) > STEP_COMMIT && n === Math.round(s0)) n = at > s0 ? n + 1 : n - 1;
+        }
         n = Math.max(0, Math.min(last, n));
         page.value = settle(-W, 0);
         track.value = settle(slot(n), vx);
