@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (p) => readFileSync(join(root, p), 'utf8');
+const read = (p) => readFileSync(join(root, p), 'utf8').replace(/\r\n/g, '\n'); // a Windows (CRLF) checkout must not make every check pass vacuously
 
 // Words that turn a record into instructions. "dose" alone is fine; "titrate up to" is not.
 const PROTOCOL = /\b(?<!methylation |hair-)(cycles?|cycling|stack(?:ed|ing|s)?|blast|cruise|PCT|titrat\w*|loading phase|run (?:it|with)|users run|protocol|requir\w* (?:an )?AI|(?<!NAD\+ is |NAD\+ )(?:may be |is )?required for|management needed|flag (?:this|it) to|mitigat\w*|on standby|donate blood|start at|switch to|kickstart\w*)\b/i;
