@@ -30,7 +30,7 @@ const LB = 2.20462;
 const minus = (d: string, n: number) => { const [y, m, dd] = d.split('-').map(Number); const t = new Date(y, m - 1, dd - n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
 const short = (d: string) => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 
-/** What came back since the last check-in: photos then/now, workouts, PRs, the flame, weight moved. */
+/** What came back since the last check-in: photos then/now, workouts, PRs, weight moved. */
 function useWeek(checkins: CheckIn[]) {
   const { progressPhotos, weights } = useBodyLogs();
   const { liftSessions } = useLiftSessions();
@@ -150,11 +150,10 @@ export function CheckInRecapSheet({ checkins, editing, onSave, onClose }: { chec
   const k = useKit();
   const { colors } = useTheme();
   const W = useWeek(checkins.filter((c) => c !== editing));
-  const { setProgressPhotos, weights } = useBodyLogs();
+  const { progressPhotos, setProgressPhotos, weights } = useBodyLogs();
   const saveWeight = useSaveWeight();
   const win = useWinFeedback();
   const proudArt = outfitArt(useKumaWearing(), 'proud');
-  const { progressPhotos } = useBodyLogs();
   // Editing this week's check-in opens filled in and saves back onto its own day (the old sheet's rules, C6 #2).
   const w0 = editing?.weightKg ? (W.imp ? editing.weightKg * LB : editing.weightKg).toFixed(1) : '';
   const waist0 = editing?.waistIn ? (W.imp ? editing.waistIn : editing.waistIn * 2.54).toFixed(1) : '';
@@ -176,10 +175,14 @@ export function CheckInRecapSheet({ checkins, editing, onSave, onClose }: { chec
   const sane = (kg == null || (kg > 25 && kg < 350)) && (waistIn == null || (waistIn > 18 && waistIn < 80));
   const any = kg != null || waistIn != null || feel != null || photoId != null;
   const pick = async (src: 'camera' | 'library') => {
-    // A retake replaces the photo this sheet added (the time-lapse keeps one per check-in).
-    if (photoId && !photoIsOld) dropProgressPhoto(progressPhotos, setProgressPhotos, photoId);
+    // A retake replaces the photo this sheet added, but only once the new one exists: a cancelled
+    // camera keeps the old photo (never delete before the new copy is written).
+    const prev = photoId;
     const got = await pickProgressPhoto(setProgressPhotos, W.today, photoKg, src);
-    if (got) { setPhotoId(got.id); setAskDate(got.dated ? null : got.date); }
+    if (!got) return;
+    if (prev && prev !== editing?.photoId) dropProgressPhoto(progressPhotos, setProgressPhotos, prev);
+    setPhotoId(got.id);
+    setAskDate(got.dated ? null : got.date);
   };
   const dropPhoto = () => {
     if (photoId && !photoIsOld) dropProgressPhoto(progressPhotos, setProgressPhotos, photoId);
