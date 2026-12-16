@@ -24,9 +24,9 @@ import { deleteProgressPhotoCloud } from '../../lib/progressSync';
 import { localDateStr } from '../../lib/dates';
 import { useToday } from '../../lib/useToday';
 import { useWinFeedback } from '../winFeedback';
-import { FEEL_LABEL, SIGNAL_INFO, type SignalId, BLADE_BLURB } from '../../lib/progress/copy';
-import { BLADE_ORDER, trendSeries, type CheckIn, type Feel } from '../../lib/progress/score';
-import { useBodyMeasures, type CheckInPatch } from '../../lib/progress/checkins';
+import { SIGNAL_INFO, type SignalId, BLADE_BLURB } from '../../lib/progress/copy';
+import { BLADE_ORDER, trendSeries } from '../../lib/progress/score';
+import { useBodyMeasures } from '../../lib/progress/checkins';
 import { BladeGlyph, BLADE_NAME } from './Shutter';
 import { commaToDot, parseNum } from '../../lib/numericField';
 
@@ -164,112 +164,6 @@ function PrimaryBtn({ label, on, onPress }: { label: string; on: boolean; onPres
   );
 }
 
-/** The weekly check-in: weight, waist, photo, feel. 30 seconds. With `editing`, the sheet opens
- *  filled in with that check-in and saves back onto its day (C6 #2). */
-export function CheckInSheet({ last, editing, onSave, onClose }: { last?: CheckIn; editing?: CheckIn; onSave: (c: CheckInPatch) => void; onClose: () => void }) {
-  const { colors } = useTheme();
-  const { weights, progressPhotos, setProgressPhotos } = useBodyLogs();
-  const { unitSystem } = usePrefs();
-  const saveWeight = useSaveWeight();
-  const win = useWinFeedback();
-  const imp = unitSystem === 'imperial';
-  const w0 = editing?.weightKg ? (imp ? editing.weightKg * LB : editing.weightKg).toFixed(1) : '';
-  const waist0 = editing?.waistIn ? (imp ? editing.waistIn : editing.waistIn * 2.54).toFixed(1) : '';
-  const [w, setW] = useState(w0);
-  const [waist, setWaist] = useState(waist0);
-  const [feel, setFeel] = useState<Feel | null>(editing?.feel ?? null);
-  const [photoId, setPhotoId] = useState<string | null>(editing?.photoId ?? null);
-  // A library photo with no date in it: ask when it was taken (C6 #13).
-  const [askDate, setAskDate] = useState<string | null>(null);
-  // The check-in's own photo is never deleted from here; only a photo added in this sheet has Undo.
-  const photoIsOld = !!photoId && photoId === editing?.photoId;
-  // Undo here is final (no 5 s window): drop the local file and the cloud copy too, or the
-  // next pull brings the photo back (11-19).
-  const undoPhoto = (id: string) => {
-    dropProgressPhoto(progressPhotos, setProgressPhotos, id);
-  };
-  const today = useToday();
-  const date = editing?.date ?? today;
-  const lastKg = weights.length ? weights[weights.length - 1].kg : null;
-
-  // An untouched prefilled field keeps its stored value exactly (no lb/cm round trip).
-  const kg = w === w0 && editing?.weightKg ? editing.weightKg : parseNum(w) > 0 ? (imp ? parseNum(w) / LB : parseNum(w)) : null;
-  const waistNum = waist === waist0 && editing?.waistIn ? editing.waistIn : parseNum(waist) > 0 ? (imp ? parseNum(waist) : parseNum(waist) / 2.54) : null;
-  // A photo is dated when it was taken: a camera shot is today even when editing an old check-in,
-  // a library pick its EXIF day. Only the link ties it to the check-in. Its weight is that day's:
-  // the typed one on the check-in's own day, otherwise the latest (today) or the trend.
-  const photoKg = (d: string) => (d === date && kg != null ? kg : d === today ? lastKg : weightOnDay(weights, d));
-  const sane = (kg == null || (kg > 25 && kg < 350)) && (waistNum == null || (waistNum > 18 && waistNum < 80));
-  const any = kg != null || waistNum != null || feel != null || photoId != null;
-
-  const save = () => {
-    if (kg != null && kg !== editing?.weightKg) saveWeight(kg, date);
-    // A field emptied while editing is cleared (null); one that was never there stays unset.
-    const clear = <T,>(had: T | undefined) => (had != null ? null : undefined);
-    onSave({
-      date,
-      weightKg: kg ?? clear(editing?.weightKg),
-      waistIn: waistNum ? Math.round(waistNum * 10) / 10 : clear(editing?.waistIn),
-      feel: feel ?? clear(editing?.feel),
-      photoId: photoId ?? clear(editing?.photoId),
-    });
-    haptic('success');
-    win.small({ title: editing ? 'Check-in updated' : 'Checked in', body: 'Your Progress just updated' });
-    onClose();
-  };
-
-  return (
-    <PSheet title={editing ? 'Update check-in' : 'Weekly check-in'} sub={editing ? `From ${fmtCheckInDay(editing.date)}. Change what you need.` : "Four quick things. Skip any you don't have."} onClose={onClose}>
-      <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.lg }}>
-        <Field label="WEIGHT" unit={imp ? 'lb' : 'kg'} value={w} onChange={setW} placeholder={lastKg ? (imp ? lastKg * LB : lastKg).toFixed(1) : '—'} />
-        <Field label="WAIST" unit={imp ? 'in' : 'cm'} value={waist} onChange={setWaist} placeholder={last?.waistIn ? (imp ? last.waistIn : last.waistIn * 2.54).toFixed(1) : '—'} />
-      </View>
-      <Text style={[s.hint, { color: colors.muted }]}>Waist: tape at the belly button, relaxed, after breathing out.</Text>
-
-      <Text style={[s.label, { color: colors.mutedHi, marginTop: SPACE.lg }]}>HOW DID THIS WEEK FEEL?</Text>
-      {/* own geometry: five feel buttons share the row, gap kept */}
-      <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-        {FEEL_LABEL.map((l, i) => {
-          const v = (i + 1) as Feel, on = feel === v;
-          return (
-            <Pressable key={l} onPress={() => { haptic('tick'); setFeel(on ? null : v); }} style={[s.feel, on ? { backgroundColor: colors.emDim, borderColor: colors.emLine } : { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={{ color: on ? colors.emHi : colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.sm, fontWeight: '700' }}>{v}</Text>
-              <Text style={{ color: on ? colors.emHi : colors.text, fontFamily: fonts.semibold, fontSize: SIZE.xs }}>{l}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACE.lg, marginBottom: SPACE.sm }}>
-        <Text style={[s.label, { color: colors.mutedHi, marginTop: 0, marginBottom: 0 }]}>PHOTO · ONLY YOU CAN SEE IT</Text>
-        <KeepsFlame />
-      </View>
-      {photoId ? (
-        <View style={[s.row, { borderColor: colors.emLine, backgroundColor: colors.emDim }]}>
-          <Text style={{ color: colors.emHi, fontFamily: fonts.semibold, fontSize: SIZE.sm, flex: 1 }}>{photoIsOld ? 'Photo on this check-in' : 'Photo added to your time-lapse'}</Text>
-          <Pressable onPress={() => { const id = photoId; if (!photoIsOld) undoPhoto(id); setPhotoId(null); setAskDate(null); }} hitSlop={8}><Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: 12 }}>{photoIsOld ? 'Remove' : 'Undo'}</Text></Pressable>{/* own geometry: fixed 46px row */}
-        </View>
-      ) : (
-        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-          {(['camera', 'library'] as const).map((src) => (
-            <Pressable key={src} onPress={async () => { const got = await pickProgressPhoto(setProgressPhotos, today, photoKg, src); if (got) { setPhotoId(got.id); setAskDate(got.dated ? null : got.date); } }} style={[s.row, { flex: 1, borderColor: colors.border, backgroundColor: colors.card, justifyContent: 'center' }]}>
-              <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{src === 'camera' ? 'Take photo' : 'From library'}</Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
-      {photoId && askDate != null && (
-        <View style={{ marginTop: SPACE.sm }}>
-          <Text style={[s.hint, { color: colors.mutedHi, marginBottom: SPACE.sm }]}>This photo has no date in it. When was it taken?</Text>
-          <DatePickerField value={askDate} onChange={(d) => { setAskDate(d); redateProgressPhoto(setProgressPhotos, photoId, d, photoKg(d)); }} />
-        </View>
-      )}
-      {!sane && <Text style={[s.hint, { color: colors.amber }]}>That number looks off. Check the unit.</Text>}
-      <PrimaryBtn label={editing ? 'Update check-in' : 'Save check-in'} on={any && sane} onPress={save} />
-    </PSheet>
-  );
-}
-
 /** Free account, the deck's photo card (D10, his C21): take and save a progress photo (it keeps the
  *  flame), without the time-lapse. "Compare then and now" is the Pro part: it opens the paywall. */
 export function PhotoSheet({ onCompare, onClose }: { onCompare: () => void; onClose: () => void }) {
@@ -323,11 +217,6 @@ export function PhotoSheet({ onCompare, onClose }: { onCompare: () => void; onCl
       </Pressable>
     </PSheet>
   );
-}
-
-function fmtCheckInDay(d: string) {
-  const [y, m, dd] = d.split('-').map(Number);
-  return new Date(y, m - 1, dd).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 /** A weigh-in on a past day (the "Missing something?" fix for Body). */

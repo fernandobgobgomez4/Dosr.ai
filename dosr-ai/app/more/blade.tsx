@@ -21,7 +21,8 @@ import { BLADE_BLURB, FIX_LABEL, FOCUS_TIP } from '../../lib/progress/copy';
 import { BLADE_NAME, bladeColor } from '../../components/progress/Shutter';
 import { arrow, NAME, useDeck, type Area } from '../../components/progress/ProgressDeck';
 import { BodyChart, ConsistencyChart, FuelChart, HealthChart, RecoveryChart, StrengthChart } from '../../components/progress/BladeCharts';
-import { BodyMeasuresSheet, CheckInSheet, PastWeighInSheet, PSheet } from '../../components/progress/Sheets';
+import { BodyMeasuresSheet, PastWeighInSheet, PSheet } from '../../components/progress/Sheets';
+import { CheckInRecapSheet } from '../../components/progress/CheckInRecap';
 import { DemographicsSheet } from '../../components/DemographicsSheet';
 import { useBodyMeasures } from '../../lib/progress/checkins';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
@@ -217,7 +218,8 @@ export default function BladePage() {
       </ScrollView>
 
       {fix === 'weigh' && <PastWeighInSheet onClose={() => setFix(null)} />}
-      {fix === 'checkin' && <CheckInSheet last={lastCheck} editing={P.checkedInThisWeek ? lastCheck : undefined} onSave={P.saveCheckIn} onClose={() => setFix(null)} />}
+      {/* One check-in in the app: Kuma's recap, the same sheet Progress opens (E23b) */}
+      {fix === 'checkin' && <CheckInRecapSheet checkins={P.checkins} editing={P.checkedInThisWeek ? lastCheck : undefined} onSave={(c) => P.saveCheckIn(c)} onClose={() => setFix(null)} />}
       {fix === 'bp' && <BPSheet onClose={() => setFix(null)} />}
       {fix === 'measures' && <BodyMeasuresSheet onClose={() => setFix(null)} />}
       {fix === 'stats' && <DemographicsSheet initial={demo} onClose={() => setFix(null)} onSave={(d) => { app.setDemographics(d); setFix(null); }} />}
