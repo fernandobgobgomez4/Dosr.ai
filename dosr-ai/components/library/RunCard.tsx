@@ -81,7 +81,7 @@ export function RunCard({ compound }: { compound: string }) {
     <View style={[{ borderWidth: 1, borderRadius: RADIUS.lg, paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: hasFacts ? SPACE.xs : SPACE.lg }, depth.card]}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>Since you started</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flex: 1, minWidth: 0, textAlign: 'right', ...TYPE.rowSub, ...NUM, color: colors.mutedHi }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ flex: 1, minWidth: 0, textAlign: 'right', ...TYPE.rowSub, ...NUM, color: colors.mutedHi }}>
           {`${head} · ${run.stack.name}`}
         </Text>
       </View>
