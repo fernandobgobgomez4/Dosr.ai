@@ -43,7 +43,7 @@ import { BodyMap, useSitePositions } from './BodyMap';
 import { LogoMark, ProUnlock } from './ProUnlock';
 import ShareCard from './ShareCard';
 import { SyringeStrip, useLastDraw } from './SyringeBody';
-import { AccentDot } from './AccentDot';
+import { AccentDot, accentRows } from './AccentDot';
 import { useTheme } from '../lib/ThemeContext';
 import { inkOn, useOnAccent } from './nutrition/kit';
 import { useOpenMount } from '../lib/useOpenMount';
@@ -380,9 +380,14 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     reduced={reduced}
                   />
 
-                  <View style={{ flexDirection: 'row', gap: SPACE.sm * k }}>
-                    {(PICKABLE_ACCENTS as readonly AccentKey[]).map((key) => (
-                      <AccentDot key={key} accentKey={key} sel={key === tryKey} k={k} onPick={pick} />
+                  {/* Two rows of three, like Settings (E24) */}
+                  <View style={{ gap: SPACE.sm * k }}>
+                    {accentRows(PICKABLE_ACCENTS as readonly AccentKey[]).map((row, r) => (
+                      <View key={r} style={{ flexDirection: 'row', gap: SPACE.sm * k }}>
+                        {row.map((key) => (
+                          <AccentDot key={key} accentKey={key} sel={key === tryKey} k={k} onPick={pick} />
+                        ))}
+                      </View>
                     ))}
                   </View>
 

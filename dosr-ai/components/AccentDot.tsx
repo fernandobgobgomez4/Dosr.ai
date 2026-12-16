@@ -196,3 +196,10 @@ export const AccentDot = React.memo(function AccentDot({
     </Pressable>
   );
 });
+
+/** The picker's rows: three accents a row, so each name fits on one line on a small phone (E24). */
+export function accentRows<T>(keys: readonly T[], per = 3): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < keys.length; i += per) rows.push(keys.slice(i, i + per));
+  return rows;
+}

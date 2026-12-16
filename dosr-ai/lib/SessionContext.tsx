@@ -792,8 +792,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!active) return;
       const mine = accentNowRef.current;
       const c0 = res.settings;
-      // A legacy accent (Emerald) that is just this phone's own pick written the old way (Platinum and
-      // Steel both read as Emerald there) keeps the phone's pick, e.g. before migration 0038 runs (E21).
+      // A legacy accent (Emerald) that is just this phone's own pick written the old way (every accent
+      // but Violet reads as Emerald there) keeps the phone's pick, e.g. before migration 0038 runs (E21).
       const c =
         c0?.accent && !isPickableAccent(c0.accent) && c0.accent === legacyAccent(mine)
           ? { ...c0, accent: mine }

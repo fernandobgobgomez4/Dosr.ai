@@ -195,8 +195,8 @@ export const ACCENTS: Record<string, Accent> = {
   steel:    { name: 'Steel',    base: '#94a3b8', hi: '#cbd5e1', rgb: '148,163,184', glow: 'rgba(148,163,184,0.35)', dim: 'rgba(148,163,184,0.12)', line: 'rgba(148,163,184,0.30)' },
 };
 
-/** The accents a user can pick, in picker order: THE one list (E20). The final set is still being
- *  chosen; change it here only. Emerald, Crimson, Amber and Cyan are domain colours now, not accents. */
+/** The accents a user can pick, in picker order: THE one list (E20; the set chosen 12-16, E24).
+ *  Change it here only. Emerald, Crimson, Amber and Cyan are domain colours now, not accents. */
 export const PICKABLE_ACCENTS = ['platinum', 'ink', 'violet', 'bone', 'rosegold', 'amethyst'] as const;
 /** New users, and anyone whose stored accent isn't pickable (an old Emerald/Cyan/Amber/Crimson). */
 export const DEFAULT_ACCENT = 'platinum';
