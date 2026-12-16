@@ -19,11 +19,18 @@ const ICON_FOR: Partial<Record<AccentKey, string>> = {
   cyan: 'Cyan',
   amber: 'Amber',
   rose: 'Crimson',
-  // E24: Platinum (the default) wears the store icon.
+  // E24 set (1.1 TestFlight only): kept so a tester's icon still resolves.
   ink: 'Ink',
   bone: 'Bone',
   rosegold: 'RoseGold',
   orchid: 'Orchid',
+  // E27: every pickable accent has its own icon, Petrol (the default) too. Anyone who never picked keeps
+  // the store icon (one lit blade).
+  petrol: 'Petrol',
+  mulberry: 'Mulberry',
+  lime: 'Lime',
+  azure: 'Azure',
+  coral: 'Coral',
 };
 
 type IconModule = {

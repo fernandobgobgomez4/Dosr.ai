@@ -59,8 +59,8 @@ def theme_hi(key):
     return m.group(1)
 
 
-# E24 accents: read from the theme, not copied here.
-for _k in ("ink", "bone", "rosegold", "orchid"):
+# E24 + E27 accents: read from the theme, not copied here.
+for _k in ("ink", "bone", "rosegold", "orchid", "petrol", "mulberry", "lime", "azure", "coral"):
     ACCENTS[_k] = theme_hi(_k)
 
 

@@ -19,6 +19,7 @@ import {
   partAccents,
   DEFAULT_ACCENT,
   isPickableAccent,
+  pickableAccent,
   type Accent,
   type AccentKey,
   type Palette,
@@ -55,10 +56,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       // Same accent = nothing to do. The sign-in settings pull sets the accent it finds (every
       // cloud row carries 'emerald'), and changing the icon there swapped the store icon for the
       // Emerald one and raised iOS's "You have changed the icon" alert on first sign-in (C9 #14).
-      // An accent that isn't pickable any more (an old cloud row, an older build) lands on the default (E20).
-      const next = isPickableAccent(k) ? k : DEFAULT_ACCENT;
+      // An accent that isn't pickable any more (an old cloud row, an older build) lands on its move or the
+      // default (E20, E27).
+      const next = pickableAccent(k);
       // A tap on the accent already on still points the icon at it: a migrated user (old icon kept)
-      // gets the right icon back by tapping Platinum (E21). setAppIconForAccent skips if it's right.
+      // gets the right icon back by tapping the accent they're on (E21). setAppIconForAccent skips if it's right.
       if (next === accentNow.current) {
         if (tapped && next === k) void setAppIconForAccent(next);
         return;
@@ -76,11 +78,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     (k: ThemeKey) => setThemeKeyRaw(PICKABLE_THEMES.includes(k) ? k : 'dark'),
     [setThemeKeyRaw],
   );
-  // E20: Emerald, Cyan, Amber and Crimson are domain colours now, not accents. A user on one of them
-  // moves to Platinum once, after the stored value loads. The icon is left as it is (changing it
-  // raises iOS's "You have changed the icon" alert); it follows the next accent they pick.
+  // E20/E27: a user on a retired accent moves once, after the stored value loads (ACCENT_MOVES, else the
+  // default). The icon is left as it is (changing it raises iOS's "You have changed the icon" alert);
+  // it follows the next accent they pick.
   useEffect(() => {
-    if (accentHydrated && !isPickableAccent(accentKey)) setAccentKeyRaw(DEFAULT_ACCENT);
+    if (accentHydrated && !isPickableAccent(accentKey)) setAccentKeyRaw(pickableAccent(accentKey));
   }, [accentHydrated, accentKey, setAccentKeyRaw]);
   // A user already on Light is moved to Dark Premium once, after the stored value loads. Light is
   // held until the palette fix, so this can't recur until PICKABLE_THEMES offers it again.

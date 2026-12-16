@@ -180,6 +180,46 @@
             "foregroundImage": "./assets/images/app-icons/orchid-android-fg.png",
             "backgroundColor": "#000000"
           }
+        },
+        {
+          "name": "Petrol",
+          "ios": "./assets/images/app-icons/petrol-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/petrol-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "name": "Mulberry",
+          "ios": "./assets/images/app-icons/mulberry-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/mulberry-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "name": "Lime",
+          "ios": "./assets/images/app-icons/lime-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/lime-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "name": "Azure",
+          "ios": "./assets/images/app-icons/azure-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/azure-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "name": "Coral",
+          "ios": "./assets/images/app-icons/coral-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/coral-android-fg.png",
+            "backgroundColor": "#000000"
+          }
         }
         ]
       ],
