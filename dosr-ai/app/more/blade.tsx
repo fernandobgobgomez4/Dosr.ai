@@ -21,7 +21,8 @@ import { BLADE_BLURB, FIX_LABEL, FOCUS_TIP } from '../../lib/progress/copy';
 import { BLADE_NAME, bladeColor } from '../../components/progress/Shutter';
 import { arrow, NAME, useDeck, type Area } from '../../components/progress/ProgressDeck';
 import { BodyChart, ConsistencyChart, FuelChart, HealthChart, RecoveryChart, StrengthChart } from '../../components/progress/BladeCharts';
-import { BodyMeasuresSheet, CheckInSheet, PastWeighInSheet, PSheet } from '../../components/progress/Sheets';
+import { BodyMeasuresSheet, PastWeighInSheet, PSheet } from '../../components/progress/Sheets';
+import { CheckInRecapSheet } from '../../components/progress/CheckInRecap';
 import { DemographicsSheet } from '../../components/DemographicsSheet';
 import { useBodyMeasures } from '../../lib/progress/checkins';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
@@ -39,7 +40,7 @@ const DOSES_BLURB = 'Doses taken on schedule over the last four weeks.';
 const DOSES_NO_STACK = 'Add a stack to track doses on time.';
 const DOSES_NO_DOSE = 'Log a dose from your stack to start this.';
 
-type Fix = null | 'weigh' | 'lift' | 'meal' | 'checkin' | 'dose' | 'bp' | 'measures' | 'stats';
+type Fix = null | 'weigh' | 'lift' | 'meal' | 'checkin' | 'checkin-waist' | 'dose' | 'bp' | 'measures' | 'stats';
 // iOS won't present a Modal while another is still dismissing: the day picker drops, then Quick log opens.
 const MODAL_HANDOFF_MS = 450;
 
@@ -86,13 +87,13 @@ export default function BladePage() {
   const neckOld = !!measures.neckDate && measures.neckDate < dayOffset(P.input.today!, -90);
   const bf: { value: string | null; line: string; action: string | null; go: Fix } =
     !demo?.heightCm || !demo?.gender ? { value: null, line: 'Needs your height and sex.', action: 'Add height and sex', go: 'stats' }
-    : !hasWaist ? { value: null, line: 'Needs a waist measurement. Add it at a check-in.', action: 'Do a check-in', go: 'checkin' }
+    : !hasWaist ? { value: null, line: 'Needs a waist measurement. Add it at a check-in.', action: 'Do a check-in', go: 'checkin-waist' }
     : !measures.neckIn || (female && !measures.hipsIn) ? { value: null, line: female ? 'Needs your neck and hips.' : 'Needs your neck.', action: female ? 'Add neck and hips' : 'Add neck', go: 'measures' }
     : P.signals.bodyFat == null ? { value: null, line: 'Those numbers don’t add up. Check your measurements.', action: 'Update measurements', go: 'measures' }
     : { value: `${P.signals.bodyFat.toFixed(1)}%`, line: neckOld ? 'Neck measured over 3 months ago.' : 'US Navy tape method · usually within a few percent of a scan.', action: neckOld ? 'Re-measure' : 'Update measurements', go: 'measures' };
 
   const fixes: { label: string; go: Fix }[] =
-    id === 'body' ? [{ label: FIX_LABEL.body, go: 'weigh' }, { label: 'Update waist (check-in)', go: 'checkin' }, { label: female ? 'Update neck and hips' : 'Update neck', go: 'measures' }]
+    id === 'body' ? [{ label: FIX_LABEL.body, go: 'weigh' }, { label: 'Update waist (check-in)', go: 'checkin-waist' }, { label: female ? 'Update neck and hips' : 'Update neck', go: 'measures' }]
     : id === 'strength' ? [{ label: FIX_LABEL.strength, go: 'lift' }]
     : id === 'fuel' ? [{ label: FIX_LABEL.fuel, go: 'meal' }]
     : id === 'recovery' ? [{ label: P.checkedInThisWeek ? 'Edit this week’s check-in' : 'Do this week’s check-in', go: 'checkin' }]
@@ -217,7 +218,9 @@ export default function BladePage() {
       </ScrollView>
 
       {fix === 'weigh' && <PastWeighInSheet onClose={() => setFix(null)} />}
-      {fix === 'checkin' && <CheckInSheet last={lastCheck} editing={P.checkedInThisWeek ? lastCheck : undefined} onSave={P.saveCheckIn} onClose={() => setFix(null)} />}
+      {/* One check-in in the app: Kuma's recap, the same sheet Progress opens (E23b). The waist fixes open it
+          with the waist field showing; Recovery's check-in opens it as Progress does. */}
+      {(fix === 'checkin' || fix === 'checkin-waist') && <CheckInRecapSheet measureOpen={fix === 'checkin-waist'} checkins={P.checkins} editing={P.checkedInThisWeek ? lastCheck : undefined} onSave={(c) => P.saveCheckIn(c)} onClose={() => setFix(null)} />}
       {fix === 'bp' && <BPSheet onClose={() => setFix(null)} />}
       {fix === 'measures' && <BodyMeasuresSheet onClose={() => setFix(null)} />}
       {fix === 'stats' && <DemographicsSheet initial={demo} onClose={() => setFix(null)} onSave={(d) => { app.setDemographics(d); setFix(null); }} />}
