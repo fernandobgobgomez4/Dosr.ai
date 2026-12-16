@@ -84,7 +84,7 @@ det.forEach((l, i) => {
 
 // lib/compounds.ts desc / mech (D21): the same protocol words, plus scene words that
 // frame a compound by how people run it rather than what it is.
-const SCENE = /\b(bodybuild\w*|bulking|on cycle|cycle users|stage prep|PCT|EOD|dial (?:it )?in|is preferred|preferred over|useful where|better than \w+ for|better tolerated for|more frequent injection|injection required|physique sport)\b/i;
+const SCENE = /\b(bodybuild\w*|bulking|on cycle|cycle users|stage prep|PCT|EOD|dial (?:it )?in|is preferred|preferred over|useful where|better than \w+ for|better tolerated for|more frequent injection|injection required|physique sport|useful for|where \w+ has failed|(?:is )?the preferred)\b/i;
 read('lib/compounds.ts').split('\n').forEach((l, i) => {
   const f = l.match(/^\s*(desc|mech): (['"])(.*)\2/); if (!f) return;
   const m = f[3].match(PROTOCOL) || f[3].match(SCENE);

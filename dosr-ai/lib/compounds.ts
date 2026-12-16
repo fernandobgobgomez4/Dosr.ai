@@ -285,7 +285,7 @@ export const LIBRARY: Compound[] = [
     desc: "Pure trans-isomer of clomid. Cleaner mood and vision side-effect profile because it lacks the zuclomiphene component that causes most of clomid's notable adverse effects.",
     mech: 'Selective estrogen receptor antagonist at the pituitary. Raises LH and FSH → increased endogenous testosterone production. Used as a TRT alternative in fertility-conscious or younger men who want to preserve their HPTA.' },
   { id: 126, name: 'Raloxifene', cat: 'ai', cls: 'SERM', hl: '~32h', risk: 'Medium', unit: 'mg', route: 'oral',
-    desc: 'SERM approved for osteoporosis prevention. Strong estrogen receptor antagonism specifically in breast tissue — useful for established gynecomastia where tamoxifen has failed.',
+    desc: 'SERM approved for osteoporosis prevention. Strong estrogen receptor antagonism specifically in breast tissue.',
     mech: "Estrogen receptor antagonist at breast and uterine tissue, agonist at bone. Doesn't significantly affect the HPTA." },
 
   // ── Prolactin control ──
@@ -397,7 +397,7 @@ export const LIBRARY: Compound[] = [
     desc: "Ascorbic acid — water-soluble antioxidant and cofactor for collagen synthesis. Humans (unlike most mammals) can't synthesize it, but most modern diets provide adequate amounts.",
     mech: 'Cofactor for prolyl and lysyl hydroxylases (collagen cross-linking) and for several biosynthetic and gene-regulatory enzymes. Acts as an electron donor for ROS neutralization. Bowel tolerance (osmotic diarrhea) limits practical high oral dosing.' },
   { id: 243, name: 'Vitamin B12', cat: 'vitamin', cls: 'Water-soluble vitamin', hl: '~6d', risk: 'Low', unit: 'mcg', route: 'sublingual',
-    desc: 'Cobalamin — essential for neurological function and red blood cell production. Methylcobalamin is the preferred form for absorption and methylation support. Vegans and long-term metformin users are at deficiency risk.',
+    desc: 'Cobalamin — essential for neurological function and red blood cell production. Comes as methylcobalamin or cyanocobalamin. Vegans and long-term metformin users are at deficiency risk.',
     mech: 'Cofactor for methionine synthase (converts homocysteine to methionine, supports methylation cycles) and methylmalonyl-CoA mutase (fat metabolism). Deficiency causes megaloblastic anemia and, if prolonged, irreversible peripheral nerve damage.' },
   { id: 244, name: 'Vitamin B6', cat: 'vitamin', cls: 'Water-soluble vitamin', hl: '~25d', risk: 'Low', unit: 'mg', route: 'oral',
     desc: 'Pyridoxine. P5P (pyridoxal-5-phosphate) is the active coenzyme form. Critical for neurotransmitter synthesis and amino-acid metabolism — but dangerous in excess.',
