@@ -146,7 +146,8 @@ function kumaLine(W: Week) {
 }
 
 // ── The sheet ──
-export function CheckInRecapSheet({ checkins, editing, onSave, onClose }: { checkins: CheckIn[]; editing?: CheckIn; onSave: (c: CheckInPatch) => void; onClose: () => void }) {
+/** `measureOpen`: open with the waist field showing (the Body blade's "Update waist" fixes). */
+export function CheckInRecapSheet({ checkins, editing, measureOpen, onSave, onClose }: { checkins: CheckIn[]; editing?: CheckIn; measureOpen?: boolean; onSave: (c: CheckInPatch) => void; onClose: () => void }) {
   const k = useKit();
   const { colors } = useTheme();
   const W = useWeek(checkins.filter((c) => c !== editing));
@@ -158,7 +159,7 @@ export function CheckInRecapSheet({ checkins, editing, onSave, onClose }: { chec
   const w0 = editing?.weightKg ? (W.imp ? editing.weightKg * LB : editing.weightKg).toFixed(1) : '';
   const waist0 = editing?.waistIn ? (W.imp ? editing.waistIn : editing.waistIn * 2.54).toFixed(1) : '';
   const [w, setW] = useState(w0);
-  const [measure, setMeasure] = useState(!!editing?.waistIn);
+  const [measure, setMeasure] = useState(!!measureOpen || !!editing?.waistIn);
   const [waist, setWaist] = useState(waist0);
   const [feel, setFeel] = useState<Feel | null>(editing?.feel ?? null);
   const [photoId, setPhotoId] = useState<string | null>(editing?.photoId ?? null);

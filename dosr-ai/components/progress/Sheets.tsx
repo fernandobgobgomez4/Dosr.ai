@@ -1,4 +1,4 @@
-// Bottom sheets for the Progress tab v2: weekly check-in, a past weigh-in, a
+// Bottom sheets for the Progress tab v2: a past weigh-in, a
 // signal's explainer, and "how the score works". Same look as FeelSheet.
 import React, { useState } from 'react';
 import {

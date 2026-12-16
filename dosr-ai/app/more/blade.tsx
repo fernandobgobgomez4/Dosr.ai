@@ -218,8 +218,9 @@ export default function BladePage() {
       </ScrollView>
 
       {fix === 'weigh' && <PastWeighInSheet onClose={() => setFix(null)} />}
-      {/* One check-in in the app: Kuma's recap, the same sheet Progress opens (E23b) */}
-      {fix === 'checkin' && <CheckInRecapSheet checkins={P.checkins} editing={P.checkedInThisWeek ? lastCheck : undefined} onSave={(c) => P.saveCheckIn(c)} onClose={() => setFix(null)} />}
+      {/* One check-in in the app: Kuma's recap, the same sheet Progress opens (E23b). Both ways in here are
+          about the waist, so it opens with the waist field showing. */}
+      {fix === 'checkin' && <CheckInRecapSheet measureOpen checkins={P.checkins} editing={P.checkedInThisWeek ? lastCheck : undefined} onSave={(c) => P.saveCheckIn(c)} onClose={() => setFix(null)} />}
       {fix === 'bp' && <BPSheet onClose={() => setFix(null)} />}
       {fix === 'measures' && <BodyMeasuresSheet onClose={() => setFix(null)} />}
       {fix === 'stats' && <DemographicsSheet initial={demo} onClose={() => setFix(null)} onSave={(d) => { app.setDemographics(d); setFix(null); }} />}
