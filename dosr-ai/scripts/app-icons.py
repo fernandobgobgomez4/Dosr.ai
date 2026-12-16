@@ -60,7 +60,7 @@ def theme_hi(key):
 
 
 # E24 accents: read from the theme, not copied here.
-for _k in ("ink", "bone", "rosegold", "amethyst"):
+for _k in ("ink", "bone", "rosegold", "orchid"):
     ACCENTS[_k] = theme_hi(_k)
 
 

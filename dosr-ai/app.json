@@ -174,10 +174,10 @@
           }
         },
         {
-          "name": "Amethyst",
-          "ios": "./assets/images/app-icons/amethyst-ios.png",
+          "name": "Orchid",
+          "ios": "./assets/images/app-icons/orchid-ios.png",
           "android": {
-            "foregroundImage": "./assets/images/app-icons/amethyst-android-fg.png",
+            "foregroundImage": "./assets/images/app-icons/orchid-android-fg.png",
             "backgroundColor": "#000000"
           }
         }

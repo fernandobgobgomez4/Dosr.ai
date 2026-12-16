@@ -23,7 +23,7 @@ const ICON_FOR: Partial<Record<AccentKey, string>> = {
   ink: 'Ink',
   bone: 'Bone',
   rosegold: 'RoseGold',
-  amethyst: 'Amethyst',
+  orchid: 'Orchid',
 };
 
 type IconModule = {
