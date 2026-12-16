@@ -91,9 +91,11 @@ export function SplitSetupSheet({ inline, enter, onClose }: { inline?: boolean; 
       />
     </View>
   );
-  const sub = `Step ${step + 1} of 3 · saved to your account`;
-  // "Edit" once they have a split; a first setup still says Set up (E19).
-  const title = gymPlan.daysChosen ? 'Edit your split' : 'Set up your split';
+  // "Edit" once they have a split: a chosen one, or the starter split they already see on the card (E26:
+  // a seeded split isn't daysChosen and read "Set up your split · Step 1 of 3"). Steps only for a first setup.
+  const hasSplit = !!gymPlan.daysChosen || gymPlan.days.some(Boolean);
+  const title = hasSplit ? 'Edit your split' : 'Set up your split';
+  const sub = hasSplit ? 'Saved to your account' : `Step ${step + 1} of 3 · saved to your account`;
   if (inline) return <InSheet title={title} sub={sub} enter={enter} onClose={onClose} footer={footer}>{body}</InSheet>;
   return <LiteSheet title={title} sub={sub} onClose={onClose} footer={footer}>{body}</LiteSheet>;
 }

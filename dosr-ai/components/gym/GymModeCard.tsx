@@ -1,10 +1,10 @@
-// The tracked-lifts page's Gym Mode card, as the Home K card opened up small (L1 Lifts A, his pick
-// 12-15, E19): the day leads, the week under it, one line of lifts (tap for all), Edit split / Start.
-// Kuma's Gym Mode switch lives in Edit split now (C45).
+// The tracked-lifts page's Gym Mode card, "Ledger" (L7 option A, his pick 12-17, E26): the day leads with
+// the split and Edit split under it, the week, then the day's full numbered list with sets × reps (any row
+// opens Edit day), Edit day / Start Gym Mode. Edit day is a table: tap a number, one control docks under
+// the list. No "next up" line: the week strip shows it. Kuma's Gym Mode switch lives in Edit split (C45).
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
-import { Icon } from '../Icon';
 import { Pip } from '../home/TodayHand';
 import { Btn } from '../nutrition/kit';
 import { LiteSheet } from '../home/LiteSheet';
@@ -27,7 +27,7 @@ const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const selLiveDay = (s: GymState) => s.workout?.day ?? null;
 function LivePlanEditor({ day, onAdd }: { day: DayKey; onAdd: () => void }) {
   const w = useGymWorkout();
-  return <PlanEditor day={day} live={w?.day === day ? w : null} onAdd={onAdd} />;
+  return <PlanEditor table day={day} live={w?.day === day ? w : null} onAdd={onAdd} />;
 }
 
 export function GymModeCard() {
@@ -49,33 +49,33 @@ export function GymModeCard() {
     prevToday.current = todayIdx;
   }, [todayIdx]);
   const [sheet, setSheet] = useState<null | 'split' | 'edit' | 'add'>(null);
-  const [open, setOpen] = useState(false); // the day's full lift list, under the one-line preview
   const next = nextDay(gymPlan);
   const selDay = week[sel];
   const plan = selDay !== 'rest' ? liftsFor(gymPlan, selDay) : [];
   const editDay: DayKey | null = selDay !== 'rest' ? selDay : null;
   const sets = plan.reduce((t, p) => t + p.sets, 0);
-  const names = plan.map((p) => all.find((e) => e.id === p.exerciseId)?.l ?? p.exerciseId);
-  const preview = names.length > 3 ? `${names.slice(0, 3).join(' · ')} +${names.length - 3}` : names.join(' · ');
   const dayTitle = selDay === 'rest' ? 'Rest day' : `${dayName(gymPlan, selDay)} day`;
   const dayWhen = sel === todayIdx ? `Today · ${DN[sel]}` : DN[sel];
 
   return (
     <View style={{ gap: SPACE.md }}>
       <View style={{ borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: lift, backgroundColor: colors.card, padding: SPACE.lg, gap: SPACE.md }}>
-        {/* The K card's inner frame and corner index, as on Home. */}
+        {/* The K card's inner frame, as on Home; the K index leads the header row. */}
         <View pointerEvents="none" style={{ position: 'absolute', left: 7, top: 7, right: 7, bottom: 7, borderWidth: 1, borderColor: `${lift}4d`, borderRadius: RADIUS.md }} />
-        <View pointerEvents="none" style={{ position: 'absolute', left: SPACE.lg, top: SPACE.lg, alignItems: 'center' }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, lineHeight: 30 /* own geometry: card index */, fontFamily: fonts.extrabold, color: lift }}>K</Text>
-          <Pip k="lift" size={14} filled color={lift} />
-        </View>
-        <View style={{ alignItems: 'center', gap: 2, paddingHorizontal: 36 /* own geometry: clears the corner index */ }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>{dayWhen}</Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.6, marginTop: 2 }}>{dayTitle}</Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>
-            {selDay === 'rest' ? 'Muscle grows while you recover' : `${plan.length} lifts · ${sets} sets`} · {splitName(gymPlan)}
-            {gymPlan.pending ? ' · new split next workout' : ''}
-          </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md }}>
+          <View style={{ alignItems: 'center' }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, lineHeight: 30 /* own geometry: card index */, fontFamily: fonts.extrabold, color: lift }}>K</Text>
+            <Pip k="lift" size={14} filled color={lift} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>{dayWhen}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.6 }}>{dayTitle}</Text>
+            <Pressable onPress={() => { haptic('tick'); setSheet('split'); }} accessibilityRole="button" accessibilityLabel={`${splitName(gymPlan)}. Edit split`} hitSlop={{ top: 8, bottom: 8 }} style={{ minHeight: 28 /* own geometry: one mono line, hitSlop to 44 */, justifyContent: 'center', alignSelf: 'flex-start' }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>
+                {splitName(gymPlan)}{gymPlan.pending ? ' · new split next workout' : ''} · <Text style={{ color: colors.text, fontFamily: fonts.bold }}>Edit split ›</Text>
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
@@ -112,40 +112,43 @@ export function GymModeCard() {
           })}
         </View>
 
-        {selDay !== 'rest' && (open ? (
-          // Tap the list to fold it back to one line (and the button back to Edit split).
-          <Pressable onPress={() => { haptic('tick'); setOpen(false); }} accessibilityRole="button" accessibilityLabel="Hide the lift list" feel="dim" style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden' }}>
-            {plan.map((p, k) => {
+        {selDay === 'rest' ? (
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi }}>Muscle grows while you recover.</Text>
+        ) : (
+          // The day's whole list, numbered; any row opens Edit day.
+          <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden' }}>
+            {plan.length ? plan.map((p, k) => {
               const ex = all.find((e) => e.id === p.exerciseId);
+              const name = ex?.l ?? p.exerciseId;
               return (
-                <View key={`${p.exerciseId}${k}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight list row */, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
+                <Pressable key={`${p.exerciseId}${k}`} onPress={() => { haptic('tick'); setSheet('edit'); }} feel="dim" accessibilityRole="button" accessibilityLabel={`${k + 1}. ${name}, ${p.sets} sets of ${p.reps}. Edit day`}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 48, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ width: 16, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted }}>{k + 1}</Text>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{ex?.l ?? p.exerciseId}</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{name}</Text>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{ex?.muscle}</Text>
                   </View>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>{p.sets} × {p.reps}</Text>
-                </View>
+                </Pressable>
               );
-            })}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.xs, minHeight: 44, borderTopWidth: 1, borderTopColor: colors.border }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.mutedHi }}>Hide</Text>
-              <Icon name="chevU" size={12} color={colors.mutedHi} strokeWidth={2.4} />
+            }) : (
+              <Pressable onPress={() => { haptic('tick'); setSheet('edit'); }} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: SPACE.md }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi }}>No lifts on this day yet. Tap to add one.</Text>
+              </Pressable>
+            )}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, borderTopWidth: 1, borderTopColor: colors.border }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{plan.length} lifts · {sets} sets</Text>
             </View>
-          </Pressable>
-        ) : (
-          <Pressable onPress={() => { haptic('tick'); setOpen(true); }} accessibilityRole="button" accessibilityLabel={`See all ${plan.length} lifts`} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 44 }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.text }}>{preview}</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.mutedHi }}>All {plan.length}</Text>
-            <Icon name="chevR" size={12} color={colors.mutedHi} strokeWidth={2.4} />
-          </Pressable>
-        ))}
+          </View>
+        )}
 
         <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-          <Btn label={open && editDay ? 'Edit day' : 'Edit split'} size="md" flex={1} onPress={() => setSheet(open && editDay ? 'edit' : 'split')} />
+          <Btn label={editDay ? 'Edit day' : 'Edit split'} size="md" flex={1} onPress={() => setSheet(editDay ? 'edit' : 'split')} />
+          {/* Start in lift red, like Log lift on Home (Command's call, inside the domain-colour rule). */}
           {selDay !== 'rest' && (liveDay ? (
-            <Btn kind="primary" size="md" flex={1} label="Back to Gym Mode" onPress={openGym} />
+            <Btn kind="color" color={lift} size="md" flex={1} label="Back to Gym Mode" onPress={openGym} />
           ) : (
-            <Btn kind="primary" size="md" flex={1} label={selDay === next ? 'Start Gym Mode' : `Start ${dayName(gymPlan, selDay)} instead`} onPress={() => start(selDay)} />
+            <Btn kind="color" color={lift} size="md" flex={1} label={selDay === next ? 'Start Gym Mode' : `Start ${dayName(gymPlan, selDay)} instead`} onPress={() => start(selDay)} />
           ))}
         </View>
       </View>
