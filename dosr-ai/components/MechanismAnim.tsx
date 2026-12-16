@@ -470,8 +470,9 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       {[34, 46, 58].map((y, i) => (
         <ThickLine key={y} x1={20} x2={220} y={y} color={C.red} period={1800} delay={i * 240} />
       ))}
-      <SvgText x={120} y={76} textAnchor="middle" fontSize={8} fill={a} fontFamily="Geist-Bold">TISSUE SELECTIVE</SvgText>
-      <SvgText x={120} y={84} textAnchor="middle" fontSize={8.5} fill={MUTED} fontFamily="Geist-Regular">only some receptors bind</SvgText>
+      {/* D25: 12 units apart (was 8), so the two lines never touch */}
+      <SvgText x={120} y={73} textAnchor="middle" fontSize={8} fill={a} fontFamily="Geist-Bold">TISSUE SELECTIVE</SvgText>
+      <SvgText x={120} y={85} textAnchor="middle" fontSize={8.5} fill={MUTED} fontFamily="Geist-Regular">only some receptors bind</SvgText>
     </>
   ),
 
@@ -489,7 +490,7 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
         <SvgText x={0} y={0} fontSize={11} fontWeight="800" fill={a} fontFamily="Geist-Bold">IGF-1</SvgText>
       </G>
       {/* IGF-1 ticks up 120 → 180 → 240 */}
-      <TickNumber x={170} y={64} period={2400} values={[{ text: '120', color: '#fff' }, { text: '180', color: '#fff' }, { text: '240', color: a }]} />
+      <TickNumber x={170} y={68} period={2400} values={[{ text: '120', color: '#fff' }, { text: '180', color: '#fff' }, { text: '240', color: a }]} />
       <FadeG o0={0.3} o1={1} period={2400}>
         <Path d="M210 54 L216 48 L222 54" stroke={a} strokeWidth={2} strokeLinecap="round" fill="none" />
       </FadeG>
