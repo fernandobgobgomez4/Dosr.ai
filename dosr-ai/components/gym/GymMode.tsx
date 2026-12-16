@@ -843,6 +843,11 @@ export function PlanEditor({ day, live, onAdd, onSplit, table }: { day: DayKey; 
   // back re-ordered (the layout effect below), every row snaps to 0 in that same render. Before, the rows
   // snapped back to their old slots at release and sat there until the save re-rendered: the pause.
   const dropping = useRef(false);
+  // Bumped on every drop, so the snap below also fires when the order string can't change (two rows of the
+  // same lift swapped); the safety timer is cleared on unmount.
+  const [dropN, setDropN] = useState(0);
+  const dropTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (dropTimer.current) clearTimeout(dropTimer.current); }, []);
   const clearDrag = () => {
     settling.value = 1;
     setDrag(null);
@@ -858,8 +863,10 @@ export function PlanEditor({ day, live, onAdd, onSplit, table }: { day: DayKey; 
     dy.value = withTiming(off, { duration: MOTION.duration.fast });
     dropping.current = true;
     moveLift(from, to, day, live ? 'today' : 'plan');
+    setDropN((n) => n + 1);
     // Safety: if the save never re-orders the list (a no-op move), let go anyway.
-    setTimeout(() => { if (dropping.current) { dropping.current = false; clearDrag(); } }, 600);
+    if (dropTimer.current) clearTimeout(dropTimer.current);
+    dropTimer.current = setTimeout(() => { dropTimer.current = null; if (dropping.current) { dropping.current = false; clearDrag(); } }, 600);
   };
   // Live: removing the last open lift ends the workout, so that row has no x (E19).
   const openLeft = live ? live.lifts.filter((l) => l.sets.some((x) => !x.done)).length : Infinity;
@@ -876,7 +883,7 @@ export function PlanEditor({ day, live, onAdd, onSplit, table }: { day: DayKey; 
     clearDrag();
     // Only the new order matters; clearDrag touches refs, shared values and a stable setter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [order]);
+  }, [order, dropN]);
   return (
     <>
       {onSplit && (

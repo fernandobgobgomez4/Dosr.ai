@@ -644,13 +644,13 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
 
             {/* 2. The vault */}
             <View style={{ width: W, gap: SPACE.md, overflow: 'hidden' /* the side pods never spill onto the platform */ }} accessibilityElementsHidden={screen !== 1} importantForAccessibility={screen !== 1 ? 'no-hide-descendants' : 'auto'}>
-              {/* Drawn just after the sheet starts sliding in (E28): its pods are most of the sheet's first render,
-                  and the vault starts off-screen. Opened on the vault (focus), it draws at once. */}
-              {vaultUp && (<>
               <View style={{ height: POD_H + VAULT_PAD * 2, paddingTop: VAULT_PAD }}>
-                <Floor id="kv-floor-v" w={W} h={POD_H + VAULT_PAD * 2} horizon={POD_H + VAULT_PAD - 26} tint={sel.color} />
+                {/* The floor and the 12 pods are drawn just after the sheet starts sliding in (E28): they are most of
+                    the sheet's first render, and the vault starts off-screen. Their box keeps its height from the first
+                    frame, so the sheet never grows. Opened on the vault (focus), they draw at once. */}
+                {vaultUp && <Floor id="kv-floor-v" w={W} h={POD_H + VAULT_PAD * 2} horizon={POD_H + VAULT_PAD - 26} tint={sel.color} />}
                 <Plate text="SUIT VAULT" />
-                <Animated.View style={[{ flexDirection: 'row', gap: POD_GAP }, trackStyle]}>
+                {vaultUp && <Animated.View style={[{ flexDirection: 'row', gap: POD_GAP }, trackStyle]}>
                   {OUTFITS.map((o, i) => (
                     <Pod
                       key={o.id}
@@ -665,7 +665,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
                       onPick={onPick}
                     />
                   ))}
-                </Animated.View>
+                </Animated.View>}
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 /* own geometry: carousel dots */ }}>
                 {OUTFITS.map((o, i) => (
@@ -705,7 +705,6 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
                   <Icon name="chevL" size={16} color={k.white} strokeWidth={2.4} />
                 </Pressable>
               </View>
-              </>)}
             </View>
           </Animated.View>
         </View>
