@@ -472,6 +472,58 @@ export function useGymActions() {
   );
 
   /**
+   * Set a lift's sets or reps straight to a value in ONE write (E26, the Lifts page's quick picks), with
+   * the same limits as the − / + steps: 1-8 sets and never below the sets already done + one open in
+   * today's workout; reps 1-REPS_MAX, done sets keep theirs. Today's workout and the plan, like the steps.
+   */
+  const setTo = useCallback(
+    (index: number, day: DayKey, what: 'sets' | 'reps', value: number) => {
+      const w = gymState().workout;
+      let id: string | undefined;
+      // The value the plan gets: in a live workout, whatever today could actually take (setCount parity).
+      let planValue = value;
+      if (w && w.day === day) {
+        const L = w.lifts[index];
+        if (!L) return;
+        id = L.exerciseId;
+        if (what === 'sets') {
+          const done = L.sets.filter((x) => x.done).length;
+          const n = Math.max(done + 1, 1, Math.min(8, value));
+          planValue = n;
+          if (n !== L.sets.length) {
+            updateWorkout((cur) => ({
+              ...cur,
+              lifts: cur.lifts.map((l, k) => {
+                if (k !== index) return l;
+                if (n < l.sets.length) return { ...l, sets: l.sets.slice(0, n) };
+                const last = l.sets[l.sets.length - 1];
+                return { ...l, sets: [...l.sets, ...Array.from({ length: n - l.sets.length }, () => ({ ...last, done: false }))] };
+              }),
+            }));
+          }
+        } else {
+          const reps = Math.max(1, Math.min(REPS_MAX, value));
+          updateWorkout((cur) => ({
+            ...cur,
+            lifts: cur.lifts.map((l, k) => (k !== index ? l : { ...l, sets: l.sets.map((st) => (st.done ? st : { ...st, reps })) })),
+          }));
+        }
+      } else {
+        id = liftsFor(gymPlan, day)[index]?.exerciseId;
+      }
+      setGymPlan((cur) => {
+        const list = liftsFor(cur, day);
+        const at = id ? list.findIndex((p) => p.exerciseId === id) : index;
+        if (at < 0) return cur;
+        const v = what === 'sets' ? Math.max(1, Math.min(8, planValue)) : Math.max(1, Math.min(REPS_MAX, planValue));
+        if (v === list[at][what]) return cur;
+        return { ...cur, lifts: { ...cur.lifts, [day]: list.map((p, k) => (k === at ? { ...p, [what]: v } : p)) }, updatedAt: new Date().toISOString() };
+      });
+    },
+    [gymPlan, setGymPlan],
+  );
+
+  /**
    * Move a lift (Alex 11-21, Fernando's call): in today's workout it changes TODAY only and the
    * screen stays on the lift you were on; in the planner (no live workout shown) it changes the
    * saved plan, the default every future workout of that day starts from. Neither touches the other.
@@ -514,5 +566,5 @@ export function useGymActions() {
     return true;
   }, []);
 
-  return { start, jumpTo, logSet, undoSet, finish, editSet, fixSet, swap, addLift, removeLift, setCount, setReps, moveLift, all };
+  return { start, jumpTo, logSet, undoSet, finish, editSet, fixSet, swap, addLift, removeLift, setCount, setReps, setTo, moveLift, all };
 }

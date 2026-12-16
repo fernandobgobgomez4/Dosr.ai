@@ -21,7 +21,7 @@ import { RestPill } from '../lifts/RestPill';
 import { useBottomChromeHidden } from '../Mascot';
 import { useKumaWearing } from '../KumaCloset';
 import { outfitArt } from '../../lib/kumaArt';
-import { Btn, IconBtn, inkOn, useKit, useOnAccent } from '../nutrition/kit';
+import { Btn, Chip, IconBtn, inkOn, useKit, useOnAccent } from '../nutrition/kit';
 import { useTheme, useNeutralTheme, PartScope } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
@@ -816,11 +816,14 @@ function PlanSheet({ w, hidden, enter, onClose, onEnd, onAdd, onSplit }: { w: Gy
 
 /** A day's lifts: drag the ≡ grip to reorder, step sets and reps in the row, remove, add (E19, C45).
  *  Always editable, no Edit mode. Live = today's workout (its done sets are kept). */
-export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: GymWorkout | null; onAdd: () => void; onSplit?: () => void }) {
+// `table` (E26, L7 "Ledger", the Lifts page's Edit day): one line per lift with Sets and Reps as numbers in
+// columns; tap a number and one control docks under the list (quick picks + − and +). Same drag, remove,
+// add and live-workout rules as the stepper rows Gym Mode's Plan keeps.
+export function PlanEditor({ day, live, onAdd, onSplit, table }: { day: DayKey; live?: GymWorkout | null; onAdd: () => void; onSplit?: () => void; table?: boolean }) {
   const { colors, accentKey } = useTheme();
   const lift = partColors(accentKey).lift;
   const { gymPlan } = useGymSetup();
-  const { all, removeLift, setCount, setReps, moveLift } = useGymActions();
+  const { all, removeLift, setCount, setReps, setTo, moveLift } = useGymActions();
   const { shown, unit } = useUnits();
   // Drag to reorder from the grip on the left. Live workout = today only; planner = the plan.
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
@@ -844,6 +847,8 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
   };
   // Live: removing the last open lift ends the workout, so that row has no x (E19).
   const openLeft = live ? live.lifts.filter((l) => l.sets.some((x) => !x.done)).length : Infinity;
+  // The number the docked control moves, by row key (survives a reorder; gone when its lift is removed).
+  const [focus, setFocus] = useState<{ key: string; what: 'sets' | 'reps' } | null>(null);
   const rows = live
     ? live.lifts.map((l, k) => ({ id: l.exerciseId, sets: l.sets.length, reps: l.sets.find((x) => !x.done)?.reps ?? l.sets[0]?.reps ?? 0, kg: l.sets[0]?.kg ?? 0, done: l.sets.filter((x) => x.done).length, now: k === live.li }))
     : liftsFor(gymPlan, day).map((p) => ({ id: p.exerciseId, sets: p.sets, reps: p.reps, kg: null as number | null, done: 0, now: false }));
@@ -857,29 +862,63 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
       )}
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>{rows.length} lifts · {rows.reduce((t, r) => t + r.sets, 0)} sets · drag ≡ to reorder</Text>
       <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
+        {table && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.sm, paddingRight: SPACE.sm, paddingLeft: 48 /* own geometry: past the grip column */, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { flex: 1, color: colors.muted }]}>Lift</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { width: 52, textAlign: 'center', color: colors.muted }]}>Sets</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { width: 52, textAlign: 'center', color: colors.muted }]}>Reps</Text>
+            <View style={{ width: 28 }} />
+          </View>
+        )}
         {rows.map((r, k) => {
           const ex = all.find((e) => e.id === r.id);
           const finished = r.done > 0 && r.done === r.sets;
           // While a row is dragged, the rows it passes slide one slot to make room.
           const shift = !drag || k === drag.from ? 0 : drag.from < drag.to && k > drag.from && k <= drag.to ? -1 : drag.from > drag.to && k >= drag.to && k < drag.from ? 1 : 0;
           const name = ex?.l ?? r.id;
+          const rowKey = `${r.id}:${rows.slice(0, k).filter((x) => x.id === r.id).length}`;
+          const removable = r.done === 0 && rows.length > 1 && openLeft !== 1;
+          const grip = rows.length > 1 ? (
+            <DragHandle
+              index={k}
+              count={rows.length}
+              dy={dy}
+              heights={heights}
+              dragH={dragH}
+              label={`Move ${name}`}
+              onStart={(at) => { haptic('tick'); setDrag({ from: at, to: at }); }}
+              onTarget={(t) => { haptic('tick'); setDrag((d) => (d && d.to !== t ? { ...d, to: t } : d)); }}
+              onDrop={dropAt}
+            />
+          ) : (
+            <View style={{ width: 34, marginLeft: 2 }} />
+          );
+          if (table) {
+            const on = (what: 'sets' | 'reps') => focus?.key === rowKey && focus.what === what;
+            return (
+              <DragRow key={rowKey} active={drag?.from === k} shift={shift} dy={dy} dragH={dragH} settling={settling} onLayoutH={(h) => { heightsJs.current[k] = h; heights.value = heightsJs.current.slice(0, rows.length); }} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.sm, paddingRight: SPACE.sm, paddingLeft: SPACE.xs, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : focus?.key === rowKey ? colors.cardHi : finished ? `${lift}14` : colors.card }}>
+                {grip}
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{r.now && !finished ? '▸ ' : ''}{name}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: finished ? lift : colors.mutedHi, marginTop: 1 }}>
+                    {finished ? 'Done' : r.done > 0 ? `${r.done} of ${r.sets} done` : `${ex?.muscle ?? ''}${r.kg != null && r.kg > 0 ? ` · ${shown(r.kg)} ${unit}` : ''}`}
+                  </Text>
+                </View>
+                <NumBox v={r.sets} on={on('sets')} lift={lift} disabled={finished} label={`${name}: ${r.sets} sets. Change`} onPress={() => setFocus({ key: rowKey, what: 'sets' })} />
+                <NumBox v={r.reps} on={on('reps')} lift={lift} disabled={finished} label={`${name}: ${r.reps} reps. Change`} onPress={() => setFocus({ key: rowKey, what: 'reps' })} />
+                {removable ? (
+                  <Pressable onPress={() => { haptic('tick'); removeLift(k, day); }} hitSlop={10} accessibilityLabel={`Remove ${name}`} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name="x" size={13} color={colors.mutedHi} strokeWidth={2.4} />
+                  </Pressable>
+                ) : (
+                  <View style={{ width: 28 }} />
+                )}
+              </DragRow>
+            );
+          }
           return (
-            <DragRow key={`${r.id}:${rows.slice(0, k).filter((x) => x.id === r.id).length}`} active={drag?.from === k} shift={shift} dy={dy} dragH={dragH} settling={settling} onLayoutH={(h) => { heightsJs.current[k] = h; heights.value = heightsJs.current.slice(0, rows.length); }} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm, paddingVertical: SPACE.md, paddingRight: SPACE.md, paddingLeft: SPACE.xs, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : finished ? `${lift}14` : colors.card }}>
-              {rows.length > 1 ? (
-                <DragHandle
-                  index={k}
-                  count={rows.length}
-                  dy={dy}
-                  heights={heights}
-                  dragH={dragH}
-                  label={`Move ${name}`}
-                  onStart={(at) => { haptic('tick'); setDrag({ from: at, to: at }); }}
-                  onTarget={(t) => { haptic('tick'); setDrag((d) => (d && d.to !== t ? { ...d, to: t } : d)); }}
-                  onDrop={dropAt}
-                />
-              ) : (
-                <View style={{ width: 34 }} />
-              )}
+            <DragRow key={rowKey} active={drag?.from === k} shift={shift} dy={dy} dragH={dragH} settling={settling} onLayoutH={(h) => { heightsJs.current[k] = h; heights.value = heightsJs.current.slice(0, rows.length); }} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm, paddingVertical: SPACE.md, paddingRight: SPACE.md, paddingLeft: SPACE.xs, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : finished ? `${lift}14` : colors.card }}>
+              {grip}
               <View style={{ flex: 1, minWidth: 0, gap: SPACE.sm }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -888,7 +927,7 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
                       {finished ? 'Done' : r.done > 0 ? `${r.done} of ${r.sets} done` : `${ex?.muscle ?? ''}${r.kg != null && r.kg > 0 ? ` · ${shown(r.kg)} ${unit}` : ''}`}
                     </Text>
                   </View>
-                  {r.done === 0 && rows.length > 1 && openLeft !== 1 && (
+                  {removable && (
                     <Pressable onPress={() => { haptic('tick'); removeLift(k, day); }} hitSlop={10} accessibilityLabel={`Remove ${name}`} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
                       <Icon name="x" size={13} color={colors.mutedHi} strokeWidth={2.4} />
                     </Pressable>
@@ -909,8 +948,50 @@ export function PlanEditor({ day, live, onAdd, onSplit }: { day: DayKey; live?: 
           );
         })}
       </View>
+      {table && <DockedPick rows={rows} focus={focus} rowKeys={rows.map((r, k) => `${r.id}:${rows.slice(0, k).filter((x) => x.id === r.id).length}`)} names={rows.map((r) => all.find((e) => e.id === r.id)?.l ?? r.id)} lift={lift}
+        onStep={(k, what, d) => (what === 'sets' ? setCount(k, day, d) : setReps(k, day, d))} onTo={(k, what, v) => setTo(k, day, what, v)} />}
       <Btn label="Add a lift" onPress={onAdd} left={<Icon name="plus" size={14} color={colors.white} strokeWidth={2.6} />} />
     </>
+  );
+}
+
+const SET_PICKS = [2, 3, 4, 5];
+const REP_PICKS = [5, 6, 8, 10, 12, 15];
+
+/** A number in a sunken box (E26): tapped = the one the docked control moves. */
+function NumBox({ v, on, lift, disabled, label, onPress }: { v: number; on: boolean; lift: string; disabled?: boolean; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable onPress={() => { haptic('tick'); onPress(); }} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on, disabled: !!disabled }} hitSlop={{ top: 2, bottom: 2 }}
+      style={{ width: 52, height: 40, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? `${lift}1f` : colors.bg, borderWidth: on ? 2 : 1, borderColor: on ? lift : colors.border, opacity: disabled ? 0.5 : 1 }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.mono, fontWeight: '700', color: colors.white }}>{v}</Text>
+    </Pressable>
+  );
+}
+
+/** The one control under the table (E26): quick picks set the number in one tap, − and + nudge it. */
+function DockedPick({ rows, rowKeys, names, focus, lift, onStep, onTo }: { rows: { sets: number; reps: number; done: number }[]; rowKeys: string[]; names: string[]; focus: { key: string; what: 'sets' | 'reps' } | null; lift: string; onStep: (k: number, what: 'sets' | 'reps', d: 1 | -1) => void; onTo: (k: number, what: 'sets' | 'reps', v: number) => void }) {
+  const { colors } = useTheme();
+  const k = focus ? rowKeys.indexOf(focus.key) : -1;
+  if (!focus || k < 0 || (rows[k].done > 0 && rows[k].done === rows[k].sets)) {
+    return <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, textAlign: 'center' }}>Tap a number to change it.</Text>;
+  }
+  const what = focus.what;
+  const cur = rows[k][what];
+  const vals = what === 'sets' ? SET_PICKS : REP_PICKS;
+  return (
+    <View style={{ borderWidth: 1, borderColor: colors.borderHi, borderRadius: RADIUS.lg, backgroundColor: colors.card, padding: SPACE.md, gap: SPACE.sm }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.white }}>{names[k]} · <Text style={{ color: lift }}>{what}</Text></Text>
+      {/* Picks on their own line(s), − n + on the next, so Sets and Reps lay out the same on a small phone. */}
+      <View style={{ flexDirection: 'row', gap: SPACE.xs, flexWrap: 'wrap' }}>
+        {vals.map((v) => <Chip key={v} label={String(v)} on={v === cur} color="white" height={44} onPress={() => { haptic('tick'); onTo(k, what, v); }} style={{ minWidth: 44, justifyContent: 'center' }} />)}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: SPACE.sm }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>Now {cur}</Text>
+        <MiniBtn label={`${names[k]} ${what}: one fewer`} text="−" onPress={() => onStep(k, what, -1)} />
+        <MiniBtn label={`${names[k]} ${what}: one more`} text="+" onPress={() => onStep(k, what, 1)} />
+      </View>
+    </View>
   );
 }
 
