@@ -836,14 +836,30 @@ export function PlanEditor({ day, live, onAdd, onSplit, table }: { day: DayKey; 
   const heightsJs = useRef<number[]>([]);
   const dragH = useSharedValue(0);
   // On a drop every row snaps to translate 0 with no spring, in the same frame the list re-orders, so
-  // nothing slides twice (the live workout re-renders through its store before React clears the drag).
+  // nothing slides twice.
   const settling = useSharedValue(0);
-  const dropAt = (from: number, to: number) => {
-    haptic(from !== to ? 'soft' : 'tick'); // drop: felt either way
+  // E28: the drop lands at once. The dragged row glides the last few points into its new slot on the UI
+  // thread and the others hold their make-room shift, while the reorder is saved; when the list comes
+  // back re-ordered (the layout effect below), every row snaps to 0 in that same render. Before, the rows
+  // snapped back to their old slots at release and sat there until the save re-rendered: the pause.
+  const dropping = useRef(false);
+  const clearDrag = () => {
     settling.value = 1;
     setDrag(null);
-    if (from !== to) moveLift(from, to, day, live ? 'today' : 'plan');
     requestAnimationFrame(() => requestAnimationFrame(() => { settling.value = 0; }));
+  };
+  const dropAt = (from: number, to: number) => {
+    haptic(from !== to ? 'soft' : 'tick'); // drop: felt either way
+    if (from === to) { clearDrag(); return; }
+    const h = (j: number) => heightsJs.current[j] ?? 84;
+    let off = 0;
+    if (to > from) for (let j = from + 1; j <= to; j++) off += h(j);
+    else for (let j = to; j < from; j++) off -= h(j);
+    dy.value = withTiming(off, { duration: MOTION.duration.fast });
+    dropping.current = true;
+    moveLift(from, to, day, live ? 'today' : 'plan');
+    // Safety: if the save never re-orders the list (a no-op move), let go anyway.
+    setTimeout(() => { if (dropping.current) { dropping.current = false; clearDrag(); } }, 600);
   };
   // Live: removing the last open lift ends the workout, so that row has no x (E19).
   const openLeft = live ? live.lifts.filter((l) => l.sets.some((x) => !x.done)).length : Infinity;
@@ -852,6 +868,15 @@ export function PlanEditor({ day, live, onAdd, onSplit, table }: { day: DayKey; 
   const rows = live
     ? live.lifts.map((l, k) => ({ id: l.exerciseId, sets: l.sets.length, reps: l.sets.find((x) => !x.done)?.reps ?? l.sets[0]?.reps ?? 0, kg: l.sets[0]?.kg ?? 0, done: l.sets.filter((x) => x.done).length, now: k === live.li }))
     : liftsFor(gymPlan, day).map((p) => ({ id: p.exerciseId, sets: p.sets, reps: p.reps, kg: null as number | null, done: 0, now: false }));
+  // The list came back re-ordered after a drop: snap every row to 0 in this same render (E28).
+  const order = rows.map((r) => r.id).join('|');
+  useLayoutEffect(() => {
+    if (!dropping.current) return;
+    dropping.current = false;
+    clearDrag();
+    // Only the new order matters; clearDrag touches refs, shared values and a stable setter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order]);
   return (
     <>
       {onSplit && (
