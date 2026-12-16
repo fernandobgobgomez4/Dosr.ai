@@ -79,7 +79,7 @@ export const LIBRARY: Compound[] = [
     desc: 'Older-generation GH-releasing peptide. Stronger raw GH output than Ipamorelin but with significantly more side-channel activation — cortisol, prolactin, and appetite all rise alongside the GH pulse.',
     mech: 'Ghrelin-mimetic agonist at the GHSR-1a receptor. Has notable secondary effects on the HPA axis (cortisol/prolactin) and central appetite circuits, which Ipamorelin spares — making GHRP-2 the harder-edged option in the class.' },
   { id: 7, name: 'GHRP-6', cat: 'peptide', cls: 'GHRP', hl: '~30min', risk: 'Low', unit: 'mcg', route: 'SubQ',
-    desc: 'First-generation GHRP, characterised by a strong hunger pang within 30 minutes of dosing. Sometimes useful where appetite has been suppressed (cuts on stims, GLP-1 transitions); a nuisance otherwise.',
+    desc: 'First-generation GHRP, characterised by a strong hunger pang within 30 minutes of dosing.',
     mech: 'Ghrelin-mimetic GHSR-1a agonist. The strong central ghrelin activation drives both the GH pulse and the hallmark appetite spike. Mild cortisol/prolactin bleed accompanies the GH release.' },
   { id: 8, name: 'Sermorelin', cat: 'peptide', cls: 'GHRH analogue', hl: '~12min', risk: 'Low', unit: 'mcg', route: 'SubQ',
     desc: 'Synthetic version of GHRH 1-29 — the natural active fragment of growth-hormone-releasing hormone. FDA-approved for pediatric GH deficiency; off-label adult use is widespread.',
@@ -103,7 +103,7 @@ export const LIBRARY: Compound[] = [
     desc: 'Non-selective melanocortin receptor agonist. Studied for tanning and appetite effects. Nausea, dizziness and flushing are common, especially at first.',
     mech: 'Agonist at MC1R (drives melanogenesis in skin for the tan), MC3R and MC4R (libido, appetite suppression, sympathetic tone). The non-selective receptor binding is why side effects are broad — and why pre-existing moles can darken or enlarge.' },
   { id: 290, name: 'Melanotan I', cat: 'peptide', cls: 'Melanocortin', hl: '~1h', risk: 'Medium', unit: 'mcg', route: 'SubQ',
-    desc: 'α-melanocyte-stimulating hormone (α-MSH) analogue, more MC1R-selective than Melanotan II. The parent peptide of afamelanotide (Scenesse) — an FDA-approved implant for the rare photosensitivity disorder erythropoietic protoporphyria. Preferred over MT-II for tanning because the tighter MC1R selectivity brings far less of the MC4R-driven nausea, flushing, and libido effect.',
+    desc: 'α-melanocyte-stimulating hormone (α-MSH) analogue, more MC1R-selective than Melanotan II. The parent peptide of afamelanotide (Scenesse) — an FDA-approved implant for the rare photosensitivity disorder erythropoietic protoporphyria. The tighter MC1R selectivity means less of the MC4R-driven nausea, flushing and libido effect than MT-II.',
     mech: 'Agonises the melanocortin-1 receptor (MC1R) on melanocytes, stimulating eumelanin synthesis — the same UV-independent tanning pathway as MT-II but with much greater MC1R selectivity, so appetite and sexual-arousal circuits (MC3R/MC4R) are engaged far less. Visible tanning does not confer proportional UV protection, so sunburn risk remains.' },
   { id: 15, name: 'Epithalon', cat: 'peptide', cls: 'Tetrapeptide', hl: '~1h', risk: 'Low', unit: 'mg', route: 'SubQ',
     desc: 'Russian-developed tetrapeptide (Ala-Glu-Asp-Gly) researched by the Khavinson group for longevity and pineal-gland function. Mainstream literature is sparse; Russian gerontology research has shown modest lifespan effects in animal models.',
@@ -186,10 +186,10 @@ export const LIBRARY: Compound[] = [
     mech: 'After IM injection the cypionate ester is cleaved by serum esterases over roughly 8 days, releasing free testosterone. Free testosterone binds androgen receptors throughout the body, drives protein synthesis and erythropoiesis, supports libido, and partially aromatizes to estradiol.' },
   { id: 61, name: 'Testosterone Enanthate', cat: 'steroid', cls: 'Androgen', hl: '~7d', risk: 'Medium', unit: 'mg', route: 'IM',
     desc: 'Long-ester testosterone with slightly shorter half-life than cypionate. More common in Europe; pharmacologically very similar to cypionate.',
-    mech: 'Same downstream mechanism as cypionate — esterase cleavage releases testosterone that binds androgen receptors. The 7-carbon enanthate ester clears slightly faster than the 8-carbon cypionate, requiring marginally more frequent injection to hold stable levels.' },
+    mech: 'Same downstream mechanism as cypionate — esterase cleavage releases testosterone that binds androgen receptors. The 7-carbon enanthate ester clears slightly faster than the 8-carbon cypionate, so levels fall marginally sooner.' },
   { id: 62, name: 'Testosterone Propionate', cat: 'steroid', cls: 'Androgen', hl: '~2d', risk: 'Medium', unit: 'mg', route: 'IM',
-    desc: 'Short-ester testosterone — EOD injection required to maintain stable blood levels. Less water retention than long esters because peaks and troughs are shallower over time.',
-    mech: '3-carbon propionate ester is cleaved rapidly (~2-day half-life), so testosterone peaks quickly and falls fast. Same downstream androgen-receptor binding; the difference is purely pharmacokinetics — easier to dial in and out of than long esters.' },
+    desc: 'Short-ester testosterone — clears in about 2 days, so blood levels rise and fall quickly. Less water retention than long esters because peaks and troughs are shallower over time.',
+    mech: '3-carbon propionate ester is cleaved rapidly (~2-day half-life), so testosterone peaks quickly and falls fast. Same downstream androgen-receptor binding; the difference is purely pharmacokinetics — levels change faster than with long esters.' },
   { id: 63, name: 'Testosterone Undecanoate', cat: 'steroid', cls: 'Androgen', hl: '~21d', risk: 'Medium', unit: 'mg', route: 'IM',
     desc: 'Very long-ester testosterone — Aveed in the US, Nebido in Europe. Used in clinical TRT with intervals of 10-14 weeks between injections, prioritising convenience over fine-grained level control.',
     mech: '11-carbon undecanoate ester delivers slow, steady release over weeks. Same downstream androgen-receptor binding as other esters. Formulated in castor oil — requires deep IM injection to minimise oil-embolism risk.' },
@@ -209,10 +209,10 @@ export const LIBRARY: Compound[] = [
     desc: "Classic mass-building compound used for decades — original Deca-Durabolin. Long-ester nandrolone with a 14-day half-life. Notorious for 'deca dick' (progestogenic libido suppression) and slow tissue clearance.",
     mech: '19-nortestosterone with mild aromatization but significant progesterone receptor binding. Provides joint relief through collagen synthesis effects on connective tissue. The slow ester means deep tissue stores remain detectable for months after the last dose.' },
   { id: 69, name: 'Nandrolone Phenylpropionate (NPP)', cat: 'steroid', cls: '19-nor', hl: '~3d', risk: 'Medium', unit: 'mg', route: 'IM',
-    desc: 'Short-ester nandrolone, EOD dosing. Shorter-acting than Deca with the same anabolic profile, so levels rise and fall faster.',
+    desc: 'Short-ester nandrolone. Shorter-acting than Deca with the same anabolic profile, so levels rise and fall faster.',
     mech: "Same 19-nor mechanism as Deca: androgen-receptor binding with progestogenic activity and joint-supportive collagen effects. The phenylpropionate ester clears in ~3 days versus decanoate's ~14, hence the shorter detection and side-effect window." },
   { id: 70, name: 'Masteron (Drostanolone)', cat: 'steroid', cls: 'DHT-derivative', hl: '~2d', risk: 'Medium', unit: 'mg', route: 'IM',
-    desc: "DHT-derivative used for aesthetic 'hardening' effects — dry, vascular look prized in physique sport. Has anti-estrogenic activity at the receptor level.",
+    desc: "DHT-derivative used for aesthetic 'hardening' effects — known for a dry, vascular look. Has anti-estrogenic activity at the receptor level.",
     mech: "DHT derivative with a 2-methyl group that prevents reduction by 3α-HSD. Acts as a weak aromatase inhibitor and binds estrogen receptors competitively. Doesn't aromatize itself — hence the dry, hard look without estrogen-driven water retention." },
   { id: 71, name: 'Primobolan (Methenolone)', cat: 'steroid', cls: 'DHT-derivative', hl: '~10d', risk: 'Low', unit: 'mg', route: 'IM',
     desc: 'Mild DHT-derivative long-ester injectable. Minimal side effects, expensive, and one of the most frequently counterfeited compounds in the underground market — fake Primo is rampant.',
@@ -262,7 +262,7 @@ export const LIBRARY: Compound[] = [
     desc: 'Daily-injected GLP-1 (Saxenda for weight loss, Victoza for diabetes). The original commercially successful GLP-1 — less effective than weekly options but with shallower peak-trough swings.',
     mech: 'GLP-1 receptor agonist with an albumin-binding fatty-acid side chain that extends half-life to ~13 hours. Same downstream effects as semaglutide — insulin secretion, slowed gastric emptying, central appetite suppression — just smaller in magnitude and shorter in duration.' },
   { id: 104, name: 'Dulaglutide', cat: 'glp1', cls: 'GLP-1 agonist', hl: '~5d', risk: 'Medium', unit: 'mg', route: 'SubQ',
-    desc: "Weekly GLP-1 (Trulicity) with smoother appetite suppression than semaglutide due to a flatter PK curve. Often better tolerated for first-time GLP-1 users who struggle with semaglutide's peak nausea.",
+    desc: "Weekly GLP-1 (Trulicity) with smoother appetite suppression than semaglutide due to a flatter PK curve.",
     mech: 'GLP-1 receptor agonist fused to an IgG4 Fc fragment for half-life extension to ~5 days. Same incretin mechanism with smoother blood levels — less peak nausea, but also slightly less peak appetite suppression than semaglutide at equivalent doses.' },
 
   // ── AIs / SERMs ──
@@ -286,7 +286,7 @@ export const LIBRARY: Compound[] = [
     mech: 'Selective estrogen receptor antagonist at the pituitary. Raises LH and FSH → increased endogenous testosterone production. Used as a TRT alternative in fertility-conscious or younger men who want to preserve their HPTA.' },
   { id: 126, name: 'Raloxifene', cat: 'ai', cls: 'SERM', hl: '~32h', risk: 'Medium', unit: 'mg', route: 'oral',
     desc: 'SERM approved for osteoporosis prevention. Strong estrogen receptor antagonism specifically in breast tissue — useful for established gynecomastia where tamoxifen has failed.',
-    mech: "Estrogen receptor antagonist at breast and uterine tissue, agonist at bone. The strong breast-tissue antagonism makes it better than Nolva for older, established gyno cases. Doesn't significantly affect the HPTA." },
+    mech: "Estrogen receptor antagonist at breast and uterine tissue, agonist at bone. Doesn't significantly affect the HPTA." },
 
   // ── Prolactin control ──
   { id: 140, name: 'Cabergoline', cat: 'prolactin', cls: 'Dopamine agonist', hl: '~65h', risk: 'Medium', unit: 'mg', route: 'oral',
@@ -346,7 +346,7 @@ export const LIBRARY: Compound[] = [
     mech: 'Binds MT1 and MT2 receptors in the suprachiasmatic nucleus, signalling circadian darkness to the body\'s master clock. Lower doses (0.3-1mg) better mimic the natural pulse than high consumer doses, which produce supraphysiological exposure overnight.' },
   { id: 189, name: 'HCG', cat: 'hormone', cls: 'Gonadotropin', hl: '~33h', risk: 'Low', unit: 'IU', route: 'SubQ',
     desc: 'Human chorionic gonadotropin. Originally extracted from pregnant urine; now recombinant. Used clinically for fertility and, alongside TRT, to maintain testicular function.',
-    mech: 'Structurally similar to LH — binds the same LH/CG receptor on testicular Leydig cells, driving testosterone production and maintaining testicular volume. Sustained HCG eventually desensitizes Leydig cells, which is why pulsed/intermittent dosing is preferred.' },
+    mech: 'Structurally similar to LH — binds the same LH/CG receptor on testicular Leydig cells, driving testosterone production and maintaining testicular volume. Sustained HCG eventually desensitizes Leydig cells.' },
 
   // ── MEDICATIONS ──
   { id: 210, name: 'Metformin', cat: 'medication', cls: 'Biguanide', hl: '~6h', risk: 'Low', unit: 'mg', route: 'oral',
@@ -380,10 +380,10 @@ export const LIBRARY: Compound[] = [
     desc: "Synthetic vasopressin analogue (DDAVP). Used clinically for nocturnal enuresis, central diabetes insipidus, and von Willebrand disease. It causes water retention, which is why it is sometimes misused for muscle 'fullness'.",
     mech: 'Selective V2 vasopressin receptor agonist with minimal V1 (vasoconstriction) activity. Increases kidney water reabsorption via aquaporin channel insertion into collecting duct cells. The water retention can drive hyponatremia if fluid intake isn\'t managed.' },
   { id: 220, name: 'Telmisartan', cat: 'medication', cls: 'ARB / PPARγ partial agonist', hl: '~24h', risk: 'Low', unit: 'mg', route: 'oral',
-    desc: 'Angiotensin II receptor blocker (Micardis). Standard BP medication with a bonus PPARγ partial-agonist effect — improves insulin sensitivity alongside the BP control. Also prescribed for high blood pressure linked to AAS use.',
+    desc: 'Angiotensin II receptor blocker (Micardis). Standard BP medication with a bonus PPARγ partial-agonist effect — improves insulin sensitivity alongside the BP control. AAS use can raise blood pressure.',
     mech: 'Blocks the AT1 receptor for angiotensin II — vasodilation and reduced aldosterone secretion. Distinguishing feature is PPARγ partial agonism, which adds metabolic benefits (insulin sensitivity, lipid improvements) not seen with other ARBs in its class.' },
   { id: 221, name: 'Lisinopril', cat: 'medication', cls: 'ACE inhibitor', hl: '~12h', risk: 'Low', unit: 'mg', route: 'oral',
-    desc: 'ACE inhibitor — first-line blood-pressure medication worldwide. Famous ACE-cough side effect occurs in roughly 10-20% of users; switching to an ARB resolves it.',
+    desc: 'ACE inhibitor — first-line blood-pressure medication worldwide. Famous ACE-cough side effect occurs in roughly 10-20% of users; ARBs do not cause this cough.',
     mech: 'Inhibits angiotensin-converting enzyme so angiotensin I isn\'t converted to angiotensin II — less vasoconstriction, less aldosterone. ACE also breaks down bradykinin; the accumulated bradykinin is what causes the characteristic dry cough.' },
 
   // ── VITAMINS & MINERALS ──
@@ -412,7 +412,7 @@ export const LIBRARY: Compound[] = [
     desc: 'Highly bioavailable zinc form for immune, hormonal, and reproductive function. Critical not to exceed ~40mg/day long-term — chronic high zinc competes with copper absorption and causes deficiency.',
     mech: 'Cofactor for ~300 enzymes including those that modulate 5α-reductase and aromatase activity. Critical for testosterone synthesis in Leydig cells and for immune-cell function. Picolinate chelation provides better absorption than oxide or carbonate forms.' },
   { id: 248, name: 'Boron', cat: 'vitamin', cls: 'Trace mineral', hl: '~21h', risk: 'Low', unit: 'mg', route: 'oral',
-    desc: 'Trace mineral with limited but interesting research suggesting effects on SHBG, free testosterone, and bone/joint health. The doses needed for hormonal effects (~10mg/day) are well above typical dietary intake.',
+    desc: 'Trace mineral with limited but interesting research suggesting effects on SHBG, free testosterone, and bone/joint health. Hormonal effects in studies came at intakes well above a typical diet.',
     mech: 'Mechanism remains incompletely understood. Best evidence: lowers SHBG, raising the free testosterone fraction. Likely also affects vitamin D metabolism and bone matrix integrity through subtle enzymatic effects on steroid and mineral homeostasis.' },
 
   // ── SUPPLEMENTS ──
