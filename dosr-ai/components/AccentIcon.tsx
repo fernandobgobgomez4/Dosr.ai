@@ -21,6 +21,11 @@ export const ACCENT_ICON: Record<AccentKey, number> = {
   bone: require('../assets/images/app-icons/bone-swatch.png'),
   rosegold: require('../assets/images/app-icons/rosegold-swatch.png'),
   orchid: require('../assets/images/app-icons/orchid-swatch.png'),
+  petrol: require('../assets/images/app-icons/petrol-swatch.png'),
+  mulberry: require('../assets/images/app-icons/mulberry-swatch.png'),
+  lime: require('../assets/images/app-icons/lime-swatch.png'),
+  azure: require('../assets/images/app-icons/azure-swatch.png'),
+  coral: require('../assets/images/app-icons/coral-swatch.png'),
 };
 
 // The mark alone (no tile, hub cut out), for the floating accent options.
@@ -36,6 +41,11 @@ export const ACCENT_MARK: Record<AccentKey, number> = {
   bone: require('../assets/images/app-icons/bone-mark.png'),
   rosegold: require('../assets/images/app-icons/rosegold-mark.png'),
   orchid: require('../assets/images/app-icons/orchid-mark.png'),
+  petrol: require('../assets/images/app-icons/petrol-mark.png'),
+  mulberry: require('../assets/images/app-icons/mulberry-mark.png'),
+  lime: require('../assets/images/app-icons/lime-mark.png'),
+  azure: require('../assets/images/app-icons/azure-mark.png'),
+  coral: require('../assets/images/app-icons/coral-mark.png'),
 };
 
 /** The icon as a tile (rounded dark square). */

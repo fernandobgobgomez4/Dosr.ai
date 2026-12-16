@@ -17,7 +17,7 @@ import { BLADE_ORDER, statusWord, type BladeId, type BladeResult } from '../../l
 export const BLADE_NAME: Record<BladeId, string> = { body: 'Body', strength: 'Strength', fuel: 'Fuel', recovery: 'Recovery', consistency: 'Consistency', health: 'Health' };
 /** Muted versions of the domain colours (his call 11-05: "like the accent colours, just more serious"). Since E20 the
  *  domain owns its colour: Strength = lift, Fuel = food, Body = water, and Consistency (doses on time) = dose, so no blade
- *  follows the user's accent and a Violet or Platinum accent can't collide with one. Recovery keeps Violet. */
+ *  follows the user's accent and a Violet or any other accent can't collide with one. Recovery keeps Violet. */
 export const bladeColor = (id: BladeId, _em: string, accentKey: AccentKey) => {
   const p = partAccents(accentKey);
   return { body: MUTED_ACCENT[p.water], strength: MUTED_ACCENT[p.lift], fuel: MUTED_ACCENT[p.food], recovery: MUTED_ACCENT.violet, consistency: MUTED_ACCENT[p.dose], health: '#b9c0cc' }[id];

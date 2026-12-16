@@ -46,7 +46,7 @@ type Character = {
 const CHARACTER: Record<string, Character> = {
   // the brand: a slow, even float. Settled, sure of itself.
   emerald: { period: 3600, lift: 4, easing: EASE_IN_OUT },
-  // E20. Platinum: the new default, the brand's slow even float. Steel: cool and level, a small tilt.
+  // E20. Platinum (retired E27): the brand's slow even float. Steel: cool and level, a small tilt.
   platinum: { period: 3600, lift: 4, easing: EASE_IN_OUT },
   steel: { period: 3000, lift: 3.4, tilt: 3, easing: Easing.inOut(Easing.quad) },
   // E24. Ink: steady and sure, a firm short bob. Bone: calm, slow. Rose gold: warm, a small swell. Orchid: a bright, lifted drift.
@@ -54,6 +54,13 @@ const CHARACTER: Record<string, Character> = {
   bone: { period: 4200, lift: 3.6, easing: EASE_IN_OUT },
   rosegold: { period: 3800, lift: 4, swell: 1.04, easing: EASE_IN_OUT },
   orchid: { period: 4800, lift: 4.2, sway: 2.4, easing: EASE_IN_OUT },
+  // E27. Petrol: the default, the brand's slow even float. Mulberry: a warm swell. Lime: quick and light.
+  // Azure: steady, a firm short bob. Coral: bright, a lifted drift.
+  petrol: { period: 3600, lift: 4, easing: EASE_IN_OUT },
+  mulberry: { period: 3800, lift: 4, swell: 1.04, easing: EASE_IN_OUT },
+  lime: { period: 2400, lift: 3.2, tilt: 4, easing: Easing.inOut(Easing.quad) },
+  azure: { period: 2800, lift: 3.4, easing: Easing.inOut(Easing.quad) },
+  coral: { period: 4400, lift: 4.2, sway: 2.2, easing: EASE_IN_OUT },
   // drifts: slower and wider, with a little sideways sway. Dreamy.
   violet: { period: 5200, lift: 4.5, sway: 3.3, easing: EASE_IN_OUT },
   // quick and light: a small fast bob with a slight tilt. Electric.

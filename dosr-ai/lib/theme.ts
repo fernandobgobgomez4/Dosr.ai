@@ -193,15 +193,30 @@ export const ACCENTS: Record<string, Accent> = {
   bone: { name: 'Bone', base: '#f8e9bc', hi: '#fef3c4', rgb: '248,233,188', glow: 'rgba(248,233,188,0.35)', dim: 'rgba(248,233,188,0.12)', line: 'rgba(248,233,188,0.30)' },
   rosegold: { name: 'Rose gold', base: '#dfa0a8', hi: '#e9bcc2', rgb: '223,160,168', glow: 'rgba(223,160,168,0.35)', dim: 'rgba(223,160,168,0.12)', line: 'rgba(223,160,168,0.30)' },
   orchid: { name: 'Orchid', base: '#e879d6', hi: '#efa1e2', rgb: '232,121,214', glow: 'rgba(232,121,214,0.35)', dim: 'rgba(232,121,214,0.12)', line: 'rgba(232,121,214,0.30)' },
+  // E27 (L8 bright set, his final 1.1 pick 12-17): Petrol (default), Mulberry, Lime, Azure, Coral + Violet.
+  // OKLab ≥0.096 between any two of the six and ≥0.131 from every Hand colour (Petrol↔water 0.131,
+  // Coral↔lift 0.135). Ink, Bone, Platinum, Rose gold and Orchid are retired (see ACCENT_MOVES).
+  petrol: { name: 'Petrol', base: '#0ea5c6', hi: '#56c0d7', rgb: '14,165,198', glow: 'rgba(14,165,198,0.35)', dim: 'rgba(14,165,198,0.12)', line: 'rgba(14,165,198,0.30)' },
+  mulberry: { name: 'Mulberry', base: '#e0479e', hi: '#e97ebb', rgb: '224,71,158', glow: 'rgba(224,71,158,0.35)', dim: 'rgba(224,71,158,0.12)', line: 'rgba(224,71,158,0.30)' },
+  lime: { name: 'Lime', base: '#a3e635', hi: '#bfee72', rgb: '163,230,53', glow: 'rgba(163,230,53,0.35)', dim: 'rgba(163,230,53,0.12)', line: 'rgba(163,230,53,0.30)' },
+  azure: { name: 'Azure', base: '#3b9eff', hi: '#76bbff', rgb: '59,158,255', glow: 'rgba(59,158,255,0.35)', dim: 'rgba(59,158,255,0.12)', line: 'rgba(59,158,255,0.30)' },
+  coral: { name: 'Coral', base: '#ff6b5a', hi: '#ff978c', rgb: '255,107,90', glow: 'rgba(255,107,90,0.35)', dim: 'rgba(255,107,90,0.12)', line: 'rgba(255,107,90,0.30)' },
   steel:    { name: 'Steel',    base: '#94a3b8', hi: '#cbd5e1', rgb: '148,163,184', glow: 'rgba(148,163,184,0.35)', dim: 'rgba(148,163,184,0.12)', line: 'rgba(148,163,184,0.30)' },
 };
 
-/** The accents a user can pick, in picker order: THE one list (E20; the set chosen 12-16, E24).
+/** The accents a user can pick, in picker order: THE one list (E20; the final 1.1 set, E27).
  *  Change it here only. Emerald, Crimson, Amber and Cyan are domain colours now, not accents. */
-export const PICKABLE_ACCENTS = ['platinum', 'ink', 'violet', 'bone', 'rosegold', 'orchid'] as const;
-/** New users, and anyone whose stored accent isn't pickable (an old Emerald/Cyan/Amber/Crimson). */
-export const DEFAULT_ACCENT = 'platinum';
+export const PICKABLE_ACCENTS = ['petrol', 'mulberry', 'lime', 'azure', 'coral', 'violet'] as const;
+/** New users, and anyone whose stored accent isn't pickable and has no move below. */
+export const DEFAULT_ACCENT = 'petrol';
 export const isPickableAccent = (k: string): boolean => (PICKABLE_ACCENTS as readonly string[]).includes(k);
+/** Retired accents → the one they become, so nobody lands on a dead value (E27). The 1.1 TestFlight set
+ *  moves to its nearest new colour; the pre-1.1 ones (Emerald, Cyan, Amber, Crimson, Steel) go to the
+ *  default as before: every old cloud row reads 'emerald', so mapping it to a colour would hand a fresh
+ *  sign-in that colour instead of the default. */
+const ACCENT_MOVES: Partial<Record<AccentKey, AccentKey>> = { platinum: 'petrol', bone: 'petrol', ink: 'azure', rosegold: 'coral', orchid: 'mulberry' };
+/** The pickable accent a stored or cloud value lands on. */
+export const pickableAccent = (k: AccentKey): AccentKey => (isPickableAccent(k) ? k : ACCENT_MOVES[k] ?? DEFAULT_ACCENT);
 /** What the cloud's old `accent` column gets, so a phone still on an older build reads a value it knows
  *  (E21): Violet existed before; every newer accent reads as Emerald there. A new pick only needs an
  *  entry here if an old build already knew it. */
@@ -283,6 +298,11 @@ export const MUTED_ACCENT: Record<AccentKey, string> = {
   bone: '#d3c6a0',
   rosegold: '#be888f',
   orchid: '#c567b6',
+  petrol: '#0c8ca8',
+  mulberry: '#be3c86',
+  lime: '#8bc42d',
+  azure: '#3286d9',
+  coral: '#d95b4c',
 };
 
 // Water is read from plain (non-hook) code in many places (lib/water, the nutrition kit), so the
