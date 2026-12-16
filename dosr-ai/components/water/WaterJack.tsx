@@ -36,12 +36,12 @@ type WaterDayView = { plan: WaterPlan; totalOz: number; goalOz: number; behindOz
 type Key = { oz: number; word: string };
 /** The log keys: the user's own buttons (Water settings / onboarding: order, sizes, names, "first =
  *  main"), all of them (MAX_BUTTONS). New and untouched plans lead with the Glass (DEFAULT_PLAN). */
-function waterKeys(plan: WaterPlan): Key[] {
+export function waterKeys(plan: WaterPlan): Key[] {
   return plan.buttons.slice(0, MAX_BUTTONS).map((b) => ({ oz: b.oz, word: b.label }));
 }
 
 /** The pace, said plainly: where you stand, then what's next. */
-function paceOf(w: WaterDayView) {
+export function paceOf(w: WaterDayView) {
   const u = w.plan.units;
   if (w.goalOz > 0 && w.totalOz >= w.goalOz) {
     const over = w.totalOz - w.goalOz;
@@ -63,7 +63,7 @@ function paceOf(w: WaterDayView) {
 }
 
 /** An amount: the number in mono, the unit after it. */
-function Amt({ oz, u, size, color }: { oz: number; u: 'oz' | 'ml'; size: number; color: string }) {
+export function Amt({ oz, u, size, color }: { oz: number; u: 'oz' | 'ml'; size: number; color: string }) {
   return (
     <Text style={{ fontSize: size, ...MONO, color }}>
       {toUnit(oz, u).toLocaleString()}
