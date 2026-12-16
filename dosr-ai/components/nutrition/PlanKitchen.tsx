@@ -31,7 +31,7 @@ function useData() {
       .slice(0, 3)
       .map((f) => stickerFor(f!));
     const cal = Math.round(recipeTotals(r, kitchen.find).perServing.cal);
-    const miss = missing.map((m) => kitchen.find(m.foodId)?.name.split(/[ (,]/)[0].toLowerCase()).filter(Boolean) as string[];
+    const miss = missing.map((m) => kitchen.find(m.foodId)?.name.split(/[(,]/)[0].trim().toLowerCase()).filter(Boolean) as string[];
     return { r, art, cal, ok: missing.length === 0, miss };
   });
   recipes.sort((a, b) => Number(b.ok) - Number(a.ok) || b.r.made - a.r.made);
@@ -71,9 +71,9 @@ function TargetsLine({ d, onEdit, onSet }: { d: Data; onEdit: () => void; onSet:
           <Chev size={12} />
         </View>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.md }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: SPACE.md, rowGap: SPACE.xs }}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, ...MONO, color: k.white, letterSpacing: -1 }}>{Math.round(t.cal).toLocaleString()}<Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: A.muted }}> cal</Text></Text>
-        <View style={{ flex: 1 }} />
+        <View style={{ flexGrow: 1 }} />
         {(['p', 'c', 'f'] as const).map((m) => (
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} key={m} style={{ fontSize: SIZE.md, ...MONO, color: k.white }}>
             {Math.round(t[m])}<Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: A.muted }}>{m.toUpperCase()}</Text>
@@ -121,13 +121,14 @@ function RecipeRow({ x, onPress }: { x: Data['recipes'][number]; onPress: () => 
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, ...BOLD, color: x.ok ? k.white : A.muted }}>{x.r.name}</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>{x.cal} cal · {x.r.minutes ?? '—'} min</Text>
       </View>
-      {x.ok ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, ...BOLD, color: k.white }}>can make</Text> : <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, ...BOLD, color: A.amber }}>need {x.miss[0] ?? 'one thing'}</Text>}
+      {x.ok ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, ...BOLD, color: k.white }}>can make</Text> : <Text numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flexShrink: 1, maxWidth: '40%', fontSize: SIZE.xs, ...BOLD, color: A.amber }}>need {x.miss[0] ?? 'one thing'}</Text>}
     </Pressable>
   );
 }
 
 /** The week, folded: seven dots and one way in. For people who plan meals ahead. */
-function WeekRow({ days, onOpen, onPlan }: { days: Day[]; onOpen: () => void; onPlan: () => void }) {
+type Copy = { label: string; run: () => void } | null;
+function WeekRow({ days, onOpen, onPlan, copy }: { days: Day[]; onOpen: () => void; onPlan: () => void; copy: Copy }) {
   const k = useKit();
   const filled = days.filter((d) => d.hasLogs || d.hasPlanned).length;
   return (
@@ -151,16 +152,18 @@ function WeekRow({ days, onOpen, onPlan }: { days: Day[]; onOpen: () => void; on
         })}
       </View>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>{filled} of 7 days · solid eaten · dashed planned</Text>
+      {copy && <Btn label={`Copy today → ${copy.label}`} kind="secondary" size="md" onPress={copy.run} accessibilityLabel={`Copy today's foods to ${copy.label}`} />}
     </Card>
   );
 }
 
-export function PlanKitchen({ days, goToday }: { days: Day[]; goToday: () => void }) {
+export function PlanKitchen({ days, showWeek, copy }: { days: Day[]; showWeek: boolean; copy: Copy }) {
   const k = useKit();
   const router = useRouter();
   const d = useData();
   const go = (p: string) => () => router.push(p as never);
   const fresh = !d.pantry.length && !d.recipes.length;
+  const noPantry = !d.pantry.length;
   return (
     <>
       <TargetsLine d={d} onEdit={go('/more/nutrition-goals')} onSet={go('/more/nutrition-onboarding')} />
@@ -173,12 +176,12 @@ export function PlanKitchen({ days, goToday }: { days: Day[]; goToday: () => voi
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Pantry</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-              {fresh ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>empty</Text> : <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{d.pantry.length} items{d.low ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: A.amber }}> · {d.low} running low</Text> : null}</Text>}
+              {noPantry ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>empty</Text> : <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{d.pantry.length} items{d.low ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: A.amber }}> · {d.low} running low</Text> : null}</Text>}
               <Chev size={12} />
             </View>
           </View>
           <Shelf d={d} />
-          {fresh && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Add the food you keep at home. Tap a thing to mark it low; it goes on your grocery list.</Text>}
+          {noPantry && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Add the food you keep at home. Tap a thing to mark it low; it goes on your grocery list.</Text>}
         </Pressable>
         {/* the join: pantry flows into recipes */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
@@ -195,7 +198,7 @@ export function PlanKitchen({ days, goToday }: { days: Day[]; goToday: () => voi
             </View>
           </Pressable>
           {d.recipes.length ? (
-            d.recipes.slice(0, 3).map((x) => <RecipeRow key={x.r.id} x={x} onPress={go('/more/recipes')} />)
+            d.recipes.slice(0, 3).map((x) => <RecipeRow key={x.r.id} x={x} onPress={() => router.push({ pathname: '/more/recipe', params: { id: x.r.id } })} />)
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 48 }}>
               <View style={{ width: 64, flexDirection: 'row' }}>
@@ -210,12 +213,12 @@ export function PlanKitchen({ days, goToday }: { days: Day[]; goToday: () => voi
           <Btn label="New recipe" kind="secondary" size="lg" flex={1} onPress={go('/more/recipes')} />
         </View>
       </Card>
-      {d.n.hasTargets || days.some((x) => x.hasLogs) ? (
-        <WeekRow days={days} onOpen={go('/more/week')} onPlan={go('/more/plan-week')} />
+      {showWeek ? (
+        <WeekRow days={days} onOpen={go('/more/week')} onPlan={go('/more/plan-week')} copy={copy} />
       ) : (
-        <Pressable onPress={goToday} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingHorizontal: SPACE.lg, minHeight: 48 }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: A.muted }}>This week fills in once you log a few days. Planning meals ahead is optional.</Text>
-        </Pressable>
+        <View style={{ paddingHorizontal: SPACE.lg }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>This week fills in once you log a few days. Planning meals ahead is optional.</Text>
+        </View>
       )}
     </>
   );

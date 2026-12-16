@@ -10,7 +10,8 @@ import { SCREEN_PAD, useKit } from '../../components/nutrition/kit';
 import { SplitHeader } from '../../components/SplitHeader';
 import { useFoodLogs } from '../../lib/AppDataContext';
 import { ZERO, addTotals, totalsOf, useNutrition, type Totals } from '../../lib/nutritionPlan';
-import { useKitchen } from '../../lib/kitchen';
+import { useKitchen, type Planned } from '../../lib/kitchen';
+import { useWinFeedback } from '../../components/winFeedback';
 import { fromPlanned } from '../../lib/nutritionAi';
 import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import { SPACE } from '../../lib/theme';
@@ -18,11 +19,22 @@ import { Backdrop } from '../../components/Backdrop';
 import { PlanKitchen } from '../../components/nutrition/PlanKitchen';
 import { PartScope } from '../../lib/ThemeContext';
 
+const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
 /** Monday → Sunday of the week holding `today`, as day-keys. */
 function weekOf(today: string): string[] {
   const d = parseLocalDate(today);
   const mondayBack = (d.getDay() + 6) % 7;
   return Array.from({ length: 7 }, (_, i) => shiftDays(i - mondayBack, d));
+}
+
+/** "Fri–Sun", "Sun", or "" for the days after `today` in its week. */
+function restOfWeek(days: string[], today: string): { dates: string[]; label: string } {
+  const dates = days.filter((d) => d > today);
+  if (!dates.length) return { dates, label: '' };
+  const a = DAY_SHORT[days.indexOf(dates[0])];
+  const b = DAY_SHORT[days.indexOf(dates[dates.length - 1])];
+  return { dates, label: dates.length === 1 ? a : `${a}–${b}` };
 }
 
 // The Plan tab wears food amber like Today (E25); the Today/Plan switch keeps the user's accent.
@@ -42,6 +54,7 @@ function NutritionPlanInner() {
   const { nutritionLogs } = useFoodLogs();
   const n = useNutrition();
   const kitchen = useKitchen();
+  const win = useWinFeedback();
   const today = localDateStr();
 
   // ── This week: one entry per day, Mon–Sun ──
@@ -66,6 +79,31 @@ function NutritionPlanInner() {
       }),
     [days, nutritionLogs, kitchen.planned, kitchen.find, kitchen.recipes, findFood, today],
   );
+
+  // Copy today → the rest of the week: free, one tap, and only into days with nothing planned yet,
+  // so a day planned by hand is never overwritten (kept from the old Plan tab, E25).
+  const rest = restOfWeek(days, today);
+  const todayLogs = nutritionLogs.filter((l) => l.date === today);
+  const copyTargets = rest.dates.length ? rest.dates : weekOf(shiftDays(7)); // Sunday: next week
+  const copyLabel = rest.label || 'next week';
+  const copyToday = () => {
+    if (!todayLogs.length) return;
+    const dayPlan: Record<string, { foodId: string; servings: number }[]> = {};
+    for (const l of todayLogs) (dayPlan[l.meal] = dayPlan[l.meal] ?? []).push({ foodId: l.foodId, servings: l.servings });
+    const open = copyTargets.filter((d) => !Object.values(kitchen.planned[d] ?? {}).some((x) => x.length > 0));
+    if (!open.length) {
+      win.small({ title: `${copyLabel[0].toUpperCase()}${copyLabel.slice(1)} is already planned`, icon: 'check' });
+      return;
+    }
+    const out: Planned = {};
+    for (const d of open) out[d] = dayPlan;
+    kitchen.savePlanned(out);
+    const skipped = copyTargets.length - open.length;
+    win.small({ title: skipped ? `Copied to ${open.length} open day${open.length === 1 ? '' : 's'}` : `Copied to ${copyLabel}`, icon: 'check' });
+  };
+  // The week row shows once there's anything to plan around: targets, any log, or any planned day.
+  const plannedAny = Object.values(kitchen.planned).some((d) => Object.values(d ?? {}).some((x) => x.length > 0));
+  const showWeek = n.hasTargets || nutritionLogs.length > 0 || plannedAny;
 
   const goToday = () => {
     const st = nav.getState();
@@ -99,7 +137,7 @@ function NutritionPlanInner() {
         />
 
         {/* Your kitchen (L4 option A, E25). Held until the kitchen has loaded, so nothing flashes empty first. */}
-        {kitchen.ready && <PlanKitchen days={week} goToday={goToday} />}
+        {kitchen.ready && <PlanKitchen days={week} showWeek={showWeek} copy={todayLogs.length ? { label: copyLabel, run: copyToday } : null} />}
       </ScrollView>
     </View>
     </View>
