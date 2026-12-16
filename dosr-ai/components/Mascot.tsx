@@ -428,8 +428,6 @@ export function MascotCorner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newsDue]);
 
-  // Set before the early return so the hook order never changes.
-  const shrugging = useRef(false);
   // After "New in my vault…", the next tap opens the vault centred on that outfit (E35).
   const [focus, setFocus] = useState<OutfitId | null>(null);
   if (hidden) return null;
@@ -451,18 +449,9 @@ export function MascotCorner() {
       return;
     }
     const openCoach = () => { setFocus(takeAnnouncedOutfit()); setSheet(true); };
-    // Sulking on Home: he shrugs, then opens the coach anyway. The sulk used to
-    // swallow every tap until something was logged, so the coach felt frozen (11-04).
-    if (onHome && panda?.sulking) {
-      if (shrugging.current) return;
-      shrugging.current = true;
-      panda.shrug();
-      setTimeout(() => {
-        shrugging.current = false;
-        openCoach();
-      }, 900);
-      return;
-    }
+    // Sulking on Home: he shrugs as the coach opens (11-04 kept the shrug). E28: the sheet no longer waits
+    // 900 ms for the shrug to finish first; that wait read as a stutter on every tap while he sulked.
+    if (onHome && panda?.sulking) panda.shrug();
     openCoach();
   };
 

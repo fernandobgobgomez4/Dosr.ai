@@ -449,6 +449,17 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The vault page mounts a beat after the sheet (E28): tapping Kuma used to wait for all 12 pods, their
+  // floors and art to render before the native slide could start. The platform shows at once.
+  const [vaultUp, setVaultUp] = useState(screen === 1);
+  useEffect(() => {
+    if (vaultUp) return;
+    const t = setTimeout(() => setVaultUp(true), 320); // after the ~300 ms slide, so it never lands mid-slide
+    return () => clearTimeout(t);
+    // Once, on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const STEP = POD_W + POD_GAP;
   const page = useSharedValue(screen === 1 ? -W : 0);
   const track = useSharedValue((W - POD_W) / 2 - idx * STEP);
@@ -473,6 +484,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
 
   const goVault = () => {
     haptic('light');
+    setVaultUp(true);
     setIdx(Math.max(0, OUTFITS.findIndex((o) => o.id === closet.wearing)));
     setScreen(1);
   };
@@ -517,6 +529,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
         startPage.value = page.value;
         tx0.value = e.translationX;
         pulling.value = 0;
+        runOnJS(setVaultUp)(true); // a swipe in the first beat draws the vault now (E28)
       })
       .onUpdate((e) => {
         'worklet';
@@ -632,9 +645,12 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
             {/* 2. The vault */}
             <View style={{ width: W, gap: SPACE.md, overflow: 'hidden' /* the side pods never spill onto the platform */ }} accessibilityElementsHidden={screen !== 1} importantForAccessibility={screen !== 1 ? 'no-hide-descendants' : 'auto'}>
               <View style={{ height: POD_H + VAULT_PAD * 2, paddingTop: VAULT_PAD }}>
-                <Floor id="kv-floor-v" w={W} h={POD_H + VAULT_PAD * 2} horizon={POD_H + VAULT_PAD - 26} tint={sel.color} />
+                {/* The floor and the 12 pods are drawn just after the sheet starts sliding in (E28): they are most of
+                    the sheet's first render, and the vault starts off-screen. Their box keeps its height from the first
+                    frame, so the sheet never grows. Opened on the vault (focus), they draw at once. */}
+                {vaultUp && <Floor id="kv-floor-v" w={W} h={POD_H + VAULT_PAD * 2} horizon={POD_H + VAULT_PAD - 26} tint={sel.color} />}
                 <Plate text="SUIT VAULT" />
-                <Animated.View style={[{ flexDirection: 'row', gap: POD_GAP }, trackStyle]}>
+                {vaultUp && <Animated.View style={[{ flexDirection: 'row', gap: POD_GAP }, trackStyle]}>
                   {OUTFITS.map((o, i) => (
                     <Pod
                       key={o.id}
@@ -649,7 +665,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
                       onPick={onPick}
                     />
                   ))}
-                </Animated.View>
+                </Animated.View>}
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 /* own geometry: carousel dots */ }}>
                 {OUTFITS.map((o, i) => (
