@@ -39,7 +39,8 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.md, paddingVertical: SPACE.md, borderTopWidth: 1, borderTopColor: colors.border }}>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.kicker, color: colors.mutedHi, width: 92 }}>
+      {/* D25: the label wraps by word at large text instead of clipping to "ON SCHE…"; minWidth keeps the value column aligned. */}
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ ...TYPE.kicker, color: colors.mutedHi, minWidth: 92, maxWidth: '40%' }}>
         {label}
       </Text>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, minWidth: 0, ...NUM, fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>
