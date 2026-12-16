@@ -3,7 +3,7 @@
 // phone B):
 //   1. You're Pro — PRO, a welcome by name, Entry #1 as a logbook line, the
 //      plan and trial end, and what just opened with where it lives.
-//   2. Choose your accent — the five accents with the app previewed in each,
+//   2. Choose your accent — the six accents with the app previewed in each,
 //      and the Look (Dark / Midnight / Light). Applied on "Use".
 //   3. You're set — the Lifts card (Pro tracks more than doses), tomorrow's
 //      Entry #2 with the next site in rotation, the Coach offering to plan

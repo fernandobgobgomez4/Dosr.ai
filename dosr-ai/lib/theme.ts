@@ -187,12 +187,17 @@ export const ACCENTS: Record<string, Accent> = {
   rose:    { name: 'Crimson', base: '#b91c1c', hi: '#dc2626', rgb: '185,28,28',   glow: 'rgba(185,28,28,0.4)',   dim: 'rgba(185,28,28,0.14)',   line: 'rgba(185,28,28,0.32)' },
   // E20 (D18 colour A, his pick 12-15): accents drawn away from the four Hand hues.
   platinum: { name: 'Platinum', base: '#e4e4e7', hi: '#fafafa', rgb: '228,228,231', glow: 'rgba(228,228,231,0.3)', dim: 'rgba(228,228,231,0.10)', line: 'rgba(228,228,231,0.26)' },
+  // E24 (L6 set A with Amethyst, his pick 12-16).
+  ink: { name: 'Ink', base: '#4a80f0', hi: '#80a6f4', rgb: '74,128,240', glow: 'rgba(74,128,240,0.35)', dim: 'rgba(74,128,240,0.12)', line: 'rgba(74,128,240,0.30)' },
+  bone: { name: 'Bone', base: '#ede3d1', hi: '#f7f1e6', rgb: '237,227,209', glow: 'rgba(237,227,209,0.35)', dim: 'rgba(237,227,209,0.12)', line: 'rgba(237,227,209,0.30)' },
+  rosegold: { name: 'Rose gold', base: '#dfa0a8', hi: '#e9bcc2', rgb: '223,160,168', glow: 'rgba(223,160,168,0.35)', dim: 'rgba(223,160,168,0.12)', line: 'rgba(223,160,168,0.30)' },
+  amethyst: { name: 'Amethyst', base: '#9d6bf0', hi: '#ba97f4', rgb: '157,107,240', glow: 'rgba(157,107,240,0.35)', dim: 'rgba(157,107,240,0.12)', line: 'rgba(157,107,240,0.30)' },
   steel:    { name: 'Steel',    base: '#94a3b8', hi: '#cbd5e1', rgb: '148,163,184', glow: 'rgba(148,163,184,0.35)', dim: 'rgba(148,163,184,0.12)', line: 'rgba(148,163,184,0.30)' },
 };
 
 /** The accents a user can pick, in picker order: THE one list (E20). The final set is still being
  *  chosen; change it here only. Emerald, Crimson, Amber and Cyan are domain colours now, not accents. */
-export const PICKABLE_ACCENTS = ['platinum', 'steel', 'violet'] as const;
+export const PICKABLE_ACCENTS = ['platinum', 'ink', 'violet', 'bone', 'rosegold', 'amethyst'] as const;
 /** New users, and anyone whose stored accent isn't pickable (an old Emerald/Cyan/Amber/Crimson). */
 export const DEFAULT_ACCENT = 'platinum';
 export const isPickableAccent = (k: string): boolean => (PICKABLE_ACCENTS as readonly string[]).includes(k);
@@ -273,6 +278,10 @@ export const MUTED_ACCENT: Record<AccentKey, string> = {
   rose: '#c8443f',
   platinum: '#c4c4c8',
   steel: '#7f8ea3',
+  ink: '#3f6dcc',
+  bone: '#c9c1b2',
+  rosegold: '#be888f',
+  amethyst: '#855bcc',
 };
 
 // Water is read from plain (non-hook) code in many places (lib/water, the nutrition kit), so the

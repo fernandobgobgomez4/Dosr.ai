@@ -17,6 +17,10 @@ export const ACCENT_ICON: Record<AccentKey, number> = {
   rose: require('../assets/images/app-icons/crimson-swatch.png'),
   platinum: require('../assets/images/app-icons/platinum-swatch.png'),
   steel: require('../assets/images/app-icons/steel-swatch.png'),
+  ink: require('../assets/images/app-icons/ink-swatch.png'),
+  bone: require('../assets/images/app-icons/bone-swatch.png'),
+  rosegold: require('../assets/images/app-icons/rosegold-swatch.png'),
+  amethyst: require('../assets/images/app-icons/amethyst-swatch.png'),
 };
 
 // The mark alone (no tile, hub cut out), for the floating accent options.
@@ -28,6 +32,10 @@ export const ACCENT_MARK: Record<AccentKey, number> = {
   rose: require('../assets/images/app-icons/crimson-mark.png'),
   platinum: require('../assets/images/app-icons/platinum-mark.png'),
   steel: require('../assets/images/app-icons/steel-mark.png'),
+  ink: require('../assets/images/app-icons/ink-mark.png'),
+  bone: require('../assets/images/app-icons/bone-mark.png'),
+  rosegold: require('../assets/images/app-icons/rosegold-mark.png'),
+  amethyst: require('../assets/images/app-icons/amethyst-mark.png'),
 };
 
 /** The icon as a tile (rounded dark square). */

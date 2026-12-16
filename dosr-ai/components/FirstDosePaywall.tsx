@@ -73,7 +73,7 @@ const TILES: [TileKey, string, string, string][] = [
   ['photo', 'Photo log', '1 A DAY', '10 A DAY'],
   ['stacks', 'Stacks', '2 STACKS', 'UNLIMITED'],
   ['labs', 'Bloodwork', '—', 'LOG + SCAN'],
-  ['accent', 'Accent', 'EMERALD', '5 COLORS'],
+  ['accent', 'Accent', 'PLATINUM', '6 COLORS'],
   ['export', 'Export', '—', 'CSV · JSON'],
 ];
 
