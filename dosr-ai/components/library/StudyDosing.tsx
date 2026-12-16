@@ -8,7 +8,7 @@ import { Icon, type IconName } from '../Icon';
 import { sourceLabel, sourceUrl, type StudyDosing as Data, type StudyRow } from '../../lib/studyDosing';
 
 const FIXED_LINE = 'What published studies used. DOSR-AI is a logger, not advice.';
-const DOCTOR_LINE = 'Not medical advice. Talk to a qualified clinician before you start, stop or change anything.';
+const DOCTOR_LINE = 'Not medical advice. Talk to your doctor before you start, stop or change anything.'; // safety line, his call 11-18
 
 function Row({ r, first, accent }: { r: StudyRow; first: boolean; accent: string }) {
   const { colors } = useTheme();
