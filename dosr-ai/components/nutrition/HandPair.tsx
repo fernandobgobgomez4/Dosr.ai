@@ -59,7 +59,7 @@ export function HandPair(p: Props) {
   // Held like two cards, but less on a small phone, so the numbers stay level enough to read.
   const { width } = useWindowDimensions();
   const tilt = width < 390 ? 2 : 2.5;
-  // Under 390pt the label drops "to go" (the number already reads as what's left), so it fits at large text.
+  // Under 390pt the label says "left" for "to go", so it fits at large text and still means grams to go.
   const narrow = width < 390;
   const u = p.w.plan.units;
   const past = p.pastWater;
@@ -73,7 +73,7 @@ export function HandPair(p: Props) {
     const t = p.hasTargets ? p.targets[m] : 0;
     if (!(t > 0)) return { g: r0(p.eaten[m]), word: l };
     const left = t - p.eaten[m];
-    return left <= 0.5 ? { g: r0(p.eaten[m]), word: `${l} hit` } : { g: r0(left), word: narrow ? l : `${l} to go` };
+    return left <= 0.5 ? { g: r0(p.eaten[m]), word: `${l} hit` } : { g: r0(left), word: narrow ? `${l} left` : `${l} to go` };
   };
   const frame = (c: string) => <View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, right: 6, bottom: 6, borderWidth: 1, borderColor: `${c}4d`, borderRadius: RADIUS.md }} />;
   const waterKicker = past
