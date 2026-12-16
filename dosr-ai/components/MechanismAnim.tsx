@@ -111,7 +111,6 @@ const MUTED = C.muted;
 const ACircle = Animated.createAnimatedComponent(Circle);
 const ALine = Animated.createAnimatedComponent(Line);
 const AG = Animated.createAnimatedComponent(G);
-const AText = Animated.createAnimatedComponent(SvgText);
 
 // ── Per-compound variation ───────────────────────────────────────────────────
 // Every compound gets a deterministic "flavour" from a hash of its name, so two
@@ -261,22 +260,19 @@ function RiseText({
   period: number; delay?: number;
 }) {
   const t = useLoop(period, delay, false);
+  // D25: motion and fade live on a G (translate + opacity), never as animated props on the SVG text:
+  // on the phone those did not apply, so the label sat at y=0 or stacked with others. The text has a
+  // static y0, so even unanimated it draws where it starts.
   const props = useAnimatedProps(() => ({
-    y: y0 + (y1 - y0) * t.value,
+    transform: [{ translateY: (y1 - y0) * t.value }],
     opacity: interpolate(t.value, [0, 0.2, 0.8, 1], [0, 1, 1, 0]),
   }));
   return (
-    <AText
-      animatedProps={props}
-      x={x}
-      textAnchor={anchor}
-      fontSize={size}
-      fontWeight={weight}
-      fill={color}
-      fontFamily={family}
-    >
-      {text}
-    </AText>
+    <AG animatedProps={props}>
+      <SvgText x={x} y={y0} textAnchor={anchor} fontSize={size} fontWeight={weight} fill={color} fontFamily={family}>
+        {text}
+      </SvgText>
+    </AG>
   );
 }
 
@@ -333,10 +329,15 @@ function TickText({ t, index, total, x, y, text, color, size, weight = '800', fa
     const seg = Math.min(total - 1, Math.floor(t.value * total));
     return { opacity: seg === index ? 1 : 0 };
   });
+  // D25: the opacity lives on a G, never on the SVG text itself. On the phone, animated props on a text
+  // node did not apply, so all three numbers drew on top of each other (Ipamorelin "120/180/240").
+  // Starts hidden except the first, so even a frame before the loop runs shows one number.
   return (
-    <AText animatedProps={props} x={x} y={y} textAnchor="start" fontSize={size} fontWeight={weight} fill={color} fontFamily={family}>
-      {text}
-    </AText>
+    <AG animatedProps={props} opacity={index === 0 ? 1 : 0}>
+      <SvgText x={x} y={y} textAnchor="start" fontSize={size} fontWeight={weight} fill={color} fontFamily={family}>
+        {text}
+      </SvgText>
+    </AG>
   );
 }
 
