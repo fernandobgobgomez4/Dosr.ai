@@ -480,6 +480,8 @@ export function useGymActions() {
     (index: number, day: DayKey, what: 'sets' | 'reps', value: number) => {
       const w = gymState().workout;
       let id: string | undefined;
+      // The value the plan gets: in a live workout, whatever today could actually take (setCount parity).
+      let planValue = value;
       if (w && w.day === day) {
         const L = w.lifts[index];
         if (!L) return;
@@ -487,6 +489,7 @@ export function useGymActions() {
         if (what === 'sets') {
           const done = L.sets.filter((x) => x.done).length;
           const n = Math.max(done + 1, 1, Math.min(8, value));
+          planValue = n;
           if (n !== L.sets.length) {
             updateWorkout((cur) => ({
               ...cur,
@@ -512,7 +515,7 @@ export function useGymActions() {
         const list = liftsFor(cur, day);
         const at = id ? list.findIndex((p) => p.exerciseId === id) : index;
         if (at < 0) return cur;
-        const v = what === 'sets' ? Math.max(1, Math.min(8, value)) : Math.max(1, Math.min(REPS_MAX, value));
+        const v = what === 'sets' ? Math.max(1, Math.min(8, planValue)) : Math.max(1, Math.min(REPS_MAX, planValue));
         if (v === list[at][what]) return cur;
         return { ...cur, lifts: { ...cur.lifts, [day]: list.map((p, k) => (k === at ? { ...p, [what]: v } : p)) }, updatedAt: new Date().toISOString() };
       });

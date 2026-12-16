@@ -161,11 +161,11 @@ export function GymModeCard() {
           onClose={() => setSheet(sheet === 'add' ? 'edit' : null)}
           footer={<Btn kind="primary" size="xl" label={sheet === 'add' ? 'Done adding' : 'Done'} onPress={() => setSheet(sheet === 'add' ? 'edit' : null)} />}
         >
-          {sheet === 'add' ? (
-            <LiftPickerList exclude={plan.map((p) => p.exerciseId)} actionLabel="Add" onPick={(e) => addDayLift(e.id)} />
-          ) : (
+          {/* The day editor stays mounted under the picker, so its docked control and place survive Add. */}
+          {sheet === 'add' && <LiftPickerList exclude={plan.map((p) => p.exerciseId)} actionLabel="Add" onPick={(e) => addDayLift(e.id)} />}
+          <View style={{ display: sheet === 'add' ? 'none' : 'flex', gap: SPACE.md }}>
             <LivePlanEditor day={editDay} onAdd={() => setSheet('add')} />
-          )}
+          </View>
         </LiteSheet>
       )}
     </View>

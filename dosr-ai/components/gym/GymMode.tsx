@@ -863,7 +863,7 @@ export function PlanEditor({ day, live, onAdd, onSplit, table }: { day: DayKey; 
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>{rows.length} lifts · {rows.reduce((t, r) => t + r.sets, 0)} sets · drag ≡ to reorder</Text>
       <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
         {table && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.sm, paddingRight: SPACE.sm, paddingLeft: 40 /* own geometry: past the grip column */, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.sm, paddingRight: SPACE.sm, paddingLeft: 48 /* own geometry: past the grip column */, borderBottomWidth: 1, borderBottomColor: colors.border }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { flex: 1, color: colors.muted }]}>Lift</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { width: 52, textAlign: 'center', color: colors.muted }]}>Sets</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { width: 52, textAlign: 'center', color: colors.muted }]}>Reps</Text>
@@ -891,7 +891,7 @@ export function PlanEditor({ day, live, onAdd, onSplit, table }: { day: DayKey; 
               onDrop={dropAt}
             />
           ) : (
-            <View style={{ width: 34 }} />
+            <View style={{ width: 34, marginLeft: 2 }} />
           );
           if (table) {
             const on = (what: 'sets' | 'reps') => focus?.key === rowKey && focus.what === what;
@@ -982,10 +982,12 @@ function DockedPick({ rows, rowKeys, names, focus, lift, onStep, onTo }: { rows:
   return (
     <View style={{ borderWidth: 1, borderColor: colors.borderHi, borderRadius: RADIUS.lg, backgroundColor: colors.card, padding: SPACE.md, gap: SPACE.sm }}>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.white }}>{names[k]} · <Text style={{ color: lift }}>{what}</Text></Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, flexWrap: 'wrap' }}>
-        {vals.map((v) => <Chip key={v} label={String(v)} on={v === cur} color="white" height={40} onPress={() => { haptic('tick'); onTo(k, what, v); }} style={{ minWidth: 44, justifyContent: 'center' }} />)}
-        <View style={{ flex: 1 }} />
-        {!vals.includes(cur) && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', color: colors.white, marginRight: SPACE.xs }}>{cur}</Text>}
+      {/* Picks on their own line(s), − n + on the next, so Sets and Reps lay out the same on a small phone. */}
+      <View style={{ flexDirection: 'row', gap: SPACE.xs, flexWrap: 'wrap' }}>
+        {vals.map((v) => <Chip key={v} label={String(v)} on={v === cur} color="white" height={44} onPress={() => { haptic('tick'); onTo(k, what, v); }} style={{ minWidth: 44, justifyContent: 'center' }} />)}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: SPACE.sm }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>Now {cur}</Text>
         <MiniBtn label={`${names[k]} ${what}: one fewer`} text="−" onPress={() => onStep(k, what, -1)} />
         <MiniBtn label={`${names[k]} ${what}: one more`} text="+" onPress={() => onStep(k, what, 1)} />
       </View>
