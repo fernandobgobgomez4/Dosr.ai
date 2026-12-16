@@ -58,7 +58,9 @@ export function HandPair(p: Props) {
   const { food, water } = partColors(accentKey);
   // Held like two cards, but less on a small phone, so the numbers stay level enough to read.
   const { width } = useWindowDimensions();
-  const tilt = width < 390 ? 2 : 3;
+  const tilt = width < 390 ? 2 : 2.5;
+  // Under 390pt the label drops "to go" (the number already reads as what's left), so it fits at large text.
+  const narrow = width < 390;
   const u = p.w.plan.units;
   const past = p.pastWater;
   const pace = past ? null : paceOf(p.w);
@@ -66,8 +68,13 @@ export function HandPair(p: Props) {
   const goal = past ? past.goalOz : p.w.goalOz;
   const [glass] = waterKeys(p.w.plan);
   const behind = p.hasTargets ? plateOf(p.eaten, p.targets)?.behind?.k.toLowerCase() : undefined;
-  const togo = (m: Macro) => (p.hasTargets && p.targets[m] > 0 ? Math.max(0, p.targets[m] - p.eaten[m]) : p.eaten[m]);
-  const macroWord = p.hasTargets ? ' to go' : '';
+  // Each macro: grams to go; "hit" (eaten grams) once met; plain eaten grams when it has no target (0-carb plans).
+  const macro = (m: Macro, l: string) => {
+    const t = p.hasTargets ? p.targets[m] : 0;
+    if (!(t > 0)) return { g: r0(p.eaten[m]), word: l };
+    const left = t - p.eaten[m];
+    return left <= 0.5 ? { g: r0(p.eaten[m]), word: `${l} hit` } : { g: r0(left), word: narrow ? l : `${l} to go` };
+  };
   const frame = (c: string) => <View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, right: 6, bottom: 6, borderWidth: 1, borderColor: `${c}4d`, borderRadius: RADIUS.md }} />;
   const waterKicker = past
     ? past.oz === undefined ? 'Not tracked' : total >= goal ? 'Goal hit' : 'Short'
@@ -88,7 +95,7 @@ export function HandPair(p: Props) {
   });
 
   return (
-    <View style={{ flexDirection: 'row', gap: SPACE.md, alignItems: 'stretch', paddingHorizontal: SPACE.xs, paddingVertical: SPACE.sm }}>
+    <View style={{ flexDirection: 'row', gap: SPACE.lg, alignItems: 'stretch', paddingHorizontal: SPACE.xs, paddingVertical: SPACE.sm }}>
       <View style={card(food, -tilt)}>
         {frame(food)}
         <Pressable onPress={p.onOpenDay} accessibilityRole="button" accessibilityLabel="Open the day's nutrients" style={{ gap: SPACE.sm }}>
@@ -105,11 +112,12 @@ export function HandPair(p: Props) {
         <View style={{ gap: SPACE.xs }}>
           {MACROS.map((m) => {
             const lit = m.k === behind;
+            const v = macro(m.k, m.l.toLowerCase());
             return (
               <View key={m.k} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                 <View style={{ flex: 1 }}>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: lit ? food : k.white, lineHeight: 17 }} numberOfLines={1}>{r0(togo(m.k))}g</Text>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, ...BOLD, color: lit ? food : A.muted, lineHeight: 15 }} numberOfLines={1}>{m.l.toLowerCase()}{macroWord}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: lit ? food : k.white, lineHeight: 17 }} numberOfLines={1}>{v.g}g</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, ...BOLD, color: lit ? food : A.muted, lineHeight: 15 }} numberOfLines={1}>{v.word}</Text>
                 </View>
                 <PlusKey color={lit ? food : k.white} line={lit ? `${food}80` : k.line} label={`Log ${m.l.toLowerCase()}`} onPress={() => p.onMacro(m.k)} />
               </View>
@@ -122,10 +130,10 @@ export function HandPair(p: Props) {
         <Pressable onPress={p.onOpenWater} accessibilityRole="button" accessibilityLabel="Open water" style={{ gap: SPACE.sm }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: SPACE.xs }}>
             <Index letter="J" k="water" color={water} />
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: water, marginTop: 2, flexShrink: 1 }} numberOfLines={1}>{waterKicker}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: !past && pace!.behind ? A.red : water, marginTop: 2, flexShrink: 1 }} numberOfLines={1}>{waterKicker}</Text>
           </View>
           <View>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.mono, fontSize: 30 /* own geometry: the card's big number, as on Home's Hand */, lineHeight: 36, color: k.white, letterSpacing: -1 }}>{toUnit(total, u)}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.mono, fontSize: 30 /* own geometry: the card's big number, as on Home's Hand */, lineHeight: 36, color: k.white, letterSpacing: -1 }}>{past && past.oz === undefined ? '—' : toUnit(total, u)}</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.muted }} numberOfLines={1}>of {toUnit(goal, u)} {u}</Text>
           </View>
         </Pressable>
@@ -135,7 +143,7 @@ export function HandPair(p: Props) {
           <View style={{ flex: 1, justifyContent: 'flex-end' }}>
             <Pressable onPress={() => p.onLog(glass.oz)} accessibilityRole="button" accessibilityLabel={`Log ${glass.word}`}
               style={{ minHeight: 44, borderRadius: RADIUS.md, backgroundColor: water, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.xs, paddingHorizontal: SPACE.sm }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: inkOn(water) }} numberOfLines={1}>+ {glass.word}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: inkOn(water), flexShrink: 1 }} numberOfLines={1}>+ {glass.word}</Text>
               <Amt oz={glass.oz} u={u} size={SIZE.sm} color={inkOn(water)} />
             </Pressable>
           </View>

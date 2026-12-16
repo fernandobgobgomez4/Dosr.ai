@@ -1,11 +1,11 @@
 // Nutrition v2 — Today, built to Alex's canvas (Column artboard) from the kit.
 // Replaced the old Food page (deleted 11-21 with the food audit).
 //
-// Top to bottom: the date + "Nutrition" + Today/Plan, the Q card opened up (DayTop, D5 12-08:
-// calories eaten/target, macros as grams to go), the J card opened up right under it (JackTop, water
-// lab B1 12-08: pace in words, + Glass / + Bottle, opens Water), Log food, the day's meals (a logged
-// one opens its full picture, MealSheet C3; an empty one opens Quick log on it). Kept: past-day arrows (folded into the date line),
-// the planned-meal "Log the plan" block, win feedback. The Plate is gone from this page (12-08).
+// Top to bottom (Food Today, L2 option A, E22): the date + "Nutrition" + Today/Plan, the Q and J Hand cards
+// held side by side (HandPair: calories + macros to go, each macro's + opens Quick log on the next meal; water
+// + its one main key), then the day's meals with the next one outlined (a logged one opens its full picture,
+// MealSheet C3; an empty one opens Quick log on it), the planned-meal block, and fine-tune as one line.
+// Kept: past-day arrows (folded into the date line), win feedback.
 import React, { useEffect, useRef, useState } from 'react';
 import { currentMeal, mealByStatus } from '../../components/home/HandSheets';
 import { AppState, ScrollView, Text, View } from 'react-native';
@@ -26,7 +26,7 @@ import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { useWater } from '../../lib/water';
 import { useKitchen } from '../../lib/kitchen';
-import { fromPlanned, logSized, sizedLabel } from '../../lib/nutritionAi';
+import { fromPlanned, logSized, sizedLabel, sumSized } from '../../lib/nutritionAi';
 import { useWinFeedback } from '../../components/winFeedback';
 import { SplitHeader } from '../../components/SplitHeader';
 import { RADIUS, TYPE, SPACE, SIZE, partColors, TEXT_SCALE_CAP } from '../../lib/theme';
@@ -112,7 +112,7 @@ function NutritionTodayInner() {
             ? 'Ahead'
             : 'On pace';
   // Behind / over in red: amber is food's own colour now, so it can't also be the warning (E21/E22).
-  const paceColor = paceWord === 'Behind' || paceWord === 'Over target' ? A.red : k.accent;
+  const paceColor = paceWord === 'Behind' || paceWord === 'Over target' ? A.red : k.white;
   const doneLabels = meals.filter((m) => m.items.length > 0).map((m) => m.label);
   const loggedLine = doneLabels.length ? `${doneLabels.join(' · ')} logged` : 'Nothing logged yet';
 
@@ -200,7 +200,7 @@ function NutritionTodayInner() {
       {up && plannedUp.length > 0 && (
         <View style={{ gap: SPACE.sm, paddingTop: SPACE.xs }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 19, ...BOLD, color: k.text }} numberOfLines={2}>
-            Planned for {up.label.toLowerCase()} · {plannedUp.map(sizedLabel).join(' · ')}
+            Planned for {up.label.toLowerCase()} · {round(sumSized(plannedUp).cal)} cal · {plannedUp.map(sizedLabel).join(' · ')}
           </Text>
           <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <Btn label="Log the plan" kind="color" color={foodColor} textColor={inkOn(foodColor)} size="lg" flex={1} onPress={logPlan} />
@@ -215,13 +215,13 @@ function NutritionTodayInner() {
     </View>
   );
   // Fine-tune, one quiet line under the meals (C58). Gone once the builder is done or past days; Plan › Goals keeps it.
-  const fineTuneLine = !onboarded && !cardHidden && !past && (
+  const fineTuneLine = n.hasTargets && !onboarded && !cardHidden && !past && (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.xs }}>
       <Pressable onPress={() => router.push('/more/nutrition-onboarding')} accessibilityRole="link" accessibilityLabel="Fine-tune meal times and sizes, about 2 minutes" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
         <Icon name="spark" size={14} color={foodColor} strokeWidth={2.4} />
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Fine-tune meal times and sizes · <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: foodColor }}>2 min</Text></Text>
       </Pressable>
-      <IconBtn name="x" label="Hide this. You can fine-tune your meals from Plan, Goals, any time" size={34} iconSize={11} onPress={() => setCardHidden(true)} />
+      <IconBtn name="x" label="Hide this. You can fine-tune your meals from Plan, Goals, any time" size={44} iconSize={11} onPress={() => setCardHidden(true)} />
     </View>
   );
 
@@ -259,7 +259,7 @@ function NutritionTodayInner() {
           eaten={eaten}
           targets={targets}
           hasTargets={n.hasTargets}
-          kicker={n.hasTargets ? paceWord : past ? `Calories · ${dayWord}` : 'Calories today'}
+          kicker={n.hasTargets ? paceWord : 'Calories'}
           kickerColor={n.hasTargets ? paceColor : A.muted}
           onOpenDay={() => (n.items.length ? setDayOpen(true) : setLogging({}))}
           onMacro={() => setLogging({ meal: nextMeal?.id ?? clockNow?.id })}
