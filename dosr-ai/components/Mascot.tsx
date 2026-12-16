@@ -449,9 +449,8 @@ export function MascotCorner() {
       return;
     }
     const openCoach = () => { setFocus(takeAnnouncedOutfit()); setSheet(true); };
-    // Sulking on Home: he shrugs as the coach opens (11-04 kept the shrug). E28: the sheet no longer waits
-    // 900 ms for the shrug to finish first; that wait read as a stutter on every tap while he sulked.
-    if (onHome && panda?.sulking) panda.shrug();
+    // Sulking on Home: the sheet opens at once, no shrug (his call 12-16, E28b). The old 900 ms shrug-first wait
+    // read as a stutter, and a shrug under the rising sheet was only a sound. He still sulks in the peek.
     openCoach();
   };
 
