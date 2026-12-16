@@ -113,7 +113,7 @@ export async function pickProgressPhoto(
 
 /** Remove a photo for good (an Undo with no 5 s window): the entry, the local file and the cloud copy,
  *  or the next pull brings it back (11-19). Shared by the check-in and the free photo sheet. */
-function dropProgressPhoto(photos: ReturnType<typeof useBodyLogs>['progressPhotos'], setProgressPhotos: ReturnType<typeof useBodyLogs>['setProgressPhotos'], id: string) {
+export function dropProgressPhoto(photos: ReturnType<typeof useBodyLogs>['progressPhotos'], setProgressPhotos: ReturnType<typeof useBodyLogs>['setProgressPhotos'], id: string) {
   const p = photos.find((x) => x.id === id);
   setProgressPhotos((prev) => prev.filter((x) => x.id !== id));
   if (!p) return;

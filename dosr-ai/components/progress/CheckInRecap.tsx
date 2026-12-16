@@ -14,13 +14,14 @@ import { A, BOLD, Btn, inkOn, useKit } from '../nutrition/kit';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useBodyLogs, useLiftSessions, usePrefs } from '../../lib/AppDataContext';
-import { useStreak } from '../../lib/useStreak';
 import { prsWithin, summarise } from '../../lib/liftStats';
 import { useToday } from '../../lib/useToday';
 import { FEEL_LABEL } from '../../lib/progress/copy';
 import type { CheckIn, Feel } from '../../lib/progress/score';
 import type { CheckInPatch } from '../../lib/progress/checkins';
-import { PSheet, pickProgressPhoto, useSaveWeight, weightOnDay } from './Sheets';
+import { PSheet, dropProgressPhoto, pickProgressPhoto, redateProgressPhoto, useSaveWeight, weightOnDay } from './Sheets';
+import { SignedImage } from '../SignedImage';
+import { DatePickerField } from '../DatePickerField';
 import { AppTextInput, FocusBox } from '../Input';
 import { commaToDot, parseNum } from '../../lib/numericField';
 import { useWinFeedback } from '../winFeedback';
@@ -33,7 +34,6 @@ const short = (d: string) => { const [y, m, dd] = d.split('-').map(Number); retu
 function useWeek(checkins: CheckIn[]) {
   const { progressPhotos, weights } = useBodyLogs();
   const { liftSessions } = useLiftSessions();
-  const { streak } = useStreak();
   const { unitSystem } = usePrefs();
   const today = useToday();
   const imp = unitSystem === 'imperial';
@@ -41,22 +41,24 @@ function useWeek(checkins: CheckIn[]) {
     const last = checkins[checkins.length - 1];
     const since = last?.date ?? minus(today, 7);
     const photos = [...(progressPhotos || [])].sort((a, b) => a.date.localeCompare(b.date));
-    const thenPhoto = [...photos].reverse().find((p) => p.date <= since) ?? photos.filter((p) => p.date < today).pop();
+    const thenPhoto = [...photos].reverse().find((p) => p.date <= since);
     const nowPhoto = photos.filter((p) => p.date > since).pop();
     const workouts = new Set(liftSessions.filter((s) => s.date > since && !s.cardio).map((s) => s.date)).size;
-    const prs = prsWithin(summarise(liftSessions), 7, today);
+    // PRs over the same window as the workouts: since the last check-in.
+    const days = Math.max(1, Math.round((Date.parse(today) - Date.parse(since)) / 86_400_000));
+    const prs = prsWithin(summarise(liftSessions), days - 1, today);
     const lastKg = weights.length ? weights[weights.length - 1].kg : null;
     const fromKg = last?.weightKg ?? weightOnDay(weights, since);
     const moved = lastKg != null && fromKg != null ? (lastKg - fromKg) * (imp ? LB : 1) : null;
-    return { last, since, thenPhoto, nowPhoto, workouts, prs, streak, moved, unit: imp ? 'lb' : 'kg', imp, lastKg, week: checkins.length + 1, today };
-  }, [checkins, progressPhotos, weights, liftSessions, streak, imp, today]);
+    return { last, since, thenPhoto, nowPhoto, workouts, prs, moved, unit: imp ? 'lb' : 'kg', imp, lastKg, week: checkins.length + 1, today };
+  }, [checkins, progressPhotos, weights, liftSessions, imp, today]);
 }
 type Week = ReturnType<typeof useWeek>;
 
 function PhotoFrame({ uri, label, empty, h = 150, onPress }: { uri?: string; label: string; empty?: string; h?: number; onPress?: () => void }) {
   const k = useKit();
   const body = uri ? (
-    <Image source={{ uri }} style={{ width: '100%', height: h, borderRadius: RADIUS.md }} resizeMode="cover" />
+    <SignedImage path={uri} style={{ width: '100%', height: h, borderRadius: RADIUS.md }} contentFit="cover" />
   ) : (
     <View style={{ height: h, borderRadius: RADIUS.md, borderWidth: 1.5, borderStyle: 'dashed', borderColor: k.line2, alignItems: 'center', justifyContent: 'center', gap: SPACE.sm, backgroundColor: k.tile }}>
       <Icon name="camera" size={22} color={k.white} strokeWidth={2} />
@@ -71,15 +73,14 @@ function PhotoFrame({ uri, label, empty, h = 150, onPress }: { uri?: string; lab
   );
 }
 
-/** The week's wins as three plain tiles: workouts and PRs in lift red, the flame in amber. */
+/** The week's wins as plain tiles: workouts and PRs in lift red. No daily-streak tile: the recap counts weeks kept (C61). */
 function Wins({ W }: { W: Week }) {
   const k = useKit();
-  const { accentKey, colors } = useTheme();
+  const { accentKey } = useTheme();
   const lift = partColors(accentKey).lift;
   const tiles: [string, string, string][] = [
     [String(W.workouts), W.workouts === 1 ? 'workout' : 'workouts', lift],
     [String(W.prs), W.prs === 1 ? 'new PR' : 'new PRs', lift],
-    [String(W.streak), 'day flame', colors.amber],
   ].filter(([v]) => v !== '0') as [string, string, string][];
   // Only what came back: a zero is never shown as a "win" (it reads as a failure).
   if (!tiles.length) return null;
@@ -153,24 +154,59 @@ export function CheckInRecapSheet({ checkins, editing, onSave, onClose }: { chec
   const saveWeight = useSaveWeight();
   const win = useWinFeedback();
   const proudArt = outfitArt(useKumaWearing(), 'proud');
-  const [w, setW] = useState('');
-  const [measure, setMeasure] = useState(false);
-  const [waist, setWaist] = useState('');
-  const [feel, setFeel] = useState<Feel | null>(null);
-  const [photoId, setPhotoId] = useState<string | null>(null);
+  const { progressPhotos } = useBodyLogs();
+  // Editing this week's check-in opens filled in and saves back onto its own day (the old sheet's rules, C6 #2).
+  const w0 = editing?.weightKg ? (W.imp ? editing.weightKg * LB : editing.weightKg).toFixed(1) : '';
+  const waist0 = editing?.waistIn ? (W.imp ? editing.waistIn : editing.waistIn * 2.54).toFixed(1) : '';
+  const [w, setW] = useState(w0);
+  const [measure, setMeasure] = useState(!!editing?.waistIn);
+  const [waist, setWaist] = useState(waist0);
+  const [feel, setFeel] = useState<Feel | null>(editing?.feel ?? null);
+  const [photoId, setPhotoId] = useState<string | null>(editing?.photoId ?? null);
+  // A library photo with no date in it: ask when it was taken (C6 #13).
+  const [askDate, setAskDate] = useState<string | null>(null);
+  const photoIsOld = !!photoId && photoId === editing?.photoId;
+  const date = editing?.date ?? W.today;
   // The week number is frozen at save: the saved check-in joins `checkins`, which would bump it by one.
   const [done, setDone] = useState<number | null>(null);
-  const kg = parseNum(w) > 0 ? (W.imp ? parseNum(w) / LB : parseNum(w)) : null;
-  const waistIn = parseNum(waist) > 0 ? (W.imp ? parseNum(waist) : parseNum(waist) / 2.54) : null;
-  const photoKg = (d: string) => (d === W.today ? kg ?? W.lastKg : weightOnDay(weights, d));
-  const takePhoto = async () => { const got = await pickProgressPhoto(setProgressPhotos, W.today, photoKg, 'camera'); if (got) setPhotoId(got.id); };
+  // An untouched prefilled field keeps its stored value exactly (no lb/cm round trip).
+  const kg = w === w0 && editing?.weightKg ? editing.weightKg : parseNum(w) > 0 ? (W.imp ? parseNum(w) / LB : parseNum(w)) : null;
+  const waistIn = waist === waist0 && editing?.waistIn ? editing.waistIn : parseNum(waist) > 0 ? (W.imp ? parseNum(waist) : parseNum(waist) / 2.54) : null;
+  const photoKg = (d: string) => (d === date && kg != null ? kg : d === W.today ? W.lastKg : weightOnDay(weights, d));
+  const sane = (kg == null || (kg > 25 && kg < 350)) && (waistIn == null || (waistIn > 18 && waistIn < 80));
+  const any = kg != null || waistIn != null || feel != null || photoId != null;
+  const pick = async (src: 'camera' | 'library') => {
+    // A retake replaces the photo this sheet added (the time-lapse keeps one per check-in).
+    if (photoId && !photoIsOld) dropProgressPhoto(progressPhotos, setProgressPhotos, photoId);
+    const got = await pickProgressPhoto(setProgressPhotos, W.today, photoKg, src);
+    if (got) { setPhotoId(got.id); setAskDate(got.dated ? null : got.date); }
+  };
+  const dropPhoto = () => {
+    if (photoId && !photoIsOld) dropProgressPhoto(progressPhotos, setProgressPhotos, photoId);
+    setPhotoId(null);
+    setAskDate(null);
+  };
   const save = () => {
-    if (kg != null) saveWeight(kg, W.today);
-    onSave({ date: W.today, weightKg: kg ?? undefined, waistIn: waistIn ? Math.round(waistIn * 10) / 10 : undefined, feel: feel ?? undefined, photoId: photoId ?? undefined });
+    if (kg != null && kg !== editing?.weightKg) saveWeight(kg, date);
+    // A field emptied while editing is cleared (null); one that was never there stays unset.
+    const clear = <T,>(had: T | undefined) => (had != null ? null : undefined);
+    onSave({
+      date,
+      weightKg: kg ?? clear(editing?.weightKg),
+      waistIn: waistIn ? Math.round(waistIn * 10) / 10 : clear(editing?.waistIn),
+      feel: feel ?? clear(editing?.feel),
+      photoId: photoId ?? clear(editing?.photoId),
+    });
     haptic('success');
+    if (editing) {
+      win.small({ title: 'Check-in updated', body: 'Your Progress just updated' });
+      onClose();
+      return;
+    }
     win.small({ title: `Week ${W.week} kept`, body: 'Your Progress just updated' });
     setDone(W.week);
   };
+  const myPhoto = photoId ? progressPhotos.find((p) => p.id === photoId) : undefined;
 
   const unit = W.imp ? 'lb' : 'kg';
   const weightField = (
@@ -227,7 +263,7 @@ export function CheckInRecapSheet({ checkins, editing, onSave, onClose }: { chec
           </View>
           <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <PhotoFrame uri={W.thenPhoto?.dataUrl} label={W.thenPhoto ? short(W.thenPhoto.date) : '—'} empty="No photo" h={170} />
-            <PhotoFrame uri={W.nowPhoto?.dataUrl} label="today" empty="No photo this week" h={170} />
+            <PhotoFrame uri={(myPhoto ?? W.nowPhoto)?.dataUrl} label={(myPhoto ?? W.nowPhoto) ? short((myPhoto ?? W.nowPhoto)!.date) : '—'} empty="No photo this week" h={170} />
           </View>
           <Btn kind="primary" size="xl" label="Done" onPress={onClose} />
         </View>
@@ -235,23 +271,41 @@ export function CheckInRecapSheet({ checkins, editing, onSave, onClose }: { chec
     );
   }
 
+  const nowUri = photoId ? myPhoto?.dataUrl : undefined;
   const photoBlock = (
     <View style={{ gap: SPACE.sm }}>
       {!W.thenPhoto ? (
-        <PhotoFrame uri={undefined} label="week 1 · the start of your time-lapse" empty={photoId ? 'Photo added' : 'Take your first photo'} h={150} onPress={takePhoto} />
+        <PhotoFrame uri={nowUri} label="week 1 · the start of your time-lapse" empty="Take your first photo" h={150} onPress={photoId ? undefined : () => void pick('camera')} />
       ) : (
-      <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-        <PhotoFrame uri={W.thenPhoto?.dataUrl} label={W.thenPhoto ? `last · ${short(W.thenPhoto.date)}` : 'your first one'} empty="Your first photo starts the time-lapse" h={120} />
-        <PhotoFrame uri={photoId ? undefined : W.nowPhoto?.dataUrl} label="this week" empty={photoId ? 'Photo added' : 'Take this week\'s'} h={120} onPress={takePhoto} />
+        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+          <PhotoFrame uri={W.thenPhoto.dataUrl} label={`last · ${short(W.thenPhoto.date)}`} h={120} />
+          <PhotoFrame uri={nowUri} label="this week" empty="Take this week's" h={120} onPress={photoId ? undefined : () => void pick('camera')} />
+        </View>
+      )}
+      {/* The photo's actions: Undo/Remove once there is one, else camera or library */}
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: SPACE.lg }}>
+        {photoId ? (
+          <>
+            {!photoIsOld && <TextAction label="Retake" onPress={() => void pick('camera')} />}
+            <TextAction label={photoIsOld ? 'Remove photo' : 'Undo'} onPress={dropPhoto} />
+          </>
+        ) : (
+          <TextAction label="From library" onPress={() => void pick('library')} />
+        )}
       </View>
+      {photoId && askDate != null && (
+        <View style={{ gap: SPACE.sm }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted }}>This photo has no date in it. When was it taken?</Text>
+          <DatePickerField value={askDate} onChange={(d) => { setAskDate(d); redateProgressPhoto(setProgressPhotos, photoId, d, photoKg(d)); }} />
+        </View>
       )}
     </View>
   );
 
   return (
     <PSheet
-      title={`Week ${W.week} recap`}
-      sub={W.week > 1 ? `${W.week - 1} week${W.week === 2 ? '' : 's'} kept. Photos stay private to you.` : 'Your first recap. Photos stay private to you.'}
+      title={editing ? `Update week ${W.week}` : `Week ${W.week} recap`}
+      sub={editing ? `From ${short(editing.date)}. Change what you need.` : W.week > 1 ? `${W.week - 1} week${W.week === 2 ? '' : 's'} kept. Photos stay private to you.` : 'Your first recap. Photos stay private to you.'}
       onClose={onClose}
     >
       <View style={{ gap: SPACE.md, marginTop: SPACE.md }}>
@@ -268,8 +322,19 @@ export function CheckInRecapSheet({ checkins, editing, onSave, onClose }: { chec
         {weightField}
         {measureRow}
         {feelRow}
-        <Btn kind="primary" size="xl" label={`Keep week ${W.week}`} onPress={save} />
+        {!sane && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, ...BOLD, color: A.red }}>That number looks off. Check the unit.</Text>}
+        <Btn kind="primary" size="xl" label={editing ? `Update week ${W.week}` : `Keep week ${W.week}`} disabled={!(any && sane)} onPress={save} />
       </View>
     </PSheet>
+  );
+}
+
+/** A quiet text button under the photos (44pt tall). */
+function TextAction({ label, onPress }: { label: string; onPress: () => void }) {
+  const k = useKit();
+  return (
+    <Pressable onPress={() => { haptic('tick'); onPress(); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: SPACE.sm }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }}>{label}</Text>
+    </Pressable>
   );
 }
