@@ -49,6 +49,21 @@ ACCENTS = {
 }
 
 
+def theme_hi(key):
+    """An accent's `hi` shade read straight from lib/theme.ts, so the icon can't drift from the app."""
+    import re
+    src = open(os.path.join(HERE, "..", "lib", "theme.ts"), encoding="utf-8").read()
+    m = re.search(r"\b%s:\s*\{[^}]*?hi:\s*'(#[0-9a-fA-F]{6})'" % key, src)
+    if not m:
+        raise SystemExit(f"no hi shade for {key} in lib/theme.ts")
+    return m.group(1)
+
+
+# E24 accents: read from the theme, not copied here.
+for _k in ("ink", "bone", "rosegold", "orchid"):
+    ACCENTS[_k] = theme_hi(_k)
+
+
 def rot(p, deg):
     a = math.radians(deg)
     x, y = p

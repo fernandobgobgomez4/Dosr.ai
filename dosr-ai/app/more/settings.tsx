@@ -20,7 +20,7 @@ import { isUntouched } from '../../lib/gymPlan';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
-import { AccentDot } from '../../components/AccentDot';
+import { AccentDot, accentRows } from '../../components/AccentDot';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
@@ -617,9 +617,14 @@ export default function SettingsScreen() {
               padding: SPACE.lg,
             }}
           >
-            <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-              {(PICKABLE_ACCENTS as readonly AccentKey[]).map((k) => (
-                <AccentDot key={k} accentKey={k} sel={accentKey === k} onPick={pickAccent} />
+            {/* Two rows of three, so every name fits on one line (E24) */}
+            <View style={{ gap: SPACE.sm }}>
+              {accentRows(PICKABLE_ACCENTS as readonly AccentKey[]).map((row, r) => (
+                <View key={r} style={{ flexDirection: 'row', gap: SPACE.sm }}>
+                  {row.map((k) => (
+                    <AccentDot key={k} accentKey={k} sel={accentKey === k} onPick={pickAccent} />
+                  ))}
+                </View>
               ))}
             </View>
             {/* Look: the same segmented control as the Pro welcome's. */}

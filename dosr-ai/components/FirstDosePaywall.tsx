@@ -73,7 +73,7 @@ const TILES: [TileKey, string, string, string][] = [
   ['photo', 'Photo log', '1 A DAY', '10 A DAY'],
   ['stacks', 'Stacks', '2 STACKS', 'UNLIMITED'],
   ['labs', 'Bloodwork', '—', 'LOG + SCAN'],
-  ['accent', 'Accent', 'EMERALD', '5 COLORS'],
+  ['accent', 'Accent', 'PLATINUM', '6 COLORS'],
   ['export', 'Export', '—', 'CSV · JSON'],
 ];
 
@@ -1843,9 +1843,10 @@ function TileArt({ tile, colors, accentKey }: { tile: TileKey; colors: Colors; a
         <>
           {PICKABLE_ACCENTS.map((k) => [k, ACCENTS[k]] as const).map(([k, a], i) => (
             <React.Fragment key={k}>
-              <Circle cx={12 + i * 18} cy={22} r={7} fill={a.base} />
+              {/* Centred on the count, so six fit the 96-wide tile with room for the ring (E24) */}
+              <Circle cx={48 + (i - (PICKABLE_ACCENTS.length - 1) / 2) * 15} cy={22} r={5} fill={a.base} />
               {k === accentKey && (
-                <Circle cx={12 + i * 18} cy={22} r={11} fill="none" stroke={a.base} strokeWidth={1.75} />
+                <Circle cx={48 + (i - (PICKABLE_ACCENTS.length - 1) / 2) * 15} cy={22} r={7.5} fill="none" stroke={a.base} strokeWidth={1.5} />
               )}
             </React.Fragment>
           ))}

@@ -148,6 +148,38 @@
             "foregroundImage": "./assets/images/app-icons/crimson-android-fg.png",
             "backgroundColor": "#000000"
           }
+        },
+        {
+          "name": "Ink",
+          "ios": "./assets/images/app-icons/ink-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/ink-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "name": "Bone",
+          "ios": "./assets/images/app-icons/bone-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/bone-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "name": "RoseGold",
+          "ios": "./assets/images/app-icons/rosegold-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/rosegold-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "name": "Orchid",
+          "ios": "./assets/images/app-icons/orchid-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/orchid-android-fg.png",
+            "backgroundColor": "#000000"
+          }
         }
         ]
       ],

@@ -3,7 +3,7 @@
 // phone B):
 //   1. You're Pro — PRO, a welcome by name, Entry #1 as a logbook line, the
 //      plan and trial end, and what just opened with where it lives.
-//   2. Choose your accent — the five accents with the app previewed in each,
+//   2. Choose your accent — the six accents with the app previewed in each,
 //      and the Look (Dark / Midnight / Light). Applied on "Use".
 //   3. You're set — the Lifts card (Pro tracks more than doses), tomorrow's
 //      Entry #2 with the next site in rotation, the Coach offering to plan
@@ -43,7 +43,7 @@ import { BodyMap, useSitePositions } from './BodyMap';
 import { LogoMark, ProUnlock } from './ProUnlock';
 import ShareCard from './ShareCard';
 import { SyringeStrip, useLastDraw } from './SyringeBody';
-import { AccentDot } from './AccentDot';
+import { AccentDot, accentRows } from './AccentDot';
 import { useTheme } from '../lib/ThemeContext';
 import { inkOn, useOnAccent } from './nutrition/kit';
 import { useOpenMount } from '../lib/useOpenMount';
@@ -380,9 +380,14 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     reduced={reduced}
                   />
 
-                  <View style={{ flexDirection: 'row', gap: SPACE.sm * k }}>
-                    {(PICKABLE_ACCENTS as readonly AccentKey[]).map((key) => (
-                      <AccentDot key={key} accentKey={key} sel={key === tryKey} k={k} onPick={pick} />
+                  {/* Two rows of three, like Settings (E24) */}
+                  <View style={{ gap: SPACE.sm * k }}>
+                    {accentRows(PICKABLE_ACCENTS as readonly AccentKey[]).map((row, r) => (
+                      <View key={r} style={{ flexDirection: 'row', gap: SPACE.sm * k }}>
+                        {row.map((key) => (
+                          <AccentDot key={key} accentKey={key} sel={key === tryKey} k={k} onPick={pick} />
+                        ))}
+                      </View>
                     ))}
                   </View>
 

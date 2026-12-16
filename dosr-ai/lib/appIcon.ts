@@ -19,6 +19,11 @@ const ICON_FOR: Partial<Record<AccentKey, string>> = {
   cyan: 'Cyan',
   amber: 'Amber',
   rose: 'Crimson',
+  // E24: Platinum (the default) wears the store icon.
+  ink: 'Ink',
+  bone: 'Bone',
+  rosegold: 'RoseGold',
+  orchid: 'Orchid',
 };
 
 type IconModule = {

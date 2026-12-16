@@ -49,6 +49,11 @@ const CHARACTER: Record<string, Character> = {
   // E20. Platinum: the new default, the brand's slow even float. Steel: cool and level, a small tilt.
   platinum: { period: 3600, lift: 4, easing: EASE_IN_OUT },
   steel: { period: 3000, lift: 3.4, tilt: 3, easing: Easing.inOut(Easing.quad) },
+  // E24. Ink: steady and sure, a firm short bob. Bone: calm, slow. Rose gold: warm, a small swell. Orchid: a bright, lifted drift.
+  ink: { period: 2800, lift: 3.4, easing: Easing.inOut(Easing.quad) },
+  bone: { period: 4200, lift: 3.6, easing: EASE_IN_OUT },
+  rosegold: { period: 3800, lift: 4, swell: 1.04, easing: EASE_IN_OUT },
+  orchid: { period: 4800, lift: 4.2, sway: 2.4, easing: EASE_IN_OUT },
   // drifts: slower and wider, with a little sideways sway. Dreamy.
   violet: { period: 5200, lift: 4.5, sway: 3.3, easing: EASE_IN_OUT },
   // quick and light: a small fast bob with a slight tilt. Electric.
@@ -191,3 +196,10 @@ export const AccentDot = React.memo(function AccentDot({
     </Pressable>
   );
 });
+
+/** The picker's rows: three accents a row, so each name fits on one line on a small phone (E24). */
+export function accentRows<T>(keys: readonly T[], per = 3): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < keys.length; i += per) rows.push(keys.slice(i, i + per));
+  return rows;
+}
