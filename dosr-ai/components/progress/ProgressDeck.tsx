@@ -35,7 +35,8 @@ import { useProgress } from '../../lib/progress/useProgress';
 import { DOSES_PART, dosesOnSchedule, statusWord, trendSeries, type BladeId, type BladeResult } from '../../lib/progress/score';
 import { BLADE_BLURB } from '../../lib/progress/copy';
 import { prsWithin, summarise } from '../../lib/liftStats';
-import { CheckInSheet, KeepsFlame, PhotoSheet } from './Sheets';
+import { KeepsFlame, PhotoSheet } from './Sheets';
+import { CheckInBox, CheckInRecapSheet } from './CheckInRecap';
 import { photoAddedDay } from '../../lib/lifts';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useSession } from '../../lib/SessionContext';
@@ -546,15 +547,8 @@ export function ProgressHome() {
   const photoDue = !lastPhoto || lastPhoto < dayMinus(today, PHOTO_REST_DAYS);
   const photos = () => router.push('/more/progress-photos' as Href);
   // The weekly check-in is free (C10): for a free account it sits above the Pro card, not dimmed under it.
-  const checkInRow = (
-    <Pressable onPress={() => { haptic('light'); setCheckin(true); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: P.checkedInThisWeek ? kit.line2 : `${kit.accent}66`, backgroundColor: P.checkedInThisWeek ? kit.card : `${kit.accent}14`, padding: SPACE.md }}>
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'CHECKED IN THIS WEEK' : 'WEEKLY CHECK-IN · 30 SEC'}</Text>
-        <Text style={{ fontSize: SIZE.sm, color: kit.text, fontFamily: fonts.regular, marginTop: 2 }}>{P.checkedInThisWeek ? 'Tap to update it.' : 'Weight, waist, a photo, how the week felt.'}</Text>
-      </View>
-      <Text style={{ fontSize: SIZE.sm, ...BOLD, color: P.checkedInThisWeek ? A.muted : kit.accent }}>{P.checkedInThisWeek ? 'Edit' : 'Start ›'}</Text>
-    </Pressable>
-  );
+  // Kuma's recap (E23): free, above the Pro card for a free account (C10).
+  const checkInRow = <CheckInBox checkins={P.checkins} done={P.checkedInThisWeek} onOpen={() => setCheckin(true)} />;
   const doors: { l: string; icon: React.ComponentProps<typeof Icon>['name']; go: Href }[] = [
     { l: 'Timeline', icon: 'clock', go: '/more/progress-timeline' as Href },
     { l: 'Photos', icon: 'camera', go: '/more/progress-photos' as Href },
@@ -603,12 +597,7 @@ export function ProgressHome() {
 
       {win && <AreaWindow c={cards.find((c) => c.id === win)!} onClose={() => setWin(null)} />}
       {checkin && (
-        <CheckInSheet
-          last={lastCheck}
-          editing={P.checkedInThisWeek ? lastCheck : undefined}
-          onSave={(c) => { P.saveCheckIn(c); setCheckin(false); }}
-          onClose={() => setCheckin(false)}
-        />
+        <CheckInRecapSheet checkins={P.checkins} editing={P.checkedInThisWeek ? lastCheck : undefined} onSave={(c) => P.saveCheckIn(c)} onClose={() => setCheckin(false)} />
       )}
       {photoSheet && <PhotoSheet onCompare={() => { if (handoff.current) clearTimeout(handoff.current); handoff.current = setTimeout(() => (lockedNow.current ? unlock() : photos()), MODAL_HANDOFF_MS); }} onClose={() => setPhotoSheet(false)} />}
     </SafeAreaView>
