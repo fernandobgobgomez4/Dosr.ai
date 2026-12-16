@@ -111,7 +111,6 @@ const MUTED = C.muted;
 const ACircle = Animated.createAnimatedComponent(Circle);
 const ALine = Animated.createAnimatedComponent(Line);
 const AG = Animated.createAnimatedComponent(G);
-const AText = Animated.createAnimatedComponent(SvgText);
 
 // ── Per-compound variation ───────────────────────────────────────────────────
 // Every compound gets a deterministic "flavour" from a hash of its name, so two
@@ -261,22 +260,19 @@ function RiseText({
   period: number; delay?: number;
 }) {
   const t = useLoop(period, delay, false);
+  // D25: motion and fade live on a G (translate + opacity), never as animated props on the SVG text:
+  // on the phone those did not apply, so the label sat at y=0 or stacked with others. The text has a
+  // static y0, so even unanimated it draws where it starts.
   const props = useAnimatedProps(() => ({
-    y: y0 + (y1 - y0) * t.value,
+    transform: [{ translateY: (y1 - y0) * t.value }],
     opacity: interpolate(t.value, [0, 0.2, 0.8, 1], [0, 1, 1, 0]),
   }));
   return (
-    <AText
-      animatedProps={props}
-      x={x}
-      textAnchor={anchor}
-      fontSize={size}
-      fontWeight={weight}
-      fill={color}
-      fontFamily={family}
-    >
-      {text}
-    </AText>
+    <AG animatedProps={props}>
+      <SvgText x={x} y={y0} textAnchor={anchor} fontSize={size} fontWeight={weight} fill={color} fontFamily={family}>
+        {text}
+      </SvgText>
+    </AG>
   );
 }
 
@@ -333,10 +329,15 @@ function TickText({ t, index, total, x, y, text, color, size, weight = '800', fa
     const seg = Math.min(total - 1, Math.floor(t.value * total));
     return { opacity: seg === index ? 1 : 0 };
   });
+  // D25: the opacity lives on a G, never on the SVG text itself. On the phone, animated props on a text
+  // node did not apply, so all three numbers drew on top of each other (Ipamorelin "120/180/240").
+  // Starts hidden except the first, so even a frame before the loop runs shows one number.
   return (
-    <AText animatedProps={props} x={x} y={y} textAnchor="start" fontSize={size} fontWeight={weight} fill={color} fontFamily={family}>
-      {text}
-    </AText>
+    <AG animatedProps={props} opacity={index === 0 ? 1 : 0}>
+      <SvgText x={x} y={y} textAnchor="start" fontSize={size} fontWeight={weight} fill={color} fontFamily={family}>
+        {text}
+      </SvgText>
+    </AG>
   );
 }
 
@@ -469,8 +470,9 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
       {[34, 46, 58].map((y, i) => (
         <ThickLine key={y} x1={20} x2={220} y={y} color={C.red} period={1800} delay={i * 240} />
       ))}
-      <SvgText x={120} y={76} textAnchor="middle" fontSize={8} fill={a} fontFamily="Geist-Bold">TISSUE SELECTIVE</SvgText>
-      <SvgText x={120} y={84} textAnchor="middle" fontSize={8.5} fill={MUTED} fontFamily="Geist-Regular">only some receptors bind</SvgText>
+      {/* D25: 12 units apart (was 8), so the two lines never touch */}
+      <SvgText x={120} y={73} textAnchor="middle" fontSize={8} fill={a} fontFamily="Geist-Bold">TISSUE SELECTIVE</SvgText>
+      <SvgText x={120} y={85} textAnchor="middle" fontSize={8.5} fill={MUTED} fontFamily="Geist-Regular">only some receptors bind</SvgText>
     </>
   ),
 
@@ -488,7 +490,7 @@ const DIAGRAMS: Record<string, React.FC<{ a: string }>> = {
         <SvgText x={0} y={0} fontSize={11} fontWeight="800" fill={a} fontFamily="Geist-Bold">IGF-1</SvgText>
       </G>
       {/* IGF-1 ticks up 120 → 180 → 240 */}
-      <TickNumber x={170} y={64} period={2400} values={[{ text: '120', color: '#fff' }, { text: '180', color: '#fff' }, { text: '240', color: a }]} />
+      <TickNumber x={170} y={68} period={2400} values={[{ text: '120', color: '#fff' }, { text: '180', color: '#fff' }, { text: '240', color: a }]} />
       <FadeG o0={0.3} o1={1} period={2400}>
         <Path d="M210 54 L216 48 L222 54" stroke={a} strokeWidth={2} strokeLinecap="round" fill="none" />
       </FadeG>

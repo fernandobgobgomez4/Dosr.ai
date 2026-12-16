@@ -39,7 +39,8 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.md, paddingVertical: SPACE.md, borderTopWidth: 1, borderTopColor: colors.border }}>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.kicker, color: colors.mutedHi, width: 92 }}>
+      {/* D25: the label wraps by word at large text instead of clipping to "ON SCHE…"; minWidth keeps the value column aligned. */}
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ ...TYPE.kicker, color: colors.mutedHi, minWidth: 92, maxWidth: '40%' }}>
         {label}
       </Text>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, minWidth: 0, ...NUM, fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>
@@ -80,7 +81,7 @@ export function RunCard({ compound }: { compound: string }) {
     <View style={[{ borderWidth: 1, borderRadius: RADIUS.lg, paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: hasFacts ? SPACE.xs : SPACE.lg }, depth.card]}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>Since you started</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flex: 1, minWidth: 0, textAlign: 'right', ...TYPE.rowSub, ...NUM, color: colors.mutedHi }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ flex: 1, minWidth: 0, textAlign: 'right', ...TYPE.rowSub, ...NUM, color: colors.mutedHi }}>
           {`${head} · ${run.stack.name}`}
         </Text>
       </View>

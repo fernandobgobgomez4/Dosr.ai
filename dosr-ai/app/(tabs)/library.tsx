@@ -583,7 +583,12 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                   letterSpacing: -0.55,
                 }}
               >
-                {compound.name}
+                {/* D25: a bracketed second name (e.g. "(Methandrostenolone)") is one long word; one size down it
+                    fits the title row at large text on a narrow phone instead of running past the edge. */}
+                {(() => {
+                  const m = /^(.+?) (\(.+\))$/.exec(compound.name);
+                  return m ? <>{m[1]} <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg }}>{m[2]}</Text></> : compound.name;
+                })()}
               </Text>
               {rated && (
                 <View

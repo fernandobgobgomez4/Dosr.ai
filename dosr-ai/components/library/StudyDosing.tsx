@@ -29,11 +29,13 @@ function Row({ r, first, accent }: { r: StudyRow; first: boolean; accent: string
           onPress={() => { Linking.openURL(sourceUrl(r.source)).catch(() => {}); }}
           accessibilityRole="link"
           accessibilityLabel={`Open source: ${sourceLabel(r.source)}`}
-          hitSlop={{ left: 8, right: 8 }}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, alignSelf: 'flex-start', minHeight: 44 }}
+          style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', minHeight: 44 }}
         >
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: accent }}>{sourceLabel(r.source)}</Text>
-          <Icon name="share" size={12} color={accent} strokeWidth={2.2} />
+          {/* D25: the label wraps inside the row; the icon keeps a fixed 44pt box at the right edge, never pushed off-screen. */}
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: accent, flex: 1, minWidth: 0 }}>{sourceLabel(r.source)}</Text>
+          <View style={{ width: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
+            <Icon name="share" size={12} color={accent} strokeWidth={2.2} />
+          </View>
         </Pressable>
       </View>
     </View>
