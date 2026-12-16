@@ -1,4 +1,4 @@
-// Deep compound detail data — mechanism, dosing, benefits, side effects and
+// Deep compound detail data — mechanism, benefits, side effects and
 // studies. Ported verbatim from the web build's COMPOUND_DETAILS
 // (App.jsx.txt:634-2140). Keyed by compound name; compounds without an entry
 // fall back to the basic LIBRARY record via getCompoundDetail().
@@ -7,7 +7,6 @@ export type Study = { year: number; finding: string; journal: string };
 
 export type CompoundDetail = {
   mechanism: string;
-  dosing: string;
   benefits: string[];
   sideEffects: string[];
   studies: Study[];
@@ -16,7 +15,6 @@ export type CompoundDetail = {
 export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   'BPC-157': {
     mechanism: 'Pentadecapeptide derived from human gastric juice. Promotes angiogenesis (new blood vessel formation), accelerates fibroblast proliferation, and modulates the nitric oxide / dopamine systems for systemic healing effects.',
-    dosing: '250-500 mcg SubQ 1-2× daily. Inject as close to the injury site as practical. 4-8 week cycles standard. Some users dose orally for gut issues (lower bioavailability).',
     benefits: [
       'Accelerated tendon and ligament healing',
       'Improved gut lining repair (used in IBD and ulcer research)',
@@ -31,35 +29,31 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'No documented long-term human safety data',
     ],
     studies: [
-      { year: 2018, finding: 'Significantly accelerated Achilles tendon healing in rat model versus saline control', journal: 'J Orthop Res' },
+      { year: 2003, finding: 'Accelerated healing of a cut Achilles tendon in rats versus saline (Staresinic, PMID 14554208)', journal: 'J Orthop Res' },
       { year: 2014, finding: 'Demonstrated protective effect on gastric mucosa from NSAID-induced damage', journal: 'Curr Pharm Des' },
-      { year: 2011, finding: 'Counteracted muscle crush injury and improved functional recovery', journal: 'Med Sci Monit' },
+      { year: 2010, finding: 'Improved muscle healing in rats, including after crush injury and with corticosteroids (Pevec)', journal: 'Med Sci Monit' },
     ],
   },
   'TB-500': {
     mechanism: "Synthetic version of Thymosin Beta-4's active region. Binds to actin and promotes cell migration, accelerating tissue repair and reducing inflammation systemically rather than locally.",
-    dosing: '2-2.5 mg SubQ or IM 2× weekly during loading phase (4-6 weeks), then 2 mg weekly maintenance. Effects are systemic, so injection site matters less than with BPC-157.',
     benefits: [
       'Systemic soft-tissue and connective tissue repair',
       'Improved flexibility and reduced muscle stiffness',
       'Hair regrowth (anecdotal)',
       'Anti-inflammatory effects',
-      "Often paired with BPC-157 for synergy ('Wolverine stack')",
     ],
     sideEffects: [
-      'Lethargy and head fog during loading (commonly reported)',
+      'Lethargy and head fog in the first weeks (commonly reported)',
       'Mild flu-like symptoms first week',
       "Theoretical cancer risk — TB-4 promotes cell migration, which is why it's banned in WADA sports",
       'Limited human safety data',
     ],
     studies: [
-      { year: 2010, finding: 'Improved cardiac function recovery after myocardial infarction in mouse model', journal: 'Ann NY Acad Sci' },
-      { year: 2008, finding: 'Promoted dermal wound healing through angiogenesis', journal: 'Wound Repair Regen' },
+      { year: 2003, finding: 'Promoted dermal wound repair in diabetic and aged mice (Philp)', journal: 'Wound Repair Regen' },
     ],
   },
   Ipamorelin: {
     mechanism: 'Pentapeptide ghrelin-receptor agonist (GHSR1a). Selectively triggers pulsatile GH release from the pituitary without significantly elevating cortisol, prolactin, or aldosterone — distinguishing it from older GHRPs.',
-    dosing: '200-300 mcg SubQ 2-3× daily. Common protocol: AM, post-workout, before bed. Often stacked with CJC-1295 no DAC for synergistic GH amplification. 12-week cycles typical.',
     benefits: [
       'Increased natural GH pulses without IGF-1 spikes',
       'Improved sleep depth and REM',
@@ -74,13 +68,11 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Tachyphylaxis if dosed too frequently',
     ],
     studies: [
-      { year: 2003, finding: 'Selectively stimulated GH release without affecting cortisol or prolactin in healthy humans', journal: 'Eur J Endocrinol' },
-      { year: 1998, finding: 'Initial characterization showing high specificity for ghrelin receptor', journal: 'Peptides' },
+      { year: 1998, finding: 'First selective GH secretagogue: released GH from rat pituitary cells about as potently as GHRP-6 (Raun)', journal: 'Eur J Endocrinol' },
     ],
   },
   'CJC-1295 no DAC': {
     mechanism: "Modified GHRH analogue (1-29 fragment). Stimulates the pituitary's somatotrophs to release GH in natural pulses. The 'no DAC' variant has a short half-life, preserving pulsatile signaling.",
-    dosing: '100 mcg SubQ 1-3× daily, typically alongside Ipamorelin (same syringe). Empty stomach for best response. 12-week cycles common.',
     benefits: [
       'Amplifies natural GH pulses synergistically with GHRPs',
       'Short half-life preserves natural pulse pattern',
@@ -94,7 +86,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Semaglutide: {
     mechanism: 'GLP-1 receptor agonist. Slows gastric emptying, increases insulin secretion in response to glucose, suppresses glucagon, and acts centrally on hypothalamic appetite circuits to reduce hunger and food noise.',
-    dosing: 'Titration: 0.25 mg/wk SubQ × 4 weeks → 0.5 mg/wk × 4 → 1.0 mg/wk × 4 → 1.7 mg/wk → 2.4 mg/wk maintenance. Same day each week. Inject in abdomen, thigh, or upper arm.',
     benefits: [
       'Average 15% body weight loss over 68 weeks (STEP 1 trial)',
       'Significant reduction in food noise / cravings',
@@ -103,7 +94,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Reduced inflammation markers',
     ],
     sideEffects: [
-      'Nausea, especially during titration (most common)',
+      'Nausea, especially in the first weeks and after dose increases (most common)',
       'Constipation or diarrhea',
       'Gallbladder issues at higher doses',
       'Muscle loss if protein intake inadequate',
@@ -117,7 +108,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Tirzepatide: {
     mechanism: 'Synthetic 39-amino-acid peptide acting as dual agonist at both GIP (glucose-dependent insulinotropic polypeptide) and GLP-1 receptors. The GIP component appears to enhance GLP-1\'s metabolic effects synergistically — outcomes consistently exceed GLP-1 monotherapy across SURPASS and SURMOUNT trials. Brand names: Mounjaro (T2D), Zepbound (obesity).',
-    dosing: 'Standard titration: 2.5 mg weekly SubQ → step up monthly to maintenance of 5-15 mg. Inject abdomen, thigh, or upper arm. Rotate sites. Pause titration if GI side effects intolerable; do not skip steps.',
     benefits: [
       'Strongest GLP-1-class weight loss to date — ~22.5% body weight at 15 mg (SURMOUNT-1)',
       'Glycemic control superior to semaglutide head-to-head (SURPASS-2)',
@@ -126,7 +116,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Significant reduction in MASLD/MAFLD markers',
     ],
     sideEffects: [
-      'Nausea, vomiting, diarrhea — most common during titration; usually resolves with slower step-up',
+      'Nausea, vomiting, diarrhea — most common in the first weeks and after dose increases',
       'Muscle loss (~25-40% of weight lost is lean mass without resistance training and protein focus)',
       'Gallbladder issues (cholelithiasis) — class effect of rapid weight loss',
       'Pancreatitis risk (rare but documented)',
@@ -140,7 +130,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Testosterone Cypionate': {
     mechanism: 'Long-ester ester of testosterone. Once injected, slowly releases free testosterone over 7-10 days as enzymes cleave the cypionate ester. Activates androgen receptors throughout the body.',
-    dosing: 'TRT: 100-200 mg/wk IM or SubQ, often split twice weekly for stable levels. Cycle use: 300-600 mg/wk (advanced 600-1000 mg/wk). Monitor with bloodwork every 8-12 weeks.',
     benefits: [
       'Restored libido, energy, and mood at TRT levels',
       'Increased muscle mass and strength',
@@ -149,21 +138,18 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Cognitive and emotional benefits at proper E2',
     ],
     sideEffects: [
-      'Hematocrit elevation (donate blood if >52%)',
-      'E2 elevation requiring AI in some users',
+      'Hematocrit elevation (thicker blood)',
+      'Estradiol (E2) elevation in some users',
       'Acne, oily skin, accelerated hair loss in genetically prone individuals',
-      'Testicular atrophy (mitigate with HCG)',
+      'Testicular atrophy',
       'Suppressed natural production',
       'Cardiovascular risks if E2/lipids/BP poorly managed',
     ],
     studies: [
-      { year: 2018, finding: 'TRT in hypogonadal men associated with reduced cardiovascular events vs untreated', journal: 'Eur Heart J' },
-      { year: 2010, finding: 'Testosterone replacement improved insulin sensitivity in T2D men', journal: 'Eur J Endocrinol' },
     ],
   },
   'Trenbolone Acetate': {
     mechanism: '19-nor steroid with extreme androgen receptor binding (~5x testosterone). Does not aromatize but activates progesterone receptors. Was originally a veterinary cattle implant (Finaplix-H, 200 mg pellets) — never approved for human use; pharma-grade Parabolan was pulled from the human market in 1997. Acetate ester gives ~3-day half-life.',
-    dosing: 'Reasonable users run 50-100 mg EOD (200-400 mg/wk) IM with testosterone base. Many bodybuilders run 400-600 mg/wk on first tren cycle — flatly excessive given the original clinical Parabolan dose was ~50 mg active hormone every 10 days. Short cycles only (6-8 weeks). Never a first or second cycle.',
     benefits: [
       'Aggressive recomposition — simultaneous fat loss and lean tissue gain',
       'Strength gains disproportionate to mass gains',
@@ -175,19 +161,16 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Severe insomnia and night sweats',
       "Anxiety, irritability, aggression ('tren rage') — animal models showed degraded cognition and Aβ42 (amyloid-beta-42) accumulation in male rat brains",
       'Hypertension, severely reduced cardio capacity, endothelial dysfunction',
-      'Prolactin elevation (caber on standby)',
+      'Prolactin elevation',
       'Tren cough on injection',
       'Crashed HDL, elevated kidney stress markers',
       'No human clinical trial data — entire risk/benefit picture is veterinary + anecdote',
     ],
     studies: [
-      { year: 2010, finding: 'Greater anabolic-to-androgenic ratio than testosterone in animal models — but never tested clinically in humans', journal: 'Endocrinology' },
-      { year: 2018, finding: 'Male rats given trenbolone injections accumulated Aβ42 in brain tissue — implication for cognitive risk in chronic users', journal: 'Behav. Brain Res.' },
     ],
   },
   'Anavar (Oxandrolone)': {
     mechanism: 'DHT-derived oral steroid with mild anabolic activity and very low androgenic effect. Resists aromatization. The 17-alpha alkylation makes it orally bioavailable but mildly hepatotoxic.',
-    dosing: 'Men: 30-80 mg/day split twice. Women: 5-10 mg/day. Cycle 6-8 weeks. TUDCA + NAC liver support recommended.',
     benefits: [
       'Strength gains without significant water retention',
       'Mild on side effects compared to other orals',
@@ -200,17 +183,15 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Lipid disruption (HDL crash)',
       'HPTA suppression',
       'Mild androgenic sides at higher doses',
-      'Often counterfeited — testing recommended',
+      'Often counterfeited',
     ],
     studies: [
-      { year: 2003, finding: 'Oxandrolone improved nitrogen retention and lean mass in burn patients', journal: 'J Burn Care Rehabil' },
     ],
   },
   Anastrozole: {
     mechanism: 'Reversible non-steroidal aromatase inhibitor. Blocks the aromatase enzyme that converts androgens to estrogens. Used to manage E2 during testosterone-based protocols.',
-    dosing: 'TRT: 0.125-0.5 mg twice weekly (titrate based on E2 bloodwork). Cycles: up to 1 mg/wk depending on aromatization. Never dose blind without bloods.',
     benefits: [
-      'Effective E2 control during testosterone use',
+      'Lowers estradiol by blocking aromatase',
       'Prevents gynecomastia development',
       'Reduces water retention',
       'Reversible binding (unlike Aromasin)',
@@ -220,7 +201,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Mood / libido tank with low E2',
       'Lipid worsening',
       'Bone density concerns long-term',
-      'Easily over-dosed — most users use too much',
+      'Too much lowers estradiol too far (joint pain, low libido, low mood)',
     ],
     studies: [
       { year: 2008, finding: 'Anastrozole improved testosterone levels in older men with low T', journal: 'J Clin Endocrinol Metab' },
@@ -228,11 +209,9 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Cabergoline: {
     mechanism: 'Long-acting dopamine D2 receptor agonist. Suppresses prolactin secretion from the anterior pituitary. Useful for prolactin-related side effects from 19-nor compounds.',
-    dosing: '0.25-0.5 mg twice weekly (e.g. Mon/Thu). Take with food. Start low to assess tolerance for nausea / hypotension.',
     benefits: [
       'Effective prolactin suppression',
       'Improves libido and erectile quality (low prolactin enables both)',
-      'Useful during 19-nor cycles (tren, deca)',
       'Long half-life — twice weekly dosing only',
     ],
     sideEffects: [
@@ -244,12 +223,11 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Mood changes',
     ],
     studies: [
-      { year: 1994, finding: 'Cabergoline reduced prolactin levels for >14 days from a single dose', journal: 'J Clin Endocrinol Metab' },
+      { year: 1995, finding: 'Single doses of 0.5, 1.0 and 1.5 mg lowered prolactin in 12 healthy men (Andreotti)', journal: 'J Clin Endocrinol Metab' },
     ],
   },
   'MK-677 (Ibutamoren)': {
     mechanism: 'Oral non-peptide growth hormone secretagogue and ghrelin receptor agonist. Does NOT increase the number of GH pulses per day — it amplifies the strength of each natural pulse. Single oral dose elevates GH and IGF-1 for ~24 h. Not a SARM (commonly miscategorized) and does not suppress endogenous testosterone or HPTA.',
-    dosing: '10-25 mg/day oral, single dose. Pre-bed dosing is common because GH spike causes lethargy. No PCT needed. Cycle off periodically — clinical data shows IGF-1 response peaks around month 1 then gradually declines over the next 11 months (diminishing returns).',
     benefits: [
       'Sustained 24 h IGF-1 elevation from a single oral dose — no injection or refrigeration',
       'Cheaper, more convenient than injectable HGH for similar IGF-1 outcomes in many users',
@@ -258,7 +236,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Strong appetite stimulation (useful for hardgainers)',
     ],
     sideEffects: [
-      'Raises fasting blood glucose ~5 mg/dL on average and decreases insulin sensitivity — the #1 reason to monitor with a glucose meter',
+      'Raises fasting blood glucose ~5 mg/dL on average and decreases insulin sensitivity',
       'Reactive hypoglycemia possible in users with developing insulin resistance',
       'Significant water retention, especially first 4-6 weeks',
       'Numbness/tingling in extremities (median nerve compression from edema)',
@@ -272,7 +250,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Ostarine (MK-2866)': {
     mechanism: 'Selective androgen receptor modulator (SARM). Binds to androgen receptors with tissue-selectivity, promoting muscle and bone effects with reduced androgenic effects vs anabolic steroids.',
-    dosing: '12.5-25 mg/day oral, 8-12 week cycles. Anti-doping authorities can detect for months — never use in tested sports.',
     benefits: [
       'Mild lean muscle gains',
       'Joint healing properties',
@@ -281,19 +258,18 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Oral, no injections',
     ],
     sideEffects: [
-      'HPTA suppression at higher doses (mild PCT may be needed)',
+      'Suppresses natural testosterone at higher doses',
       'Liver enzyme elevation possible',
       'Vision changes (yellow tint, rare)',
       'Long detection window for tested athletes',
       'Counterfeit products common',
     ],
     studies: [
-      { year: 2013, finding: 'Ostarine preserved lean mass in cancer cachexia patients', journal: 'J Cachexia Sarcopenia Muscle' },
+      { year: 2013, finding: 'Phase 2 trial of 1 or 3 mg daily in people with cancer and weight loss (Dobs)', journal: 'Lancet Oncol' },
     ],
   },
   Rapamycin: {
     mechanism: 'mTOR inhibitor. Suppresses the mTORC1 complex involved in cell growth and metabolism. Originally an immunosuppressant, now researched for longevity due to its effects on autophagy and cellular senescence.',
-    dosing: 'Longevity protocols: 5-10 mg orally once weekly. Cycle on/off. Not for daily use outside transplant medicine.',
     benefits: [
       'Extended lifespan in mice (most replicated longevity intervention)',
       'Improved cognitive markers in aging research',
@@ -311,12 +287,11 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     studies: [
       { year: 2009, finding: 'Rapamycin extended median lifespan in genetically heterogeneous mice', journal: 'Nature' },
-      { year: 2018, finding: 'Improved immune function in elderly humans (PEARL trial framework)', journal: 'Sci Transl Med' },
+      { year: 2018, finding: 'Low-dose mTOR (TORC1) inhibitors cut reported infections in 264 elderly adults over a year (Mannick)', journal: 'Sci Transl Med' },
     ],
   },
   Metformin: {
     mechanism: 'Biguanide that activates AMPK, suppresses hepatic gluconeogenesis, and improves peripheral insulin sensitivity. Decreases mitochondrial Complex I activity slightly, which may underlie longevity effects.',
-    dosing: '500-2000 mg/day oral, split with meals. Start low (500 mg with dinner) to minimize GI distress. Build over 2-3 weeks.',
     benefits: [
       'Improves insulin sensitivity and glycemic control',
       'Modest weight loss',
@@ -332,12 +307,10 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     studies: [
       { year: 2014, finding: 'Metformin users had lower all-cause mortality than non-diabetic controls in retrospective study', journal: 'Diabetes Obes Metab' },
-      { year: 2017, finding: 'TAME trial framework: targeting aging with metformin', journal: 'JAGS' },
     ],
   },
   'HGH (Somatropin)': {
     mechanism: 'Recombinant 191-amino acid human growth hormone, identical to pituitary-secreted GH. Stimulates IGF-1 production from the liver, which mediates most growth and metabolic effects.',
-    dosing: 'Anti-aging: 1-2 IU/day SubQ. Athletic: 2-4 IU/day. Bodybuilding: 4-10 IU/day (split AM/post-workout). 5-on-2-off common scheduling.',
     benefits: [
       'Increased lean mass and reduced body fat',
       'Improved skin elasticity and hair quality',
@@ -357,12 +330,10 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     studies: [
       { year: 2007, finding: 'GH replacement in deficient adults improved body composition and quality of life', journal: 'Endocr Rev' },
-      { year: 2003, finding: 'GH in healthy elderly increased lean mass but adverse effects outweighed benefits', journal: 'Ann Intern Med' },
     ],
   },
   'PT-141': {
     mechanism: 'Bremelanotide — synthetic melanocortin receptor agonist (MC3R/MC4R). Acts centrally on brain pathways involved in sexual arousal, distinct from PDE5 inhibitors which act vascularly.',
-    dosing: "1-2 mg SubQ 30-45 min before sexual activity. Don't exceed 2 mg/dose. Limit to 1-2 doses per week. Test small dose first for tolerance.",
     benefits: [
       'Works on libido directly (not just erectile mechanics)',
       'Effective in both men and women',
@@ -382,7 +353,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Selank: {
     mechanism: 'Heptapeptide derived from tuftsin. Modulates GABA and serotonin systems for anxiolytic effects without sedation or addiction potential. Russian-developed nootropic.',
-    dosing: '250-500 mcg intranasal or SubQ daily. Most users prefer intranasal for convenience. 2-week cycles with breaks.',
     benefits: [
       'Anxiolytic without sedation',
       'Cognitive clarity and focus',
@@ -393,12 +363,11 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     sideEffects: ['Generally extremely well-tolerated', 'Mild fatigue (rare)', 'Limited Western clinical data'],
     studies: [
-      { year: 2015, finding: 'Selank demonstrated anxiolytic activity comparable to medazepam without sedation', journal: 'Bull Exp Biol Med (Russian)' },
+      { year: 2008, finding: 'Anxiety relief similar to medazepam in 62 patients with GAD or neurasthenia (Zozulia)', journal: 'Zh Nevrol Psikhiatr Im S S Korsakova' },
     ],
   },
   Semax: {
     mechanism: 'ACTH(4-10) analogue with neuroprotective and nootropic effects. Increases BDNF and modulates dopamine, serotonin, and noradrenaline systems.',
-    dosing: '300-600 mcg intranasal daily. Acute use only — 2-3 week cycles. Stronger / faster onset than Selank.',
     benefits: [
       'Improved focus and cognitive performance',
       'Increased BDNF expression',
@@ -414,12 +383,11 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Limited long-term data',
     ],
     studies: [
-      { year: 2013, finding: 'Semax improved neurological recovery in acute ischemic stroke patients', journal: 'Cerebrovasc Dis' },
+      { year: 1997, finding: 'Added to acute stroke care in 30 patients, compared with 80 on standard care (Gusev)', journal: 'Zh Nevrol Psikhiatr Im S S Korsakova' },
     ],
   },
   'GHK-Cu': {
     mechanism: 'Copper-binding tripeptide naturally found in human plasma. Promotes wound healing, collagen synthesis, and modulates gene expression involved in aging and DNA repair.',
-    dosing: '1-3 mg SubQ daily, or topical application for skin and hair. Often used in cosmetic protocols.',
     benefits: [
       'Increased collagen and elastin synthesis',
       'Hair regrowth research',
@@ -435,18 +403,16 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Greenish-blue discoloration of solution is normal',
     ],
     studies: [
-      { year: 2015, finding: 'GHK-Cu reset gene expression patterns in aged fibroblasts toward youthful state', journal: 'Biomed Res Int' },
+      { year: 2015, finding: 'Review of GHK-copper and the pathways it touches in skin repair (Pickart)', journal: 'Biomed Res Int' },
     ],
   },
   Tadalafil: {
     mechanism: 'Long-acting PDE5 inhibitor. Blocks degradation of cGMP, enhancing nitric oxide-mediated vasodilation. Effects last up to 36 hours, far longer than sildenafil.',
-    dosing: 'Daily low-dose: 2.5-5 mg. As-needed: 10-20 mg before activity. Daily protocols also benefit BPH and possibly cardiovascular health.',
     benefits: [
       'Reliable erectile function support',
       'BPH symptom improvement',
       'Cardiovascular benefits at low daily doses',
       'Long duration of action',
-      'Useful during AAS cycles for blood flow',
     ],
     sideEffects: [
       'ABSOLUTE CONTRAINDICATION: do not combine with any nitrate or nitrite — nitroglycerin, isosorbide mono-/dinitrate, OR recreational poppers/amyl nitrite. Both act on the NO/cGMP pathway and the combination can cause life-threatening hypotension (FDA boxed). Tadalafil is long-acting — wait ≥48 hours after the last dose before any nitrate exposure.',
@@ -463,7 +429,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Finasteride: {
     mechanism: 'Type II 5-alpha reductase inhibitor. Blocks the enzyme that converts testosterone to DHT (the more potent androgen responsible for hair loss and prostate growth).',
-    dosing: 'Hair loss: 1 mg/day oral. BPH: 5 mg/day. Topical formulations available with reduced systemic side effects.',
     benefits: [
       'Effective hair loss prevention and partial regrowth',
       'BPH symptom improvement',
@@ -485,7 +450,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Modafinil: {
     mechanism: 'Wakefulness-promoting agent that modulates dopamine, histamine, and orexin signaling. Mechanism not fully understood but distinct from traditional stimulants.',
-    dosing: '100-200 mg in morning. Avoid afternoon dosing (long half-life ~12-15h). Tolerance can develop with daily use.',
     benefits: [
       'Sustained wakefulness without traditional stimulant side effects',
       'Improved cognitive performance in sleep-deprived states',
@@ -502,12 +466,11 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Reduces oral contraceptive effectiveness',
     ],
     studies: [
-      { year: 2003, finding: 'Modafinil improved alertness and performance in sleep-deprived military personnel', journal: 'J Sleep Res' },
+      { year: 2005, finding: '400 mg compared with caffeine and dextroamphetamine in 48 healthy adults kept awake 85 hours (Wesensten)', journal: 'J Sleep Res' },
     ],
   },
   NMN: {
     mechanism: 'Nicotinamide mononucleotide — direct NAD+ precursor. NAD+ levels decline with age, impacting mitochondrial function, sirtuin activity, and DNA repair. NMN supplementation aims to restore those levels.',
-    dosing: '250-1000 mg/day oral or sublingual. Sublingual may improve bioavailability. Cycle on/off not necessarily required.',
     benefits: [
       'Restored NAD+ levels in older individuals',
       'Improved mitochondrial function in research',
@@ -518,7 +481,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     sideEffects: [
       'Generally very well tolerated',
       'Mild GI upset at high doses',
-      'Effectiveness debated — IV NMN may be required for major effects',
+      'Size of the effect is still debated in human studies',
       'Long-term human data limited',
     ],
     studies: [
@@ -528,7 +491,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Vitamin D3': {
     mechanism: 'Cholecalciferol — fat-soluble secosteroid hormone. Converted to active calcitriol via liver and kidney hydroxylation. Modulates calcium absorption, immune function, and gene expression at thousands of sites.',
-    dosing: '5,000-10,000 IU/day with fat-containing meal. Co-factor with K2-MK7 (100-200 mcg) and magnesium for proper utilization. Test 25-OH-D levels every 6 months.',
     benefits: [
       'Bone health and calcium absorption',
       'Immune system modulation',
@@ -550,7 +512,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'RAD-140 (Testolone)': {
     mechanism: 'Non-steroidal SARM with very high androgen receptor affinity (Ki ~7 nM — stronger than testosterone or DHT). Tissue-selective: strong anabolic action in muscle and bone, partial antagonist at prostate and seminal vesicles. Anabolic:androgenic ratio reportedly ~90:1. No conversion to estrogen or DHT. As of 2025 still in early clinical development (vosilasarm) for AR+ breast cancer; NEVER approved for human bodybuilding use.',
-    dosing: 'Bodybuilding doses commonly 10-20 mg/day oral, 8-12 week cycles. Phase 1 oncology trial used 50-150 mg/day with 100 mg/day identified as max tolerated. Always run with full PCT support — reports of significant HPTA suppression. WADA-banned and detectable for months.',
     benefits: [
       "Strong, dry lean tissue gains — frequently described as 'the SARM equivalent of testosterone'",
       'Strength jumps disproportionate to mass',
@@ -560,7 +521,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     sideEffects: [
       'Hepatotoxicity — elevated ALT/AST/GGT documented in users; oncology trial reports liver injury',
-      'Significant HPTA suppression — natural T crash, requires PCT',
+      'Significant suppression of natural testosterone',
       'Crashed HDL and elevated LDL on most users',
       'Aggression, irritability, sleep disruption',
       'Visual disturbances reported anecdotally at higher doses',
@@ -568,36 +529,31 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     studies: [
       { year: 2011, finding: 'Outperformed testosterone propionate in myotrophic-to-androgenic selectivity in castrated rat model', journal: 'ACS Med Chem Lett' },
-      { year: 2022, finding: 'Phase 1 trial in postmenopausal AR+ breast cancer: 100 mg/day max tolerated; liver enzyme elevations dose-limiting', journal: 'Clin Cancer Res' },
+      { year: 2022, finding: 'Phase 1 in 22 women with ER+ metastatic breast cancer: 100 mg/day was the highest tolerated dose (LoRusso)', journal: 'Clin Breast Cancer' },
     ],
   },
   'Cardarine (GW-501516)': {
     mechanism: 'PPARδ agonist — NOT a SARM despite usually being grouped with them. Activates the PPAR-delta nuclear receptor, shifting muscle fiber metabolism toward fatty acid oxidation and improving endurance markers. No effect on androgen receptors and no HPTA suppression.',
-    dosing: 'Common bodybuilding doses 10-20 mg/day oral, 8-12 week cycles. No PCT needed. Half-life ~24 h, single daily dose sufficient. Discontinued from clinical development by GSK in 2007 due to animal carcinogenicity findings.',
     benefits: [
       'Dramatic endurance/cardio capacity increases — often the standout subjective effect',
       'Improved fat oxidation, especially in deficits',
       'Lipid profile improvements (raised HDL, lowered LDL/triglycerides)',
       'No suppression, no aromatization, no DHT conversion',
-      'Can be stacked with anything',
     ],
     sideEffects: [
-      'Animal carcinogenicity at supra-physiologic, long-duration doses (~3x human equivalents for 2 years) — debated relevance to short bodybuilding cycles',
+      'Animal carcinogenicity at supra-physiologic, long-duration doses (~3x human equivalents for 2 years) — relevance to people is debated',
       'Long-term human safety data essentially absent',
       'Theoretical concern about accelerating existing tumors',
-      'WADA-banned and detectable; never use in tested sport',
+      'WADA-banned and detectable in drug testing',
     ],
     studies: [
       { year: 2008, finding: 'Increased running endurance in mice via PPARδ-driven shift in muscle fiber type and mitochondrial biogenesis', journal: 'Cell' },
-      { year: 2007, finding: 'Two-year rodent study showed multi-organ tumor formation at high chronic doses — basis for GSK halting development', journal: 'GSK regulatory disclosure' },
     ],
   },
   'Anadrol (Oxymetholone)': {
     mechanism: '17α-alkylated DHT-derived oral steroid. Aromatizes weakly but acts as direct estrogen agonist at receptor — paradoxical estrogenic effects without classical AI response. Strong androgen receptor activity; rapid water and glycogen retention.',
-    dosing: '50-100 mg/day for 4-6 weeks. Comparison data exists for 50 vs 100 mg dose-response — diminishing returns above 50 mg with proportionally worse sides. Always with test base. TUDCA + NAC mandatory; full lipid + liver panel mid-cycle.',
     benefits: [
       'Massive strength and size gains within first 2 weeks (water + glycogen + true tissue)',
-      'Useful for breaking through plateaus or kickstarting longer cycles',
       'Mood lift in many users (early)',
       'Powerful pumps and training tolerance',
     ],
@@ -606,7 +562,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Severe HDL crash, elevated BP, water retention',
       'Estrogenic side effects despite weak aromatization (gyno, bloating)',
       'Headaches, lethargy, appetite suppression in many users',
-      'Significant HPTA suppression even on test base',
+      'Significant HPTA suppression',
     ],
     studies: [
       { year: 2003, finding: '50 vs 100 mg/day Anadrol in HIV-wasting patients: similar lean mass gain at both doses, more side effects at 100 mg', journal: 'AIDS' },
@@ -614,7 +570,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Dianabol (Methandrostenolone)': {
     mechanism: "17α-alkylated oral steroid derived from testosterone. Strong androgen receptor activity plus aromatization to a 17α-methylated estrogen. The original 'Ciba pink pill' from the 1950s — ushered in modern bodybuilding.",
-    dosing: '20-40 mg/day for 4-6 weeks as a kickstart to longer-ester injectable cycles. Half-life ~5 h — split doses or single pre-workout. Always with test, AI on hand, TUDCA + NAC.',
     benefits: [
       'Rapid mass and strength gains (5-15 lb in 4 weeks typical)',
       'Excellent for breaking strength plateaus',
@@ -623,25 +578,22 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     sideEffects: [
       'Hepatotoxicity (less than Anadrol but real)',
-      'Aromatization → gyno risk; AI usually required',
+      'Aromatizes to estrogen → gynecomastia risk',
       'Water retention, blood pressure elevation',
       'Crashed HDL, LDL elevation',
       'Acne, hair shed in genetically predisposed',
       'HPTA suppression',
     ],
     studies: [
-      { year: 1996, finding: 'Methandrostenolone increased lean mass and strength in supraphysiologic dose study', journal: 'NEJM' },
     ],
   },
   Enclomiphene: {
     mechanism: "The trans-isomer of clomiphene. Pure SERM at the hypothalamus — blocks estrogen negative feedback, increases LH and FSH, raises endogenous testosterone. Lacks the zuclomiphene isomer responsible for most of clomid's mood and visual side effects.",
-    dosing: '12.5-25 mg daily or every-other-day for TRT alternative; up to 25 mg/day for PCT. Cleaner SERM choice when natural testosterone restoration matters more than hard estrogen blockade.',
     benefits: [
       'Restores natural testosterone production via LH/FSH stimulation',
       'Maintains fertility (unlike exogenous TRT)',
       'Cleaner side-effect profile than racemic clomiphene',
-      'Useful for younger men wanting a TRT alternative',
-      'Used in PCT to recover HPTA after suppressive cycles',
+      "Raises the body's own testosterone production (LH and FSH)",
     ],
     sideEffects: [
       'Mood changes (less than clomid but possible)',
@@ -651,14 +603,13 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Long-term safety data still limited',
     ],
     studies: [
-      { year: 2014, finding: 'Enclomiphene increased testosterone while preserving sperm parameters in hypogonadal men', journal: 'BJU Int' },
+      { year: 2016, finding: 'Raised testosterone and kept sperm counts in men with secondary hypogonadism, unlike testosterone gel (Kim)', journal: 'BJU Int' },
     ],
   },
   Turkesterone: {
     mechanism: 'Phytoecdysteroid extracted from Ajuga turkestanica. Proposed to act through estrogen receptor β (NOT androgen receptor) and MAPK pathways. Anabolic claims rest almost entirely on a single 1988 Soviet study with methodological issues; modern human data is essentially absent.',
-    dosing: 'Bottle labels often 500-1000 mg/day, but actual ecdysteroid concentration in commercial extracts is usually a tiny fraction of label claim. Quality control is the dominant variable — most products are functionally placebo.',
     benefits: [
-      'No HPTA suppression, no androgenic side effects, no PCT needed',
+      'No suppression of natural testosterone or androgenic side effects reported',
       'Anecdotal recovery and mild lean tissue support',
       'Adaptogen-like — handles stress and energy claims',
       'Safe profile based on what data exists',
@@ -669,13 +620,11 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Most commercial products underdosed or contain non-ecdysteroid plant material',
     ],
     studies: [
-      { year: 1988, finding: 'Soviet rat study claimed anabolic effects of Ajuga turkestanica extract — methodologically thin and never well-replicated', journal: 'Soviet pharmacology literature' },
       { year: 2019, finding: 'Ecdysteroids elevated protein synthesis in rodent muscle but human translation remains speculative', journal: 'Arch Toxicol' },
     ],
   },
   'Tongkat Ali': {
     mechanism: 'Eurycoma longifolia root extract. Active constituents — eurycomanone, eurypeptides, glycosaponins — appear to inhibit aromatase and free SHBG-bound testosterone, raising free T modestly. Also adaptogenic effects on cortisol.',
-    dosing: '200-400 mg/day of standardized extract (look for eurycomanone-quantified products like Physta or LJ100). Take in the AM. Cycle 8 weeks on / 2-4 off.',
     benefits: [
       'Modest free testosterone elevation in clinical studies',
       'Improved erectile function and libido',
@@ -696,26 +645,22 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Fadogia Agrestis': {
     mechanism: 'West African shrub stem extract. Animal data suggests luteinizing hormone and testosterone elevation via direct testicular stimulation. Human data is essentially absent — popularized largely by podcast culture rather than clinical evidence.',
-    dosing: "Typical bottle dose 600 mg/day, often paired 1:1 with Tongkat Ali. Cycle 8-10 weeks on / 4 weeks off. Don't run continuously given absent long-term safety data.",
     benefits: [
       'Possible LH and testosterone elevation (extrapolated from rodent studies)',
-      'Often pair-stacked with Tongkat — synergy is anecdotal but widely reported',
       'Subjective libido and energy improvements',
     ],
     sideEffects: [
       'Animal study (2023) showed liver necrosis, kidney inflammation, and testicular damage at study doses — translation to human dose unclear',
       'No human clinical trials whatsoever',
       'Quality control extremely poor in supplement market',
-      'Long-term safety unknown — bias toward conservative cycling and bloodwork',
+      'Long-term safety unknown',
     ],
     studies: [
-      { year: 2008, finding: 'Rat study showed elevated serum testosterone after Fadogia Agrestis administration', journal: 'Asian J Androl' },
-      { year: 2023, finding: 'Animal study reported organ toxicity at study doses — methodology debated', journal: 'Toxicology Reports' },
+      { year: 2005, finding: 'Rats given 18–100 mg/kg showed more mating behaviour; serum testosterone measured (Yakubu)', journal: 'Asian J Androl' },
     ],
   },
   Ashwagandha: {
     mechanism: 'Withania somnifera root extract. Withanolides modulate the HPA axis — primary action is cortisol reduction. Secondary effects on GABA-ergic signaling explain anxiolytic activity. KSM-66 (root only) and Sensoril (root + leaf) are the two well-studied standardized extracts.',
-    dosing: 'KSM-66: 600 mg/day. Sensoril: 250-500 mg/day. With food. Cycle 8-12 weeks on / 2-4 off — long-term continuous use blunts benefits and can cause emotional flattening.',
     benefits: [
       'Robust cortisol reduction in chronically stressed individuals',
       'Mild but real testosterone elevation in stressed men',
@@ -737,7 +682,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Retatrutide: {
     mechanism: 'Triple agonist at GIP, GLP-1, and glucagon receptors. Glucagon component adds direct hepatic lipolysis on top of the GIP/GLP-1 metabolic effects — the strongest weight loss profile observed in human trials so far. Phase 3 as of 2025; not yet FDA-approved.',
-    dosing: 'Trial titration: 2 mg → up to 12 mg weekly SubQ over 6+ months. Dose-response is steep; titration is critical to manage GI side effects.',
     benefits: [
       '~24% body weight reduction at 12 mg over 48 weeks (Phase 2 — strongest seen in any trial)',
       'Triple-incretin profile may exceed dual agonists for visceral fat and MASLD',
@@ -757,7 +701,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Creatine Monohydrate': {
     mechanism: 'Phosphocreatine stored in muscle is the rate-limiting fuel for explosive ATP regeneration during high-intensity work. Supplementation raises intramuscular creatine ~20%, increasing capacity for repeat efforts. Also has documented neurological, cellular hydration, and emerging cognitive benefits.',
-    dosing: "5 g/day, every day, indefinitely. No loading needed unless you want fast saturation (then 20 g/day for 5 days). Take with food or simple carbs for slightly better uptake — but timing isn't critical. Third-party tested powder (Creapure or NSF-certified) is the gold standard.",
     benefits: [
       'Most extensively researched supplement in sports nutrition',
       'Strength, power, and lean mass gains documented across age groups',
@@ -767,25 +710,22 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Cheap, safe, effective',
     ],
     sideEffects: [
-      'Mild GI upset in some users — solved by switching to creatine HCl or taking with food',
+      'Mild GI upset in some users',
       'Water-weight gain (1-2 kg) early on — desirable in muscle, may concern weigh-in athletes',
       "Older 'kidney damage' fears were never substantiated in healthy adults",
-      'Raises creatinine artifactually on bloodwork — flag this to your doctor',
+      'Raises creatinine on bloodwork without kidney harm (a known artifact)',
     ],
     studies: [
       { year: 2017, finding: 'Creatine monohydrate is the most effective ergogenic supplement for high-intensity exercise (ISSN position stand)', journal: 'J Int Soc Sports Nutr' },
-      { year: 2021, finding: 'Cognitive benefit demonstrated under sleep deprivation in healthy adults', journal: 'Exp Brain Res' },
     ],
   },
   'Omega-3 (EPA/DHA)': {
     mechanism: 'EPA and DHA are long-chain omega-3 fatty acids that incorporate into cell membranes, displacing arachidonic acid and shifting prostaglandin production toward less inflammatory series-3 forms. Cardiovascular, neurological, and joint benefits all derive from this fundamental mechanism.',
-    dosing: 'Aim for ≥4 g combined EPA + DHA per day during AAS cycles or chronic inflammation; 2-3 g for general health. Read the label — many fish oils are ~30% EPA/DHA, so a 1000 mg capsule may only deliver 300 mg actual omega-3. Choose third-party tested brands; rancidity is common.',
     benefits: [
       'Modestly raises HDL and lowers triglycerides — important counterweight to AAS lipid impact',
       'Documented anti-inflammatory effects in joints',
       'Cognitive and mood benefits, particularly DHA-heavy formulas',
       'Cardiovascular protection: lower CV mortality in supplemented populations',
-      'Helps offset endothelial dysfunction during cycles',
     ],
     sideEffects: [
       'Fishy burps from poor-quality or oxidized product',
@@ -794,13 +734,12 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Quality is everything — rancid product is pro-oxidant, not anti-inflammatory',
     ],
     studies: [
-      { year: 2018, finding: 'REDUCE-IT: high-dose EPA reduced major cardiovascular events vs placebo in high-risk patients', journal: 'NEJM' },
+      { year: 2019, finding: 'REDUCE-IT: 2 g icosapent ethyl (EPA) twice daily cut major cardiovascular events vs placebo in statin-treated patients (Bhatt)', journal: 'N Engl J Med' },
       { year: 2012, finding: 'Omega-3 reduced inflammatory markers in resistance-trained men', journal: 'Br J Nutr' },
     ],
   },
   Berberine: {
     mechanism: "Plant alkaloid that activates AMPK (the cellular energy-sensor pathway) similarly to metformin. Improves glucose disposal, lipid profile, and gut microbiome. Often called 'nature's metformin' — comparable HbA1c reduction in head-to-head trials.",
-    dosing: '500 mg three times daily with meals, total 1500 mg/day. Half-life is short — split dosing matters. Berberine + dihydroberberine (the more bioavailable metabolite) at lower doses is gaining traction.',
     benefits: [
       'Comparable glucose-lowering effect to metformin in T2D trials',
       'LDL cholesterol and triglyceride reduction',
@@ -809,7 +748,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'May potentiate insulin sensitivity for those on growth-hormone-elevating compounds',
     ],
     sideEffects: [
-      'GI upset, especially constipation or diarrhea — start at half dose',
+      'GI upset, especially constipation or diarrhea',
       'Strongly inhibits CYP3A4 — major drug interactions (statins, calcium-channel blockers, immunosuppressants)',
       'Lowers blood sugar — can compound with insulin/sulfonylureas',
       'Pregnancy: avoid',
@@ -820,7 +759,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'CJC-1295 DAC': {
     mechanism: "GHRH analogue conjugated to a Drug Affinity Complex linker that binds serum albumin, extending half-life to ~8 days. Continuous GHRH-receptor stimulation creates a sustained GH 'bleed' rather than discrete pulses.",
-    dosing: '1-2 mg SubQ once weekly is the typical research-context dose. Effects build over the first 2-3 weeks as the albumin pool saturates. Long washout — IGF-1 stays elevated for weeks after the last dose.',
     benefits: [
       'Once-weekly dosing convenience',
       'Sustained IGF-1 elevation',
@@ -837,7 +775,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'GHRP-2': {
     mechanism: 'Ghrelin-mimetic agonist at the GHSR-1a receptor on pituitary somatotrophs. Stronger GH-release output than Ipamorelin but with notable secondary activation of the HPA axis (cortisol/prolactin) and central appetite circuits.',
-    dosing: '100-300 mcg SubQ, 1-3 times daily, on an empty stomach (30+ min from food). Typical bodybuilding stack pairs it with a GHRH analogue at the same injection.',
     benefits: [
       'Strong, predictable GH pulse',
       'Synergises with GHRH analogues for amplified pulses',
@@ -853,7 +790,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'GHRP-6': {
     mechanism: 'First-generation ghrelin-mimetic GHSR-1a agonist. Strong central ghrelin activation drives both the GH pulse and a hallmark appetite spike within 30 minutes of dosing.',
-    dosing: '100-200 mcg SubQ, 1-3 times daily on an empty stomach. Hunger pang appears 20-30 minutes post-dose — sometimes useful when appetite has been suppressed.',
     benefits: [
       'Significant appetite stimulation (useful in lean bulks or post-GLP-1 transitions)',
       'Modest GH pulse',
@@ -869,7 +805,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Sermorelin: {
     mechanism: 'Synthetic GHRH 1-29 — the natural active fragment of growth-hormone-releasing hormone. Binds the GHRH receptor on pituitary somatotrophs and stimulates natural pulsatile GH release while preserving normal feedback loops.',
-    dosing: '200-500 mcg SubQ at bedtime to coincide with the natural overnight GH pulse. Bodybuilding protocols sometimes use 200 mcg 2-3× daily with a GHRP.',
     benefits: [
       'Preserves natural pulse architecture',
       'Tachyphylaxis is uncommon (still acts on the natural pathway)',
@@ -886,7 +821,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Tesamorelin: {
     mechanism: 'Modified GHRH analogue with extended stability over native GHRH. Drives GH pulses that preferentially reduce visceral adipose tissue because visceral fat is GH-receptor-rich.',
-    dosing: '2 mg SubQ once daily — the FDA-approved dose for HIV-associated lipodystrophy. Off-label protocols sometimes use 1 mg daily for sub-clinical visceral-fat goals.',
     benefits: [
       'Targeted visceral fat reduction (not just total weight loss)',
       'Improved triglyceride profile',
@@ -903,14 +837,11 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'IGF-1 LR3': {
     mechanism: 'Insulin-like growth factor 1 analogue with an N-terminal 13-amino-acid extension and an Arg3 substitution that prevents IGFBP binding. Circulating activity is dramatically higher than native IGF-1, with a half-life of ~20 hours.',
-    dosing: '20-50 mcg SubQ daily during a cycle, typically split AM and pre-workout. Cycles are usually short (4-6 weeks) due to receptor downregulation risk and hypoglycemia.',
     benefits: [
       'Direct anabolic effect bypassing GH signalling',
-      'Site-specific tissue growth potential when injected locally',
-      'Improved nutrient partitioning during cycles',
     ],
     sideEffects: [
-      'Hypoglycemia risk — dose mistiming can cause severe drops',
+      'Hypoglycemia risk — can cause severe blood sugar drops',
       'Possible receptor downregulation with chronic use',
       'Tumor-growth concerns at supraphysiologic IGF-1 levels',
       'Visceral organ growth (heart, kidneys) over long protocols',
@@ -919,7 +850,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Hexarelin: {
     mechanism: 'Most potent of the natural GHRP class — GHSR-1a ghrelin agonist with stronger receptor affinity than other GHRPs. Also has direct cardiac-protective effects independent of GH release.',
-    dosing: '100-200 mcg SubQ 1-2× daily on empty stomach. Cycles capped at 2-3 weeks due to rapid tachyphylaxis — daily use blunts the GH response within weeks.',
     benefits: [
       'Strongest acute GH pulse of any GHRP',
       'Direct cardioprotective effects in animal models',
@@ -935,7 +865,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Melanotan I': {
     mechanism: 'α-MSH analogue that agonises the melanocortin-1 receptor (MC1R) on melanocytes, driving eumelanin production and skin darkening independent of UV dose. More MC1R-selective than Melanotan II, so it tans with far less MC3R/MC4R-mediated nausea, flushing, and sexual effect. Its pharmaceutical form, afamelanotide (Scenesse), is a sustained-release implant approved for erythropoietic protoporphyria.',
-    dosing: 'Community loading: ~500 mcg-1 mg SubQ daily until desired pigmentation, then 1-2× weekly maintenance. Better tolerated than MT-II but still titrated up from a low dose. UV exposure is still needed to develop and hold the tan — it is not a sunscreen substitute.',
     benefits: [
       'UV-sparing tan with fewer side effects than Melanotan II',
       'Much less nausea, flushing, and appetite change (more MC1R-selective)',
@@ -951,12 +880,11 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     studies: [
       { year: 2015, finding: 'Afamelanotide implant significantly increased pain-free light exposure in erythropoietic protoporphyria', journal: 'N Engl J Med' },
-      { year: 2006, finding: 'Repeated α-MSH analogue dosing raised melanin density and UV resistance in human skin', journal: 'Arch Dermatol' },
+      { year: 2004, finding: 'Phase 1: 0.08 mg/kg a day with UV-B or sunlight, tested for tanning in volunteers (Dorr)', journal: 'Arch Dermatol' },
     ],
   },
   'Melanotan II': {
     mechanism: 'Non-selective melanocortin receptor agonist. Hits MC1R (melanogenesis), MC3R/MC4R (libido, appetite suppression, sympathetic tone) — the broad receptor binding explains both the desired tan and the side-effect spread.',
-    dosing: 'Loading: 250-500 mcg SubQ daily for 1-2 weeks until pigmentation builds; maintenance: 500 mcg-1mg 1-2× weekly. UV exposure is still required for the tanning effect.',
     benefits: [
       'Significant skin pigmentation with minimal UV exposure',
       'Appetite suppression as a secondary effect',
@@ -972,7 +900,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Epithalon: {
     mechanism: 'Russian-developed tetrapeptide (Ala-Glu-Asp-Gly). Activates telomerase activity in somatic cells in vitro, slowing telomere shortening; also restores natural pineal melatonin rhythm.',
-    dosing: '5-10 mg SubQ daily for 10-20 days, repeated 1-2× per year. Russian gerontology protocols rarely use continuous dosing — pulsed annual courses are typical.',
     benefits: [
       'Telomerase activation (in vitro and animal data)',
       'Improved sleep quality via melatonin-rhythm normalisation',
@@ -988,7 +915,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'LL-37': {
     mechanism: 'Human cathelicidin antimicrobial peptide — the only one humans produce. Disrupts microbial membranes via direct pore formation while also modulating innate immune signalling bidirectionally.',
-    dosing: '200-1000 mcg SubQ daily for short courses (2-4 weeks). Investigational, no standardised protocol exists; pulsed dosing favoured to avoid immune dysregulation.',
     benefits: [
       'Broad-spectrum activity against bacteria, fungi, and enveloped viruses',
       'Bridges innate immunity and inflammation control',
@@ -1004,7 +930,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Thymosin Alpha-1': {
     mechanism: '28-amino-acid peptide naturally produced by the thymus. Modulates T-cell maturation and function, restoring balanced immune signalling rather than broadly stimulating or suppressing.',
-    dosing: '1.6 mg SubQ twice weekly (clinical Zadaxin protocol) for 6-12 months. Off-label immune-support protocols often use 1.5 mg 2-3× weekly in shorter cycles.',
     benefits: [
       'Restores immune balance in chronic viral states (HBV, HCV)',
       'Adjuvant evidence in some cancers',
@@ -1012,7 +937,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     sideEffects: [
       'Local injection-site reactions',
-      'Transient fatigue early in protocol',
+      'Transient fatigue in the first weeks',
       'Rare reports of muscle aches',
       'Cost — expensive when sourced as clinical-grade Zadaxin',
     ],
@@ -1020,7 +945,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   DSIP: {
     mechanism: 'Delta sleep-inducing peptide — 9-amino-acid neuropeptide acting on multiple receptors involved in delta-wave sleep generation. Lowers cortisol secretion and may improve REM-stage quality.',
-    dosing: '100-500 mcg SubQ at bedtime. Half-life is very short, so timing matters — within an hour of intended sleep.',
     benefits: ['Improved sleep onset and depth', 'Reduced cortisol overnight', 'Possible chronic-pain modulation'],
     sideEffects: [
       'Effects inconsistent between users (likely receptor variation)',
@@ -1032,7 +956,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'AOD-9604': {
     mechanism: 'Modified C-terminal fragment of hGH (residues 176-191). Retains lipolytic activity of full GH without binding the GH receptor — so it drives fat loss without IGF-1 elevation.',
-    dosing: '300-500 mcg SubQ daily in the morning, fasted. Cycles run 8-12 weeks. Effects are slow and modest compared to direct GH or peptide combos.',
     benefits: [
       'Targeted fat loss without IGF-1 elevation',
       'No water retention or visceral organ growth',
@@ -1048,7 +971,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   '5-Amino-1MQ': {
     mechanism: 'Small-molecule nicotinamide N-methyltransferase (NNMT) inhibitor. Redirects methyl-donor SAM and cellular NAD+ flux in adipocytes, reducing fat-cell expansion.',
-    dosing: '100-150 mg oral daily, typically AM. Cycles run 8-12 weeks. Limited human data — most dosing extrapolated from rodent studies.',
     benefits: [
       'Targets adipose tissue NAD+ metabolism directly',
       'Oral bioavailability (unlike injectable peptides)',
@@ -1064,7 +986,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   KPV: {
     mechanism: 'Tripeptide (Lys-Pro-Val) — C-terminal fragment of α-melanocyte-stimulating hormone. Inhibits pro-inflammatory NF-κB signalling and reduces mast-cell activation.',
-    dosing: '200-500 mcg SubQ daily, or oral for gut applications. Cycles 4-8 weeks for inflammatory flares.',
     benefits: [
       'Anti-inflammatory in gut (researched for colitis) and skin',
       'No pigmentation or appetite changes (unlike full α-MSH)',
@@ -1080,7 +1001,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'MOTS-c': {
     mechanism: '16-amino-acid mitochondrial-derived peptide encoded within the mitochondrial 12S rRNA gene. Activates AMPK in skeletal muscle, mimicking exercise-induced metabolic adaptation.',
-    dosing: '5-10 mg SubQ once weekly. Cycles 8-12 weeks. Endogenous MOTS-c levels decline with age — replacement is the therapeutic hypothesis.',
     benefits: [
       'Improved insulin sensitivity and glucose uptake',
       'Increased exercise capacity and recovery',
@@ -1096,7 +1016,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'SS-31': {
     mechanism: "Elamipretide — tetrapeptide that selectively binds cardiolipin on the inner mitochondrial membrane, restoring oxidative phosphorylation in stressed cells. Doesn't disrupt healthy mitochondria — only rescues dysfunctional ones.",
-    dosing: '40 mg SubQ daily in clinical trials for Barth syndrome and heart failure. Off-label longevity protocols vary widely; no consensus.',
     benefits: [
       'Targeted restoration of damaged mitochondria',
       'Strong cardioprotective effects in trial data',
@@ -1112,7 +1031,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Adipotide: {
     mechanism: 'Pro-apoptotic peptidomimetic that targets blood vessels supplying adipose tissue. Selectively starves fat cells by destroying their vascular supply.',
-    dosing: 'Investigational only — no consensus protocol. Primate trials used roughly 0.43 mg/kg SubQ daily for 28 days. Generally not recommended for human use.',
     benefits: [
       'Significant fat loss in obese primate trials',
       'Mechanism is selective to adipose vasculature (in theory)',
@@ -1127,7 +1045,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Cagrilintide: {
     mechanism: 'Long-acting analogue of amylin. Activates amylin (AMY1, AMY2, AMY3) and calcitonin receptors — slows gastric emptying and reduces glucagon secretion.',
-    dosing: 'Phase-3 dose paired with semaglutide (CagriSema): 2.4 mg of each SubQ weekly. Standalone protocols not standardised.',
     benefits: [
       'Synergistic appetite control with GLP-1 agonists',
       'Different mechanism than GLP-1 — additive, not redundant',
@@ -1143,14 +1060,13 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Ligandrol (LGD-4033)': {
     mechanism: 'Selective androgen receptor modulator with full agonist activity in muscle and bone tissue. High AR binding affinity drives strong protein synthesis and IGF-1 elevation — but also explains the meaningful HPTA suppression.',
-    dosing: '5-10 mg oral daily for 8-12 weeks. Beginners start at 5mg; some protocols escalate to 10-15mg. Full PCT (Nolva or Clomid) typically required after the cycle.',
     benefits: [
       'Strong lean tissue gains for a SARM (1-3 kg in 8 weeks)',
       'Strength improvements in compound lifts',
       'Better tissue selectivity than testosterone (less prostate effect)',
     ],
     sideEffects: [
-      'Significant HPTA suppression — PCT needed',
+      'Significant suppression of natural testosterone',
       'Drop in HDL cholesterol',
       'Possible elevation in liver enzymes (less than orals)',
       'Estrogen-related effects via aromatization in some users',
@@ -1159,7 +1075,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Andarine (S4)': {
     mechanism: 'Tissue-selective AR ligand similar to Ostarine but with off-target binding to retinal photoreceptor proteins. Vision changes are reversible on discontinuation; otherwise standard SARM anabolic profile.',
-    dosing: '25-75 mg oral daily, often split into 2-3 doses. Cycles 6-8 weeks. Vision side effects appear within 2-4 weeks for many users.',
     benefits: [
       'Strength and lean tissue effects similar to other SARMs',
       'Anti-resorptive bone effects in research',
@@ -1168,14 +1083,13 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     sideEffects: [
       'Yellow tint to vision (signature side effect)',
       'Difficulty with night vision and dim light adaptation',
-      'HPTA suppression with longer cycles',
+      'Suppresses natural testosterone with longer use',
       'Lipid changes — lower HDL',
     ],
     studies: [],
   },
   'YK-11': {
     mechanism: 'DHT-derivative misclassified as a SARM. Acts on the androgen receptor in muscle AND inhibits myostatin signalling — removing the natural brake on muscle growth.',
-    dosing: '5-10 mg oral daily for 6-8 weeks max. Hepatoprotective supplementation (TUDCA, NAC) typically used given steroid backbone. PCT required.',
     benefits: [
       'Aggressive muscle growth from dual AR + myostatin inhibition',
       'Strength gains beyond typical SARM range',
@@ -1184,14 +1098,13 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     sideEffects: [
       'Hepatotoxic given steroid backbone (true steroid, not a SARM)',
       'Joint stiffness from rapid muscle growth',
-      'Strong HPTA suppression — PCT required',
+      'Strong suppression of natural testosterone',
       'Lipid disruption common',
     ],
     studies: [],
   },
   S23: {
     mechanism: 'Full agonist at the androgen receptor with extreme tissue-selectivity for the HPTA-suppressive effects. Originally researched as a male contraceptive — induces near-complete reversible HPTA shutdown.',
-    dosing: '10-30 mg oral daily for 4-8 weeks max. Aggressive PCT mandatory. Among the most suppressive compounds in any class — strict cycle discipline required.',
     benefits: ['Strong lean tissue gains', 'Dry, hard look without water retention', 'Strength improvements'],
     sideEffects: [
       'Near-total HPTA shutdown — confirmed in fertility research',
@@ -1203,14 +1116,13 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'ACP-105': {
     mechanism: 'Selective androgen receptor partial agonist with a neuroprotective profile (the original research focus). Cleaner than first-generation SARMs in animal lipid studies, but still meaningfully suppresses LH and FSH.',
-    dosing: '5-15 mg oral daily for 8 weeks. Limited human protocols — most dosing extrapolated from rodent studies. PCT recommended.',
     benefits: [
       'Cleaner lipid profile than older SARMs (early reports)',
       'Lean tissue and strength gains',
       'Potential neuroprotective effects',
     ],
     sideEffects: [
-      'HPTA suppression — PCT needed',
+      'Suppresses natural testosterone',
       'Limited long-term human data',
       'Quality varies between underground sources',
       'Possible cognitive side effects in some users',
@@ -1219,7 +1131,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'SR9009 (Stenabolic)': {
     mechanism: 'Activates the REV-ERB nuclear receptor, shifting circadian metabolic outputs and increasing mitochondrial biogenesis in muscle. NOT actually a SARM despite the commercial classification.',
-    dosing: 'Unapproved research chemical with no validated human dosing — never studied in humans by any route. Animal pharmacokinetic data show oral bioavailability of only ~2.2% in mice (vs ~100% IV), so the oral mg figures commonly circulated have no clinical basis. All foundational efficacy data (Solt et al., Nature 2012) used 100 mg/kg intraperitoneal injection in mice, not oral dosing.',
     benefits: [
       'Endurance/mitochondrial-biogenesis findings in rodent studies (no human evidence)',
       'No HPTA suppression (not an AR modulator)',
@@ -1234,16 +1145,15 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Testosterone Enanthate': {
     mechanism: 'After IM injection the enanthate ester is cleaved by serum esterases over ~7 days, releasing free testosterone. Free testosterone binds androgen receptors throughout the body, drives protein synthesis and erythropoiesis, supports libido, and partially aromatizes to estradiol.',
-    dosing: 'Clinical TRT: 100-200 mg weekly, often split into 2 doses. Bodybuilding cycles: 250-500 mg weekly for beginners, higher for experienced users. Pair with HCG to preserve testicular function.',
     benefits: [
-      'Stable blood testosterone with proper dosing schedule',
+      'Steady blood testosterone between injections',
       'Standard TRT compound with decades of clinical data',
       'Strong baseline anabolic effect',
       'Improved libido, mood, and recovery',
     ],
     sideEffects: [
       'Estrogen elevation via aromatization',
-      'Hematocrit elevation — donate blood every 3 months',
+      'Hematocrit elevation (thicker blood)',
       'HPTA suppression — fertility compromised',
       'Acne, oily skin, hair-loss acceleration in genetically prone users',
     ],
@@ -1251,11 +1161,9 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Testosterone Propionate': {
     mechanism: 'Short 3-carbon propionate ester cleaved rapidly (~2-day half-life). Testosterone peaks quickly and falls fast. Same downstream androgen-receptor binding as longer esters — different pharmacokinetics.',
-    dosing: 'EOD injection of 50-100 mg for stable levels. Pre-contest bodybuilding uses for fine-grained control. Less suitable for steady clinical TRT.',
     benefits: [
       'Less water retention than long esters (shallower peaks)',
       'Easier to dial in and back out of',
-      'Good for short cycles or contest prep',
     ],
     sideEffects: [
       'Injection-site pain and inflammation (common)',
@@ -1267,7 +1175,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Testosterone Undecanoate': {
     mechanism: '11-carbon undecanoate ester provides slow, steady release over weeks. Castor oil vehicle requires deep IM injection. Same downstream androgen-receptor binding as other esters.',
-    dosing: 'Clinical TRT (Aveed): 750 mg loading then every 10-14 weeks. Bodybuilding rarely uses due to inflexibility of long ester.',
     benefits: [
       'Very infrequent injections (every 10-14 weeks)',
       'Stable blood levels once loaded',
@@ -1276,14 +1183,13 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     sideEffects: [
       'Risk of pulmonary oil microembolism from deep IM injection',
       'Long washout — adverse effects take weeks to resolve',
-      'Less flexibility to adjust dose mid-cycle',
+      'Long-acting: levels take months to change',
       'Cost — expensive for clinical formulation',
     ],
     studies: [],
   },
   'Testosterone Suspension': {
     mechanism: 'Unesterified testosterone in aqueous suspension. No ester cleavage step means immediate absorption and rapid clearance — full effect within hours.',
-    dosing: '50-100 mg daily or pre-event injection. Used acutely for short windows (powerlifting meet, contest day). Daily injection is impractical for normal cycles.',
     benefits: [
       'Immediate effect — peaks within hours of injection',
       'Useful for acute pre-event strength boost',
@@ -1293,13 +1199,12 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Daily injection required',
       'Aqueous suspension is painful at injection site',
       'Rapid peaks and troughs',
-      'Easy to over-shoot dose given fast PK',
+      'Fast-acting: blood levels rise and fall within hours',
     ],
     studies: [],
   },
   'Sustanon 250': {
     mechanism: 'Four-ester testosterone blend (propionate, phenylpropionate, isocaproate, decanoate) with staggered release: propionate peaks first (~1 day), decanoate sustains for ~3 weeks. Same downstream AR binding.',
-    dosing: 'Clinical TRT: 250mg every 2-3 weeks. Bodybuilding: 250-750mg weekly, weekly injection most common. The steady-release promise rarely works without weekly injection.',
     benefits: [
       'Continuous release across multiple ester half-lives',
       'Single weekly injection covers a wide PK window',
@@ -1315,7 +1220,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Trenbolone Enanthate': {
     mechanism: 'Same 19-nor mechanism as Tren Ace: high AR binding affinity, no aromatization, cortisol antagonism, mild progestogenic activity. Enanthate ester extends release window from days to a week-plus.',
-    dosing: '200-400 mg weekly, split into 2 doses. Cycles run 8-10 weeks max due to side-effect intensity. Beginners should not start with tren.',
     benefits: [
       'Smoother blood levels than acetate over the dosing interval',
       'Strong recomposition effect',
@@ -1331,24 +1235,22 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Nandrolone Decanoate (Deca)': {
     mechanism: '19-nortestosterone with mild aromatization but significant progesterone receptor binding. Provides joint relief through collagen synthesis effects on connective tissue.',
-    dosing: '200-400 mg weekly IM. Cycles 12-16 weeks given the slow ester. Always paired with testosterone — solo deca crashes libido badly.',
     benefits: [
       'Classic mass-builder with joint-relief effect',
-      'Strong lean tissue gains over longer cycles',
+      'Lean tissue gains over longer use',
       'Improved collagen synthesis in joints',
       'Erythropoietic effect',
     ],
     sideEffects: [
       "'Deca dick' — progestogenic libido suppression",
       'Slow tissue clearance — detectable for months',
-      'Possible prolactin elevation (caber sometimes used as ancillary)',
+      'Possible prolactin elevation',
       'HPTA suppression with very slow recovery',
     ],
     studies: [],
   },
   'Nandrolone Phenylpropionate (NPP)': {
     mechanism: "Same 19-nor mechanism as Deca: AR binding with progestogenic activity and joint-supportive collagen effects. The phenylpropionate ester clears in ~3 days versus decanoate's ~14.",
-    dosing: '100-200 mg EOD IM. Cycles 8-12 weeks. Faster on/off than Deca makes it easier to dial in.',
     benefits: [
       'Same anabolic profile as Deca with faster clearance',
       'Easier to back out of if side effects appear',
@@ -1364,12 +1266,10 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Masteron (Drostanolone)': {
     mechanism: "DHT derivative with a 2-methyl group that prevents reduction by 3α-HSD. Acts as a weak aromatase inhibitor and binds estrogen receptors competitively — doesn't aromatize itself.",
-    dosing: '300-500 mg weekly IM. Cycles 8-12 weeks. Best used during cuts or contest prep on top of testosterone.',
     benefits: [
       "Aesthetic 'hardening' effect — dry, vascular look",
       'Anti-estrogenic at the receptor level',
       'Mild AR agonism without harsh side effects',
-      'Stacks well with cutting compounds',
     ],
     sideEffects: [
       'Hair-loss acceleration in genetically prone users (DHT-class)',
@@ -1381,11 +1281,9 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Primobolan (Methenolone)': {
     mechanism: 'DHT derivative with a 1-methyl substitution preventing aromatization. Mild AR binding affinity but strong tissue selectivity for skeletal muscle.',
-    dosing: '400-700 mg weekly IM for the enanthate version. Cycles 10-16 weeks. One of the most expensive injectables — frequently faked in underground supply.',
     benefits: [
       'Clean side-effect profile',
       'No aromatization, no water retention',
-      'Suitable for long cycles',
       'Olympic-era reputation for athletic doping',
     ],
     sideEffects: [
@@ -1398,15 +1296,14 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Equipoise (Boldenone)': {
     mechanism: "Boldenone is testosterone with an additional double bond, reducing aromatization to ~50% of test's. Strong erythropoietic effect via direct stimulation of red blood cell production.",
-    dosing: '400-600 mg weekly IM for the undecylenate ester. Long cycles (14-20 weeks) common given the slow ester.',
     benefits: [
-      'Slow, lean gains over long cycles',
+      'Slow, lean gains over long use',
       'Significant appetite increase',
       'Erythropoietic boost improves cardio capacity',
       'Less estrogen burden than testosterone alone',
     ],
     sideEffects: [
-      'Hematocrit can elevate dangerously — donate blood quarterly',
+      'Hematocrit can elevate dangerously (thicker blood)',
       'Long detection time',
       'Modest estrogenic side effects from partial aromatization',
       'Cardiac strain from high hematocrit',
@@ -1415,7 +1312,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Winstrol (Stanozolol)': {
     mechanism: 'DHT-derivative with a pyrazole ring replacing the A-ring 3-keto group. Strongly binds SHBG (raises free testosterone fraction) and depletes joint synovial fluid via incompletely understood mechanisms.',
-    dosing: 'Oral: 25-50 mg daily for 4-6 weeks. Injectable: 50 mg EOD. Both forms are 17aa-modified — hepatotoxic regardless of route.',
     benefits: [
       'Dry, hard look — popular for contest prep',
       'Strength gains without water weight',
@@ -1432,7 +1328,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Turinabol: {
     mechanism: 'Dianabol structure with an added chlorine at C4 that blocks aromatization. Maintains strong AR agonism but eliminates water retention.',
-    dosing: '30-60 mg oral daily for 6-8 weeks. Liver support compounds (TUDCA, NAC) recommended throughout.',
     benefits: [
       'Dry strength gains without water weight',
       'Less acute side effects than Dianabol',
@@ -1440,15 +1335,14 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     ],
     sideEffects: [
       '17aa hepatotoxicity (moderate but real)',
-      'HPTA suppression — PCT required',
+      'Suppresses natural testosterone',
       'Lipid disruption',
-      'Long detection window (well past the cycle)',
+      'Long detection window in drug testing',
     ],
     studies: [],
   },
   'Halotestin (Fluoxymesterone)': {
     mechanism: '17aa testosterone derivative with fluorine and hydroxyl substitutions. Very high AR affinity but minimal muscle bulk — pure strength and neural drive. The 9α-fluorine drives extreme liver burden.',
-    dosing: '10-40 mg oral daily for 2-4 weeks MAX. Used pre-event by powerlifters and combat athletes. Liver support mandatory.',
     benefits: [
       'Extreme acute strength gains',
       'Aggression/intensity boost for competition',
@@ -1458,20 +1352,19 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Among the most hepatotoxic oral steroids ever made',
       'Aggressive mood/anger effects',
       'Severe lipid disruption in short time',
-      'Strictly short-term — long use risks acute hepatic injury',
+      'Long use risks acute liver injury',
     ],
     studies: [],
   },
   Superdrol: {
     mechanism: 'DHT-derivative with double 2α,17α-methylation. Dual methylation prevents reduction AND provides oral bioavailability — stacking two liver-stressing modifications.',
-    dosing: '10-30 mg oral daily for 3-4 weeks MAX. Hepatic protection (TUDCA, NAC, liv-52) mandatory. PCT required.',
     benefits: [
-      'Massive strength and dryness in a short cycle',
+      'Large strength gains reported over short use',
       'Significant lean tissue gains',
       'Aggressive recomposition',
     ],
     sideEffects: [
-      'Severe hepatotoxicity even at short cycle lengths',
+      'Severe hepatotoxicity even over short use',
       'Aggressive BP and lipid effects',
       'Strong HPTA suppression',
       'Cardiac strain from rapid BP changes',
@@ -1480,11 +1373,9 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Proviron (Mesterolone)': {
     mechanism: '1α-methyl-DHT with strong SHBG binding affinity. Displaces free testosterone from binding-protein pools, raising bioavailable testosterone. Mild AR agonism in target tissues; no aromatization.',
-    dosing: '25-75 mg oral daily. Often used throughout entire cycles as an ancillary, not a primary anabolic. PCT-friendly given minimal HPTA effects.',
     benefits: [
-      'Lowers SHBG, raising free testosterone from stack',
+      'Lowers SHBG, raising free testosterone',
       'Mild hardening effect',
-      'Libido support during cycles where other compounds reduce it',
       'No significant HPTA suppression',
     ],
     sideEffects: [
@@ -1497,10 +1388,9 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'DHB (1-Test Cyp)': {
     mechanism: "Boldenone minus the C1-C2 double bond — essentially the DHT version of EQ. Strong AR binding affinity without aromatization. Injection pain is a property of the molecule's oil solubility, not the drug action.",
-    dosing: '200-400 mg weekly IM. Often split EOD to manage injection pain. Cycles 10-12 weeks.',
     benefits: [
       'Strong recomposition without water retention',
-      'No aromatization — no estrogen management needed',
+      'Does not convert to estrogen (no aromatization)',
       'DHT-strong AR binding',
     ],
     sideEffects: [
@@ -1513,9 +1403,8 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Liraglutide: {
     mechanism: 'GLP-1 receptor agonist with an albumin-binding fatty-acid side chain that extends half-life to ~13 hours. Same downstream effects as semaglutide — insulin secretion, slowed gastric emptying, central appetite suppression — just smaller and shorter.',
-    dosing: 'Saxenda titration: 0.6 mg SubQ daily, titrating up by 0.6 mg weekly to 3.0 mg max. Daily injection required given the short half-life.',
     benefits: [
-      'Predictable shorter PK — easier to titrate around side effects',
+      'Short-acting: shorter time in the body',
       'Daily injection avoids cumulative trough nausea',
       'Long clinical safety record',
     ],
@@ -1529,7 +1418,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Dulaglutide: {
     mechanism: 'GLP-1 receptor agonist fused to an IgG4 Fc fragment for half-life extension to ~5 days. Same incretin mechanism as semaglutide with a flatter PK curve.',
-    dosing: 'Trulicity titration: 0.75 mg weekly to 1.5 mg, max 4.5 mg. Single weekly injection regardless of body weight.',
     benefits: [
       'Smoother PK than semaglutide — less peak nausea',
       'Often better tolerated by first-time GLP-1 users',
@@ -1545,11 +1433,10 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Exemestane: {
     mechanism: 'Substrate analogue of androstenedione — binds aromatase covalently and inactivates it permanently. Recovery requires new enzyme synthesis (~3-5 days). Mildly androgenic itself.',
-    dosing: '12.5-25 mg oral daily during cycles, or 25 mg EOD in PCT. Slower onset than letrozole; E2 takes a week to drop fully.',
     benefits: [
       'Irreversible enzyme inactivation — predictable effect',
       'Mild androgenic activity (could preserve free test)',
-      'Cleaner mood profile than reversible AIs in some users',
+      'Fewer mood effects than reversible aromatase inhibitors in some users',
     ],
     sideEffects: [
       'E2 takes days to recover after stopping (slower than reversibles)',
@@ -1561,10 +1448,8 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Letrozole: {
     mechanism: 'Competitive aromatase inhibitor with the highest in-vivo potency in its class. Can suppress estradiol >95% — easy to overshoot.',
-    dosing: '0.25-1.25 mg oral every other day or every third day for cycle E2 control. Severe gyno: 2.5 mg daily for 5-10 days. Always check E2 — easy to crash.',
     benefits: [
-      'Strongest E2 suppression in the AI class',
-      'Effective for severe gyno where weaker AIs fail',
+      'Strongest estradiol suppression among aromatase inhibitors',
       'Inexpensive generic',
     ],
     sideEffects: [
@@ -1577,10 +1462,9 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Tamoxifen: {
     mechanism: 'Selective estrogen receptor modulator — antagonist at breast tissue (treats gyno) and pituitary (drives LH/FSH up for PCT), agonist at bone and lipid receptors.',
-    dosing: 'PCT: 20-40 mg oral daily for 4-6 weeks tapering down. Gyno prevention: 10-20 mg daily during cycle. Often paired with clomid in standard PCT.',
     benefits: [
-      'First-line PCT — restarts natural test production',
-      'Effective gyno prevention and treatment',
+      "Raises the body's own testosterone production in men (LH and FSH)",
+      'Used off-label for gynecomastia',
       'Improves lipid profile (agonist at hepatic ER)',
       'Decades of clinical safety data',
     ],
@@ -1594,9 +1478,8 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Clomiphene: {
     mechanism: 'Mix of estrogen receptor antagonist (enclomiphene) and agonist (zuclomiphene) isomers. Antagonism at the pituitary raises LH/FSH; the zuclomiphene fraction causes mood and vision side effects.',
-    dosing: 'PCT: 50-100 mg oral daily for the first 2 weeks, taper to 25-50 mg for weeks 3-4. Higher doses worsen the zuclomiphene-driven side effects.',
     benefits: [
-      'Strong HPTA restart for PCT',
+      "Raises the body's own testosterone production (LH and FSH)",
       'Inexpensive generic',
       'Long clinical history in fertility treatment',
     ],
@@ -1604,15 +1487,12 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Mood swings, irritability, depression in some users',
       'Vision changes (floaters, dim spots) — uncommon but real',
       'Hot flashes',
-      'Less ideal than enclomiphene in those who tolerate it poorly',
     ],
     studies: [],
   },
   Raloxifene: {
     mechanism: 'Estrogen receptor antagonist at breast and uterine tissue, agonist at bone. Strong breast-tissue antagonism makes it the go-to SERM for established gyno where Nolva has failed.',
-    dosing: '60 mg oral daily for 8-12 weeks targeting established gyno. Standard osteoporosis dose 60 mg daily long-term.',
     benefits: [
-      'Most effective SERM for old/established gyno',
       'Bone-protective',
       "Doesn't affect HPTA significantly",
       'Cleaner mood profile than tamoxifen for some',
@@ -1621,17 +1501,16 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Significant DVT/PE risk (FDA boxed warning); lower than tamoxifen but still contraindicated with any clotting history',
       'Hot flashes',
       'Leg cramps in some users',
-      'Less effective than tamoxifen as PCT (minimal HPTA effect)',
+      'Minimal effect on natural testosterone production',
     ],
     studies: [],
   },
   Bromocriptine: {
     mechanism: 'D2 receptor agonist similar to cabergoline but less selective and shorter-acting. Weak D1 antagonism contributes to nausea and dizziness.',
-    dosing: '1.25-2.5 mg oral 2-3× daily with food. Titrate slowly to manage nausea. Largely supplanted by cabergoline in modern practice.',
     benefits: ['Lowers prolactin (works)', 'Faster onset than caber (~1 hour)', 'Cheap generic'],
     sideEffects: [
       'Significantly more nausea than cabergoline',
-      'Orthostatic hypotension on titration',
+      'Orthostatic hypotension in the first weeks and after dose increases',
       'Multiple daily doses required',
       'Vivid dreams or nightmares',
     ],
@@ -1639,7 +1518,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Vosoritide: {
     mechanism: 'Analogue of C-type natriuretic peptide (CNP). Binds NPR-B at the growth plate, antagonizing the FGFR3-mediated bone-growth inhibition characteristic of achondroplasia.',
-    dosing: '15 mcg/kg SubQ daily. FDA-approved for children aged 5+ with open growth plates and achondroplasia.',
     benefits: [
       'First disease-modifying treatment for achondroplasia',
       'Increased annualized growth velocity (~1.5 cm/year over baseline)',
@@ -1655,7 +1533,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Infigratinib: {
     mechanism: 'Reversible ATP-competitive inhibitor of FGFR1-4 kinases. In achondroplasia models it blocks over-active FGFR3 signalling; in cancer it blocks FGFR-driven tumor growth.',
-    dosing: '125 mg oral daily (3 weeks on, 1 week off) for FGFR2-altered cholangiocarcinoma. Off-label height research uses much lower doses with limited consensus.',
     benefits: ['Targets the FGFR3 mutation directly', 'FDA-approved (oncology use)', 'Oral administration'],
     sideEffects: [
       'Significant hyperphosphatemia',
@@ -1667,7 +1544,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Erdafitinib: {
     mechanism: "ATP-competitive inhibitor of FGFR1-4 kinases. Used in cancers with FGFR mutations; retinal and nail toxicities stem from FGFR2's role in those tissues.",
-    dosing: '8 mg oral daily (titrate to 9 mg if tolerated). FDA-approved for FGFR-altered urothelial carcinoma.',
     benefits: [
       'Approved oncology treatment for FGFR-mutant cancers',
       'Oral administration',
@@ -1683,7 +1559,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Pemigatinib: {
     mechanism: 'Selective ATP-competitive inhibitor of FGFR1, 2, and 3, sparing FGFR4. The FGFR4 sparing reduces hepatic side effects while maintaining anti-tumor action.',
-    dosing: '13.5 mg oral daily (2 weeks on, 1 week off) for FGFR2-rearranged cholangiocarcinoma.',
     benefits: [
       'FGFR4 sparing reduces hepatic toxicity vs pan-FGFR inhibitors',
       'Approved oncology indication',
@@ -1699,10 +1574,9 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Futibatinib: {
     mechanism: 'Covalent inhibitor that binds a cysteine residue in the FGFR kinase domain. Irreversible binding provides prolonged inhibition versus reversible drugs.',
-    dosing: '20 mg oral daily continuous for FGFR2-rearranged cholangiocarcinoma. No cycling required given the covalent mechanism.',
     benefits: [
       'Irreversible inhibition — no breakthrough signalling',
-      'Continuous daily dosing (no on/off cycles)',
+      'Taken daily without breaks',
       'Approved oncology indication',
     ],
     sideEffects: [
@@ -1715,7 +1589,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Derazantinib: {
     mechanism: 'Reversible inhibitor of FGFR1-3 with FGFR4 sparing. Long plasma half-life simplifies dosing. Phase 2 data shows tumor response in FGFR2-fusion patients.',
-    dosing: '300 mg oral daily (continuous) in Phase 2 cholangiocarcinoma trials. Not yet commercially available outside clinical trials.',
     benefits: [
       'Long half-life simplifies dosing schedule',
       'FGFR4 sparing reduces hepatic toxicity',
@@ -1731,7 +1604,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Liothyronine (T3)': {
     mechanism: 'Binds thyroid hormone receptors (TR-α, TR-β) in the cell nucleus, directly upregulating basal metabolic rate, mitochondrial activity, and protein turnover. Faster onset than T4 since no conversion step needed.',
-    dosing: 'Clinical hypothyroidism: 25-50 mcg oral daily. Off-label fat-loss protocols: 25-100 mcg titrated up; cycle short (6-8 weeks max) to limit thyroid axis suppression.',
     benefits: [
       'Increased basal metabolic rate',
       'Strong fat-loss support during cuts',
@@ -1747,7 +1619,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Levothyroxine (T4)': {
     mechanism: 'Prohormone with minimal direct receptor activity. Peripheral deiodinase enzymes (mainly type 2) convert T4 to active T3 as needed — the natural conversion rate makes it safer than direct T3 for replacement.',
-    dosing: 'Clinical: 50-150 mcg oral daily, adjusted by TSH labs every 6-8 weeks. Take on empty stomach, 30+ min from food and from calcium/iron.',
     benefits: [
       'Standard thyroid replacement with decades of safety data',
       'Natural conversion rate prevents over-shoot',
@@ -1758,13 +1629,12 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Symptoms of over-replacement (palpitations, weight loss, anxiety)',
       'Under-replacement if conversion impaired',
       'Many drug and food interactions affect absorption',
-      'Long titration period to find right dose',
+      'Weeks of bloodwork-guided adjustment to find the right dose',
     ],
     studies: [],
   },
   'Insulin (Humalog)': {
     mechanism: 'Amino-acid swap (lysine-proline) prevents hexamer formation so it absorbs from the injection site fast — onset within 15 minutes. Binds insulin receptors and drives glucose uptake, glycogen synthesis, and protein synthesis in muscle.',
-    dosing: 'Clinical diabetic dosing varies widely (~10-30 IU per meal). Bodybuilding peri-workout use is dangerous and not recommended — fast carbs must be available, glucose monitored, and partner present.',
     benefits: [
       'Rapid post-meal glucose control in diabetics',
       'Anabolic potential in carb-loaded windows',
@@ -1780,9 +1650,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Insulin (Humulin R)': {
     mechanism: 'Unmodified human insulin in solution. Forms hexamers that must dissociate before absorption — slower onset (~30 minutes) and longer duration than rapid analogues.',
-    dosing: 'Diabetic dosing varies (~10-30 IU per meal). Slower onset than rapid analogues means longer hypoglycemia window — same severe risks apply.',
     benefits: [
-      'More predictable peri-workout window for the few who use it',
       'Less expensive than rapid analogues',
       'Longer duration of action than lispro',
     ],
@@ -1796,7 +1664,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Estradiol: {
     mechanism: 'Binds estrogen receptors α and β. ERα mediates breast and uterine effects (and feminizing changes), ERβ mediates many cardiovascular and CNS effects. Transdermal bypasses first-pass liver metabolism, reducing clotting risk.',
-    dosing: 'Routes vary: oral 1-6 mg/day, transdermal patch 0.025-0.1 mg/day, IM 5-40 mg every 1-2 weeks, SubQ 0.1-0.4 mg/day. Gender-affirming care often uses higher SubQ doses.',
     benefits: [
       'Standard HRT for postmenopausal women',
       'Cornerstone of feminizing gender-affirming care',
@@ -1813,7 +1680,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Progesterone: {
     mechanism: 'Binds progesterone receptors A and B for genomic effects (uterine support, breast tissue maturation). Its 5α-reduced metabolite allopregnanolone is a positive allosteric modulator of GABA-A — drives the sedative/sleep effect.',
-    dosing: 'HRT: 100-200 mg oral at bedtime (sedating). Fertility/luteal support: 200-400 mg vaginal daily. Sleep-focus use: 100 mg oral 1 hour pre-bed.',
     benefits: [
       'Endometrial protection when paired with estrogen',
       'Sleep depth improvement',
@@ -1830,7 +1696,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   DHEA: {
     mechanism: 'Precursor in the steroid synthesis pathway — converts to androstenedione, then testosterone or estradiol depending on tissue enzyme expression. Direct receptor effects are limited.',
-    dosing: '25-50 mg oral daily, AM with food. Women generally use 10-25 mg; men 25-50 mg. Lab monitoring (DHEAs, T, E2) recommended.',
     benefits: [
       'Modest testosterone support in 40+ users',
       'Bone density benefits in older adults',
@@ -1847,7 +1712,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Pregnenolone: {
     mechanism: 'Synthesized from cholesterol; precursor to progesterone, DHEA, and all downstream steroid hormones. Direct modulator at NMDA and GABA-A receptors — cognitive and mood effects come from this neurosteroid action.',
-    dosing: '10-50 mg oral daily, AM. Higher doses (100+ mg) sometimes used for memory/cognition; long-term effects on downstream hormones can be unpredictable.',
     benefits: [
       'Cognitive enhancement in some users',
       'Mood support',
@@ -1864,7 +1728,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Melatonin: {
     mechanism: "Binds MT1 and MT2 receptors in the suprachiasmatic nucleus, signalling circadian darkness to the body's master clock. Lower doses (0.3-1mg) better mimic the natural pulse than high consumer doses.",
-    dosing: '0.3-1 mg sublingual or oral 30-60 min before bed. Most consumer doses (3-10mg) are far above physiological — paradoxically disrupt sleep architecture for many.',
     benefits: [
       'Sleep latency reduction at appropriate doses',
       'Circadian rhythm support for jet lag/shift work',
@@ -1881,11 +1744,9 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   HCG: {
     mechanism: 'Structurally similar to LH — binds the same LH/CG receptor on testicular Leydig cells, driving testosterone production and maintaining testicular volume. Sustained HCG eventually desensitizes Leydig cells.',
-    dosing: 'TRT preservation: 250-500 IU SubQ 2-3× weekly. PCT: 1000-2500 IU EOD for 2-3 weeks. Avoid sustained high-dose use.',
     benefits: [
       'Maintains testicular volume during TRT',
-      'Preserves fertility on TRT (with proper protocol)',
-      'Effective HPTA restart in PCT',
+      'Preserves sperm production alongside testosterone therapy',
       'Mood/libido support for some users',
     ],
     sideEffects: [
@@ -1898,7 +1759,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Dutasteride: {
     mechanism: "Inhibits 5α-reductase types 1 AND 2, lowering total DHT by ~90% versus finasteride's ~60%. Type-1 inhibition reduces DHT in skin and brain, improving hair outcomes but possibly explaining slightly higher sexual side-effect rates.",
-    dosing: '0.5 mg oral daily for BPH or hair loss. Cost: similar to finasteride generic. 5-week half-life means washout takes months.',
     benefits: [
       'More effective hair retention than finasteride',
       'Treats BPH (FDA-approved)',
@@ -1915,7 +1775,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Sildenafil: {
     mechanism: 'Same mechanism as tadalafil — PDE5 inhibition raises vascular cGMP and produces vasodilation. Less selective than tadalafil, which is why facial flushing and blue-tinged vision (PDE6 cross-reactivity) are more common.',
-    dosing: '25-100 mg oral 30-60 min before activity. Onset ~30 min, duration ~4 hours. Empty stomach for fastest onset; fatty meals delay absorption.',
     benefits: [
       'Effective for erectile dysfunction',
       'Established cardiovascular safety profile',
@@ -1932,7 +1791,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Minoxidil: {
     mechanism: 'Potassium channel opener — relaxes vascular smooth muscle. Hair-loss benefit comes from increased follicle perfusion AND direct prolongation of the anagen growth phase. SULT1A1 enzyme converts to active sulfate form.',
-    dosing: 'Topical: 1 mL of 5% solution applied to scalp 2× daily, OR foam application. Oral low-dose: 0.625-2.5 mg daily, used off-label for hair retention.',
     benefits: [
       'Effective for androgenetic alopecia',
       'Easier compliance than topical for many',
@@ -1949,7 +1807,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Acarbose: {
     mechanism: 'Inhibits α-glucosidase enzymes in the small intestine that break down complex carbohydrates into absorbable monosaccharides. Undigested carbs reach the colon (causing GI side effects), and the post-meal glucose curve flattens substantially.',
-    dosing: '25-100 mg oral with the first bite of each main meal. Start low (25mg) to manage GI side effects, titrate up over 4-8 weeks.',
     benefits: [
       'Flattens post-meal glucose excursions',
       'Modest A1C reduction in T2D',
@@ -1966,7 +1823,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Desmopressin: {
     mechanism: 'Selective V2 vasopressin receptor agonist with minimal V1 (vasoconstriction) activity. Increases kidney water reabsorption via aquaporin channel insertion into collecting duct cells.',
-    dosing: "Nocturia/DI: 0.1-0.4 mg sublingual nightly. von Willebrand: dose varies by indication. Off-label bodybuilding 'fullness' use carries hyponatremia risk.",
     benefits: [
       'Reduces overnight urination',
       'Treats central diabetes insipidus',
@@ -1983,7 +1839,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Telmisartan: {
     mechanism: 'Blocks the AT1 receptor for angiotensin II — vasodilation and reduced aldosterone secretion. Distinguishing feature is PPARγ partial agonism, which adds metabolic benefits (insulin sensitivity, lipid improvements).',
-    dosing: '20-80 mg oral once daily. Effect builds over 1-2 weeks; full BP-lowering at 4 weeks. Often used to manage BP during AAS cycles (especially trenbolone).',
     benefits: [
       'Effective BP control without ACE cough',
       'Metabolic benefits via PPARγ',
@@ -2000,7 +1855,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Lisinopril: {
     mechanism: "Inhibits angiotensin-converting enzyme so angiotensin I isn't converted to angiotensin II — less vasoconstriction, less aldosterone. ACE also breaks down bradykinin; accumulated bradykinin causes the characteristic dry cough.",
-    dosing: '5-40 mg oral once daily. Start low, titrate up over weeks based on response. Renal function and potassium monitored periodically.',
     benefits: [
       'First-line BP medication worldwide',
       'Renal protective (especially in diabetic kidney disease)',
@@ -2008,7 +1862,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Inexpensive generic',
     ],
     sideEffects: [
-      'Dry persistent cough (10-20% of users) — switch to ARB if it appears',
+      'Dry persistent cough (10-20% of users)',
       'Hyperkalemia',
       'First-dose hypotension',
       'Angioedema (rare but serious)',
@@ -2017,7 +1871,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Vitamin K2 (MK-7)': {
     mechanism: 'Activates Matrix Gla Protein (MGP) which prevents arterial calcification, AND osteocalcin which directs calcium into bone matrix. Essential alongside high-dose D3 to direct supplemented calcium to the right tissues.',
-    dosing: '100-200 mcg oral daily, with a fat-containing meal for absorption. Pair with D3 at minimum 1000 IU.',
     benefits: [
       'Prevents arterial calcification from D3 supplementation',
       'Directs calcium to bone',
@@ -2034,7 +1887,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Vitamin C': {
     mechanism: 'Cofactor for prolyl and lysyl hydroxylases (collagen cross-linking) and several biosynthetic enzymes. Acts as an electron donor for ROS neutralization. Bowel tolerance limits practical high oral dosing.',
-    dosing: '500-2000 mg oral daily, split for absorption. Liposomal forms improve uptake. Higher doses (>3g) cause GI tolerance issues for most.',
     benefits: [
       'Collagen synthesis support',
       'Antioxidant activity',
@@ -2045,13 +1897,12 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'GI distress (osmotic diarrhea) at high doses',
       'Possible kidney stone risk in susceptible users',
       'Interferes with some lab tests',
-      'Rebound scurvy if very high doses are stopped abruptly',
+      'Rebound scurvy reported when very high doses stop abruptly',
     ],
     studies: [],
   },
   'Vitamin B12': {
     mechanism: 'Cofactor for methionine synthase (homocysteine-to-methionine remethylation) and methylmalonyl-CoA mutase (fat metabolism). Deficiency causes megaloblastic anemia and irreversible nerve damage if prolonged.',
-    dosing: 'Maintenance: 500-1000 mcg sublingual or oral daily. Deficiency: 1000-2000 mcg sublingual daily, or IM injection. Vegans and long-term metformin users need supplementation.',
     benefits: [
       'Critical for nerve function and red cell production',
       'Supports methylation cycles',
@@ -2068,7 +1919,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Vitamin B6': {
     mechanism: 'Cofactor for over 100 enzymes — including those that synthesize serotonin, dopamine, and GABA. Long-term doses above 100mg/day can paradoxically cause peripheral neuropathy.',
-    dosing: 'Maintenance: 25-50 mg P5P (active form) oral daily. Never exceed 100 mg/day long-term — neuropathy risk.',
     benefits: [
       'Supports neurotransmitter synthesis',
       'Reduces homocysteine',
@@ -2085,7 +1935,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Folate (Methylated)': {
     mechanism: "Donates methyl groups in the homocysteine-to-methionine remethylation cycle. The methylated form bypasses MTHFR variants and is needed by the ~40% of people who don't efficiently convert synthetic folic acid.",
-    dosing: '400-1000 mcg oral daily (5-MTHF form). Pregnancy: 600-800 mcg. Higher doses (5-15mg) sometimes used for mood/methylation protocols.',
     benefits: [
       'Methylation cycle support',
       'Bypasses MTHFR enzyme variants',
@@ -2102,7 +1951,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Magnesium Glycinate': {
     mechanism: 'Magnesium is a cofactor for ~600 enzymes — most critically those involving ATP. Glycinate chelation allows transcellular absorption with minimal osmotic load. Calming effect comes from NMDA receptor modulation and HPA axis attenuation.',
-    dosing: '300-500 mg elemental magnesium oral daily, taken in evening for sleep. Split doses if higher amounts needed.',
     benefits: [
       'Calming effect — improves sleep depth',
       'Supports muscle relaxation',
@@ -2119,7 +1967,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Zinc Picolinate': {
     mechanism: 'Cofactor for ~300 enzymes including 5α-reductase and aromatase modulators. Critical for testosterone synthesis in Leydig cells and for immune-cell function. Picolinate chelation improves absorption.',
-    dosing: "15-30 mg oral daily, AM with food. Don't exceed 40 mg/day long-term — copper depletion risk. Cycle off periodically.",
     benefits: [
       'Supports testosterone synthesis',
       'Immune function (especially during illness)',
@@ -2130,13 +1977,12 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Copper deficiency with chronic high doses',
       'Nausea on empty stomach',
       'Possible iron absorption interference',
-      'Cycling recommended to avoid mineral imbalance',
+      'Mineral imbalance with long-term high doses',
     ],
     studies: [],
   },
   Boron: {
     mechanism: 'Mechanism incompletely understood. Best evidence: lowers SHBG, raising the free testosterone fraction. Likely also affects vitamin D metabolism and bone matrix integrity through subtle enzymatic effects.',
-    dosing: '3-10 mg oral daily, AM with food. Higher doses (10mg) for hormonal effects; lower (3-5mg) for general bone/joint support.',
     benefits: [
       'Lowers SHBG → raises free testosterone',
       'Bone density support',
@@ -2153,7 +1999,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   NAC: {
     mechanism: "Donates cysteine for glutathione synthesis, replenishing the cell's main antioxidant. The free thiol group directly breaks disulfide bonds in mucus (mucolytic action). CNS effects come from glutamate modulation.",
-    dosing: '600-1800 mg oral daily, split into 2-3 doses. Empty stomach for best absorption. Cycle off periodically to prevent receptor adaptation.',
     benefits: [
       'Glutathione precursor — supports liver detox',
       'Mucolytic for respiratory issues',
@@ -2170,7 +2015,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   TUDCA: {
     mechanism: 'Reduces endoplasmic reticulum stress and prevents apoptosis in hepatocytes. Displaces toxic hydrophobic bile acids in the bile pool with this hydrophilic alternative — especially useful during oral steroid cycles.',
-    dosing: '250-500 mg oral daily during periods of liver stress (oral cycles, fatty liver, cholestasis). Empty stomach for best absorption.',
     benefits: [
       'Hepatoprotective — reduces liver enzyme elevation on orals',
       'Bile flow improvement (cholestatic conditions)',
@@ -2187,7 +2031,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'CoQ10 (Ubiquinol)': {
     mechanism: 'Electron carrier in the mitochondrial electron transport chain (between complex I and III). Also acts as a lipophilic antioxidant protecting membranes from peroxidation. Statin-induced muscle pain is partially mediated by reduced CoQ10.',
-    dosing: '100-300 mg oral daily, with fatty meal for absorption. Higher doses (300-600mg) for statin users or heart failure research.',
     benefits: [
       'Mitochondrial energy production',
       'Particularly relevant for statin users (depletes endogenous CoQ10)',
@@ -2204,7 +2047,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'NR (Nicotinamide Riboside)': {
     mechanism: 'Phosphorylated to NMN, then converted to NAD+. Has one extra step versus NMN supplementation but avoids the flushing reaction of high-dose niacin.',
-    dosing: '300-600 mg oral daily, AM. Cycles 8-12 weeks. Lower long-term doses (150-300mg) for maintenance.',
     benefits: [
       'No flushing reaction (unlike niacin)',
       'Tissue NAD+ uplift in trials',
@@ -2221,7 +2063,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Cistanche: {
     mechanism: 'Echinacosides and acteoside have mixed effects: weak phytoestrogen activity, anti-inflammatory action, and neuroprotection. Effects on libido and energy are multifactorial rather than from a single clean receptor mechanism.',
-    dosing: '500-1500 mg of standardized extract oral daily. Cycle 8 weeks on, 2-4 weeks off. Doses vary widely between formulations.',
     benefits: [
       'Libido and energy support',
       "Traditional Chinese Medicine 'kidney tonification'",
@@ -2238,7 +2079,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Alpha GPC': {
     mechanism: 'Crosses the blood-brain barrier and donates choline for acetylcholine synthesis. Also a phospholipid precursor supporting cell-membrane integrity. Acute focus benefit is dose-dependent.',
-    dosing: '300-600 mg oral, taken pre-workout or AM for focus. Long-term cognitive protocols use 600-1200 mg/day.',
     benefits: [
       'Pre-workout cognitive boost',
       'Acetylcholine support for memory',
@@ -2255,7 +2095,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Apigenin: {
     mechanism: 'Binds GABA-A receptors as a positive allosteric modulator (similar to benzodiazepines but much weaker). Also weakly inhibits aromatase. Antioxidant and anti-inflammatory at higher doses.',
-    dosing: '50-100 mg oral 30-60 min before bed. Higher (200-400mg) for anti-inflammatory or aromatase use, though efficacy is modest.',
     benefits: [
       'Mild sleep and anxiolytic effects',
       'Mild aromatase inhibition',
@@ -2272,7 +2111,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'Inositol (Myo)': {
     mechanism: 'Component of phosphatidylinositol — the precursor for inositol triphosphate (IP3), a second messenger in insulin and FSH signalling. Restoring cellular inositol normalizes ovarian function in PCOS.',
-    dosing: 'PCOS: 2-4 g oral daily, often paired with D-chiro-inositol at a 40:1 ratio. Anxiety: 12-18 g/day in research. Typical maintenance 1-2 g daily.',
     benefits: [
       'Effective for PCOS — restores ovulation in many women',
       'Insulin sensitivity improvement',
@@ -2289,7 +2127,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   'L-Carnitine': {
     mechanism: 'Shuttles long-chain fatty acids across the inner mitochondrial membrane as carnitine-acylcarnitine for β-oxidation. ALCAR crosses the blood-brain barrier and provides cognitive effects via acetyl-CoA donation.',
-    dosing: 'Tartrate form for performance: 1-2g pre-workout. ALCAR for cognitive: 500-1500 mg AM. Cycle or continuous depending on goal.',
     benefits: [
       'Fatty acid oxidation support',
       'ALCAR for cognitive enhancement',
@@ -2306,10 +2143,8 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Taurine: {
     mechanism: 'Bile-acid conjugation, membrane stabilization, calcium homeostasis modulation, and osmotic regulation. The cramping-relief effect on AAS cycles is via correction of the taurine depletion that some compounds (notably trenbolone) induce.',
-    dosing: '2-6 g oral daily, often split or pre-workout. Higher doses (3+ g) for AAS cycle support; lower (1-2 g) for general health.',
     benefits: [
       'Cardioprotective',
-      'Cramping relief on AAS cycles',
       'Recent longevity research interest',
       'Inexpensive and very safe',
     ],
@@ -2323,7 +2158,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Glycine: {
     mechanism: 'Binds inhibitory glycine receptors (separate from GABA) and acts as a co-agonist at NMDA receptors. Pre-bed dosing drops core body temperature by promoting peripheral vasodilation — improves sleep onset and depth.',
-    dosing: '3 g oral 30-60 min before bed for sleep. Methylation buffer: 3-5 g/day split. Long-term safety up to ~15g/day documented.',
     benefits: [
       'Improved sleep depth and onset',
       'Lowers core body temperature for better sleep',
@@ -2340,7 +2174,6 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
   },
   Spermidine: {
     mechanism: 'Induces autophagy through inhibition of acetyltransferase EP300 — autophagy is the cellular cleanup process that maintains protein quality across the lifespan. Animal studies show robust lifespan extension.',
-    dosing: '1-3 mg oral daily from wheat-germ extract. Higher doses (5-10mg) in some research protocols. Take consistently for cumulative effect.',
     benefits: [
       'Autophagy induction',
       'Animal lifespan extension data',

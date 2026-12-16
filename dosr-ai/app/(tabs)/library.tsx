@@ -38,6 +38,8 @@ import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { LIBRARY, CATEGORIES, ROUTES, categoryMeta, hasHl, compoundKey, compoundMatchesQuery, compoundSearchKeys, resolveCompound, type Compound, riskOf } from '../../lib/compounds';
 import type { CustomCompound , Protocol } from '../../lib/AppDataContext';
 import { getCompoundDetail } from '../../lib/compoundDetails';
+import { getStudyDosing } from '../../lib/studyDosing';
+import { StudyDosing } from '../../components/library/StudyDosing';
 import { haptic } from '../../lib/haptics';
 import { confirm } from '../../lib/dialogs';
 import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
@@ -113,10 +115,6 @@ function resolveDetail(c: Compound) {
       : det?.mechanism ||
         c.mech ||
         `${c.cls} — detailed mechanism not yet catalogued. Class indicates general action.`,
-    dosing: c.custom
-      ? ''
-      : det?.dosing ||
-        `Compound-specific dosing protocol not yet catalogued. ${c.cls} compounds vary widely — refer to clinical literature or a qualified clinician.`,
     benefits: c.custom
       ? ([] as string[])
       : det?.benefits || [
@@ -380,7 +378,6 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
   // filled in (resolveDetail returns empty for the rest), so we never show
   // placeholder/"fake" catalogue copy on a user-created compound.
   const showMech = !!mechType || detail.mechanism.trim().length > 0;
-  const showDosing = detail.dosing.trim().length > 0;
   const showBenefits = detail.benefits.length > 0;
   const showSideEffects = detail.sideEffects.length > 0;
   // What the name stands for (BPC = Body Protection Compound); catalogue names only.
@@ -765,57 +762,10 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
           </Animated.View>
         )}
 
-        {/* Typical Dosing — hidden for custom compounds (no catalogued dose). */}
-        {showDosing && (
+        {/* What studies used (D20) — catalogue compounds only; a custom compound has no catalogued source. */}
+        {!compound.custom && (
           <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(130)}>
-          {sectionHeader('Typical Dosing', cmcol, 'vial')}
-          <View
-            style={{
-              backgroundColor: colors.surface,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: RADIUS.md,
-              paddingVertical: SPACE.md,
-              paddingHorizontal: SPACE.md,
-            }}
-          >
-            <LearnText terms={COMPOUND_TERMS}
-              style={{
-                fontSize: SIZE.xs,
-                color: colors.text,
-                lineHeight: 17.25,
-                fontFamily: fonts.medium,
-              }}>{detail.dosing}</LearnText>
-          </View>
-          <View
-            style={{
-              marginTop: SPACE.sm,
-              paddingVertical: SPACE.sm,
-              paddingHorizontal: SPACE.md,
-              backgroundColor: colors.amberDim,
-              borderWidth: 1,
-              borderColor: colors.amberLine,
-              borderRadius: RADIUS.sm,
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              gap: SPACE.sm,
-            }}
-          >
-            <Icon name="warn" size={11} color={colors.amber} strokeWidth={2} />
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-              style={{
-                flex: 1,
-                fontSize: SIZE.xs,
-                color: colors.amber,
-                fontFamily: fonts.semibold,
-                lineHeight: 16,
-                letterSpacing: -0.05,
-              }}
-            >
-              Not medical advice. Dosing here is observational — research literature and community
-              use, not a prescription. Talk to a qualified clinician before starting anything.
-            </Text>
-          </View>
+            <StudyDosing data={getStudyDosing(compound.name)} accent={cmcol} header={sectionHeader} />
           </Animated.View>
         )}
 
