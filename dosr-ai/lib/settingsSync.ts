@@ -11,7 +11,7 @@
 // settings" apart from "read failed" and skip pushing on a real error.
 import { supabase } from './supabase';
 import type { HomeSection } from './AppDataContext';
-import { legacyAccent, pickableAccent, type AccentKey, type ThemeKey } from './theme';
+import { legacyAccent, type AccentKey, type ThemeKey } from './theme';
 
 export type CloudSettings = {
   unitSystem?: string;
@@ -43,8 +43,10 @@ export async function pullSettings(
   // since, that newer choice wins (and maps to a pickable accent on this build).
   const v2 = await pullAccentV2(userId);
   const legacy = typeof data.accent === 'string' ? (data.accent as AccentKey) : undefined;
-  // A v2 from a retired accent (a 1.1 TestFlight pick like Ink) moves to its new colour (E27).
-  const accent = v2 && legacyAccent(v2) === legacy ? pickableAccent(v2) : legacy;
+  // A v2 from a retired accent (a 1.1 TestFlight pick like Ink) is passed through raw: setAccentKey moves it
+  // (pickableAccent) and, since what it set differs from what it was asked, leaves the icon alone, so no
+  // iOS "You have changed the icon" alert without a tap (E27, C9 #14).
+  const accent = v2 && legacyAccent(v2) === legacy ? v2 : legacy;
   return {
     settings: {
       unitSystem: typeof data.unit_system === 'string' ? data.unit_system : undefined,
