@@ -95,6 +95,7 @@ const EXTRA = {
   'Trenbolone Enanthate': ['tren e'],
   'Nandrolone Decanoate (Deca)': ['deca durabolin'],
   'Anavar (Oxandrolone)': ['var'],
+  'Zinc Picolinate': ['zinc'],
 };
 // Gym slang for a whole family (bare "tren" = every trenbolone row).
 const FAMILY_SLANG = { tren: 'trenbolone', test: 'testosterone' };

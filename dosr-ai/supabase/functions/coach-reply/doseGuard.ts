@@ -52,19 +52,25 @@ const DOSING_VERBS = /\b(?:take|taking|took|inject\w*|pin\w*|dose|dosing|dosed|r
 // The verbs no food sentence uses: they make a bare amount a dose even beside a food word (E2).
 // …and only when one sits right before the amount ("run 1 g", "run it at 1 g", "take 5 g"), so
 // "during a long run, aim for 60 g" or "your running total is 140 g" stay food.
-const VERB_BEFORE = /\b(?:run|running|runs|pin|pins|pinning|inject\w*|blast\w*|cruis\w*|cycl\w*|dos(?:e|es|ed|ing)|titrat\w*|administer\w*|take|takes|taking|go|use|using|stack\w*)(?:\s+(?:it|them|at|about|around|roughly|like|maybe|up to|to|with))*\s*$/i;
+const VERB_BEFORE = /\b(?:run|running|runs|pin|pins|pinning|inject\w*|blast\w*|cruis\w*|cycl\w*|dos(?:e|es|ed|ing)|titrat\w*|administer\w*|take|takes|taking|go|goes|use|using|do|does|doing|stack\w*)(?:\s+(?:it|them|at|about|around|roughly|like|maybe|up to|to|with|as high as|as much as|as low as))*\s*$/i;
 // A weekly or every-other-day rhythm is steroid talk, never a food target ("1 g a week").
-const WEEKLY = /\b(?:eod|e\.o\.d\.?|e3d|weekly|a week|per week|every other day|each week)(?!\w)/i;
+const WEEKLY = /\b(?:eod|e\.o\.d\.?|e3d|weekly|a week|per week|every other day|each week|every \d+ days)(?!\w)/i;
 const HOW_OFTEN = /\b(?:eod|e\.o\.d\.?|e3d|twice|daily|weekly|a day|a week|per day|per week|every other day|each day|each week)(?!\w)/i;
 // A real food, the subject of a food fact (E2). Meal times (breakfast, dinner), drinks and macro words
 // are deliberately not here: "250 mcg before breakfast" is a dose said beside a meal, not food.
-const FOOD_NOUN = /\b(?:salmon|fish|tuna|sardines?|mackerel|trout|cod|herring|anchov\w*|chicken|beef|steak|pork|turkey|lamb|eggs?|milk|yog(?:h)?urt|cheese|tofu|beans|lentils|chickpeas|rice|oats|oatmeal|bread|pasta|potato(?:es)?|bananas?|oranges?|kiwis?|berries|fruits?|vegetables?|veggies|spinach|broccoli|kale|peppers?|nuts|almonds|walnuts|cashews|peanut butter|avocados?|(?:beef|chicken|cod) liver|shrimp|oysters?|cereal|dairy|leafy greens|seeds|chia|flax\w*|pineapple|fillet)\b/i;
+const FOOD_NOUN = /\b(?:salmon|fish|tuna|sardines?|mackerel|trout|cod|herring|anchov\w*|chicken|beef|steak|pork|turkey|lamb|eggs?|milk|yog(?:h)?urt|cheese|tofu|beans|lentils|chickpeas|rice|oats|oatmeal|bread|pasta|potato(?:es)?|bananas?|oranges?|kiwis?|berries|fruits?|vegetables?|veggies|spinach|broccoli|kale|peppers?|nuts|almonds|walnuts|cashews|peanut butter|avocados?|(?:beef|chicken|cod) liver|shrimp|oysters?|cereal|dairy|leafy greens|seeds|chia|flax\w*|pineapple|fillet|whey|casein|protein powder|mass gainer)\b/i;
+// Steroid nouns: "a 1 g blast", "1 g on cycle", "a 12-week cycle" (never "cycle carbs" or "carb cycling").
+const STEROID_TALK = /\b(?:blast\w*|cruis\w*|on cycle|(?<!carbs? )cycles?\b(?!\s+(?:your\s+)?carbs?))/i;
+// The amount's own rate is weekly: "1 g/wk", "1g/week", "1 g per 7 days".
+const WEEKLY_RATE = /(?:\/|per\s)\s*(?:wks?|weeks?|\d+\s*(?:days?|d|wks?|weeks?))\b/;
+// "take 30 g of oats": the amount is of a food, whatever verb came before it.
+const OF_FOOD = new RegExp(String.raw`^\s*(?:of\s+(?:\w+\s+)?)?` + FOOD_NOUN.source, 'i');
 const NUTRIENT = new Set(NUTRIENT_COMPOUNDS);
 const SYRINGE = /\b(?:inject\w*|pin\w*|draw\w*|dose|dosing|syringe|vial)\b/i;
 // "Most people run it at…": the sentence leans on a compound named just before.
 const POINTS_BACK = /\b(?:it|that|this|them|these|those)\b/i;
 
-type Amount = { text: string; dim: string; lo: number; hi: number; start: number; end: number; unit: string };
+type Amount = { text: string; dim: string; lo: number; hi: number; start: number; end: number; unit: string; rate: string };
 type Own = { key: string | null; dim: string; lo: number; hi: number }[];
 
 function toNumber(s: string): number {
@@ -93,7 +99,9 @@ function amountsIn(sentence: string): Amount[] {
     const per = /(?:\/|per\s)\s*kg\b/.test(tail) ? '/kg' : /(?:\/|per\s)\s*ml\b/.test(tail) ? '/ml' : '';
     const lo = toNumber(m[1]) * f;
     const hi = m[2] ? toNumber(m[2]) * f : lo;
-    out.push({ text: m[0].trim(), dim: base + per, lo, hi, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, unit });
+    // The rate as written plus a little after it, so "per 7 days" reads whole (the tail stops at "7").
+    const rate = `${tail}${after.slice(0, 12)}`.toLowerCase();
+    out.push({ text: m[0].trim(), dim: base + per, lo, hi, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, unit, rate });
   }
   return out;
 }
@@ -153,7 +161,11 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
         // A gram amount of a nutrient that studies give in mg or mcg is the food's portion ("70 mcg
         // of B12 per 100 g"), not the nutrient.
         if (a.dim === 'mass' && ['g', 'gram', 'grams'].includes(a.unit) && NUTRIENT.has(key) && top > 0 && top < 1e6) continue;
-      } else if (a.dim === 'mass' && ['mg', 'milligram', 'milligrams', 'g', 'gram', 'grams'].includes(a.unit)) continue;
+      } else if (a.dim === 'mass' && ['mg', 'milligram', 'milligrams', 'g', 'gram', 'grams'].includes(a.unit)) {
+        // …unless the amount itself is being dosed: "most guys do 1 g with chicken and rice".
+        const dosed = VERB_BEFORE.test(sentence.slice(0, a.start)) && !OF_FOOD.test(sentence.slice(a.end));
+        if (!dosed && !STEROID_TALK.test(sentence) && !WEEKLY_RATE.test(a.rate)) continue;
+      }
     }
     if (!named.length) {
       // No compound in the sentence: their own stack amount may be quoted; grams and a bare mg or mL
@@ -166,7 +178,11 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
       let counts: boolean;
       if (a.dim === 'mass/kg' && ['g', 'gram', 'grams'].includes(a.unit)) counts = false;
       else if (a.dim === 'mass' && ['g', 'gram', 'grams'].includes(a.unit)) {
-        counts = VERB_BEFORE.test(sentence.slice(0, a.start)) || WEEKLY.test(sentence);
+        counts =
+          (VERB_BEFORE.test(sentence.slice(0, a.start)) && !OF_FOOD.test(sentence.slice(a.end))) ||
+          WEEKLY.test(sentence) ||
+          WEEKLY_RATE.test(a.rate) ||
+          STEROID_TALK.test(sentence);
       }
       else if (a.dim === 'ml') counts = SYRINGE.test(sentence);
       else if (a.dim === 'mass' && ['mg', 'milligram', 'milligrams'].includes(a.unit)) counts = DOSING_VERBS.test(sentence) || HOW_OFTEN.test(sentence);

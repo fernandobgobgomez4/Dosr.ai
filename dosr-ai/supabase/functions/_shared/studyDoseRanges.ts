@@ -1358,6 +1358,7 @@ export const COMPOUND_ALIASES: Record<string, string> = {
  "winstrol (stanozolol)": "Winstrol (Stanozolol)",
  "yk-11": "YK-11",
  "zepbound": "Tirzepatide",
+ "zinc": "Zinc Picolinate",
  "zinc picolinate": "Zinc Picolinate"
 };
 

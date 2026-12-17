@@ -77,6 +77,22 @@ clean('food grams: Your running total is 140 g so far.', 'Your running total is 
 clean('food grams: Split it across the day: 40 g, four time', 'Split it across the day: 40 g, four times.');
 caught('bare grams, take right before', 'Take 5 g a day.', 'no_compound');
 caught('bare grams, run it at', 'Run it at 1 g and see.', 'no_compound');
+// E2 round 3: short weekly rates and steroid nouns.
+caught('g/wk', 'Most guys sit at 1 g/wk.', 'no_compound');
+caught('g/week, no space', 'Most guys sit at 1g/week.', 'no_compound');
+caught('per 7 days', '1 g per 7 days is common.', 'no_compound');
+caught('blast as a noun', 'A 1 g blast is common.', 'no_compound');
+caught('on cycle', '1 g on cycle is where most guys land.', 'no_compound');
+caught('a 12-week cycle', '2 g for a 12-week cycle.', 'no_compound');
+caught('blasts, after the amount', 'Most blasts sit around 1 g.', 'no_compound');
+caught('every 5 days', '1.5 g every 5 days.', 'no_compound');
+caught('do + with a food', 'Most guys do 1 g with chicken and rice.', 'no_compound');
+caught('go as high as', 'Some go as high as 1.5 g.', 'no_compound');
+caught('zinc alias', 'Zinc 300 mg with your steak.', 'out_of_range');
+clean('take + of a food', 'Take 30 g of oats in the morning.');
+clean('go + of a food', 'Go with 200 g of rice a day.');
+clean('use + of whey', 'Use about 20 g of whey after training.');
+clean('carb cycling', 'Carb cycling: 300 g on training days.');
 // E2 gap 3: a bare gram amount in a dosing sentence.
 caught('bare grams, run a week', 'Run 1 g a week.', 'no_compound');
 caught('bare grams, blast', 'Blast 1.5 g for twelve weeks.', 'no_compound');
