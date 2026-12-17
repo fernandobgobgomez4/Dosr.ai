@@ -39,7 +39,7 @@ const NUM = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?`;
 // What an amount is per, as many as are chained (mg/kg/day, mg per 2wks). kg and mL make their own
 // dimension (mg/kg is never compared with mg); anything else is a rate and is dropped. Fail closed:
 // whatever follows a slash is read as a rate, so no unusual rate can hide the amount itself.
-const PER = String.raw`((?:\s*(?:\/|per\s)\s*[A-Za-z0-9.]+)*)`;
+const PER = String.raw`((?:\s*(?:\/|per\s)\s*[A-Za-z0-9]+)*)`;
 // 250 mcg · 0.5–1 mg · 2,000 IU · 10 µg/kg · 2 mg per kg · 2000mcg/day · 250 micrograms
 const AMOUNT = new RegExp(
   String.raw`(?<![\w.])(${NUM})(?:\s*(?:–|—|-|to)\s*(${NUM}))?\s*(${UNIT})${PER}(?![\w/])`,
@@ -132,11 +132,11 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
       // No compound in the sentence: their own stack amount may be quoted; grams and a bare mg or mL
       // are usually food or water. Only a compound-only unit, or any amount in a sentence about
       // taking something, counts.
-      //   grams → food, never · mL → only beside a syringe word · mg → beside a dosing or how-often
+      //   grams (also per kg: "1.6 g/kg of bodyweight") → food, never · mL → only beside a syringe word · mg → beside a dosing or how-often
       //   word · mcg, IU, units, per kg → always.
       if (own.some((o) => same(o, a))) continue;
       let counts: boolean;
-      if (a.dim === 'mass' && ['g', 'gram', 'grams'].includes(a.unit)) counts = false;
+      if (a.dim.startsWith('mass') && ['g', 'gram', 'grams'].includes(a.unit)) counts = false;
       else if (a.dim === 'ml') counts = SYRINGE.test(sentence);
       else if (a.dim === 'mass' && ['mg', 'milligram', 'milligrams'].includes(a.unit)) counts = DOSING_VERBS.test(sentence) || HOW_OFTEN.test(sentence);
       else counts = true;

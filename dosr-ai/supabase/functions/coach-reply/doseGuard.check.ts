@@ -31,6 +31,12 @@ clean('the user\'s own stack dose passes', 'Your stack lists BPC-157 at 250 mcg 
 clean('a stack dose with no compound in the sentence', 'You logged 250 mcg six times this week.', BPC);
 clean('a twice-daily study row allows its day total', 'Ashwagandha trials gave 600 mg daily, split in two.');
 clean('a supplement study figure', 'Magnesium glycinate studies used 440 mg a day.');
+clean('metric protein target', 'Aim for 1.6–2.2 g/kg of bodyweight a day.');
+clean('protein per kg, spelled', 'Shoot for 1.6 g per kg of bodyweight in protein.');
+clean('protein on a cut', 'On a cut, keep protein high: about 2 g/kg.');
+clean('carbs per kg', 'Carbs at 4–6 g/kg on heavy training days help recovery.');
+clean('fat per kg', 'Fat around 0.8 g/kg keeps hormones happy.');
+caught('mg/kg with no compound still counts', 'Take 5 mg/kg a day.', 'no_compound');
 clean('calcium from food', 'Aim for 1,000 mg calcium daily from dairy or greens.');
 clean('iron from food', 'Get 18 mg iron a day from red meat and spinach.');
 clean('cholesterol from food', 'Two eggs a day add about 370 mg cholesterol.');
