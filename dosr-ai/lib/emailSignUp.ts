@@ -10,6 +10,7 @@ import { usePendingSignupUserId } from './onboardingFlag';
 import { useConfirmationSentAt, useLastAuthLink, usePendingEmail } from './pendingEmail';
 import { getAuthRedirectUri } from './authDeepLink';
 import { clearPendingInviteCode } from './referrals';
+import { getPendingCreatorCode } from './creatorCode';
 
 export type EmailSignUpResult = { ok: true } | { ok: false; error: string; exists?: boolean };
 
@@ -22,13 +23,16 @@ export function useEmailSignUp(screen: 'sign_up' | 'save_plan') {
 
   return useCallback(
     async (email: string, password: string, inviteCode?: string | null): Promise<EmailSignUpResult> => {
+      // A creator's code typed on the welcome screen rides along too (migration 0040's trigger).
+      const creatorCode = await getPendingCreatorCode();
+      const meta = { ...(inviteCode ? { referral_code: inviteCode } : {}), ...(creatorCode ? { creator_code: creatorCode } : {}) };
       const { data, error: authError } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         // Confirmation email links back into the app via the dosrai:// scheme.
         // The friend's code rides in the sign-up metadata; the server files the
         // referral when the account is created (migration 0030 trigger).
-        options: { emailRedirectTo: getAuthRedirectUri(), ...(inviteCode ? { data: { referral_code: inviteCode } } : {}) },
+        options: { emailRedirectTo: getAuthRedirectUri(), ...(Object.keys(meta).length ? { data: meta } : {}) },
       });
       if (authError) {
         haptic('error');

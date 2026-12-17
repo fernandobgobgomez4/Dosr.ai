@@ -80,6 +80,9 @@ type RCEvent = {
   store?: string | null;
   entitlement_ids?: string[] | null;
   entitlement_id?: string | null; // legacy singular
+  period_type?: string | null; // TRIAL | INTRO | NORMAL | PREPAID (creator_stats, 0040)
+  price?: number | null; // USD, gross of the store's cut; negative on a refund
+  environment?: string | null; // PRODUCTION | SANDBOX
 };
 
 // Does this event type leave the entitlement GRANTED?
@@ -207,6 +210,26 @@ Deno.serve(async (req: Request) => {
       p_app_user_id: appUserId,
     });
     if (error) throw error;
+
+    // Creator codes (0040): note what kind of payment this was, so creator_stats can tell a
+    // trial start from a real payment. Best effort: before 0040 runs the columns don't exist,
+    // and this must never fail the event (the entitlement above is what matters).
+    if (data === 'applied' || data === 'stale') {
+      try {
+        const { error: noteErr } = await admin
+          .from('revenuecat_events')
+          .update({
+            period_type: ev.period_type ?? null,
+            product_id: ev.product_id ?? null,
+            price_usd: typeof ev.price === 'number' && Number.isFinite(ev.price) ? Math.round(ev.price * 100) / 100 : null,
+            environment: ev.environment ?? null,
+          })
+          .eq('event_id', ev.id);
+        if (noteErr) console.error(`[revenuecat-webhook] payment note skipped for ${ev.id}: ${noteErr.message}`);
+      } catch (noteErr) {
+        console.error(`[revenuecat-webhook] payment note skipped for ${ev.id}:`, noteErr);
+      }
+    }
 
     // 'applied' | 'duplicate' | 'stale' — all three are successful outcomes and
     // must not be retried. 'duplicate' is a replay; 'stale' is an out-of-order

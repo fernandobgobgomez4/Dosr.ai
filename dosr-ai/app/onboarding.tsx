@@ -114,6 +114,7 @@ import { NamePop } from '../components/onboarding/NamePop';
 import { KumaGuide, KUMA_ROOM } from '../components/onboarding/KumaGuide';
 import { onboardingLine } from '../lib/kuma';
 import { SavePlanSheet } from '../components/onboarding/SavePlanSheet';
+import { CreatorCodeField } from '../components/onboarding/CreatorCodeField';
 import { SplitReveal } from '../components/onboarding/SplitReveal';
 import { recommend, SPLIT_NAME, type Key as SplitPickKey } from '../lib/splitRec';
 
@@ -1171,6 +1172,8 @@ export default function Onboarding() {
               style={[s.field, { backgroundColor: colors.card, borderColor: name ? colors.em : colors.border, color: colors.white }]}
             />
             {note(hint || "Your name is what Kuma calls you. That's it.", !!hint)}
+            {/* D1: a creator's code, optional and quiet (never on a signed-in account's re-run). */}
+            {!hasAccount && <CreatorCodeField />}
           </>
         );
       case 'goal': {

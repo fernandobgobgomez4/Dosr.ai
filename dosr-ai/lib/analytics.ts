@@ -111,6 +111,9 @@ type Events = {
   schedule_set: { source: 'onboarding' | 'library' | 'home'; freq: string };
   // This phone filed a new push token (lib/pushToken.ts). Platform only, never the token.
   push_registered: { platform: 'ios' | 'android' };
+  // Creator codes (D1, 12-17): a live code typed on the welcome screen ('entered'), then filed on the
+  // account ('filed'). The code is a creator's public marketing label (ALEX), not a health value.
+  creator_code: { result: 'entered' | 'filed'; code: string };
   gym_mode: { action: 'start' | 'finish' | 'end_early' | 'end_empty' | 'swap' | 'split_saved' | 'undo_set' | 'reorder_today' | 'reorder_plan' | 'fix_set' | 'level_set'; level?: 0 | 1 | 2 };
 };
 
@@ -156,6 +159,13 @@ export function identifyUser(userId: string | null) {
     skipsSent.clear(); // the next account's skips are its own decisions
   }
   identified = userId;
+}
+
+// Creator codes (D1): every event from here on carries the creator's code, so any funnel can be
+// split by creator (PostHog: breakdown by the event property creator_code). Cleared by reset() on
+// sign-out; lib/creatorCode.ts sets it again for an account that has one.
+export function setCreatorProperty(code: string) {
+  void client?.register({ creator_code: code });
 }
 
 // ── log_added ────────────────────────────────────────────────────────────────
