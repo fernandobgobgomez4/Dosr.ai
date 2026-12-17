@@ -2153,7 +2153,7 @@ export default function LibraryScreen() {
     ...CATEGORIES.map((c) => ({ id: c.id, l: c.l, c: c.c })),
     ...(customCompounds.length ? [{ id: 'custom', l: 'Custom', c: colors.violet }] : []),
   ];
-  // D28 quick picks: the categories this person doses most (by logged doses), then the biggest.
+  // D28 quick picks: the categories this person doses most (by logged doses), then the D26 start three.
   // Memoised: a search keystroke must not walk the whole dose history.
   const quick = useMemo(() => {
     const catOf = new Map(all.map((p) => [p.name.toLowerCase(), p.custom ? 'custom' : p.cat]));
@@ -2163,10 +2163,14 @@ export default function LibraryScreen() {
       if (c) used.set(c, (used.get(c) ?? 0) + 1);
     }
     const size = (id: string) => (id === 'custom' ? customCompounds.length : all.filter((p) => p.cat === id).length);
+    // D26 (12-16, his call): with nothing logged, the picks are Peptides, Steroids, Vitamins, so a new
+    // user sees the vitamins shelf. Every other category stays one tap away in the Filter sheet.
+    const START = ['peptide', 'steroid', 'vitamin'];
+    const rank = (id: string) => (START.includes(id) ? START.indexOf(id) : START.length);
     return tabs
       .slice(1)
       .map((t, i) => ({ t, u: used.get(t.id) ?? 0, n: size(t.id), i }))
-      .sort((x, y) => y.u - x.u || y.n - x.n || x.i - y.i)
+      .sort((x, y) => y.u - x.u || rank(x.t.id) - rank(y.t.id) || y.n - x.n || x.i - y.i)
       .slice(0, 3)
       .map((x) => x.t);
     // tabs is rebuilt every render from CATEGORIES + the custom count; these are what it depends on.
@@ -2321,7 +2325,7 @@ export default function LibraryScreen() {
 
       {/* Category (D28, his pick F2, 12-10): the same Filter key as Lifts opens the category sheet;
           beside it, the category you picked as one wide chip with ×, or three quick picks (the
-          categories you dose most, then the biggest), so the row is never half empty. Replaces the
+          categories you dose most, then Peptides, Steroids, Vitamins), so the row is never half empty. Replaces the
           centred "All compounds" pill (11-09), which broke up the page. */}
       <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(110)} style={{ flexDirection: 'row', gap: SPACE.sm }}>
         <FilterKey
