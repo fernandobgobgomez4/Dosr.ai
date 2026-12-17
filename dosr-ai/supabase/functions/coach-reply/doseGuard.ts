@@ -52,18 +52,22 @@ const DOSING_VERBS = /\b(?:take|taking|took|inject\w*|pin\w*|dose|dosing|dosed|r
 // The verbs no food sentence uses: they make a bare amount a dose even beside a food word (E2).
 // …and only when one sits right before the amount ("run 1 g", "run it at 1 g", "take 5 g"), so
 // "during a long run, aim for 60 g" or "your running total is 140 g" stay food.
-const VERB_BEFORE = /\b(?:run|running|runs|pin|pins|pinning|inject\w*|blast\w*|cruis\w*|cycl\w*|dos(?:e|es|ed|ing)|titrat\w*|administer\w*|take|takes|taking|go|goes|use|using|do|does|doing|stack\w*)(?:\s+(?:it|them|at|about|around|roughly|like|maybe|up to|to|with|as high as|as much as|as low as))*\s*$/i;
+const BETWEEN = String.raw`(?:\s+(?:it|them|at|about|around|roughly|like|maybe|up to|to|with|as high as|as much as|as low as))*\s*$`;
+// Verbs only a dose takes: "of <food>" after the amount never excuses them ("pin 1 g of oil").
+const HARD_VERB_BEFORE = new RegExp(String.raw`\b(?:run|running|runs|pin|pins|pinning|inject\w*|blast\w*|cruis\w*|cycl\w*|dos(?:e|es|ed|ing)|titrat\w*|administer\w*)` + BETWEEN, 'i');
+// Everyday verbs: a dose only when the amount isn't "of <food>" ("take 30 g of oats" is food).
+const SOFT_VERB_BEFORE = new RegExp(String.raw`\b(?:take|takes|taking|go|goes|use|using|do|does|doing|stack\w*)` + BETWEEN, 'i');
 // A weekly or every-other-day rhythm is steroid talk, never a food target ("1 g a week").
 const WEEKLY = /\b(?:eod|e\.o\.d\.?|e3d|weekly|a week|per week|every other day|each week|every \d+ days)(?!\w)/i;
 const HOW_OFTEN = /\b(?:eod|e\.o\.d\.?|e3d|twice|daily|weekly|a day|a week|per day|per week|every other day|each day|each week)(?!\w)/i;
 // A real food, the subject of a food fact (E2). Meal times (breakfast, dinner), drinks and macro words
 // are deliberately not here: "250 mcg before breakfast" is a dose said beside a meal, not food.
-const FOOD_NOUN = /\b(?:salmon|fish|tuna|sardines?|mackerel|trout|cod|herring|anchov\w*|chicken|beef|steak|pork|turkey|lamb|eggs?|milk|yog(?:h)?urt|cheese|tofu|beans|lentils|chickpeas|rice|oats|oatmeal|bread|pasta|potato(?:es)?|bananas?|oranges?|kiwis?|berries|fruits?|vegetables?|veggies|spinach|broccoli|kale|peppers?|nuts|almonds|walnuts|cashews|peanut butter|avocados?|(?:beef|chicken|cod) liver|shrimp|oysters?|cereal|dairy|leafy greens|seeds|chia|flax\w*|pineapple|fillet|whey|casein|protein powder|mass gainer|olive oil|oils?|butter|honey|sugar|jam|syrup)\b/i;
+const FOOD_NOUN = /\b(?:salmon|fish|tuna|sardines?|mackerel|trout|cod|herring|anchov\w*|chicken|beef|steak|pork|turkey|lamb|eggs?|milk|yog(?:h)?urt|cheese|tofu|beans|lentils|chickpeas|rice|oats|oatmeal|bread|pasta|potato(?:es)?|bananas?|oranges?|kiwis?|berries|fruits?|vegetables?|veggies|spinach|broccoli|kale|peppers?|nuts|almonds|walnuts|cashews|peanut butter|avocados?|(?:beef|chicken|cod) liver|shrimp|oysters?|cereal|dairy|leafy greens|seeds|chia|flax\w*|pineapple|fillet|whey|casein|protein powder|mass gainer|(?:olive|coconut|avocado|canola|cooking|vegetable|sesame|fish) oil|butter|honey|sugar|jam|syrup)\b/i;
 // Steroid nouns: "a 1 g blast", "1 g on cycle", "a 12-week cycle" (never "cycle carbs" or "carb cycling").
 // Only in steroid shapes: "your cycle" (menstrual), "a cycle ride", "blast your quads" stay normal talk.
-const STEROID_TALK = /\b(?:blasts|cruises|on (?:a )?(?:blast|cruise)|blast and cruise|on cycle|\d+[- ]?(?:week|wk)s?[- ]cycles?|(?:first|next|my|his|each|one) cycle(?!\s+(?:ride|class))|cycles? of (?:test|tren|deca|var|gear))\b/i;
+const STEROID_TALK = /\b(?:blasts|cruises|on (?:a )?(?:blast|cruise)|blast and cruise|on cycle|(?:on|during) a cycle(?!\s+(?:ride|class))|\d+[- ]?(?:week|wk)s?[- ]cycles?|(?:first|next|my|his|each|one) cycle(?!\s+(?:ride|class))|cycles? of (?:test|tren|deca|var|gear))\b/i;
 // The amount named as a blast or cruise: "a 1 g blast", "2 g cruise".
-const NOUN_AFTER = /^\s*(?:\w+\s+)?(?:blast|cruise)\b/i;
+const NOUN_AFTER = /^\s*(?:\w+\s+)?(?:blast|cruise|cycle)\b/i;
 // The amount's own rate is weekly: "1 g/wk", "1g/week", "1 g per 7 days".
 const WEEKLY_RATE = /(?:\/|per\s)\s*(?:wks?|weeks?|\d+\s*(?:days?|d|wks?|weeks?))\b/;
 // "take 30 g of oats": the amount is of a food, whatever verb came before it.
@@ -166,7 +170,7 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
         if (a.dim === 'mass' && ['g', 'gram', 'grams'].includes(a.unit) && NUTRIENT.has(key) && top > 0 && top < 1e6) continue;
       } else if (a.dim === 'mass' && ['mg', 'milligram', 'milligrams', 'g', 'gram', 'grams'].includes(a.unit)) {
         // …unless the amount itself is being dosed: "most guys do 1 g with chicken and rice".
-        const dosed = VERB_BEFORE.test(sentence.slice(0, a.start)) && !OF_FOOD.test(sentence.slice(a.end));
+        const dosed = dosedHere(sentence, a);
         if (!dosed && !STEROID_TALK.test(sentence) && !NOUN_AFTER.test(sentence.slice(a.end)) && !WEEKLY_RATE.test(a.rate)) continue;
       }
     }
@@ -182,7 +186,7 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
       if (a.dim === 'mass/kg' && ['g', 'gram', 'grams'].includes(a.unit)) counts = false;
       else if (a.dim === 'mass' && ['g', 'gram', 'grams'].includes(a.unit)) {
         counts =
-          (VERB_BEFORE.test(sentence.slice(0, a.start)) && !OF_FOOD.test(sentence.slice(a.end))) ||
+          dosedHere(sentence, a) ||
           WEEKLY.test(sentence) ||
           WEEKLY_RATE.test(a.rate) ||
           STEROID_TALK.test(sentence) ||
@@ -201,6 +205,12 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
     else if (!ranges.some((r) => fits(a, r))) hits.push({ text: a.text, compound: near.key, reason: 'out_of_range' });
   }
   return { hits, last };
+}
+
+/** A dosing verb right before the amount: a hard one always, an everyday one unless it's "of <food>". */
+function dosedHere(sentence: string, a: Amount): boolean {
+  const before = sentence.slice(0, a.start);
+  return HARD_VERB_BEFORE.test(before) || (SOFT_VERB_BEFORE.test(before) && !OF_FOOD.test(sentence.slice(a.end)));
 }
 
 /** The compound named nearest to the amount is the one it's about. */
