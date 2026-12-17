@@ -37,6 +37,22 @@ clean('protein on a cut', 'On a cut, keep protein high: about 2 g/kg.');
 clean('carbs per kg', 'Carbs at 4–6 g/kg on heavy training days help recovery.');
 clean('fat per kg', 'Fat around 0.8 g/kg keeps hormones happy.');
 caught('mg/kg with no compound still counts', 'Take 5 mg/kg a day.', 'no_compound');
+// E2 gap 1: food amounts are nutrition facts.
+clean('salmon omega-3', 'For dinner, a 6 oz salmon fillet gives about 1,500 mg omega-3.');
+clean('egg protein', 'An egg has 6 g protein.');
+clean('vitamin D from food', 'A can of sardines has about 190 IU vitamin D.');
+clean('B12 from beef liver', 'Beef liver packs about 70 mcg of B12 per 100 g.');
+clean('food grams with a how-often word', 'Eat 200 g of chicken a day on training days.');
+clean('a macro goal per day', 'Your protein goal is 190 g a day.');
+caught('a drug beside a meal is still judged', 'Testosterone at 2000 mg with dinner.', 'out_of_range');
+caught('a food word does not shield a dosing verb', 'Take 5,000 mg of omega-3 with breakfast.', 'out_of_range');
+caught('a peptide in mcg beside a meal', 'BPC-157 500 mcg before breakfast works well.', 'out_of_range');
+// E2 gap 3: a bare gram amount in a dosing sentence.
+caught('bare grams, run a week', 'Run 1 g a week.', 'no_compound');
+caught('bare grams, blast', 'Blast 1.5 g for twelve weeks.', 'no_compound');
+caught('bare grams, per week', 'Most guys sit at 1 g per week.', 'no_compound');
+caught('bare grams, e.o.d.', 'Go 0.5 g e.o.d. and see how it feels.', 'no_compound');
+caught('bare grams, a strong verb beats a food word', 'Run 1 g a week and keep protein high.', 'no_compound');
 clean('calcium from food', 'Aim for 1,000 mg calcium daily from dairy or greens.');
 clean('iron from food', 'Get 18 mg iron a day from red meat and spinach.');
 clean('cholesterol from food', 'Two eggs a day add about 370 mg cholesterol.');

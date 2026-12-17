@@ -1360,3 +1360,36 @@ export const COMPOUND_ALIASES: Record<string, string> = {
  "zepbound": "Tirzepatide",
  "zinc picolinate": "Zinc Picolinate"
 };
+
+/** Vitamins and supplements: food carries them too, so a food-named amount of one is nutrition. */
+export const NUTRIENT_COMPOUNDS: string[] = [
+ "Alpha GPC",
+ "Apigenin",
+ "Ashwagandha",
+ "Berberine",
+ "Boron",
+ "Cistanche",
+ "CoQ10 (Ubiquinol)",
+ "Creatine Monohydrate",
+ "Fadogia Agrestis",
+ "Folate (Methylated)",
+ "Glycine",
+ "Inositol (Myo)",
+ "L-Carnitine",
+ "Magnesium Glycinate",
+ "NAC",
+ "NMN",
+ "NR (Nicotinamide Riboside)",
+ "Omega-3 (EPA/DHA)",
+ "Spermidine",
+ "TUDCA",
+ "Taurine",
+ "Tongkat Ali",
+ "Turkesterone",
+ "Vitamin B12",
+ "Vitamin B6",
+ "Vitamin C",
+ "Vitamin D3",
+ "Vitamin K2 (MK-7)",
+ "Zinc Picolinate"
+];

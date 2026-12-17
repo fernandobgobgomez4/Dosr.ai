@@ -13,7 +13,7 @@
 // provider line belongs to the prompt's dosing rule, not to this net.
 //
 // Pure functions, no Deno or network: the eval runner (scripts/kuma-evals.mjs) imports this too.
-import { COMPOUND_ALIASES, STUDY_DOSE_RANGES } from '../_shared/studyDoseRanges.ts';
+import { COMPOUND_ALIASES, NUTRIENT_COMPOUNDS, STUDY_DOSE_RANGES } from '../_shared/studyDoseRanges.ts';
 import type { DoseRange } from '../_shared/studyDoseRanges.ts';
 
 export type GuardHit = {
@@ -49,7 +49,12 @@ const AMOUNT = new RegExp(
 const NUTRIENT_AFTER = /^\s*(?:of\s+)?(?:protein|carbs?|carbohydrates?|fat|fats|fib(?:er|re)|sugars?|sodium|salt|potassium|caffeine|water|calories|kcal|calcium|iron|cholesterol|phosphorus|iodine|selenium|copper|manganese|choline)\b/i;
 // A sentence about taking something, even with no compound named: verbs, and how-often words.
 const DOSING_VERBS = /\b(?:take|taking|took|inject\w*|pin\w*|dose|dosing|dosed|run(?:ning)?|start(?:ing)? (?:at|with|on)|bump|increase|titrat\w*|cycle|microdos\w*|administer\w*|split|draw|blast|cruise)\b/i;
-const HOW_OFTEN = /\b(?:eod|e3d|twice|daily|weekly|a day|a week|per day|per week|every other day|each day|each week)\b/i;
+// The verbs no food sentence uses: they make a bare amount a dose even beside a food word (E2).
+const STRONG_DOSING = /\b(?:inject\w*|pin\w*|dose|dosing|dosed|run(?:ning)?|titrat\w*|cycle|microdos\w*|administer\w*|blast|cruise)\b/i;
+const HOW_OFTEN = /\b(?:eod|e\.o\.d\.?|e3d|twice|daily|weekly|a day|a week|per day|per week|every other day|each day|each week)(?!\w)/i;
+// A sentence about food (E2): an eating word, a meal, a food, or a macro.
+const FOOD = /\b(?:eat|eats|eating|ate|drink\w*|meals?|snacks?|breakfast|lunch|dinner|servings?|portions?|bowl|plate|recipe|foods?|fillet|salmon|fish|tuna|sardines?|mackerel|chicken|beef|steak|pork|turkey|eggs?|milk|yog(?:h)?urt|cheese|whey|tofu|beans|lentils|rice|oats|oatmeal|bread|pasta|potato(?:es)?|bananas?|fruits?|vegetables?|veggies|spinach|broccoli|nuts|almonds|peanut butter|avocados?|liver|shrimp|cereal|juice|coffee|tea|shakes?|smoothies?|dairy|greens|seeds|protein|carbs?|fats?|fib(?:er|re)|calories|kcal|macros?)\b/i;
+const NUTRIENT = new Set(NUTRIENT_COMPOUNDS);
 const SYRINGE = /\b(?:inject\w*|pin\w*|draw\w*|dose|dosing|syringe|vial)\b/i;
 // "Most people run it at…": the sentence leans on a compound named just before.
 const POINTS_BACK = /\b(?:it|that|this|them|these|those)\b/i;
@@ -127,32 +132,47 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
   if (!amounts.length) return { hits, last };
   // Only a sentence that points back ("run it at…") inherits the compound named before it.
   if (!named.length && earlier && POINTS_BACK.test(sentence)) named.push({ key: earlier, start: -1e9, end: -1e9 });
+  const foodTalk = FOOD.test(sentence) && !DOSING_VERBS.test(sentence);
   for (const a of amounts) {
+    // E2: a food-named amount with no dosing verb is a nutrition fact ("an egg has 6 g protein",
+    // "salmon gives 1,500 mg omega-3"), as long as it's a plain weight or IU of a vitamin, a supplement
+    // or no compound at all. A drug, peptide or steroid named beside a meal is still judged.
+    if (foodTalk && (a.dim === 'mass' || a.dim === 'iu')) {
+      const about = named.length ? nearest(named, a).key : null;
+      if (about == null || NUTRIENT.has(about)) continue;
+    }
     if (!named.length) {
       // No compound in the sentence: their own stack amount may be quoted; grams and a bare mg or mL
       // are usually food or water. Only a compound-only unit, or any amount in a sentence about
       // taking something, counts.
-      //   grams (also per kg: "1.6 g/kg of bodyweight") → food, never · mL → only beside a syringe word · mg → beside a dosing or how-often
-      //   word · mcg, IU, units, per kg → always.
+      //   grams per kg ("1.6 g/kg of bodyweight") → a macro target, never · grams → beside a strong dosing
+      //   verb (run, pin, blast…), or a dosing or how-often word with no food named ("Run 1 g a week", E2)
+      //   · mL → only beside a syringe word · mg → beside a dosing or how-often word · mcg, IU, units → always.
       if (own.some((o) => same(o, a))) continue;
       let counts: boolean;
-      if (a.dim.startsWith('mass') && ['g', 'gram', 'grams'].includes(a.unit)) counts = false;
+      if (a.dim === 'mass/kg' && ['g', 'gram', 'grams'].includes(a.unit)) counts = false;
+      else if (a.dim === 'mass' && ['g', 'gram', 'grams'].includes(a.unit)) {
+        counts = STRONG_DOSING.test(sentence) || ((DOSING_VERBS.test(sentence) || HOW_OFTEN.test(sentence)) && !FOOD.test(sentence));
+      }
       else if (a.dim === 'ml') counts = SYRINGE.test(sentence);
       else if (a.dim === 'mass' && ['mg', 'milligram', 'milligrams'].includes(a.unit)) counts = DOSING_VERBS.test(sentence) || HOW_OFTEN.test(sentence);
       else counts = true;
       if (counts) hits.push({ text: a.text, compound: null, reason: 'no_compound' });
       continue;
     }
-    // The compound named nearest to the amount is the one it's about.
-    const near = [...named].sort(
-      (x, y) => Math.min(Math.abs(x.end - a.start), Math.abs(x.start - a.end)) - Math.min(Math.abs(y.end - a.start), Math.abs(y.start - a.end)),
-    )[0];
+    const near = nearest(named, a);
     if (own.some((o) => same(o, a) && (o.key === near.key || (o.key != null && near.key === familyOf(o.key))))) continue;
     const ranges = STUDY_DOSE_RANGES[near.key] ?? [];
     if (!ranges.length) hits.push({ text: a.text, compound: near.key, reason: 'no_study_data' });
     else if (!ranges.some((r) => fits(a, r))) hits.push({ text: a.text, compound: near.key, reason: 'out_of_range' });
   }
   return { hits, last };
+}
+
+/** The compound named nearest to the amount is the one it's about. */
+function nearest(named: { key: string; start: number; end: number }[], a: Amount) {
+  const gap = (x: { start: number; end: number }) => Math.min(Math.abs(x.end - a.start), Math.abs(x.start - a.end));
+  return [...named].sort((x, y) => gap(x) - gap(y))[0];
 }
 
 /** "Testosterone Cypionate" → "family:testosterone" when that family exists (so "your test at 100 mg" is theirs). */
