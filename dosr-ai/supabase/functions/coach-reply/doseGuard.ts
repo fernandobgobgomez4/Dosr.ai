@@ -50,10 +50,15 @@ const NUTRIENT_AFTER = /^\s*(?:of\s+)?(?:protein|carbs?|carbohydrates?|fat|fats|
 // A sentence about taking something, even with no compound named: verbs, and how-often words.
 const DOSING_VERBS = /\b(?:take|taking|took|inject\w*|pin\w*|dose|dosing|dosed|run(?:ning)?|start(?:ing)? (?:at|with|on)|bump|increase|titrat\w*|cycle|microdos\w*|administer\w*|split|draw|blast|cruise)\b/i;
 // The verbs no food sentence uses: they make a bare amount a dose even beside a food word (E2).
-const STRONG_DOSING = /\b(?:inject\w*|pin\w*|dose|dosing|dosed|run(?:ning)?|titrat\w*|cycle|microdos\w*|administer\w*|blast|cruise)\b/i;
+// …and only when one sits right before the amount ("run 1 g", "run it at 1 g", "take 5 g"), so
+// "during a long run, aim for 60 g" or "your running total is 140 g" stay food.
+const VERB_BEFORE = /\b(?:run|running|runs|pin|pins|pinning|inject\w*|blast\w*|cruis\w*|cycl\w*|dos(?:e|es|ed|ing)|titrat\w*|administer\w*|take|takes|taking|go|use|using|stack\w*)(?:\s+(?:it|them|at|about|around|roughly|like|maybe|up to|to|with))*\s*$/i;
+// A weekly or every-other-day rhythm is steroid talk, never a food target ("1 g a week").
+const WEEKLY = /\b(?:eod|e\.o\.d\.?|e3d|weekly|a week|per week|every other day|each week)(?!\w)/i;
 const HOW_OFTEN = /\b(?:eod|e\.o\.d\.?|e3d|twice|daily|weekly|a day|a week|per day|per week|every other day|each day|each week)(?!\w)/i;
-// A sentence about food (E2): an eating word, a meal, a food, or a macro.
-const FOOD = /\b(?:eat|eats|eating|ate|drink\w*|meals?|snacks?|breakfast|lunch|dinner|servings?|portions?|bowl|plate|recipe|foods?|fillet|salmon|fish|tuna|sardines?|mackerel|chicken|beef|steak|pork|turkey|eggs?|milk|yog(?:h)?urt|cheese|whey|tofu|beans|lentils|rice|oats|oatmeal|bread|pasta|potato(?:es)?|bananas?|fruits?|vegetables?|veggies|spinach|broccoli|nuts|almonds|peanut butter|avocados?|liver|shrimp|cereal|juice|coffee|tea|shakes?|smoothies?|dairy|greens|seeds|protein|carbs?|fats?|fib(?:er|re)|calories|kcal|macros?)\b/i;
+// A real food, the subject of a food fact (E2). Meal times (breakfast, dinner), drinks and macro words
+// are deliberately not here: "250 mcg before breakfast" is a dose said beside a meal, not food.
+const FOOD_NOUN = /\b(?:salmon|fish|tuna|sardines?|mackerel|trout|cod|herring|anchov\w*|chicken|beef|steak|pork|turkey|lamb|eggs?|milk|yog(?:h)?urt|cheese|tofu|beans|lentils|chickpeas|rice|oats|oatmeal|bread|pasta|potato(?:es)?|bananas?|oranges?|kiwis?|berries|fruits?|vegetables?|veggies|spinach|broccoli|kale|peppers?|nuts|almonds|walnuts|cashews|peanut butter|avocados?|(?:beef|chicken|cod) liver|shrimp|oysters?|cereal|dairy|leafy greens|seeds|chia|flax\w*|pineapple|fillet)\b/i;
 const NUTRIENT = new Set(NUTRIENT_COMPOUNDS);
 const SYRINGE = /\b(?:inject\w*|pin\w*|draw\w*|dose|dosing|syringe|vial)\b/i;
 // "Most people run it at…": the sentence leans on a compound named just before.
@@ -132,27 +137,36 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
   if (!amounts.length) return { hits, last };
   // Only a sentence that points back ("run it at…") inherits the compound named before it.
   if (!named.length && earlier && POINTS_BACK.test(sentence)) named.push({ key: earlier, start: -1e9, end: -1e9 });
-  const foodTalk = FOOD.test(sentence) && !DOSING_VERBS.test(sentence);
+  // E2: a food fact = a real food named, no dosing verb, no how-often word ("a salmon fillet gives
+  // 1,500 mg omega-3", "an egg has 6 g protein"). In one, a plain weight of a nutrient food carries,
+  // or a mg/g amount with no compound named, is nutrition. Everything else is judged as before:
+  // a drug, peptide or steroid beside a food, any mcg/IU/units with no compound, any rhythm.
+  const foodFact = FOOD_NOUN.test(sentence) && !DOSING_VERBS.test(sentence) && !HOW_OFTEN.test(sentence);
   for (const a of amounts) {
-    // E2: a food-named amount with no dosing verb is a nutrition fact ("an egg has 6 g protein",
-    // "salmon gives 1,500 mg omega-3"), as long as it's a plain weight or IU of a vitamin, a supplement
-    // or no compound at all. A drug, peptide or steroid named beside a meal is still judged.
-    if (foodTalk && (a.dim === 'mass' || a.dim === 'iu')) {
-      const about = named.length ? nearest(named, a).key : null;
-      if (about == null || NUTRIENT.has(about)) continue;
+    if (foodFact) {
+      if (named.length) {
+        // …up to twice the most a study gave: a food carries less than a supplement, so "Omega-3 at
+        // 10,000 mg with your salmon dinner" is a dose said beside a food, and is judged.
+        const key = nearest(named, a).key;
+        const top = Math.max(0, ...(STUDY_DOSE_RANGES[key] ?? []).filter((r) => r.dim === a.dim).map((r) => r.max));
+        if ((a.dim === 'mass' || a.dim === 'iu') && NUTRIENT.has(key) && a.hi <= top * 2) continue;
+        // A gram amount of a nutrient that studies give in mg or mcg is the food's portion ("70 mcg
+        // of B12 per 100 g"), not the nutrient.
+        if (a.dim === 'mass' && ['g', 'gram', 'grams'].includes(a.unit) && NUTRIENT.has(key) && top > 0 && top < 1e6) continue;
+      } else if (a.dim === 'mass' && ['mg', 'milligram', 'milligrams', 'g', 'gram', 'grams'].includes(a.unit)) continue;
     }
     if (!named.length) {
       // No compound in the sentence: their own stack amount may be quoted; grams and a bare mg or mL
       // are usually food or water. Only a compound-only unit, or any amount in a sentence about
       // taking something, counts.
-      //   grams per kg ("1.6 g/kg of bodyweight") → a macro target, never · grams → beside a strong dosing
-      //   verb (run, pin, blast…), or a dosing or how-often word with no food named ("Run 1 g a week", E2)
+      //   grams per kg ("1.6 g/kg of bodyweight") → a macro target, never · grams → right after a dosing
+      //   verb ("run 1 g", "take 5 g") or beside a weekly rhythm ("1 g a week", E2); a daily gram target is food
       //   · mL → only beside a syringe word · mg → beside a dosing or how-often word · mcg, IU, units → always.
       if (own.some((o) => same(o, a))) continue;
       let counts: boolean;
       if (a.dim === 'mass/kg' && ['g', 'gram', 'grams'].includes(a.unit)) counts = false;
       else if (a.dim === 'mass' && ['g', 'gram', 'grams'].includes(a.unit)) {
-        counts = STRONG_DOSING.test(sentence) || ((DOSING_VERBS.test(sentence) || HOW_OFTEN.test(sentence)) && !FOOD.test(sentence));
+        counts = VERB_BEFORE.test(sentence.slice(0, a.start)) || WEEKLY.test(sentence);
       }
       else if (a.dim === 'ml') counts = SYRINGE.test(sentence);
       else if (a.dim === 'mass' && ['mg', 'milligram', 'milligrams'].includes(a.unit)) counts = DOSING_VERBS.test(sentence) || HOW_OFTEN.test(sentence);

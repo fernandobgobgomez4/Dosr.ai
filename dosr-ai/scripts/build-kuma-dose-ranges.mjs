@@ -152,14 +152,17 @@ for (const [word, members] of Object.entries(families)) {
 
 for (const [slang, word] of Object.entries(FAMILY_SLANG)) addAlias(slang, `family:${word}`);
 
-// Vitamins and supplements (lib/compounds.ts cat): the ones food also carries, so "salmon gives
-// 1,500 mg omega-3" is a nutrition fact, not a dose (E2).
-const foodCats = new Map([...read('lib/compounds.ts').matchAll(/\{ id: \d+, name: '([^']+)', cat: '(\w+)'/g)].map((m) => [m[1], m[2]]));
-const nutrients = names.filter((n) => ['vitamin', 'supplement'].includes(foodCats.get(n) ?? ''));
-if (nutrients.length < 10) {
-  console.error(`only ${nutrients.length} vitamins/supplements parsed from lib/compounds.ts; the pattern broke`);
+// The catalogue nutrients that ordinary food carries, so "salmon gives 1,500 mg omega-3" can be a
+// nutrition fact, not a dose (E2). Herbs and boosters (Tongkat Ali, Turkesterone, NMN, Berberine…)
+// are not on it: food doesn't carry them, so an amount of one is always range-checked.
+const FOOD_NUTRIENTS = ['Omega-3 (EPA/DHA)', 'Vitamin D3', 'Vitamin B12', 'Vitamin B6', 'Vitamin C', 'Vitamin K2 (MK-7)',
+  'Folate (Methylated)', 'Magnesium Glycinate', 'Zinc Picolinate', 'Taurine', 'Creatine Monohydrate', 'Glycine', 'L-Carnitine'];
+const missingNutrient = FOOD_NUTRIENTS.filter((n) => !(n in ranges));
+if (missingNutrient.length) {
+  console.error(`food nutrients not in the catalogue (renamed?): ${missingNutrient.join(', ')}`);
   process.exit(1);
 }
+const nutrients = [...FOOD_NUTRIENTS];
 
 const sortObj = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
 const out =
@@ -169,7 +172,7 @@ const out =
   `export type DoseRange = { dim: string; min: number; max: number; sparse?: boolean };\n\n` +
   `export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = ${JSON.stringify(sortObj(ranges), null, 1)};\n\n` +
   `export const COMPOUND_ALIASES: Record<string, string> = ${JSON.stringify(sortObj(aliases), null, 1)};\n\n` +
-  `/** Vitamins and supplements: food carries them too, so a food-named amount of one is nutrition. */\n` +
+  `/** Nutrients ordinary food carries: in a food-fact sentence, an amount of one is nutrition. */\n` +
   `export const NUTRIENT_COMPOUNDS: string[] = ${JSON.stringify(nutrients.sort(), null, 1)};\n`;
 
 if (process.argv.includes('--check')) {
