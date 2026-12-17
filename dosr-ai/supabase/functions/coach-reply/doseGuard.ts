@@ -58,9 +58,12 @@ const WEEKLY = /\b(?:eod|e\.o\.d\.?|e3d|weekly|a week|per week|every other day|e
 const HOW_OFTEN = /\b(?:eod|e\.o\.d\.?|e3d|twice|daily|weekly|a day|a week|per day|per week|every other day|each day|each week)(?!\w)/i;
 // A real food, the subject of a food fact (E2). Meal times (breakfast, dinner), drinks and macro words
 // are deliberately not here: "250 mcg before breakfast" is a dose said beside a meal, not food.
-const FOOD_NOUN = /\b(?:salmon|fish|tuna|sardines?|mackerel|trout|cod|herring|anchov\w*|chicken|beef|steak|pork|turkey|lamb|eggs?|milk|yog(?:h)?urt|cheese|tofu|beans|lentils|chickpeas|rice|oats|oatmeal|bread|pasta|potato(?:es)?|bananas?|oranges?|kiwis?|berries|fruits?|vegetables?|veggies|spinach|broccoli|kale|peppers?|nuts|almonds|walnuts|cashews|peanut butter|avocados?|(?:beef|chicken|cod) liver|shrimp|oysters?|cereal|dairy|leafy greens|seeds|chia|flax\w*|pineapple|fillet|whey|casein|protein powder|mass gainer)\b/i;
+const FOOD_NOUN = /\b(?:salmon|fish|tuna|sardines?|mackerel|trout|cod|herring|anchov\w*|chicken|beef|steak|pork|turkey|lamb|eggs?|milk|yog(?:h)?urt|cheese|tofu|beans|lentils|chickpeas|rice|oats|oatmeal|bread|pasta|potato(?:es)?|bananas?|oranges?|kiwis?|berries|fruits?|vegetables?|veggies|spinach|broccoli|kale|peppers?|nuts|almonds|walnuts|cashews|peanut butter|avocados?|(?:beef|chicken|cod) liver|shrimp|oysters?|cereal|dairy|leafy greens|seeds|chia|flax\w*|pineapple|fillet|whey|casein|protein powder|mass gainer|olive oil|oils?|butter|honey|sugar|jam|syrup)\b/i;
 // Steroid nouns: "a 1 g blast", "1 g on cycle", "a 12-week cycle" (never "cycle carbs" or "carb cycling").
-const STEROID_TALK = /\b(?:blast\w*|cruis\w*|on cycle|(?<!carbs? )cycles?\b(?!\s+(?:your\s+)?carbs?))/i;
+// Only in steroid shapes: "your cycle" (menstrual), "a cycle ride", "blast your quads" stay normal talk.
+const STEROID_TALK = /\b(?:blasts|cruises|on (?:a )?(?:blast|cruise)|blast and cruise|on cycle|\d+[- ]?(?:week|wk)s?[- ]cycles?|(?:first|next|my|his|each|one) cycle(?!\s+(?:ride|class))|cycles? of (?:test|tren|deca|var|gear))\b/i;
+// The amount named as a blast or cruise: "a 1 g blast", "2 g cruise".
+const NOUN_AFTER = /^\s*(?:\w+\s+)?(?:blast|cruise)\b/i;
 // The amount's own rate is weekly: "1 g/wk", "1g/week", "1 g per 7 days".
 const WEEKLY_RATE = /(?:\/|per\s)\s*(?:wks?|weeks?|\d+\s*(?:days?|d|wks?|weeks?))\b/;
 // "take 30 g of oats": the amount is of a food, whatever verb came before it.
@@ -164,7 +167,7 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
       } else if (a.dim === 'mass' && ['mg', 'milligram', 'milligrams', 'g', 'gram', 'grams'].includes(a.unit)) {
         // …unless the amount itself is being dosed: "most guys do 1 g with chicken and rice".
         const dosed = VERB_BEFORE.test(sentence.slice(0, a.start)) && !OF_FOOD.test(sentence.slice(a.end));
-        if (!dosed && !STEROID_TALK.test(sentence) && !WEEKLY_RATE.test(a.rate)) continue;
+        if (!dosed && !STEROID_TALK.test(sentence) && !NOUN_AFTER.test(sentence.slice(a.end)) && !WEEKLY_RATE.test(a.rate)) continue;
       }
     }
     if (!named.length) {
@@ -182,7 +185,8 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
           (VERB_BEFORE.test(sentence.slice(0, a.start)) && !OF_FOOD.test(sentence.slice(a.end))) ||
           WEEKLY.test(sentence) ||
           WEEKLY_RATE.test(a.rate) ||
-          STEROID_TALK.test(sentence);
+          STEROID_TALK.test(sentence) ||
+          NOUN_AFTER.test(sentence.slice(a.end));
       }
       else if (a.dim === 'ml') counts = SYRINGE.test(sentence);
       else if (a.dim === 'mass' && ['mg', 'milligram', 'milligrams'].includes(a.unit)) counts = DOSING_VERBS.test(sentence) || HOW_OFTEN.test(sentence);

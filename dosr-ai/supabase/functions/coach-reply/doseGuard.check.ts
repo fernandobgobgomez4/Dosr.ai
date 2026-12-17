@@ -88,6 +88,13 @@ caught('blasts, after the amount', 'Most blasts sit around 1 g.', 'no_compound')
 caught('every 5 days', '1.5 g every 5 days.', 'no_compound');
 caught('do + with a food', 'Most guys do 1 g with chicken and rice.', 'no_compound');
 caught('go as high as', 'Some go as high as 1.5 g.', 'no_compound');
+clean('menstrual cycle carbs', 'Women often need about 25 g more carbs late in the cycle.');
+clean('menstrual cycle protein', 'In the second half of your cycle, add about 20 g of extra protein a day.');
+clean('a cycle ride', 'On a cycle ride over an hour, eat 30-60 g an hour.');
+clean('blast as a training verb', 'Blast your quads, then eat 40 g of rice.');
+clean('olive oil', 'Use 15 g of olive oil on the salad.');
+caught('cruise as a noun after', 'A 2 g cruise is what most run.', 'no_compound');
+caught('on cycle anywhere', 'Most guys land at 1 g on cycle.', 'no_compound');
 caught('zinc alias', 'Zinc 300 mg with your steak.', 'out_of_range');
 clean('take + of a food', 'Take 30 g of oats in the morning.');
 clean('go + of a food', 'Go with 200 g of rice a day.');
