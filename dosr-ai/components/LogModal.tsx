@@ -884,11 +884,11 @@ function LogModalInner({
                   }}
                   hitSlop={8}
                   style={styles.calcLink}
-                  accessibilityLabel={fromVial ? 'Open your vials' : 'Open the calculator'}
+                  accessibilityLabel={fromVial ? 'Open your vials' : 'Open vial math'}
                 >
                   <Icon name="calc" size={12} color={colors.em} />
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.link, { color: colors.em }]}>
-                    {fromVial ? `How much do I draw? Open your ${f.peptide} vial` : 'How much do I draw? Open calculator'}
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.link, { color: colors.em, flexShrink: 1 }]}>
+                    {fromVial ? `Units on the syringe? Open your ${f.peptide} vial` : 'Units on the syringe? Open vial math'}
                   </Text>
                 </Pressable>
               )}

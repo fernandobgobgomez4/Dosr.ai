@@ -1990,7 +1990,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
       'Inexpensive',
     ],
     sideEffects: [
-      'Generally very safe at recommended doses',
+      'Generally very safe at low daily intakes',
       'Possible GI upset on empty stomach',
       'Very high doses (>30mg) can cause toxicity',
       'Limited long-term hormonal-effect data',

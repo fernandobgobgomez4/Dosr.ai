@@ -771,7 +771,7 @@ export default function HomeScreen() {
       nextUp = {
         kicker, color: handColor.dose, key: 'dose',
         title: stackFirst ? `Log your last ${stackFirst} dose` : 'Log your first dose',
-        sub: profile.mixesOwn === 'yes' ? 'Today or earlier. The calculator does the draw for you.' : 'Today or earlier. Your streak and site rotation start here.',
+        sub: profile.mixesOwn === 'yes' ? 'Today or earlier. Vial math turns it into units on the syringe.' : 'Today or earlier. Your streak and site rotation start here.',
         cta: 'Log a dose', onPress: () => play('dose'),
       };
     } else {
