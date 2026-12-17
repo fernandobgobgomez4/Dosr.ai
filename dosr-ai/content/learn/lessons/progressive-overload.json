@@ -19,13 +19,13 @@
       "type": "slider",
       "title": "Your target is 8 to 12 reps. How many did your top set get?",
       "min": 6,
-      "max": 14,
+      "max": 12,
       "start": 9,
       "unit": "reps",
       "zones": [
         { "upTo": 7, "label": "Below", "title": "Weight is a bit heavy", "body": "Keep the weight and build up to 8 clean reps first." },
         { "upTo": 11, "label": "In range", "title": "Add a rep next time", "body": "Same weight, one more rep. That's progress your chart will show." },
-        { "upTo": 14, "label": "Top", "title": "Add weight next time", "body": "You've earned the jump. Add the smallest step your gym has, and you'll drop back to about 8 reps." }
+        { "upTo": 12, "label": "Top", "title": "Add weight next time", "body": "You've earned the jump. Add the smallest step your gym has, and you'll drop back to about 8 reps." }
       ]
     },
     {
