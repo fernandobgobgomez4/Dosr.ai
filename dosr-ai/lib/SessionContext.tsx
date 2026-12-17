@@ -31,6 +31,7 @@ import { pullDoseLogs, pushDoseLogs } from './doseLogsSync';
 import { prevList } from './syncRows';
 import { bumpPush, noteSettled, noteSync, resetSyncHealth, retryNow, syncGen, useSyncRetry } from './syncHealth';
 import { identifyUser } from './analytics';
+import { settleCreatorCode } from './creatorCode';
 import { usePushTokenSync } from './pushToken';
 import { pullCustomCompounds, pushCustomCompounds } from './customCompoundsSync';
 import {
@@ -340,6 +341,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const userId = session?.user?.id ?? null;
   // Analytics knows the account by its random id only (lib/analytics.ts).
   useEffect(() => identifyUser(userId), [userId]);
+  // Creator codes (D1): files a code typed before the account existed, and tags analytics with it.
+  useEffect(() => void settleCreatorCode(userId), [userId]);
   // A new account (or signed out) starts with a clean sync record; its 12 h clock comes back from the phone.
   useEffect(() => resetSyncHealth(userId), [userId]);
   // Files this phone's push token once a day when notifications are already allowed (never asks).
