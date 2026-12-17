@@ -106,6 +106,9 @@ type Events = {
   feedback_opened: undefined;
   // A coach reply reported (Apple 1.2 / Play AI content): the reply's id (a timestamp) + the reason. Never the text.
   coach_report: { reply: string; reason: CoachReportReason };
+  // Each Kuma reply (E1): from the cloud, or the offline coach because the cloud failed, and why
+  // (a fixed code or the server's fixed error string). Never the message or the reply.
+  coach_reply: { source: 'cloud' | 'offline'; reason?: string };
   // A compound's "how often" picked where it was added (components/stacks/HowOften). freq is one of
   // the fixed labels (Daily, Every other day, 2x a week, Weekly), never the compound.
   schedule_set: { source: 'onboarding' | 'library' | 'home'; freq: string };

@@ -57,6 +57,7 @@ import {
   type CoachContext,
 } from '../../lib/coachReply';
 import { supabase } from '../../lib/supabase';
+import { track } from '../../lib/analytics';
 import { deviceTimeZone, localDateStr } from '../../lib/dates';
 import { Mascot, type MascotPose } from '../../components/Mascot';
 import { KumaCloset, useKumaWearing } from '../../components/KumaCloset';
@@ -113,12 +114,21 @@ async function getCloudCoachReply(
     });
     if (error) {
       console.warn('[coach-reply] edge function error:', error.message);
+      track('coach_reply', { source: 'offline', reason: 'function_error' });
       return null;
     }
     const reply = (data as { reply?: unknown })?.reply;
-    return typeof reply === 'string' && reply.trim().length > 0 ? reply : null;
+    if (typeof reply === 'string' && reply.trim().length > 0) {
+      track('coach_reply', { source: 'cloud' });
+      return reply;
+    }
+    // The server's error is one of its own fixed strings ("daily limit reached", "anthropic 529"…).
+    const why = (data as { error?: unknown })?.error;
+    track('coach_reply', { source: 'offline', reason: typeof why === 'string' ? why.slice(0, 40) : 'no_reply' });
+    return null;
   } catch (e) {
     console.warn('[coach-reply] call failed:', e instanceof Error ? e.message : e);
+    track('coach_reply', { source: 'offline', reason: 'thrown' });
     return null;
   }
 }
