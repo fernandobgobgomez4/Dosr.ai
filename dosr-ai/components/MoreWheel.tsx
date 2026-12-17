@@ -57,7 +57,7 @@ export type WheelItem = { route: string; l: string; c: string; ic: IconName };
 // sits one tap inside Pins), so the dial has 7 wedges.
 export const WHEEL_ITEMS: WheelItem[] = [
   { route: 'profile',  l: 'You',      c: C.violet, ic: 'user' },
-  { route: 'calc',     l: 'Calc',     c: C.em, ic: 'calc' },
+  { route: 'calc',     l: 'Vials',    c: C.em, ic: 'calc' },
   { route: 'history',  l: 'History',  c: ACCENTS.violet.hi, ic: 'body' },
   { route: 'training', l: 'Lifts',    c: C.cyan, ic: 'activity' },
   { route: 'stacks',   l: 'Compounds', c: C.emHi, ic: 'rotate' },

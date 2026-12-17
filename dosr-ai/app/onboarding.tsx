@@ -790,6 +790,20 @@ export default function Onboarding() {
   const scrollRef = useRef<ScrollView>(null);
   // Kuma (E28): his line for this page. He only comes up when the page's answers end above him.
   const scrollH = useRef({ key: '', view: 0, content: 0 });
+  // D2 (12-17, a tester on iPhone): typing the name scrolled the page up to keep the box above the
+  // keyboard; when the keyboard went, the page grew back but stayed scrolled up past its own end
+  // ("stuck at the top", fixed only by pulling down). Neither iOS nor Android pulls a scroll offset
+  // back when the view gets taller, so every resize or content change clamps it to the real end.
+  const scrollY = useRef(0);
+  const clampScroll = () => {
+    const { view, content } = scrollH.current;
+    if (!view || !content) return;
+    const end = Math.max(0, content - view);
+    if (scrollY.current > end + 1) {
+      scrollY.current = end;
+      scrollRef.current?.scrollTo({ y: end, animated: !reduced });
+    }
+  };
   // The screen (screenKey) whose answers were measured to fit; '' = none. Keyed so a screen's old
   // measurement never lets the panda in on the next screen before that one is measured.
   const [peekFits, setPeekFits] = useState('');
@@ -1041,7 +1055,7 @@ export default function Onboarding() {
               sub: 'Today or earlier. Your streak and site rotation start here',
               to: { pathname: '/', params: { openLog: '1', compound: stack[0] } },
             }
-          : { title: 'Log your first dose', sub: 'The calculator does the draw for you', to: '/?openLog=1' };
+          : { title: 'Log your first dose', sub: 'Vial math turns it into syringe units', to: '/?openLog=1' };
 
   // The lead card (and the button's colour), START HERE: compounds → Dose, lose fat → Food, else
   // Lift (focusOf orders them that way). <TheDeal> below holds the data hooks, so the questions never run them.
@@ -1790,15 +1804,37 @@ export default function Onboarding() {
           // The panda only peeks when the answers end above it (that padding included): on a small
           // phone with a long screen it skips the visit rather than sit on an answer.
           onLayout={(e) => {
-            if (scrollH.current.key !== screenKey) scrollH.current = { key: screenKey, view: 0, content: 0 };
+            if (scrollH.current.key !== screenKey) {
+              scrollH.current = { key: screenKey, view: 0, content: 0 };
+              scrollY.current = 0; // a new screen's ScrollView starts at the top
+            }
             scrollH.current.view = e.nativeEvent.layout.height;
             setPeekFits(scrollH.current.content > 0 && scrollH.current.content <= scrollH.current.view + 1 ? screenKey : '');
+            clampScroll();
           }}
           onContentSizeChange={(_, h) => {
-            if (scrollH.current.key !== screenKey) scrollH.current = { key: screenKey, view: 0, content: 0 };
+            if (scrollH.current.key !== screenKey) {
+              scrollH.current = { key: screenKey, view: 0, content: 0 };
+              scrollY.current = 0; // a new screen's ScrollView starts at the top
+            }
             scrollH.current.content = h;
             setPeekFits(h > 0 && scrollH.current.view > 0 && h <= scrollH.current.view + 1 ? screenKey : '');
+            clampScroll();
           }}
+          onScroll={(e) => {
+            scrollY.current = e.nativeEvent.contentOffset.y;
+          }}
+          // The throttled stream can drop the last offset; the end of a drag or fling always lands.
+          onScrollEndDrag={(e) => {
+            scrollY.current = e.nativeEvent.contentOffset.y;
+          }}
+          onMomentumScrollEnd={(e) => {
+            scrollY.current = e.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={32}
+          // A drag puts the keyboard away (the app's pattern on every form screen), so a raised page
+          // can always be brought back down by hand.
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >

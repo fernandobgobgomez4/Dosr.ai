@@ -1237,7 +1237,7 @@ function ConvertCalc() {
             />
           </View>
           <View>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Target Dose (IU)</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Amount (IU)</Text>
             <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
               maxLength={8}
               value={hcg.dose}
@@ -1591,7 +1591,7 @@ export default function CalcScreen() {
                 letterSpacing: -0.7,
               }}
             >
-              Calculator
+              Vial math
             </Text>
           </View>
 
@@ -1600,7 +1600,7 @@ export default function CalcScreen() {
               value={tab}
               onChange={(v) => goTab(v as Tab)}
               options={[
-                { v: 'calc', l: 'Calculate' },
+                { v: 'calc', l: 'Math' },
                 { v: 'vials', l: vials.length ? `My vials · ${vials.length}` : 'My vials' },
               ]}
             />

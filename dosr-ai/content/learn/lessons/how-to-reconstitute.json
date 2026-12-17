@@ -16,7 +16,7 @@
     {
       "type": "text",
       "title": "Do the math first",
-      "body": "Use the calculator to work out how much water to add before you start. It uses your vial and your dose. More water makes each unit on the syringe weaker, so small doses are easier to measure."
+      "body": "Use vial math to work out how much water to add before you start. It converts your vial's concentration into units on the syringe. More water makes each unit on the syringe weaker, so small doses are easier to measure."
     },
     {
       "type": "text",
@@ -46,9 +46,9 @@
     {
       "type": "text",
       "title": "Every dose after this",
-      "body": "Use a new needle and syringe every time, even for the same vial. Swab the stopper before each draw. Never leave a needle sitting in the stopper, and never share syringes or vials. Used syringes go straight into the sharps container. Then save the vial in the calculator, and DOSR-AI counts down every dose for you."
+      "body": "Use a new needle and syringe every time, even for the same vial. Swab the stopper before each draw. Never leave a needle sitting in the stopper, and never share syringes or vials. Used syringes go straight into the sharps container. Then save the vial in vial math, and DOSR-AI counts down every dose for you."
     }
   ],
-  "action": { "kind": "open", "label": "Open the calculator", "route": "/more/calc", "done": "Save your vial and it counts down for you." },
+  "action": { "kind": "open", "label": "Open vial math", "route": "/more/calc", "done": "Save your vial and it counts down for you." },
   "source": "CDC Injection Safety (multi-dose vials); USP <797> beyond-use dating for punctured multi-dose vials; Hospira Bacteriostatic Water for Injection label; manufacturer reconstitution instructions for lyophilized biologics (Cimzia, Herceptin)"
 }

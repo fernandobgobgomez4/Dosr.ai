@@ -128,7 +128,7 @@ function MyVialsInner({ onAddVial }: { onAddVial: () => void }) {
         <View style={{ backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg, gap: SPACE.sm }}>
           <Text style={{ ...TYPE.rowTitle, color: colors.white, fontSize: SIZE.lg }}>Your fridge is empty</Text>
           <Text style={{ ...TYPE.body, color: colors.mutedHi }}>
-            Work out a vial in Calculate, then tap Save as my vial. DOSR-AI counts down every dose you log from it and warns you 7 days
+            Work out a vial under Math, then tap Save as my vial. DOSR-AI counts down every dose you log from it and warns you 7 days
             before you run out.
           </Text>
           <Pressable onPress={onAddVial} style={{ alignSelf: 'flex-start', marginTop: SPACE.sm, backgroundColor: colors.em, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg }}>
