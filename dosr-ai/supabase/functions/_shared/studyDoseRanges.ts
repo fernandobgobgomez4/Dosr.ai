@@ -1358,5 +1358,23 @@ export const COMPOUND_ALIASES: Record<string, string> = {
  "winstrol (stanozolol)": "Winstrol (Stanozolol)",
  "yk-11": "YK-11",
  "zepbound": "Tirzepatide",
+ "zinc": "Zinc Picolinate",
  "zinc picolinate": "Zinc Picolinate"
 };
+
+/** Nutrients ordinary food carries: in a food-fact sentence, an amount of one is nutrition. */
+export const NUTRIENT_COMPOUNDS: string[] = [
+ "Creatine Monohydrate",
+ "Folate (Methylated)",
+ "Glycine",
+ "L-Carnitine",
+ "Magnesium Glycinate",
+ "Omega-3 (EPA/DHA)",
+ "Taurine",
+ "Vitamin B12",
+ "Vitamin B6",
+ "Vitamin C",
+ "Vitamin D3",
+ "Vitamin K2 (MK-7)",
+ "Zinc Picolinate"
+];
