@@ -91,6 +91,13 @@ read('lib/compounds.ts').split('\n').forEach((l, i) => {
   if (m) err(`compounds.ts:${i + 1}`, `protocol wording in ${f[1]} ("${m[0]}"): "${f[3].slice(0, 90)}…"`);
 });
 
+// Kuma's dose check reads a generated copy of these rows (E1): it must match them.
+{
+  const { spawnSync } = await import('node:child_process');
+  const r = spawnSync(process.execPath, ['--no-warnings', join(root, 'scripts/build-kuma-dose-ranges.mjs'), '--check'], { encoding: 'utf8' });
+  if (r.status !== 0) err('supabase/functions/_shared/studyDoseRanges.ts', 'out of date with lib/studyDosing.ts: run node scripts/build-kuma-dose-ranges.mjs');
+}
+
 if (process.argv.includes('--list')) console.log(list.join('\n'));
 console.log(`study dosing: ${names.length} compounds · ${counts.human} with human rows · ${counts.noDose} human studies without a stated dose · ${counts.animalOnly} animal/lab only · ${counts.none} no study · ${counts.missing} not yet sourced`);
 if (errors.length) {

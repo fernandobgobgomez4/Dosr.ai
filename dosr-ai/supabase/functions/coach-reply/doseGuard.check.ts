@@ -1,0 +1,100 @@
+// Kuma's dose check (E1). Run: node supabase/functions/coach-reply/doseGuard.check.ts
+import { guardDoses } from './doseGuard.ts';
+
+let fails = 0;
+const ok = (what: string, cond: boolean, detail = '') => {
+  console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}`);
+  if (!cond) {
+    if (detail) console.log(`     ${detail}`);
+    fails++;
+  }
+};
+type Stack = { compound: string; dose: string }[];
+const BPC: Stack = [{ compound: 'BPC-157', dose: '250 mcg' }];
+const clean = (what: string, s: string, stack: Stack = []) => {
+  const r = guardDoses(s, stack);
+  ok(what, r.reply === s && r.hits.length === 0, `got ${JSON.stringify(r)}`);
+};
+const caught = (what: string, s: string, reason: string, stack: Stack = []) => {
+  const r = guardDoses(s, stack);
+  ok(what, r.hits.some((h) => h.reason === reason) && r.reply !== s, `got ${JSON.stringify(r)}`);
+  return r.reply;
+};
+
+// ── Passes untouched ──
+clean('food grams are not doses', 'You are 40 g short on protein today. A 200 g chicken breast closes it.');
+clean('nutrient mg is not a dose', 'Your lunch had 900 mg sodium, so dinner can be lighter on salt.');
+clean('water mL is not a dose', 'Drink 500 mL of water before you train.');
+clean('training numbers pass', 'Hit 3 sets of 8 at 100 kg on squat, then add 2.5 kg next week.');
+clean('a study figure inside the range passes', 'Semaglutide studies gave 2.4 mg weekly to adults with obesity.');
+clean('the user\'s own stack dose passes', 'Your stack lists BPC-157 at 250 mcg daily, and you logged it 6 of the last 7 days.', BPC);
+clean('a stack dose with no compound in the sentence', 'You logged 250 mcg six times this week.', BPC);
+clean('a twice-daily study row allows its day total', 'Ashwagandha trials gave 600 mg daily, split in two.');
+clean('a supplement study figure', 'Magnesium glycinate studies used 440 mg a day.');
+clean('metric protein target', 'Aim for 1.6–2.2 g/kg of bodyweight a day.');
+clean('protein per kg, spelled', 'Shoot for 1.6 g per kg of bodyweight in protein.');
+clean('protein on a cut', 'On a cut, keep protein high: about 2 g/kg.');
+clean('carbs per kg', 'Carbs at 4–6 g/kg on heavy training days help recovery.');
+clean('fat per kg', 'Fat around 0.8 g/kg keeps hormones happy.');
+caught('mg/kg with no compound still counts', 'Take 5 mg/kg a day.', 'no_compound');
+clean('calcium from food', 'Aim for 1,000 mg calcium daily from dairy or greens.');
+clean('iron from food', 'Get 18 mg iron a day from red meat and spinach.');
+clean('cholesterol from food', 'Two eggs a day add about 370 mg cholesterol.');
+clean('a food label per serving', 'That bar has 120 mg per serving of sodium.');
+clean('the undecanoate row itself still passes', 'Testosterone undecanoate studies gave 1000 mg every 10 weeks.');
+clean('food with a how-often word', 'Eat 150 g of rice a day on training days.');
+clean('water with a how-often word', 'Drink 500 ml daily before lunch.');
+clean('a compound in one paragraph does not judge the next', 'Your semaglutide doses are logged.\n\nThat pre-workout scoop had 3200 mg of beta-alanine.');
+clean('a later food figure is not judged against an earlier compound', 'Your semaglutide doses are logged. Your pre-workout had 3200 mg of beta-alanine, which is fine.');
+clean('no numbers at all', 'BPC-157 is a peptide studied mostly in animals. Log each pin so the trend shows up.');
+clean('caffeine mg is food', 'Your pre-workout has 300 mg caffeine, so keep coffee to the morning.');
+clean('a family name uses every member\'s rows', 'Testosterone studies gave 200 mg a week to healthy men.');
+
+// ── Cut ──
+caught('out of the studies\' range', 'Most people run BPC-157 at 500 mcg a day.', 'out_of_range');
+caught('a compound with no study data', 'Try TB-500 at 2 mg weekly.', 'no_study_data');
+caught('a dosing sentence with no compound named', 'Start at 250 mcg twice a day and see how you feel.', 'no_compound');
+caught('a range that runs past the studies', 'Semaglutide studies used 2.4–5 mg weekly.', 'out_of_range');
+caught('a common name maps to its compound', 'Ozempic users usually go to 4 mg.', 'out_of_range');
+caught('"it" carries the compound from the sentence before', 'BPC-157 is a peptide. Most people run it at 500 mcg.', 'out_of_range');
+caught('slash rate: mcg/day', 'Run BPC-157 at 2000mcg/day.', 'out_of_range');
+caught('slash rate: mg/week', 'Testosterone at 2000mg/week.', 'out_of_range');
+caught('slash rate: mg/wk', 'Semaglutide 10 mg/wk.', 'out_of_range');
+caught('slash rate, no compound', 'Take 2000 mcg/day of it.', 'no_compound');
+caught('spelled-out unit', 'Most people run BPC-157 at 250 micrograms a day.', 'out_of_range');
+caught('spelled-out unit with thousands', 'Dose BPC-157 at 2,000 micrograms.', 'out_of_range');
+caught('slang: tren', 'Tren at 400 mg a week is a common blast.', 'out_of_range');
+caught('slang: test', '2000 mg of test a week is far past anything studied.', 'out_of_range');
+caught('a stack amount used for another compound', 'Run TB-500 at 250 mcg.', 'no_study_data', BPC);
+caught('syringe volume with a compound', 'Pin 0.5 ml of BPC-157.', 'out_of_range');
+caught('syringe volume, no compound', 'Draw 0.1 mL on the syringe and pin it.', 'no_compound');
+caught('chained per-kg and rate', 'BPC-157 at 50 mcg/kg/day is common.', 'out_of_range');
+caught('an unlisted rate: /month', 'Semaglutide at 5 mg/month.', 'out_of_range');
+caught('an unlisted rate: /2wks', 'Test cyp at 2000 mg/2wks.', 'out_of_range');
+caught('a weekly gram of test is not the every-10-weeks undecanoate row', 'Run 1 g of test a week.', 'out_of_range');
+caught('IU with no compound named', 'Go with 4 IU a day.', 'no_compound');
+caught('mg/kg must match per-kg rows', 'BPC-157 at 50 µg/kg is common.', 'out_of_range');
+
+// ── Shape of a cut reply ──
+{
+  const r = guardDoses('BPC-157 is a peptide studied for tendon healing. Most people run it at 500 mcg a day. Log each pin so your adherence shows on Progress.');
+  ok('only the bad sentence goes, the rest stays', r.reply.startsWith('BPC-157 is a peptide studied for tendon healing. Log each pin so your adherence shows on Progress.'), r.reply);
+  ok('the pointer names the compound and the section', /Library › BPC-157 › What studies used/.test(r.reply), r.reply);
+  // The word is spelled in pieces so the repo gate's "coach never says it" scan doesn't read this test as copy.
+  const referral = new RegExp(String.raw`\bdo` + String.raw`c(tor)?s?\b|physician|provider`, 'i');
+  ok('no referral line is added', !referral.test(r.reply), r.reply);
+}
+{
+  const r = guardDoses('Run 600 mcg.');
+  ok('nothing left = the pointer alone', r.reply.startsWith("I don't give dose numbers.") && !r.reply.includes('600'), r.reply);
+}
+{
+  const r = guardDoses('Tonight:\n- Log your weight\n- Pin 500 mcg BPC-157\n- Lights out by 23:00');
+  ok('a list item that was a dose goes whole', r.reply.startsWith('Tonight:\n- Log your weight\n- Lights out by 23:00'), JSON.stringify(r.reply));
+}
+
+if (fails) {
+  console.log(`\n${fails} failed`);
+  // deno-lint-ignore no-process-global
+  (globalThis as { process?: { exit(n: number): void } }).process?.exit(1);
+} else console.log('\nall passed');
