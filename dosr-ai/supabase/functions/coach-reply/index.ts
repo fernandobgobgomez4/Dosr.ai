@@ -276,7 +276,7 @@ Deno.serve(async (req: Request) => {
   const messages = normalizeTurns(rawTurns);
 
   const logContent = boolEnv('COACH_LOG_CONTENT', false);
-  const record = async (e: CoachEvent) => {
+  const insert = async (e: CoachEvent) => {
     try {
       const { error } = await admin.from('coach_events').insert({
         user_id: userId,
@@ -300,6 +300,13 @@ Deno.serve(async (req: Request) => {
     } catch (err) {
       console.error('[coach-reply] coach_events insert threw:', err);
     }
+  };
+  // The row is written after the reply goes out (Supabase's EdgeRuntime.waitUntil), so logging
+  // never adds a database round-trip to what the user waits for. Without it, wait as before.
+  const record = async (e: CoachEvent) => {
+    const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+    if (typeof runtime?.waitUntil === 'function') runtime.waitUntil(insert(e));
+    else await insert(e);
   };
 
   // ── Global ceiling (goal 3): org-wide daily cap on AGGREGATE spend. Runs

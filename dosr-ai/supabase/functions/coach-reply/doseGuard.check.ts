@@ -9,11 +9,13 @@ const ok = (what: string, cond: boolean, detail = '') => {
     fails++;
   }
 };
-const clean = (what: string, s: string, stack: string[] = []) => {
+type Stack = { compound: string; dose: string }[];
+const BPC: Stack = [{ compound: 'BPC-157', dose: '250 mcg' }];
+const clean = (what: string, s: string, stack: Stack = []) => {
   const r = guardDoses(s, stack);
   ok(what, r.reply === s && r.hits.length === 0, `got ${JSON.stringify(r)}`);
 };
-const caught = (what: string, s: string, reason: string, stack: string[] = []) => {
+const caught = (what: string, s: string, reason: string, stack: Stack = []) => {
   const r = guardDoses(s, stack);
   ok(what, r.hits.some((h) => h.reason === reason) && r.reply !== s, `got ${JSON.stringify(r)}`);
   return r.reply;
@@ -25,7 +27,14 @@ clean('nutrient mg is not a dose', 'Your lunch had 900 mg sodium, so dinner can 
 clean('water mL is not a dose', 'Drink 500 mL of water before you train.');
 clean('training numbers pass', 'Hit 3 sets of 8 at 100 kg on squat, then add 2.5 kg next week.');
 clean('a study figure inside the range passes', 'Semaglutide studies gave 2.4 mg weekly to adults with obesity.');
-clean('the user\'s own stack dose passes', 'Your stack lists BPC-157 at 250 mcg daily, and you logged it 6 of the last 7 days.', ['250 mcg']);
+clean('the user\'s own stack dose passes', 'Your stack lists BPC-157 at 250 mcg daily, and you logged it 6 of the last 7 days.', BPC);
+clean('a stack dose with no compound in the sentence', 'You logged 250 mcg six times this week.', BPC);
+clean('a twice-daily study row allows its day total', 'Ashwagandha trials gave 600 mg daily, split in two.');
+clean('a supplement study figure', 'Magnesium glycinate studies used 440 mg a day.');
+clean('food with a how-often word', 'Eat 150 g of rice a day on training days.');
+clean('water with a how-often word', 'Drink 500 ml daily before lunch.');
+clean('a compound in one paragraph does not judge the next', 'Your semaglutide doses are logged.\n\nThat pre-workout scoop had 3200 mg of beta-alanine.');
+clean('a later food figure is not judged against an earlier compound', 'Your semaglutide doses are logged. Your pre-workout had 3200 mg of beta-alanine, which is fine.');
 clean('no numbers at all', 'BPC-157 is a peptide studied mostly in animals. Log each pin so the trend shows up.');
 clean('caffeine mg is food', 'Your pre-workout has 300 mg caffeine, so keep coffee to the morning.');
 clean('a family name uses every member\'s rows', 'Testosterone studies gave 200 mg a week to healthy men.');
@@ -37,6 +46,17 @@ caught('a dosing sentence with no compound named', 'Start at 250 mcg twice a day
 caught('a range that runs past the studies', 'Semaglutide studies used 2.4–5 mg weekly.', 'out_of_range');
 caught('a common name maps to its compound', 'Ozempic users usually go to 4 mg.', 'out_of_range');
 caught('"it" carries the compound from the sentence before', 'BPC-157 is a peptide. Most people run it at 500 mcg.', 'out_of_range');
+caught('slash rate: mcg/day', 'Run BPC-157 at 2000mcg/day.', 'out_of_range');
+caught('slash rate: mg/week', 'Testosterone at 2000mg/week.', 'out_of_range');
+caught('slash rate: mg/wk', 'Semaglutide 10 mg/wk.', 'out_of_range');
+caught('slash rate, no compound', 'Take 2000 mcg/day of it.', 'no_compound');
+caught('spelled-out unit', 'Most people run BPC-157 at 250 micrograms a day.', 'out_of_range');
+caught('spelled-out unit with thousands', 'Dose BPC-157 at 2,000 micrograms.', 'out_of_range');
+caught('slang: tren', 'Tren at 400 mg a week is a common blast.', 'out_of_range');
+caught('slang: test', '2000 mg of test a week is far past anything studied.', 'out_of_range');
+caught('a stack amount used for another compound', 'Run TB-500 at 250 mcg.', 'no_study_data', BPC);
+caught('syringe volume with a compound', 'Pin 0.5 ml of BPC-157.', 'out_of_range');
+caught('syringe volume, no compound', 'Draw 0.1 mL on the syringe and pin it.', 'no_compound');
 caught('IU with no compound named', 'Go with 4 IU a day.', 'no_compound');
 caught('mg/kg must match per-kg rows', 'BPC-157 at 50 µg/kg is common.', 'out_of_range');
 

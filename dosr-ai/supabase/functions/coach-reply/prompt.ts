@@ -281,7 +281,9 @@ export function normalizeTurns(turns: Turn[]): Turn[] {
   return out;
 }
 
-/** The dose strings in the user's own stacks ("250 mcg"), so the dose check lets Kuma quote them. */
-export function stackDoses(ctx: Partial<CoachContext>): string[] {
-  return (ctx.protocols || []).flatMap((s) => (s.items || []).map((i) => String(i.dose ?? ''))).filter(Boolean);
+/** The user's own stack items (compound + dose as typed), so the dose check lets Kuma quote them. */
+export function stackDoses(ctx: Partial<CoachContext>): { compound: string; dose: string }[] {
+  return (ctx.protocols || [])
+    .flatMap((s) => (s.items || []).map((i) => ({ compound: String(i.compound ?? ''), dose: String(i.dose ?? '') })))
+    .filter((x) => x.dose);
 }

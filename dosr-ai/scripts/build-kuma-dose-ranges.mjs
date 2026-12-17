@@ -94,7 +94,10 @@ const EXTRA = {
   'Trenbolone Acetate': ['tren a', 'tren ace'],
   'Trenbolone Enanthate': ['tren e'],
   'Nandrolone Decanoate (Deca)': ['deca durabolin'],
+  'Anavar (Oxandrolone)': ['var'],
 };
+// Gym slang for a whole family (bare "tren" = every trenbolone row).
+const FAMILY_SLANG = { tren: 'trenbolone', test: 'testosterone' };
 // First words that name a family, not one compound ("testosterone" = every testosterone row).
 const FAMILY_STOP = new Set(['alpha', 'vitamin', 'folate']);
 
@@ -112,7 +115,9 @@ for (const [name, entry] of Object.entries(STUDY_DOSING)) {
   ranges[name] = [];
   for (const row of entry.rows) {
     const r = parseStudyDose(row.dose);
-    if (r) ranges[name].push(r);
+    // "300 mg twice daily": 600 mg is the same study's day total, so Kuma may say either.
+    const perDay = /\b(?:3|three) times (?:a day|daily)\b/i.test(row.per ?? '') ? 3 : /\btwice (?:a day|daily)\b/i.test(row.per ?? '') ? 2 : 1;
+    if (r) ranges[name].push({ ...r, max: r.max * perDay });
     else skipped.push(`${name}: "${row.dose}"`);
   }
 }
@@ -141,6 +146,8 @@ for (const [word, members] of Object.entries(families)) {
     addAlias(word, `family:${word}`);
   }
 }
+
+for (const [slang, word] of Object.entries(FAMILY_SLANG)) addAlias(slang, `family:${word}`);
 
 const sortObj = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
 const out =

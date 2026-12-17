@@ -1,10 +1,12 @@
 // Kuma's dose check (E1, 12-17). The "never tell a dose" rule used to live only in the prompt.
 // This is the code net under it: every dose amount in a reply is checked before the user sees it.
 //
-// A dose amount = a number with a compound unit (mg, mcg/µg, g, IU, units, per kg). It passes when:
-//   · it is one of the user's own stack doses (Kuma quoting their data back), or
-//   · the sentence names a compound and the amount sits inside what that compound's
+// A dose amount = a number with a compound unit (mg, mcg/µg, g, IU, units, mL, spelled out or not,
+// per kg, per day…). It passes when:
+//   · it is the user's own stack dose for that compound (Kuma quoting their data back), or
+//   · the sentence is about a compound and the amount sits inside what that compound's
 //     "What studies used" rows list (lib/studyDosing.ts, via _shared/studyDoseRanges.ts).
+//     A row given "twice daily" also allows its day total.
 // Anything else (out of range, a compound with no study data, or a dosing sentence that names
 // no compound) is cut, sentence by sentence, and one line pointing to the studies is added.
 // Kuma never gets to state a number the studies don't back. No referral line is added: the
@@ -24,19 +26,35 @@ export type GuardHit = {
 
 export type GuardResult = { reply: string; hits: GuardHit[] };
 
-const MASS: Record<string, number> = { g: 1e6, mg: 1e3, mcg: 1, 'µg': 1, 'μg': 1, ug: 1 };
+/** One item of the user's own stack: the compound and its dose as they typed it. */
+export type StackDose = { compound: string; dose: string };
+
+const MASS: Record<string, number> = {
+  g: 1e6, gram: 1e6, grams: 1e6,
+  mg: 1e3, milligram: 1e3, milligrams: 1e3,
+  mcg: 1, 'µg': 1, 'μg': 1, ug: 1, microgram: 1, micrograms: 1,
+};
+const UNIT = String.raw`micrograms?|milligrams?|grams?|international units?|mcg|µg|μg|ug|mg|g|iu|units?|u|ml|milliliters?|millilitres?`;
 const NUM = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?`;
-// 250 mcg · 0.5–1 mg · 2,000 IU · 10 µg/kg · 2 mg per kg · 20 units
+// What an amount is per. kg and mL make their own dimension (mg/kg is never compared with mg);
+// a rate (/day, per week, a shot) is dropped: the amount itself is what gets checked.
+const PER = String.raw`(?:\s*(?:\/|per\s)\s*(kg|ml|day|d|week|wk|wk\.|dose|injection|shot|pin))?`;
+// 250 mcg · 0.5–1 mg · 2,000 IU · 10 µg/kg · 2 mg per kg · 2000mcg/day · 250 micrograms
 const AMOUNT = new RegExp(
-  String.raw`(?<![\w.])(${NUM})(?:\s*(?:–|—|-|to)\s*(${NUM}))?\s*(mcg|µg|μg|ug|mg|g|iu|units?|u|ml)(?:\s*(?:\/|per)\s*(kg|ml))?(?![\w/])`,
+  String.raw`(?<![\w.])(${NUM})(?:\s*(?:–|—|-|to)\s*(${NUM}))?\s*(${UNIT})${PER}(?![\w/])`,
   'gi',
 );
 // "40 g protein", "300 mg caffeine": food and drink, not a compound dose.
 const NUTRIENT_AFTER = /^\s*(?:of\s+)?(?:protein|carbs?|carbohydrates?|fat|fats|fib(?:er|re)|sugars?|sodium|salt|potassium|caffeine|water|calories|kcal|per serving)\b/i;
-// A sentence about taking something, even with no compound named.
-const DOSING_WORDS = /\b(?:take|taking|took|inject\w*|pin\w*|dose|dosing|dosed|run(?:ning)?|start(?:ing)? (?:at|with|on)|bump|increase|titrat\w*|cycle|microdos\w*|administer\w*|split)\b/i;
+// A sentence about taking something, even with no compound named: verbs, and how-often words.
+const DOSING_VERBS = /\b(?:take|taking|took|inject\w*|pin\w*|dose|dosing|dosed|run(?:ning)?|start(?:ing)? (?:at|with|on)|bump|increase|titrat\w*|cycle|microdos\w*|administer\w*|split|draw|blast|cruise)\b/i;
+const HOW_OFTEN = /\b(?:eod|e3d|twice|daily|weekly|a day|a week|per day|per week|every other day|each day|each week)\b/i;
+const SYRINGE = /\b(?:inject\w*|pin\w*|draw\w*|dose|dosing|syringe|vial)\b/i;
+// "Most people run it at…": the sentence leans on a compound named just before.
+const POINTS_BACK = /\b(?:it|that|this|them|these|those)\b/i;
 
 type Amount = { text: string; dim: string; lo: number; hi: number; start: number; end: number; unit: string };
+type Own = { key: string | null; dim: string; lo: number; hi: number }[];
 
 function toNumber(s: string): number {
   return Number(s.replace(/,/g, ''));
@@ -46,7 +64,7 @@ function amountsIn(sentence: string): Amount[] {
   const out: Amount[] = [];
   for (const m of sentence.matchAll(AMOUNT)) {
     const rawUnit = m[3];
-    const unit = rawUnit.toLowerCase();
+    const unit = rawUnit.toLowerCase().replace(/\s+/g, ' ');
     // A lone "u" only counts as units when written as a capital U ("10 U").
     if (unit === 'u' && rawUnit !== 'U') continue;
     const after = sentence.slice((m.index ?? 0) + m[0].length);
@@ -56,13 +74,11 @@ function amountsIn(sentence: string): Amount[] {
     if (unit in MASS) {
       base = 'mass';
       f = MASS[unit];
-    } else if (unit === 'iu') base = 'iu';
-    else if (unit === 'ml') {
-      // Plain mL is a volume (water, a syringe reading), not an amount of a compound.
-      if (!m[4]) continue;
-      base = 'ml';
-    } else base = 'unit';
-    const per = m[4] ? `/${m[4].toLowerCase()}` : '';
+    } else if (unit === 'iu' || unit.startsWith('international')) base = 'iu';
+    else if (unit === 'ml' || unit.startsWith('milli')) base = 'ml';
+    else base = 'unit';
+    const perRaw = (m[4] ?? '').toLowerCase();
+    const per = perRaw === 'kg' || perRaw === 'ml' ? `/${perRaw}` : '';
     const lo = toNumber(m[1]) * f;
     const hi = m[2] ? toNumber(m[2]) * f : lo;
     out.push({ text: m[0].trim(), dim: base + per, lo, hi, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, unit });
@@ -72,13 +88,13 @@ function amountsIn(sentence: string): Amount[] {
 
 const ESC = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 let aliasRe: RegExp | null = null;
-function compoundsIn(sentence: string): { key: string; start: number; end: number }[] {
+function compoundsIn(text: string): { key: string; start: number; end: number }[] {
   if (!aliasRe) {
     const names = Object.keys(COMPOUND_ALIASES).sort((a, b) => b.length - a.length).map(ESC);
     aliasRe = new RegExp(String.raw`(?<![A-Za-z0-9])(?:${names.join('|')})(?![A-Za-z0-9])`, 'gi');
   }
   const out: { key: string; start: number; end: number }[] = [];
-  for (const m of sentence.matchAll(aliasRe)) {
+  for (const m of text.matchAll(aliasRe)) {
     const key = COMPOUND_ALIASES[m[0].toLowerCase()];
     if (key) out.push({ key, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length });
   }
@@ -86,41 +102,61 @@ function compoundsIn(sentence: string): { key: string; start: number; end: numbe
 }
 
 const fits = (a: Amount, r: DoseRange) => r.dim === a.dim && a.lo >= r.min * 0.99 && a.hi <= r.max * 1.01;
+const same = (a: { dim: string; lo: number; hi: number }, b: { dim: string; lo: number; hi: number }) =>
+  a.dim === b.dim && Math.abs(a.lo - b.lo) < 1e-9 && Math.abs(a.hi - b.hi) < 1e-9;
 
-/** The user's own stack doses ("250 mcg", "100mg"), parsed the same way, so Kuma may quote them. */
-export function stackAmounts(doses: string[]): Own {
-  return doses.flatMap((d) => amountsIn(` ${d} `).map(({ dim, lo, hi }) => ({ dim, lo, hi })));
+/** The user's own stack doses, parsed the same way and tied to their compound, so Kuma may quote them. */
+export function stackAmounts(stack: StackDose[]): Own {
+  return (Array.isArray(stack) ? stack : []).flatMap((item) => {
+    // Loose input (an old app, a hand-edited stack): anything not a string is just skipped.
+    const compound = typeof item?.compound === 'string' ? item.compound : '';
+    const dose = typeof item?.dose === 'string' ? item.dose : '';
+    const key = compoundsIn(compound)[0]?.key ?? null;
+    return amountsIn(` ${dose} `).map(({ dim, lo, hi }) => ({ key, dim, lo, hi }));
+  });
 }
 
-type Own = { dim: string; lo: number; hi: number }[];
-
-/** @param earlier the compound named last in an earlier sentence ("BPC-157 is… Most people run it at…"). */
+/** @param earlier the compound named last in an earlier sentence of the same line or paragraph. */
 function judge(sentence: string, own: Own, earlier: string | null): { hits: GuardHit[]; last: string | null } {
   const hits: GuardHit[] = [];
   const named = compoundsIn(sentence);
   const last = named.length ? named[named.length - 1].key : earlier;
   const amounts = amountsIn(sentence);
   if (!amounts.length) return { hits, last };
-  if (!named.length && earlier) named.push({ key: earlier, start: -1e9, end: -1e9 });
+  // Only a sentence that points back ("run it at…") inherits the compound named before it.
+  if (!named.length && earlier && POINTS_BACK.test(sentence)) named.push({ key: earlier, start: -1e9, end: -1e9 });
   for (const a of amounts) {
-    if (own.some((o) => o.dim === a.dim && Math.abs(o.lo - a.lo) < 1e-9 && Math.abs(o.hi - a.hi) < 1e-9)) continue;
     if (!named.length) {
-      // No compound in the sentence: grams are food, a bare mg is often a nutrient. Only an
-      // amount in a compound-only unit, or any amount in a sentence about taking something, counts.
-      const compoundUnit = a.dim !== 'mass' || ['mcg', 'µg', 'μg', 'ug'].includes(a.unit);
-      if (a.unit === 'g' && a.dim === 'mass') continue;
-      if (compoundUnit || DOSING_WORDS.test(sentence)) hits.push({ text: a.text, compound: null, reason: 'no_compound' });
+      // No compound in the sentence: their own stack amount may be quoted; grams and a bare mg or mL
+      // are usually food or water. Only a compound-only unit, or any amount in a sentence about
+      // taking something, counts.
+      //   grams → food, never · mL → only beside a syringe word · mg → beside a dosing or how-often
+      //   word · mcg, IU, units, per kg → always.
+      if (own.some((o) => same(o, a))) continue;
+      let counts: boolean;
+      if (a.dim === 'mass' && ['g', 'gram', 'grams'].includes(a.unit)) counts = false;
+      else if (a.dim === 'ml') counts = SYRINGE.test(sentence);
+      else if (a.dim === 'mass' && ['mg', 'milligram', 'milligrams'].includes(a.unit)) counts = DOSING_VERBS.test(sentence) || HOW_OFTEN.test(sentence);
+      else counts = true;
+      if (counts) hits.push({ text: a.text, compound: null, reason: 'no_compound' });
       continue;
     }
     // The compound named nearest to the amount is the one it's about.
     const near = [...named].sort(
       (x, y) => Math.min(Math.abs(x.end - a.start), Math.abs(x.start - a.end)) - Math.min(Math.abs(y.end - a.start), Math.abs(y.start - a.end)),
     )[0];
+    if (own.some((o) => same(o, a) && (o.key === near.key || (o.key != null && near.key === familyOf(o.key))))) continue;
     const ranges = STUDY_DOSE_RANGES[near.key] ?? [];
     if (!ranges.length) hits.push({ text: a.text, compound: near.key, reason: 'no_study_data' });
     else if (!ranges.some((r) => fits(a, r))) hits.push({ text: a.text, compound: near.key, reason: 'out_of_range' });
   }
   return { hits, last };
+}
+
+/** "Testosterone Cypionate" → "family:testosterone" when that family exists (so "your test at 100 mg" is theirs). */
+function familyOf(key: string): string | null {
+  const fam = `family:${key.split(/\s+/)[0].toLowerCase()}`;
+  return fam in STUDY_DOSE_RANGES ? fam : null;
 }
 
 // Sentences inside a line, keeping the separators so a clean reply comes back word for word.
@@ -140,13 +176,15 @@ function pointerLine(hits: GuardHit[]): string {
 
 /**
  * Check every dose amount in a reply. Clean replies come back unchanged (same string).
- * @param stackDoses the dose strings from the user's own stacks (protocol items), e.g. ["250 mcg"]
+ * @param stack the user's own stack items (compound + dose), from their protocols
  */
-export function guardDoses(reply: string, stackDoses: string[] = []): GuardResult {
-  const own = stackAmounts(stackDoses);
+export function guardDoses(reply: string, stack: StackDose[] = []): GuardResult {
+  const own = stackAmounts(stack);
   const hits: GuardHit[] = [];
-  let earlier: string | null = null;
-  const lines = reply.split('\n').map((line) => {
+  const src = reply.split('\n');
+  const lines = src.map((line) => {
+    // A compound named on one line never carries to the next: a new line is a new subject.
+    let earlier: string | null = null;
     const kept = splitSentences(line).filter((s) => {
       const j = judge(s, own, earlier);
       earlier = j.last;
@@ -157,7 +195,7 @@ export function guardDoses(reply: string, stackDoses: string[] = []): GuardResul
   });
   if (!hits.length) return { reply, hits };
   const body = lines
-    .filter((l, i) => !(LIST_MARK.test(l) || (l.trim() === '' && reply.split('\n')[i].trim() !== '')))
+    .filter((l, i) => !(LIST_MARK.test(l) || (l.trim() === '' && src[i].trim() !== '')))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

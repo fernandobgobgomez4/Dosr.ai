@@ -10,7 +10,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 50000,
-   "max": 50000
+   "max": 150000
   }
  ],
  "ACP-105": [
@@ -37,7 +37,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 50000,
-   "max": 50000
+   "max": 100000
   }
  ],
  "Anastrozole": [
@@ -61,7 +61,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass/kg",
    "min": 100,
-   "max": 100
+   "max": 200
   }
  ],
  "Andarine (S4)": [],
@@ -77,7 +77,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 300000,
-   "max": 300000
+   "max": 600000
   },
   {
    "dim": "mass",
@@ -89,7 +89,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 500000,
-   "max": 500000
+   "max": 1500000
   },
   {
    "dim": "mass",
@@ -163,7 +163,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 5000000,
-   "max": 5000000
+   "max": 10000000
   }
  ],
  "CJC-1295 DAC": [],
@@ -184,7 +184,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 200000,
-   "max": 200000
+   "max": 400000
   },
   {
    "dim": "mass",
@@ -208,7 +208,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 300000,
-   "max": 300000
+   "max": 600000
   }
  ],
  "Desmopressin": [
@@ -392,7 +392,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 225000,
-   "max": 225000
+   "max": 450000
   },
   {
    "dim": "mass",
@@ -457,14 +457,14 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 3000000,
-   "max": 3000000
+   "max": 6000000
   }
  ],
  "Halotestin (Fluoxymesterone)": [
   {
    "dim": "mass",
    "min": 10000,
-   "max": 10000
+   "max": 20000
   }
  ],
  "HCG": [
@@ -483,7 +483,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass/kg",
    "min": 1.5,
-   "max": 1.5
+   "max": 3
   }
  ],
  "HGH (Somatropin)": [
@@ -510,7 +510,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 2000000,
-   "max": 2000000
+   "max": 4000000
   },
   {
    "dim": "mass",
@@ -536,7 +536,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass/kg",
    "min": 30,
-   "max": 30
+   "max": 60
   },
   {
    "dim": "nmol/kg",
@@ -577,7 +577,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 5,
-   "max": 5
+   "max": 10
   }
  ],
  "Liraglutide": [
@@ -654,7 +654,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 850000,
-   "max": 850000
+   "max": 1700000
   }
  ],
  "Minoxidil": [
@@ -688,12 +688,12 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 600000,
-   "max": 600000
+   "max": 1200000
   },
   {
    "dim": "mass",
    "min": 600000,
-   "max": 600000
+   "max": 1200000
   }
  ],
  "Nandrolone Decanoate (Deca)": [
@@ -718,7 +718,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 125000,
-   "max": 125000
+   "max": 250000
   }
  ],
  "NR (Nicotinamide Riboside)": [
@@ -997,7 +997,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 225000,
-   "max": 225000
+   "max": 450000
   },
   {
    "dim": "mass",
@@ -1114,7 +1114,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 2000,
-   "max": 2000
+   "max": 4000
   }
  ],
  "YK-11": [
@@ -1128,7 +1128,7 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 29000,
-   "max": 29000
+   "max": 87000
   },
   {
    "dim": "mass",
@@ -1330,6 +1330,7 @@ export const COMPOUND_ALIASES: Record<string, string> = {
  "tb500": "TB-500",
  "telmisartan": "Telmisartan",
  "tesamorelin": "Tesamorelin",
+ "test": "family:testosterone",
  "test cyp": "Testosterone Cypionate",
  "test e": "Testosterone Enanthate",
  "test enanthate": "Testosterone Enanthate",
@@ -1345,6 +1346,7 @@ export const COMPOUND_ALIASES: Record<string, string> = {
  "tirzepatide": "Tirzepatide",
  "tongkat": "Tongkat Ali",
  "tongkat ali": "Tongkat Ali",
+ "tren": "family:trenbolone",
  "tren a": "Trenbolone Acetate",
  "tren ace": "Trenbolone Acetate",
  "tren e": "Trenbolone Enanthate",
@@ -1356,6 +1358,7 @@ export const COMPOUND_ALIASES: Record<string, string> = {
  "turinabol": "Turinabol",
  "turkesterone": "Turkesterone",
  "ubiquinol": "CoQ10 (Ubiquinol)",
+ "var": "Anavar (Oxandrolone)",
  "viagra": "Sildenafil",
  "victoza": "Liraglutide",
  "vitamin b12": "Vitamin B12",

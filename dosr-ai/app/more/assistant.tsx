@@ -118,12 +118,13 @@ async function getCloudCoachReply(
       return null;
     }
     const reply = (data as { reply?: unknown })?.reply;
-    if (typeof reply === 'string' && reply.trim().length > 0) {
-      track('coach_reply', { source: 'cloud' });
-      return reply;
-    }
     // The server's error is one of its own fixed strings ("daily limit reached", "anthropic 529"…).
     const why = (data as { error?: unknown })?.error;
+    if (typeof reply === 'string' && reply.trim().length > 0) {
+      // A reply WITH an error is the at-capacity line (global cap): shown, but an outage, not a cloud reply.
+      track('coach_reply', typeof why === 'string' ? { source: 'capacity', reason: why.slice(0, 40) } : { source: 'cloud' });
+      return reply;
+    }
     track('coach_reply', { source: 'offline', reason: typeof why === 'string' ? why.slice(0, 40) : 'no_reply' });
     return null;
   } catch (e) {
