@@ -2,7 +2,7 @@
 // The amounts "What studies used" lists per compound, for Kuma's dose check (coach-reply/doseGuard.ts).
 // dim: mass (µg), iu, unit, nmol, each optionally per kg or per ml. An empty list = no study data.
 
-export type DoseRange = { dim: string; min: number; max: number };
+export type DoseRange = { dim: string; min: number; max: number; sparse?: boolean };
 
 export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
  "5-Amino-1MQ": [],
@@ -336,11 +336,6 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
    "max": 16000
   },
   {
-   "dim": "mass",
-   "min": 16000,
-   "max": 16000
-  },
-  {
    "dim": "mass/kg",
    "min": 25,
    "max": 25
@@ -356,11 +351,6 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
    "dim": "mass",
    "min": 100000,
    "max": 100000
-  },
-  {
-   "dim": "mass",
-   "min": 150000,
-   "max": 150000
   }
  ],
  "family:testosterone": [
@@ -368,11 +358,6 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
    "dim": "mass",
    "min": 100000,
    "max": 500000
-  },
-  {
-   "dim": "mass",
-   "min": 200000,
-   "max": 200000
   },
   {
    "dim": "mass",
@@ -393,11 +378,6 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
    "dim": "mass",
    "min": 225000,
    "max": 450000
-  },
-  {
-   "dim": "mass",
-   "min": 1000000,
-   "max": 1000000
   }
  ],
  "family:trenbolone": [
@@ -618,7 +598,8 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 16000,
-   "max": 16000
+   "max": 16000,
+   "sparse": true
   },
   {
    "dim": "mass",
@@ -705,7 +686,8 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 150000,
-   "max": 150000
+   "max": 150000,
+   "sparse": true
   }
  ],
  "Nandrolone Phenylpropionate (NPP)": [],
@@ -970,7 +952,8 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 200000,
-   "max": 200000
+   "max": 200000,
+   "sparse": true
   }
  ],
  "Testosterone Enanthate": [
@@ -1002,7 +985,8 @@ export const STUDY_DOSE_RANGES: Record<string, DoseRange[]> = {
   {
    "dim": "mass",
    "min": 1000000,
-   "max": 1000000
+   "max": 1000000,
+   "sparse": true
   }
  ],
  "Thymosin Alpha-1": [

@@ -31,6 +31,11 @@ clean('the user\'s own stack dose passes', 'Your stack lists BPC-157 at 250 mcg 
 clean('a stack dose with no compound in the sentence', 'You logged 250 mcg six times this week.', BPC);
 clean('a twice-daily study row allows its day total', 'Ashwagandha trials gave 600 mg daily, split in two.');
 clean('a supplement study figure', 'Magnesium glycinate studies used 440 mg a day.');
+clean('calcium from food', 'Aim for 1,000 mg calcium daily from dairy or greens.');
+clean('iron from food', 'Get 18 mg iron a day from red meat and spinach.');
+clean('cholesterol from food', 'Two eggs a day add about 370 mg cholesterol.');
+clean('a food label per serving', 'That bar has 120 mg per serving of sodium.');
+clean('the undecanoate row itself still passes', 'Testosterone undecanoate studies gave 1000 mg every 10 weeks.');
 clean('food with a how-often word', 'Eat 150 g of rice a day on training days.');
 clean('water with a how-often word', 'Drink 500 ml daily before lunch.');
 clean('a compound in one paragraph does not judge the next', 'Your semaglutide doses are logged.\n\nThat pre-workout scoop had 3200 mg of beta-alanine.');
@@ -57,6 +62,10 @@ caught('slang: test', '2000 mg of test a week is far past anything studied.', 'o
 caught('a stack amount used for another compound', 'Run TB-500 at 250 mcg.', 'no_study_data', BPC);
 caught('syringe volume with a compound', 'Pin 0.5 ml of BPC-157.', 'out_of_range');
 caught('syringe volume, no compound', 'Draw 0.1 mL on the syringe and pin it.', 'no_compound');
+caught('chained per-kg and rate', 'BPC-157 at 50 mcg/kg/day is common.', 'out_of_range');
+caught('an unlisted rate: /month', 'Semaglutide at 5 mg/month.', 'out_of_range');
+caught('an unlisted rate: /2wks', 'Test cyp at 2000 mg/2wks.', 'out_of_range');
+caught('a weekly gram of test is not the every-10-weeks undecanoate row', 'Run 1 g of test a week.', 'out_of_range');
 caught('IU with no compound named', 'Go with 4 IU a day.', 'no_compound');
 caught('mg/kg must match per-kg rows', 'BPC-157 at 50 µg/kg is common.', 'out_of_range');
 

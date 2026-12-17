@@ -36,16 +36,17 @@ const MASS: Record<string, number> = {
 };
 const UNIT = String.raw`micrograms?|milligrams?|grams?|international units?|mcg|µg|μg|ug|mg|g|iu|units?|u|ml|milliliters?|millilitres?`;
 const NUM = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?`;
-// What an amount is per. kg and mL make their own dimension (mg/kg is never compared with mg);
-// a rate (/day, per week, a shot) is dropped: the amount itself is what gets checked.
-const PER = String.raw`(?:\s*(?:\/|per\s)\s*(kg|ml|day|d|week|wk|wk\.|dose|injection|shot|pin))?`;
+// What an amount is per, as many as are chained (mg/kg/day, mg per 2wks). kg and mL make their own
+// dimension (mg/kg is never compared with mg); anything else is a rate and is dropped. Fail closed:
+// whatever follows a slash is read as a rate, so no unusual rate can hide the amount itself.
+const PER = String.raw`((?:\s*(?:\/|per\s)\s*[A-Za-z0-9.]+)*)`;
 // 250 mcg · 0.5–1 mg · 2,000 IU · 10 µg/kg · 2 mg per kg · 2000mcg/day · 250 micrograms
 const AMOUNT = new RegExp(
   String.raw`(?<![\w.])(${NUM})(?:\s*(?:–|—|-|to)\s*(${NUM}))?\s*(${UNIT})${PER}(?![\w/])`,
   'gi',
 );
 // "40 g protein", "300 mg caffeine": food and drink, not a compound dose.
-const NUTRIENT_AFTER = /^\s*(?:of\s+)?(?:protein|carbs?|carbohydrates?|fat|fats|fib(?:er|re)|sugars?|sodium|salt|potassium|caffeine|water|calories|kcal|per serving)\b/i;
+const NUTRIENT_AFTER = /^\s*(?:of\s+)?(?:protein|carbs?|carbohydrates?|fat|fats|fib(?:er|re)|sugars?|sodium|salt|potassium|caffeine|water|calories|kcal|calcium|iron|cholesterol|phosphorus|iodine|selenium|copper|manganese|choline)\b/i;
 // A sentence about taking something, even with no compound named: verbs, and how-often words.
 const DOSING_VERBS = /\b(?:take|taking|took|inject\w*|pin\w*|dose|dosing|dosed|run(?:ning)?|start(?:ing)? (?:at|with|on)|bump|increase|titrat\w*|cycle|microdos\w*|administer\w*|split|draw|blast|cruise)\b/i;
 const HOW_OFTEN = /\b(?:eod|e3d|twice|daily|weekly|a day|a week|per day|per week|every other day|each day|each week)\b/i;
@@ -77,8 +78,9 @@ function amountsIn(sentence: string): Amount[] {
     } else if (unit === 'iu' || unit.startsWith('international')) base = 'iu';
     else if (unit === 'ml' || unit.startsWith('milli')) base = 'ml';
     else base = 'unit';
-    const perRaw = (m[4] ?? '').toLowerCase();
-    const per = perRaw === 'kg' || perRaw === 'ml' ? `/${perRaw}` : '';
+    const tail = (m[4] ?? '').toLowerCase();
+    if (/serving/.test(tail)) continue; // "120 mg per serving": a food label
+    const per = /(?:\/|per\s)\s*kg\b/.test(tail) ? '/kg' : /(?:\/|per\s)\s*ml\b/.test(tail) ? '/ml' : '';
     const lo = toNumber(m[1]) * f;
     const hi = m[2] ? toNumber(m[2]) * f : lo;
     out.push({ text: m[0].trim(), dim: base + per, lo, hi, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length, unit });
