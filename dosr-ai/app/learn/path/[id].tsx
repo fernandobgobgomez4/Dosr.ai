@@ -89,12 +89,12 @@ export default function PathScreen() {
           </View>
         </View>
 
-        <LessonTrail lessons={lessons} />
+        <LessonTrail lessons={lessons} tint={fam ? tint : undefined} />
 
         {shelf.length && fam ? (
           <View style={{ gap: SPACE.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-              <View style={{ width: 10, height: 3, borderRadius: 2, backgroundColor: colors.em }} />
+              <View style={{ width: 10, height: 3, borderRadius: 2, backgroundColor: tint }} />
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>{`More in ${fam.title}`}</Text>
             </View>
             <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg }}>
@@ -124,7 +124,7 @@ export default function PathScreen() {
                   >
                     <Text style={{ ...TYPE.body, flex: 1, color: colors.text }}>{l.title}</Text>
                     {st === 'done' ? (
-                      <Icon name="check" size={14} color={colors.em} strokeWidth={2.6} />
+                      <Icon name="check" size={14} color={tint} strokeWidth={2.6} />
                     ) : (
                       <Icon name="chevR" size={14} color={colors.muted} strokeWidth={2.2} />
                     )}

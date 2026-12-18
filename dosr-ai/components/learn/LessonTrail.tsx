@@ -15,13 +15,16 @@ import { LessonDot } from './LessonDot';
 import { useTheme } from '../../lib/ThemeContext';
 import { useOnAccent } from '../nutrition/kit';
 import { haptic } from '../../lib/haptics';
-import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, onPartInk, partFill, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useLearnProgress } from '../../lib/learn/progress';
 import type { Lesson } from '../../lib/learn/types';
 
-export function LessonTrail({ lessons, held }: { lessons: Lesson[]; held?: (l: Lesson) => boolean }) {
+/** `tint`: the Hand area's colour when the trail is one area's path (colour = area, 12-15); accent otherwise. */
+export function LessonTrail({ lessons, held, tint }: { lessons: Lesson[]; held?: (l: Lesson) => boolean; tint?: string }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C5 #3)
+  const fill = tint ? partFill(tint) : colors.em;
+  const ink = tint ? onPartInk(fill) : onAccent;
   const router = useRouter();
   // One push per 800 ms: a double tap opened the lesson twice (LearnHome does the same).
   const lastPush = useRef(0);
@@ -59,11 +62,11 @@ export function LessonTrail({ lessons, held }: { lessons: Lesson[]; held?: (l: L
                     top: 30,
                     bottom: 0,
                     width: 2,
-                    backgroundColor: st === 'done' ? colors.emLine : colors.border,
+                    backgroundColor: st === 'done' ? (tint ? `${tint}47` : colors.emLine) : colors.border,
                   }}
                 />
               ) : null}
-              <LessonDot state={st} n={k + 1} next={isNext && st === 'new'} />
+              <LessonDot state={st} n={k + 1} next={isNext && st === 'new'} tint={tint} />
               <View style={{ flex: 1, minWidth: 0, paddingTop: SPACE.xs, gap: SPACE.xs }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: st === 'new' && !isNext ? colors.text : colors.ink }}>{l.title}</Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.caption, color: colors.mutedHi }}>
@@ -78,16 +81,16 @@ export function LessonTrail({ lessons, held }: { lessons: Lesson[]; held?: (l: L
                       flexDirection: 'row',
                       alignItems: 'center',
                       gap: SPACE.sm,
-                      backgroundColor: colors.em,
+                      backgroundColor: fill,
                       borderRadius: RADIUS.md,
                       paddingHorizontal: SPACE.md,
                       minHeight: 36,
                     }}
                   >
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: onAccent }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: ink }}>
                       {st === 'half' ? 'Finish it' : 'Start'}
                     </Text>
-                    <Icon name="chevR" size={12} color={onAccent} strokeWidth={2.6} />
+                    <Icon name="chevR" size={12} color={ink} strokeWidth={2.6} />
                   </View>
                 ) : null}
               </View>

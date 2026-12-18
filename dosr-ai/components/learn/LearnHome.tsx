@@ -22,7 +22,7 @@ import { useLiftSessions } from '../../lib/AppDataContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
 import { haptic } from '../../lib/haptics';
-import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, onPartInk, partColors, partFill, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../Backdrop';
 import { useOnAccent } from '../nutrition/kit';
 import { INTRO_LESSON, PATHS, useLessons } from '../../lib/learn/content';
@@ -112,6 +112,9 @@ export function LearnHome() {
   const introDue = learnHydrated && Object.keys(progress.read).length === 0;
   const minute: Lesson | undefined = introDue && spin === 0 ? INTRO_LESSON : pool.length ? pool[(spin * step) % pool.length] : undefined;
   const isIntro = minute?.id === INTRO_LESSON.id;
+  // Colour = area (12-15): a Hand-area lesson's card wears that area's colour; the intro keeps the accent.
+  const minuteFill = minute && !isIntro ? partFill(part[familyOf(minute)]) : colors.em;
+  const minuteInk = minute && !isIntro ? onPartInk(minuteFill) : onAccent;
   // Picked for you: what your own logs found first, then the next lessons in your order.
   const picks = useMemo(
     () => [...found, ...pool.filter((l) => l.id !== minute?.id && !found.includes(l))].slice(0, 3),
@@ -167,11 +170,11 @@ export function LearnHome() {
           </Pressable>
         ) : null}
 
-        {/* Today's minute: the one solid-accent card on the screen. Flat fill,
+        {/* Today's minute: the one solid card on the screen, in its lesson's area colour. Flat fill,
             no glow: the colour itself is the emphasis. */}
         {minute ? (
           <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(50)}>
-            <View style={{ backgroundColor: colors.em, borderRadius: RADIUS.md, padding: SPACE.lg, gap: SPACE.md, overflow: 'hidden' }}>
+            <View style={{ backgroundColor: minuteFill, borderRadius: RADIUS.md, padding: SPACE.lg, gap: SPACE.md, overflow: 'hidden' }}>
               {/* The lesson's number, big and faint in the corner: character without an asset */}
               <Text
                 pointerEvents="none"
@@ -184,29 +187,29 @@ export function LearnHome() {
                   fontSize: 120,
                   lineHeight: 130,
                   letterSpacing: -6,
-                  color: inkAt(onAccent, 0.09),
+                  color: inkAt(minuteInk, 0.09),
                 }}
               >
                 {isIntro ? '01' : String(minute.order).padStart(2, '0')}
               </Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: inkAt(onAccent, 0.62) }}>{isIntro ? 'Start here' : 'Today\'s minute'}</Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: inkAt(onAccent, 0.62) }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: inkAt(minuteInk, 0.62) }}>{isIntro ? 'Start here' : 'Today\'s minute'}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: inkAt(minuteInk, 0.62) }}>
                   {isIntro ? 'DOSR-AI' : familyById(familyOf(minute))?.title}
                 </Text>
               </View>
               <Animated.View key={minute.id} entering={FadeIn.duration(MOTION.duration.fast)} style={{ minHeight: 48, gap: SPACE.xs }}>
-                <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, lineHeight: 26, letterSpacing: -0.5, color: onAccent }}>
+                <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, lineHeight: 26, letterSpacing: -0.5, color: minuteInk }}>
                   {minute.title}
                 </Text>
-                <Text style={{ ...TYPE.caption, fontSize: SIZE.sm, lineHeight: 18, color: inkAt(onAccent, 0.7) }}>{minute.summary}</Text>
+                <Text style={{ ...TYPE.caption, fontSize: SIZE.sm, lineHeight: 18, color: inkAt(minuteInk, 0.7) }}>{minute.summary}</Text>
               </Animated.View>
               <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                 <Pressable
                   onPress={() => open(minute)}
-                  style={{ flex: 1, backgroundColor: onAccent, borderRadius: RADIUS.sm, minHeight: 46, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ flex: 1, backgroundColor: minuteInk, borderRadius: RADIUS.sm, minHeight: 46, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.em }}>Start · {minute.minutes} min</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: minuteFill }}>Start · {minute.minutes} min</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => {
@@ -219,14 +222,14 @@ export function LearnHome() {
                     alignItems: 'center',
                     gap: SPACE.sm,
                     borderWidth: 1.5,
-                    borderColor: inkAt(onAccent, 0.28),
+                    borderColor: inkAt(minuteInk, 0.28),
                     borderRadius: RADIUS.sm,
                     paddingHorizontal: SPACE.md,
                     minHeight: 46,
                   }}
                 >
-                  <Icon name="rotate" size={14} color={onAccent} strokeWidth={2.2} />
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: onAccent }}>Surprise me</Text>
+                  <Icon name="rotate" size={14} color={minuteInk} strokeWidth={2.2} />
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: minuteInk }}>Surprise me</Text>
                 </Pressable>
               </View>
             </View>
@@ -257,12 +260,12 @@ export function LearnHome() {
                   overflow: 'hidden',
                 }}
               >
-                <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: found.includes(l) ? colors.em : part[familyOf(l)] }} />
+                <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: part[familyOf(l)] }} />
                 <View style={{ flex: 1, gap: SPACE.xs }}>
                   {found.includes(l) ? (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-                      <Icon name="spark" size={11} color={colors.em} strokeWidth={2.2} />
-                      <Text style={{ ...TYPE.caption, color: colors.em }}>{l.trigger?.why}</Text>
+                      <Icon name="spark" size={11} color={part[familyOf(l)]} strokeWidth={2.2} />
+                      <Text style={{ ...TYPE.caption, color: part[familyOf(l)] }}>{l.trigger?.why}</Text>
                     </View>
                   ) : (
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: colors.mutedHi }}>
@@ -271,7 +274,7 @@ export function LearnHome() {
                   )}
                   <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white }}>{l.title}</Text>
                 </View>
-                <Icon name="chevR" size={14} color={colors.em} strokeWidth={2.2} />
+                <Icon name="chevR" size={14} color={part[familyOf(l)]} strokeWidth={2.2} />
               </Pressable>
             ))}
           </Animated.View>
