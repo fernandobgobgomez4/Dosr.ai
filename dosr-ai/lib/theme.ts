@@ -24,8 +24,10 @@ export const C = {
   cyan:      '#22d3ee',
   white:     '#ffffff',
   text:      '#dcdce0',
-  muted:     '#52525b',
-  mutedHi:   '#71717a',
+  // D5 batch 0 (12-17): both greys lifted to pass 4.5:1 as text on every surface (were #52525b 2.4:1 and
+  // #71717a 3.8:1 on card). muted is now 5.0+ on bg/surface/card/cardHi/sub, mutedHi 6.6+.
+  muted:     '#8a8a94',
+  mutedHi:   '#a1a1aa',
   sub:       '#1c1c22',
 };
 
@@ -277,7 +279,8 @@ export function partAccents(_accentKey?: AccentKey): Record<PartKey, AccentKey> 
 }
 
 /** An accent's readable colour on a dark card (Crimson's base is too dark; its hi is the readable red). */
-export const readableAccent = (k: AccentKey) => (k === 'rose' ? ACCENTS.rose.hi : (ACCENTS[k] ?? ACCENTS.emerald).base);
+// D5 batch 0: rose reads as C.red (#ef4444, 4.6:1 on cardHi); its hi #dc2626 was 3.8:1 on a card.
+export const readableAccent = (k: AccentKey) => (k === 'rose' ? C.red : (ACCENTS[k] ?? ACCENTS.emerald).base);
 
 /** The colour each part wears for this user's accent. */
 export function partColors(accentKey?: AccentKey): Record<PartKey, string> {
