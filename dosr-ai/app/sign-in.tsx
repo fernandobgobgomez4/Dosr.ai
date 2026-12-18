@@ -76,7 +76,7 @@ export default function SignIn() {
       <Pressable style={styles.body} onPress={() => Keyboard.dismiss()}>
         <View style={styles.head}>
           <DosrLogo size={56} accent={colors.em} />
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Welcome back</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.ink }]}>Welcome back</Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sub, { color: colors.mutedHi }]}>Sign in to your DOSR-AI account.</Text>
         </View>
 

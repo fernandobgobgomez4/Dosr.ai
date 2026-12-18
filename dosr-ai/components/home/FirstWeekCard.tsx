@@ -165,7 +165,7 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
       <View style={styles.hero}>
         <HabitFlame outer={ink.line} heart={ink.heart} dim={evening} seal={seal} growMs={k.up} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.heroT, { color: colors.white }]}>{head.t}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.heroT, { color: colors.ink }]}>{head.t}</Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.body, { color: colors.mutedHi, marginTop: 2 }]}>{head.s}</Text>
         </View>
         {!loggedToday && (
@@ -186,7 +186,7 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
       {nextTier ? (
         <View style={{ marginTop: SPACE.lg }}>
           <View style={styles.ladderRow}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.white }]}>{tier.label}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.ink }]}>{tier.label}</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi }]}>
               {nextTier.label} · {nextTier.min}
             </Text>
@@ -213,13 +213,13 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
             </View>
           )}
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi, marginTop: SPACE.sm }]}>
-            <Text style={{ color: colors.white }}>{dayWord(toGo)}</Text> to {nextTier.label}
+            <Text style={{ color: colors.ink }}>{dayWord(toGo)}</Text> to {nextTier.label}
             {evening ? ', if today holds' : ''}
           </Text>
         </View>
       ) : (
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.mono, { color: colors.mutedHi, marginTop: SPACE.lg }]}>
-          <Text style={{ color: colors.white }}>{tier.label}</Text> · the top tier. Keep it lit.
+          <Text style={{ color: colors.ink }}>{tier.label}</Text> · the top tier. Keep it lit.
         </Text>
       )}
 
@@ -227,7 +227,7 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
         <HabitDial days={habitDays} evening={evening} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>Habit days</Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.dialT, { color: colors.white }]}>{dialLine}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.dialT, { color: colors.ink }]}>{dialLine}</Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.caption, { color: colors.mutedHi, marginTop: SPACE.xs }]}>
             Every day you log adds a mark. Missed days never take one off.
           </Text>
@@ -253,7 +253,7 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
         accessibilityRole={action ? 'button' : undefined}
       >
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.stepTitle, { color: colors.white }]}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.stepTitle, { color: colors.ink }]}>
             <Text style={{ color: colors.em, fontFamily: fonts.mono, fontWeight: '500' }}>WK {week} </Text>
             {idea.title}
           </Text>

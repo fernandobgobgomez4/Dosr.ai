@@ -66,7 +66,7 @@ export function GoalReachedCard() {
           <Icon name="x" size={14} color={colors.mutedHi} />
         </Pressable>
       </View>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.big, { color: colors.white }]}>You hit {show(goal)}.</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.big, { color: colors.ink }]}>You hit {show(goal)}.</Text>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sub, { color: colors.mutedHi }]}>
         Latest weigh-in {show(reached.latest.kg)}. That took real consistency. What&apos;s next?
       </Text>
@@ -75,7 +75,7 @@ export function GoalReachedCard() {
           <Pressable key={o.l} onPress={() => go(o.route)} accessibilityRole="button" style={[styles.row, { backgroundColor: colors.cardHi, borderColor: colors.borderHi }]}>
             <Icon name={o.icon} size={15} color={colors.em} />
             <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowT, { color: colors.white }]}>{o.l}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowT, { color: colors.ink }]}>{o.l}</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowS, { color: colors.mutedHi }]}>{o.s}</Text>
             </View>
             <Icon name="chevR" size={13} color={colors.mutedHi} />

@@ -18,7 +18,7 @@ export function SocialComingSoon() {
           style={{
             fontSize: SIZE.lg,
             fontWeight: '800',
-            color: colors.white,
+            color: colors.ink,
             fontFamily: fonts.extrabold,
             letterSpacing: -0.3,
             marginBottom: SPACE.sm,

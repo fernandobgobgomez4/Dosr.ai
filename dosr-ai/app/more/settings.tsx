@@ -236,7 +236,7 @@ export default function SettingsScreen() {
               fontSize: SIZE.xxl,
               fontFamily: fonts.extrabold,
               fontWeight: '800',
-              color: colors.white,
+              color: colors.ink,
               lineHeight: 31,
               marginTop: SPACE.xs,
               letterSpacing: -0.8,
@@ -282,7 +282,7 @@ export default function SettingsScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flex: 1 }}>
                 <Icon name="spark" size={15} color={colors.em} strokeWidth={2} />
                 <View style={{ flex: 1 }}>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, fontWeight: '700', color: colors.ink }}>
                     Pro free · {trial.daysLeft} {trial.daysLeft === 1 ? 'day' : 'days'} left
                   </Text>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 15 }}>
@@ -572,7 +572,7 @@ export default function SettingsScreen() {
             <SectionTitle text="Health" colors={colors} />
             <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
               <View style={{ flex: 1 }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>{HEALTH_NAME}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.ink, letterSpacing: -0.1 }}>{HEALTH_NAME}</Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
                   Sends your workouts and water. Brings in your weigh-ins and steps.
                 </Text>
@@ -677,7 +677,7 @@ export default function SettingsScreen() {
                   fontSize: SIZE.sm,
                   fontFamily: fonts.bold,
                   fontWeight: '700',
-                  color: colors.white,
+                  color: colors.ink,
                   letterSpacing: -0.1,
                 }}
               >
@@ -719,7 +719,7 @@ export default function SettingsScreen() {
                   fontSize: SIZE.sm,
                   fontFamily: fonts.bold,
                   fontWeight: '700',
-                  color: colors.white,
+                  color: colors.ink,
                   letterSpacing: -0.1,
                 }}
               >
@@ -745,7 +745,7 @@ export default function SettingsScreen() {
                 gap: SPACE.sm,
               }}
             >
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.ink, letterSpacing: -0.1 }}>
                 Tie it to
               </Text>
               <AnchorChips
@@ -778,7 +778,7 @@ export default function SettingsScreen() {
               }}
             >
               <View style={{ flex: 1 }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.ink, letterSpacing: -0.1 }}>
                   Discreet
                 </Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
@@ -805,7 +805,7 @@ export default function SettingsScreen() {
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>Blood pressure check</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.ink, letterSpacing: -0.1 }}>Blood pressure check</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
                 A weekly nudge on Sundays. Tap it to log a reading.
               </Text>
@@ -837,7 +837,7 @@ export default function SettingsScreen() {
                   fontSize: SIZE.sm,
                   fontFamily: fonts.bold,
                   fontWeight: '700',
-                  color: colors.white,
+                  color: colors.ink,
                   letterSpacing: -0.1,
                 }}
               >
@@ -874,7 +874,7 @@ export default function SettingsScreen() {
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.ink, letterSpacing: -0.1 }}>
                 Calm Kuma
               </Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
@@ -899,7 +899,7 @@ export default function SettingsScreen() {
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.ink, letterSpacing: -0.1 }}>
                 Sounds
               </Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>
@@ -924,7 +924,7 @@ export default function SettingsScreen() {
             }}
           >
             <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.1 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.ink, letterSpacing: -0.1 }}>
                 Vibration
               </Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 2, lineHeight: 16 }}>

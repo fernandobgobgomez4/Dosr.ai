@@ -256,7 +256,7 @@ export function AssistLoader({
               placeholder={unit === 'lb' ? '180' : '82'}
               placeholderTextColor={colors.muted}
               accessibilityLabel={`Body weight in ${unit}`}
-              style={{ width: 76, minHeight: 38, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingHorizontal: 10 /* own geometry: fixed 76 wide field */, color: colors.white, fontSize: 14 /* own geometry: fixed 76 wide field */, fontFamily: fonts.mono, fontWeight: '700', textAlign: 'center' }}
+              style={{ width: 76, minHeight: 38, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingHorizontal: 10 /* own geometry: fixed 76 wide field */, color: colors.ink, fontSize: 14 /* own geometry: fixed 76 wide field */, fontFamily: fonts.mono, fontWeight: '700', textAlign: 'center' }}
             />
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
           </View>

@@ -210,7 +210,7 @@ export function StreakFlame({
         <View style={[styles.countRow, anchor === 'end' && { width: size }]}>
           <AnimatedNumber
             value={count}
-            style={[styles.countNum, { color: ink?.num ?? colors.white }]}
+            style={[styles.countNum, { color: ink?.num ?? colors.ink }]}
           />
           <Text style={[styles.countUnit, { color: colors.mutedHi }]}>
             {count === 1 ? 'day' : 'days'}
@@ -265,11 +265,11 @@ export function StreakDetailModal({
           <View style={styles.statRow}>
             <View style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Text style={[styles.statLabel, { color: colors.mutedHi }]}>CURRENT</Text>
-              <Text style={[styles.statValue, { color: colors.white }]}>{count}d</Text>
+              <Text style={[styles.statValue, { color: colors.ink }]}>{count}d</Text>
             </View>
             <View style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Text style={[styles.statLabel, { color: colors.mutedHi }]}>LONGEST</Text>
-              <Text style={[styles.statValue, { color: colors.white }]}>
+              <Text style={[styles.statValue, { color: colors.ink }]}>
                 {Math.max(count, longest || 0)}d
               </Text>
             </View>
@@ -279,7 +279,7 @@ export function StreakDetailModal({
               <>
                 <View style={styles.nextHeader}>
                   <Text style={[styles.statLabel, { color: colors.mutedHi }]}>NEXT TIER</Text>
-                  <Text style={[styles.nextCount, { color: colors.white }]}>
+                  <Text style={[styles.nextCount, { color: colors.ink }]}>
                     {count} / {next}
                   </Text>
                 </View>
@@ -294,7 +294,7 @@ export function StreakDetailModal({
               </>
             ) : (
               <>
-                <Text style={[styles.maxTitle, { color: colors.white }]}>Maximum tier reached</Text>
+                <Text style={[styles.maxTitle, { color: colors.ink }]}>Maximum tier reached</Text>
                 <Text style={[styles.nextNote, { color: colors.muted }]}>
                   You&apos;re at plasma. Keep going — every day still counts.
                 </Text>
@@ -332,7 +332,7 @@ export function StreakDetailModal({
             style={[styles.closeBtn, { backgroundColor: colors.sub, borderColor: colors.border }]}
             onPress={onClose}
           >
-            <Text style={[styles.closeText, { color: colors.white }]}>Close</Text>
+            <Text style={[styles.closeText, { color: colors.ink }]}>Close</Text>
           </Pressable>
         </Pressable>
       </Pressable>

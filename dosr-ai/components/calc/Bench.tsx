@@ -78,10 +78,10 @@ function Tag({ at, t, editing, onEdit, onDone, k }: { at: Pt; t: BenchTag; editi
               onSubmitEditing={onDone}
               placeholder="0"
               placeholderTextColor={colors.muted}
-              style={{ width: 64, padding: 0, fontSize: SIZE.lg, fontFamily: fonts.bold, color: colors.white }}
+              style={{ width: 64, padding: 0, fontSize: SIZE.lg, fontFamily: fonts.bold, color: colors.ink }}
             />
           ) : (
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flexShrink: 1, fontSize: set ? SIZE.lg : SIZE.sm, fontFamily: set ? fonts.bold : fonts.semibold, color: set ? colors.white : colors.mutedHi }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flexShrink: 1, fontSize: set ? SIZE.lg : SIZE.sm, fontFamily: set ? fonts.bold : fonts.semibold, color: set ? colors.ink : colors.mutedHi }}>
               {set ? t.value : 'Tap to set'}
             </Text>
           )}
@@ -183,7 +183,7 @@ export function Bench({
             style={{ position: 'absolute', left: (L.draw.x - DRAW_W / 2) * k, top: (L.draw.y - TAG_H / 2) * k - 6, width: DRAW_W * k, alignItems: 'center' }}
           >
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: colors.em, letterSpacing: 0.6 }}>DRAW TO</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: fonts.extrabold, fontSize: valid ? 30 /* own geometry: the bench's answer */ : SIZE.lg, color: over ? colors.red : valid ? colors.white : colors.muted, letterSpacing: -0.8 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: fonts.extrabold, fontSize: valid ? 30 /* own geometry: the bench's answer */ : SIZE.lg, color: over ? colors.red : valid ? colors.ink : colors.muted, letterSpacing: -0.8 }}>
               {valid ? fmtReading(spec, reading) : '—'}
               {valid && <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.mutedHi, letterSpacing: 0 }}>{` ${unit}`}</Text>}
             </Text>

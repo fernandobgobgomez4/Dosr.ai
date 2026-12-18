@@ -228,7 +228,7 @@ function EditDoseSheet({
                     style={{
                       fontSize: SIZE.lg,
                       fontWeight: '800',
-                      color: colors.white,
+                      color: colors.ink,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.475,
                     }}
@@ -433,7 +433,7 @@ function CSVImportSheet({
                   style={{
                     fontSize: SIZE.lg,
                     fontWeight: '800',
-                    color: colors.white,
+                    color: colors.ink,
                     fontFamily: fonts.extrabold,
                     letterSpacing: -0.475,
                     marginTop: 2,
@@ -618,7 +618,7 @@ function CSVImportSheet({
                       <View
                         style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
                       >
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.white, flexShrink: 1, fontWeight: '700', fontFamily: fonts.bold }}>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.ink, flexShrink: 1, fontWeight: '700', fontFamily: fonts.bold }}>
                           {r.peptide}
                         </Text>
                         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.em, fontWeight: '700', fontFamily: fonts.mono }}>
@@ -825,7 +825,7 @@ const DoseRow = React.memo(function DoseRow({
             style={{
               fontSize: SIZE.sm,
               fontWeight: '700',
-              color: colors.white,
+              color: colors.ink,
               fontFamily: fonts.bold,
               letterSpacing: -0.13,
             }}
@@ -907,7 +907,7 @@ function AllHistory() {
             </Pressable>
             <View style={{ alignItems: 'center', marginTop: 2 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 1.1, textTransform: 'uppercase' }}>{"Everything you've logged"}</Text>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, lineHeight: 30.8, marginTop: SPACE.xs, letterSpacing: -0.84 }}>History</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, lineHeight: 30.8, marginTop: SPACE.xs, letterSpacing: -0.84 }}>History</Text>
             </View>
           </View>
           <HistorySwitch active="all" />
@@ -1115,7 +1115,7 @@ function DoseLogScreen() {
               style={{
                 fontSize: SIZE.xxl,
                 fontWeight: '800',
-                color: colors.white,
+                color: colors.ink,
                 fontFamily: fonts.extrabold,
                 lineHeight: 30.8,
                 marginTop: SPACE.xs,

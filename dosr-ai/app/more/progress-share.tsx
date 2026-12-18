@@ -96,7 +96,7 @@ export default function ProgressShare() {
         <Pressable onPress={() => router.back()} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: SPACE.xs }} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
         </Pressable>
-        <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>Share my week</Text>
+        <Text style={{ color: colors.ink, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>Share my week</Text>
 
         {/* the card: always dark, so it looks the same wherever it's posted */}
         <View ref={card} collapsable={false} style={[st.card, { width: cw }]}>
@@ -159,7 +159,7 @@ function ShareRow({ l, sub, v, set, disabled }: { l: string; sub: string; v: boo
   return (
     <View style={[st.toggle, { borderColor: colors.border, opacity: disabled ? 0.45 : 1 }]}>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md }}>{l}</Text>
+        <Text style={{ color: colors.ink, fontFamily: fonts.semibold, fontSize: SIZE.md }}>{l}</Text>
         <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.sm }}>{sub}</Text>
       </View>
       <Toggle on={v} onToggle={() => { if (!disabled) set(!v); }} />

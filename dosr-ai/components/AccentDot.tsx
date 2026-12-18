@@ -196,7 +196,7 @@ export const AccentDot = React.memo(function AccentDot({
       </View>
       <Animated.Text
         numberOfLines={1}
-        style={[{ fontSize: 9.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 0.4 * k, color: sel ? colors.white : colors.mutedHi }, nameStyle]}
+        style={[{ fontSize: 9.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 0.4 * k, color: sel ? colors.ink : colors.mutedHi }, nameStyle]}
       >
         {a.name.toUpperCase()}
       </Animated.Text>

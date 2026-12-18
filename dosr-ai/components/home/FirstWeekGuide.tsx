@@ -41,7 +41,7 @@ export function GuideLesson({ id }: { id: string }) {
       accessibilityLabel={`Open today's lesson, ${lesson.title}`}
     >
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowTitle, { color: colors.white }]} numberOfLines={2}>{lesson.title}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={2}>{lesson.title}</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowSub, { color: colors.mutedHi }]}>Today&apos;s lesson · {lesson.minutes} min</Text>
       </View>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.go, { color: colors.em }]}>Open ›</Text>
@@ -72,7 +72,7 @@ export function GuideRecap({ start }: { start: string }) {
       <View style={styles.recap}>
         {cells.map((r) => (
           <View key={r.l} style={styles.recapCell}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.recapN, { color: colors.white }]}>{r.n}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.recapN, { color: colors.ink }]}>{r.n}</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowSub, { color: colors.mutedHi }]}>{r.l}</Text>
           </View>
         ))}

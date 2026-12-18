@@ -290,7 +290,7 @@ export function HabitDial({
         )}
       </Animated.View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.n, { color: colors.white, fontSize: 28 * (size / 112) }]}>{n}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.n, { color: colors.ink, fontSize: 28 * (size / 112) }]}>{n}</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.of, { color: colors.mutedHi }]}>of {N}</Text>
       </View>
     </Animated.View>

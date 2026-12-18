@@ -126,7 +126,7 @@ export default function VerifyEmail() {
               style={{
                 fontSize: SIZE.xl,
                 fontFamily: fonts.extrabold,
-                color: colors.white,
+                color: colors.ink,
                 letterSpacing: -0.6,
                 marginTop: SPACE.xs,
               }}

@@ -50,7 +50,7 @@ export function RedFlagSheet({ onClose }: { onClose: () => void }) {
       <Modal visible transparent animationType="slide" onRequestClose={onClose}>
         <Pressable style={styles.backdrop} onPress={onClose} feel="none">
           <Pressable onPress={(e) => e.stopPropagation()} feel="none" style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[TYPE.sheetTitle, { color: colors.white }]}>Something feels wrong?</Text>
+            <Text style={[TYPE.sheetTitle, { color: colors.ink }]}>Something feels wrong?</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>Tap what&apos;s happening. If any of these is happening now, don&apos;t wait.</Text>
             {/* own geometry: gap 6 keeps the flag list one tight block */}
             <View style={{ marginTop: SPACE.md, gap: SPACE.sm }}>
@@ -63,7 +63,7 @@ export function RedFlagSheet({ onClose }: { onClose: () => void }) {
                   }}
                   style={[styles.flag, { borderColor: colors.border }]}
                 >
-                  <Text style={[styles.flagText, { color: colors.white }]}>{f.l}</Text>
+                  <Text style={[styles.flagText, { color: colors.ink }]}>{f.l}</Text>
                   <Text style={{ color: '#f87171', fontSize: SIZE.md, fontFamily: fonts.bold }}>›</Text>
                 </Pressable>
               ))}

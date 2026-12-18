@@ -161,7 +161,7 @@ function ActionTile({
           style={{
             fontSize: SIZE.sm,
             fontWeight: '800',
-            color: colors.white,
+            color: colors.ink,
             fontFamily: fonts.extrabold,
             letterSpacing: -0.125,
           }}
@@ -222,7 +222,7 @@ function FlaggedMarkerCard({
             style={{
               fontSize: SIZE.sm,
               fontWeight: '700',
-              color: colors.white,
+              color: colors.ink,
               fontFamily: fonts.bold,
               letterSpacing: -0.125,
             }}
@@ -335,7 +335,7 @@ function MarkerRow({
               style={{
                 fontSize: SIZE.sm,
                 fontWeight: '700',
-                color: colors.white,
+                color: colors.ink,
                 fontFamily: fonts.bold,
                 letterSpacing: -0.125,
                 flexShrink: 1,
@@ -724,7 +724,7 @@ function CompareRow({
             style={{
               fontSize: SIZE.sm,
               fontWeight: '700',
-              color: colors.white,
+              color: colors.ink,
               fontFamily: fonts.bold,
               letterSpacing: -0.125,
             }}
@@ -886,7 +886,7 @@ function InsightCard({ marker, value, j }: { marker: EnrichedMarker; value: numb
             style={{
               fontSize: SIZE.sm,
               fontWeight: '800',
-              color: colors.white,
+              color: colors.ink,
               fontFamily: fonts.extrabold,
               letterSpacing: -0.195,
             }}
@@ -974,7 +974,7 @@ function BloodworkLocked({ savedCount, onUnlock }: { savedCount: number; onUnloc
         style={{
           fontSize: SIZE.lg,
           fontWeight: '800',
-          color: colors.white,
+          color: colors.ink,
           fontFamily: fonts.extrabold,
           letterSpacing: -0.3,
           textAlign: 'center',
@@ -1233,7 +1233,7 @@ function BloodworkContent() {
             style={{
               fontSize: SIZE.md,
               fontWeight: '800',
-              color: colors.white,
+              color: colors.ink,
               fontFamily: fonts.extrabold,
               letterSpacing: -0.21,
               textAlign: 'center',
@@ -1317,7 +1317,7 @@ function BloodworkContent() {
                     <Text
                       style={{
                         fontSize: SIZE.md,
-                        color: colors.white,
+                        color: colors.ink,
                         fontWeight: '800',
                         fontFamily: fonts.extrabold,
                         marginTop: SPACE.xs,
@@ -1441,7 +1441,7 @@ function BloodworkContent() {
                       style={{
                         fontSize: SIZE.sm,
                         fontWeight: '800',
-                        color: colors.white,
+                        color: colors.ink,
                         fontFamily: fonts.extrabold,
                         letterSpacing: -0.195,
                       }}
@@ -1546,7 +1546,7 @@ function BloodworkContent() {
                           style={{
                             fontSize: SIZE.sm,
                             fontWeight: '800',
-                            color: colors.white,
+                            color: colors.ink,
                             fontFamily: fonts.extrabold,
                             letterSpacing: -0.2,
                           }}

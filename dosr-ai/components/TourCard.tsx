@@ -91,7 +91,7 @@ function BodyText({ body }: { body: string }) {
         i % 2 === 1 ? (
           <Text
             key={i}
-            style={{ fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}
+            style={{ fontFamily: fonts.bold, fontWeight: '700', color: colors.ink }}
           >
             {part}
           </Text>

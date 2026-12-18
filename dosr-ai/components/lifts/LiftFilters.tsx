@@ -59,7 +59,7 @@ export function LiftFilterSheet({ visible, picked, onChange, count, onClose }: {
         <View style={{ maxHeight: '82%', backgroundColor: colors.surface, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderColor: colors.border, paddingTop: SPACE.md, paddingBottom: 34 /* own geometry: scroll-end clearance */ }}>
           <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center' }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md }}>
-            <Text style={{ flex: 1, fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white }}>Filter lifts</Text>
+            <Text style={{ flex: 1, fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.ink }}>Filter lifts</Text>
             {picked.length > 0 && (
               <Pressable onPress={() => onChange([])} hitSlop={12} accessibilityRole="button" accessibilityLabel="Clear filters">
                 <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>Clear</Text>

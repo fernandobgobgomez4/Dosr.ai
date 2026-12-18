@@ -276,7 +276,7 @@ export function StackLoader({
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>Pinned at</Text>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs }}>
             {/* 307.5 has to fit a 360-wide phone: step down for five characters */}
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, fontSize: fmt(total).length > 4 ? 26 : 34 /* own geometry: has to fit beside the 170 wide stack */, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, fontSize: fmt(total).length > 4 ? 26 : 34 /* own geometry: has to fit beside the 170 wide stack */, fontWeight: '800', fontFamily: fonts.mono, color: colors.ink }}>
               {fmt(total)}
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{unit}</Text>
@@ -316,7 +316,7 @@ export function StackLoader({
               accessibilityRole="button"
               style={{ flex: 1, minHeight: 44, borderRadius: RADIUS.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5 /* own geometry: two-up buttons in a ~137 wide column */, fontFamily: fonts.extrabold, fontWeight: '800', color: colors.white }}>{b.l}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5 /* own geometry: two-up buttons in a ~137 wide column */, fontFamily: fonts.extrabold, fontWeight: '800', color: colors.ink }}>{b.l}</Text>
             </Pressable>
           ))}
         </View>

@@ -16,7 +16,7 @@ function Row({ r, first, accent }: { r: StudyRow; first: boolean; accent: string
   return (
     <View style={{ flexDirection: 'row', gap: SPACE.md, paddingVertical: SPACE.md, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}>
       <View style={{ width: 120 /* own geometry: dose column, fits '4.21–140.45' on two lines */ }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.md, color: colors.white, letterSpacing: -0.5 }}>{r.dose}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.md, color: colors.ink, letterSpacing: -0.5 }}>{r.dose}</Text>
         {!!r.per && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.caption, color: colors.mutedHi, marginTop: SPACE.xs }}>{r.per}</Text>}
       </View>
       <View style={{ flex: 1, gap: SPACE.xs }}>

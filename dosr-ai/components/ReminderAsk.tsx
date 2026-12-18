@@ -215,7 +215,7 @@ export function ReminderAsk() {
     })();
   };
 
-  const title = light ? colors.white : '#fafafa';
+  const title = light ? colors.ink : '#fafafa';
   const body = light ? colors.mutedHi : '#8e8e98';
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={() => close('no')}>

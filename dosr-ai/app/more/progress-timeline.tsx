@@ -96,7 +96,7 @@ export default function StackTimeline() {
         <Pressable onPress={() => router.back()} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: SPACE.xs }} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
         </Pressable>
-        <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>Stack timeline</Text>
+        <Text style={{ color: colors.ink, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>Stack timeline</Text>
         <Text style={[st.body, { color: colors.mutedHi }]}>Every start and dose change, with the four weeks before and after it side by side.</Text>
 
         {lanes.length === 0 ? (
@@ -115,7 +115,7 @@ export default function StackTimeline() {
                   return (
                     <React.Fragment key={ln.name}>
                       {/* own geometry: SVG lane label */}
-                      <SvgText x={0} y={y + 9} fontFamily={fonts.semibold} fontSize={10.5} fill={lit ? colors.white : colors.mutedHi}>{ln.name}</SvgText>
+                      <SvgText x={0} y={y + 9} fontFamily={fonts.semibold} fontSize={10.5} fill={lit ? colors.ink : colors.mutedHi}>{ln.name}</SvgText>
                       <Rect x={0} y={y + 15} width={W} height={8} rx={4} fill={colors.sub} />
                       {ln.days.map((d) => <Rect key={d} x={x(d) - 1} y={y + 15} width={2.2} height={8} fill={lit ? colors.em : colors.borderHi} />)}
                       {events.map((e, j) => e.compound === ln.name && ( // index key: chart marks, read-only; the index is also the selection id
@@ -142,7 +142,7 @@ export default function StackTimeline() {
                 </Pressable>
                 <View style={{ flex: 1, alignItems: 'center' }}>
                   <Text style={{ color: colors.amber, fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.8 }}>{ev.kind.toUpperCase()} · {short(ev.date).toUpperCase()}</Text>
-                  <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, marginTop: 2 }} numberOfLines={1}>{ev.compound}</Text>
+                  <Text style={{ color: colors.ink, fontFamily: fonts.semibold, fontSize: SIZE.md, marginTop: 2 }} numberOfLines={1}>{ev.compound}</Text>
                   {ev.label ? <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 11.5 /* own geometry: dose label, never shrinks, one line */ }} numberOfLines={1}>{ev.label}</Text> : null}
                 </View>
                 <Pressable onPress={() => { haptic('tick'); setSel((s) => Math.min(events.length - 1, s + 1)); }} disabled={sel === events.length - 1} hitSlop={8} style={[st.arrow, { opacity: sel === events.length - 1 ? 0.3 : 1 }]} accessibilityLabel="Next change">
@@ -165,7 +165,7 @@ export default function StackTimeline() {
                     <View key={r.l} style={[st.tr, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
                       <Text style={{ flex: 1.3, color: colors.text, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{r.l}</Text>
                       <Text style={[st.td, { color: bv ? colors.mutedHi : colors.muted }]}>{bv ?? '—'}</Text>
-                      <Text style={[st.td, { color: av ? colors.white : colors.muted }]}>{av ?? '—'}</Text>
+                      <Text style={[st.td, { color: av ? colors.ink : colors.muted }]}>{av ?? '—'}</Text>
                     </View>
                   );
                 })}

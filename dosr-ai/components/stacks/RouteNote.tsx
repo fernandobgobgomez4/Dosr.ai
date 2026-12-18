@@ -58,7 +58,7 @@ export function RouteNote({ compound, onLeave }: { compound: string; onLeave?: (
             </View>
             {ROUTE_DIFF.map((r) => (
               <View key={r.title} style={{ flexDirection: 'row', gap: SPACE.sm }}>
-                <Text style={{ width: 56, fontSize: 11.5 /* own geometry: the fixed 56 px name column */, fontFamily: fonts.bold, color: colors.white }}>{r.title}</Text>
+                <Text style={{ width: 56, fontSize: 11.5 /* own geometry: the fixed 56 px name column */, fontFamily: fonts.bold, color: colors.ink }}>{r.title}</Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, lineHeight: 16, fontFamily: fonts.regular, color: info.kind === 'IM' ? colors.mutedHi : colors.text }}>{r.skin}</Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, lineHeight: 16, fontFamily: fonts.regular, color: info.kind === 'SubQ' ? colors.mutedHi : colors.text }}>{r.muscle}</Text>
               </View>

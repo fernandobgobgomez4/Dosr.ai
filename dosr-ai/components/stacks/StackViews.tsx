@@ -84,7 +84,7 @@ function Stat({
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.7}
-        style={{ ...NUM, fontSize: size, lineHeight: size + 4, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.4 }}
+        style={{ ...NUM, fontSize: size, lineHeight: size + 4, fontFamily: fonts.bold, fontWeight: '700', color: colors.ink, letterSpacing: -0.4 }}
       >
         {value}
         {unit ? <Text style={{ fontSize: size * 0.6, color: colors.muted, letterSpacing: 0 }}>{unit}</Text> : null}
@@ -154,7 +154,7 @@ export function RestockLine({ item, onPress }: { item: { compound: string; left:
     >
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tone }} />
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ flex: 1, fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.regular, color: colors.text }}>
-        <Text style={{ fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>{item.compound}</Text> · {msg}
+        <Text style={{ fontFamily: fonts.bold, fontWeight: '700', color: colors.ink }}>{item.compound}</Text> · {msg}
       </Text>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: tone }}>
         Vials
@@ -190,7 +190,7 @@ function DayCell({ state, color, today }: { state: DayState; color: string; toda
     case 'missed':
       return <View style={[base, { backgroundColor: colors.amberDim, borderWidth: 1.5, borderColor: colors.amber }]} />;
     case 'due':
-      return <View style={[base, { borderWidth: 1.5, borderColor: colors.white }]} />;
+      return <View style={[base, { borderWidth: 1.5, borderColor: colors.ink }]} />;
     case 'upcoming':
       return <View style={[base, { borderWidth: 1.5, borderColor: colors.borderHi }]} />;
     default:
@@ -210,7 +210,7 @@ function WeekHeader() {
           <Text
             key={i}
             maxFontSizeMultiplier={1}
-            style={{ width: CELL, textAlign: 'center', fontSize: SIZE.xs, fontFamily: fonts.bold, fontWeight: '700', color: i === todayIdx ? colors.white : colors.muted }}
+            style={{ width: CELL, textAlign: 'center', fontSize: SIZE.xs, fontFamily: fonts.bold, fontWeight: '700', color: i === todayIdx ? colors.ink : colors.muted }}
           >
             {l}
           </Text>
@@ -274,7 +274,7 @@ export function StackCard({
           <View style={{ flex: 1, minWidth: 0, gap: SPACE.xs }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
               <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: color }} />
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flexShrink: 1, fontSize: SIZE.lg, lineHeight: 22, fontFamily: fonts.bold, fontWeight: '700', color: colors.white, letterSpacing: -0.35 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flexShrink: 1, fontSize: SIZE.lg, lineHeight: 22, fontFamily: fonts.bold, fontWeight: '700', color: colors.ink, letterSpacing: -0.35 }}>
                 {protocol.name}
               </Text>
             </View>
@@ -298,7 +298,7 @@ export function StackCard({
       {cyc ? (
         <Pressable onPress={onCycle} feel="dim" accessibilityRole="button" accessibilityLabel="Edit cycle" style={{ paddingHorizontal: PAD, paddingTop: SPACE.lg, paddingBottom: SPACE.lg, gap: SPACE.sm }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...NUM, fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...NUM, fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.ink }}>
               {cyc.done ? 'Cycle complete' : `Week ${cyc.week}`}
               {!cyc.done && <Text style={{ fontFamily: fonts.medium, fontWeight: '500', color: colors.mutedHi }}> of {cyc.weeks}</Text>}
             </Text>
@@ -314,7 +314,7 @@ export function StackCard({
               <View key={i} style={{ position: 'absolute', left: `${((i + 1) / cyc.weeks) * 100}%`, top: 3, width: 1, height: 8, backgroundColor: colors.borderHi }} />
             ))}
             {!cyc.done && (
-              <View style={{ position: 'absolute', left: `${cyc.progress * 100}%`, marginLeft: -1, top: 0, width: 2, height: 14, borderRadius: 1, backgroundColor: colors.white }} />
+              <View style={{ position: 'absolute', left: `${cyc.progress * 100}%`, marginLeft: -1, top: 0, width: 2, height: 14, borderRadius: 1, backgroundColor: colors.ink }} />
             )}
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -370,7 +370,7 @@ export function StackCard({
               >
                 <View style={{ width: 3, height: 30, borderRadius: 2, backgroundColor: capColor(it.compound) }} />
                 <View style={{ flex: 1, minWidth: 0, gap: SPACE.xs }}>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.ink }}>
                     {it.compound}
                   </Text>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowSub, color: colors.mutedHi }}>
@@ -419,7 +419,7 @@ export function TemplateRow({ t, first, onPress }: { t: ProtocolTemplate; first?
       style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}
     >
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white }}>{t.name}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.ink }}>{t.name}</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ fontSize: SIZE.xs, lineHeight: 15, fontFamily: fonts.regular, color: colors.mutedHi }}>{t.desc}</Text>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 2 }}>

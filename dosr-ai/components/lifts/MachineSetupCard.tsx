@@ -104,7 +104,7 @@ export function MachineSetupCard({
                   {[-1, 1].map((d, i) => (
                     <React.Fragment key={d}>
                       {i === 1 && (
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ minWidth: 28, textAlign: 'center', fontSize: SIZE.md, fontFamily: fonts.mono, fontWeight: '800', color: settings[f.key] != null ? colors.white : colors.muted }}>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ minWidth: 28, textAlign: 'center', fontSize: SIZE.md, fontFamily: fonts.mono, fontWeight: '800', color: settings[f.key] != null ? colors.ink : colors.muted }}>
                           {settings[f.key] ?? '–'}
                         </Text>
                       )}
@@ -117,7 +117,7 @@ export function MachineSetupCard({
                         accessibilityLabel={`${f.label} ${d > 0 ? 'up' : 'down'}`}
                         style={{ width: 36, height: 32, borderRadius: RADIUS.sm, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
                       >
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16 /* own geometry: fixed 36x32 stepper */, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' }}>{d > 0 ? '+' : '−'}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 16 /* own geometry: fixed 36x32 stepper */, color: colors.ink, fontFamily: fonts.bold, fontWeight: '700' }}>{d > 0 ? '+' : '−'}</Text>
                       </Pressable>
                     </React.Fragment>
                   ))}
@@ -133,7 +133,7 @@ export function MachineSetupCard({
             return (
               <View key={f.key} style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9 /* own geometry: tiny chip */, color: colors.mutedHi, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase' }}>{f.label}</Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '800', color: v != null ? colors.white : colors.muted }}>{v != null ? String(v) : '–'}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '800', color: v != null ? colors.ink : colors.muted }}>{v != null ? String(v) : '–'}</Text>
               </View>
             );
           })}

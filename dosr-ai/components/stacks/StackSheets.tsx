@@ -34,7 +34,7 @@ function Sheet({ title, sub, onClose, children }: { title: string; sub?: string;
           <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderColor: colors.border, maxHeight: '86%' }}>
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginTop: 12 }} />
             <View style={{ paddingHorizontal: 20 /* own geometry: screen gutter 20 */, paddingTop: SPACE.lg, paddingBottom: SPACE.md, gap: SPACE.xs }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.sheetTitle, color: colors.white }}>{title}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.sheetTitle, color: colors.ink }}>{title}</Text>
               {sub ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.mutedHi }}>{sub}</Text> : null}
             </View>
             <ScrollView contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 36 /* own geometry: scroll-end clearance */, gap: SPACE.md }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -62,7 +62,7 @@ function ActionRow({ icon, label, sub, onPress, tone, strong }: { icon: IconName
         <Icon name={icon} size={16} color={strong ? '#000' : c} strokeWidth={strong ? 2.6 : 2} />
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: tone ?? colors.white }}>{label}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: tone ?? colors.ink }}>{label}</Text>
         {sub ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi }}>{sub}</Text> : null}
       </View>
       {strong && <Icon name="chevR" size={13} color={colors.mutedHi} />}
@@ -202,7 +202,7 @@ export function CycleSheet({
         placeholder="Weeks"
         placeholderTextColor={colors.muted}
         // own geometry: paddingVertical 14 keeps the field at its 44+ px height
-        style={{ borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.lg, fontSize: SIZE.md, fontFamily: fonts.regular, backgroundColor: colors.bg, borderColor: colors.border, color: colors.white }}
+        style={{ borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.lg, fontSize: SIZE.md, fontFamily: fonts.regular, backgroundColor: colors.bg, borderColor: colors.border, color: colors.ink }}
       />
       <View style={{ marginTop: SPACE.sm }}>
         <PrimaryButton label="Save" icon="check" disabled={!valid || !start} onPress={() => onSave({ startDate: start, weeks: w })} />

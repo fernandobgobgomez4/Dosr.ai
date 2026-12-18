@@ -56,7 +56,7 @@ export default function ForgotPassword() {
           <>
             <View style={styles.head}>
               <DosrLogo size={56} accent={colors.em} />
-              <Text style={[styles.title, { color: colors.white }]}>Reset password</Text>
+              <Text style={[styles.title, { color: colors.ink }]}>Reset password</Text>
               <Text style={[styles.sub, { color: colors.mutedHi }]}>
                 Enter your email and we&apos;ll send a reset link.
               </Text>
@@ -91,7 +91,7 @@ export default function ForgotPassword() {
         ) : (
           <View style={styles.head}>
             <DosrLogo size={56} accent={colors.em} />
-            <Text style={[styles.title, { color: colors.white }]}>Check your inbox</Text>
+            <Text style={[styles.title, { color: colors.ink }]}>Check your inbox</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>
               If an account exists for that email, we&apos;ve sent a reset link.
             </Text>

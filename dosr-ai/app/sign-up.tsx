@@ -171,7 +171,7 @@ export default function SignUp() {
                     style={{
                       fontSize: SIZE.xxl,
                       fontFamily: fonts.extrabold,
-                      color: colors.white,
+                      color: colors.ink,
                       letterSpacing: -0.84,
                       marginTop: SPACE.xs,
                       textAlign: 'center',

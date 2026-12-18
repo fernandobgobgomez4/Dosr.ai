@@ -153,7 +153,7 @@ export function SerumLevelsView() {
         <Text
           style={{
             fontSize: SIZE.xxl,
-            color: colors.white,
+            color: colors.ink,
             fontFamily: fonts.extrabold,
             lineHeight: 30.8,
             marginTop: SPACE.xs,
@@ -199,7 +199,7 @@ export function SerumLevelsView() {
           <Text
             style={{
               fontSize: SIZE.sm,
-              color: colors.white,
+              color: colors.ink,
               fontFamily: fonts.bold,
               letterSpacing: -0.115,
             }}
@@ -245,7 +245,7 @@ export function SerumLevelsView() {
               >
                 <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center' }} />
                 <View>
-                  <Text style={{ fontSize: SIZE.lg, color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.45 }}>
+                  <Text style={{ fontSize: SIZE.lg, color: colors.ink, fontFamily: fonts.extrabold, letterSpacing: -0.45 }}>
                     Body weight
                   </Text>
                   <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 2 }}>
@@ -279,7 +279,7 @@ export function SerumLevelsView() {
                       fontSize: SIZE.xl,
                       fontWeight: '800',
                       fontFamily: fonts.mono,
-                      color: colors.white,
+                      color: colors.ink,
                       letterSpacing: -0.4,
                     }}
                   />
@@ -574,7 +574,7 @@ export function SerumLevelsView() {
                       .map((s) => `${xFor(s.t).toFixed(1)},${yFor(s.total).toFixed(1)}`)
                       .join(' ')}
                     fill="none"
-                    stroke={colors.white}
+                    stroke={colors.ink}
                     strokeWidth={0.7}
                     strokeDasharray="2,3"
                     opacity={0.35}
@@ -673,7 +673,7 @@ export function SerumLevelsView() {
                       <Text
                         style={{
                           fontSize: SIZE.sm,
-                          color: colors.white,
+                          color: colors.ink,
                           fontFamily: fonts.bold,
                           letterSpacing: -0.13,
                         }}

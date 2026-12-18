@@ -69,7 +69,7 @@ export function GymModeCard() {
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>{dayWhen}</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.6 }}>{dayTitle}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.6 }}>{dayTitle}</Text>
             <Pressable onPress={() => { haptic('tick'); setSheet('split'); }} accessibilityRole="button" accessibilityLabel={`${splitName(gymPlan)}. Edit split`} hitSlop={{ top: 8, bottom: 8 }} style={{ minHeight: 28 /* own geometry: one mono line, hitSlop to 44 */, justifyContent: 'center', alignSelf: 'flex-start' }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>
                 {splitName(gymPlan)}{gymPlan.pending ? ' · new split next workout' : ''} · <Text style={{ color: colors.text, fontFamily: fonts.bold }}>Edit split ›</Text>
@@ -125,7 +125,7 @@ export function GymModeCard() {
                   style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 48, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ width: 16, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted }}>{k + 1}</Text>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{name}</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.ink }}>{name}</Text>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{ex?.muscle}</Text>
                   </View>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>{p.sets} × {p.reps}</Text>

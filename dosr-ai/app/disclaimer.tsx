@@ -46,7 +46,7 @@ export default function DisclaimerScreen() {
     <SafeAreaView style={styles.root}>
       <View style={styles.head}>
         <DosrLogo size={52} accent={colors.em} />
-        <Text style={[styles.title, { color: colors.white }]}>Before you start</Text>
+        <Text style={[styles.title, { color: colors.ink }]}>Before you start</Text>
         <Text style={[styles.subtitle, { color: colors.mutedHi }]}>
           Please read and accept the following.
         </Text>

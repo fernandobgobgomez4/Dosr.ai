@@ -107,7 +107,7 @@ function StepCount({ count, split, onCount, onSplit }: { count: number; split: F
   const order = [best, ...(Object.keys(SPLITS) as Fixed[]).filter((s) => s !== best)];
   return (
     <>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.4 }}>How many days a week can you lift?</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.4 }}>How many days a week can you lift?</Text>
       <View style={{ flexDirection: 'row', gap: 6 /* own geometry: tight chip row */ }}>
         {[2, 3, 4, 5, 6].map((n) => (
           <Chip key={n} label={String(n)} on={count === n} color="white" onPress={() => onCount(n)} style={{ flex: 1, justifyContent: 'center' }} />
@@ -124,7 +124,7 @@ function StepCount({ count, split, onCount, onSplit }: { count: number; split: F
             style={{ gap: SPACE.xs, borderRadius: RADIUS.lg, borderWidth: 2, borderBottomWidth: 4, borderColor: on ? lift : colors.border, borderBottomColor: on ? lift : colors.border, backgroundColor: colors.card, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg }}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACE.sm }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{SPLITS[s].name}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.ink }}>{SPLITS[s].name}</Text>
               {s === best && (
                 <View style={{ backgroundColor: partFill(lift), borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: inkOn(partFill(lift)), letterSpacing: 0.6 }}>BEST FIT</Text>
@@ -146,7 +146,7 @@ function StepDays({ count, days, onToggle }: { count: number; days: boolean[]; o
   const { colors } = useTheme();
   return (
     <>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.4 }}>Which days?</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.4 }}>Which days?</Text>
       <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
         {DN.map((d, k) => (
           <Chip key={d} label={d} on={days[k]} color="white" height={46} onPress={() => onToggle(k)} style={{ flex: 1, paddingHorizontal: 0, justifyContent: 'center' }} />
@@ -166,14 +166,14 @@ function StepReview({ split, days, live }: { split: Fixed; days: boolean[]; live
   const name = (id: string) => LIFT_EXERCISES.find((e) => e.id === id)?.l ?? id;
   return (
     <>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.4 }}>Your week</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.4 }}>Your week</Text>
       <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
         {week.map((d, k) =>
           !d ? null : (
             <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight list row */, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k === week.findIndex(Boolean) ? 0 : 1, borderTopColor: colors.border }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ width: 32, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted }}>{DN[k]}</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{DAY_NAME[d]} day</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.ink }}>{DAY_NAME[d]} day</Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{liftsFor(gymPlan, d).map((p) => name(p.exerciseId)).join(' · ')}</Text>
               </View>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', color: colors.text }}>{liftsFor(gymPlan, d).length} lifts</Text>

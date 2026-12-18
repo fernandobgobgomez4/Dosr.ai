@@ -44,7 +44,7 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={styles.backdrop} onPress={onClose} feel="none">
           <Pressable onPress={(e) => e.stopPropagation()} feel="none" style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[TYPE.sheetTitle, { color: colors.white }]}>Blood pressure</Text>
+            <Text style={[TYPE.sheetTitle, { color: colors.ink }]}>Blood pressure</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>Seated, after 5 quiet minutes, arm at heart level</Text>
             <View style={styles.row}>
               <FocusBox style={[styles.box, { borderColor: colors.borderHi }]}>
@@ -60,7 +60,7 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
                   placeholder="120"
                   placeholderTextColor={colors.muted}
                   autoFocus
-                  style={[styles.num, { color: colors.white }]}
+                  style={[styles.num, { color: colors.ink }]}
                 />
                 <Text style={[styles.cap, { color: colors.mutedHi }]}>SYSTOLIC</Text>
               </FocusBox>
@@ -74,7 +74,7 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
                   maxLength={3}
                   placeholder="80"
                   placeholderTextColor={colors.muted}
-                  style={[styles.num, { color: colors.white }]}
+                  style={[styles.num, { color: colors.ink }]}
                 />
                 <Text style={[styles.cap, { color: colors.mutedHi }]}>DIASTOLIC</Text>
               </FocusBox>

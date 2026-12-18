@@ -135,7 +135,7 @@ export function DumbbellLoader({
             placeholder="0"
             placeholderTextColor={colors.muted}
             accessibilityLabel={`Dumbbell weight in ${unit}, each hand`}
-            style={{ width: Math.max(1, (fieldText || '0').length) * 23 + 4, fontSize: 36 /* own geometry: width is 23 per char at this size */, lineHeight: 42, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, paddingVertical: 0, letterSpacing: -1.2 }}
+            style={{ width: Math.max(1, (fieldText || '0').length) * 23 + 4, fontSize: 36 /* own geometry: width is 23 per char at this size */, lineHeight: 42, fontWeight: '800', fontFamily: fonts.mono, color: colors.ink, paddingVertical: 0, letterSpacing: -1.2 }}
           />
         }
         unit={unit}

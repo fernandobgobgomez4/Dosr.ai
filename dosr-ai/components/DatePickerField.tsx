@@ -135,7 +135,7 @@ export function DatePickerField({
           style={{
             flex: 1,
             fontSize: SIZE.sm,
-            color: isEmpty ? colors.muted : colors.white,
+            color: isEmpty ? colors.muted : colors.ink,
             fontFamily: fonts.bold,
             fontWeight: '700',
           }}
@@ -214,7 +214,7 @@ export function DatePickerField({
                 >
                   <Icon name="chevL" size={13} color={colors.mutedHi} />
                 </Pressable>
-                <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.2 }}>
+                <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.2 }}>
                   {monthLabel}
                 </Text>
                 <Pressable

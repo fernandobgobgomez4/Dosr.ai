@@ -41,7 +41,7 @@ export function PSheet({ title, sub, onClose, children }: { title: string; sub?:
         <Pressable style={s.backdrop} onPress={onClose} feel="none">
           <Pressable onPress={(e) => e.stopPropagation()} feel="none" style={[s.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={[s.grab, { backgroundColor: colors.borderHi }]} />
-            <Text style={[TYPE.sheetTitle, { color: colors.white }]}>{title}</Text>
+            <Text style={[TYPE.sheetTitle, { color: colors.ink }]}>{title}</Text>
             {sub ? <Text style={[s.sub, { color: colors.mutedHi }]}>{sub}</Text> : null}
             <ScrollView style={{ maxHeight: 560 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               {children}
@@ -145,7 +145,7 @@ function Field({ label, unit, value, onChange, placeholder }: { label: string; u
           keyboardType="decimal-pad"
           placeholder={placeholder}
           placeholderTextColor={colors.muted}
-          style={{ flex: 1, color: colors.white, fontFamily: fonts.mono, fontSize: 20 /* own geometry: fixed 52 px field, two share a row */ }}
+          style={{ flex: 1, color: colors.ink, fontFamily: fonts.mono, fontSize: 20 /* own geometry: fixed 52 px field, two share a row */ }}
           maxLength={6}
         />
         <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: 12 }}>{unit}</Text>{/* own geometry: fixed 52px field */}
@@ -282,7 +282,7 @@ export function SignalSheet({ id, value, zone, onClose }: { id: SignalId; value:
   const info = SIGNAL_INFO[id];
   return (
     <PSheet title={info.title} onClose={onClose}>
-      <Text style={[s.big, { color: value ? colors.white : colors.muted }]}>{value ?? 'Locked'}</Text>
+      <Text style={[s.big, { color: value ? colors.ink : colors.muted }]}>{value ?? 'Locked'}</Text>
       {!value && <Text style={[s.body, { color: colors.amber }]}>{info.unlock}</Text>}
       <Text style={[s.body, { color: colors.text }]}>{info.what}</Text>
       <View style={[s.kv, { borderColor: colors.border }]}>
@@ -306,7 +306,7 @@ export function ExplainSheet({ onClose }: { onClose: () => void }) {
           <View key={id} style={{ flexDirection: 'row', gap: SPACE.md, alignItems: 'flex-start' }}>
             <BladeGlyph id={id} score={70} size={20} />
             <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{BLADE_NAME[id]}</Text>
+              <Text style={{ color: colors.ink, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{BLADE_NAME[id]}</Text>
               <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.sm, lineHeight: 17 }}>{BLADE_BLURB[id]}</Text>
             </View>
           </View>

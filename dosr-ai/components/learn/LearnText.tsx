@@ -169,7 +169,7 @@ function TermSheet({ term, learnTerm, onClose }: { term: string; learnTerm: Api[
       >
         <SheetGrip drag={drag} color={colors.borderHi} style={{ gap: SPACE.xs, paddingBottom: SPACE.md }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Glossary</Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.sheetTitle, color: colors.white }}>{term}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.sheetTitle, color: colors.ink }}>{term}</Text>
         </SheetGrip>
         <GestureDetector gesture={drag.grip}>
         <View collapsable={false} style={{ gap: SPACE.md }}>

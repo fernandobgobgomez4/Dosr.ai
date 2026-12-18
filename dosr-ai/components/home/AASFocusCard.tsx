@@ -53,7 +53,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
   const bpRow = (
     <Pressable onPress={onLogBP} feel="none" style={[styles.row, sep]}>
       <View style={{ flex: 1 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>{latest ? `Blood pressure ${latest.sys}/${latest.dia}` : 'Blood pressure'}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.ink }]}>{latest ? `Blood pressure ${latest.sys}/${latest.dia}` : 'Blood pressure'}</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: latest ? BP_TONE[bpCategory(latest.sys, latest.dia).tone] : colors.mutedHi }]}>
           {latest ? `${bpCategory(latest.sys, latest.dia).label} · ${daysAgo(latest.date) === 0 ? 'today' : `${daysAgo(latest.date)}d ago`}` : 'Weekly is enough · not logged yet'}
         </Text>
@@ -64,7 +64,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
 
   const labsLine = labs && (
     <>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: labs.days < 0 ? colors.amber : colors.white }]}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: labs.days < 0 ? colors.amber : colors.ink }]}>
         {labs.label} {labs.days < 0 ? `${-labs.days} days past due` : labs.days === 0 ? 'due today' : `in ${labs.days} days`}
       </Text>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>
@@ -118,14 +118,14 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
             <View style={{ flex: 1 }}>
               {hctVal ? (
                 <>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>Hematocrit {hctVal.v}%</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.ink }]}>Hematocrit {hctVal.v}%</Text>
                   <HctGauge v={hctVal.v} sex={sex} />
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: TONE[hctNote(hctVal.v, sex, hctVal.meta).tone] }]}>{hctNote(hctVal.v, sex, hctVal.meta).text}</Text>
                   <AddSexLine />
                 </>
               ) : (
                 <>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>Hematocrit</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.ink }]}>Hematocrit</Text>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>The number to watch on cycle · not logged yet</Text>
                 </>
               )}
@@ -135,7 +135,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
           {bpRow}
           <Pressable onPress={() => setSheet('phase')} feel="none" style={[styles.row, sep]}>
             <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>Years of use {years.toFixed(1)}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.ink }]}>Years of use {years.toFixed(1)}</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>Heart risk builds with total years. Ask a doctor about a heart scan.</Text>
             </View>
           </Pressable>
@@ -144,10 +144,10 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
 
       {cur.phase === 'coming' && (
         <>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Your recovery</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.ink }]}>Your recovery</Text>
           <Pressable onPress={() => setSheet('labs')} feel="none" style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>Testosterone · LH · FSH</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.ink }]}>Testosterone · LH · FSH</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>
                 {labs ? (labs.days > 0 ? `Check in ${labs.days} days (about 3 months after stopping)` : 'Check now: about 3 months after stopping') : 'Results logged · keep checking with your doctor'}
               </Text>
@@ -156,7 +156,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
           </Pressable>
           <Pressable onPress={() => setSheet('mood')} feel="none" style={[styles.row, sep]}>
             <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>How&apos;s your mood this week?</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.ink }]}>How&apos;s your mood this week?</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>Low mood, low drive and cravings are common now</Text>
             </View>
             {btn('Check in', () => setSheet('mood'))}
@@ -173,10 +173,10 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
 
       {cur.phase === 'off' && (
         <>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Recovery check</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.ink }]}>Recovery check</Text>
           <Pressable onPress={() => setSheet('labs')} feel="none" style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>{tt ? `Testosterone ${tt.v} ${TT.unit}${ttOk ? ' ✓' : ''}` : 'Testosterone'}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.ink }]}>{tt ? `Testosterone ${tt.v} ${TT.unit}${ttOk ? ' ✓' : ''}` : 'Testosterone'}</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: tt && ttJudged ? (ttOk ? C.em : colors.amber) : colors.mutedHi }]}>
                 {tt ? (!ttJudged ? 'No range to judge it against' : ttOk ? 'Back in range' : 'Still below range') : 'Not logged yet'} · most men recover within about 3 months
               </Text>
@@ -185,7 +185,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
           </Pressable>
           <View style={[styles.row, sep]}>
             <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>Fertility</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.ink }]}>Fertility</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>Sperm often takes about a year to recover. Planning kids? Talk to a doctor first.</Text>
             </View>
           </View>

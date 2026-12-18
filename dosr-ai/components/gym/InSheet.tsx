@@ -34,7 +34,7 @@ export function InSheet({ title, sub, enter = true, hidden = false, onClose, onB
           <SheetGrip drag={drag} color={colors.border}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: SPACE.xs }}>
               <View style={{ flex: 1 }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.sheetTitle, { color: colors.white }]}>{title}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.sheetTitle, { color: colors.ink }]}>{title}</Text>
                 {sub ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, marginTop: 1 }}>{sub}</Text> : null}
               </View>
               <Pressable onPress={onBack ?? onClose} accessibilityRole="button" accessibilityLabel={onBack ? 'Back' : 'Close'} hitSlop={6} style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: colors.sub, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>

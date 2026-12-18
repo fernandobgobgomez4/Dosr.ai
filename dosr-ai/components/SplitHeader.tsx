@@ -196,7 +196,7 @@ export function SplitHeader<T extends string>({
           <Text
             maxFontSizeMultiplier={TEXT_SCALE_CAP}
             numberOfLines={1}
-            style={{ fontSize: SIZE.xxl, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, lineHeight: 30.8, letterSpacing: -0.84 }}
+            style={{ fontSize: SIZE.xxl, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink, lineHeight: 30.8, letterSpacing: -0.84 }}
           >
             {title}
           </Text>

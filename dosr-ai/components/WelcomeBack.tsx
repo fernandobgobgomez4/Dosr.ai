@@ -121,7 +121,7 @@ export function WelcomeBack() {
     else goTab('/');
   };
 
-  const title = light ? colors.white : '#fafafa';
+  const title = light ? colors.ink : '#fafafa';
   const body = light ? colors.mutedHi : '#8e8e98';
   const best = info.best;
   const tier = streakTier(best.len);

@@ -36,7 +36,7 @@ export function HistorySwitch({ active }: { active: 'all' | 'doses' | 'safety' }
             }}
             style={{ paddingVertical: SPACE.md, borderBottomWidth: 2, borderBottomColor: on ? colors.em : 'transparent', marginBottom: -1 }}
           >
-            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, fontWeight: '600', color: on ? colors.white : colors.mutedHi }}>{s.l}</Text>
+            <Text style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, fontWeight: '600', color: on ? colors.ink : colors.mutedHi }}>{s.l}</Text>
           </Pressable>
         );
       })}

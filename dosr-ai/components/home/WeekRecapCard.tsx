@@ -87,7 +87,7 @@ export function WeekRecapCard({ streak }: { streak: number }) {
       <View style={styles.cells}>
         {cells.map((c) => (
           <View key={c.l} style={styles.cell}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.n, { color: colors.white }]}>{c.n}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.n, { color: colors.ink }]}>{c.n}</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.l, { color: colors.mutedHi }]}>{c.l}</Text>
           </View>
         ))}

@@ -237,7 +237,7 @@ export function TodayPlan({ cols, notes }: { cols: PlanCol[]; notes: PlanNote[] 
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.7}
-                  style={[styles.figure, { color: c.state === 'hit' ? colors.mutedHi : c.state === 'rest' ? colors.muted : colors.white }]}
+                  style={[styles.figure, { color: c.state === 'hit' ? colors.mutedHi : c.state === 'rest' ? colors.muted : colors.ink }]}
                 >
                   {c.figure}
                 </Text>
@@ -267,7 +267,7 @@ export function TodayPlan({ cols, notes }: { cols: PlanCol[]; notes: PlanNote[] 
         </View>
       ))}
       {allMet ? (
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.met, { color: colors.white }]}>Every ask met.</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.met, { color: colors.ink }]}>Every ask met.</Text>
       ) : null}
     </View>
   );
@@ -289,13 +289,13 @@ function SingleLine({ c, color }: { c: PlanCol; color: string }) {
           {c.state === 'hit' ? <Icon name="check" size={11} color={color} strokeWidth={3.2} /> : null}
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.kicker, { color: lit ? color : colors.mutedHi, flexShrink: 1 }]}>{c.label}</Text>
         </View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.rowTitle, { color: c.state === 'hit' ? colors.mutedHi : colors.white, marginTop: SPACE.xs }]}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.rowTitle, { color: c.state === 'hit' ? colors.mutedHi : colors.ink, marginTop: SPACE.xs }]}>
           {c.name ?? c.label}
         </Text>
       </View>
       <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
         <View style={styles.lineFig}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.figure, { marginTop: 0, color: c.state === 'hit' ? colors.mutedHi : c.state === 'rest' ? colors.muted : colors.white }]}>{c.figure}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.figure, { marginTop: 0, color: c.state === 'hit' ? colors.mutedHi : c.state === 'rest' ? colors.muted : colors.ink }]}>{c.figure}</Text>
           {c.unit ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.rowSub, { color: colors.text }]}>{c.unit}</Text> : null}
         </View>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.rowSub, { color: colors.mutedHi }]}>{sub}</Text>

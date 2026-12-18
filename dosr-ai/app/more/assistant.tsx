@@ -629,7 +629,7 @@ export default function AssistantScreen() {
                 style={{
                   fontSize: SIZE.xl,
                   fontWeight: '800',
-                  color: colors.white,
+                  color: colors.ink,
                   fontFamily: fonts.extrabold,
                   lineHeight: 26.4,
                   letterSpacing: -0.6,
@@ -836,7 +836,7 @@ export default function AssistantScreen() {
             words and button as the photo and recipe reads. Hidden for Pro and the trial. */}
         {entitlementsKnown && !isPro && coachUsed > 0 && (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md, paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: coachUsed >= FREE_DAILY_LIMIT ? colors.white : colors.mutedHi }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: coachUsed >= FREE_DAILY_LIMIT ? colors.ink : colors.mutedHi }}>
               {Math.min(coachUsed, FREE_DAILY_LIMIT)} of {FREE_DAILY_LIMIT} free today · Pro has more
             </Text>
             {coachUsed >= FREE_DAILY_LIMIT && <Btn label="See Pro" kind="primary" size="sm" onPress={() => presentPaywall()} />}
@@ -889,7 +889,7 @@ export default function AssistantScreen() {
               borderRadius: RADIUS.lg,
               paddingVertical: SPACE.md,
               paddingHorizontal: SPACE.md,
-              color: colors.white,
+              color: colors.ink,
               fontSize: SIZE.sm,
               fontFamily: fonts.medium,
               fontWeight: '500',
@@ -959,7 +959,7 @@ export default function AssistantScreen() {
                   style={{
                     fontSize: SIZE.lg,
                     fontWeight: '800',
-                    color: colors.white,
+                    color: colors.ink,
                     fontFamily: fonts.extrabold,
                     letterSpacing: -0.3,
                   }}

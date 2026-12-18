@@ -355,7 +355,7 @@ function CompoundPicker({
             style={{
               flex: 1,
               paddingVertical: SPACE.md,
-              color: colors.white,
+              color: colors.ink,
               fontSize: SIZE.md,
               fontFamily: fonts.medium,
               fontWeight: '500',
@@ -392,7 +392,7 @@ function CompoundPicker({
               <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dot }} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text
-                  style={{ fontSize: SIZE.sm, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}
+                  style={{ fontSize: SIZE.sm, color: colors.ink, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}
                 >
                   {c.name}
                 </Text>
@@ -486,7 +486,7 @@ function TemplatePreviewSheet({
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: SPACE.lg }} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACE.sm, gap: SPACE.md }}>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.5 }}>
+                <Text style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, letterSpacing: -0.5 }}>
                   {template.name}
                 </Text>
                 <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, marginTop: SPACE.xs, fontFamily: fonts.regular, lineHeight: 16.7 }}>
@@ -571,7 +571,7 @@ function TemplatePreviewSheet({
                   }}
                 >
                   <Text
-                    style={{ fontSize: SIZE.sm, color: colors.white, flexShrink: 1, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.2 }}
+                    style={{ fontSize: SIZE.sm, color: colors.ink, flexShrink: 1, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.2 }}
                   >
                     {it.compound}
                   </Text>
@@ -686,7 +686,7 @@ function CreateProtocolSheet({
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACE.lg }}>
                 <View style={{ flex: 1 }}>
                   <Text
-                    style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}
+                    style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}
                   >
                     New stack
                   </Text>
@@ -827,7 +827,7 @@ function CreateProtocolSheet({
                       >
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                           <Text
-                            style={{ fontSize: SIZE.sm, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13, flex: 1 }}
+                            style={{ fontSize: SIZE.sm, color: colors.ink, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13, flex: 1 }}
                           >
                             {it.compound}
                           </Text>
@@ -940,7 +940,7 @@ function CompoundEditRow({
         <Text
           style={{
             fontSize: SIZE.sm,
-            color: colors.white,
+            color: colors.ink,
             fontWeight: '700',
             fontFamily: fonts.bold,
             letterSpacing: -0.13,
@@ -1213,7 +1213,7 @@ function EditStackSheet({
                           fontWeight: '800',
                           fontFamily: fonts.extrabold,
                           letterSpacing: -0.34,
-                          color: colors.white,
+                          color: colors.ink,
                         },
                       ]}
                     />
@@ -1485,7 +1485,7 @@ function StacksInner() {
           </Pressable>
           <View style={{ flex: 1, alignItems: 'center', gap: SPACE.xs }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi }}>Your doses</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, lineHeight: 30.8, letterSpacing: -0.84 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink, lineHeight: 30.8, letterSpacing: -0.84 }}>
               Compounds
             </Text>
           </View>
@@ -1519,7 +1519,7 @@ function StacksInner() {
             <View style={{ marginBottom: SPACE.sm }}>
               <Mascot pose="idle" size={84} />
             </View>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.white, textAlign: 'center' }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.ink, textAlign: 'center' }}>
               Add your first compound: one on its own, or a whole stack.
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.mutedHi, textAlign: 'center' }}>
@@ -1553,7 +1553,7 @@ function StacksInner() {
               style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 52, paddingHorizontal: SPACE.lg, backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, marginTop: SPACE.sm }}
             >
               <Icon name="rotate" size={16} color={colors.mutedHi} strokeWidth={2} />
-              <Text style={{ flex: 1, fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white }}>Stacks and templates</Text>
+              <Text style={{ flex: 1, fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.ink }}>Stacks and templates</Text>
               <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>
                 {protocols.length} stack{protocols.length === 1 ? '' : 's'}
               </Text>

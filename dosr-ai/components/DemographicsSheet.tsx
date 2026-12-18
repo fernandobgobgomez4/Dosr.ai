@@ -238,7 +238,7 @@ function ActivityChip({
             style={{
               fontSize: SIZE.sm,
               fontFamily: fonts.bold,
-              color: selected ? colors.em : colors.white,
+              color: selected ? colors.em : colors.ink,
               letterSpacing: -0.13,
             }}
           >
@@ -393,7 +393,7 @@ export function DemographicsSheet({
   const numInput = {
     flex: 1,
     backgroundColor: 'transparent',
-    color: colors.white,
+    color: colors.ink,
     fontSize: 20, // own geometry: two-up number fields (ft / in), the number never shrinks
     fontFamily: fonts.extrabold,
     fontWeight: '800' as const,
@@ -471,7 +471,7 @@ export function DemographicsSheet({
                   <Text
                     style={{
                       fontSize: SIZE.xl,
-                      color: colors.white,
+                      color: colors.ink,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.55,
                       marginTop: 2,
@@ -525,7 +525,7 @@ export function DemographicsSheet({
                       maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
                         fontSize: SIZE.xxl,
-                        color: age < 18 ? colors.red : colors.white,
+                        color: age < 18 ? colors.red : colors.ink,
                         fontFamily: fonts.extrabold,
                         letterSpacing: -0.78,
                         lineHeight: 32,

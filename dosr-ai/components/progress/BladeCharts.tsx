@@ -136,7 +136,7 @@ export function StrengthChart({ input }: { input: ScoreInput }) {
         return (
           <View key={r.id}>
             <View style={cs.rowBetween}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{r.name}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.ink, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>{r.name}</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: ch == null ? colors.muted : ch >= 0 ? colors.em : colors.amber, fontFamily: fonts.mono, fontSize: SIZE.xs }}>
                 {ch == null ? 'new' : `${ch >= 0 ? '+' : '−'}${Math.abs(ch).toFixed(1)}%`}
               </Text>
@@ -199,12 +199,12 @@ export function FuelChart({ input }: { input: ScoreInput }) {
           const hit = showTarget && f.protein >= target * 0.9;
           return <Rect key={d} x={x} y={y(f.protein)} width={bw} height={H - pb - y(f.protein)} rx={3} fill={hit ? c : colors.borderHi} />;
         })}
-        {showTarget && <Line x1={0} x2={W} y1={y(target)} y2={y(target)} stroke={colors.white} strokeOpacity={0.45} strokeWidth={1} strokeDasharray="4 4" />}
+        {showTarget && <Line x1={0} x2={W} y1={y(target)} y2={y(target)} stroke={colors.ink} strokeOpacity={0.45} strokeWidth={1} strokeDasharray="4 4" />}
         {showTarget && <SvgText x={W} y={y(target) - 4} textAnchor="end" fontFamily={fonts.mono} fontSize={9.5} fill={colors.mutedHi}>{Math.round(target)} g</SvgText>}
         <SvgText x={0} y={H - 4} fontFamily={fonts.mono} fontSize={9.5} fill={colors.muted}>{shortDay(days[0])}</SvgText>
         <SvgText x={W} y={H - 4} textAnchor="end" fontFamily={fonts.mono} fontSize={9.5} fill={colors.mutedHi}>TODAY</SvgText>
       </Svg>
-      {showTarget ? <Legend items={[{ c, l: 'Hit 90% of protein' }, { c: colors.borderHi, l: 'Under' }, { c: colors.white, l: 'Target', dash: true }]} /> : <Legend items={[{ c: colors.borderHi, l: 'Protein eaten · build your plan for a target' }]} />}
+      {showTarget ? <Legend items={[{ c, l: 'Hit 90% of protein' }, { c: colors.borderHi, l: 'Under' }, { c: colors.ink, l: 'Target', dash: true }]} /> : <Legend items={[{ c: colors.borderHi, l: 'Protein eaten · build your plan for a target' }]} />}
       {split && (
         <View style={{ marginTop: SPACE.lg }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cs.mono(colors.mutedHi)}>THIS WEEK’S CALORIES BY MACRO</Text>

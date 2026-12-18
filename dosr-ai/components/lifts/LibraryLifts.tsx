@@ -147,7 +147,7 @@ export function LibraryLifts({ switcher, hidden = false }: { switcher: React.Rea
             paddingVertical: SPACE.md,
             paddingLeft: 36, // own geometry: above the scale
             paddingRight: SPACE.md,
-            color: colors.white,
+            color: colors.ink,
             fontSize: SIZE.sm,
             fontFamily: fonts.medium,
             fontWeight: '500',
@@ -233,7 +233,7 @@ function LiftRow({ lift, logged, onPress }: { lift: LiftExercise; logged: number
         )}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.2 }} numberOfLines={1}>
+        <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.2 }} numberOfLines={1}>
           {lift.l}
         </Text>
         <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular }} numberOfLines={1}>

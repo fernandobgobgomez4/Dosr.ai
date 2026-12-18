@@ -53,7 +53,7 @@ export default function ResetPassword() {
       <Pressable style={styles.body} onPress={() => Keyboard.dismiss()}>
         <View style={styles.head}>
           <DosrLogo size={56} accent={colors.em} />
-          <Text style={[styles.title, { color: colors.white }]}>Set new password</Text>
+          <Text style={[styles.title, { color: colors.ink }]}>Set new password</Text>
           <Text style={[styles.sub, { color: colors.mutedHi }]}>
             Choose a new password for your DOSR-AI account.
           </Text>

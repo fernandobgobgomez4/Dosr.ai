@@ -74,10 +74,10 @@ export function FocusCard({ onShowLift, onLogBP, onLogFood }: { onShowLift: () =
       {modes.glp1 && (
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.emLine }]}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em }]}>Focus · {modes.glp1}</Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Protect your muscle</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.ink }]}>Protect your muscle</Text>
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.ink }]}>
                 {n.hasTargets ? `Protein ${protein} / ${proteinGoal} g` : `Protein ${protein} g today`}
               </Text>
               {n.hasTargets && bar(proteinGoal > 0 ? protein / proteinGoal : 0, MACRO.p)}
@@ -86,7 +86,7 @@ export function FocusCard({ onShowLift, onLogBP, onLogFood }: { onShowLift: () =
           </View>
           <View style={[styles.row, { borderTopWidth: 1, borderTopColor: colors.border }]}>
             <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.ink }]}>
                 Lifts this week {liftDays} / {LIFT_NUDGE}
               </Text>
               {bar(liftDays / LIFT_NUDGE, colors.em)}
@@ -104,7 +104,7 @@ export function FocusCard({ onShowLift, onLogBP, onLogFood }: { onShowLift: () =
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.em }]}>Focus · {trt}</Text>
           {labs && (
             <>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: labs.days < 0 ? colors.amber : colors.white }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: labs.days < 0 ? colors.amber : colors.ink }]}>
                 {labs.days < 0 ? `Labs ${-labs.days} days past due` : labs.days === 0 ? 'Labs due today' : `Labs due in ${labs.days} days`}
               </Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>
@@ -114,14 +114,14 @@ export function FocusCard({ onShowLift, onLogBP, onLogFood }: { onShowLift: () =
           )}
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>Add your results</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.ink }]}>Add your results</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: colors.mutedHi }]}>Labs page · or scan the report</Text>
             </View>
             {btn('Labs ›', () => router.push('/more/labs' as never))}
           </View>
           <View style={[styles.row, { borderTopWidth: 1, borderTopColor: colors.border }]}>
             <View style={{ flex: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.white }]}>{latest ? `Blood pressure ${latest.sys}/${latest.dia}` : 'Blood pressure'}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.ink }]}>{latest ? `Blood pressure ${latest.sys}/${latest.dia}` : 'Blood pressure'}</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: latest ? BP_TONE[bpCategory(latest.sys, latest.dia).tone] : colors.mutedHi }]}>
                 {latest ? bpCategory(latest.sys, latest.dia).label : 'Not logged yet'}
               </Text>
