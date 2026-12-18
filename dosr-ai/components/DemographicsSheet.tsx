@@ -355,7 +355,7 @@ export function DemographicsSheet({
   const [heightCm, setHeightCm] = useState<string>(String(initial?.heightCm ?? 178));
   const [weightUnit, setWeightUnit] = useState<'lb' | 'kg'>('lb');
   const [weightLb, setWeightLb] = useState<string>(
-    initial?.weightKg ? String(Math.round(initial.weightKg * 2.205)) : '180',
+    initial?.weightKg ? String(Math.round(initial.weightKg * 2.20462)) : '180',
   );
   const [weightKg, setWeightKg] = useState<string>(String(initial?.weightKg ?? 82));
   const [activity, setActivity] = useState<ActivityId>(initial?.activity || 'moderate');
@@ -375,7 +375,8 @@ export function DemographicsSheet({
     const lbValue = readField(weightLb, 'lb');
     const kg =
       weightUnit === 'lb'
-        ? Math.round((lbValue ?? 180) / 2.205)
+        // D5: 0.1 kg, so a whole-lb entry reads back the same (whole kg turned 180 lb into 181).
+        ? Math.round(((lbValue ?? 180) / 2.20462) * 10) / 10
         : (readField(weightKg, 'kg') ?? 82);
     const demo: Demographics = {
       age,
