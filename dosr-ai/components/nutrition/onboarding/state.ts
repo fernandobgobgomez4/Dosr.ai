@@ -105,7 +105,7 @@ export function initialAnswers(opts: {
   profile?: Profile | null;
 }): Answers {
   const { demo, metric, plan, water, profile } = opts;
-  const toW = (kg?: number | null) => (kg ? String(Math.round(metric ? kg : kg * LB)) : '');
+  const toW = (kg?: number | null) => (kg ? String(metric ? Math.round(kg * 10) / 10 : Math.round(kg * LB)) : ''); // D5: kg to 0.1
   const t = plan.training;
   // Training days: the plan's own if it has them, else the days tapped in onboarding (0 = Monday, like DAYS).
   const fromProfile = !t?.days.length && !!profile?.trainingDays.length;
