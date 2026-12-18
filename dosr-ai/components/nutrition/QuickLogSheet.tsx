@@ -143,11 +143,14 @@ export function QuickLogSheet({
   date,
   meal: mealParam,
   above,
+  inFlow = false,
 }: {
   onClose: () => void;
   date?: string;
   meal?: string;
   above?: React.ReactNode;
+  /** Opened inside a flow that must not be left (onboarding's first log, E3): no links to other screens. */
+  inFlow?: boolean;
 }) {
   const router = useRouter();
   const k = useKit();
@@ -498,7 +501,7 @@ export function QuickLogSheet({
           }
         >
           {/* which meal: the A1 tab rail (12-08) */}
-          <MealRail meals={n.meals} meal={meal} onPick={setMeal} onAdd={() => leave(() => router.push('/more/nutrition-goals' as never))} />
+          <MealRail meals={n.meals} meal={meal} onPick={setMeal} onAdd={inFlow ? undefined : () => leave(() => router.push('/more/nutrition-goals' as never))} />
 
           {/* Planned (T1): the meal Plan the week saved for this one, first thing under the meal tabs */}
           {planned.length > 0 && <PlannedCard planned={planned} quiet={items.length > 0} mealLabel={target?.label} onLog={logPlanned} />}

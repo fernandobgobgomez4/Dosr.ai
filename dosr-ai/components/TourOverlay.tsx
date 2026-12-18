@@ -86,7 +86,9 @@ type TourValue = {
   totalSteps: number;
   start: () => void;
   /** Home's first-week auto-start: runs (or resumes) the tour once, unless it's done. */
-  autoStart: () => void;
+  /** `logged`: their first log is already in (made on onboarding's Your plan, E3), so step 1, which
+   *  points them at the card marked LOG THIS, is left out. */
+  autoStart: (logged?: boolean) => void;
   next: () => void;
   skipStep: () => void;
   skip: () => void; // immediate end (no confirm) — confirm lives in the card
@@ -153,10 +155,11 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         autoStartedRef.current = true;
         setStep(1);
       },
-      autoStart: () => {
+      autoStart: (logged?: boolean) => {
         if (!userHydrated || !doneHydrated || !resumeHydrated || tourDone || autoStartedRef.current || step !== 0) return;
         autoStartedRef.current = true;
-        setStep(resumeStep >= 1 && resumeStep <= TOUR_STEP_COUNT ? resumeStep : 1);
+        const from = resumeStep >= 1 && resumeStep <= TOUR_STEP_COUNT ? resumeStep : 1;
+        setStep(logged && from === 1 ? Math.min(2, TOUR_STEP_COUNT) : from);
       },
       next: () => setStep((s) => (s >= TOUR_STEP_COUNT ? (finish(), 0) : s + 1)),
       skipStep: () => setStep((s) => (s >= TOUR_STEP_COUNT ? (finish(), 0) : s + 1)),

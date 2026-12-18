@@ -878,9 +878,10 @@ export default function HomeScreen() {
   const hasLit = lit != null;
   useEffect(() => {
     if (!inFirstWeek || !homeClear || !hasLit) return;
-    const t = setTimeout(tourAutoStart, 1200);
+    // A first log already made (E3: on onboarding's Your plan) skips the step that asks for it.
+    const t = setTimeout(() => tourAutoStart(firstLogDone), 1200);
     return () => clearTimeout(t);
-  }, [inFirstWeek, homeClear, hasLit, tourAutoStart]);
+  }, [inFirstWeek, homeClear, hasLit, tourAutoStart, firstLogDone]);
 
   // The Pro sheet after their first log (queue #49 B, his 12-03 pick). The dose and the first
   // meal / workout open it themselves at their own beat (useFirstDosePaywall, MilestoneMoments).
