@@ -117,6 +117,7 @@ def render(name, color):
 
 
 STORE_GREEN, STORE_WHITE = "#5be49b", "#e8f0ea"
+MONO = (255, 255, 255, 255)  # Android themed icons read only the alpha; the system tints it
 IMAGES = os.path.join(HERE, "..", "assets", "images")
 
 
@@ -148,9 +149,9 @@ def render_store():
     d = ImageDraw.Draw(mono)
     s = SS * 0.78
     for k in range(6):
-        d.polygon([(c + s * rot(p, 60 * k)[0], c + s * rot(p, 60 * k)[1]) for p in BLADE], fill="#ffffff")
+        d.polygon([(c + s * rot(p, 60 * k)[0], c + s * rot(p, 60 * k)[1]) for p in BLADE], fill=MONO)
     d.ellipse([c - DISC_R * s, c - DISC_R * s, c + DISC_R * s, c + DISC_R * s], fill=(0, 0, 0, 0))
-    d.ellipse([c - DOT_R * s, c - DOT_R * s, c + DOT_R * s, c + DOT_R * s], fill="#ffffff")
+    d.ellipse([c - DOT_R * s, c - DOT_R * s, c + DOT_R * s, c + DOT_R * s], fill=MONO)
     mono.resize((1024, 1024), Image.LANCZOS).save(f"{IMAGES}/android-icon-monochrome.png", optimize=True)
 
 
