@@ -9,7 +9,7 @@ import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { Pip } from '../home/TodayHand';
-import { A, BOLD, Sheet, useKit } from '../nutrition/kit';
+import { A, BOLD, Sheet, useKit, useSheetHandle } from '../nutrition/kit';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
@@ -245,19 +245,20 @@ const PAGE = 14; // days a window shows before "Show more"
 
 function PartWindow({ p, s, h, onClose }: { p: HistoryPart; s: Stat; h: H; onClose: () => void }) {
   const kit = useKit();
+  const sheetH = useSheetHandle(); // its own X falls the sheet away like the kit title's (E5)
   const { accentKey } = useTheme();
   const color = partColors(accentKey)[p];
   const all = useMemo(() => h.days.filter((d) => d.parts.includes(p)), [h.days, p]);
   const [shown, setShown] = useState(PAGE);
   return (
-    <Sheet onClose={onClose} top="full">
+    <Sheet onClose={onClose} top="full" handle={sheetH}>
       {/* The opened card: its spine runs the whole height, bleeding through the sheet's 20 px gutter. */}
       <View style={{ flexDirection: 'row', marginHorizontal: -20 /* own geometry: the kit Sheet's gutter */, marginTop: -SPACE.sm, borderTopWidth: 1, borderTopColor: `${color}33` }}>
         <Spine p={p} color={color} />
         <View style={{ flex: 1, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, gap: SPACE.lg }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md }}>
             <CardHead p={p} s={s} big />
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={{ width: 38, height: 38, borderRadius: RADIUS.md, backgroundColor: kit.tile, borderWidth: 1, borderColor: kit.line, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onPress={() => sheetH.drop(onClose)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={{ width: 38, height: 38, borderRadius: RADIUS.md, backgroundColor: kit.tile, borderWidth: 1, borderColor: kit.line, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="x" size={14} color={kit.white} strokeWidth={3} />
             </Pressable>
           </View>

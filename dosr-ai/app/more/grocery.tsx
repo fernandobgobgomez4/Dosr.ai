@@ -15,7 +15,7 @@ import { useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
 import { FoodSheet } from '../../components/nutrition/FoodSheet';
-import { A, Bar, BOLD, Btn, Card, Chip, Footer, IconBtn, MONO, Sheet, SheetTitle, useKit } from '../../components/nutrition/kit';
+import { A, Bar, BOLD, Btn, Card, Chip, Footer, IconBtn, MONO, Sheet, SheetTitle, useKit, useSheetHandle } from '../../components/nutrition/kit';
 import { STICKERS, Sticker, stickerFor } from '../../components/nutrition/plate';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
@@ -76,11 +76,13 @@ export default function GroceryScreen() {
         ? `For ${kitchen.recipes.find((r) => r.id === g.recipeId)?.name ?? 'a recipe'}: not in your pantry.`
         : 'You added this.';
 
+  // Adding falls the sheet away instead of cutting it (E5 confirm moments).
+  const addSheet = useSheetHandle();
   const addTyped = () => {
     if (!text.trim()) return;
     kitchen.addOwnToGrocery(text);
     setText('');
-    setAdding(false);
+    addSheet.drop(() => setAdding(false));
   };
 
   return (
@@ -255,7 +257,7 @@ export default function GroceryScreen() {
       </Footer>
 
       {adding && (
-        <Sheet onClose={() => setAdding(false)}>
+        <Sheet onClose={() => setAdding(false)} handle={addSheet}>
           <SheetTitle title="Add an item" sub="type it, or find it in the food list" onClose={() => setAdding(false)} />
           <AppTextInput
             maxLength={80}

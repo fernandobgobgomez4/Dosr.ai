@@ -22,7 +22,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
 import { FoodSheet } from '../../components/nutrition/FoodSheet';
-import { A, BOLD, Btn, CartIcon, Chev, Chip, Footer, IconBtn, Sheet, SheetTitle, SparkIcon, Tag, useKit } from '../../components/nutrition/kit';
+import { A, BOLD, Btn, CartIcon, Chev, Chip, Footer, IconBtn, Sheet, SheetTitle, SparkIcon, Tag, useKit, useSheetHandle } from '../../components/nutrition/kit';
 import { Sticker, stickerFor } from '../../components/nutrition/plate';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
@@ -321,6 +321,8 @@ export default function PantryScreen() {
 
 /** One shelf as a list (canvas "Pantry · list"). */
 function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color: string; onBack: () => void; onAdd: () => void; sheet: React.ReactNode }) {
+  // Save / Remove fall the edit sheet away instead of cutting it (E5 confirm moments).
+  const editSheet = useSheetHandle();
   const k = useKit();
   const kitchen = useKitchen();
   const { nutritionLogs } = useFoodLogs();
@@ -471,7 +473,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
       </ScrollView>
 
       {editing && (
-        <Sheet onClose={() => setEditing(null)}>
+        <Sheet onClose={() => setEditing(null)} handle={editSheet}>
           <SheetTitle title={editing.name} sub="amount and notes" onClose={() => setEditing(null)} />
           <AppTextInput
             maxLength={200}
@@ -487,7 +489,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
               label="Remove"
               onPress={() => {
                 removeWithUndo(kitchen, editing);
-                setEditing(null);
+                editSheet.drop(() => setEditing(null));
               }}
               size="lg"
               flex={1}
@@ -497,7 +499,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
               label="Save"
               onPress={() => {
                 kitchen.updatePantry(editing.id, { note: note.trim() || undefined });
-                setEditing(null);
+                editSheet.drop(() => setEditing(null));
               }}
               kind="primary"
               size="lg"

@@ -4,7 +4,7 @@
 // the chat text (lib/analytics privacy rule), through the existing track().
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Btn, OptionCard, Sheet, SheetTitle, useKit, A, BOLD } from './nutrition/kit';
+import { Btn, OptionCard, Sheet, SheetTitle, useKit, useSheetHandle, A, BOLD } from './nutrition/kit';
 import { Toggle } from './Toggle';
 import { SIZE, SPACE } from '../lib/theme';
 import { track, type CoachReportReason } from '../lib/analytics';
@@ -27,6 +27,7 @@ export function CoachReportSheet({
   onSent: (hide: boolean) => void;
 }) {
   const k = useKit();
+  const sheetH = useSheetHandle(); // sending falls the sheet away, then the toast (E5 confirm moments)
   const [reason, setReason] = useState<CoachReportReason | null>(null);
   const [hide, setHide] = useState(true);
 
@@ -34,12 +35,13 @@ export function CoachReportSheet({
     if (!reason) return;
     haptic('success');
     track('coach_report', { reply: replyId, reason });
-    onSent(hide);
+    sheetH.drop(() => onSent(hide));
   };
 
   return (
     <Sheet
       onClose={onClose}
+      handle={sheetH}
       footer={<Btn label={reason ? 'Send report' : 'Pick a reason'} onPress={send} kind="primary" size="xl" disabled={!reason} />}
     >
       <SheetTitle title="Report this reply" sub="We get the reason, never your chat." onClose={onClose} />

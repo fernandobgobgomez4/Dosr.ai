@@ -14,7 +14,7 @@
 // aren't the app's, so {{accent}} maps to colors.em everywhere. Water is always
 // #22d3ee. Macros: lib/theme.ts MACRO, all accents (protein Crimson, carbs
 // Amber, fat Violet; Fernando 11-04).
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useEffect, useRef } from 'react';
 import { Modal, StyleSheet, Text, View, type DimensionValue, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { SheetSurface } from '../SheetSurface';
@@ -769,6 +769,7 @@ export function Sheet({
   surface,
   backdrop,
   overlay,
+  handle,
 }: {
   children: React.ReactNode;
   onClose: () => void;
@@ -779,6 +780,8 @@ export function Sheet({
   backdrop?: React.ReactNode;
   /** A full-cover layer drawn over everything inside the same Modal (iOS won't stack a second Modal). */
   overlay?: React.ReactNode;
+  /** From useSheetHandle(): lets the component that renders this sheet drop it from its own buttons. */
+  handle?: SheetHandle;
 }) {
   const k = useKit();
   // E5 Fill (C135): the sheet rises on its own spring with its liquid surface settling, and the scrim
@@ -788,6 +791,11 @@ export function Sheet({
   // screen behind (his "glitchy" complaint), and switching it to 'slide' once risen remounted the sheet.
   const reduced = useReducedMotion();
   const drag = useSheetDrag(onClose, { enter: true, enterSpring: MOTION.arrive.sheet, reduced });
+  useEffect(() => {
+    if (!handle) return;
+    handle.bind(drag.drop);
+    return () => handle.bind(null);
+  }, [handle, drag.drop]);
   const scrim = useAnimatedStyle(() => ({ opacity: interpolate(drag.y.value, [0, SCRIM_FADE_PX], [1, 0], Extrapolation.CLAMP) }));
   const maxH = top === 'full' ? '92%' : top === 'half' ? '58%' : `${top}%`;
   const fill = surface ?? k.card;
@@ -826,6 +834,27 @@ export function Sheet({
 
 // A kit Sheet's drop (SheetDrag): its title X falls the sheet away first, then runs the X's own handler.
 const SheetCloseCtx = createContext<((cancelled?: () => void, then?: () => void) => void) | null>(null);
+
+export type SheetHandle = { drop: (then: () => void) => void; bind: (d: ((cancelled?: () => void, then?: () => void) => void) | null) => void };
+
+/**
+ * For the component that renders a kit Sheet: pass it as `handle`, then `handle.drop(then)` from a
+ * Done/Save/Add falls the sheet away (180 ms, the scrim fading) before `then` closes it, instead of a
+ * cut. Not bound (no sheet up, or Reduce Motion's instant sheet): runs `then` at once.
+ */
+export function useSheetHandle(): SheetHandle {
+  const ref = useRef<((cancelled?: () => void, then?: () => void) => void) | null>(null);
+  const h = useRef<SheetHandle | null>(null);
+  if (!h.current) {
+    h.current = {
+      drop: (then) => (ref.current ? ref.current(undefined, then) : then()),
+      bind: (d) => {
+        ref.current = d;
+      },
+    };
+  }
+  return h.current;
+}
 
 /**
  * Inside a kit Sheet: `drop(then)` falls the sheet away (180 ms, the scrim fading), then runs `then`
