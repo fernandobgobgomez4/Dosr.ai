@@ -40,7 +40,7 @@ export function HomeArt({ tint, f, no, width }: { tint: string; f: LearnFamily; 
           justifyContent: 'center',
         }}
       >
-        <Pip k={f.id as Family} size={Math.round(ring * 0.45)} filled color={tint} />
+        <Pip k={f.id as Family} size={width >= 72 ? Math.round(ring * 0.45) : Math.round(width * 0.4)} filled color={tint} />
       </View>
       <Svg width={width} height={h} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
         <Rect x={inset} y={inset} width={width - inset * 2} height={h - inset * 2} fill="none" stroke={tint} strokeOpacity={0.45} strokeWidth={1} />
