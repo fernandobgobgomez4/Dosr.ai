@@ -7,7 +7,7 @@ import { Linking, Modal, ScrollView, StyleSheet, Text, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, DARK_PALETTE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useDoses, useStack } from '../lib/AppDataContext';
 import { localDateStr, parseLocalDate } from '../lib/dates';
@@ -86,7 +86,7 @@ export function RedFlagSheet({ onClose }: { onClose: () => void }) {
         {stage.kind === 'care' ? (
           <>
             <Text style={styles.careKick}>{stage.flag.toUpperCase()}</Text>
-            <Text style={[styles.careTitle, { color: colors.ink }]}>{stage.mind ? "You don't have to handle this alone." : 'Get care now.'}</Text>
+            <Text style={[styles.careTitle, { color: DARK_PALETTE.ink /* on the fixed #160606 care panel, every look */ }]}>{stage.mind ? "You don't have to handle this alone." : 'Get care now.'}</Text>
             <Text style={styles.careBody}>
               {stage.mind
                 ? 'Call or text 988 (US) to reach the Suicide and Crisis Lifeline, any time. If you might act on it, call 911.'
@@ -111,13 +111,13 @@ export function RedFlagSheet({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <Text style={styles.careKick}>SHOW THIS TO THE DOCTOR</Text>
-            <Text style={[styles.careTitle, { color: colors.ink, fontSize: SIZE.xxl, fontFamily: fonts.regular }]}>What I&apos;ve been taking</Text>
+            <Text style={[styles.careTitle, { color: DARK_PALETTE.ink /* on the fixed #160606 care panel, every look */, fontSize: SIZE.xxl, fontFamily: fonts.regular }]}>What I&apos;ve been taking</Text>
             <Text style={styles.careBody}>From my DOSR-AI log, last 90 days.</Text>
             <ScrollView style={{ flex: 1, marginTop: SPACE.sm }} contentContainerStyle={{ gap: SPACE.sm }}>
               {list.length === 0 && <Text style={styles.careBody}>Nothing logged.</Text>}
               {list.map((c) => (
                 <View key={c.name} style={styles.cRow}>
-                  <Text style={[styles.cName, { color: colors.ink }]}>{c.name}</Text>
+                  <Text style={[styles.cName, { color: DARK_PALETTE.ink /* on the fixed #160606 care panel, every look */ }]}>{c.name}</Text>
                   <Text style={styles.cMeta}>
                     {c.last ? `Last: ${fmtDay(c.last)}${c.amount ? ` · ${c.amount}` : ''}${c.route ? ` · ${c.route}` : ''}` : 'In my stack, no recent dose logged'}
                   </Text>

@@ -23,9 +23,10 @@ import { parseNum } from '../../../lib/numericField';
 import { AppTextInput } from '../../Input';
 import { useDictation } from '../../../lib/voice';
 import { VoiceStatus } from '../VoiceButton';
-const PROTEIN = MACROS[0].color;
-const CARBS = MACROS[1].color;
-const FAT = MACROS[2].color;
+// Macro colours read where they render (E9), so they follow the look.
+const PROTEIN = () => MACROS[0].color;
+const CARBS = () => MACROS[1].color;
+const FAT = () => MACROS[2].color;
 
 // ── Start (Ob0) ──────────────────────────────────────────────────────────────
 /** `why`: one line on top saying why they landed here (T4: opened from Fill without targets). */
@@ -42,12 +43,12 @@ export function Start({ onTalk, onQuestions, onClose, why }: { onTalk: () => voi
               <Ellipse cx={110} cy={100} rx={90} ry={56} fill="#24242c" />
               <Ellipse cx={110} cy={102} rx={72} ry={44} fill="#0d0d11" />
               <G transform="translate(110 102) scale(1 0.66) translate(-50 -50)">
-                <Path d="M50 50 L50 0 A50 50 0 0 1 97 65 Z" fill={PROTEIN} opacity={0.25} />
-                <Path d="M50 50 L97 65 A50 50 0 0 1 3 60 Z" fill={CARBS} opacity={0.25} />
-                <Path d="M50 50 L3 60 A50 50 0 0 1 50 0 Z" fill={FAT} opacity={0.25} />
-                <Path d="M50 0 A50 50 0 0 1 97 65" fill="none" stroke={PROTEIN} strokeWidth={3} />
-                <Path d="M97 65 A50 50 0 0 1 3 60" fill="none" stroke={CARBS} strokeWidth={3} />
-                <Path d="M3 60 A50 50 0 0 1 50 0" fill="none" stroke={FAT} strokeWidth={3} />
+                <Path d="M50 50 L50 0 A50 50 0 0 1 97 65 Z" fill={PROTEIN()} opacity={0.25} />
+                <Path d="M50 50 L97 65 A50 50 0 0 1 3 60 Z" fill={CARBS()} opacity={0.25} />
+                <Path d="M50 50 L3 60 A50 50 0 0 1 50 0 Z" fill={FAT()} opacity={0.25} />
+                <Path d="M50 0 A50 50 0 0 1 97 65" fill="none" stroke={PROTEIN()} strokeWidth={3} />
+                <Path d="M97 65 A50 50 0 0 1 3 60" fill="none" stroke={CARBS()} strokeWidth={3} />
+                <Path d="M3 60 A50 50 0 0 1 50 0" fill="none" stroke={FAT()} strokeWidth={3} />
               </G>
               <G transform="translate(138 86) rotate(-20) scale(0.8)">
                 <STICKERS.drumstick />
@@ -106,8 +107,8 @@ export function Voice({ a, set, next, back }: StepProps) {
   const topics: [string, string][] = [
     [k.accent, 'your goal + a date'],
     [A.gray, 'how + when you train'],
-    [CARBS, 'meals you really eat'],
-    [PROTEIN, "what's in your kitchen"],
+    [CARBS(), 'meals you really eat'],
+    [PROTEIN(), "what's in your kitchen"],
     [A.water, 'water habits'],
     [A.white, 'anything weird about your week'],
   ];
@@ -350,7 +351,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
         <View style={{ flexDirection: 'row', gap: SPACE.md }}>
           {field(
             'Height',
-            FAT,
+            FAT(),
             icon('M12 3v18M7 7l5-4 5 4M7 17l5 4 5-4'),
             metric ? (
               num(a.heightCm ? String(Math.round(a.heightCm)) : '', (v) => set((x) => ({ ...x, heightCm: parseNum(v) > 0 ? parseNum(v) : null })), 'Height in centimetres')
@@ -364,10 +365,10 @@ export function BodyStep({ a, set, next, back }: StepProps) {
             ),
             metric ? 'cm' : undefined,
           )}
-          {field('Weight', PROTEIN, icon('M5 20h14l-1.5-13h-11zM9 7a3 3 0 016 0'), num(a.weightNow, (v) => set((x) => ({ ...x, weightNow: v })), 'Weight'), metric ? 'kg' : 'lb')}
+          {field('Weight', PROTEIN(), icon('M5 20h14l-1.5-13h-11zM9 7a3 3 0 016 0'), num(a.weightNow, (v) => set((x) => ({ ...x, weightNow: v })), 'Weight'), metric ? 'kg' : 'lb')}
         </View>
         <View style={{ flexDirection: 'row', gap: SPACE.md }}>
-          {field('Age', CARBS, icon('M3 5h18v16H3zM3 10h18M8 3v4M16 3v4'), num(a.age ? String(a.age) : '', (v) => set((x) => ({ ...x, age: parseInt(v, 10) || null })), 'Age'))}
+          {field('Age', CARBS(), icon('M3 5h18v16H3zM3 10h18M8 3v4M16 3v4'), num(a.age ? String(a.age) : '', (v) => set((x) => ({ ...x, age: parseInt(v, 10) || null })), 'Age'))}
           {field(
             'Gender',
             A.gray,
@@ -432,7 +433,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
                 key={d.id}
                 label={d.l}
                 on={a.dayType === d.id}
-                color={FAT}
+                color={FAT()}
                 onPress={() => set((x) => ({ ...x, dayType: d.id }))}
                 left={
                   <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={a.dayType === d.id ? A.ink : k.white} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
@@ -488,7 +489,7 @@ function BodyFatSlider({ value, onChange }: { value: number | null; onChange: (v
       <View style={{ height: 18, borderRadius: RADIUS.pill, overflow: 'hidden', flexDirection: 'row', gap: 2 }}>
         <View style={{ flex: 8, backgroundColor: A.water }} />
         <View style={{ flex: 7, backgroundColor: k.accent }} />
-        <View style={{ flex: 8, backgroundColor: CARBS }} />
+        <View style={{ flex: 8, backgroundColor: CARBS() }} />
         <View style={{ flex: 12, backgroundColor: A.amber }} />
       </View>
       {pct !== null && <View pointerEvents="none" style={{ position: 'absolute', left: `${pct * 100}%`, marginLeft: -13 /* own geometry: centres the 26 px knob */, top: 0, width: 26, height: 26, borderRadius: RADIUS.pill, backgroundColor: A.white, borderWidth: 3, borderColor: A.ink }} />}

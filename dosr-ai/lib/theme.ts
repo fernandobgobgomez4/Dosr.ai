@@ -26,6 +26,8 @@ export const C = {
   // user's accent). It was read as C.em; on Paper it is the dose green.
   green:     '#10b981',
   greenHi:   '#34d399',
+  greenDim:  'rgba(16,185,129,0.12)',
+  greenLine: 'rgba(16,185,129,0.28)',
   white:     '#ffffff',   // the old name of `ink` (D5 batch 1): kept until every reader moves (batch 2)
   // D5 batch 1 (12-17), semantic tokens (vault WIKI/Dosr-AI/Paper-Theme-Plan.md):
   ink:       '#ffffff',   // the strongest text: titles, numbers
@@ -293,7 +295,7 @@ export const PAPER_PALETTE: Palette = {
   amber: '#a14d06', amberDim: 'rgba(161,77,6,0.10)', amberLine: 'rgba(161,77,6,0.28)',
   violet: '#6d28d9', violetDim: 'rgba(109,40,217,0.10)', violetLine: 'rgba(109,40,217,0.28)',
   cyan: '#0369a1', // C103: Water goes bluer than the lab's #0e7490, away from Petrol
-  green: '#047857', greenHi: '#047857', // the Hand's dose green on Paper
+  green: '#047857', greenHi: '#047857', greenDim: 'rgba(4,120,87,0.10)', greenLine: 'rgba(4,120,87,0.28)', // the Hand's dose green on Paper
   // em* is always replaced by the live accent (ThemeContext); Paper's default is its Petrol, never the Dark green.
   em: '#0b7591', emHi: '#0b7591', emGlow: 'rgba(11,117,145,0.30)', emDim: 'rgba(11,117,145,0.10)', emLine: 'rgba(11,117,145,0.28)',
   onAccent: '#ffffff', hair: '28,25,23', scrim: 'rgba(28,25,23,0.4)',
@@ -387,6 +389,10 @@ const PAPER_PART_OF: Partial<Record<AccentKey, string>> = {
 /** A part colour used as a FILL under ink (D5 batch 0). Lift's text red can't carry white (3.8:1), so its
  *  fills stay Crimson's hi #dc2626: white on it is 4.8:1, and onPartColor keeps white-on-red (C1 #15). */
 export const partFill = (color: string) => (color === C.red ? ACCENTS.rose.hi : color);
+
+/** Text on a part-colour fill, by contrast (E9): Dark's ink on every look but Paper (dark ink on each part,
+ *  white on Crimson's fill, as before), white on Paper's dark part colours. */
+export const onPartInk = (fill: string) => onAccentFor(fill, isPaperLook() ? livePalette() : C);
 
 /** A part's whole accent (fill, tints, lines) in the live look: a PartScope page wears it as `em` (E9). */
 export function partAccent(part: PartKey): Accent {

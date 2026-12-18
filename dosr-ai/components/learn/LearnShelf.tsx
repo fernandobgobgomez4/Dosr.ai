@@ -18,7 +18,7 @@ import { Pip } from '../home/TodayHand';
 import { Pressable } from '../Pressable';
 import { DosrLogo } from '../Brand';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP, DARK_PALETTE } from '../../lib/theme';
 import { FAMILIES, familyLessons } from '../../lib/learn/families';
 import { INTRO_LESSON } from '../../lib/learn/content';
 import { LEARN_GUIDES, type LearnGuide } from '../../lib/learnGuides';
@@ -30,7 +30,6 @@ export const COVER_H = 168;
 
 /** The app's corner badge: minutes (or "GUIDE"), or a tick once read. Square-cut, top-left of every cover. */
 function Corner({ ink, done, text }: { ink: string; done: boolean; text: string }) {
-  const { colors } = useTheme();
   return (
     <View
       style={{
@@ -40,14 +39,14 @@ function Corner({ ink, done, text }: { ink: string; done: boolean; text: string 
         height: 20,
         paddingHorizontal: SPACE.sm,
         borderRadius: RADIUS.sm,
-        backgroundColor: colors.scrim,
+        backgroundColor: DARK_PALETTE.scrim, // a pill over cover art: dark on every look (E9)
         flexDirection: 'row',
         alignItems: 'center',
         gap: SPACE.xs,
       }}
     >
       {done ? <Icon name="check" size={10} color={ink} strokeWidth={2.8} /> : null}
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.4, color: done ? ink : colors.white }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.4, color: done ? ink : DARK_PALETTE.ink }}>
         {done ? 'READ' : text}
       </Text>
     </View>

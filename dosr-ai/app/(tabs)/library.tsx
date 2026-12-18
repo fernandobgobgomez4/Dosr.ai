@@ -94,7 +94,7 @@ const UNIT_OPTIONS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 function riskColors(risk: string, colors: any) {
   if (risk === 'High') return { bg: colors.redDim, fg: colors.red, line: colors.redLine };
   if (risk === 'Medium') return { bg: colors.amberDim, fg: colors.amber, line: colors.amberLine };
-  return { bg: colors.emDim, fg: colors.green, line: colors.emLine };
+  return { bg: colors.greenDim, fg: colors.green, line: colors.greenLine };
 }
 
 // Merges COMPOUND_DETAILS with fallbacks so every compound renders the full

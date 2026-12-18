@@ -104,7 +104,7 @@ export function GymModeCard() {
                 }}
               >
                 <Text maxFontSizeMultiplier={1.15} style={{ fontSize: 9 /* own geometry: seven day cells across */, fontFamily: fonts.bold, letterSpacing: 0.8, color: on ? '#000' : colors.muted }}>{DN[k].toUpperCase()}</Text>
-                <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ fontSize: 8.5 /* own geometry: seven day cells across */, fontFamily: fonts.extrabold, letterSpacing: 0.4, marginTop: 3 /* own geometry: day cell */, color: d === 'rest' ? (on ? colors.muted : colors.muted) : lift }}>
+                <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ fontSize: 8.5 /* own geometry: seven day cells across */, fontFamily: fonts.extrabold, letterSpacing: 0.4, marginTop: 3 /* own geometry: day cell */, color: d === 'rest' ? colors.muted : lift }}>
                   {d === 'rest' ? 'REST' : (DAY_SHORT[d] ?? dayName(gymPlan, d)).toUpperCase()}
                 </Text>
               </Pressable>
