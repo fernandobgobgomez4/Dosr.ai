@@ -107,7 +107,7 @@ export function SaveProgressSheet({ onClose }: { onClose: () => void }) {
         </View>
       ) : (
         <View style={{ gap: SPACE.lg }}>
-          {socialShown() && <SocialSignIn mode="save-plan" stay onSignedIn={() => setDone(true)} />}
+          {socialShown() && <SocialSignIn mode="save-progress" stay onSignedIn={() => setDone(true)} />}
           <View style={{ gap: SPACE.sm }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={lab}>Email</Text>
             <AppTextInput

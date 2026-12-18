@@ -204,8 +204,13 @@ export function SavePlanSheet({ onClose, onAccount, onNotNow }: { onClose: () =>
           accessibilityHint="Goes into the app. Save your plan with Apple, Google or email later in Settings."
           style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white }}>{busy ? 'One sec…' : 'Not now'}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.ink }}>{busy ? 'One sec…' : 'Not now'}</Text>
         </Pressable>
+      )}
+      {onNotNow && (
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
+          Not now keeps your plan on this phone. Save it later in Settings, or a new phone or reinstall loses it.
+        </Text>
       )}
       {!emailOpen && !!error && (
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.red, fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.semibold, textAlign: 'center' }}>

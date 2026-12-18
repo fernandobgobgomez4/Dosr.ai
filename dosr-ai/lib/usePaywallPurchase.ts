@@ -47,7 +47,15 @@ export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible:
     Platform.OS === 'android' && creatorCode
       ? selectedPkg?.product.subscriptionOptions?.find((o) => !o.isBasePlan && o.tags.some((g) => g.toLowerCase() === creatorCode.toLowerCase())) ?? null
       : null;
-  const creatorPhase = creatorOption?.pricingPhases[0] ?? null;
+  // Its paid intro price (a free phase is the trial, said as one), with how long it lasts.
+  const creatorPhase = creatorOption?.pricingPhases.find((ph) => ph.price.amountMicros > 0 && ph !== creatorOption.fullPricePhase) ?? null;
+  const creatorSpan = creatorPhase
+    ? (() => {
+        const n = creatorPhase.billingPeriod.value * (creatorPhase.billingCycleCount ?? 1);
+        const u = ({ DAY: 'day', WEEK: 'week', MONTH: 'month', YEAR: 'year' } as Record<string, string>)[creatorPhase.billingPeriod.unit] ?? 'period';
+        return `${n} ${u}${n === 1 ? '' : 's'}`;
+      })()
+    : '';
 
   const annualPriceStr = annualPkg?.product.priceString ?? null;
   const monthlyPriceStr = monthlyPkg?.product.priceString ?? null;
@@ -213,7 +221,7 @@ export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible:
     : !canPurchase
       ? 'Loading plans…'
       : creatorPhase
-        ? `Subscribe — ${creatorPhase.price.formatted} first, then ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`
+        ? `Subscribe — ${creatorPhase.price.formatted} for the first ${creatorSpan}, then ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`
       : trialPhrase
         ? `Start ${trialPhrase} — then ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`
         : `Subscribe — ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`;

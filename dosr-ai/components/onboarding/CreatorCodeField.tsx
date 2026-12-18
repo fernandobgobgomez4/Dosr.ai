@@ -111,7 +111,7 @@ export function CreatorCodeField({ onCode }: { onCode?: (code: string) => void }
       >
         <Icon name="check" size={14} color={colors.em} strokeWidth={2.2} />
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, flex: 1, color: colors.mutedHi }}>
-          Supporting <Text style={{ color: colors.white, fontFamily: fonts.semibold }}>{handle}</Text>.
+          Supporting <Text style={{ color: colors.ink, fontFamily: fonts.semibold }}>{handle}</Text>.
           {Platform.OS === 'ios' ? ' If they have an offer, enter their code in Apple’s box.' : ' Any offer they have shows on Subscribe.'}
         </Text>
       </Pressable>

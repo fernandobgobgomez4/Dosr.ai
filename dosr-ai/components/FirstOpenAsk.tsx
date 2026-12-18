@@ -5,7 +5,8 @@
 //          (Lifts and Gym Mode). A plan nobody has touched yet is rebuilt from the answers.
 //   cmpd → "How far in are you?" (Learn's compounds shelf)    → profile.level.cmpd (Learn's order)
 // "Later" hides it for good on this phone: the answers stay editable where they always were.
-// Shows only after onboarding (profile.openedAt) and only while the answer is missing.
+// Shows only to people who onboarded on v2 (profile.firstOpenAsks), only while the answer is missing,
+// and only once both the profile and the Later flag have loaded (no flash).
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from './Pressable';
@@ -54,16 +55,18 @@ const GEAR: { id: string; l: string; gear: HomeGear[] }[] = [
 
 export function FirstOpenAsk({ ask }: { ask: Ask }) {
   const { colors } = useTheme();
-  const [profile, setProfile] = useProfile();
+  const [profile, setProfile, profileHydrated] = useProfile();
   const { userId } = useLocalUserId();
   const { gymPlan, setGymPlan } = useGymSetup();
-  const [later, setLater] = usePersistentState<Partial<Record<Ask, boolean>>>(scopedKey('firstOpenLater', userId), {});
-  const [stage, setStage] = useState<'level' | 'where' | 'gear'>(ask === 'lift' && profile.level.lift != null ? 'where' : 'level');
-  const [lvl, setLvl] = useState<Lvl | null>(profile.level[ask] ?? null);
+  const [later, setLater, laterHydrated] = usePersistentState<Partial<Record<Ask, boolean>>>(scopedKey('firstOpenLater', userId), {});
+  const [gearStep, setGearStep] = useState(false);
+  const lvl: Lvl | null = profile.level[ask] ?? null;
+  // Derived, not frozen at mount: a profile that loads late (or a level answered earlier) lands on the right question.
+  const stage: 'level' | 'where' | 'gear' = lvl == null ? 'level' : ask === 'lift' && profile.trainsAt == null ? (gearStep ? 'gear' : 'where') : 'level';
   const [at, setAt] = useState<'gym' | 'home' | 'both' | null>(null);
 
   const missing = ask === 'lift' ? profile.level.lift == null || profile.trainsAt == null : profile.level[ask] == null;
-  if (!profile.openedAt || !missing || later[ask]) return null;
+  if (!profileHydrated || !laterHydrated || !profile.firstOpenAsks || !missing || later[ask]) return null;
 
   const finishLift = (level: Lvl | null, where: 'gym' | 'home' | 'both', gear: HomeGear[]) => {
     setProfile((p) => ({ ...p, level: level != null ? { ...p.level, lift: level } : p.level, trainsAt: where, homeGear: gear }));
@@ -76,21 +79,17 @@ export function FirstOpenAsk({ ask }: { ask: Ask }) {
 
   const pickLevel = (i: Lvl) => {
     haptic('light');
-    setLvl(i);
     track('first_open_ask', { ask, result: 'answered' });
-    if (ask !== 'lift') {
-      setProfile((p) => ({ ...p, level: { ...p.level, [ask]: i } }));
-      return;
+    // Saved at once, so Later on the next question never throws it away.
+    setProfile((p) => ({ ...p, level: { ...p.level, [ask]: i } }));
+    if (ask === 'lift') {
+      if (gymPlan.level == null) setGymPlan((g) => ({ ...g, level: i }));
+      if (profile.trainsAt != null) finishLift(i, profile.trainsAt, profile.homeGear ?? []);
     }
-    if (profile.trainsAt != null) {
-      finishLift(i, profile.trainsAt, profile.homeGear ?? []);
-      return;
-    }
-    setStage('where');
   };
   const pickWhere = (w: 'gym' | 'home' | 'both') => {
     setAt(w);
-    if (w === 'home') setStage('gear');
+    if (w === 'home') setGearStep(true);
     else finishLift(lvl, w, []);
   };
 
@@ -100,7 +99,7 @@ export function FirstOpenAsk({ ask }: { ask: Ask }) {
   return (
     <Card pad={SPACE.lg} style={{ gap: SPACE.md }}>
       <View style={{ gap: SPACE.xs }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.bold, color: colors.white }}>{q}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.bold, color: colors.ink }}>{q}</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.mutedHi }}>{why}</Text>
       </View>
       <View style={{ gap: SPACE.sm }}>
@@ -116,7 +115,7 @@ export function FirstOpenAsk({ ask }: { ask: Ask }) {
           setLater((m) => ({ ...m, [ask]: true }));
         }}
         accessibilityRole="button"
-        accessibilityHint="Hides this question. You can set it later in Settings."
+        accessibilityHint="Hides this question."
         style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
       >
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.mutedHi }}>Later</Text>

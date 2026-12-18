@@ -79,7 +79,7 @@ import { LIBRARY } from '../lib/compounds';
 import { LIFT_EXERCISES } from '../lib/lifts';
 import { firstPlanLift, liftAnim } from '../lib/liftAnim';
 import type { ActivityId, Demographics, GoalId } from '../lib/demographics';
-import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
+import { fonts, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { providerFirstName } from '../lib/socialAuth';
 import { track } from '../lib/analytics';
@@ -293,7 +293,7 @@ function imperialToCm(v: string): number | null {
 }
 
 /** What Skip filled in for them (C95): marked "default" on Building your plan and Your plan, never hidden. */
-type Defaulted = { goal?: boolean; day?: boolean };
+type Defaulted = { goal?: boolean; day?: boolean; days?: boolean };
 
 export default function Onboarding() {
   const { colors, accentKey } = useTheme();
@@ -655,6 +655,7 @@ export default function Onboarding() {
       avoid: [], mixesOwn: null,
       direction, extras: [], goalWeightKg, maintainBandKg: bandKg, recompWeeks: null,
       openedAt: new Date().toISOString(),
+      firstOpenAsks: true,
     }));
     // Gym Mode starts on DOSR's split for their days, unless they already have a plan they shaped.
     if (trainingDays.length) setGymPlan((p) => (fresh || isUntouched(p) ? planFromAnswers(trainingDays, null, [], profile.level?.lift, chosenSplit) : p));
@@ -779,7 +780,10 @@ export default function Onboarding() {
       setDayType('light');
       dflt.day = true;
     }
-    if (!daysPick) setDaysPick('none');
+    if (!daysPick) {
+      setDaysPick('none');
+      dflt.days = true;
+    }
     if (doseAnswer === null) setDoseAnswer('no');
     setDefaulted(dflt);
     setSkipping(true);
@@ -997,8 +1001,10 @@ export default function Onboarding() {
     haptic('tick');
     setUnitSystem(metric ? 'imperial' : 'metric');
     if (height && heightCm !== null) setHeight(metric ? feet(Math.round(heightCm / 2.54)) : String(heightCm));
-    if (weight && +weight) setWeight(String(Math.round(metric ? +weight * 2.20462 : +weight / 2.20462)));
-    setGoalWeight((g) => (+g ? String(Math.round(metric ? +g * 2.20462 : +g / 2.20462)) : g));
+    // To kg keeps one decimal (180 lb → 81.6 kg → 180 lb); to lb rounds to whole pounds.
+    const flipW = (v: number) => String(metric ? Math.round(v * 2.20462) : Math.round((v / 2.20462) * 10) / 10);
+    if (weight && +weight) setWeight(flipW(+weight));
+    setGoalWeight((g) => (+g ? flipW(+g) : g));
   };
   const unitToggle = () => (
     <Pressable onPress={flipUnits} hitSlop={12} accessibilityRole="button" accessibilityLabel={metric ? 'Switch to feet and pounds' : 'Switch to centimetres and kilograms'} style={{ minHeight: 44, justifyContent: 'center' }}>
@@ -1049,7 +1055,7 @@ export default function Onboarding() {
                 style={[s.tile, { backgroundColor: colors.card, borderColor: t.fresh ? colors.emLine : empty ? colors.border : colors.borderHi }]}
               >
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.tileRank, { color: partColor[t.k] }]}>{RANK[t.k]}</Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[s.tileValue, { color: empty ? colors.mutedHi : colors.white }]}>{t.v}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[s.tileValue, { color: empty ? colors.mutedHi : colors.ink }]}>{t.v}</Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[s.tileSub, { color: colors.mutedHi }]}>{t.sub}</Text>
               </View>
             );
@@ -1187,7 +1193,7 @@ export default function Onboarding() {
               {unitToggle()}
             </View>
             <Ruler
-              label="Weight now" value={+weightV} min={wRange[0]} max={wRange[1]} touched={!!weight} tag="avg" typeable
+              label="Weight now" value={+weightV} min={wRange[0]} max={wRange[1]} touched={!!weight} tag="average" typeable
               big={weightV} unit={unit} onChange={(v) => setWeight(String(v))}
             />
             {showGw && !!weight && (
@@ -1199,7 +1205,7 @@ export default function Onboarding() {
                 max={wRange[1]}
                 touched={!!goalWeight}
                 typeable
-                tag="optional"
+                tag="Optional"
                 big={String(+goalWeight || +weightV)}
                 unit={unit}
                 trailing={delta !== null ? `${delta > 0 ? '+' : ''}${delta} ${unit}` : undefined}
@@ -1238,7 +1244,7 @@ export default function Onboarding() {
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.label, { color: colors.mutedHi, marginBottom: 0 }]}>
                 For you, at {weightV} {unit}{weight ? '' : ' (average)'}
               </Text>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.factBig, { color: colors.white }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.factBig, { color: colors.ink }]}>
                 {r1(+weightV * f.lo)} to {r1(+weightV * f.hi)} {unit} a week
               </Text>
             </View>
@@ -1286,7 +1292,7 @@ export default function Onboarding() {
                 onSubmitEditing={() => {
                   if (!exact) addOwn();
                 }}
-                style={[s.searchInput, { color: colors.white }]}
+                style={[s.searchInput, { color: colors.ink }]}
               />
             </FocusBox>
             {hint ? note(hint, true) : null}
@@ -1333,7 +1339,7 @@ export default function Onboarding() {
                   style={[s.stackRow, { borderTopColor: colors.border, borderTopWidth: i ? 1 : 0 }]}
                 >
                   <View style={s.rowBetween}>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.resText, { color: colors.white, fontFamily: fonts.bold, flex: 1 }]} numberOfLines={1}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.resText, { color: colors.ink, fontFamily: fonts.bold, flex: 1 }]} numberOfLines={1}>
                       {c}
                     </Text>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.resMeta, { color: freqs[c] ? colors.mutedHi : colors.amber }]}>
@@ -1420,11 +1426,11 @@ export default function Onboarding() {
             </View>
             <View style={s.rulers}>
               <Ruler
-                label="Age" value={+ageV} min={RANGE.age[0]} max={RANGE.age[1]} touched={!!age} tag="avg" typeable
+                label="Age" value={+ageV} min={RANGE.age[0]} max={RANGE.age[1]} touched={!!age} tag="average" typeable
                 big={ageV} unit="yrs" onChange={(v) => setAge(String(v))}
               />
               <Ruler
-                label="Height" value={metric ? +heightV : inches} min={hRange[0]} max={hRange[1]} touched={!!height} tag="avg"
+                label="Height" value={metric ? +heightV : inches} min={hRange[0]} max={hRange[1]} touched={!!height} tag="average"
                 // Typing feet and inches as one number is a puzzle: type it in cm only.
                 typeable={metric}
                 big={metric ? heightV : `${feet(inches)}"`} unit={metric ? 'cm' : undefined}
@@ -1452,7 +1458,7 @@ export default function Onboarding() {
               returnKeyType="done"
               onSubmitEditing={() => ready && onCta()}
               accessibilityLabel="Your first name"
-              style={[s.field, { backgroundColor: colors.card, borderColor: name ? colors.em : colors.border, color: colors.white }]}
+              style={[s.field, { backgroundColor: colors.card, borderColor: name ? colors.em : colors.border, color: colors.ink }]}
             />
             {hint ? note(hint, true) : null}
           </>
@@ -1463,7 +1469,7 @@ export default function Onboarding() {
         const dflt = (on: boolean | undefined) => (on ? ' (default)' : '');
         const lines: [string, string][] = [
           ['Goal', `${direction ? GOAL_NAME[direction] : 'Maintain'}${dflt(defaulted.goal)}${goalWeightKg ? ` · ${+weightV} to ${+goalWeight} ${unit}` : ` · ${+weightV} ${unit}${weight ? '' : ' (average)'}`}`],
-          ['Week', `${trainingDays.length ? `${trainingDays.length} lift days` : 'No lift days yet'}${ty ? ` · ${ty}${dflt(defaulted.day)}` : ''}`],
+          ['Week', `${trainingDays.length ? `${trainingDays.length} lift days` : `No lift days yet${dflt(defaulted.days)}`}${ty ? ` · ${ty}${dflt(defaulted.day)}` : ''}`],
           ['Body', `${sex === 'female' ? 'Female' : 'Male'} · ${ageV} · ${metric ? `${heightV} cm` : `${feet(inches)}"`}${!age || !height ? ' (average)' : ''}`],
           ...(doses && stack.length ? ([['Stack', stack.length > 1 ? `${stack[0]} + ${stack.length - 1} more` : stack[0]]] as [string, string][]) : []),
           ...(planTargets ? ([['Day', `${planTargets.cal.toLocaleString()} cal · ${planTargets.p} g protein`]] as [string, string][]) : []),
@@ -1478,12 +1484,12 @@ export default function Onboarding() {
                   <View style={[s.buildRow, { borderTopColor: colors.border, borderTopWidth: i ? 1 : 0 }]}>
                     <Icon name="check" size={16} color={colors.em} strokeWidth={2.4} />
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.buildKey, { color: colors.mutedHi }]}>{k}</Text>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.buildVal, { color: colors.white }]} numberOfLines={2}>{v}</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.buildVal, { color: colors.ink }]} numberOfLines={2}>{v}</Text>
                   </View>
                 </Reveal>
               ))}
             </View>
-            {(defaulted.goal || defaulted.day) && note('Anything marked default can be changed later in Goals and Gym Mode.')}
+            {(defaulted.goal || defaulted.day || defaulted.days) && note('Anything marked default can be changed later in Goals and Gym Mode.')}
           </>
         );
       }
@@ -1550,7 +1556,7 @@ export default function Onboarding() {
     step === 'intro' ? 'Build my plan'
       : step === 'name' ? 'Build my plan'
         : step === 'building' ? 'See my plan'
-          : step === 'done' ? 'Start my first log'
+          : step === 'done' ? 'Continue'
             : 'Continue';
   const verifying = !session && !!pendingEmail;
   function onCta() {
@@ -1627,7 +1633,7 @@ export default function Onboarding() {
               {CHAPTERS.map((c, i) => (
                 <View key={c} style={s.chapter}>
                   <View style={[s.chapterBar, { backgroundColor: i <= chapter ? colors.em : colors.borderHi }]} />
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[s.chapterText, { color: i === chapter ? colors.white : colors.mutedHi, fontFamily: i === chapter ? fonts.semibold : fonts.regular }]}>{c}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[s.chapterText, { color: i === chapter ? colors.ink : colors.mutedHi, fontFamily: i === chapter ? fonts.semibold : fonts.regular }]}>{c}</Text>
                 </View>
               ))}
             </View>
@@ -1705,8 +1711,8 @@ export default function Onboarding() {
             disabled={!ready || after !== ''}
             size="xl"
             kind={!ready && step !== 'done' ? 'secondary' : step === 'done' && !doneAccent ? 'color' : 'primary'}
-            color={step === 'done' && !doneAccent ? doneColor : undefined}
-            textColor={step === 'done' && !doneAccent ? onPartColor(doneColor) : undefined}
+            color={step === 'done' && !doneAccent ? partFill(doneColor) : undefined}
+            textColor={step === 'done' && !doneAccent ? onPartColor(partFill(doneColor)) : undefined}
           />
           {step === 'intro' && !hasAccount && (
             <Pressable
@@ -1850,16 +1856,17 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
   const rows: Record<HandKey, [string, string]> = {
     lift: lifts
       ? [
-          days ? `${splitName(gymPlan)} · ${plural(days, 'day')} a week` : splitName(gymPlan),
+          days ? `${splitName(gymPlan)} · ${plural(days, 'day')} a week` : `${splitName(gymPlan)}${defaulted.days ? " · days not set (default)" : ""}`,
           liftDay && liftFirst ? `Starts with ${planDayName(gymPlan, liftDay)} · ${liftFirst.l} first` : 'Ready when you log a lift',
         ]
-      : ['Your lift plan', 'Ready when you log a lift'],
+      : ['Your lift plan', defaulted.days ? 'No lift days yet (default) · set them in Gym Mode' : 'Ready when you log a lift'],
     food: food
       ? [
           `${n0(food.cal)} kcal · ${n0(food.p)} g protein`,
+          // C95: every default is marked here, not only on Building (goal, and activity from the day type).
           !food.fromBody
-            ? 'Your own numbers'
-            : `${phaseName()}${defaulted.goal ? ' (default)' : ''} · ${food.delta === 0 ? 'at maintenance' : `${n0(Math.abs(food.delta))} ${food.delta < 0 ? 'under' : 'over'} maintenance`}${avgBody ? ' · average body' : ''}`,
+            ? `Your own numbers${defaulted.goal ? ' · goal Maintain (default)' : ''}`
+            : `${phaseName()}${defaulted.goal ? ' (default)' : ''} · ${food.delta === 0 ? 'at maintenance' : `${n0(Math.abs(food.delta))} ${food.delta < 0 ? 'under' : 'over'} maintenance`}${defaulted.day ? ' · light activity (default)' : ''}${avgBody ? ' · average body' : ''}`,
         ]
       : ['Your food plan', 'Set it on Food whenever you want'],
     dose: stack.length

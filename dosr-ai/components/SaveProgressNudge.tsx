@@ -21,17 +21,17 @@ export function SaveProgressNudge() {
   const anon = useIsAnonymous();
   const [profile] = useProfile();
   const { userId } = useLocalUserId();
-  const [hidden, setHidden] = usePersistentState<boolean>(scopedKey('saveProgressNudgeHidden', userId), false);
+  const [hidden, setHidden, hiddenHydrated] = usePersistentState<boolean>(scopedKey('saveProgressNudgeHidden', userId), false);
   const [open, setOpen] = useState(false);
   const opened = profile.openedAt ? Date.parse(profile.openedAt) : NaN;
-  const due = anon && !hidden && Number.isFinite(opened) && Date.now() - opened >= WEEK_MS;
+  const due = anon && hiddenHydrated && !hidden && Number.isFinite(opened) && Date.now() - opened >= WEEK_MS;
   if (!due && !open) return null;
   return (
     <>
       {due && (
         <Card pad={SPACE.lg} style={{ gap: SPACE.md }}>
           <View style={{ gap: SPACE.xs }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.bold, color: colors.white }}>A week in. Save your progress?</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.bold, color: colors.ink }}>A week in. Save your progress?</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 19, fontFamily: fonts.regular, color: colors.mutedHi }}>
               It lives on this phone for now. Save it so a new phone or a reinstall doesn’t lose it.
             </Text>

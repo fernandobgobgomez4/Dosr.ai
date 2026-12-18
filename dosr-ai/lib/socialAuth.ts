@@ -41,8 +41,13 @@ const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '';
 // E6 / C110: an anonymous account (Save your plan's "Not now") LINKS the identity to the same user, so
 // nothing moves. An identity that already belongs to another account is refused, never switched to:
 // switching would strand this phone's progress (lib/anonAuth.ts).
-async function idTokenAuth(creds: { provider: 'apple' | 'google'; token: string; nonce?: string }): Promise<SocialResult> {
-  const { data } = await supabase.auth.getSession();
+// `link` (Save your progress): link only, never sign in. With no readable anonymous session (a failed
+// refresh, a dropped connection) it stops with an error instead of falling through to a sign-in that
+// would leave this phone's progress behind.
+async function idTokenAuth(creds: { provider: 'apple' | 'google'; token: string; nonce?: string }, link: boolean): Promise<SocialResult> {
+  const { data, error: sessionError } = await supabase.auth.getSession();
+  if (link && (sessionError || !isAnonymous(data.session)))
+    return { status: 'error', message: 'Couldn’t reach your account just now. Check your connection and try again.' };
   if (isAnonymous(data.session)) {
     const { error } = await supabase.auth.linkIdentity(creds);
     if (!error) return { status: 'ok' };
@@ -96,7 +101,7 @@ export async function socialAvailable(): Promise<{ apple: boolean; google: boole
 }
 
 // ── Apple ──────────────────────────────────────────────────────────────────
-export async function signInWithApple(): Promise<SocialResult> {
+export async function signInWithApple(link = false): Promise<SocialResult> {
   const Apple = tryRequire<AppleModule>('apple');
   if (!Apple) return { status: 'error', message: 'Sign in with Apple needs the latest app update.' };
   const Crypto = await import('expo-crypto');
@@ -121,7 +126,7 @@ export async function signInWithApple(): Promise<SocialResult> {
     return { status: 'error', message: 'Apple did not return a sign-in token. Try again.' };
   }
 
-  const res = await idTokenAuth({ provider: 'apple', token: credential.identityToken, nonce: rawNonce });
+  const res = await idTokenAuth({ provider: 'apple', token: credential.identityToken, nonce: rawNonce }, link);
   if (res.status !== 'ok') return res;
 
   // First authorisation only: keep the name Apple will never send again.
@@ -154,7 +159,7 @@ function configureGoogle(G: GoogleModule) {
   googleConfigured = true;
 }
 
-export async function signInWithGoogle(): Promise<SocialResult> {
+export async function signInWithGoogle(link = false): Promise<SocialResult> {
   const G = tryRequire<GoogleModule>('google');
   if (!G || !GOOGLE_WEB_CLIENT_ID) {
     return { status: 'error', message: 'Google sign-in is not set up in this build.' };
@@ -181,7 +186,7 @@ export async function signInWithGoogle(): Promise<SocialResult> {
 
   // No nonce: Google's iOS SDK puts its own in the token, which is why the
   // Supabase Google provider has "Skip nonce check" on.
-  return idTokenAuth({ provider: 'google', token: idToken });
+  return idTokenAuth({ provider: 'google', token: idToken }, link);
 }
 
 // Forget the Google account on this phone so the next "Continue with Google"
