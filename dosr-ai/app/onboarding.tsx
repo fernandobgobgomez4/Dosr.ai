@@ -1625,7 +1625,11 @@ export default function Onboarding() {
   const countLogs = () => (foodLogs?.length ?? 0) + (liftSessions ?? []).reduce((n, l) => n + (l.sets?.length ?? 0), 0) + water.entries.length;
   const latestCount = useRef(0);
   latestCount.current = countLogs();
+  // A second tap while the signed-out mark is being taken opens nothing twice.
+  const opening = useRef(false);
   const openFirstLog = () => {
+    if (opening.current) return;
+    opening.current = true;
     haptic('light');
     logCount.current = countLogs();
     // The Pro sheet waits for this log ("Keep all of it", lib/useOnboardingPaywall after_first_log):
@@ -1635,8 +1639,9 @@ export default function Onboarding() {
     setLogSource('onboarding');
     track('onboarding_first_log_opened', { card: firstKey });
     // Signed out: note what the bucket already holds, so the claim carries only this run's log (C134).
-    if (localId) setFirstLog('open');
-    else void markSignedOutRun().then(() => setFirstLog('open'), () => setFirstLog('open'));
+    const show = () => { opening.current = false; setFirstLog('open'); };
+    if (localId) show();
+    else void markSignedOutRun().then(show, show);
   };
   const closeFirstLog = (logged?: boolean) => {
     setTimeout(() => {

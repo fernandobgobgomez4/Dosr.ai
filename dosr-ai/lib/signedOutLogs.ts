@@ -32,18 +32,22 @@ type Seen = { done: Record<string, string> };
 // shared phone one person's logs never land in another's account. The mark is what the signed-out
 // bucket already held when Your plan's log sheet first opened; anything not in it is this run's.
 const RUN_KEY = 'signedOutRun';
-type RunMark = { lists: Record<string, string[]>; water: number[] };
+type RunMark = { lists: Record<string, string[]>; water: number[]; at?: number };
+// A run left without a claim (abandoned) doesn't hand its log to whoever onboards on this phone later:
+// its mark lapses after a day, and a new run marks afresh.
+const MARK_TTL_MS = 24 * 60 * 60 * 1000;
+const live = (m: RunMark | null): m is RunMark => !!m && typeof m.at === 'number' && Date.now() - m.at < MARK_TTL_MS;
 
 /** Note what the signed-out bucket holds before this run's first log (kept across a relaunch: the
- *  first mark wins until a claim carries it). Resolve before opening the sheet. */
+ *  first mark wins until a claim carries it, for a day). Resolve before opening the sheet. */
 export async function markSignedOutRun(): Promise<void> {
   const key = scopedKey(RUN_KEY, '');
-  if (await readPersistentValue<RunMark | null>(key, null)) return;
+  if (live(await readPersistentValue<RunMark | null>(key, null))) return;
   const lists: Record<string, string[]> = {};
   for (const k of LISTS) lists[k] = (await readPersistentValue<WithId[]>(scopedKey(k, ''), [])).map((r) => String(r.id));
   const day = await readPersistentValue<WaterDay>(scopedKey(WATER_KEYS.day, ''), EMPTY_WATER_DAY);
   const water = day.date === localDateStr() ? day.entries.map((e) => e.t) : [];
-  updatePersistentValue<RunMark | null>(key, () => ({ lists, water }), null);
+  updatePersistentValue<RunMark | null>(key, () => ({ lists, water, at: Date.now() }), null);
   await flushPersistentWrites();
 }
 
@@ -56,7 +60,7 @@ export async function markSignedOutRun(): Promise<void> {
 export async function carrySignedOutLogs(toId: string): Promise<void> {
   if (!toId) return;
   const mark = await readPersistentValue<RunMark | null>(scopedKey(RUN_KEY, ''), null);
-  if (!mark) return;
+  if (!live(mark)) return;
   const from = (k: string) => scopedKey(k, '');
   const to = (k: string) => scopedKey(k, toId);
   const before = (k: string) => new Set(mark.lists[k] ?? []);
