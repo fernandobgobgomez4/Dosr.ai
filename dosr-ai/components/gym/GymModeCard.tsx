@@ -6,10 +6,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { Pip } from '../home/TodayHand';
-import { Btn } from '../nutrition/kit';
+import { Btn, inkOn } from '../nutrition/kit';
 import { LiteSheet } from '../home/LiteSheet';
 import { useTheme } from '../../lib/ThemeContext';
-import { C, fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
+import { C, fonts, partColors, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useGymSetup } from '../../lib/AppDataContext';
 import { DAY_SHORT, dayName, liftsFor, nextDay, splitName, weekStrip, type DayKey } from '../../lib/gymPlan';
@@ -146,9 +146,9 @@ export function GymModeCard() {
           <Btn label={editDay ? 'Edit day' : 'Edit split'} size="md" flex={1} onPress={() => setSheet(editDay ? 'edit' : 'split')} />
           {/* Start in lift red, like Log lift on Home (Command's call, inside the domain-colour rule). */}
           {selDay !== 'rest' && (liveDay ? (
-            <Btn kind="color" color={lift} size="md" flex={1} label="Back to Gym Mode" onPress={openGym} />
+            <Btn kind="color" color={partFill(lift)} textColor={inkOn(partFill(lift))} size="md" flex={1} label="Back to Gym Mode" onPress={openGym} />
           ) : (
-            <Btn kind="color" color={lift} size="md" flex={1} label={selDay === next ? 'Start Gym Mode' : `Start ${dayName(gymPlan, selDay)} instead`} onPress={() => start(selDay)} />
+            <Btn kind="color" color={partFill(lift)} textColor={inkOn(partFill(lift))} size="md" flex={1} label={selDay === next ? 'Start Gym Mode' : `Start ${dayName(gymPlan, selDay)} instead`} onPress={() => start(selDay)} />
           ))}
         </View>
       </View>
