@@ -71,6 +71,10 @@ export const MOTION = {
     reducedMs: 150, // Reduce Motion: fade only (Reanimated's system rule makes it instant)
     fillMs: 460, // the flood filling the screen out from a point (lib/flood), out-cubic
     drainMs: 320, // and draining back into one, in-cubic
+    // A sheet rising (kit Sheet, LiteSheet): ~2% settle, then its top edge's liquid surface calms.
+    sheet: { damping: 24, stiffness: 260, mass: 0.9 },
+    surfaceMs: 760,
+    surfaceAmp: 10, // pt the surface sloshes above the sheet's edge at its start
   },
   // Stagger step (ms) for entrance reveals; cap total so screens never feel slow.
   stagger: 55,

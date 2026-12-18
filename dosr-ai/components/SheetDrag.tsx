@@ -32,8 +32,9 @@ export type SheetDrag = {
   /**
    * Drop the sheet the way a swipe does (180 ms), then call onClose. For buttons and scrim taps.
    * If a finger grabs the sheet mid-drop, `cancelled` runs instead (the sheet is staying).
+   * `then` runs in place of onClose (a title X with its own handler).
    */
-  drop: (cancelled?: () => void) => void;
+  drop: (cancelled?: () => void, then?: () => void) => void;
   /** The grip's gesture (header zone). */
   grip: GestureType;
   /** The body's gesture, run alongside its scroll view. */
@@ -46,10 +47,16 @@ export type SheetDrag = {
 
 /**
  * `enter: true` = the sheet starts below the screen and rises on MOTION.spring.soft (the confirm
- * sheet, lab TFTeMJiRds2yS4eDcwo3Lk pick 2-B); leave it off when the Modal slides the sheet in.
+ * sheet, lab TFTeMJiRds2yS4eDcwo3Lk pick 2-B), or on `enterSpring` (the kit Sheet and LiteSheet:
+ * MOTION.arrive.sheet, E5); leave it off when the Modal slides the sheet in. `reduced` (Reduce
+ * Motion): it is simply there.
  */
-export function useSheetDrag(onClose: () => void, opts?: { enter?: boolean }): SheetDrag {
-  const enter = !!opts?.enter;
+export function useSheetDrag(
+  onClose: () => void,
+  opts?: { enter?: boolean; enterSpring?: { damping: number; stiffness: number; mass?: number }; reduced?: boolean },
+): SheetDrag {
+  const enter = !!opts?.enter && !opts?.reduced;
+  const enterSpring = opts?.enterSpring ?? MOTION.spring.soft;
   const y = useSharedValue(enter ? DROP_PX : 0);
   const scrollY = useSharedValue(0);
   // Where the finger was when the body's scroll reached the top: the sheet moves from there,
@@ -60,12 +67,14 @@ export function useSheetDrag(onClose: () => void, opts?: { enter?: boolean }): S
   const fire = useCallback(() => closeRef.current(), []);
 
   useEffect(() => {
-    if (enter) y.value = withSpring(0, MOTION.spring.soft);
+    if (enter) y.value = withSpring(0, enterSpring);
+    // the spring is read once, at the rise
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enter, y]);
 
-  const drop = useCallback((cancelled?: () => void) => {
+  const drop = useCallback((cancelled?: () => void, then?: () => void) => {
     y.value = withTiming(DROP_PX, { duration: DROP_MS }, (done) => {
-      if (done) runOnJS(fire)();
+      if (done) runOnJS(then ?? fire)();
       else if (cancelled) runOnJS(cancelled)();
     });
   }, [y, fire]);
