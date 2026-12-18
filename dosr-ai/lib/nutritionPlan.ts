@@ -14,6 +14,7 @@
 // The plan is synced as one jsonb doc (nutrition_prefs.plan_v2, migration 0026;
 // lib/nutritionSync.ts → pullNutritionV2 / pushNutritionV2).
 import { useCallback, useMemo } from 'react';
+import { phaseDelta } from './pace';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { useFoodLogs, useFoodSetup, useLiftSessions } from './AppDataContext';
@@ -53,7 +54,6 @@ export const PHASES: { id: Phase; l: string; sub: string }[] = [
   { id: 'bulk', l: 'Bulk', sub: 'Gain faster' },
   { id: 'recomp', l: 'Recomp', sub: 'Same weight, better shape' },
 ];
-const PHASE_DELTA: Record<Phase, number> = { cut: -500, maintain: 0, leanbulk: 250, bulk: 450, recomp: -200 };
 
 export type MacroPreset = 'high' | 'balanced' | 'custom';
 export type MealKind = 'regular' | 'pre' | 'post' | 'snack';
@@ -212,6 +212,8 @@ export function proteinRef(demo: Demographics | null | undefined, goalWeightKg: 
   return (goalWeightKg ?? 0) > bmi ? { refKg: goalWeightKg as number, byGoal: true } : { refKg: bmi, byGoal: false };
 }
 
+export { PACE_PCT, phaseDelta } from './pace';
+
 export function dayTargets(plan: NutritionPlan, demo: Demographics | null | undefined, own: Goals): DayTargets {
   const maintenance = maintenanceOf(demo);
   const weightLb = demo?.weightKg ? demo.weightKg * LB : null;
@@ -220,7 +222,7 @@ export function dayTargets(plan: NutritionPlan, demo: Demographics | null | unde
     return { cal: own.cal, p: own.p, c: own.c, f: own.f, maintenance, delta, lbPerWeek: (delta * 7) / KCAL_PER_LB, projected: null, fromBody: false, floored: null, proteinCapped: null };
   }
 
-  let delta = PHASE_DELTA[plan.phase];
+  let delta = phaseDelta(plan.phase, weightLb);
   const goalLb = plan.goalWeightKg ? plan.goalWeightKg * LB : null;
   if (goalLb && plan.targetDate) {
     const days = Math.max(7, (new Date(plan.targetDate + 'T12:00:00').getTime() - Date.now()) / 86_400_000);
