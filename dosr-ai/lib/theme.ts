@@ -22,7 +22,12 @@ export const C = {
   violetDim: 'rgba(167,139,250,0.12)',
   violetLine: 'rgba(167,139,250,0.28)',
   cyan:      '#22d3ee',
-  white:     '#ffffff',
+  white:     '#ffffff',   // the old name of `ink` (D5 batch 1): kept until every reader moves (batch 2)
+  // D5 batch 1 (12-17), semantic tokens (vault WIKI/Dosr-AI/Paper-Theme-Plan.md):
+  ink:       '#ffffff',   // the strongest text: titles, numbers
+  onAccent:  '#070709',   // text on an accent fill: read colors.onAccent or inkOn(fill), never C.onAccent (fixed, wrong on red)
+  hair:      '255,255,255', // rgb of the faint lines: `rgba(${colors.hair},0.08)`
+  scrim:     'rgba(0,0,0,0.7)', // the overlay behind sheets and modals (= SCRIM)
   text:      '#dcdce0',
   // D5 batch 0 (12-17): both greys lifted to pass 4.5:1 as text on every surface (were #52525b 2.4:1 and
   // #71717a 3.8:1 on card). muted is now 5.0+ on bg/surface/card/cardHi/sub, mutedHi 6.6+.
@@ -206,6 +211,39 @@ export const ACCENTS: Record<string, Accent> = {
   steel:    { name: 'Steel',    base: '#94a3b8', hi: '#cbd5e1', rgb: '148,163,184', glow: 'rgba(148,163,184,0.35)', dim: 'rgba(148,163,184,0.12)', line: 'rgba(148,163,184,0.30)' },
 };
 
+// ── Paper's accents and Hand (D5 batch 1; read in 1.1.2) ─────────────────────────────────────────
+// The pickable six, darkened until they read as text on Paper and carry white text as a fill.
+const paperAccent = (name: string, base: string): Accent => {
+  const n = parseInt(base.slice(1), 16);
+  const rgb = `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+  return { name, base, hi: base, rgb, glow: `rgba(${rgb},0.30)`, dim: `rgba(${rgb},0.10)`, line: `rgba(${rgb},0.28)` };
+};
+export const ACCENTS_PAPER: Partial<Record<AccentKey, Accent>> = {
+  petrol: paperAccent('Petrol', '#0b7591'),
+  mulberry: paperAccent('Mulberry', '#be185d'),
+  lime: paperAccent('Lime', '#3f6212'), // C102: olive, the lab's #4d7c0f missed 4.5:1 on cardHi
+  azure: paperAccent('Azure', '#1a64c4'),
+  coral: paperAccent('Coral', '#b8402f'),
+  violet: paperAccent('Violet', '#6d28d9'),
+};
+/** The Hand's four colours on Paper (Water is C103's #0369a1). */
+export const PART_COLORS_PAPER = { dose: '#047857', lift: '#b91c1c', food: '#a14d06', water: '#0369a1' } as const;
+
+// WCAG contrast, for the on-accent ink (same rule as the nutrition kit's inkOn, kept here so plain code can use it).
+function lum(hex: string): number {
+  const n = parseInt(hex.replace('#', ''), 16);
+  if (Number.isNaN(n)) return 0.5;
+  const ch = (v: number) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * ch((n >> 16) & 255) + 0.7152 * ch((n >> 8) & 255) + 0.0722 * ch(n & 255);
+}
+export const contrastRatio = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+/** Text on a fill: white, or the look's dark ink, whichever reads better (on Dark that's C.bg, as kit inkOn). */
+export function onAccentFor(fill: string, p: Palette): string {
+  // A dark look's ink is its bg; a light look's is its ink, unless that ink is itself light (Light's is white).
+  const dark = lum(p.bg) < 0.2 ? p.bg : lum(p.ink) < 0.2 ? p.ink : '#18181b';
+  return contrastRatio(fill, '#ffffff') > contrastRatio(fill, dark) ? '#ffffff' : dark;
+}
+
 /** The accents a user can pick, in picker order: THE one list (E20; the final 1.1 set, E27).
  *  Change it here only. Emerald, Crimson, Amber and Cyan are domain colours now, not accents. */
 export const PICKABLE_ACCENTS = ['petrol', 'mulberry', 'lime', 'azure', 'coral', 'violet'] as const;
@@ -232,12 +270,31 @@ export type Theme = {
   surface: string;
   card: string;
   text: string;
+  /** D5 batch 1: the whole palette this look renders with (ThemeContext spreads it). */
+  palette: Palette;
 };
 
+/** Paper (his C87, 12-17): warm light, every text token ≥4.5:1 on bg, card and cardHi (lib/theme.check.ts).
+ *  Defined, not pickable: it opens in 1.1.2 (C101) once the fixed colours are swept (batches 3–6). */
+export const PAPER_PALETTE: Palette = {
+  ...C,
+  bg: '#f7f5f2', surface: '#ffffff', card: '#ffffff', cardHi: '#f2efea', border: '#e7e3dd', borderHi: '#d9d4cc', sub: '#efebe5',
+  white: '#1c1917', ink: '#1c1917', text: '#292524', mutedHi: '#57534e', muted: '#6b655f',
+  red: '#b91c1c', redDim: 'rgba(185,28,28,0.10)', redLine: 'rgba(185,28,28,0.28)',
+  amber: '#a14d06', amberDim: 'rgba(161,77,6,0.10)', amberLine: 'rgba(161,77,6,0.28)',
+  violet: '#6d28d9', violetDim: 'rgba(109,40,217,0.10)', violetLine: 'rgba(109,40,217,0.28)',
+  cyan: '#0369a1', // C103: Water goes bluer than the lab's #0e7490, away from Petrol
+  // em* is always replaced by the live accent (ThemeContext); Paper's default is its Petrol, never the Dark green.
+  em: '#0b7591', emHi: '#0b7591', emGlow: 'rgba(11,117,145,0.30)', emDim: 'rgba(11,117,145,0.10)', emLine: 'rgba(11,117,145,0.28)',
+  onAccent: '#ffffff', hair: '28,25,23', scrim: 'rgba(28,25,23,0.4)',
+};
+
+// Each look is the whole palette. Dark is C itself, so Dark renders exactly as before (theme.check.ts).
 export const THEMES: Record<string, Theme> = {
-  dark:     { name: 'Dark Premium', desc: 'The signature look',    bg: '#070709', surface: '#0e0e11', card: '#15151a', text: '#dcdce0' },
-  midnight: { name: 'Midnight',     desc: 'Deeper, OLED-friendly', bg: '#000000', surface: '#080808', card: '#101010', text: '#dcdce0' },
-  light:    { name: 'Light',        desc: 'Bright & clean',        bg: '#fafafa', surface: '#ffffff', card: '#f4f4f5', text: '#18181b' },
+  dark:     { name: 'Dark Premium', desc: 'The signature look',    bg: '#070709', surface: '#0e0e11', card: '#15151a', text: '#dcdce0', palette: C },
+  midnight: { name: 'Midnight',     desc: 'Deeper, OLED-friendly', bg: '#000000', surface: '#080808', card: '#101010', text: '#dcdce0', palette: { ...C, bg: '#000000', surface: '#080808', card: '#101010' } },
+  light:    { name: 'Light',        desc: 'Bright & clean',        bg: '#fafafa', surface: '#ffffff', card: '#f4f4f5', text: '#18181b', palette: { ...C, bg: '#fafafa', surface: '#ffffff', card: '#f4f4f5', text: '#18181b' } },
+  paper:    { name: 'Paper',        desc: 'Warm light',            bg: PAPER_PALETTE.bg, surface: PAPER_PALETTE.surface, card: PAPER_PALETTE.card, text: PAPER_PALETTE.text, palette: PAPER_PALETTE },
 };
 
 export type AccentKey = keyof typeof ACCENTS;
