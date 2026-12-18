@@ -16,6 +16,23 @@ export type Plan = 'annual' | 'monthly';
 
 // Maps RevenueCat introPrice.periodUnit (DAY/WEEK/MONTH/YEAR) to a display word.
 const UNIT_WORD: Record<string, string> = { DAY: 'day', WEEK: 'week', MONTH: 'month', YEAR: 'year' };
+const UNIT_DAYS: Record<string, number> = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 };
+type Intro = { price: number; periodUnit: string; periodNumberOfUnits: number } | null | undefined;
+/** A package's free intro offer in days; 0 = none (a paid intro is not a free trial). */
+const freeIntroDays = (i: Intro) => (i && i.price === 0 && i.periodNumberOfUnits && UNIT_DAYS[i.periodUnit] ? i.periodNumberOfUnits * UNIT_DAYS[i.periodUnit] : 0);
+
+/**
+ * Which plans the store gives a free trial (D7, C117: 7 days on the yearly plan only). The trial copy
+ * names only those plans, so "both start free" never shows when only one does. Read from the store's
+ * products, so a trial added to or taken off a plan in App Store Connect / Play flows through.
+ */
+export function trialPlansLine(on: { annual: boolean; monthly: boolean }, days: number, chargeDay: string): { eyebrow: string; lead: string } | null {
+  const end = `Cancel before ${chargeDay} and you pay nothing.`;
+  if (on.annual && on.monthly) return { eyebrow: `${days} days free on either plan`, lead: `Both start with ${days} days free. ${end}` };
+  if (on.annual) return { eyebrow: `${days} days free with Annual`, lead: `Annual starts with ${days} days free. ${end}` };
+  if (on.monthly) return { eyebrow: `${days} days free with Monthly`, lead: `Monthly starts with ${days} days free. ${end}` };
+  return null;
+}
 
 export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible: boolean; onClose: () => void; creatorCode?: string | null }) {
   const {
@@ -114,6 +131,9 @@ export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible:
     ? intro!.periodNumberOfUnits * ({ DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 } as Record<string, number>)[intro!.periodUnit]
     : null;
   const trialDays = trialPhrase ? introDays : null;
+  // Per plan (D7): which plans carry a free trial, and its length (the annual one first).
+  const trialOn = { annual: hasAnnual && freeIntroDays(annualPkg?.product.introPrice) > 0, monthly: hasMonthly && freeIntroDays(monthlyPkg?.product.introPrice) > 0 };
+  const offerDays = freeIntroDays(annualPkg?.product.introPrice) || freeIntroDays(monthlyPkg?.product.introPrice) || null;
   // For opening on the trial steps without a flash: a free intro exists and the
   // store hasn't said no (yet). Anything that charges or promises uses trialDays.
   const sid = selectedPkg?.product.identifier;
@@ -245,6 +265,8 @@ export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible:
     creatorOffer: !!creatorOption,
     trialDays,
     introDays,
+    trialOn,
+    offerDays,
     trialLikely,
     savePct,
     annualPerMonth,
