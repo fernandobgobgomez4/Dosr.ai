@@ -1556,7 +1556,6 @@ export default function Onboarding() {
     step === 'intro' ? 'Build my plan'
       : step === 'name' ? 'Build my plan'
         : step === 'building' ? 'See my plan'
-          : step === 'done' ? 'Continue'
             : 'Continue';
   const verifying = !session && !!pendingEmail;
   function onCta() {
@@ -1895,7 +1894,7 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
     // The same protein rule as dayTargets: 0.8 g/lb balanced, else 1.0 on a cut or recomp, 0.9 otherwise.
     const perLb = preset === 'balanced' ? 0.8 : phase === 'cut' || phase === 'recomp' ? 1.0 : 0.9;
     const wk = Math.abs(food.lbPerWeek);
-    const pace = metric ? `${(wk / LB_PER_KG).toFixed(1)} kg` : wk >= 0.95 ? '1 lb' : `${wk.toFixed(1)} lb`;
+    const pace = metric ? `${(wk / LB_PER_KG).toFixed(1)} kg` : `${wk.toFixed(1)} lb`;
     why.food = {
       title: `Where ${n0(food.cal)} comes from`,
       rows: [

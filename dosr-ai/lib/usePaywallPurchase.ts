@@ -48,7 +48,10 @@ export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible:
       ? selectedPkg?.product.subscriptionOptions?.find((o) => !o.isBasePlan && o.tags.some((g) => g.toLowerCase() === creatorCode.toLowerCase())) ?? null
       : null;
   // Its paid intro price (a free phase is the trial, said as one), with how long it lasts.
-  const creatorPhase = creatorOption?.pricingPhases.find((ph) => ph.price.amountMicros > 0 && ph !== creatorOption.fullPricePhase) ?? null;
+  // By position and value, never identity (the bridge hands back copies): the last phase is the full price,
+  // and an intro phase has a fixed number of cycles. None = free-trial-only or plain: the usual label.
+  const creatorPhase =
+    creatorOption?.pricingPhases.slice(0, -1).find((ph) => ph.price.amountMicros > 0 && ph.billingCycleCount != null) ?? null;
   const creatorSpan = creatorPhase
     ? (() => {
         const n = creatorPhase.billingPeriod.value * (creatorPhase.billingCycleCount ?? 1);
