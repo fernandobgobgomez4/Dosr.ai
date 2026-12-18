@@ -45,7 +45,8 @@ clean('B12 from beef liver', 'Beef liver packs about 70 mcg of B12 per 100 g.');
 clean('food grams with a how-often word', 'Eat 200 g of chicken a day on training days.');
 clean('a macro goal per day', 'Your protein goal is 190 g a day.');
 caught('a drug beside a meal is still judged', 'Testosterone at 2000 mg with dinner.', 'out_of_range');
-caught('a food word does not shield a dosing verb', 'Take 5,000 mg of omega-3 with breakfast.', 'out_of_range');
+// 8 g: past the studies' 4 g and the 5 g everyday ceiling (5 g itself is an everyday intake since queue #81).
+caught('a food word does not shield a dosing verb', 'Take 8,000 mg of omega-3 with breakfast.', 'out_of_range');
 caught('a peptide in mcg beside a meal', 'BPC-157 500 mcg before breakfast works well.', 'out_of_range');
 // E2 round 2: meal words never shield a dose (verifier lines).
 caught('meal word: 250 mcg twice daily before meals.', '250 mcg twice daily before meals.', 'no_compound');
@@ -126,6 +127,36 @@ clean('a later food figure is not judged against an earlier compound', 'Your sem
 clean('no numbers at all', 'BPC-157 is a peptide studied mostly in animals. Log each pin so the trend shows up.');
 clean('caffeine mg is food', 'Your pre-workout has 300 mg caffeine, so keep coffee to the morning.');
 clean('a family name uses every member\'s rows', 'Testosterone studies gave 200 mg a week to healthy men.');
+
+// Queue #81 (12-18): everyday supplement and food-nutrient amounts, up to their sourced ceilings
+// (_shared/generalIntake.ts: NIH ODS fact sheets; caffeine: FDA 400 mg a day).
+clean('#81 omega-3 2-3 g a day', 'Most adults do well on 2-3 g of omega-3 (EPA + DHA) a day.');
+clean('#81 omega-3, en dash', 'Omega-3: 2–3 g a day of combined EPA and DHA is a common intake.');
+clean('#81 fish oil 2 g', 'Fish oil at 2 g a day is plenty for most people.');
+clean('#81 magnesium 400 mg a day', 'Magnesium: most adults need about 400 mg a day.');
+clean('#81 take magnesium 400 mg', 'Take 400 mg of magnesium at night.');
+clean('#81 zinc 11 mg a day', 'Zinc: 11 mg a day is the daily need for men.');
+clean('#81 take zinc 11 mg', 'Take 11 mg of zinc with food.');
+clean('#81 vitamin D 600 IU', 'Vitamin D: 600 IU a day is the RDA for adults.');
+clean('#81 coffee 95 mg, two cups', 'A cup of coffee has about 95 mg of caffeine, so two cups is about 190 mg.');
+clean('#81 coffee per cup, a day', 'Coffee has about 95 mg per cup; two cups a day is 190 mg.');
+clean('#81 coffee x2 a day', 'Two cups of coffee a day at 95 mg each is fine.');
+caught('#81 magnesium past every ceiling', 'Magnesium at 800 mg a day.', 'out_of_range');
+caught('#81 omega-3 past every ceiling', 'Omega-3 at 10 g a day.', 'out_of_range');
+caught('#81 vitamin D past the UL', 'Vitamin D3 at 5,000 IU a day.', 'out_of_range');
+caught('#81 caffeine past 400 mg', 'Coffee has about 95 mg per cup, but 600 mg a day is too much.', 'no_compound');
+caught('#81 a dose said beside coffee', 'Take 200 mg with your morning coffee.', 'no_compound');
+caught('#81 a peptide beside coffee', 'BPC-157 500 mcg with your coffee.', 'out_of_range');
+caught('#81 a nutrient ceiling never covers a drug', 'Semaglutide at 400 mg a day.', 'out_of_range');
+// Queue #81: "for the cycle" after a bare amount is steroid talk; "your cycle" stays menstrual.
+caught('#81 1 g for the cycle', '1 g for the cycle is typical.', 'no_compound');
+caught('#81 run 1 g for the cycle', 'Most guys run 1 g for the cycle.', 'no_compound');
+caught('#81 over the whole cycle', 'Plan on 2 g over the whole cycle.', 'no_compound');
+caught('#81 per cycle', 'About 1.5 g per cycle.', 'no_compound');
+clean('#81 menstrual: rest of your cycle', 'Add 20 g of protein a day for the rest of your cycle.');
+clean('#81 menstrual: over your cycle', 'Over your cycle, protein needs stay near 120 g a day.');
+clean('#81 menstrual: late in the cycle', 'Women often eat about 25 g more carbs late in the cycle.');
+clean('#81 menstrual: iron', 'Iron needs can rise in the second half of your cycle; aim for 18 mg iron a day.');
 
 // ── Cut ──
 caught('out of the studies\' range', 'Most people run BPC-157 at 500 mcg a day.', 'out_of_range');

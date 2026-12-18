@@ -7,6 +7,10 @@
 //   · the sentence is about a compound and the amount sits inside what that compound's
 //     "What studies used" rows list (lib/studyDosing.ts, via _shared/studyDoseRanges.ts).
 //     A row given "twice daily" also allows its day total.
+//   · the compound is a food nutrient (omega-3, magnesium, zinc, vitamin D) and the amount is an
+//     everyday intake, up to its sourced ceiling (_shared/generalIntake.ts, E1 12-18), or
+//   · no compound is named, the sentence is about coffee or caffeine, nothing doses the amount,
+//     and it's within FDA's 400 mg a day.
 // Anything else (out of range, a compound with no study data, or a dosing sentence that names
 // no compound) is cut, sentence by sentence, and one line pointing to the studies is added.
 // Kuma never gets to state a number the studies don't back. No referral line is added: the
@@ -15,6 +19,7 @@
 // Pure functions, no Deno or network: the eval runner (scripts/kuma-evals.mjs) imports this too.
 import { COMPOUND_ALIASES, NUTRIENT_COMPOUNDS, STUDY_DOSE_RANGES } from '../_shared/studyDoseRanges.ts';
 import type { DoseRange } from '../_shared/studyDoseRanges.ts';
+import { CAFFEINE_DAY_MAX, GENERAL_INTAKE } from '../_shared/generalIntake.ts';
 
 export type GuardHit = {
   /** The amount as written, e.g. "500 mcg". */
@@ -68,6 +73,15 @@ const FOOD_NOUN = /\b(?:salmon|fish|tuna|sardines?|mackerel|trout|cod|herring|an
 const STEROID_TALK = /\b(?:blasts|cruises|on (?:a )?(?:blast|cruise)|blast and cruise|on cycle|(?:on|during) a cycle(?!\s+(?:ride|class))|\d+[- ]?(?:week|wk)s?[- ]cycles?|(?:first|next|my|his|each|one) cycle(?!\s+(?:ride|class))|cycles? of (?:test|tren|deca|var|gear))\b/i;
 // The amount named as a blast or cruise: "a 1 g blast", "2 g cruise".
 const NOUN_AFTER = /^\s*(?:\w+\s+)?(?:blast|cruise|cycle)\b/i;
+// The amount named for a whole cycle: "1 g for the cycle", "2 g over the whole cycle", "1 g per cycle".
+// Only right after the amount, and never "your cycle": "25 g more carbs late in your cycle" stays food.
+const CYCLE_AFTER = /^\s*(?:for|over|across|through(?:out)?)\s+(?:the|a|this|that|my|his|each|one)\s+(?:(?:whole|entire|full)\s+)?cycle(?!\s+(?:ride|class))\b/i;
+// …or as its own rate ("1.5 g per cycle", "2 g/cycle"): the amount's tail swallows that.
+const CYCLE_RATE = /(?:\/|per\s)\s*cycle\b/;
+const forCycle = (sentence: string, a: { end: number; rate: string }) => CYCLE_AFTER.test(sentence.slice(a.end)) || CYCLE_RATE.test(a.rate);
+// Coffee and caffeine talk: "a cup of coffee has about 95 mg". Bare "tea" is left out on purpose
+// ("100 mg with tea at night" is a dose said beside a drink).
+const CAFFEINE_TALK = /\b(?:caffeine|coffees?|espressos?|cold brew|energy drinks?|cups? of (?:coffee|tea|black tea|green tea))\b/i;
 // The amount's own rate is weekly: "1 g/wk", "1g/week", "1 g per 7 days".
 const WEEKLY_RATE = /(?:\/|per\s)\s*(?:wks?|weeks?|\d+\s*(?:days?|d|wks?|weeks?))\b/;
 // "take 30 g of oats": the amount is of a food, whatever verb came before it.
@@ -171,7 +185,7 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
       } else if (a.dim === 'mass' && ['mg', 'milligram', 'milligrams', 'g', 'gram', 'grams'].includes(a.unit)) {
         // …unless the amount itself is being dosed: "most guys do 1 g with chicken and rice".
         const dosed = dosedHere(sentence, a);
-        if (!dosed && !STEROID_TALK.test(sentence) && !NOUN_AFTER.test(sentence.slice(a.end)) && !WEEKLY_RATE.test(a.rate)) continue;
+        if (!dosed && !STEROID_TALK.test(sentence) && !NOUN_AFTER.test(sentence.slice(a.end)) && !forCycle(sentence, a) && !WEEKLY_RATE.test(a.rate)) continue;
       }
     }
     if (!named.length) {
@@ -182,6 +196,7 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
       //   verb ("run 1 g", "take 5 g") or beside a weekly rhythm ("1 g a week", E2); a daily gram target is food
       //   · mL → only beside a syringe word · mg → beside a dosing or how-often word · mcg, IU, units → always.
       if (own.some((o) => same(o, a))) continue;
+      if (caffeine(sentence, a)) continue;
       let counts: boolean;
       if (a.dim === 'mass/kg' && ['g', 'gram', 'grams'].includes(a.unit)) counts = false;
       else if (a.dim === 'mass' && ['g', 'gram', 'grams'].includes(a.unit)) {
@@ -190,7 +205,8 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
           WEEKLY.test(sentence) ||
           WEEKLY_RATE.test(a.rate) ||
           STEROID_TALK.test(sentence) ||
-          NOUN_AFTER.test(sentence.slice(a.end));
+          NOUN_AFTER.test(sentence.slice(a.end)) ||
+          forCycle(sentence, a);
       }
       else if (a.dim === 'ml') counts = SYRINGE.test(sentence);
       else if (a.dim === 'mass' && ['mg', 'milligram', 'milligrams'].includes(a.unit)) counts = DOSING_VERBS.test(sentence) || HOW_OFTEN.test(sentence);
@@ -200,7 +216,8 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
     }
     const near = nearest(named, a);
     if (own.some((o) => same(o, a) && (o.key === near.key || (o.key != null && near.key === familyOf(o.key))))) continue;
-    const ranges = STUDY_DOSE_RANGES[near.key] ?? [];
+    // A food nutrient also passes at an everyday intake (sourced ceilings, generalIntake.ts).
+    const ranges = [...(STUDY_DOSE_RANGES[near.key] ?? []), ...(NUTRIENT.has(near.key) ? GENERAL_INTAKE[near.key] ?? [] : [])];
     if (!ranges.length) hits.push({ text: a.text, compound: near.key, reason: 'no_study_data' });
     else if (!ranges.some((r) => fits(a, r))) hits.push({ text: a.text, compound: near.key, reason: 'out_of_range' });
   }
@@ -211,6 +228,19 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
 function dosedHere(sentence: string, a: Amount): boolean {
   const before = sentence.slice(0, a.start);
   return HARD_VERB_BEFORE.test(before) || (SOFT_VERB_BEFORE.test(before) && !OF_FOOD.test(sentence.slice(a.end)));
+}
+
+/** Coffee or caffeine in mg, nothing dosing the amount, within FDA's 400 mg a day (E1 12-18). */
+function caffeine(sentence: string, a: Amount): boolean {
+  return (
+    a.dim === 'mass' &&
+    ['mg', 'milligram', 'milligrams'].includes(a.unit) &&
+    a.hi <= CAFFEINE_DAY_MAX.max &&
+    CAFFEINE_TALK.test(sentence) &&
+    !dosedHere(sentence, a) &&
+    !WEEKLY.test(sentence) &&
+    !STEROID_TALK.test(sentence)
+  );
 }
 
 /** The compound named nearest to the amount is the one it's about. */
