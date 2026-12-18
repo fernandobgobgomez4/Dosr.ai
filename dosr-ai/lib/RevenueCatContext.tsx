@@ -24,6 +24,7 @@ import Purchases, {
   type CustomerInfo,
   type PurchasesOfferings,
   type PurchasesPackage,
+  type SubscriptionOption,
 } from 'react-native-purchases';
 import { useSession } from './SessionContext';
 import { proTrial, type ProTrial } from './proTrial';
@@ -136,7 +137,8 @@ type RevenueCatValue = {
   offeringsError: boolean;
   // Re-fetch the offerings (Retry on the paywall's error state).
   refreshOfferings: () => Promise<void>;
-  purchasePackage: (pkg: PurchasesPackage) => Promise<PurchaseResult>;
+  /** `option` (Android only): a Play offer on this package's plan, e.g. a creator's (E6), bought in its place. */
+  purchasePackage: (pkg: PurchasesPackage, option?: SubscriptionOption | null) => Promise<PurchaseResult>;
   restorePurchases: () => Promise<PurchaseResult>;
   // App-wide paywall visibility. A single <Paywall> is rendered at the root and
   // reads `paywallVisible`; any screen opens it via presentPaywall(). Kept here
@@ -472,13 +474,13 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
     }
   }, [configured]);
 
-  const purchasePackage = useCallback(async (pkg: PurchasesPackage): Promise<PurchaseResult> => {
+  const purchasePackage = useCallback(async (pkg: PurchasesPackage, option?: SubscriptionOption | null): Promise<PurchaseResult> => {
     if (!purchasesAvailable) return { ok: false, reason: 'not_loaded', message: NOT_LOADED_MSG };
     // The sheet that sold it, read before the store's own sheet (the close can't land until after).
     const { variant, placement } = getOpenPaywall();
     try {
       track('purchase_started', { plan: pkg.packageType, variant, placement, step: getOpenPaywall().step });
-      const { customerInfo: info } = await Purchases.purchasePackage(pkg);
+      const { customerInfo: info } = option ? await Purchases.purchaseSubscriptionOption(option) : await Purchases.purchasePackage(pkg);
       setCustomerInfo(info);
       track('purchase', { result: 'ok', plan: pkg.packageType, variant, placement });
       return { ok: true };

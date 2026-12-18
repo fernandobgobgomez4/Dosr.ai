@@ -19,6 +19,7 @@ import { roundWeight } from '../../lib/plates';
 import { GymModeCard } from '../../components/gym/GymModeCard';
 import { CardioSheet } from '../../components/lifts/CardioSheet';
 import { Btn } from '../../components/nutrition/kit';
+import { FirstOpenAsk } from '../../components/FirstOpenAsk';
 
 type Sort = 'recent' | 'improved' | 'az';
 
@@ -112,6 +113,9 @@ export default function TrackedLiftsScreen() {
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1.1, textTransform: 'uppercase' }}>Your lifts</Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.84, lineHeight: 31, marginTop: SPACE.xs }}>Tracked lifts</Text>
         </View>
+
+        {/* E6: setup no longer asks lifting level or gym/home; this page asks once. */}
+        <FirstOpenAsk ask="lift" />
 
         {/* Gym Mode: split, settings and the week (11-17). Tracked lifts below are unchanged. */}
         <GymModeCard />

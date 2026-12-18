@@ -1,20 +1,25 @@
-// "Got a creator code?" on the onboarding welcome screen (D1, 12-17). Quiet by default: one link
-// under the name field. Tapped, it opens a code box + Add, the same row InviteCard uses. A live
-// code turns into one line, "Supporting @alex. Your price doesn't change." It never blocks
-// "Let's go": the code is optional and is checked when Add is tapped. A code typed but never
-// added is kept unchecked when the step goes (unless a checked one is already kept); the server
-// files it only if it's live.
-// The code waits on the phone until there's an account (lib/creatorCode.ts files it).
+// "Have a creator code?" on the Pro sheet (D1, 12-17; moved off the welcome screen in E6 / C96).
+// Quiet by default: one link. Tapped, it opens a code box + Add, the same row InviteCard uses. A live
+// code is recorded (on the phone, PostHog, RevenueCat; filed on the account now if signed in, else
+// at sign-in), then the store takes over: iOS opens Apple's offer-code sheet, where the creator's
+// App Store offer code is redeemed; Android buys the creator's Play offer if one is tagged with the
+// code (the sheet's Subscribe button says so). The app never sets a price itself (Apple 3.1.1).
+// A code typed but never added is kept unchecked when the sheet goes; the server files it only if live.
 import React, { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { AppTextInput, fieldStyle } from '../Input';
 import { useTheme } from '../../lib/ThemeContext';
+import { useLocalUserId } from '../../lib/localUserId';
+import { useSession } from '../../lib/SessionContext';
 import { haptic } from '../../lib/haptics';
 import { RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE, fonts } from '../../lib/theme';
 import {
+  fileCreatorCodeNow,
+  getPendingCreatorCode,
   getPendingCreatorHandle,
+  presentAppleCodeSheet,
   keepUncheckedCreatorCode,
   lookupCreatorCode,
   normalizeCreatorCode,
@@ -25,8 +30,13 @@ const BAD = "That code isn't active. Check the spelling with the creator.";
 const SHAPE = 'Codes are 3 to 20 letters and numbers, like ALEX.';
 const OFFLINE = "Couldn't check the code. Check your connection and try again.";
 
-export function CreatorCodeField() {
+/** `onCode`: the live code once added (or already kept on this phone), so the sheet can look for its Play offer. */
+export function CreatorCodeField({ onCode }: { onCode?: (code: string) => void }) {
   const { colors } = useTheme();
+  const { session } = useSession();
+  const { userId } = useLocalUserId();
+  const onCodeRef = useRef(onCode);
+  onCodeRef.current = onCode;
   const [open, setOpen] = useState(false);
   const [entry, setEntry] = useState('');
   const [busy, setBusy] = useState(false);
@@ -39,12 +49,14 @@ export function CreatorCodeField() {
   useEffect(() => {
     let live = true;
     getPendingCreatorHandle().then((h) => live && h && setHandle(h));
+    // A code kept from before: the sheet still looks for its Play offer.
+    getPendingCreatorCode().then((c) => live && c && onCodeRef.current?.(c));
     return () => {
       live = false;
     };
   }, []);
 
-  // Typed but never added (they tapped "Let's go" instead): keep it when the welcome step goes, so
+  // Typed but never added (they closed the sheet instead): keep it when the field goes, so
   // the creator still gets credit. The server files it only if it's a live code.
   const entryRef = useRef('');
   const addedRef = useRef(false);
@@ -81,6 +93,11 @@ export function CreatorCodeField() {
     await setPendingCreatorCode(code, r.handle);
     setHandle(r.handle);
     setOpen(false);
+    onCode?.(code);
+    // Signed in: the account gets it now. Signed out: it waits on the phone for sign-in.
+    if (session) void fileCreatorCodeNow(userId);
+    // iOS: Apple's sheet, where the creator's offer code is redeemed (a beat, so the line lands first).
+    if (Platform.OS === 'ios') setTimeout(() => void presentAppleCodeSheet(code), 600);
   };
 
   if (handle && !open) {
@@ -93,8 +110,9 @@ export function CreatorCodeField() {
         style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 44, marginTop: SPACE.sm }}
       >
         <Icon name="check" size={14} color={colors.em} strokeWidth={2.2} />
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.caption, flex: 1, color: colors.mutedHi }}>
-          Supporting <Text style={{ color: colors.white, fontFamily: fonts.semibold }}>{handle}</Text>. Your price doesn&apos;t change.
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, flex: 1, color: colors.mutedHi }}>
+          Supporting <Text style={{ color: colors.white, fontFamily: fonts.semibold }}>{handle}</Text>.
+          {Platform.OS === 'ios' ? ' If they have an offer, enter their code in Apple’s box.' : ' Any offer they have shows on Subscribe.'}
         </Text>
       </Pressable>
     );
@@ -107,10 +125,10 @@ export function CreatorCodeField() {
         feel="dim"
         hitSlop={8}
         accessibilityRole="button"
-        style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: SPACE.xs }}
+        style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center' }}
       >
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.em }}>
-          Got a creator code?
+          Have a creator code?
         </Text>
       </Pressable>
     );
@@ -136,7 +154,7 @@ export function CreatorCodeField() {
           onSubmitEditing={add}
           invalid={!!error}
           accessibilityLabel="Creator code, optional"
-          style={{ ...fieldStyle(colors), flex: 1, minWidth: 0, minHeight: 44, fontFamily: fonts.mono, letterSpacing: 1.5 }}
+          style={{ ...fieldStyle(colors), flex: 1, minWidth: 0, minHeight: 44, fontFamily: fonts.semibold, letterSpacing: 1 }}
         />
         <Pressable
           onPress={add}
@@ -160,8 +178,8 @@ export function CreatorCodeField() {
           </Text>
         </Pressable>
       </View>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.caption, color: error ? colors.amber : colors.muted }}>
-        {error || 'From a creator you follow. It supports them and never changes your price.'}
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: error ? colors.amber : colors.mutedHi }}>
+        {error || 'From a creator you follow. It supports them.'}
       </Text>
     </View>
   );

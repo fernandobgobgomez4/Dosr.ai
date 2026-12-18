@@ -142,8 +142,28 @@ export function useOnboardingPaywall() {
     presentPaywall('onboarding', { placement: 'plan_rows' });
   }, [ready, shown, userId, setPendingAt, setAfterVerify, setAfterLogAt, setShown, budget, presentPaywall]);
 
+  /**
+   * Onboarding v2 (E6, C91): right after Your plan, the sheet opens once, soft ("Start on free" closes it).
+   * It counts as their onboarding sheet and today's automatic one, so their first log stays quiet.
+   * Returns false when it won't open (shown before, Pro, or not loaded yet): onboarding moves on.
+   */
+  const openAfterPlan = useCallback((): boolean => {
+    if (!ready || shown || isPro) return false;
+    const runKey = scopedKey('onboardingPaywallShown', userId);
+    if (offeredThisRun.has(runKey)) return false;
+    offeredThisRun.add(runKey);
+    setPendingAt(0);
+    setAfterVerify(false);
+    setAfterLogAt(0);
+    setShown(true);
+    budget.spend();
+    track('onboarding_paywall', { placement: 'after_plan' });
+    presentPaywall('onboarding', { placement: 'after_plan' });
+    return true;
+  }, [ready, shown, isPro, userId, setPendingAt, setAfterVerify, setAfterLogAt, setShown, budget, presentPaywall]);
+
   const pending = ready && !shown && pendingAt > 0 && Date.now() - pendingAt < PENDING_FOR_MS;
   // firstLogSince = when they left The Deal (ms) while the first-log offer waits, else 0.
   const firstLogSince = ready && !shown ? afterLogAt : 0;
-  return { ready, offer, openFromPlan, defer, deferUntilVerified, deferUntilFirstLog, pending, verifyPending: ready && !shown && afterVerify, firstLogSince };
+  return { ready, offer, openFromPlan, openAfterPlan, defer, deferUntilVerified, deferUntilFirstLog, pending, verifyPending: ready && !shown && afterVerify, firstLogSince };
 }

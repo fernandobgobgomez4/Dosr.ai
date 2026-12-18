@@ -1,7 +1,15 @@
 // Creator codes (D1, 12-17). A creator Alex works with gives their audience a code (ALEX). A new
-// user types it on the onboarding welcome screen; it never changes the price and never unlocks
-// anything (research: vault WIKI/Dosr-AI/Creator-Codes-Research.md, Apple 3.1.1). It exists so
-// we know which creator brought which installs, accounts, logs and paid users.
+// user types it on the Pro sheet ("Have a creator code?", moved there from the welcome screen, E6 /
+// C96). The app itself never changes a price or unlocks anything (Apple 3.1.1, research: vault
+// WIKI/Dosr-AI/Creator-Codes-Research.md): a discount is the store's own. On iOS a live code opens
+// Apple's offer-code sheet, where the creator's App Store offer code (same name) is redeemed; on
+// Android a Play offer tagged with the code is bought in place of the base plan
+// (lib/usePaywallPurchase). Either way it tells us which creator brought which installs, accounts,
+// logs and paid users.
+//
+// Never signed in (Save your plan's "Not now"): the code still waits on the phone, PostHog carries it,
+// and RevenueCat's anonymous customer is tagged with it the moment it's added, so a purchase made
+// before (or without) an account still credits the creator in RevenueCat.
 //
 // Before an account exists the code waits on the phone (AsyncStorage). It reaches the account
 // two ways, whichever comes first: email sign-up carries it in the sign-up metadata (migration
@@ -50,6 +58,7 @@ export async function setPendingCreatorCode(code: string, handle: string): Promi
   } catch {}
   setCreatorProperty(code);
   track('creator_code', { result: 'entered', code });
+  await tagRevenueCat(code);
 }
 
 /**
@@ -95,6 +104,29 @@ async function tagRevenueCat(code: string) {
     if (await Purchases.isConfigured()) await Purchases.setAttributes({ creator_code: code });
   } catch {
     // not configured yet (dev/web): the next launch tags it
+  }
+}
+
+/**
+ * A code added on the Pro sheet while signed in: file it now (creator_redeem), not at the next launch.
+ * Signed out, it waits for the account (settleCreatorCode at sign-in, or the email sign-up's metadata).
+ */
+export async function fileCreatorCodeNow(userId: string | null): Promise<void> {
+  if (!userId) return;
+  settledFor = null;
+  await settleCreatorCode(userId);
+}
+
+/** iOS: Apple's own offer-code sheet, where the creator's App Store offer code is redeemed. Best effort. */
+export async function presentAppleCodeSheet(code: string): Promise<boolean> {
+  if (Platform.OS !== 'ios') return false;
+  try {
+    if (!(await Purchases.isConfigured())) return false;
+    await Purchases.presentCodeRedemptionSheet();
+    track('creator_code', { result: 'redeem_sheet', code });
+    return true;
+  } catch {
+    return false;
   }
 }
 

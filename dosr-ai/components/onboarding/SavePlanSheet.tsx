@@ -11,6 +11,11 @@
 // E18 (D14 lab HACNxsZJPe8NGKGgqJgora, his pick P1): "Keep your plan", with the plan's four numbers
 // (PlanStrip) so the ask names what it keeps, and "Free" up front. The real Apple / Google buttons.
 //
+// "Not now" (C92 / C110, E6 12-17): a clear way past it. It makes an anonymous account (lib/anonAuth.ts)
+// that the plan is saved onto, and they go into the app; Apple, Google or email save it later.
+// `onNotNow` resolves to an error to show, or null once it's on its way. `onClose` (the ✕, the disclaimer link) only
+// closes the sheet over Your plan.
+//
 // `onAccount` runs once an account exists (a session, or an email sign-up waiting on its link);
 // app/onboarding.tsx then saves the plan onto it and carries on to where they were headed.
 import React, { useState } from 'react';
@@ -31,7 +36,7 @@ import { haptic } from '../../lib/haptics';
 import { clearPendingInviteCode, getPendingInviteCode, normalizeInviteCode, redeemInviteCode } from '../../lib/referrals';
 import { fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 
-export function SavePlanSheet({ onClose, onAccount }: { onClose: () => void; onAccount: () => void }) {
+export function SavePlanSheet({ onClose, onAccount, onNotNow }: { onClose: () => void; onAccount: () => void; onNotNow?: () => Promise<string | null> }) {
   const { colors } = useTheme();
   const router = useRouter();
   const emailSignUp = useEmailSignUp('save_plan');
@@ -177,6 +182,35 @@ export function SavePlanSheet({ onClose, onAccount }: { onClose: () => void; onA
         >
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.mutedHi }}>Use email instead</Text>
         </Pressable>
+      )}
+      {onNotNow && (
+        <Pressable
+          onPress={async () => {
+            if (busy) return;
+            haptic('light');
+            setError('');
+            setBusy(true);
+            // Under the agree line: continuing is the acceptance, as with Apple, Google or email.
+            setDisclaimerAccepted(true);
+            const err = await onNotNow();
+            setBusy(false);
+            if (err) {
+              if (!disclaimerAccepted) setDisclaimerAccepted(false);
+              setError(err);
+            }
+          }}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityHint="Goes into the app. Save your plan with Apple, Google or email later in Settings."
+          style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white }}>{busy ? 'One sec…' : 'Not now'}</Text>
+        </Pressable>
+      )}
+      {!emailOpen && !!error && (
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.red, fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.semibold, textAlign: 'center' }}>
+          {error}
+        </Text>
       )}
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 17, color: colors.mutedHi, fontFamily: fonts.regular, textAlign: 'center' }}>
         By continuing you agree to the{' '}

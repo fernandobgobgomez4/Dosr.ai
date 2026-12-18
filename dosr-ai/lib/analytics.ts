@@ -39,6 +39,7 @@ export type PaywallPlacement =
   | 'after_food_plan'
   | 'after_verify'
   | 'plan_rows' // a tap on Your plan's "Pro adds to this plan" (12-06, paywall-after-plan lab, option B)
+  | 'after_plan' // right after Your plan, soft (onboarding v2, E6 / C91, 12-17)
   | 'first_dose'
   | 'milestone_meal'
   | 'milestone_workout'
@@ -71,6 +72,16 @@ type Events = {
   // as a screen ('sheet/gym_mode', 'sheet/log_dose', 'sheet/kuma_closet'). Sent once per change.
   screen_view: { screen: string };
   onboarding_step: { step: string; index: number };
+  // Onboarding v2 (E6, C99): each screen as it comes on (its id, its place in their flow, its chapter
+  // 0-3 or null), and each one answered (skipped = Skip took it, with defaults). Never an answer.
+  onboarding_step_viewed: { step: string; index: number; chapter: number | null };
+  onboarding_step_answered: { step: string; skipped: boolean };
+  // Save your plan's "Not now" (C92): into the app with the plan kept on this phone.
+  save_plan_skipped: undefined;
+  // Home's one "Save your progress" card for an anonymous account a week in (C110).
+  save_progress_nudge: { action: 'save' | 'later' };
+  // First-open questions (onboarding v2 moved them out of setup): which one, and answered or put off.
+  first_open_ask: { ask: 'food' | 'lift' | 'where' | 'cmpd'; result: 'answered' | 'later' };
   onboarding_done: undefined;
   paywall_shown: { variant: string; placement: PaywallPlacement };
   // step = the trial flow's step on screen when they closed it (0 safety, 1 reminder, 2 plans;
@@ -82,7 +93,7 @@ type Events = {
   // placement): right after their first log (12-03, option B; 'after_deal' before that), on a Home
   // 48 hours after The Deal with no log, after the food builder saves, or on the first Home after an
   // email confirm. Fires alongside paywall_shown { variant: 'onboarding' }.
-  onboarding_paywall: { placement: 'after_first_log' | 'no_log_48h' | 'after_food_plan' | 'after_verify' | 'plan_rows' };
+  onboarding_paywall: { placement: 'after_first_log' | 'no_log_48h' | 'after_food_plan' | 'after_verify' | 'plan_rows' | 'after_plan' };
   // variant + placement = the sheet that was open when they bought ('unknown' if none was).
   purchase: { result: 'ok' | 'cancelled' | 'failed'; plan: string; variant: string; placement: PaywallPlacement };
   // A plan's buy button tapped, before the store's own sheet (D20): started vs purchase = the store's drop.
@@ -100,7 +111,7 @@ type Events = {
   paywall_view: { variant: string; placement: PaywallPlacement; step: number; stepped: boolean };
   restore: { result: 'ok' | 'none' | 'cancelled' | 'failed' };
   // Account created / signed in (C4 #23): which screen, which way in, how it ended. No address, ever.
-  auth: { screen: 'sign_up' | 'sign_in' | 'save_plan'; method: 'email' | 'apple' | 'google'; result: 'ok' | 'cancelled' | 'failed' };
+  auth: { screen: 'sign_up' | 'sign_in' | 'save_plan' | 'save_progress'; method: 'email' | 'apple' | 'google' | 'anonymous'; result: 'ok' | 'cancelled' | 'failed' };
   log_added: { kind: 'dose' | 'lift' | 'meal' };
   // Profile › Send feedback tapped (the mail app may or may not open).
   feedback_opened: undefined;
@@ -117,7 +128,8 @@ type Events = {
   push_registered: { platform: 'ios' | 'android' };
   // Creator codes (D1, 12-17): a live code typed on the welcome screen ('entered'), then filed on the
   // account ('filed'). The code is a creator's public marketing label (ALEX), not a health value.
-  creator_code: { result: 'entered' | 'filed'; code: string };
+  // 'redeem_sheet' = Apple's offer-code sheet opened for it (iOS); 'play_offer' = the creator's Play offer found (Android).
+  creator_code: { result: 'entered' | 'filed' | 'redeem_sheet' | 'play_offer'; code: string };
   gym_mode: { action: 'start' | 'finish' | 'end_early' | 'end_empty' | 'swap' | 'split_saved' | 'undo_set' | 'reorder_today' | 'reorder_plan' | 'fix_set' | 'level_set'; level?: 0 | 1 | 2 };
 };
 

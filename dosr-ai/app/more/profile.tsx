@@ -71,13 +71,15 @@ import { DEFAULT_PLAN, NUTRITION_PLAN_KEY, dayTargets, type NutritionPlan } from
 import { EMPTY_PROFILE, type Profile as OnboardingProfile } from '../../lib/profile';
 import { EMPTY_KITCHEN, KITCHEN_KEY, type Kitchen } from '../../lib/kitchen';
 import { type SiteRotation } from '../../lib/siteRotation';
-import { useOnAccent } from '../../components/nutrition/kit';
+import { Btn, useOnAccent } from '../../components/nutrition/kit';
 import { currentAppVersion } from '../../lib/appRelease';
 import * as Updates from 'expo-updates';
 import * as Application from 'expo-application';
 import * as Device from 'expo-device';
 import * as Clipboard from 'expo-clipboard';
 import { track } from '../../lib/analytics';
+import { useIsAnonymous } from '../../lib/anonAuth';
+import { SaveProgressSheet, usePendingSaveEmail } from '../../components/SaveProgressSheet';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 // Uppercase card-section label with the short accent rule — the web `label()`
@@ -706,6 +708,10 @@ export default function ProfileScreen() {
   const [, setPendingEmail] = usePendingEmail();
 
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+  // E6 / C110: an anonymous account ("Not now" on Save your plan) is saved from here; its sign-out warns.
+  const anon = useIsAnonymous();
+  const [saveEmail] = usePendingSaveEmail();
+  const [saveOpen, setSaveOpen] = useState(false);
   const [dataOpen, setDataOpen] = useState(false); // Y1: Your data opens in place
   // The sheet stays up while the sign-out runs, and a second tap does nothing (S1).
   const [signingOut, setSigningOut] = useState(false);
@@ -1210,6 +1216,14 @@ export default function ProfileScreen() {
           <ListRow icon="msg" title="Send feedback" colors={colors} last onPress={() => void sendFeedback()} />
         </View>
 
+        {/* E6 / C110: an anonymous account's save, or the password still to set after the email link. */}
+        {(anon || !!saveEmail) && (
+          <View style={{ ...card, paddingVertical: 0, paddingHorizontal: 0, overflow: 'hidden' }}>
+            <ListRow icon="shield" title={anon ? 'Save your progress' : 'Set a password'} value={anon ? (saveEmail ? 'Link sent' : 'Not saved yet') : undefined} last colors={colors} onPress={() => { haptic('light'); setSaveOpen(true); }} />
+          </View>
+        )}
+        {saveOpen && <SaveProgressSheet onClose={() => setSaveOpen(false)} />}
+
         {/* Sign out and delete: last, together, red text, not big buttons. */}
         <View style={{ ...card, paddingVertical: 0, paddingHorizontal: 0, overflow: 'hidden' }}>
           <ListRow icon="arrowR" title="Sign out" danger colors={colors} onPress={() => { haptic('light'); setShowSignOutConfirm(true); }} />
@@ -1500,7 +1514,7 @@ export default function ProfileScreen() {
                   textAlign: 'center',
                 }}
               >
-                Sign out of {providerLabel}?
+                {anon ? 'Sign out and lose your progress?' : `Sign out of ${providerLabel}?`}
               </Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
@@ -1512,11 +1526,23 @@ export default function ProfileScreen() {
                   maxWidth: 300,
                 }}
               >
-                Your data stays in your account and on this phone. Sign back in any time to pick
-                up where you left off.
+                {anon
+                  ? 'This account isn’t saved to Apple, Google or an email, so there’s no way back into it. Signing out loses everything on it. Save it first.'
+                  : 'Your data stays in your account and on this phone. Sign back in any time to pick up where you left off.'}
               </Text>
             </View>
             <View style={{ gap: SPACE.sm }}>
+              {anon && (
+                <Btn
+                  label="Save it first"
+                  onPress={() => {
+                    setShowSignOutConfirm(false);
+                    setSaveOpen(true);
+                  }}
+                  kind="primary"
+                  size="lg"
+                />
+              )}
               <Pressable
                 onPress={doSignOut}
                 disabled={signingOut}

@@ -37,6 +37,7 @@ import { FIRST_LOG_WAIT_MS, useOnboardingPaywall } from '../../lib/useOnboarding
 import { useUpdateCardUp } from '../../components/UpdateNudge';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner';
+import { SaveProgressNudge } from '../../components/SaveProgressNudge';
 import { StreakDetailModal } from '../../components/StreakFlame';
 import { StreakChip } from '../../components/home/StreakChip';
 import { SyncChip } from '../../components/home/SyncChip';
@@ -941,6 +942,7 @@ export default function HomeScreen() {
         {/* Unconfirmed-email nudge — renders only while signed in with an
             unverified email; auto-clears once verified. */}
         {profileReady && !firstLogMoment && <VerifyEmailBanner />}
+        {profileReady && !firstLogMoment && <SaveProgressNudge />}
 
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base)}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>

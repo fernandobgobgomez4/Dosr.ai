@@ -52,7 +52,9 @@ export const TOUR_STEPS: TourStep[] = [
   // 1 — The Hand: the lit card and its tag, or the whole hand when nothing is lit ('home:lit').
   {
     // True lit or not (taps wait for the tour to end; after week 1 nothing is lit and the hole wraps the whole hand).
-    body: 'Your day is a **hand**: one card per thing you track. After the tour, tap a card to log it or hold it to open its page.',
+    // E6 (onboarding v2, C91): onboarding ends here, so step 1 hands them their first log. The lead card
+    // wears LOG THIS (Home's lit tag) until it's done; after week 1 nothing is lit and this reads generally.
+    body: 'This is your **Hand**: one card per thing you track. When the tour ends, tap the card marked **LOG THIS** to log your first one.',
     pose: 'explaining',
     route: '/',
     target: 'home:lit',
