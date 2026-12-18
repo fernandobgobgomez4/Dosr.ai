@@ -58,14 +58,14 @@ export default function NutritionGoalsScreen() {
   const [stats, setStats] = useState(false);
   const [editGoal, setEditGoal] = useState(false);
   const [openMeal, setOpenMeal] = useState<string | null>(null);
-  const [goalText, setGoalText] = useState(draft.goalWeightKg ? String(r0(metric ? draft.goalWeightKg : draft.goalWeightKg * LB)) : '');
+  const [goalText, setGoalText] = useState(draft.goalWeightKg ? String(metric ? Math.round(draft.goalWeightKg * 10) / 10 : r0(draft.goalWeightKg * LB)) : '');
   // Saved data loads a beat after the first render: until something is edited, follow it.
   const touched = useRef(false);
   useEffect(() => {
     if (touched.current) return;
     setDraft({ ...n.plan, startDate: n.plan.startDate || localDateStr() });
     setOwnRaw({ cal: nutritionGoals.cal, p: nutritionGoals.p, c: nutritionGoals.c, f: nutritionGoals.f });
-    setGoalText(n.plan.goalWeightKg ? String(r0(metric ? n.plan.goalWeightKg : n.plan.goalWeightKg * LB)) : '');
+    setGoalText(n.plan.goalWeightKg ? String(metric ? Math.round(n.plan.goalWeightKg * 10) / 10 : r0(n.plan.goalWeightKg * LB)) : '');
   }, [n.plan, nutritionGoals, metric]);
   const set = (fn: (p: NutritionPlan) => NutritionPlan) => {
     touched.current = true;

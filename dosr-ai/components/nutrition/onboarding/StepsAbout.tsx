@@ -339,7 +339,8 @@ export function BodyStep({ a, set, next, back }: StepProps) {
                 if (u === x.units) return x;
                 const conv = (s: string) => {
                   const v = parseNum(s);
-                  return v > 0 ? String(Math.round(u === 'metric' ? v / 2.20462 : v * 2.20462)) : s;
+                  // D5: kg keeps 0.1, so 180 lb → 81.6 kg → 180 lb (whole kg stored 82 and read back 181).
+                  return v > 0 ? String(u === 'metric' ? Math.round((v / 2.20462) * 10) / 10 : Math.round(v * 2.20462)) : s;
                 };
                 return { ...x, units: u, weightNow: conv(x.weightNow), weightGoal: conv(x.weightGoal) };
               })
