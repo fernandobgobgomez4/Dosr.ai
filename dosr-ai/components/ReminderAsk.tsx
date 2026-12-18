@@ -18,7 +18,7 @@ import { outfitArt } from '../lib/kumaArt';
 import { Pressable } from './Pressable';
 import { Bounce } from './Bounce';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useLiftSessions, useFoodLogs, useDoses, useStack, useGymSetup, usePrefs } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
@@ -219,7 +219,7 @@ export function ReminderAsk() {
   const body = light ? colors.mutedHi : '#8e8e98';
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={() => close('no')}>
-      <Pressable style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }} onPress={() => close('no')} feel="none">
+      <Pressable style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }} onPress={() => close('no')} feel="none">
         <Pressable
           onPress={(e) => e.stopPropagation()}
           feel="none"

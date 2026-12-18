@@ -44,7 +44,7 @@ import { Icon, type IconName } from './Icon';
 import { ShutterToast, SHUTTER_LIFETIME } from './ShutterToast';
 import { useOnAccent } from './nutrition/kit';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ACCENTS, C, RADIUS, SCRIM, SIZE, SPACE, fonts } from '../lib/theme';
+import { ACCENTS, RADIUS, SIZE, SPACE, fonts } from '../lib/theme';
 
 export type CelebrationLevel = 'inline' | 'shutter' | 'ring' | 'toast' | 'modal';
 
@@ -250,7 +250,7 @@ function CelebrationToast({
       {/* Modal — one at a time, blocks input, confetti via Sparkles */}
       {modalItem?.big && <BigMoment key={modalItem.id} item={modalItem} onDone={() => dismiss(modalItem.id)} />}
       {modalItem && !modalItem.big && (
-        <Animated.View entering={FadeIn} style={styles.modalBackdrop}>
+        <Animated.View entering={FadeIn} style={[styles.modalBackdrop, { backgroundColor: colors.scrim }]}>
           <Animated.View
             entering={ZoomIn}
             style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
@@ -260,7 +260,7 @@ function CelebrationToast({
                 <Sparkles
                   count={32}
                   duration={1800}
-                  colors={[ACCENTS.amber.hi, C.amber, colors.em, C.violet, '#ffffff']}
+                  colors={[ACCENTS.amber.hi, colors.amber, colors.em, colors.violet, colors.ink]}
                 />
               </View>
             )}
@@ -314,9 +314,9 @@ function BigMoment({ item, onDone }: { item: QueuedEvent; onDone: () => void }) 
     opacity: ring.value > 0 && ring.value < 1 ? 0.6 * (1 - ring.value) : 0,
     transform: [{ scale: 0.6 + ring.value }],
   }));
-  const confetti = [ACCENTS.amber.hi, C.amber, colors.em, C.violet, '#ffffff', ACCENTS.rose.hi];
+  const confetti = [ACCENTS.amber.hi, colors.amber, colors.em, colors.violet, colors.ink, ACCENTS.rose.hi];
   return (
-    <Animated.View entering={FadeIn} style={[styles.modalBackdrop, { backgroundColor: SCRIM }]}>
+    <Animated.View entering={FadeIn} style={[styles.modalBackdrop, { backgroundColor: colors.scrim }]}>
       <Animated.View
         entering={reduced ? FadeIn : sprung(ZoomIn.springify(), MOTION.spring.pop)}
         style={[styles.bigCard, { backgroundColor: colors.surface, borderColor: colors.emLine }]}
@@ -404,8 +404,7 @@ const styles = StyleSheet.create({
   toastSub: { fontSize: SIZE.xs, marginTop: 2, fontFamily: fonts.regular },
   modalBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: SCRIM,
-    alignItems: 'center',
+    alignItems: 'center', // + colors.scrim where it renders (E9)
     justifyContent: 'center',
   },
   modalCard: {

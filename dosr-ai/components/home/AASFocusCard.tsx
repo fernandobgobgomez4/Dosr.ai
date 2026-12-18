@@ -10,7 +10,7 @@ import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { C, fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP, type Palette } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { BP_TONE, bpCategory, useBloodPressure, type BPEntry } from '../../lib/bloodPressure';
@@ -120,7 +120,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
                 <>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.ink }]}>Hematocrit {hctVal.v}%</Text>
                   <HctGauge v={hctVal.v} sex={sex} />
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: TONE[hctNote(hctVal.v, sex, hctVal.meta).tone] }]}>{hctNote(hctVal.v, sex, hctVal.meta).text}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: toneOf(colors)[hctNote(hctVal.v, sex, hctVal.meta).tone] }]}>{hctNote(hctVal.v, sex, hctVal.meta).text}</Text>
                   <AddSexLine />
                 </>
               ) : (
@@ -177,7 +177,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
           <Pressable onPress={() => setSheet('labs')} feel="none" style={styles.row}>
             <View style={{ flex: 1 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.t, { color: colors.ink }]}>{tt ? `Testosterone ${tt.v} ${TT.unit}${ttOk ? ' ✓' : ''}` : 'Testosterone'}</Text>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: tt && ttJudged ? (ttOk ? C.em : colors.amber) : colors.mutedHi }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.s, { color: tt && ttJudged ? (ttOk ? colors.green : colors.amber) : colors.mutedHi }]}>
                 {tt ? (!ttJudged ? 'No range to judge it against' : ttOk ? 'Back in range' : 'Still below range') : 'Not logged yet'} · most men recover within about 3 months
               </Text>
             </View>
@@ -221,7 +221,8 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
 }
 
 const HCT_IDS = ['hct'] as const;
-const TONE = { ok: C.em, warn: C.amber, high: C.red } as const;
+/** The Hct tones in the live look (E9: read from the theme, not fixed at Dark). */
+const toneOf = (c: Palette) => ({ ok: c.green, warn: c.amber, high: c.red }) as const;
 
 /** Green to the ask line, amber to the urgent line, red past it (men 52/60, women 48/56); the white tick is
  *  their last value. */
@@ -233,10 +234,10 @@ function HctGauge({ v, sex }: { v: number; sex?: string }) {
   return (
     <View style={{ marginTop: SPACE.sm }}>
       <View style={styles.gauge}>
-        <View style={{ flex: ask - HCT.low, backgroundColor: C.em, borderTopLeftRadius: 4, borderBottomLeftRadius: 4 }} />
-        <View style={{ flex: urgent - ask, backgroundColor: C.amber }} />
-        <View style={{ flex: HCT.max - urgent, backgroundColor: C.red, borderTopRightRadius: 4, borderBottomRightRadius: 4 }} />
-        <View style={[styles.tick, { left: at(v) }]} />
+        <View style={{ flex: ask - HCT.low, backgroundColor: colors.green, borderTopLeftRadius: 4, borderBottomLeftRadius: 4 }} />
+        <View style={{ flex: urgent - ask, backgroundColor: colors.amber }} />
+        <View style={{ flex: HCT.max - urgent, backgroundColor: colors.red, borderTopRightRadius: 4, borderBottomRightRadius: 4 }} />
+        <View style={[styles.tick, { left: at(v), backgroundColor: colors.ink }]} />
       </View>
       <View style={{ height: 14, marginTop: SPACE.xs }}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.gl, { color: colors.mutedHi, left: 0 }]}>{HCT.low}%</Text>
@@ -249,6 +250,7 @@ function HctGauge({ v, sex }: { v: number; sex?: string }) {
 
 /** Blood pressure over the last 16 weeks with each phase as a band. */
 function BPPhaseChart({ entries, history, cur }: { entries: BPEntry[]; history: PhaseMark[]; cur: PhaseMark }) {
+  const { colors } = useTheme();
   const today = localDateStr();
   const fromD = new Date();
   fromD.setDate(fromD.getDate() - 112);
@@ -266,7 +268,7 @@ function BPPhaseChart({ entries, history, cur }: { entries: BPEntry[]; history: 
   const y = (v: number) => H - 8 - ((v - lo) / (hi - lo)) * (H - 20);
   return (
     <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ marginTop: SPACE.sm }}>
-      <Rect x={0} y={0} width={W} height={H} rx={8} fill={C.surface} />
+      <Rect x={0} y={0} width={W} height={H} rx={8} fill={colors.surface} />
       {bands.map((b, i) => ( // index key: chart marks, read-only
         <React.Fragment key={i}>
           <Rect x={x(b.from)} y={0} width={Math.max(1, x(b.to) - x(b.from))} height={H} fill={PHASE_COLOR[b.phase]} opacity={0.1} />
@@ -275,13 +277,13 @@ function BPPhaseChart({ entries, history, cur }: { entries: BPEntry[]; history: 
           </SvgText>
         </React.Fragment>
       ))}
-      <Line x1={8} x2={W - 8} y1={y(130)} y2={y(130)} stroke={C.amber} strokeDasharray="3 3" strokeWidth={1} />
-      <SvgText x={W - 10} y={y(130) - 3} fontSize={8} fontFamily={fonts.mono} textAnchor="end" fill={C.amber}>
+      <Line x1={8} x2={W - 8} y1={y(130)} y2={y(130)} stroke={colors.amber} strokeDasharray="3 3" strokeWidth={1} />
+      <SvgText x={W - 10} y={y(130) - 3} fontSize={8} fontFamily={fonts.mono} textAnchor="end" fill={colors.amber}>
         130
       </SvgText>
-      <Polyline fill="none" stroke={C.white} strokeWidth={2} points={pts.map((p) => `${x(p.date)},${y(p.sys)}`).join(' ')} />
+      <Polyline fill="none" stroke={colors.ink} strokeWidth={2} points={pts.map((p) => `${x(p.date)},${y(p.sys)}`).join(' ')} />
       {pts.map((p) => (
-        <Circle key={p.id} cx={x(p.date)} cy={y(p.sys)} r={2.2} fill={C.white} />
+        <Circle key={p.id} cx={x(p.date)} cy={y(p.sys)} r={2.2} fill={colors.ink} />
       ))}
     </Svg>
   );
@@ -304,6 +306,6 @@ const styles = StyleSheet.create({
   sugText: { fontSize: SIZE.sm, fontFamily: fonts.regular, lineHeight: 18 },
   red: { fontSize: SIZE.sm, fontFamily: fonts.bold, color: '#f87171' },
   gauge: { height: 8, borderRadius: 4, flexDirection: 'row', overflow: 'visible' },
-  tick: { position: 'absolute', top: -4, width: 3, height: 16, borderRadius: 2, backgroundColor: C.white, borderWidth: 1, borderColor: '#000', marginLeft: -1.5 },
+  tick: { position: 'absolute', top: -4, width: 3, height: 16, borderRadius: 2, borderWidth: 1, borderColor: '#000', marginLeft: -1.5 }, // on-fill outline; the fill is colors.ink where it renders (E9)
   gl: { position: 'absolute', fontSize: SIZE.xs, fontFamily: fonts.mono },
 });

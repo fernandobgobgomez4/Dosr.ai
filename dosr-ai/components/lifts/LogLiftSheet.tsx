@@ -23,7 +23,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { useOnAccent } from '../nutrition/kit';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Icon } from '../Icon';
 import { DatePickerField } from '../DatePickerField';
 import { Bounce } from '../Bounce';
@@ -121,7 +121,7 @@ function CustomExerciseSheet({
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 20 }}>
       <SheetKeyboard>
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <KeyboardRoom
             closedMax="85%"
@@ -1978,7 +1978,7 @@ export function LogLiftSheet({
     <Modal visible transparent animationType="slide" onRequestClose={showCustom ? () => setShowCustom(false) : dismiss}>
       <SheetRoot>
       <SheetKeyboard>
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={dismiss} />
           <KeyboardRoom
             closedMax="92%"

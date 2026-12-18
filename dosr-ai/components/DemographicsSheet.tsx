@@ -16,7 +16,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS } from 'react-native-reanimated';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { useSelectPop } from './SelectPop';
 import {
   ACTIVITY_FACTORS,
@@ -419,7 +419,7 @@ export function DemographicsSheet({
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{

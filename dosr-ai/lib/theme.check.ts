@@ -1,7 +1,7 @@
 // Theme palette checks (D5 batch 1, 12-17): run by scripts/gate.mjs, or `npx sucrase-node lib/theme.check.ts`.
 // Dark must render exactly as before the per-theme palettes; every text token must reach 4.5:1 (WCAG AA)
 // on the surfaces it sits on, in Dark and in Paper.
-import { ACCENTS, ACCENTS_PAPER, C, PART_COLORS_PAPER, PAPER_PALETTE, PICKABLE_ACCENTS, PICKABLE_THEMES, THEMES, contrastRatio, onAccentFor, partColors, partFill, type Palette } from './theme';
+import { ACCENTS, ACCENTS_PAPER, C, CAT_COLOR, MACRO, MUTED_ACCENT, PART_COLORS_PAPER, PAPER_PALETTE, PICKABLE_ACCENTS, PICKABLE_THEMES, THEMES, contrastRatio, livePalette, onAccentFor, onPartInk, partAccent, partColors, partFill, readableAccent, setLiveTheme, waterEdge, waterTint, type Palette } from './theme';
 
 let failed = 0;
 const ok = (name: string, cond: boolean, why = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${cond || !why ? '' : ` (${why})`}`); if (!cond) failed++; };
@@ -59,5 +59,36 @@ for (const k of PICKABLE_ACCENTS) {
   const pa = ACCENTS_PAPER[k];
   if (pa) ok(`Paper onAccent on ${k} reads ≥4.5`, contrastRatio(onAccentFor(pa.base, PAPER_PALETTE), pa.base) >= 4.5);
 }
+// 4. E9 batch 3: plain-code colours read the live look. On every look but Paper they are the values
+// they were before (pinned here as literals); on Paper they read ≥4.5 as text.
+const PRE_E9 = JSON.stringify({
+  macro: { p: '#fafafa', c: '#d4d4d8', f: '#a1a1aa', fib: '#d4d4d8' },
+  cat: { healing: '#10b981', recovery: '#22d3ee', sleep: '#a78bfa', anxiety: '#f59e0b' },
+  muted: { petrol: '#0c8ca8', violet: '#9585e0', rose: '#c8443f' },
+  parts: { dose: '#10b981', lift: '#ef4444', food: '#f59e0b', water: '#22d3ee' },
+  edge: '#0e7490', tint: 'rgba(34,211,238,0.2)', dose: ACCENTS.emerald.base,
+  onPart: ['#070709', '#ffffff', '#070709', '#070709'], // onPartColor on dose, lift fill, food, water: Dark's ink on every look but Paper
+});
+const snap = () => JSON.stringify({
+  macro: { ...MACRO },
+  cat: { healing: CAT_COLOR.healing, recovery: CAT_COLOR.recovery, sleep: CAT_COLOR.sleep, anxiety: CAT_COLOR.anxiety },
+  muted: { petrol: MUTED_ACCENT.petrol, violet: MUTED_ACCENT.violet, rose: MUTED_ACCENT.rose },
+  parts: partColors(), edge: waterEdge(), tint: waterTint(0.2), dose: partAccent('dose').base,
+  onPart: ['#10b981', '#dc2626', '#f59e0b', '#22d3ee'].map(onPartInk),
+});
+for (const t of ['dark', 'midnight', 'light']) {
+  setLiveTheme(t);
+  ok(`${t}: live MACRO, CAT_COLOR, MUTED_ACCENT, Hand and water are the pre-E9 values`, snap() === PRE_E9, snap());
+}
+setLiveTheme('paper');
+const pp = livePalette();
+ok('Paper live palette is PAPER_PALETTE', pp === PAPER_PALETTE);
+for (const [k, v] of Object.entries(MACRO)) ok(`Paper MACRO.${k} ${v} ≥4.5 on every surface`, worst(v, pp) >= 4.5, worst(v, pp).toFixed(2));
+for (const k of ['green', 'cyan', 'violet'] as const) ok(`Paper ${k} ${pp[k]} ≥4.5 on every surface`, worst(pp[k], pp) >= 4.5, worst(pp[k], pp).toFixed(2));
+ok('Paper Hand = PART_COLORS_PAPER', JSON.stringify(partColors()) === JSON.stringify(PART_COLORS_PAPER));
+for (const k of PICKABLE_ACCENTS) ok(`Paper readableAccent(${k}) is its Paper colour`, readableAccent(k) === ACCENTS_PAPER[k]?.base);
+ok('Paper lift fill carries white (partFill passes it through)', contrastRatio('#ffffff', partFill(partColors().lift)) >= 4.5);
+setLiveTheme('dark');
+
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 if (failed) process.exit(1);

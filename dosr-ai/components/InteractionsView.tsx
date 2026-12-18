@@ -12,7 +12,7 @@ import { CARD_DEPTH } from '../lib/depth';
 import { useStack } from '../lib/AppDataContext';
 import type { Protocol } from '../lib/AppDataContext';
 import { haptic } from '../lib/haptics';
-import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../lib/theme';
 import { CATEGORIES } from '../lib/compounds';
 import { cycleInfo } from '../lib/stackStats';
 import { localDateStr } from '../lib/dates';
@@ -137,14 +137,14 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
 
   const verdictColors = (vc: 'green' | 'amber' | 'red') =>
     vc === 'green'
-      ? { bg: 'rgba(16,185,129,0.10)', line: 'rgba(16,185,129,0.35)', fg: C.em }
+      ? { bg: 'rgba(16,185,129,0.10)', line: 'rgba(16,185,129,0.35)', fg: colors.green }
       : vc === 'amber'
-        ? { bg: C.amberDim, line: C.amberLine, fg: C.amber }
-        : { bg: C.redDim, line: C.redLine, fg: C.red };
+        ? { bg: colors.amberDim, line: colors.amberLine, fg: colors.amber }
+        : { bg: colors.redDim, line: colors.redLine, fg: colors.red };
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{
@@ -313,11 +313,11 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                 </ScanSection>
 
                 {/* Benefits */}
-                <ScanSection title="What this should do" icon="trend" iconColor={C.em}>
+                <ScanSection title="What this should do" icon="trend" iconColor={colors.green}>
                   <View style={{ gap: SPACE.xs }}>
                     {analysis.benefits.map((b, i) => ( // index key: items have no identity (scan result text, read-only)
                       <View key={i} style={{ flexDirection: 'row', gap: SPACE.sm }}>
-                        <Text style={{ color: C.em, fontSize: SIZE.xs, fontFamily: fonts.regular }}>✓</Text>
+                        <Text style={{ color: colors.green, fontSize: SIZE.xs, fontFamily: fonts.regular }}>✓</Text>
                         <Text style={{ flex: 1, fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.medium, lineHeight: 17 }}>
                           {b}
                         </Text>
@@ -366,9 +366,9 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                         <View
                           key={i}
                           style={{
-                            backgroundColor: C.redDim,
+                            backgroundColor: colors.redDim,
                             borderWidth: 1,
-                            borderColor: C.redLine,
+                            borderColor: colors.redLine,
                             borderRadius: RADIUS.md,
                             paddingVertical: SPACE.sm,
                             paddingHorizontal: SPACE.md,
@@ -428,7 +428,7 @@ function StackPickerSheet({
   const { colors } = useTheme();
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{
@@ -679,7 +679,7 @@ export function InteractionsView() {
           style={{
             backgroundColor: colors.cardHi,
             borderWidth: 1,
-            borderColor: hasHigh ? C.redLine : colors.border,
+            borderColor: hasHigh ? colors.redLine : colors.border,
             borderRadius: RADIUS.lg,
             paddingVertical: SPACE.lg,
             paddingHorizontal: SPACE.lg,
@@ -876,7 +876,7 @@ export function InteractionsView() {
                             }}
                           >
                             <Text
-                              style={{ fontSize: 8.5, color: C.emHi, fontFamily: fonts.bold, letterSpacing: 0.51, textTransform: 'uppercase' }}
+                              style={{ fontSize: 8.5, color: colors.greenHi, fontFamily: fonts.bold, letterSpacing: 0.51, textTransform: 'uppercase' }}
                             >
                               Supp
                             </Text>

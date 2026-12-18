@@ -11,7 +11,7 @@ import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, G, Line, Path, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { useCalmMotion } from '../../lib/useCalmMotion';
-import { C, fonts, MUTED_ACCENT, partAccents, type AccentKey } from '../../lib/theme';
+import { fonts, MUTED_ACCENT, partAccents, type AccentKey, DARK_PALETTE } from '../../lib/theme';
 import { BLADE_ORDER, statusWord, type BladeId, type BladeResult } from '../../lib/progress/score';
 
 export const BLADE_NAME: Record<BladeId, string> = { body: 'Body', strength: 'Strength', fuel: 'Fuel', recovery: 'Recovery', consistency: 'Consistency', health: 'Health' };
@@ -72,7 +72,7 @@ export function Shutter({
   card?: { tags: boolean };
 }) {
   const { colors, themeKey, accentKey } = useTheme();
-  const light = themeKey === 'light' && !card;
+  const light = (themeKey === 'light' || themeKey === 'paper') && !card; // E9: Paper takes the light lens
   const ink = light ? colors.text : '#fff', base = light ? '#ffffff' : '#0b0b0e';
   const { width } = useWindowDimensions();
   const w = size ?? Math.min(width - 32, 420), h = (w * VH) / VW;
@@ -157,7 +157,7 @@ export function Shutter({
       <View style={[styles.center, { top: (h * CY) / VH }]} pointerEvents="none">
         {overall != null ? (
           <>
-            <Text style={[styles.num, { color: ink }]}>{overall}<Text style={styles.sup}>/100</Text></Text>
+            <Text style={[styles.num, { color: ink }]}>{overall}<Text style={[styles.sup, { color: card ? DARK_PALETTE.mutedHi : colors.mutedHi }]}>/100</Text></Text>
             <Text style={[styles.word, { color: colors.em }]}>{statusWord(overall).toUpperCase()}</Text>
           </>
         ) : (
@@ -175,7 +175,7 @@ export function Shutter({
 /** `card`: drawn on the always-dark share card, so it reads the static dark palette C, not the theme (C6 #23). */
 export function BladeGlyph({ id, score, size = 22, card }: { id: BladeId; score: number | null; size?: number; card?: boolean }) {
   const { colors: theme, accentKey } = useTheme();
-  const colors = card ? { ...theme, card: C.card, sub: C.sub } : theme;
+  const colors = card ? { ...theme, card: DARK_PALETTE.card, sub: DARK_PALETTE.sub } : theme;
   const k = BLADE_ORDER.indexOf(id), c = bladeColor(id, colors.em, accentKey);
   const P = (a: number, r: number): [number, number] => { const t = ((a - 90) * Math.PI) / 180; return [50 + r * Math.cos(t), 50 + r * Math.sin(t)]; };
   const r0 = 15, r1 = 47, skw = 16, gp = 5;
@@ -199,7 +199,7 @@ export function BladeGlyph({ id, score, size = 22, card }: { id: BladeId; score:
 // num, sup and word sit inside the lens (R0 in the 440-wide viewBox), so their sizes are own geometry.
 const styles = StyleSheet.create({
   center: { position: 'absolute', left: 0, right: 0, alignItems: 'center', transform: [{ translateY: -20 }] },
-  num: { fontFamily: fonts.mono, fontSize: 25, fontWeight: '700', color: C.white, letterSpacing: -1 },
-  sup: { fontFamily: fonts.mono, fontSize: 9, color: C.mutedHi, fontWeight: '500', letterSpacing: 0 },
+  num: { fontFamily: fonts.mono, fontSize: 25, fontWeight: '700', letterSpacing: -1 }, // colour: `ink` where it renders
+  sup: { fontFamily: fonts.mono, fontSize: 9, fontWeight: '500', letterSpacing: 0 }, // colour: mutedHi where it renders (E9)
   word: { fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: 0.8, marginTop: 2 },
 });

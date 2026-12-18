@@ -20,7 +20,7 @@ import { Pressable } from './Pressable';
 import { Bounce } from './Bounce';
 import { useTheme } from '../lib/ThemeContext';
 import { useOnAccent } from './nutrition/kit';
-import { RADIUS, SCRIM, SIZE, SPACE, fonts, TEXT_SCALE_CAP } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useLiftSessions, useFoodLogs, useDoses, usePrefs } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
@@ -132,7 +132,7 @@ export function WelcomeBack() {
   const span = best.start && best.end ? (best.start === best.end ? fmt(best.start, true) : `${fmt(best.start, true)} – ${fmt(best.end, !sameMonth)}`) : '';
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
-      <Pressable style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }} onPress={close} feel="none">
+      <Pressable style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }} onPress={close} feel="none">
         <Pressable
           onPress={(e) => e.stopPropagation()}
           feel="none"

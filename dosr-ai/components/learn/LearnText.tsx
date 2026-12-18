@@ -25,7 +25,7 @@ import { SheetGrip, SheetRoot, useSheetDrag } from '../SheetDrag';
 import { useTheme } from '../../lib/ThemeContext';
 import { useOnAccent } from '../nutrition/kit';
 import { haptic } from '../../lib/haptics';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { BUNDLED_LESSONS, TERMS } from '../../lib/learn/content';
 import { LearnProgressContext, useLearnProgress, type LearnProgressApi } from '../../lib/learn/progress';
 import { FACT_SOURCE } from '../../lib/nutrientFacts';
@@ -154,7 +154,7 @@ function TermSheet({ term, learnTerm, onClose }: { term: string; learnTerm: Api[
   return (
     <Modal visible={!!t} transparent animationType="slide" onRequestClose={onClose}>
       <SheetRoot>
-      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
       <Pressable feel="none" onPress={onClose} accessibilityLabel="Close" style={{ flex: 1 }} />
       <Animated.View
         style={[{

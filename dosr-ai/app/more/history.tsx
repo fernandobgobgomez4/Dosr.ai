@@ -28,7 +28,7 @@ import { CARD_DEPTH, heroGlow } from '../../lib/depth';
 import { useDoses } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES } from '../../lib/compounds';
 import { INJECTION_SITES, takesSpot, siteLogForDose, siteLogIdForDose } from '../../lib/sites';
 import { PinsMap } from '../../components/pins/PinsMap';
@@ -189,7 +189,7 @@ function EditDoseSheet({
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{
@@ -382,7 +382,7 @@ function CSVImportSheet({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{

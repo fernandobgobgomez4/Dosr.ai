@@ -18,7 +18,7 @@ import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from './SheetDrag';
 import { KeyboardRoom, SheetKeyboard } from './SheetKeyboard';
 import { PartScope, useNeutralTheme, useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
 import { useRouter } from 'expo-router';
 import { goTab } from '../lib/navigation';
@@ -513,7 +513,7 @@ function LogModalInner({
       <SheetRoot>
       {/* The keyboard lifts the sheet on iOS and Android, and the form may grow to full height (SheetKeyboard, 12-08). */}
       <SheetKeyboard>
-        <Pressable style={styles.backdrop} onPress={requestClose}>
+        <Pressable style={[styles.backdrop, { backgroundColor: colors.scrim }]} onPress={requestClose}>
           {above}
           <KeyboardRoom closedMax={screen !== 'form' ? '100%' : '86%'} style={[screen !== 'form' ? styles.sheetTall : null, drag.style]}>
           <Pressable
@@ -1089,7 +1089,7 @@ function LogModalInner({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
+  backdrop: { flex: 1, justifyContent: 'flex-end' }, // + colors.scrim where it renders (E9)
   sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 28 /* own geometry: scroll-end clearance */ },
   // Picker and map: a tall sheet so search stays pinned at the top and a long
   // list of compounds is visible above the keyboard (SheetKeyboard lifts it

@@ -22,6 +22,12 @@ export const C = {
   violetDim: 'rgba(167,139,250,0.12)',
   violetLine: 'rgba(167,139,250,0.28)',
   cyan:      '#22d3ee',
+  // E9 (Paper batch 3): the fixed green of "good / in range / dose", which `em` can't be (em is the
+  // user's accent). It was read as C.em; on Paper it is the dose green.
+  green:     '#10b981',
+  greenHi:   '#34d399',
+  greenDim:  'rgba(16,185,129,0.12)',
+  greenLine: 'rgba(16,185,129,0.28)',
   white:     '#ffffff',   // the old name of `ink` (D5 batch 1): kept until every reader moves (batch 2)
   // D5 batch 1 (12-17), semantic tokens (vault WIKI/Dosr-AI/Paper-Theme-Plan.md):
   ink:       '#ffffff',   // the strongest text: titles, numbers
@@ -168,13 +174,15 @@ export const BACKDROP = {
 } as const;
 
 // Category color tags — used by the compound library and protocol cards.
-export const CAT_COLOR: Record<string, string> = {
-  healing: C.em, gut: C.em, tendon: C.em,
-  recovery: C.cyan, inflammation: C.cyan,
-  'GH pulse': C.violet, sleep: C.violet, 'GH release': C.violet, anabolic: C.violet,
-  anxiety: C.amber, cognition: C.amber,
-  immune: C.cyan, antiviral: C.cyan,
+// E9: read at render time, so each tag follows the look (Dark: the same C values as before).
+const CAT_TONE: Record<string, 'green' | 'cyan' | 'violet' | 'amber'> = {
+  healing: 'green', gut: 'green', tendon: 'green',
+  recovery: 'cyan', inflammation: 'cyan',
+  'GH pulse': 'violet', sleep: 'violet', 'GH release': 'violet', anabolic: 'violet',
+  anxiety: 'amber', cognition: 'amber',
+  immune: 'cyan', antiviral: 'cyan',
 };
+export const CAT_COLOR: Record<string, string> = liveLookup(CAT_TONE, (tone) => livePalette()[tone]);
 
 export type Accent = {
   name: string;
@@ -210,6 +218,9 @@ export const ACCENTS: Record<string, Accent> = {
   coral: { name: 'Coral', base: '#ff6b5a', hi: '#ff978c', rgb: '255,107,90', glow: 'rgba(255,107,90,0.35)', dim: 'rgba(255,107,90,0.12)', line: 'rgba(255,107,90,0.30)' },
   steel:    { name: 'Steel',    base: '#94a3b8', hi: '#cbd5e1', rgb: '148,163,184', glow: 'rgba(148,163,184,0.35)', dim: 'rgba(148,163,184,0.12)', line: 'rgba(148,163,184,0.30)' },
 };
+
+/** The nutrition kit's own Dark greys (Alex's canvas), kept here with the other colours (E9). */
+export const KIT_DARK = { tile: '#0b0b0e', line2: '#22222a', hair: '#3f3f4a', gray: '#a1a1aa' } as const;
 
 // ── Paper's accents and Hand (D5 batch 1; read in 1.1.2) ─────────────────────────────────────────
 // The pickable six, darkened until they read as text on Paper and carry white text as a fill.
@@ -284,6 +295,7 @@ export const PAPER_PALETTE: Palette = {
   amber: '#a14d06', amberDim: 'rgba(161,77,6,0.10)', amberLine: 'rgba(161,77,6,0.28)',
   violet: '#6d28d9', violetDim: 'rgba(109,40,217,0.10)', violetLine: 'rgba(109,40,217,0.28)',
   cyan: '#0369a1', // C103: Water goes bluer than the lab's #0e7490, away from Petrol
+  green: '#047857', greenHi: '#047857', greenDim: 'rgba(4,120,87,0.10)', greenLine: 'rgba(4,120,87,0.28)', // the Hand's dose green on Paper
   // em* is always replaced by the live accent (ThemeContext); Paper's default is its Petrol, never the Dark green.
   em: '#0b7591', emHi: '#0b7591', emGlow: 'rgba(11,117,145,0.30)', emDim: 'rgba(11,117,145,0.10)', emLine: 'rgba(11,117,145,0.28)',
   onAccent: '#ffffff', hair: '28,25,23', scrim: 'rgba(28,25,23,0.4)',
@@ -296,6 +308,31 @@ export const THEMES: Record<string, Theme> = {
   light:    { name: 'Light',        desc: 'Bright & clean',        bg: '#fafafa', surface: '#ffffff', card: '#f4f4f5', text: '#18181b', palette: { ...C, bg: '#fafafa', surface: '#ffffff', card: '#f4f4f5', text: '#18181b' } },
   paper:    { name: 'Paper',        desc: 'Warm light',            bg: PAPER_PALETTE.bg, surface: PAPER_PALETTE.surface, card: PAPER_PALETTE.card, text: PAPER_PALETTE.text, palette: PAPER_PALETTE },
 };
+
+/** Dark's palette, for what stays dark on every look: the share card (an exported image), the splash,
+ *  the crash screen, the Dark-only backdrop, and overlays on photos or the camera (E9). Anything that
+ *  should follow the look reads useTheme().colors instead. */
+export const DARK_PALETTE: Palette = C;
+
+// ── The live look (E9, Paper batch 3) ───────────────────────────────────────────────────────────
+// Plain code (lib/water, the nutrition kit's A, MACRO, CAT_COLOR, the Hand's part colours) reads
+// colours outside React, so the look the app is on lives here too. ThemeContext sets it while
+// rendering, before any child reads it (as it does the water accent). On Dark every reader gets
+// exactly the values it had before.
+let liveKey: string = 'dark';
+export function setLiveTheme(k: string) {
+  liveKey = THEMES[k] ? k : 'dark';
+}
+/** Paper is on (its Hand, accents and greys differ; every other look keeps Dark's). */
+export const isPaperLook = () => liveKey === 'paper';
+/** The whole palette of the look the app is on, for code outside React (in a component, use useTheme().colors). */
+export const livePalette = (): Palette => (THEMES[liveKey] ?? THEMES.dark).palette;
+/** An object whose values are read when they're used, so a module constant can follow the look. */
+function liveLookup<K extends string, V>(keys: Record<K, V>, read: (v: V, k: K) => string): Record<K, string> {
+  const o = {} as Record<K, string>;
+  for (const k of Object.keys(keys) as K[]) Object.defineProperty(o, k, { enumerable: true, get: () => read(keys[k], k) });
+  return o;
+}
 
 export type AccentKey = keyof typeof ACCENTS;
 
@@ -316,12 +353,16 @@ export const VAULT_ROOM = { wall: '#101014', floor: '#08080b', seam: '#ffffff', 
 
 /** Macros are labelled, not coloured (E20, D18 A): three greys, so no macro reads as another
  *  domain (protein red was lift, carbs amber was food). The macro you're behind on wears food. */
-export const MACRO = {
+const MACRO_DARK = {
   p: '#fafafa',
   c: '#d4d4d8',
   f: '#a1a1aa', // the darkest still reads as small text on a card (about 7:1)
   fib: '#d4d4d8',
 } as const;
+/** E9: Paper's three greys are warm inks, darkest first (the lightest, f, is 7:1 on cardHi). */
+const MACRO_PAPER: Record<keyof typeof MACRO_DARK, string> = { p: '#1c1917', c: '#44403c', f: '#57534e', fib: '#44403c' };
+/** Read at render time (E9), so the greys follow the look. */
+export const MACRO = liveLookup(MACRO_DARK, (dark, k) => (isPaperLook() ? MACRO_PAPER[k] : dark));
 
 // ── Part colours (E20, D18 colour A, his pick 12-15: "the domain owns its colour") ──
 // Each part keeps one colour on every screen, whatever the accent: dose = Emerald, lift = Crimson,
@@ -337,10 +378,27 @@ export function partAccents(_accentKey?: AccentKey): Record<PartKey, AccentKey> 
 
 /** An accent's readable colour as text on a dark card. D5 batch 0: Crimson reads as C.red (#ef4444,
  *  4.6:1 on cardHi); its hi #dc2626 was 3.8:1 on a card, and its base is darker still. */
-export const readableAccent = (k: AccentKey) => (k === 'rose' ? C.red : (ACCENTS[k] ?? ACCENTS.emerald).base);
+export const readableAccent = (k: AccentKey): string => {
+  // E9: on Paper the four Hand colours are PART_COLORS_PAPER, and an accent its darker Paper version.
+  if (isPaperLook()) return PAPER_PART_OF[k] ?? ACCENTS_PAPER[k]?.base ?? (ACCENTS[k] ?? ACCENTS.emerald).base;
+  return k === 'rose' ? C.red : (ACCENTS[k] ?? ACCENTS.emerald).base;
+};
+const PAPER_PART_OF: Partial<Record<AccentKey, string>> = {
+  emerald: PART_COLORS_PAPER.dose, rose: PART_COLORS_PAPER.lift, amber: PART_COLORS_PAPER.food, cyan: PART_COLORS_PAPER.water,
+};
 /** A part colour used as a FILL under ink (D5 batch 0). Lift's text red can't carry white (3.8:1), so its
  *  fills stay Crimson's hi #dc2626: white on it is 4.8:1, and onPartColor keeps white-on-red (C1 #15). */
 export const partFill = (color: string) => (color === C.red ? ACCENTS.rose.hi : color);
+
+/** Text on a part-colour fill, by contrast (E9): Dark's ink on every look but Paper (dark ink on each part,
+ *  white on Crimson's fill, as before), white on Paper's dark part colours. */
+export const onPartInk = (fill: string) => onAccentFor(fill, isPaperLook() ? livePalette() : C);
+
+/** A part's whole accent (fill, tints, lines) in the live look: a PartScope page wears it as `em` (E9). */
+export function partAccent(part: PartKey): Accent {
+  const a = ACCENTS[PART_ACCENT[part]];
+  return isPaperLook() ? paperAccent(a.name, PART_COLORS_PAPER[part]) : a;
+}
 
 /** The colour each part wears for this user's accent. */
 export function partColors(accentKey?: AccentKey): Record<PartKey, string> {
@@ -348,8 +406,9 @@ export function partColors(accentKey?: AccentKey): Record<PartKey, string> {
   return { dose: readableAccent(a.dose), lift: readableAccent(a.lift), food: readableAccent(a.food), water: readableAccent(a.water) };
 }
 
-/** The Progress shutter's "more serious" version of each accent (his 11-05 call). */
-export const MUTED_ACCENT: Record<AccentKey, string> = {
+/** The Progress shutter's "more serious" version of each accent (his 11-05 call). On Paper (E9) the
+ *  readable Paper colour is already the serious one. Read at render time. */
+const MUTED_ACCENT_DARK: Record<AccentKey, string> = {
   emerald: '#29b387',
   violet: '#9585e0',
   cyan: '#2fb4c9',
@@ -367,6 +426,7 @@ export const MUTED_ACCENT: Record<AccentKey, string> = {
   azure: '#3286d9',
   coral: '#d95b4c',
 };
+export const MUTED_ACCENT: Record<AccentKey, string> = liveLookup(MUTED_ACCENT_DARK, (dark, k) => (isPaperLook() ? readableAccent(k) : dark));
 
 // Water is read from plain (non-hook) code in many places (lib/water, the nutrition kit), so the
 // current water accent lives here. ThemeContext sets it while rendering, before any child reads it.
@@ -377,9 +437,10 @@ export function setPartAccent(accentKey: AccentKey) {
 /** Water's colour right now: Cyan, or Violet for a Cyan-accent user. */
 export const waterColor = () => readableAccent(waterAccent);
 /** Water's colour at an alpha (tints, borders). */
-export const waterTint = (alpha: number) => `rgba(${(ACCENTS[waterAccent] ?? ACCENTS.cyan).rgb},${alpha})`;
+export const waterTint = (alpha: number) =>
+  `rgba(${isPaperLook() ? '3,105,161' /* PART_COLORS_PAPER.water */ : (ACCENTS[waterAccent] ?? ACCENTS.cyan).rgb},${alpha})`;
 /** Water's darker edge (vessel buttons). */
-export const waterEdge = () => '#0e7490';
+export const waterEdge = () => (isPaperLook() ? '#075985' : '#0e7490');
 export type ThemeKey = keyof typeof THEMES;
 /** The looks a user can pick. Light is held back until the palette fix (C9 #9: `colors.white` is
  *  used as "strongest text" in ~476 places and stays #ffffff on Light, so titles vanish). Anyone

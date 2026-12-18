@@ -14,7 +14,7 @@ import { Pressable } from './Pressable';
 import { Icon } from './Icon';
 import { Toggle } from './Toggle';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useDoses, useStack } from '../lib/AppDataContext';
 import { EVERY_OPTIONS, sameCompound, type Vial } from '../lib/vials';
@@ -104,7 +104,7 @@ export function SaveVialSheet({
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       {/* The keyboard pushes the sheet up instead of covering the Compound box. */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Pressable style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }} onPress={onClose} feel="none">
+      <Pressable style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }} onPress={onClose} feel="none">
         <Pressable
           onPress={(e) => e.stopPropagation()}
           feel="none"

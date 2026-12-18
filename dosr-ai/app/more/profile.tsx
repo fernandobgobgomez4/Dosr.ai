@@ -39,7 +39,7 @@ import * as Sharing from 'expo-sharing';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, type Palette, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, type Palette, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import { useAppData, useFoodLogs, useLiftSessions, useDoses, useStack, useBodyLogs, useGymSetup, useFoodSetup } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
@@ -344,7 +344,7 @@ function EditProfileModal({
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={closeFromScrim} />
           <View
             style={{
@@ -1265,7 +1265,7 @@ export default function ProfileScreen() {
             and let a scrim tap put the keyboard away before it closes the sheet (C9 #10). */}
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable
-          style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}
+          style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}
           onPress={() => {
             if (Keyboard.isVisible()) {
               Keyboard.dismiss();
@@ -1461,7 +1461,7 @@ export default function ProfileScreen() {
         }}
       >
         <Pressable
-          style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}
+          style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}
           onPress={() => {
             if (!signingOut) setShowSignOutConfirm(false);
           }}

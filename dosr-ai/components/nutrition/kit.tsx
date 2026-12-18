@@ -23,24 +23,29 @@ import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { Pressable, type PressFeel } from '../Pressable';
 import { Icon } from '../Icon';
 import { useNeutralTheme, useTheme } from '../../lib/ThemeContext';
-import { C, RADIUS, SCRIM, SIZE, SPACE, fonts, waterColor, waterEdge } from '../../lib/theme';
+import { KIT_DARK, RADIUS, SIZE, SPACE, THEMES, fonts, isPaperLook, livePalette, waterColor, waterEdge } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { MACROS, type Macro } from '../../lib/nutritionPlan';
 
 // ── Palette ──────────────────────────────────────────────────────────────────
-/** The canvas's exact colours. Surfaces follow the theme (useKit); the rest are fixed. */
+/** The canvas's exact colours. Surfaces follow the theme (useKit). E9: every value is read when it's
+ *  used, so on Paper it's Paper's; on every other look it is the Dark value it always was. */
+const D = THEMES.dark.palette;
+const P = () => (isPaperLook() ? livePalette() : null);
 export const A = {
-  bg: C.bg,
-  card: C.card,
-  tile: '#0b0b0e',
-  line: C.borderHi,
-  line2: '#22222a',
-  hair: '#3f3f4a',
-  text: C.text,
-  muted: C.mutedHi,
-  dim: C.muted,
-  white: C.white,
-  ink: C.bg,
+  get bg() { return P()?.bg ?? D.bg; },
+  get card() { return P()?.card ?? D.card; },
+  get tile() { return P()?.cardHi ?? KIT_DARK.tile; },
+  get line() { return P()?.borderHi ?? D.borderHi; },
+  get line2() { return P()?.border ?? KIT_DARK.line2; },
+  get hair() { return P()?.borderHi ?? KIT_DARK.hair; },
+  get text() { return P()?.text ?? D.text; },
+  get muted() { return P()?.mutedHi ?? D.mutedHi; },
+  get dim() { return P()?.muted ?? D.muted; },
+  /** The inverse fill (the white button and chip): Paper's is its ink. */
+  get white() { return P()?.ink ?? D.ink; },
+  /** Text on the inverse fill and on macro fills: dark on Dark, white on Paper (where those fills are ink). */
+  get ink() { return P() ? '#ffffff' : D.bg; }, // on-fill
   // Water follows the part-colour rule (Cyan, or Violet for a Cyan-accent user), read at render time.
   get water(): string {
     return waterColor();
@@ -48,14 +53,19 @@ export const A = {
   get waterEdge(): string {
     return waterEdge();
   },
-  amber: C.amber,
-  red: C.red,
-  gray: '#a1a1aa',
-  lime: C.emHi,
-  whiteEdge: '#a1a1aa',
-} as const;
+  get amber() { return P()?.amber ?? D.amber; },
+  get red() { return P()?.red ?? D.red; },
+  get gray() { return P()?.mutedHi ?? KIT_DARK.gray; },
+  get lime() { return P()?.greenHi ?? D.greenHi; },
+  get whiteEdge() { const p = P(); return p ? shade(p.ink, 0.5) : KIT_DARK.gray; },
+};
 
-export const MACRO_COLOR: Record<Macro, string> = { p: MACROS[0].color, c: MACROS[1].color, f: MACROS[2].color };
+/** Read when used (E9), so it follows the look like MACROS does. */
+export const MACRO_COLOR: Record<Macro, string> = {
+  get p() { return MACROS[0].color; },
+  get c() { return MACROS[1].color; },
+  get f() { return MACROS[2].color; },
+};
 
 /** Darken a #rrggbb colour; the bottom edge of a filled button. */
 export function shade(hex: string, amt = 0.38): string {
@@ -78,7 +88,9 @@ const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a
 /** Ink for a given fill: white or the app's dark ink, whichever reads better on it (WCAG contrast). */
 export function inkOn(fill: string): string {
   const l = luminance(fill);
-  return contrast(l, 1) > contrast(l, luminance(A.ink)) ? '#ffffff' : A.ink;
+  // The dark choice is the look's dark ink: Dark's bg (as always), Paper's ink on Paper (E9; A.ink is white there).
+  const dark = isPaperLook() ? livePalette().ink : A.ink;
+  return contrast(l, 1) > contrast(l, luminance(dark)) ? '#ffffff' : dark; // on-fill
 }
 
 /** Text on an accent fill. Picked by contrast against the live accent, not by name (E14), so a new or
@@ -90,7 +102,8 @@ export function useOnAccent() {
 
 /**
  * The kit's colours for this theme. On the dark theme they are the canvas's
- * hexes exactly; Midnight and Light swap the surfaces from the theme.
+ * hexes exactly; Midnight and Light swap the surfaces from the theme, and Paper reads
+ * its own through A (E9).
  */
 export function useKit() {
   const { colors, themeKey } = useTheme();
@@ -104,7 +117,7 @@ export function useKit() {
     onAccent: inkOn(accent),
     bg: dark ? A.bg : colors.bg,
     card: dark ? A.card : colors.card,
-    tile: dark ? colors.surface : light ? '#e9e9ec' : colors.surface,
+    tile: dark ? colors.surface : light ? '#e9e9ec' : themeKey === 'paper' ? colors.cardHi : colors.surface, // Paper: a white tile on a white card would vanish (E9)
     line: dark ? A.line : light ? '#d4d4d8' : colors.borderHi,
     line2: dark ? colors.border : light ? '#e4e4e7' : colors.border,
     hair: A.hair,
@@ -768,7 +781,7 @@ export function Sheet({
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <SheetRoot>
       {/* The keyboard lifts the sheet on iOS and Android, and lets it grow to full height (SheetKeyboard, 12-08). */}
-      <SheetKeyboard style={{ backgroundColor: SCRIM }}>
+      <SheetKeyboard style={{ backgroundColor: k.colors.scrim }}>
         <View style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
           <KeyboardRoom closedMax={maxH as DimensionValue} style={[{ backgroundColor: surface ?? k.card, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderBottomWidth: 0, borderColor: k.line, overflow: backdrop ? 'hidden' : undefined }, drag.style]}>

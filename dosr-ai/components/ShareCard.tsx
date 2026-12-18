@@ -14,7 +14,7 @@ import { Bounce } from './Bounce';
 import { Icon } from './Icon';
 import { LogoMark } from './ProUnlock';
 import { useTheme } from '../lib/ThemeContext';
-import { C, RADIUS, SIZE, SPACE, fonts } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts, DARK_PALETTE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useAppData } from '../lib/AppDataContext';
 import type { Dose } from '../lib/streak';
@@ -131,7 +131,7 @@ export default function ShareCard({
               height: cardH,
               borderRadius: 22 * k,
               overflow: 'hidden',
-              backgroundColor: C.bg,
+              backgroundColor: DARK_PALETTE.bg,
               borderWidth: 1,
               borderColor: 'rgba(255,255,255,0.1)',
               padding: 24 * k,

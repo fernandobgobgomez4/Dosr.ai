@@ -29,9 +29,10 @@ import { DAYS, SESSION_TYPES, voiceReady, clock, demographicsOf, planOf, sid, tr
 
 import { AppTextInput } from '../../Input';
 import { LearnText } from '../../learn/LearnText';
-const PROTEIN = MACROS[0].color;
-const CARBS = MACROS[1].color;
-const FAT = MACROS[2].color;
+// Macro colours read where they render (E9), so they follow the look.
+const PROTEIN = () => MACROS[0].color;
+const CARBS = () => MACROS[1].color;
+const FAT = () => MACROS[2].color;
 const MINS = [20, 30, 45, 60, 75, 90, 120];
 const r0 = (n: number) => Math.round(n);
 
@@ -152,7 +153,7 @@ export function MealsStep({ a, set, next, back }: StepProps) {
   const [otherAvoid, setOtherAvoid] = useState<string | null>(null);
   const trains = !!trainingOf(a);
   const setMeal = (id: string, fn: (m: ObMeal) => ObMeal) => set((x) => ({ ...x, meals: x.meals.map((m) => (m.id === id ? fn(m) : m)) }));
-  const color = (m: ObMeal) => (!m.on ? k.line : m.kind === 'pre' ? CARBS : m.kind === 'post' ? PROTEIN : m.id === 'dinner' ? A.gray : A.white);
+  const color = (m: ObMeal) => (!m.on ? k.line : m.kind === 'pre' ? CARBS() : m.kind === 'post' ? PROTEIN() : m.id === 'dinner' ? A.gray : A.white);
   const timeText = (m: ObMeal) =>
     m.kind === 'pre' ? `${Math.abs(m.offset ?? -60) / 60}h before` : m.kind === 'post' ? ((m.offset ?? 0) === 0 ? 'right after' : `${(m.offset ?? 0) / 60}h after`) : m.kind === 'snack' ? 'anytime' : m.time ? clock(m.time) : 'set';
   const sub = (m: ObMeal) => (!m.on ? 'off · tap to turn on' : m.kind === 'pre' || m.kind === 'post' ? "follows that day's training" : m.kind === 'snack' ? 'if hungry' : null);
@@ -271,10 +272,10 @@ export function MealsStep({ a, set, next, back }: StepProps) {
 
 // ── 5 · Pantry (Ob5) ─────────────────────────────────────────────────────────
 const PANTRY: { l: string; color: string; items: string[] }[] = [
-  { l: 'Protein', color: PROTEIN, items: ['Chicken', 'Eggs', 'Greek yogurt', 'Ground beef', 'Fish', 'Whey', 'Tofu'] },
-  { l: 'Carbs', color: CARBS, items: ['Rice', 'Oats', 'Potatoes', 'Bread', 'Pasta', 'Bananas'] },
-  { l: 'Fats', color: FAT, items: ['Olive oil', 'Peanut butter', 'Avocado', 'Nuts'] },
-  { l: 'Veg & extras', color: A.lime, items: ['Broccoli', 'Spinach', 'Berries', 'Salsa'] },
+  { l: 'Protein', get color() { return PROTEIN(); }, items: ['Chicken', 'Eggs', 'Greek yogurt', 'Ground beef', 'Fish', 'Whey', 'Tofu'] },
+  { l: 'Carbs', get color() { return CARBS(); }, items: ['Rice', 'Oats', 'Potatoes', 'Bread', 'Pasta', 'Bananas'] },
+  { l: 'Fats', get color() { return FAT(); }, items: ['Olive oil', 'Peanut butter', 'Avocado', 'Nuts'] },
+  { l: 'Veg & extras', get color() { return A.lime; }, items: ['Broccoli', 'Spinach', 'Berries', 'Salsa'] },
 ];
 
 export function PantryStep({ a, set, next, back }: StepProps) {
@@ -568,7 +569,7 @@ export function YourPlan({ a, back, onStart, onAdjust }: StepProps & { onStart: 
         ? 'Why: your maintenance comes from your height, weight, age and activity (Mifflin-St Jeor). It is an estimate; your weight trend will tell us how close it is.'
         : 'Your stats are missing, so these are starting numbers. Add them in Goals and the plan works them out.';
   const kcal = MACROS.map((m) => t[m.k] * m.kcal);
-  const mealColor = (m: (typeof meals)[number], i: number) => (m.kind === 'pre' ? k.accent : m.kind === 'post' ? PROTEIN : m.kind === 'snack' ? k.line : ['#ffffff', A.gray, '#d4d4d8'][i % 3]);
+  const mealColor = (m: (typeof meals)[number], i: number) => (m.kind === 'pre' ? k.accent : m.kind === 'post' ? PROTEIN() : m.kind === 'snack' ? k.line : [A.white, A.gray, CARBS()][i % 3]); // E9: the same three greys on Dark, Paper's inks on Paper
   const lunchOff = plan.meals.some((m) => m.id === 'lunch' && !m.on);
   const auto = autoGoal(demo?.weightKg ?? now, true);
   const main = a.water.buttons[0];

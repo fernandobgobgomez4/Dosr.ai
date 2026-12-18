@@ -38,7 +38,7 @@ const FROM: { id: From; l: string }[] = [
 ];
 const KEEP: { id: string; l: string; color: 'white' | string }[] = [
   { id: 'quick', l: 'Quick · under 15 min', color: 'white' },
-  { id: 'low', l: "Use up what's low", color: A.amber },
+  { id: 'low', l: "Use up what's low", get color() { return A.amber; } }, // read when used (E9)
   { id: 'repeat', l: 'Repeat lunch is fine', color: 'white' },
   { id: 'big', l: 'Big dinner', color: 'white' },
   { id: 'nocook', l: 'No cooking', color: 'white' },

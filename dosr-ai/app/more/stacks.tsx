@@ -26,7 +26,7 @@ import { useAppData, useStack, useDoses, usePrefs } from '../../lib/AppDataConte
 import type { Protocol, ProtocolItem, CustomCompound } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { LIBRARY, CATEGORIES, findCompound, type Compound } from '../../lib/compounds';
 import { Backdrop } from '../../components/Backdrop';
 import { Icon } from '../../components/Icon';
@@ -493,7 +493,7 @@ function TemplatePreviewSheet({
   );
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{
@@ -687,7 +687,7 @@ function CreateProtocolSheet({
   return (
     <Modal visible={!away} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{
@@ -1165,7 +1165,7 @@ function EditStackSheet({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{

@@ -24,7 +24,7 @@ import Animated, {
 import { useTheme } from '../lib/ThemeContext';
 import { useOnAccent } from './nutrition/kit';
 import { CARD_DEPTH } from '../lib/depth';
-import { RADIUS, SCRIM, SIZE, SPACE, fonts, TYPE } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts, TYPE } from '../lib/theme';
 import { MOTION } from '../lib/motion';
 import { haptic } from '../lib/haptics';
 import { usePersistentState } from '../lib/storage';
@@ -157,7 +157,7 @@ export function UpdateCard({
       <View style={{ flex: 1, justifyContent: block ? 'center' : 'flex-end' }}>
         <Animated.View
           style={[
-            { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: block ? colors.bg : SCRIM },
+            { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: block ? colors.bg : colors.scrim },
             block ? null : scrimStyle,
           ]}
         >

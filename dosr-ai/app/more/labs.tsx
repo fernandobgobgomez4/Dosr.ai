@@ -18,7 +18,7 @@ import { useStack, useFoodSetup } from '../../lib/AppDataContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
-import { C, fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import {
   ALL_MARKERS,
@@ -702,7 +702,7 @@ function CompareRow({
   const goodDirection: boolean | null =
     onStatus === 'ok' ? true : preStatus === 'ok' ? false : null;
   const arrow = direction === 'up' ? '↑' : direction === 'down' ? '↓' : '→';
-  const changeColor = goodDirection === true ? C.em : goodDirection === false ? C.red : colors.mutedHi;
+  const changeColor = goodDirection === true ? colors.green : goodDirection === false ? colors.red : colors.mutedHi;
 
   return (
     <View
@@ -1359,16 +1359,16 @@ function BloodworkContent() {
                     style={{
                       fontSize: SIZE.xxl,
                       fontWeight: '800',
-                      color: flagged.length > 0 ? C.red : colors.em,
+                      color: flagged.length > 0 ? colors.red : colors.em,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -1.2,
                     }}
                   />
                 </View>
                 <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-                  <SummaryStat label="In range" count={inRange} color={C.em} />
+                  <SummaryStat label="In range" count={inRange} color={colors.green} />
                   <SummaryStat label="Borderline" count={borderline.length} color="#fbbf24" />
-                  <SummaryStat label="Heads up" count={flagged.length} color={C.red} />
+                  <SummaryStat label="Heads up" count={flagged.length} color={colors.red} />
                 </View>
               </Animated.View>
 
@@ -1567,7 +1567,7 @@ function BloodworkContent() {
                       {flaggedInPanel > 0 && (
                         <View
                           style={{
-                            backgroundColor: C.redDim,
+                            backgroundColor: colors.redDim,
                             borderWidth: 1,
                             borderColor: 'rgba(239,68,68,0.32)',
                             paddingVertical: SPACE.xs,
@@ -1578,7 +1578,7 @@ function BloodworkContent() {
                           <Text
                             style={{
                               fontSize: 10, // own geometry: status pill
-                              color: C.red,
+                              color: colors.red,
                               fontWeight: '800',
                               fontFamily: fonts.extrabold,
                               letterSpacing: 0.5,

@@ -11,7 +11,7 @@ import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { inkOn } from '../nutrition/kit';
-import { C, fonts, MACRO, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, MACRO, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, DARK_PALETTE } from '../../lib/theme';
 import { useFoodLogs, usePrefs, useGymSetup } from '../../lib/AppDataContext';
 import { useNutrition } from '../../lib/nutritionPlan';
 import { LIFT_EXERCISES, sessionBest1RM } from '../../lib/lifts';
@@ -227,9 +227,9 @@ export function FuelChart({ input }: { input: ScoreInput }) {
 /** Dark ink on a light tile (the Light theme's pale low weeks), white on a dark one. */
 function tileInk(hex: string) {
   const n = parseInt(hex.replace('#', ''), 16);
-  if (!/^#[0-9a-f]{6}$/i.test(hex)) return C.white;
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return DARK_PALETTE.ink; // on-fill pick: the same two inks on every look
   const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
-  return lum > 0.55 ? C.bg : C.white;
+  return lum > 0.55 ? DARK_PALETTE.bg : DARK_PALETTE.ink;
 }
 
 // ── Recovery ─────────────────────────────────────────────────────────────
