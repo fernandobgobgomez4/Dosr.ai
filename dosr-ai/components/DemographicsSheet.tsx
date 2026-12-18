@@ -357,7 +357,7 @@ export function DemographicsSheet({
   const [weightLb, setWeightLb] = useState<string>(
     initial?.weightKg ? String(Math.round(initial.weightKg * 2.20462)) : '180',
   );
-  const [weightKg, setWeightKg] = useState<string>(String(initial?.weightKg ?? 82));
+  const [weightKg, setWeightKg] = useState<string>(String(initial?.weightKg ? Math.round(initial.weightKg * 10) / 10 : 82));
   const [activity, setActivity] = useState<ActivityId>(initial?.activity || 'moderate');
   const [goalSel, setGoalSel] = useState<GoalId>(initial?.goal || 'maintain');
 
