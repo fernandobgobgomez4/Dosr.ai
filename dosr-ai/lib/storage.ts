@@ -53,9 +53,10 @@ export function flushPersistentWrites(): Promise<boolean> {
   writeTimer = null;
   const batch = [...pendingWrites.entries()];
   pendingWrites.clear();
-  if (!batch.length) return Promise.resolve(true);
+  // Nothing queued: still wait for a write already on its way (an earlier flush may hold the keys).
+  if (!batch.length) return inFlight;
   const startedGen = wipeGen;
-  return AsyncStorage.multiSet(batch.map(([k, v]) => [k, JSON.stringify(serialize(v))] as [string, string]))
+  const write = AsyncStorage.multiSet(batch.map(([k, v]) => [k, JSON.stringify(serialize(v))] as [string, string]))
     .then(() => {
       failedWrites = 0;
       return true;
@@ -71,7 +72,19 @@ export function flushPersistentWrites(): Promise<boolean> {
       if (!writeTimer) writeTimer = setTimeout(flushPersistentWrites, Math.min(60_000, 2_000 * 2 ** failedWrites));
       return false;
     });
+  // The newest write and every earlier one: true only when all of them landed.
+  const before = inFlight;
+  const all = Promise.all([before, write]).then(([a, b]) => a && b);
+  inFlight = all;
+  // Once settled, nothing is on its way: a failure isn't held against later flushes (its keys are
+  // re-queued, so the next flush's own result covers them).
+  void all.then(() => {
+    if (inFlight === all) inFlight = Promise.resolve(true);
+  });
+  return all;
 }
+// The writes on their way to disk (resolves true when they've all landed).
+let inFlight: Promise<boolean> = Promise.resolve(true);
 
 function queueWrite(storageKey: string, value: unknown) {
   pendingWrites.set(storageKey, value);
