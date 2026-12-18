@@ -29,7 +29,7 @@ import { daysBetween, localDateStr, parseLocalDate, shiftDays } from '../../lib/
 import type { Dose } from '../../lib/streak';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
-import { RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP, TYPE, fonts } from '../../lib/theme';
+import { RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE, fonts } from '../../lib/theme';
 import {
   SYMPTOMS,
   SYMPTOM_SYSTEMS,
@@ -330,7 +330,7 @@ function LogSymptomSheet({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{
@@ -817,7 +817,7 @@ function SymptomDetailSheet({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{
@@ -1106,7 +1106,7 @@ function ClearConfirmSheet({
   const { colors } = useTheme();
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{

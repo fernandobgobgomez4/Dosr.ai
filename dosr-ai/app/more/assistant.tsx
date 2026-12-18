@@ -46,7 +46,7 @@ import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePersistentState } from '../../lib/storage';
 import { scopedKey } from '../../lib/localUserId';
 import { useStreak } from '../../lib/useStreak';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import { haptic } from '../../lib/haptics';
 import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
@@ -928,7 +928,7 @@ export default function AssistantScreen() {
           aiCoachConsent. */}
       {showConsentModal && (
         <Modal visible transparent animationType="slide" onRequestClose={dismissConsent}>
-          <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+          <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
             {/* Backdrop tap = dismiss (NOT consent) */}
             <Pressable style={{ flex: 1 }} onPress={dismissConsent} />
             <View

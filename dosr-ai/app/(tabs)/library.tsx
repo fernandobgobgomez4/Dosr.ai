@@ -42,7 +42,7 @@ import { getStudyDosing } from '../../lib/studyDosing';
 import { StudyDosing } from '../../components/library/StudyDosing';
 import { haptic } from '../../lib/haptics';
 import { confirm } from '../../lib/dialogs';
-import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 
 import { Icon, type IconName } from '../../components/Icon';
@@ -94,7 +94,7 @@ const UNIT_OPTIONS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 function riskColors(risk: string, colors: any) {
   if (risk === 'High') return { bg: colors.redDim, fg: colors.red, line: colors.redLine };
   if (risk === 'Medium') return { bg: colors.amberDim, fg: colors.amber, line: colors.amberLine };
-  return { bg: C.emDim, fg: C.em, line: C.emLine };
+  return { bg: colors.emDim, fg: colors.green, line: colors.emLine };
 }
 
 // Merges COMPOUND_DETAILS with fallbacks so every compound renders the full
@@ -156,7 +156,7 @@ function StackPickerSheet({
   }, [visible]);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{
@@ -790,13 +790,13 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
             >
               <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border }}>
                 <View style={{ flex: 1, minWidth: 0, padding: SPACE.md }}>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.kicker, color: C.em }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.kicker, color: colors.green }}>
                     Benefits
                   </Text>
                 </View>
                 <View style={{ width: 1, backgroundColor: colors.border }} />
                 <View style={{ flex: 1, minWidth: 0, padding: SPACE.md }}>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.kicker, color: C.red }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.kicker, color: colors.red }}>
                     Side effects
                   </Text>
                 </View>
@@ -901,7 +901,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
             {sectionHeader('Your side-effect history', colors.amber, 'activity')}
             <View style={{ gap: SPACE.xs }}>
               {personalHistory.map((r) => {
-                const sevC = r.avg >= 7 ? C.red : r.avg >= 4 ? colors.amber : colors.cyan;
+                const sevC = r.avg >= 7 ? colors.red : r.avg >= 4 ? colors.amber : colors.cyan;
                 return (
                   <View
                     key={r.sym.id}
@@ -1193,7 +1193,7 @@ function CustomCompoundSheet({
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{
@@ -1320,7 +1320,7 @@ function CustomCompoundSheet({
                   <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
                     {RISK_OPTIONS.map((r) => {
                       const tint =
-                        r === 'High' ? colors.red : r === 'Medium' ? colors.amber : C.em; // fixed risk colours, never the accent (E14)
+                        r === 'High' ? colors.red : r === 'Medium' ? colors.amber : colors.green; // fixed risk colours, never the accent (E14)
                       return (
                         <Chip
                           key={r}
@@ -1518,7 +1518,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{
@@ -1791,12 +1791,12 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                         gap: SPACE.sm,
                       }}
                     >
-                      <Icon name="warn" size={13} color={C.red} />
+                      <Icon name="warn" size={13} color={colors.red} />
                       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{
                           flex: 1,
                           fontSize: SIZE.xs,
-                          color: C.red,
+                          color: colors.red,
                           fontFamily: fonts.semibold,
                           lineHeight: 16.5,
                         }}
@@ -2511,7 +2511,7 @@ function CategorySheet({
   const { colors } = useTheme();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} feel="none" accessibilityLabel="Close" />
         <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderColor: colors.border, paddingTop: SPACE.md, paddingHorizontal: SPACE.lg, paddingBottom: 34 /* own geometry: scroll-end clearance */, gap: SPACE.lg }}>
           <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center' }} />

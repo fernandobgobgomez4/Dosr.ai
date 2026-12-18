@@ -9,7 +9,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Pressable } from '../../components/Pressable';
 import { SignedImage } from '../../components/SignedImage';
 import { useTheme } from '../../lib/ThemeContext';
-import { C, fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, DARK_PALETTE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import { useOnAccent } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
@@ -225,5 +225,6 @@ const st = StyleSheet.create({
   btn: { flex: 1, height: 46, borderWidth: 1, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
   fullBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm },
   fullBtn: { backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: RADIUS.pill, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.sm },
-  fullTxt: { color: C.white, fontFamily: fonts.semibold, fontSize: SIZE.sm },
+  fullTxt: { color: DARK_PALETTE.ink, // over the photo: dark on every look
+    fontFamily: fonts.semibold, fontSize: SIZE.sm },
 });

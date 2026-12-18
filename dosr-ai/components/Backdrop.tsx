@@ -7,7 +7,7 @@
 import React, { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Polygon, Polyline, Rect, Stop } from 'react-native-svg';
-import { BACKDROP, C, type BackdropKind } from '../lib/theme';
+import { BACKDROP, type BackdropKind, DARK_PALETTE } from '../lib/theme';
 import { useNeutralTheme } from '../lib/ThemeContext';
 
 // Same blade as the logo (components/Brand.tsx); the charged one sits at 300 degrees.
@@ -40,7 +40,7 @@ function Obsidian({ accent }: { accent: string }) {
       <Polygon points="520,-120 470,200 560,520" fill="url(#obF2)" />
       <Polygon points="520,-120 -80,60 120,330" fill="url(#obF3)" />
       <Polyline points="120,330 470,200" fill="none" stroke={accent} strokeOpacity={edgeOpacity} strokeWidth={1.4} />
-      <Polyline points="-80,60 520,-120" fill="none" stroke={C.white} strokeOpacity={0.05} strokeWidth={1} />
+      <Polyline points="-80,60 520,-120" fill="none" stroke={DARK_PALETTE.ink} strokeOpacity={0.05} strokeWidth={1} />
     </>
   );
 }
@@ -52,12 +52,12 @@ function Iris({ accent, low }: { accent: string; low?: boolean }) {
     <>
       <Defs>
         <LinearGradient id="irSheen" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={C.white} stopOpacity={0.07} />
-          <Stop offset="0.5" stopColor={C.white} stopOpacity={0} />
+          <Stop offset="0" stopColor={DARK_PALETTE.ink} stopOpacity={0.07} />
+          <Stop offset="0.5" stopColor={DARK_PALETTE.ink} stopOpacity={0} />
         </LinearGradient>
         <LinearGradient id="irCharged" x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0" stopColor={accent} stopOpacity={0.16} />
-          <Stop offset="1" stopColor={C.bg} />
+          <Stop offset="1" stopColor={DARK_PALETTE.bg} />
         </LinearGradient>
       </Defs>
       <Rect width="440" height="956" fill={BACKDROP.base} />
@@ -71,7 +71,7 @@ function Iris({ accent, low }: { accent: string; low?: boolean }) {
               <Path
                 d={BLADE_EDGE}
                 fill="none"
-                stroke={charged ? accent : C.white}
+                stroke={charged ? accent : DARK_PALETTE.ink}
                 strokeOpacity={charged ? 0.5 : 0.06}
                 strokeWidth={1.2}
                 vectorEffect="non-scaling-stroke"
@@ -80,7 +80,7 @@ function Iris({ accent, low }: { accent: string; low?: boolean }) {
           );
         })}
         <Circle r={9} fill={BACKDROP.base} />
-        <Circle r={9} fill="none" stroke={C.white} strokeOpacity={0.05} vectorEffect="non-scaling-stroke" />
+        <Circle r={9} fill="none" stroke={DARK_PALETTE.ink} strokeOpacity={0.05} vectorEffect="non-scaling-stroke" />
         <Circle r={2.5} fill={accent} fillOpacity={0.35} />
       </G>
     </>

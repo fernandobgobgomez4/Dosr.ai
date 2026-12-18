@@ -6,7 +6,7 @@ import React from 'react';
 import { Modal, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { Icon } from '../Icon';
 import { LIFT_EQUIP_LABEL, type LiftExercise } from '../../lib/lifts';
 import { defaultRestFor } from '../../lib/restTimer';
@@ -54,7 +54,7 @@ export function LiftFilterSheet({ visible, picked, onChange, count, onClose }: {
   const flip = (k: string) => onChange(picked.includes(k) ? picked.filter((x) => x !== k) : [...picked, k]);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} feel="none" accessibilityLabel="Close" />
         <View style={{ maxHeight: '82%', backgroundColor: colors.surface, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderColor: colors.border, paddingTop: SPACE.md, paddingBottom: 34 /* own geometry: scroll-end clearance */ }}>
           <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center' }} />

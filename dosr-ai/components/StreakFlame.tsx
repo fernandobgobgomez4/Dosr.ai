@@ -33,7 +33,7 @@ import { MAX_FREEZES, streakTier, type StreakDetail } from '../lib/streak';
 import { parseLocalDate } from '../lib/dates';
 import { Sparkles } from './Sparkles';
 import { AnimatedNumber } from './AnimatedNumber';
-import { ACCENTS, C, RADIUS, SCRIM, SIZE, SPACE, fonts } from '../lib/theme';
+import { ACCENTS, RADIUS, SIZE, SPACE, fonts } from '../lib/theme';
 
 // The signature, in a 100×100 box. It starts at the dot (50,86) and ends at
 // (51.2,82.2), inside the flame's heart. SIG_LEN is its measured length (279).
@@ -248,7 +248,7 @@ export function StreakDetailModal({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <Pressable style={[styles.backdrop, { backgroundColor: colors.scrim }]} onPress={onClose}>
         <Pressable
           style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}
           onPress={(e) => e.stopPropagation()}
@@ -307,7 +307,7 @@ export function StreakDetailModal({
                 <Text style={[styles.statLabel, { color: colors.mutedHi }]}>FREEZES</Text>
                 <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                   {Array.from({ length: MAX_FREEZES }, (_, i) => ( // index key: static list (freeze slots)
-                    <View key={i} style={{ width: 14, height: 14, borderRadius: 4, borderWidth: 1.5, borderColor: C.cyan, backgroundColor: i < detail.freezes ? C.cyan : 'transparent' }} />
+                    <View key={i} style={{ width: 14, height: 14, borderRadius: 4, borderWidth: 1.5, borderColor: colors.cyan, backgroundColor: i < detail.freezes ? colors.cyan : 'transparent' }} />
                   ))}
                 </View>
               </View>
@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
   countRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: SPACE.xs, marginTop: 2 },
   countNum: { fontSize: SIZE.lg, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.extrabold },
   countUnit: { fontSize: 10, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', fontFamily: fonts.semibold },
-  backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
+  backdrop: { flex: 1, justifyContent: 'flex-end' }, // + colors.scrim where it renders (E9)
   sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.xl, paddingBottom: 28 /* own geometry: scroll-end clearance */ },
   grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: SPACE.lg },
   sheetConfetti: { position: 'absolute', left: '50%', top: 80, width: 0, height: 0 },

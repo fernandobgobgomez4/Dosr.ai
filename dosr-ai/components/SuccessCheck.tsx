@@ -10,7 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { MOTION } from '../lib/motion';
-import { C } from '../lib/theme';
+import { livePalette } from '../lib/theme';
 
 const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
 
@@ -20,7 +20,7 @@ const CHECK_LEN = 24;
 
 export function SuccessCheck({
   size = 16,
-  color = C.em,
+  color = livePalette().green,
   strokeWidth = 3,
   duration = MOTION.duration.base,
 }: {

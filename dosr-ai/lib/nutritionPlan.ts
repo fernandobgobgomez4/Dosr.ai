@@ -28,11 +28,11 @@ import { MACRO } from './theme';
 
 // ── Macros ───────────────────────────────────────────────────────────────────
 export type Macro = 'p' | 'c' | 'f';
-// Every macro is an accent colour (lib/theme.ts MACRO, 11-04).
+// Every macro is an accent colour (lib/theme.ts MACRO, 11-04). Read when used, so it follows the look (E9).
 export const MACROS: { k: Macro; l: string; letter: string; color: string; kcal: number }[] = [
-  { k: 'p', l: 'Protein', letter: 'P', color: MACRO.p, kcal: 4 },
-  { k: 'c', l: 'Carbs', letter: 'C', color: MACRO.c, kcal: 4 },
-  { k: 'f', l: 'Fat', letter: 'F', color: MACRO.f, kcal: 9 },
+  { k: 'p', l: 'Protein', letter: 'P', get color() { return MACRO.p; }, kcal: 4 },
+  { k: 'c', l: 'Carbs', letter: 'C', get color() { return MACRO.c; }, kcal: 4 },
+  { k: 'f', l: 'Fat', letter: 'F', get color() { return MACRO.f; }, kcal: 9 },
 ];
 export const macroOf = (k: Macro) => MACROS.find((m) => m.k === k)!;
 

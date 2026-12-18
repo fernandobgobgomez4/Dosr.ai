@@ -39,7 +39,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../lib/ThemeContext';
-import { ACCENTS, C, SIZE, SPACE, fonts } from '../lib/theme';
+import { ACCENTS, SIZE, SPACE, fonts, livePalette } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
 import { warmReferralStatus } from './InviteCard';
 import { INVITES_ENABLED } from '../lib/featureFlags';
@@ -56,11 +56,11 @@ export type WheelItem = { route: string; l: string; c: string; ic: IconName };
 // 12-09 (D13): Stacks is now Compounds; History and Sites are one Pins wedge (Sites' full map
 // sits one tap inside Pins), so the dial has 7 wedges.
 export const WHEEL_ITEMS: WheelItem[] = [
-  { route: 'profile',  l: 'You',      c: C.violet, ic: 'user' },
-  { route: 'calc',     l: 'Vials',    c: C.em, ic: 'calc' },
+  { route: 'profile',  l: 'You',      get c() { return livePalette().violet; }, ic: 'user' },
+  { route: 'calc',     l: 'Vials',    get c() { return livePalette().green; }, ic: 'calc' },
   { route: 'history',  l: 'History',  c: ACCENTS.violet.hi, ic: 'body' },
-  { route: 'training', l: 'Lifts',    c: C.cyan, ic: 'activity' },
-  { route: 'stacks',   l: 'Compounds', c: C.emHi, ic: 'rotate' },
+  { route: 'training', l: 'Lifts',    get c() { return livePalette().cyan; }, ic: 'activity' },
+  { route: 'stacks',   l: 'Compounds', get c() { return livePalette().greenHi; }, ic: 'rotate' },
   { route: 'labs',     l: 'Labs',     c: ACCENTS.rose.hi, ic: 'droplet' },
   { route: 'food',     l: 'Nutrition', c: ACCENTS.amber.hi, ic: 'flame' },
 ];

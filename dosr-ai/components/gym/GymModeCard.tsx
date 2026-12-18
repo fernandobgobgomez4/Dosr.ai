@@ -9,7 +9,7 @@ import { Pip } from '../home/TodayHand';
 import { Btn, inkOn } from '../nutrition/kit';
 import { LiteSheet } from '../home/LiteSheet';
 import { useTheme } from '../../lib/ThemeContext';
-import { C, fonts, partColors, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
+import { fonts, partColors, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useGymSetup } from '../../lib/AppDataContext';
 import { DAY_SHORT, dayName, liftsFor, nextDay, splitName, weekStrip, type DayKey } from '../../lib/gymPlan';
@@ -98,13 +98,13 @@ export function GymModeCard() {
                   borderRadius: RADIUS.md,
                   borderWidth: 2,
                   borderBottomWidth: 4,
-                  backgroundColor: on ? C.white : colors.card,
-                  borderColor: on ? C.white : k === todayIdx ? `${lift}66` : colors.borderHi,
+                  backgroundColor: on ? colors.ink : colors.card,
+                  borderColor: on ? colors.ink : k === todayIdx ? `${lift}66` : colors.borderHi,
                   borderBottomColor: on ? '#a1a1aa' : k === todayIdx ? `${lift}66` : colors.borderHi,
                 }}
               >
                 <Text maxFontSizeMultiplier={1.15} style={{ fontSize: 9 /* own geometry: seven day cells across */, fontFamily: fonts.bold, letterSpacing: 0.8, color: on ? '#000' : colors.muted }}>{DN[k].toUpperCase()}</Text>
-                <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ fontSize: 8.5 /* own geometry: seven day cells across */, fontFamily: fonts.extrabold, letterSpacing: 0.4, marginTop: 3 /* own geometry: day cell */, color: d === 'rest' ? (on ? C.muted : colors.muted) : lift }}>
+                <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ fontSize: 8.5 /* own geometry: seven day cells across */, fontFamily: fonts.extrabold, letterSpacing: 0.4, marginTop: 3 /* own geometry: day cell */, color: d === 'rest' ? (on ? colors.muted : colors.muted) : lift }}>
                   {d === 'rest' ? 'REST' : (DAY_SHORT[d] ?? dayName(gymPlan, d)).toUpperCase()}
                 </Text>
               </Pressable>

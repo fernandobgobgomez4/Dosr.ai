@@ -9,7 +9,7 @@ import { Icon } from '../Icon';
 import { SheetGrip, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../lib/ThemeContext';
-import { TEXT_SCALE_CAP, TYPE, RADIUS, SCRIM, SIZE, SPACE } from '../../lib/theme';
+import { TEXT_SCALE_CAP, TYPE, RADIUS, SIZE, SPACE } from '../../lib/theme';
 
 // `enter={false}` when this sheet replaces another open one (a hop inside Gym Mode): the scrim and
 // sheet are already on screen, so they appear in place instead of fading and sliding in again.
@@ -26,7 +26,7 @@ export function InSheet({ title, sub, enter = true, hidden = false, onClose, onB
       importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
       style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: hidden ? 0 : 1 }}
     >
-      <Animated.View entering={enter ? FadeIn.duration(MOTION.duration.fast) : undefined} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: SCRIM }}>
+      <Animated.View entering={enter ? FadeIn.duration(MOTION.duration.fast) : undefined} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: colors.scrim }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
       </Animated.View>
       <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">

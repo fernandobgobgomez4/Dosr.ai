@@ -31,7 +31,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme } from '../lib/ThemeContext';
 import { CARD_DEPTH } from '../lib/depth';
 import { haptic } from '../lib/haptics';
-import { C, fonts, RADIUS, SCRIM, SIZE, SPACE } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../lib/theme';
 import {
   ALL_MARKERS,
   BLOODWORK_PANELS,
@@ -503,7 +503,7 @@ export function BloodworkUploadSheet({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View
             style={{
@@ -1185,9 +1185,9 @@ function EntryRow({
   const status = ours != null ? j.status : null;
   const sColor =
     status === 'low' || status === 'high' || status === 'low-far' || status === 'high-far'
-      ? C.red
+      ? colors.red
       : status === 'ok'
-        ? C.em
+        ? colors.green
         : status
           ? '#fbbf24'
           : colors.mutedHi;

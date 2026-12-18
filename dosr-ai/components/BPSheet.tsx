@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { localDateStr, parseLocalDate } from '../lib/dates';
 import { BP_TONE, bpCategory, useBloodPressure } from '../lib/bloodPressure';
@@ -42,7 +42,7 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.backdrop} onPress={onClose} feel="none">
+        <Pressable style={[styles.backdrop, { backgroundColor: colors.scrim }]} onPress={onClose} feel="none">
           <Pressable onPress={(e) => e.stopPropagation()} feel="none" style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[TYPE.sheetTitle, { color: colors.ink }]}>Blood pressure</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>Seated, after 5 quiet minutes, arm at heart level</Text>
@@ -115,7 +115,7 @@ export function BPSheet({ onClose, onSaved }: { onClose: () => void; onSaved?: (
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
+  backdrop: { flex: 1, justifyContent: 'flex-end' }, // + colors.scrim where it renders (E9)
   sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 /* own geometry: bottom clears the home indicator */ },
   sub: { fontSize: SIZE.sm, fontFamily: fonts.regular, marginTop: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.lg },

@@ -18,7 +18,7 @@ import { Pip } from '../home/TodayHand';
 import { Pressable } from '../Pressable';
 import { DosrLogo } from '../Brand';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, partColors, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { FAMILIES, familyLessons } from '../../lib/learn/families';
 import { INTRO_LESSON } from '../../lib/learn/content';
 import { LEARN_GUIDES, type LearnGuide } from '../../lib/learnGuides';
@@ -40,7 +40,7 @@ function Corner({ ink, done, text }: { ink: string; done: boolean; text: string 
         height: 20,
         paddingHorizontal: SPACE.sm,
         borderRadius: RADIUS.sm,
-        backgroundColor: SCRIM,
+        backgroundColor: colors.scrim,
         flexDirection: 'row',
         alignItems: 'center',
         gap: SPACE.xs,

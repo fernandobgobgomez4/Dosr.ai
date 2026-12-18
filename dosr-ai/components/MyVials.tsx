@@ -18,7 +18,7 @@ import { useWinFeedback } from './winFeedback';
 import { useFirstDosePaywall } from '../lib/useFirstDosePaywall';
 import { LogModal } from './LogModal';
 import { useTheme, PartScope } from '../lib/ThemeContext';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../lib/theme';
 import { useLessons } from '../lib/learn/content';
 import { haptic } from '../lib/haptics';
 import { undoable } from '../lib/dialogs';
@@ -424,7 +424,7 @@ function VialSheet({
         : '';
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }} onPress={onClose} feel="none">
+      <Pressable style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }} onPress={onClose} feel="none">
         <Pressable
           onPress={(e) => e.stopPropagation()}
           feel="none"

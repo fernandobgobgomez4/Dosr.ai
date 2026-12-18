@@ -39,7 +39,7 @@ import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { DropFace, DropFaceLive, PlateFace, type Behind, type Plate } from './HandFaces';
 import { PourCount } from '../water/pour';
-import { ACCENTS, C, fonts, partColors, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, type AccentKey } from '../../lib/theme';
+import { fonts, partColors, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, type AccentKey, onAccentFor, livePalette } from '../../lib/theme';
 import { registerTourTarget, type TargetRect } from '../../lib/tourTargets';
 import { haptic } from '../../lib/haptics';
 import { useCalmMotion } from '../../lib/useCalmMotion';
@@ -83,9 +83,10 @@ const FLIP_IN = { duration: 600, easing: Easing.bezier(0.3, 1.3, 0.5, 1) };
 const num = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1));
 const TILT: Record<number, number[]> = { 1: [0], 2: [-4, 4], 3: [-6, 0, 6], 4: [-7, -2.5, 2.5, 7] };
 
-/** Text on a part-colour fill: the kit's rule, dark on every accent, white on Crimson. */
+/** Text on a part-colour fill, by contrast (E9; was by name): on Dark the same answer as before, dark
+ *  ink on every part and white on Crimson; on Paper white on its dark part colours. */
 export function onPartColor(color: string): string {
-  return color === ACCENTS.rose.hi || color === ACCENTS.rose.base ? C.white : C.bg;
+  return onAccentFor(color, livePalette());
 }
 
 // The lit card: raised, a touch bigger, its tilt halved, with a pill tag above it (lab To8kv2LXAML2kUFnW1gkEh).

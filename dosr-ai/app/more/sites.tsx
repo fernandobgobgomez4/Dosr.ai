@@ -22,7 +22,7 @@ import { searchCompounds } from '../../lib/compoundSearch';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { useSelectPop } from '../../components/SelectPop';
-import { C, RADIUS, SCRIM, SIZE, SPACE, TYPE, fonts } from '../../lib/theme';
+import { RADIUS, SIZE, SPACE, TYPE, fonts, livePalette } from '../../lib/theme';
 import {
   INJECTION_SITES,
   COMPOUND_SITE_HINTS,
@@ -53,7 +53,8 @@ import { useFirstDosePaywall } from '../../lib/useFirstDosePaywall';
 
 import { AppTextInput, FocusBox, fieldStyle, fieldLabel } from '../../components/Input';
 import { useOnAccent } from '../../components/nutrition/kit';
-const routeColor = (route: string) => (route === 'IM' ? C.violet : C.cyan);
+/** Read at render time, so the route tag follows the look (E9). */
+const routeColor = (route: string) => (route === 'IM' ? livePalette().violet : livePalette().cyan);
 
 
 // ── Route filter chip — own component so useSelectPop is one-per-chip. ─────────
@@ -523,7 +524,7 @@ function SiteLogModal({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={dismiss}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={dismiss} />
           <View
             style={[

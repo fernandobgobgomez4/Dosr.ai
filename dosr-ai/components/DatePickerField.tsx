@@ -13,7 +13,7 @@ import { Modal, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../lib/theme';
 import { localDateStr, shiftDays } from '../lib/dates';
 import { Icon } from './Icon';
 
@@ -162,7 +162,7 @@ export function DatePickerField({
       {open && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable
-            style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'center', paddingHorizontal: 28 /* own geometry: above the scale */ }}
+            style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', paddingHorizontal: 28 /* own geometry: above the scale */ }}
             onPress={() => setOpen(false)}
           >
             <Pressable

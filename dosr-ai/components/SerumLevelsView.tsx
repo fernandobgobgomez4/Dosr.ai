@@ -25,7 +25,7 @@ import { CARD_DEPTH } from '../lib/depth';
 import { useDoses, useStack, useBodyLogs, usePrefs } from '../lib/AppDataContext';
 import { usePersistentState } from '../lib/storage';
 import { useLocalUserId, scopedKey } from '../lib/localUserId';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { LIBRARY } from '../lib/compounds';
 import { buildDoseSchedule, concentrationAt, sampleTimes } from '../lib/pk';
@@ -227,7 +227,7 @@ export function SerumLevelsView() {
             style={{ flex: 1 }}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
-            <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+            <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
               <Pressable style={{ flex: 1 }} onPress={() => setEditingWeight(false)} />
               <View
                 style={{

@@ -28,14 +28,17 @@ import { recipeTotals, useKitchen, type Recipe } from '../../lib/kitchen';
 import { useFoodSetup } from '../../lib/AppDataContext';
 import { amountLabel, countLabel, fillSuggestions } from './amount';
 import { A, BOLD, Btn, IconBtn, Label, MacroDot, MONO, Sheet, Tag, inkOn, shade, useKit } from './kit';
-import { C, RADIUS, SCRIM, SIZE, SPACE, partColors } from '../../lib/theme';
+import { DARK_PALETTE, RADIUS, SIZE, SPACE, partColors } from '../../lib/theme';
 import { parseNum } from '../../lib/numericField';
 
 import { AppTextInput } from '../Input';
 
 // Macros are labelled, not coloured (E20/E21): only the macro this sheet is filling wears food amber;
 // the others are plain text.
-const FILL = partColors().food;
+/** Food's colour, read at render time so it follows the look (E9). */
+const FILL = () => partColors().food;
+/** Over the camera the frame is dark on every look, so its pill keeps Dark's scrim and ink (E9). */
+const CAMERA = DARK_PALETTE;
 type Props = {
   mealLabel: string;
   macro: Macro;
@@ -188,7 +191,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
         }}
       />
     ) : (
-      <FoodRow key={key} food={food} sub={sub} tag={fillsIt ? FILL : undefined} onPress={() => tap(food, servings, key)} />
+      <FoodRow key={key} food={food} sub={sub} tag={fillsIt ? FILL() : undefined} onPress={() => tap(food, servings, key)} />
     );
 
   const pickFound = (food: Food) => {
@@ -274,7 +277,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
             <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
               {mealLabel}
             </Text>
-            <Text style={{ fontSize: SIZE.sm, ...MONO, color: FILL }}>
+            <Text style={{ fontSize: SIZE.sm, ...MONO, color: FILL() }}>
               {r0(eaten[macro])}
               <Text style={{ color: A.muted }}> / {r0(target[macro])} g</Text>
             </Text>
@@ -326,7 +329,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
               x.f,
               <>
                 {sizeWords(x.f, x.servings)} · {r0(x.f.cal * x.servings)} cal ·{' '}
-                <Text style={{ color: FILL }}>
+                <Text style={{ color: FILL() }}>
                   {r0(x.got)} g {m.l.toLowerCase()}
                 </Text>
               </>,
@@ -423,7 +426,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
                 f,
                 <>
                   {sizeWords(f, portionMult(f))} · {r0(f.cal * portionMult(f))} cal ·{' '}
-                  <Text style={{ color: FILL }}>
+                  <Text style={{ color: FILL() }}>
                     {r0(f[macro] * portionMult(f))} g {m.l.toLowerCase()}
                   </Text>
                 </>,
@@ -543,11 +546,11 @@ export function MacroButtons({ value, onChange }: { value: Macro; onChange: (m: 
               flex: 1,
               height: 44,
               borderRadius: RADIUS.lg,
-              backgroundColor: on ? FILL : k.card,
+              backgroundColor: on ? FILL() : k.card,
               borderWidth: on ? 0 : 2,
               borderColor: k.line,
               borderBottomWidth: 4,
-              borderBottomColor: on ? shade(FILL) : k.line,
+              borderBottomColor: on ? shade(FILL()) : k.line,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
@@ -635,7 +638,7 @@ function SizeCard({
   const quick = [0.5, 1, 2].map((n) => ({ n, s: n * pm, l: gramsOnly ? `${r0(n * (g1 ?? 0))} g` : countLabel(portion?.label ?? food.serv, n) }));
 
   return (
-    <View style={{ gap: SPACE.md, padding: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: FILL }}>
+    <View style={{ gap: SPACE.md, padding: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: FILL() }}>
       <Pressable onPress={onCollapse} accessibilityRole="button" accessibilityLabel={`Close ${food.name}`} feel="none" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
         <View style={{ width: 40, height: 40, borderRadius: RADIUS.md, backgroundColor: k.card, borderWidth: 2, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontSize: SIZE.sm, ...MONO, color: A.muted }}>{macroOf(dominantMacro(food)).letter}</Text>
@@ -649,7 +652,7 @@ function SizeCard({
             {food.source === 'usda' ? ' · USDA' : ''}
           </Text>
         </View>
-        {check ? <Tag text="Check this" color={A.red} textColor={inkOn(A.red)} /> : fillsIt ? <Tag text="Fills it" color={FILL} textColor={A.ink} /> : null}
+        {check ? <Tag text="Check this" color={A.red} textColor={inkOn(A.red)} /> : fillsIt ? <Tag text="Fills it" color={FILL()} textColor={A.ink} /> : null}
       </Pressable>
       {check ? <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.red }}>{check}</Text> : null}
 
@@ -715,14 +718,14 @@ function SizeCard({
               <Text style={{ fontSize: SIZE.sm, color: A.muted, ...BOLD }}> g</Text>
             </Text>
             <Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>
-              {r0(food.cal * servings)} cal · <Text style={{ color: FILL }}>{r0(food[macro] * servings)} g {m.l.toLowerCase()}</Text> · {r0(food[others.k] * servings)} g {others.l.toLowerCase()}
+              {r0(food.cal * servings)} cal · <Text style={{ color: FILL() }}>{r0(food[macro] * servings)} g {m.l.toLowerCase()}</Text> · {r0(food[others.k] * servings)} g {others.l.toLowerCase()}
             </Text>
           </View>
           <GramSlider
             grams={grams!}
             max={max}
             fill={fillGrams}
-            color={FILL}
+            color={FILL()}
             onChange={(g) => {
               setCustom(false);
               onChange(Math.max(1, g) / g1);
@@ -736,14 +739,14 @@ function SizeCard({
         </View>
       ) : (
         <Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>
-          {r0(food.cal * servings)} cal · <Text style={{ color: FILL }}>{r0(food[macro] * servings)} g {m.l.toLowerCase()}</Text>
+          {r0(food.cal * servings)} cal · <Text style={{ color: FILL() }}>{r0(food[macro] * servings)} g {m.l.toLowerCase()}</Text>
         </Text>
       )}
 
       {target[macro] > 0 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.card }}>
           <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{m.l} after this</Text>
-          <Text style={{ fontSize: SIZE.sm, ...MONO, color: FILL }}>
+          <Text style={{ fontSize: SIZE.sm, ...MONO, color: FILL() }}>
             {r0(after)}
             <Text style={{ color: A.muted }}> / {r0(target[macro])} g</Text>
             {over > 2 ? <Text style={{ color: A.red }}> · {r0(over)} g over</Text> : over >= -2 ? <Text style={{ color: A.muted }}> · fills it</Text> : <Text style={{ color: A.muted }}> · {r0(-over)} g to go</Text>}
@@ -752,7 +755,7 @@ function SizeCard({
       )}
 
       <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-        <Btn label={label} onPress={() => onAdd()} kind="color" color={FILL} size="lg" flex={1} disabled={!(servings > 0)} />
+        <Btn label={label} onPress={() => onAdd()} kind="color" color={FILL()} size="lg" flex={1} disabled={!(servings > 0)} />
       </View>
     </View>
   );
@@ -932,8 +935,8 @@ function Scanner({
             <View style={{ width: '72%', height: 90, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)', borderRadius: RADIUS.lg }} />
           </View>
           {busy && (
-            <View style={{ position: 'absolute', bottom: 10, alignSelf: 'center', paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, borderRadius: RADIUS.md, backgroundColor: SCRIM }}>
-              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: C.white }}>Looking it up…</Text>
+            <View style={{ position: 'absolute', bottom: 10, alignSelf: 'center', paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, borderRadius: RADIUS.md, backgroundColor: CAMERA.scrim }}>
+              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: CAMERA.ink }}>Looking it up…</Text>
             </View>
           )}
         </View>

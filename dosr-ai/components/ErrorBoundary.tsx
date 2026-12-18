@@ -8,19 +8,19 @@ import { Pressable } from './Pressable';
 import * as Sentry from '@sentry/react-native';
 import * as Updates from 'expo-updates';
 import { goTab } from '../lib/navigation';
-import { C, RADIUS, SIZE, SPACE, fonts } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts, DARK_PALETTE } from '../lib/theme';
 
 type Props = { children: React.ReactNode };
 type State = { hasError: boolean; message: string };
 
 // Fixed palette values (lib/theme C is a plain constant, not the theme provider).
 const FB = {
-  bg: C.bg,
-  card: C.card,
+  bg: DARK_PALETTE.bg,
+  card: DARK_PALETTE.card,
   border: '#22222a',
-  text: C.text,
-  muted: C.mutedHi,
-  em: C.em,
+  text: DARK_PALETTE.text,
+  muted: DARK_PALETTE.mutedHi,
+  em: DARK_PALETTE.em,
 };
 
 export class ErrorBoundary extends React.Component<Props, State> {

@@ -17,7 +17,7 @@ import { PrimaryButton } from '../ui';
 import { DatePickerField } from '../DatePickerField';
 import { useTheme } from '../../lib/ThemeContext';
 import { haptic } from '../../lib/haptics';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import type { Protocol } from '../../lib/AppDataContext';
 import type { ProtocolTemplate } from '../../lib/protocolTemplates';
@@ -29,7 +29,7 @@ function Sheet({ title, sub, onClose, children }: { title: string; sub?: string;
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }}>
           <Pressable feel="none" style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
           <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderColor: colors.border, maxHeight: '86%' }}>
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginTop: 12 }} />

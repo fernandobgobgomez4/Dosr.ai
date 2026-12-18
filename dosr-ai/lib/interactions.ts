@@ -3,7 +3,7 @@
 import { CATEGORIES, compoundByName, resolveCompound } from './compounds';
 import { COMPOUND_DETAILS } from './compoundDetails';
 import type { Protocol } from './AppDataContext';
-import { C } from './theme';
+import { livePalette } from './theme';
 
 export type Severity = 'high' | 'medium' | 'low';
 
@@ -413,20 +413,20 @@ export const recommendCounters = (names: string[]): Counter[] => {
 };
 
 export const sevColor = (s: Severity) =>
-  s === 'high' ? '#ef4444' : s === 'medium' ? C.amber : '#22d3ee';
+  s === 'high' ? livePalette().red : s === 'medium' ? livePalette().amber : livePalette().cyan; // E9: the look's (Dark: the same three)
 export const sevLabel = (s: Severity) =>
   s === 'high' ? 'Danger' : s === 'medium' ? 'Watch' : 'Note';
 export const sevDim = (s: Severity) =>
   s === 'high'
     ? 'rgba(239,68,68,0.12)'
     : s === 'medium'
-      ? C.amberDim
+      ? livePalette().amberDim
       : 'rgba(34,211,238,0.12)';
 export const sevLine = (s: Severity) =>
   s === 'high'
     ? 'rgba(239,68,68,0.32)'
     : s === 'medium'
-      ? C.amberLine
+      ? livePalette().amberLine
       : 'rgba(34,211,238,0.32)';
 
 // ── Pattern-matched stack analyzer (App.jsx.txt:4533) ────────────────────────

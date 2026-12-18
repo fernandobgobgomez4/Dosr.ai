@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { C, fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, DARK_PALETTE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import { useOnAccent } from '../../components/nutrition/kit';
 import { Toggle } from '../../components/Toggle';
@@ -107,14 +107,14 @@ export default function ProgressShare() {
           <View style={st.areas}>
             {areas.map((c) => <AreaTile key={c.id} c={c} score={showScores} />)}
           </View>
-          {!areas.some((c) => c.score != null) && <Text allowFontScaling={false} style={[st.weight, { color: C.mutedHi }]}>Log a week of lifts, weigh-ins or meals to fill your card.</Text>}
+          {!areas.some((c) => c.score != null) && <Text allowFontScaling={false} style={[st.weight, { color: DARK_PALETTE.mutedHi }]}>Log a week of lifts, weigh-ins or meals to fill your card.</Text>}
           {showWeight && wChange != null && (
             <Text allowFontScaling={false} style={st.weight}>Weight {wChange <= 0 ? '−' : '+'}{Math.abs(imp ? wChange * LB : wChange).toFixed(1)} {imp ? 'lb' : 'kg'} in 4 weeks</Text>
           )}
           <View style={[st.rowBetween, st.foot]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-              <DosrLogo size={22} accent={colors.em} neutral={C.white} pupil={CARD_BG} />
-              <DosrWordmark size={SIZE.sm} color={C.white} accent={colors.em} />
+              <DosrLogo size={22} accent={colors.em} neutral={DARK_PALETTE.ink} pupil={CARD_BG} />
+              <DosrWordmark size={SIZE.sm} color={DARK_PALETTE.ink} accent={colors.em} />
             </View>
             <Text allowFontScaling={false} style={st.kicker}>DOSRAI.COM</Text>
           </View>
@@ -137,15 +137,15 @@ export default function ProgressShare() {
 function AreaTile({ c, score }: { c: CardData; score: boolean }) {
   const on = c.score != null;
   return (
-    <View style={[st.tile, { borderColor: on ? c.color : C.border }]}>
+    <View style={[st.tile, { borderColor: on ? c.color : DARK_PALETTE.border }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
         <View style={[st.dot, { backgroundColor: c.color }]} />
-        <Text allowFontScaling={false} style={[st.kicker, { flex: 1, color: C.white }]}>{NAME[c.id].toUpperCase()}</Text>
+        <Text allowFontScaling={false} style={[st.kicker, { flex: 1, color: DARK_PALETTE.ink }]}>{NAME[c.id].toUpperCase()}</Text>
         {on && <Text allowFontScaling={false} style={[st.kicker, { color: c.color }]}>{c.status!.toUpperCase()}</Text>}
       </View>
       {score && (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.xs, marginTop: SPACE.xs }}>
-          <Text allowFontScaling={false} style={[st.score, { color: on ? C.white : C.muted }]}>{on ? c.score : '—'}</Text>
+          <Text allowFontScaling={false} style={[st.score, { color: on ? DARK_PALETTE.ink : DARK_PALETTE.muted }]}>{on ? c.score : '—'}</Text>
           <Text allowFontScaling={false} style={[st.kicker, { paddingBottom: SPACE.sm }]}>{on ? '/100' : 'NOT TRACKED YET'}</Text>
         </View>
       )}
@@ -170,15 +170,15 @@ function ShareRow({ l, sub, v, set, disabled }: { l: string; sub: string; v: boo
 const st = StyleSheet.create({
   // The captured share card is a fixed canvas (own geometry): its sizes and spacing stay as drawn.
   // It is always dark, so it reads the static palette C (never the theme); only exact matches moved.
-  card: { alignSelf: 'center', backgroundColor: CARD_BG, borderRadius: 22, borderWidth: 1, borderColor: C.border, padding: 14 /* own geometry: the share card's corner */ },
+  card: { alignSelf: 'center', backgroundColor: CARD_BG, borderRadius: 22, borderWidth: 1, borderColor: DARK_PALETTE.border, padding: 14 /* own geometry: the share card's corner */ },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  kicker: { color: C.mutedHi, fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: 1 }, // own geometry: share-card kicker
+  kicker: { color: DARK_PALETTE.mutedHi, fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: 1 }, // own geometry: share-card kicker
   areas: { gap: SPACE.sm, marginTop: SPACE.md },
-  tile: { borderWidth: 1.5, borderRadius: RADIUS.lg, backgroundColor: C.card, padding: SPACE.md },
+  tile: { borderWidth: 1.5, borderRadius: RADIUS.lg, backgroundColor: DARK_PALETTE.card, padding: SPACE.md },
   dot: { width: 10, height: 10, borderRadius: 5 },
   score: { fontFamily: fonts.mono, fontSize: SIZE.display, lineHeight: 44, fontWeight: '700', letterSpacing: -1.5 },
-  weight: { color: C.text, fontFamily: fonts.mono, fontSize: 12, textAlign: 'center', marginTop: 10 /* own geometry: share-card line */ },
-  foot: { marginTop: SPACE.md, paddingTop: SPACE.sm, borderTopWidth: 1, borderTopColor: C.border },
+  weight: { color: DARK_PALETTE.text, fontFamily: fonts.mono, fontSize: 12, textAlign: 'center', marginTop: 10 /* own geometry: share-card line */ },
+  foot: { marginTop: SPACE.md, paddingTop: SPACE.sm, borderTopWidth: 1, borderTopColor: DARK_PALETTE.border },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: SPACE.md },
   btn: { marginTop: SPACE.sm, height: 52, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
 });

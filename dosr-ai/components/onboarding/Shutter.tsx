@@ -23,7 +23,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { C } from '../../lib/theme';
+import {  } from '../../lib/theme';
 import { useTheme } from '../../lib/ThemeContext';
 import { haptic } from '../../lib/haptics';
 
@@ -85,7 +85,7 @@ export function ShutterWatermark({ lit, step, visible }: { lit: number; step: nu
             key={k}
             d={BLADE}
             transform={`rotate(${k * 60})`}
-            fill={k < lit ? colors.em : C.white}
+            fill={k < lit ? colors.em : colors.ink}
             fillOpacity={k < lit ? 0.18 : 0.045}
           />
         ))}

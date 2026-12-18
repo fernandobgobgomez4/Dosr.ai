@@ -17,7 +17,7 @@ import { Icon } from '../Icon';
 import { DatePickerField } from '../DatePickerField';
 import { useTheme } from '../../lib/ThemeContext';
 import { useOnAccent } from '../nutrition/kit';
-import { fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useBodyLogs, usePrefs, useFoodSetup } from '../../lib/AppDataContext';
 import { deleteProgressPhotoCloud } from '../../lib/progressSync';
@@ -38,7 +38,7 @@ export function PSheet({ title, sub, onClose, children }: { title: string; sub?:
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <Pressable style={s.backdrop} onPress={onClose} feel="none">
+        <Pressable style={[s.backdrop, { backgroundColor: colors.scrim }]} onPress={onClose} feel="none">
           <Pressable onPress={(e) => e.stopPropagation()} feel="none" style={[s.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={[s.grab, { backgroundColor: colors.borderHi }]} />
             <Text style={[TYPE.sheetTitle, { color: colors.ink }]}>{title}</Text>
@@ -330,7 +330,7 @@ export function ExplainSheet({ onClose }: { onClose: () => void }) {
 }
 
 const s = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
+  backdrop: { flex: 1, justifyContent: 'flex-end' }, // + colors.scrim where it renders (E9)
   sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 /* own geometry: home-indicator clearance */ },
   grab: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: SPACE.md },
   sub: { fontSize: SIZE.sm, fontFamily: fonts.regular, marginTop: 2 },

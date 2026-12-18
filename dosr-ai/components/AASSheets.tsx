@@ -8,7 +8,7 @@ import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
-import { C, fonts, RADIUS, SCRIM, SIZE, SPACE, TYPE } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useAppData, useFoodSetup, useStack } from '../lib/AppDataContext';
 import { parseLocalDate } from '../lib/dates';
@@ -24,7 +24,7 @@ function Sheet({ onClose, children }: { onClose: () => void; children: React.Rea
   const { colors } = useTheme();
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} feel="none">
+      <Pressable style={[styles.backdrop, { backgroundColor: colors.scrim }]} onPress={onClose} feel="none">
         <Pressable onPress={(e) => e.stopPropagation()} feel="none" style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {children}
         </Pressable>
@@ -102,7 +102,7 @@ export function AASLabsSheet({ onClose }: { onClose: () => void }) {
           const j = val ? judgeMarker(m, val.v, sex, val.meta) : null;
           const st = j?.status ?? null;
           const hct = id === 'hct' && val ? hctNote(val.v, sex, val.meta) : null;
-          const color = hct ? (hct.tone === 'ok' ? C.em : hct.tone === 'warn' ? C.amber : C.red) : st ? statusColor(st) : colors.muted;
+          const color = hct ? (hct.tone === 'ok' ? colors.green : hct.tone === 'warn' ? colors.amber : colors.red) : st ? statusColor(st) : colors.muted;
           return (
             <View key={id} style={[styles.lab, { borderTopColor: colors.border }]}>
               <View style={{ flex: 1 }}>
@@ -207,7 +207,7 @@ export function PhaseSheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' },
+  backdrop: { flex: 1, justifyContent: 'flex-end' }, // + colors.scrim where it renders (E9)
   sheet: { borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 /* own geometry: bottom clears the home indicator */ },
   sub: { fontSize: SIZE.sm, fontFamily: fonts.regular, marginTop: 2, lineHeight: 18 },
   lab: { flexDirection: 'row', gap: SPACE.sm, paddingVertical: SPACE.md, borderTopWidth: 1 },

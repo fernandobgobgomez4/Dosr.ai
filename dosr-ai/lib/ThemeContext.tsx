@@ -17,7 +17,8 @@ import {
   onAccentFor,
   PICKABLE_THEMES,
   setPartAccent,
-  partAccents,
+  setLiveTheme,
+  partAccent,
   DEFAULT_ACCENT,
   isPickableAccent,
   pickableAccent,
@@ -100,6 +101,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // Water's colour is read from plain code (lib/water, the nutrition kit); keep it on this accent. Set
     // while rendering, not in an effect, so it is in place before any child renders.
     setPartAccent(accentKey);
+    // The look, for plain code that reads colours outside React (MACRO, the kit, the Hand; E9). Same timing.
+    setLiveTheme(themeKey);
     const theme = THEMES[themeKey] ?? THEMES.dark;
     // Resolved palette: the look's whole palette (D5 batch 1; Dark's is C), with the
     // accent-driven emerald tokens and the ink on them overridden.
@@ -147,7 +150,7 @@ export function PartScope({ part, children }: { part: ScopePart; children: React
   const parent = useTheme();
   const neutral = useContext(NeutralContext) ?? parent; // a nested scope keeps the user's accent as neutral
   const value = useMemo<ThemeContextValue>(() => {
-    const a = ACCENTS[partAccents()[part]];
+    const a = partAccent(part); // E9: Paper's own part colour on Paper; Dark's ACCENTS entry otherwise
     return { ...parent, accent: a, colors: { ...parent.colors, onAccent: onAccentFor(a.base, parent.colors), em: a.base, emHi: a.hi, emGlow: a.glow, emDim: a.dim, emLine: a.line } };
   }, [parent, part]);
   return (

@@ -92,7 +92,7 @@ const RULES = [
   // D5 batch 1 (12-17): white/black written out is wrong on Paper. On a fill, use colors.onAccent, or mark it `// on-fill`.
   { id: 'black-white', block: true, re: /['"`]#(?:000|fff|000000|ffffff)['"`]/i, test: (m) => !/onAccent|inkOn|shadow|\/\/ on-fill/i.test(m.input), why: 'use colors.ink / colors.bg, or colors.onAccent on a fill (a real fill-only literal ends `// on-fill`)', skip: /lib\/theme(\.check)?\.ts$|targets\/|\.json$/ },
   { id: 'colors-white', block: true, re: /\bcolors\.white\b/, why: 'colors.white is the old name: colors.ink for text, colors.onAccent for text on a fill (D5)' },
-  { id: 'direct-C', block: false, re: /(?<![\w.])C\.(?:[a-z][A-Za-z]*)\b/, why: 'read colours from useTheme().colors; C is fixed at Dark (blocks once batch 3 sweeps the old reads)', only: /(^|\/)(app|components)\// },
+  { id: 'direct-C', block: true, re: /(?<![\w.])C\.(?:[a-z][A-Za-z]*)\b/, why: 'read colours from useTheme().colors (outside React: livePalette()); C is fixed at Dark. Something that stays dark on every look reads DARK_PALETTE (E9 batch 3)', only: /(^|\/)(app|components)\// },
   { id: 'rgba-colour', block: false, re: /rgba?\(\s*\d/, why: 'colours come from lib/theme.ts C (check it is not a one-off)', skip: /lib\/theme\.ts$/ },
   { id: 'alert-alert', block: false, re: /Alert\.alert\(/, why: 'grey iOS alert; the confirm-sheet pass is replacing these' },
   { id: 'spinner', block: false, re: /ActivityIndicator/, why: 'raw spinner; branded loader pass is replacing these' },

@@ -23,7 +23,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { Btn } from './nutrition/kit';
 import { useRest } from '../lib/restTimer';
 import { useGymLive } from '../lib/gymSession';
-import { RADIUS, SCRIM, SIZE, SPACE, fonts, TEXT_SCALE_CAP, TYPE } from '../lib/theme';
+import { RADIUS, SIZE, SPACE, fonts, TEXT_SCALE_CAP, TYPE } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { closeDialog, finishUndo, UNDO_MS, useDialog, useInlineHostId, useTopHost, useUndo, type ConfirmOpts, type NoticeOpts } from '../lib/dialogs';
 
@@ -94,7 +94,7 @@ function DialogSheet({ id, kind, opts, inline }: { id: number; kind: 'confirm' |
     <SheetRoot style={inline ? StyleSheet.absoluteFill : undefined}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Animated.View style={[StyleSheet.absoluteFill, scrim]}>
-          <Pressable feel="none" onPress={() => leave()} accessibilityLabel="Close" style={{ flex: 1, backgroundColor: SCRIM }} />
+          <Pressable feel="none" onPress={() => leave()} accessibilityLabel="Close" style={{ flex: 1, backgroundColor: colors.scrim }} />
         </Animated.View>
         <Animated.View style={drag.style}>
           <Pressable
