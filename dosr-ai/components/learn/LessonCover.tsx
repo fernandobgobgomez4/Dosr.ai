@@ -3,7 +3,7 @@
 // home colour: a flat field, a printed border inset like a book's, the home's pip in a thin ring,
 // and (large enough) the card's rank and the lesson's number. The top-left fifth stays plain on
 // both, so the shelf's minutes badge has a quiet corner.
-// Used by the shelf (LearnShelf), Today's minute (LearnHome) and Moment cards (MomentCard).
+// Used by Moment cards (MomentCard).
 import React from 'react';
 import { Image, Text, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
