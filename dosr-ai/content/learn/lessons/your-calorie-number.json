@@ -17,9 +17,9 @@
       "type": "scale",
       "title": "You want to lose fat. How far under maintenance?",
       "options": [
-        { "label": "A little", "title": "Slow and easy", "body": "About 250 under. Easy to keep up, but the scale moves slowly." },
-        { "label": "Some", "title": "Where most people start", "body": "About 500 under. Roughly a pound a week at first, and still livable.", "sweet": true },
-        { "label": "A lot", "title": "Hard to keep", "body": "1,000 or more under. Fast at first, but hunger and tiredness usually win." }
+        { "label": "A little", "title": "Slow and easy", "body": "Under half a percent of your weight a week. Easy to keep up, but the scale moves slowly." },
+        { "label": "Some", "title": "Where most people start", "body": "About 0.5% of your weight a week: near 450 under for someone at 180 lb. Keeps your muscle and is still livable.", "sweet": true },
+        { "label": "A lot", "title": "Hard to keep", "body": "Past 1% of your weight a week. Fast at first, but hunger, tiredness and lost muscle usually win." }
       ]
     },
     {
@@ -29,5 +29,5 @@
     }
   ],
   "action": { "kind": "open", "label": "Build my plan", "route": "/more/nutrition-onboarding", "done": "Opened your plan setup" },
-  "source": "Mifflin et al., 1990, Am J Clin Nutr (resting energy equation); Hall and Chow, 2013, Int J Obes (why the 3,500-calorie rule is only a starting point); Frankenfield et al., 2005, J Am Diet Assoc (accuracy of resting energy equations)"
+  "source": "Mifflin et al., 1990, Am J Clin Nutr (resting energy equation); Hall and Chow, 2013, Int J Obes (why the 3,500-calorie rule is only a starting point); Frankenfield et al., 2005, J Am Diet Assoc (accuracy of resting energy equations); Helms, Aragon and Fitschen, 2014, J Int Soc Sports Nutr (losing 0.5-1% of body weight a week keeps lean mass)"
 }

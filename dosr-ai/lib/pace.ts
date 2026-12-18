@@ -12,6 +12,10 @@ export const PACE_PCT = {
   loss: { gentle: 0.005, fast: 0.01 },
   gain: { gentle: 0.0025, fast: 0.005 },
 } as const;
+/** The pace before D5 (12-17): a flat kcal per phase whatever you weigh. Kept only so D6 can tell
+ *  who saw a different number before and say so once (useNutrition paceChanged). */
+const LEGACY_DELTA: Record<Phase, number> = { cut: -500, maintain: 0, leanbulk: 250, bulk: 450, recomp: -200 };
+export const legacyPhaseDelta = (phase: Phase): number => LEGACY_DELTA[phase];
 /** Recomp stays a small fixed deficit: near maintenance by design, the scale barely moves. */
 const RECOMP_DELTA = -200;
 /** The default daily kcal delta for a phase at this body weight (no goal date): cut 0.5%/wk,
