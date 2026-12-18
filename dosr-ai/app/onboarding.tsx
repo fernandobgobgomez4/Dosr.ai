@@ -102,6 +102,7 @@ import { useCelebrate } from '../components/Celebration';
 import { useFirstDosePaywall } from '../lib/useFirstDosePaywall';
 import { carrySignedOutLogs } from '../lib/signedOutLogs';
 import { useSheetComing } from '../lib/sheetComing';
+import { useAutoPaywallBudget } from '../lib/autoPaywall';
 import type { Dose } from '../lib/streak';
 import { QuickLogSheet } from '../components/nutrition/QuickLogSheet';
 import { LiftLogSheet } from '../components/home/HandSheets';
@@ -345,9 +346,10 @@ export default function Onboarding() {
   const { nutritionLogs: foodLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   const logCount = useRef(0);
-  // A log made before any account exists lands in the signed-out bucket; the claim carries it over
-  // (lib/signedOutLogs.ts). The dose they logged also fills Stack 1's blank when the plan is re-saved.
-  const loggedSignedOut = useRef(false);
+  // An email sign-up still waiting on its link: its one Pro sheet is the after-verify one on its first
+  // Home with a session, so today's automatic sheets (first dose, first meal / workout) stay quiet.
+  const paywallBudget = useAutoPaywallBudget();
+  // The dose they logged fills Stack 1's blank when the plan is re-saved.
   const firstDose = useRef<{ compound: string; dose: string } | null>(null);
   const metric = unitSystem === 'metric';
 
@@ -658,6 +660,8 @@ export default function Onboarding() {
   // Which bucket the plan was saved into: '' = signed out (lib/signedOutPlan.ts), else the account.
   // Saved once per bucket: on reaching this screen, and again onto the account "Save your plan" lands.
   const savedFor = useRef<string | null>(null);
+  // The account the signed-out logs were last carried onto (the claim, below).
+  const carriedFor = useRef<string | null>(null);
   const unitsAtSave = useRef<typeof unitSystem | null>(null);
   const save = useCallback(() => {
     if (savedFor.current === localId) return;
@@ -931,9 +935,10 @@ export default function Onboarding() {
     // server flag, so any body or stack already on the account counts too. (Not the phone's own
     // onboarded flag: on an upgraded phone it can carry over to a brand-new account.)
     const existing = session?.user?.user_metadata?.onboarded === true || !!demographics || protocols.length > 0;
-    // A first log made signed out joins whichever account this is, new or existing (never dropped).
-    if (loggedSignedOut.current) {
-      loggedSignedOut.current = false;
+    // A log made signed out (on Your plan, now or before a relaunch) joins whichever account this is,
+    // new or existing. Decided from what's stored, so it survives an app kill; empty = no-op.
+    if (carriedFor.current !== localId) {
+      carriedFor.current = localId;
       void carrySignedOutLogs(localId);
     }
     if (existing) {
@@ -1616,7 +1621,7 @@ export default function Onboarding() {
   }
   // What a sheet logged, counted when it opens, so closing it empty isn't a log. The sheets call
   // onClose from their own closures: the latest count is read from a ref, a beat later.
-  const countLogs = () => (foodLogs?.length ?? 0) + (liftSessions?.length ?? 0) + water.entries.length;
+  const countLogs = () => (foodLogs?.length ?? 0) + (liftSessions ?? []).reduce((n, l) => n + (l.sets?.length ?? 0), 0) + water.entries.length;
   const latestCount = useRef(0);
   latestCount.current = countLogs();
   const openFirstLog = () => {
@@ -1624,7 +1629,8 @@ export default function Onboarding() {
     logCount.current = countLogs();
     // The Pro sheet waits for this log ("Keep all of it", lib/useOnboardingPaywall after_first_log):
     // the dose, meal and workout moments open it at their own beat; water opens it below.
-    if (!verifying) proOffer.deferUntilFirstLog();
+    if (verifying) paywallBudget.spend();
+    else proOffer.deferUntilFirstLog();
     setLogSource('onboarding');
     track('onboarding_first_log_opened', { card: firstKey });
     setFirstLog('open');
@@ -1634,7 +1640,6 @@ export default function Onboarding() {
       setLogSource(null);
       const did = logged || latestCount.current > logCount.current;
       if (did) {
-        if (!localId) loggedSignedOut.current = true;
         track('onboarding_first_log', { card: firstKey });
         // Water has no moment of its own: its sheet opens as the pour settles.
         if (firstKey === 'water' && proOffer.firstLogSince > 0) proOffer.offer(MOTION.duration.base, 'after_first_log');
@@ -1846,9 +1851,10 @@ export default function Onboarding() {
           protocols={protocols}
           onClose={() => closeFirstLog()}
           onSave={saveFirstDose}
+          inFlow
         />
       )}
-      {firstLog === 'open' && firstKey === 'food' && <QuickLogSheet onClose={() => closeFirstLog()} />}
+      {firstLog === 'open' && firstKey === 'food' && <QuickLogSheet inFlow onClose={() => closeFirstLog()} />}
       {firstLog === 'open' && firstKey === 'lift' && <LiftLogSheet compact startExerciseId={firstPlanLift(gymPlan) ?? undefined} onClose={() => closeFirstLog()} />}
       {firstLog === 'open' && firstKey === 'water' && <WaterLite onClose={() => closeFirstLog()} pour={pour} />}
       {saveOpen && (

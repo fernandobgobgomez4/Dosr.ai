@@ -114,7 +114,7 @@ export const HOME_SECTIONS_DEFAULT: HomeSection[] = [
 
 type AppDataAll = {
   doses: Dose[];
-  setDoses: (d: Dose[]) => void; // whole-array replace, for cloud hydration
+  setDoses: React.Dispatch<React.SetStateAction<Dose[]>>; // whole-array replace or a merge against the latest, for cloud hydration
   addDose: (d: Omit<Dose, 'id'> & { id?: number }) => void;
   removeDose: (id: number) => void;
   editDose: (id: number, patch: Partial<Dose>) => void;

@@ -46,26 +46,30 @@ let writeTimer: ReturnType<typeof setTimeout> | null = null;
 let wipeGen = 0;
 let failedWrites = 0;
 
-export function flushPersistentWrites() {
+/** Write every queued value now. Resolves true once it's on disk (false = the write failed and was
+ *  re-queued), for a caller that must not delete an old copy before the new one has landed. */
+export function flushPersistentWrites(): Promise<boolean> {
   if (writeTimer) clearTimeout(writeTimer);
   writeTimer = null;
   const batch = [...pendingWrites.entries()];
   pendingWrites.clear();
-  if (!batch.length) return;
+  if (!batch.length) return Promise.resolve(true);
   const startedGen = wipeGen;
-  AsyncStorage.multiSet(batch.map(([k, v]) => [k, JSON.stringify(serialize(v))] as [string, string]))
+  return AsyncStorage.multiSet(batch.map(([k, v]) => [k, JSON.stringify(serialize(v))] as [string, string]))
     .then(() => {
       failedWrites = 0;
+      return true;
     })
     .catch((e) => {
       // The hook still works as in-memory state meanwhile.
-      if (startedGen !== wipeGen) return;
+      if (startedGen !== wipeGen) return false;
       failedWrites += 1;
       reportOnce('localSave', 'Local save failing', { failuresInARow: failedWrites, code: e instanceof Error ? e.name : 'unknown' });
       // Re-queue the NEWEST value per key, never the failed batch's copy: a later batch may
       // already have written a newer value, and retrying the old one would overwrite it.
       for (const [k] of batch) if (!pendingWrites.has(k) && valueCache.has(k)) pendingWrites.set(k, valueCache.get(k));
       if (!writeTimer) writeTimer = setTimeout(flushPersistentWrites, Math.min(60_000, 2_000 * 2 ** failedWrites));
+      return false;
     });
 }
 

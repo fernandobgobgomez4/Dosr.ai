@@ -13,14 +13,17 @@
 // Sync needs nothing extra: the merged arrays are the account's own keys, and the push uploads ids it
 // hasn't confirmed (lib/syncRows.ts).
 import { scopedKey } from './localUserId';
-import { forgetPersistentKeys, readPersistentValue, updatePersistentValue } from './storage';
+import { flushPersistentWrites, forgetPersistentKeys, readPersistentValue, updatePersistentValue } from './storage';
 import { localDateStr } from './dates';
 import { mergeById, mergeWaterDay } from './logMerge';
 import { DEFAULT_PLAN as WATER_DEFAULT_PLAN, EMPTY_WATER_DAY, OZ_PER_CUP, WATER_KEYS, sumOz, type WaterDay, type WaterHistory, type WaterPlan } from './water';
 
 type WithId = { id: string | number };
-// The four logs a first log can write: Log Dose (plus its Sites entry), Quick log, the lift logger.
-const LISTS = ['doses', 'siteLogs', 'nutritionLogs', 'liftSessions_v2'] as const;
+// What a first log can write: Log Dose (plus its Sites entry), Quick log, the lift logger, and the
+// foods / exercises those sheets save on the side (a meal from search, photo or voice lives in
+// nutritionCustomFoods, and a log whose food is missing shows nothing). The side lists go first, so a
+// log never lands on the account before the food or exercise it points at.
+const LISTS = ['nutritionCustomFoods', 'customExercises', 'doses', 'siteLogs', 'nutritionLogs', 'liftSessions_v2'] as const;
 
 type Seen = { done: Record<string, string> };
 
@@ -34,47 +37,17 @@ export async function hasSignedOutLogs(): Promise<boolean> {
 /**
  * Move the signed-out bucket's logs (and the first-log flags) onto account `toId`. Each account key is
  * read before it's written, so a key no screen has loaded yet is merged with what's on disk, never
- * overwritten. Safe to call twice. No-op for '' (no account).
+ * overwritten. The signed-out copy is forgotten only once the account's copy is on disk. Safe to call
+ * twice, and a no-op when the bucket is empty or `toId` is '' (no account).
  */
 export async function carrySignedOutLogs(toId: string): Promise<void> {
-  if (!toId) return;
+  if (!toId || !(await hasSignedOutLogs())) return;
   const from = (k: string) => scopedKey(k, '');
   const to = (k: string) => scopedKey(k, toId);
 
-  for (const k of LISTS) {
-    const theirs = await readPersistentValue<WithId[]>(from(k), []);
-    if (!theirs.length) continue;
-    await readPersistentValue<WithId[]>(to(k), []);
-    updatePersistentValue<WithId[]>(to(k), (prev) => mergeById(prev ?? [], theirs), []);
-  }
-
-  // Water: today's entries, and the count the rest of the app reads (AppDataContext 'water'), worked out
-  // again from the merged entries so it matches them.
-  const today = localDateStr();
-  const outDay = await readPersistentValue<WaterDay>(from(WATER_KEYS.day), EMPTY_WATER_DAY);
-  if (outDay.date === today && outDay.entries.length) {
-    const acctDay = await readPersistentValue<WaterDay>(to(WATER_KEYS.day), EMPTY_WATER_DAY);
-    const plan = await readPersistentValue<WaterPlan>(to(WATER_KEYS.plan), WATER_DEFAULT_PLAN);
-    // The account's last day on this phone is an older one: its total goes to history first, as the
-    // water page's new-day fold does, so replacing the day never drops it.
-    if (acctDay.date && acctDay.date !== today && acctDay.entries.length) {
-      const done = sumOz(acctDay.entries, { ...WATER_DEFAULT_PLAN, ...plan });
-      await readPersistentValue<WaterHistory>(to(WATER_KEYS.history), {});
-      updatePersistentValue<WaterHistory>(to(WATER_KEYS.history), (h) => ((h ?? {})[acctDay.date] != null ? h : { ...(h ?? {}), [acctDay.date]: done }), {});
-    }
-    let cups = 0;
-    updatePersistentValue<WaterDay>(to(WATER_KEYS.day), (prev) => {
-      const next = mergeWaterDay(prev ?? EMPTY_WATER_DAY, outDay, today);
-      cups = Math.round(sumOz(next.entries, { ...WATER_DEFAULT_PLAN, ...plan }) / OZ_PER_CUP);
-      return next;
-    }, EMPTY_WATER_DAY);
-    await readPersistentValue<number>(to('water'), 0);
-    await readPersistentValue<string>(to('waterDate'), '');
-    updatePersistentValue<string>(to('waterDate'), () => today, '');
-    updatePersistentValue<number>(to('water'), () => cups, 0);
-  }
-
-  // The flags. A "spent" one stays spent on the account (OR); a later day wins for the budget.
+  // The flags first: the moment a carried meal or set appears on the account, the milestone moments
+  // and the Pro sheet already know it was spent, so neither plays twice. A "spent" one stays spent
+  // (OR); a later day wins for the budget.
   const flag = async (k: string) => {
     if (!(await readPersistentValue<boolean>(from(k), false))) return;
     await readPersistentValue<boolean>(to(k), false);
@@ -101,7 +74,42 @@ export async function carrySignedOutLogs(toId: string): Promise<void> {
     updatePersistentValue<Seen>(to('milestones'), (p) => ({ done: { ...seen.done, ...(p?.done ?? {}) } }), { done: {} });
   }
 
-  // The signed-out copy is forgotten, so the next person to onboard signed out on this phone starts clean.
+  for (const k of LISTS) {
+    const theirs = await readPersistentValue<WithId[]>(from(k), []);
+    if (!theirs.length) continue;
+    await readPersistentValue<WithId[]>(to(k), []);
+    updatePersistentValue<WithId[]>(to(k), (prev) => mergeById(prev ?? [], theirs), []);
+  }
+  // Water: today's entries, and the count the rest of the app reads (AppDataContext 'water'), worked out
+  // again from the merged entries so it matches them.
+  const today = localDateStr();
+  const outDay = await readPersistentValue<WaterDay>(from(WATER_KEYS.day), EMPTY_WATER_DAY);
+  if (outDay.date === today && outDay.entries.length) {
+    const acctDay = await readPersistentValue<WaterDay>(to(WATER_KEYS.day), EMPTY_WATER_DAY);
+    const plan = await readPersistentValue<WaterPlan>(to(WATER_KEYS.plan), WATER_DEFAULT_PLAN);
+    // The account's last day on this phone is an older one: its total goes to history first, as the
+    // water page's new-day fold does, so replacing the day never drops it.
+    if (acctDay.date && acctDay.date !== today && acctDay.entries.length) {
+      const done = sumOz(acctDay.entries, { ...WATER_DEFAULT_PLAN, ...plan });
+      await readPersistentValue<WaterHistory>(to(WATER_KEYS.history), {});
+      updatePersistentValue<WaterHistory>(to(WATER_KEYS.history), (h) => ((h ?? {})[acctDay.date] != null ? h : { ...(h ?? {}), [acctDay.date]: done }), {});
+    }
+    let cups = 0;
+    updatePersistentValue<WaterDay>(to(WATER_KEYS.day), (prev) => {
+      const next = mergeWaterDay(prev ?? EMPTY_WATER_DAY, outDay, today);
+      cups = Math.round(sumOz(next.entries, { ...WATER_DEFAULT_PLAN, ...plan }) / OZ_PER_CUP);
+      return next;
+    }, EMPTY_WATER_DAY);
+    await readPersistentValue<number>(to('water'), 0);
+    await readPersistentValue<string>(to('waterDate'), '');
+    updatePersistentValue<string>(to('waterDate'), () => today, '');
+    updatePersistentValue<number>(to('water'), () => cups, 0);
+  }
+
+  // The signed-out copy is forgotten, so the next person to onboard signed out on this phone starts
+  // clean, but only once the account's copy is on disk: a kill in between leaves both, and the next
+  // claim merges again by id (nothing doubled). A failed write keeps the signed-out copy too.
+  if (!(await flushPersistentWrites())) return;
   forgetPersistentKeys([
     ...LISTS.map(from), from(WATER_KEYS.day), from('water'), from('waterDate'),
     from('onboardingPaywallShown'), from('firstDosePaywallShown'), from('onboardingPaywallAfterLogAt'),

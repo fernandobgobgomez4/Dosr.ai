@@ -516,12 +516,19 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!settled(dosesSnapshotRef.current, doses)) return;
       const cloud = await pullDoseLogs(userId);
       if (!active || !cloud || !untouched('doses', doses)) return;
-      const merged = mergeById(doses, cloud);
-      if (changed(doses, merged)) setDoses(merged);
+      // Merged inside the setter, against the list as it is when the pull lands (E3, 12-18): a row
+      // written while the pull was in flight (a first log carried onto the account at onboarding's
+      // claim, a log in the app's first seconds) is kept and stays queued for upload, as liftSessions.
       // If local has rows the cloud lacks, leave the snapshot stale ('') so the
       // push effect propagates them up; otherwise seed it to skip an echo push.
-      const localOnly = doses.some((d) => !cloud.some((c) => c.id === d.id));
-      dosesSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      let snapshot = '';
+      setDoses((base) => {
+        const merged = mergeById(base, cloud);
+        const localOnly = base.some((d) => !cloud.some((c) => c.id === d.id));
+        snapshot = localOnly ? '' : JSON.stringify(merged);
+        return changed(base, merged) ? merged : base;
+      });
+      dosesSnapshotRef.current = snapshot;
       noteSettled('doseLogs', dosesSnapshotRef.current);
       setDosesSyncReady(true);
     })();
@@ -652,10 +659,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!settled(customExercisesSnapshotRef.current, customExercises)) return;
       const cloud = await pullCustomExercises(userId);
       if (!active || !cloud || !untouched('customExercises', customExercises)) return;
-      const merged = mergeById(customExercises, cloud);
-      if (changed(customExercises, merged)) setCustomExercises(merged);
-      const localOnly = customExercises.some((e) => !cloud.some((x) => x.id === e.id));
-      customExercisesSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      // Merged inside the setter, against the list as it is when the pull lands (E3, 12-18): a row
+      // written while the pull was in flight (a first log carried onto the account at onboarding's
+      // claim, a log in the app's first seconds) is kept and stays queued for upload, as liftSessions.
+      let snapshot = '';
+      setCustomExercises((base) => {
+        const merged = mergeById(base, cloud);
+        const localOnly = base.some((e) => !cloud.some((x) => x.id === e.id));
+        snapshot = localOnly ? '' : JSON.stringify(merged);
+        return changed(base, merged) ? merged : base;
+      });
+      customExercisesSnapshotRef.current = snapshot;
       noteSettled('customExercises', customExercisesSnapshotRef.current);
       setCustomExercisesSyncReady(true);
     })();
@@ -688,10 +702,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!settled(siteLogsSnapshotRef.current, siteLogs)) return;
       const cloud = await pullSiteLogs(userId);
       if (!active || !cloud || !untouched('siteLogs', siteLogs)) return;
-      const merged = mergeById(siteLogs, cloud);
-      if (changed(siteLogs, merged)) setSiteLogs(merged);
-      const localOnly = siteLogs.some((l) => !cloud.some((x) => x.id === l.id));
-      siteLogsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      // Merged inside the setter, against the list as it is when the pull lands (E3, 12-18): a row
+      // written while the pull was in flight (a first log carried onto the account at onboarding's
+      // claim, a log in the app's first seconds) is kept and stays queued for upload, as liftSessions.
+      let snapshot = '';
+      setSiteLogs((base) => {
+        const merged = mergeById(base, cloud);
+        const localOnly = base.some((l) => !cloud.some((x) => x.id === l.id));
+        snapshot = localOnly ? '' : JSON.stringify(merged);
+        return changed(base, merged) ? merged : base;
+      });
+      siteLogsSnapshotRef.current = snapshot;
       noteSettled('siteLogs', siteLogsSnapshotRef.current);
       setSiteLogsSyncReady(true);
     })();
@@ -711,16 +732,25 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const cloud = await pullNutritionLogs(userId);
       if (!active || !cloud || !untouched('nutritionLogs', nutritionLogs)) return;
       // A cloud row without nutrients (before migration 0036, or from an older app) keeps the phone's.
-      const kept = keepLocalFields(nutritionLogs, mergeById(nutritionLogs, cloud), LOG_LOCAL_FIELDS);
-      const merged = kept.list;
-      if (changed(nutritionLogs, merged)) setNutritionLogs(merged);
-      const localOnly = nutritionLogs.some((l) => !cloud.some((x) => x.id === l.id));
       // Behind = the cloud has the column but lacks what the phone kept. The snapshot is then the
       // CLOUD's view (no kept fields), so the next push upserts just those rows and deletes nothing.
       // Never '' for this: '' = full reconcile, which deletes cloud rows another phone added since
       // this pull. The bump makes that push run even when nothing local changed (a refresh pull).
-      const behind = kept.filled && nutrientColumns('nutrition_logs') === true;
-      nutritionLogsSnapshotRef.current = localOnly ? '' : JSON.stringify(behind ? mergeById(nutritionLogs, cloud) : merged);
+      // Merged inside the setter, against the list as it is when the pull lands (E3, 12-18): a row
+      // written while the pull was in flight (a first log carried onto the account at onboarding's
+      // claim, a log in the app's first seconds) is kept and stays queued for upload, as liftSessions.
+      let snapshot = '';
+      let localOnly = false;
+      let behind = false;
+      setNutritionLogs((base) => {
+        const kept = keepLocalFields(base, mergeById(base, cloud), LOG_LOCAL_FIELDS);
+        const merged = kept.list;
+        localOnly = base.some((l) => !cloud.some((x) => x.id === l.id));
+        behind = kept.filled && nutrientColumns('nutrition_logs') === true;
+        snapshot = localOnly ? '' : JSON.stringify(behind ? mergeById(base, cloud) : merged);
+        return changed(base, merged) ? merged : base;
+      });
+      nutritionLogsSnapshotRef.current = snapshot;
       noteSettled('nutritionLogs', nutritionLogsSnapshotRef.current);
       setNutritionLogsSyncReady(true);
       if (behind && !localOnly) bumpPush('nutritionLogs');
@@ -729,13 +759,22 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (!settled(customFoodsSnapshotRef.current, nutritionCustomFoods)) return;
       const cloud = await pullCustomFoods(userId);
       if (!active || !cloud || !untouched('nutritionCustomFoods', nutritionCustomFoods)) return;
-      const kept = keepLocalFields(nutritionCustomFoods, mergeById(nutritionCustomFoods, cloud), FOOD_LOCAL_FIELDS);
-      const merged = kept.list;
-      if (changed(nutritionCustomFoods, merged)) setNutritionCustomFoods(merged);
-      const localOnly = nutritionCustomFoods.some((fd) => !cloud.some((x) => x.id === fd.id));
       // Behind: same as the food logs above (cloud's view as the snapshot, never '', then push).
-      const behind = kept.filled && nutrientColumns('nutrition_custom_foods') === true;
-      customFoodsSnapshotRef.current = localOnly ? '' : JSON.stringify(behind ? mergeById(nutritionCustomFoods, cloud) : merged);
+      // Merged inside the setter, against the list as it is when the pull lands (E3, 12-18): a row
+      // written while the pull was in flight (a first log carried onto the account at onboarding's
+      // claim, a log in the app's first seconds) is kept and stays queued for upload, as liftSessions.
+      let snapshot = '';
+      let localOnly = false;
+      let behind = false;
+      setNutritionCustomFoods((base) => {
+        const kept = keepLocalFields(base, mergeById(base, cloud), FOOD_LOCAL_FIELDS);
+        const merged = kept.list;
+        localOnly = base.some((fd) => !cloud.some((x) => x.id === fd.id));
+        behind = kept.filled && nutrientColumns('nutrition_custom_foods') === true;
+        snapshot = localOnly ? '' : JSON.stringify(behind ? mergeById(base, cloud) : merged);
+        return changed(base, merged) ? merged : base;
+      });
+      customFoodsSnapshotRef.current = snapshot;
       noteSettled('customFoods', customFoodsSnapshotRef.current);
       setCustomFoodsSyncReady(true);
       if (behind && !localOnly) bumpPush('customFoods');

@@ -133,9 +133,12 @@ function LogModalInner({
   protocols = [],
   prefill = null,
   above,
+  inFlow = false,
 }: {
   onClose: () => void;
   onSave: (dose: LogForm & { id: number }) => void;
+  /** Opened inside a flow that must not be left (onboarding's first log, E3): no links to other screens. */
+  inFlow?: boolean;
   customCompounds?: CustomCompound[];
   protocols?: Protocol[];
   prefill?: LogModalPrefill;
@@ -603,7 +606,7 @@ function LogModalInner({
                     No compounds match &quot;{search}&quot;
                   </Text>
                 )}
-                {filtered.length === 0 && !!search.trim() && (
+                {filtered.length === 0 && !!search.trim() && !inFlow && (
                   <Pressable
                     onPress={addAsOwn}
                     accessibilityRole="button"
@@ -875,7 +878,7 @@ function LogModalInner({
               {/* The calculator's other door (the first is the More wheel):
                   the moment you need it is mid-log, wondering what to draw.
                   Injections only, since only they draw from a vial. */}
-              {takesSite && (
+              {takesSite && !inFlow && (
                 <Pressable
                   onPress={() => {
                     haptic('light');
