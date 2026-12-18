@@ -416,11 +416,12 @@ export function useNutrition(dateArg?: string) {
   // D6 (12-17): did the D5 pace change move THIS person's number? Their synced goals still hold the
   // number from their last save; when that equals the old flat pace's answer at today's weight and the
   // new one differs, the change (not their weight) moved it. New users saved the new number: never true.
+  // hasTargets, not the builder flag: main onboarding writes a body plan without that flag (and it's local-only).
   const paceChanged = useMemo(() => {
-    if (!planReady || !foodPlanBuilt || plan.mode === 'own' || plan.targetDate || !targets.fromBody) return false;
+    if (!planReady || !hasTargets || plan.mode === 'own' || plan.targetDate || !targets.fromBody) return false;
     const old = dayTargets(plan, demographics, nutritionGoals, legacyPhaseDelta).cal;
     return nutritionGoals.cal === old && targets.cal !== old;
-  }, [planReady, foodPlanBuilt, plan, demographics, nutritionGoals, targets]);
+  }, [planReady, hasTargets, plan, demographics, nutritionGoals, targets]);
   /** Takes the new number into the synced goals (so the coach sees it too); paceChanged goes false. */
   const acceptPace = useCallback(
     () => setNutritionGoals((g) => ({ ...g, cal: targets.cal, p: targets.p, c: targets.c, f: targets.f })),
