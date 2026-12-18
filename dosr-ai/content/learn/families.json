@@ -24,7 +24,7 @@
     "id": "water",
     "rank": "J",
     "title": "Water / Recover",
-    "blurb": "How much to drink, and when to back off.",
+    "blurb": "How much to drink, and when it's too much.",
     "guided": ["why-water-matters", "how-much-water", "too-much-water"]
   }
 ]

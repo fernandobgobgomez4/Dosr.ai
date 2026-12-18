@@ -31,7 +31,7 @@
     {
       "type": "text",
       "title": "Doses",
-      "body": "Tap the Ace to log a dose from your stack, and hold it to open the stack itself. Vial math tracks what is left in each vial, and the site map shows where you pinned last so you can rotate."
+      "body": "Tap the Ace to log a dose from your stack, and hold it to open the stack itself. Vial math tracks what is left in each vial, and the site map shows your last injection site so you can rotate."
     },
     {
       "type": "scale",
