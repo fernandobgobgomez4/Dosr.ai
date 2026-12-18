@@ -36,6 +36,14 @@ DISC_R, DOT_R = 85, 26
 
 TILE = dict(bg="#070709", disc="#0b0f0c")  # the shipped icon's own colours
 
+# Mark size (C121, 12-17: option A "Bigger", lab https://claude.ai/artifact/VPvRyQCvjBRmurq7TnoaaM).
+# iOS: the mark 24% larger, reaching 419 of the 512 half-tile, clear of iOS's rounded corners.
+IOS_SCALE = 1.24
+# Android adaptive foreground: the 108 dp canvas only promises the 66 dp circle (radius 313 px of
+# 1024) survives every launcher mask. The mark reaches 338 units, so 0.925 is as big as it can go
+# (0.80 before: +16%). The store foreground was a touch past it (0.947); it moves to 0.925 too.
+ANDROID_FG_SCALE = 0.925
+
 # The theme's `hi` shade for each accent (lib/theme.ts ACCENTS): the base
 # shade sinks into the dark tile at swatch size. Emerald is the shipped green.
 ACCENTS = {
@@ -82,18 +90,18 @@ def render(name, color):
     N = 1024 * SS
     # iOS: opaque square
     im = Image.new("RGB", (N, N), TILE["bg"])
-    draw_mark(ImageDraw.Draw(im), N / 2, N / 2, SS, color)
+    draw_mark(ImageDraw.Draw(im), N / 2, N / 2, SS * IOS_SCALE, color)
     im.resize((1024, 1024), Image.LANCZOS).save(f"{OUT}/{name}-ios.png", optimize=True)
-    # Android adaptive foreground: 0.80 is the shipped foreground's scale, inside the safe circle
+    # Android adaptive foreground, inside the 66 dp safe circle (ANDROID_FG_SCALE)
     fg = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-    draw_mark(ImageDraw.Draw(fg), N / 2, N / 2, SS * 0.80, color)
+    draw_mark(ImageDraw.Draw(fg), N / 2, N / 2, SS * ANDROID_FG_SCALE, color)
     fg.resize((1024, 1024), Image.LANCZOS).save(f"{OUT}/{name}-android-fg.png", optimize=True)
     # In-app swatch: the tile already rounded, 512 px
     S = 512 * SS
     sw = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(sw)
     d.rounded_rectangle([0, 0, S - 1, S - 1], radius=S * 0.2237, fill=TILE["bg"])
-    draw_mark(d, S / 2, S / 2, SS / 2, color)
+    draw_mark(d, S / 2, S / 2, SS / 2 * IOS_SCALE, color)
     sw.resize((512, 512), Image.LANCZOS).save(f"{OUT}/{name}-swatch.png", optimize=True)
     # Floating mark: no tile, hub cut out, so it hovers on whatever is behind it (Fernando 10-13)
     mk = Image.new("RGBA", (S, S), (0, 0, 0, 0))
@@ -108,8 +116,47 @@ def render(name, color):
     mk.resize((512, 512), Image.LANCZOS).save(f"{OUT}/{name}-mark.png", optimize=True)
 
 
+STORE_GREEN, STORE_WHITE = "#5be49b", "#e8f0ea"
+IMAGES = os.path.join(HERE, "..", "assets", "images")
+
+
+def render_store():
+    """The default store icon (icon.png, icon-ios.png): one green blade, five white, green dot, on the
+    dark tile, at IOS_SCALE. The Android themed-icon monochrome grows by the same 24% (0.63 -> 0.78 of
+    the iOS size, inside the safe circle). android-icon-foreground.png comes back just inside the safe
+    circle (ANDROID_FG_SCALE; its blade tips poked past it before). The splash is left alone."""
+    N = 1024 * SS
+    im = Image.new("RGB", (N, N), TILE["bg"])
+    d = ImageDraw.Draw(im)
+    s, c = SS * IOS_SCALE, N / 2
+    for k in range(6):
+        d.polygon([(c + s * rot(p, 60 * k)[0], c + s * rot(p, 60 * k)[1]) for p in BLADE], fill=STORE_GREEN if k == 0 else STORE_WHITE)
+    d.ellipse([c - DISC_R * s, c - DISC_R * s, c + DISC_R * s, c + DISC_R * s], fill=TILE["disc"])
+    d.ellipse([c - DOT_R * s, c - DOT_R * s, c + DOT_R * s, c + DOT_R * s], fill=STORE_GREEN)
+    out = im.resize((1024, 1024), Image.LANCZOS)
+    out.save(f"{IMAGES}/icon.png", optimize=True)
+    out.save(f"{IMAGES}/icon-ios.png", optimize=True)
+    fg = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    d = ImageDraw.Draw(fg)
+    s = SS * ANDROID_FG_SCALE
+    for k in range(6):
+        d.polygon([(c + s * rot(p, 60 * k)[0], c + s * rot(p, 60 * k)[1]) for p in BLADE], fill=STORE_GREEN if k == 0 else STORE_WHITE)
+    d.ellipse([c - DISC_R * s, c - DISC_R * s, c + DISC_R * s, c + DISC_R * s], fill=(0, 0, 0, 0))  # the background's own dark shows through
+    d.ellipse([c - DOT_R * s, c - DOT_R * s, c + DOT_R * s, c + DOT_R * s], fill=STORE_GREEN)
+    fg.resize((1024, 1024), Image.LANCZOS).save(f"{IMAGES}/android-icon-foreground.png", optimize=True)
+    mono = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    d = ImageDraw.Draw(mono)
+    s = SS * 0.78
+    for k in range(6):
+        d.polygon([(c + s * rot(p, 60 * k)[0], c + s * rot(p, 60 * k)[1]) for p in BLADE], fill="#ffffff")
+    d.ellipse([c - DISC_R * s, c - DISC_R * s, c + DISC_R * s, c + DISC_R * s], fill=(0, 0, 0, 0))
+    d.ellipse([c - DOT_R * s, c - DOT_R * s, c + DOT_R * s, c + DOT_R * s], fill="#ffffff")
+    mono.resize((1024, 1024), Image.LANCZOS).save(f"{IMAGES}/android-icon-monochrome.png", optimize=True)
+
+
 if __name__ == "__main__":
+    render_store()
     os.makedirs(OUT, exist_ok=True)
     for name, color in ACCENTS.items():
         render(name, color)
-    print(f"wrote {len(ACCENTS)} accents x 3 files to {os.path.normpath(OUT)}")
+    print(f"wrote the store icon + {len(ACCENTS)} accents x 4 files to {os.path.normpath(OUT)}")
