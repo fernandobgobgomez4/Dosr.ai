@@ -44,6 +44,7 @@ import { useTourFlags } from '../lib/tourFlags';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { MilestoneMoments } from '../components/MilestoneMoments';
 import { LogEvents, ScreenViews } from '../lib/analytics';
+import { ActivationEvents, NotificationOpens } from '../lib/activation';
 import { TrialReminderWatcher } from '../lib/trialReminder';
 import { ReminderAsk } from '../components/ReminderAsk';
 import { ProgressCloudSync } from '../components/ProgressCloudSync';
@@ -532,6 +533,8 @@ function RootLayout() {
                           <DialogHost />
                           <MilestoneMoments />
                           <LogEvents />
+                          <ActivationEvents />
+                          <NotificationOpens />
                           <ScreenViews ready={splashDone} />
                           <TrialReminderWatcher />
                           <ReminderAsk />

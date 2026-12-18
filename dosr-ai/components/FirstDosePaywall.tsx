@@ -45,7 +45,7 @@ import { haptic } from '../lib/haptics';
 import { TRIAL_REMINDER_TITLE, trialReminderBody } from '../lib/trialReminder';
 import { hasNotificationPermission, notePaywallGrant, requestNotificationPermission } from '../lib/notifications';
 import { useAppData, useDoses, usePrefs } from '../lib/AppDataContext';
-import { useFreeTrial, usePaywallPurchase } from '../lib/usePaywallPurchase';
+import { trialPlansLine, useFreeTrial, usePaywallPurchase } from '../lib/usePaywallPurchase';
 import { ALL_MARKERS, markerStatus, statusColor, statusLabel } from '../lib/bloodworkPanels';
 import { INJECTION_SITES } from '../lib/sites';
 import { useRevenueCat } from '../lib/RevenueCatContext';
@@ -224,7 +224,7 @@ function FirstDosePaywallSheet({
     track('paywall_step', { step: Math.min(2, step + 1) });
     setStep((n) => Math.min(2, n + 1));
   };
-  const days = pw.introDays ?? 7;
+  const days = pw.introDays ?? pw.offerDays ?? 7;
   const chargeDay = plusDaysLabel(undefined, days);
   // "$0.00" in their own currency.
   const zero = useMemo(() => {
@@ -358,7 +358,7 @@ function FirstDosePaywallSheet({
               }}
             >
               {stepped
-                ? `Both start with ${days} days free. Cancel before ${chargeDay} and you pay nothing.`
+                ? (trialPlansLine(pw.trialOn, days, chargeDay)?.lead ?? 'Cancel anytime in your store settings.')
                 : onboarding
                   ? 'Everything below works on your plan from today.'
                   : 'Free keeps every entry. Pro adds Progress, bloodwork, more Kuma messages and more photo logs.'}
@@ -1335,6 +1335,7 @@ function TrialPlansStep({
   const chargeDay = plusDaysLabel(undefined, days);
   const remindDay = plusDaysLabel(undefined, Math.max(1, days - 2));
   const trial = !!pw.trialDays;
+  const offer = trialPlansLine(pw.trialOn, days, chargeDay);
   const per = pw.plan === 'annual' ? 'a year' : 'a month';
   const sumRow = (label: string, value: string, hi?: boolean, first?: boolean) => (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: SPACE.md, paddingHorizontal: 2, borderTopWidth: first ? 0 : 1, borderTopColor: tone.hair }}>
@@ -1354,9 +1355,9 @@ function TrialPlansStep({
           tone={tone}
           colors={colors}
           enter={enter}
-          eyebrow={`${days} days free on either plan`}
+          eyebrow={offer?.eyebrow ?? 'Pro'}
           title="Pick your plan."
-          lead={`Both start with ${days} days free. Cancel before ${chargeDay} and you pay nothing.`}
+          lead={offer?.lead ?? 'Cancel anytime in your store settings.'}
         />
         <Animated.View entering={enter(120)} style={{ gap: SPACE.sm }}>
           {pw.hasAnnual && (
