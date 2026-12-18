@@ -25,7 +25,7 @@ export const C = {
   white:     '#ffffff',   // the old name of `ink` (D5 batch 1): kept until every reader moves (batch 2)
   // D5 batch 1 (12-17), semantic tokens (vault WIKI/Dosr-AI/Paper-Theme-Plan.md):
   ink:       '#ffffff',   // the strongest text: titles, numbers
-  onAccent:  '#070709',   // text and icons on an accent fill; ThemeContext sets it per accent by contrast
+  onAccent:  '#070709',   // text on an accent fill: read colors.onAccent or inkOn(fill), never C.onAccent (fixed, wrong on red)
   hair:      '255,255,255', // rgb of the faint lines: `rgba(${colors.hair},0.08)`
   scrim:     'rgba(0,0,0,0.7)', // the overlay behind sheets and modals (= SCRIM)
   text:      '#dcdce0',
@@ -239,7 +239,8 @@ function lum(hex: string): number {
 export const contrastRatio = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 /** Text on a fill: white, or the look's dark ink, whichever reads better (on Dark that's C.bg, as kit inkOn). */
 export function onAccentFor(fill: string, p: Palette): string {
-  const dark = lum(p.bg) < 0.2 ? p.bg : p.ink;
+  // A dark look's ink is its bg; a light look's is its ink, unless that ink is itself light (Light's is white).
+  const dark = lum(p.bg) < 0.2 ? p.bg : lum(p.ink) < 0.2 ? p.ink : '#18181b';
   return contrastRatio(fill, '#ffffff') > contrastRatio(fill, dark) ? '#ffffff' : dark;
 }
 
@@ -283,6 +284,8 @@ export const PAPER_PALETTE: Palette = {
   amber: '#a14d06', amberDim: 'rgba(161,77,6,0.10)', amberLine: 'rgba(161,77,6,0.28)',
   violet: '#6d28d9', violetDim: 'rgba(109,40,217,0.10)', violetLine: 'rgba(109,40,217,0.28)',
   cyan: '#0369a1', // C103: Water goes bluer than the lab's #0e7490, away from Petrol
+  // em* is always replaced by the live accent (ThemeContext); Paper's default is its Petrol, never the Dark green.
+  em: '#0b7591', emHi: '#0b7591', emGlow: 'rgba(11,117,145,0.30)', emDim: 'rgba(11,117,145,0.10)', emLine: 'rgba(11,117,145,0.28)',
   onAccent: '#ffffff', hair: '28,25,23', scrim: 'rgba(28,25,23,0.4)',
 };
 

@@ -87,10 +87,10 @@ for (const f of CHECKS) {
 // 3. Pattern checks. Diff mode: ADDED lines only (old code isn't this change's fault). Audit: whole files.
 const RULES = [
   { id: 'raw-textinput', block: true, re: /<TextInput\b/, why: 'every field goes through AppTextInput (components/Input.tsx)', skip: /components\/Input\.tsx$/ },
-  // Pure black/white on accent fills is an app-wide convention (122 uses, no theme token): hint only.
+  // Pure black/white: wrong on Paper, so a new one blocks (D5); fills use colors.onAccent, shadows are exempt.
   { id: 'hex-colour', block: true, re: /['"`]#(?!(?:000|fff|000000|ffffff)['"`])[0-9a-fA-F]{3,8}['"`]/i, why: 'colours come from lib/theme.ts C (no new greys)', skip: /lib\/theme(\.check)?\.ts$|targets\/|\.json$/ },
   // D5 batch 1 (12-17): white/black written out is wrong on Paper. On a fill, use colors.onAccent, or mark it `// on-fill`.
-  { id: 'black-white', block: true, re: /['"`]#(?:000|fff|000000|ffffff)['"`]/i, test: (m) => !/onAccent|inkOn|\/\/ on-fill/.test(m.input), why: 'use colors.ink / colors.bg, or colors.onAccent on a fill (a real fill-only literal ends `// on-fill`)', skip: /lib\/theme(\.check)?\.ts$|targets\/|\.json$/ },
+  { id: 'black-white', block: true, re: /['"`]#(?:000|fff|000000|ffffff)['"`]/i, test: (m) => !/onAccent|inkOn|shadow|\/\/ on-fill/i.test(m.input), why: 'use colors.ink / colors.bg, or colors.onAccent on a fill (a real fill-only literal ends `// on-fill`)', skip: /lib\/theme(\.check)?\.ts$|targets\/|\.json$/ },
   { id: 'colors-white', block: true, re: /\bcolors\.white\b/, why: 'colors.white is the old name: colors.ink for text, colors.onAccent for text on a fill (D5)' },
   { id: 'direct-C', block: false, re: /(?<![\w.])C\.(?:[a-z][A-Za-z]*)\b/, why: 'read colours from useTheme().colors; C is fixed at Dark (blocks once batch 3 sweeps the old reads)', only: /(^|\/)(app|components)\// },
   { id: 'rgba-colour', block: false, re: /rgba?\(\s*\d/, why: 'colours come from lib/theme.ts C (check it is not a one-off)', skip: /lib\/theme\.ts$/ },
