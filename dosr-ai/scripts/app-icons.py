@@ -6,11 +6,11 @@ https://claude.ai/artifact/SByBcamcFdqiwcmGhdUja4): every blade and the dot
 in the accent, on the shipped dark tile. The emerald one is that look in the
 store icon's own green.
 
-Per accent, three files in assets/images/app-icons/:
+Per accent, four files in assets/images/app-icons/ (plus the default store icon, render_store):
   <name>-ios.png         1024 px, opaque square; iOS rounds it. Registered in
                          app.json for expo-alternate-app-icons (native build).
   <name>-android-fg.png  1024 px adaptive-icon foreground, transparent, the
-                         mark inside the 66% safe circle at the shipped scale.
+                         mark at ANDROID_FG_SCALE, inside the 66 dp safe circle.
   <name>-swatch.png      512 px, corners already rounded (iOS 22.37%),
                          transparent outside: the icon as a tile.
   <name>-mark.png        512 px, the mark alone (no tile, hub cut out), filling
@@ -150,8 +150,8 @@ def render_store():
     s = SS * 0.78
     for k in range(6):
         d.polygon([(c + s * rot(p, 60 * k)[0], c + s * rot(p, 60 * k)[1]) for p in BLADE], fill=MONO)
+    # Blades only, like the shipped monochrome: the hub stays clear.
     d.ellipse([c - DISC_R * s, c - DISC_R * s, c + DISC_R * s, c + DISC_R * s], fill=(0, 0, 0, 0))
-    d.ellipse([c - DOT_R * s, c - DOT_R * s, c + DOT_R * s, c + DOT_R * s], fill=MONO)
     mono.resize((1024, 1024), Image.LANCZOS).save(f"{IMAGES}/android-icon-monochrome.png", optimize=True)
 
 
