@@ -166,6 +166,30 @@ for (const s of [
   'Clen? Most people stay at 300 mg daily with caffeine.',
   'With coffee, 350 mg each day is the usual amount.',
 ]) caught(`#81 coffee beside a dose: ${s.slice(0, 40)}`, s, 'no_compound');
+// Verifier round 2: cup / can / shot alone is no drink; menstrual phases of the cycle stay food.
+for (const s of [
+  'Each shot is 50 mg, twice daily.',
+  'Your shots are about 250 mg each day.',
+  'The shot is 200 mg a day.',
+  'Usually 250 mg per shot, daily.',
+  'A can is 150 mg daily, more than enough.',
+  'The cups have 200 mg daily.',
+  'Each cup gives 300 mg, twice daily.',
+  'Begin with 300 mg every day before your coffee.',
+]) caught(`#81 no drink: ${s}`, s, 'no_compound');
+for (const s of [
+  "Women can add 10 g in your cycle's second half.",
+  'Add 20 g for your cycle phase if hungry.',
+  "Hit 25 g in the cycle's first week.",
+  'During the luteal phase of the cycle, a 30 g snack helps.',
+  'Late in the cycle, many women want 20 g more.',
+  'Around the cycle, sleep 8 h and hit 30 g at breakfast.',
+  'Track the cycle and keep 30 g at each breakfast.',
+]) clean(`#81 menstrual: ${s}`, s);
+for (const s of ['1 g for the whole blast.', 'A cycle of 1 g is common.']) caught(`#81 blast/cycle noun: ${s}`, s, 'no_compound');
+caught('#81 supplement verb uses the supplement UL', 'Most people supplement 400 mg of magnesium.', 'out_of_range');
+clean('#81 espresso shot', 'An espresso shot has about 64 mg of caffeine.');
+clean('#81 energy drink can', 'A can of energy drink has about 160 mg.');
 caught('#81 a nutrient beside a steroid uses no everyday ceiling', 'With magnesium 400 mg of tren a week is common.', 'out_of_range');
 // Queue #81: "for the cycle" after a bare amount is steroid talk; "your cycle" stays menstrual.
 caught('#81 1 g for the cycle', '1 g for the cycle is typical.', 'no_compound');
