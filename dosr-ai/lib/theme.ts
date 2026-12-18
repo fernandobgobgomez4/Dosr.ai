@@ -393,6 +393,13 @@ export const partFill = (color: string) => (color === C.red ? ACCENTS.rose.hi : 
 /** Text on a part-colour fill, by contrast (E9): Dark's ink on every look but Paper (dark ink on each part,
  *  white on Crimson's fill, as before), white on Paper's dark part colours. */
 export const onPartInk = (fill: string) => onAccentFor(fill, isPaperLook() ? livePalette() : C);
+/** Faded ink for secondary text on a solid fill (D5 verifier): white ink stays full strength, because white on
+ *  Lift's #dc2626 is 4.8:1 at full and under 3:1 once faded; a dark ink fades to `a` as before. */
+export const faintInk = (ink: string, a: number): string => {
+  if (ink.toLowerCase() === '#ffffff') return ink;
+  const n = parseInt(ink.replace('#', ''), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
 
 /** A part's whole accent (fill, tints, lines) in the live look: a PartScope page wears it as `em` (E9). */
 export function partAccent(part: PartKey): Accent {

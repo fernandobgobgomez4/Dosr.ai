@@ -18,7 +18,7 @@ import { useWinFeedback } from './winFeedback';
 import { useFirstDosePaywall } from '../lib/useFirstDosePaywall';
 import { LogModal } from './LogModal';
 import { useTheme, PartScope } from '../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../lib/theme';
+import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE } from '../lib/theme';
 import { useLessons } from '../lib/learn/content';
 import { haptic } from '../lib/haptics';
 import { undoable } from '../lib/dialogs';
@@ -350,8 +350,8 @@ function LessonLink({ vials = [] }: { vials?: Vial[] }) {
           accessibilityLabel={l.title}
           style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}
         >
-          <View style={{ width: 32, height: 32, borderRadius: RADIUS.md, backgroundColor: colors.emDim, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name={l.icon} size={15} color={colors.em} />
+          <View style={{ width: 32, height: 32, borderRadius: RADIUS.md, backgroundColor: `${partColors().dose}1a`, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={l.icon} size={15} color={partColors().dose} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ ...TYPE.rowTitle, color: colors.ink, fontSize: SIZE.md }}>{l.title}</Text>

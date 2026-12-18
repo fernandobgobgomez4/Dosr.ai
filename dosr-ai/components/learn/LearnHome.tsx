@@ -22,7 +22,7 @@ import { useLiftSessions } from '../../lib/AppDataContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
 import { haptic } from '../../lib/haptics';
-import { fonts, onPartInk, partColors, partFill, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { faintInk, fonts, onPartInk, partColors, partFill, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../Backdrop';
 import { useOnAccent } from '../nutrition/kit';
 import { INTRO_LESSON, PATHS, useLessons } from '../../lib/learn/content';
@@ -193,8 +193,8 @@ export function LearnHome() {
                 {isIntro ? '01' : String(minute.order).padStart(2, '0')}
               </Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: inkAt(minuteInk, 0.62) }}>{isIntro ? 'Start here' : 'Today\'s minute'}</Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: inkAt(minuteInk, 0.62) }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: faintInk(minuteInk, 0.62) }}>{isIntro ? 'Start here' : 'Today\'s minute'}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: faintInk(minuteInk, 0.62) }}>
                   {isIntro ? 'DOSR-AI' : familyById(familyOf(minute))?.title}
                 </Text>
               </View>
@@ -202,7 +202,7 @@ export function LearnHome() {
                 <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, lineHeight: 26, letterSpacing: -0.5, color: minuteInk }}>
                   {minute.title}
                 </Text>
-                <Text style={{ ...TYPE.caption, fontSize: SIZE.sm, lineHeight: 18, color: inkAt(minuteInk, 0.7) }}>{minute.summary}</Text>
+                <Text style={{ ...TYPE.caption, fontSize: SIZE.sm, lineHeight: 18, color: faintInk(minuteInk, 0.7) }}>{minute.summary}</Text>
               </Animated.View>
               <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
                 <Pressable
