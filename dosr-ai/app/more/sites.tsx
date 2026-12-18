@@ -232,7 +232,7 @@ function SelectedSiteCard({
       {/* Preferred */}
       {site.preferred.length > 0 && (
         <View style={{ marginBottom: SPACE.md }}>
-          <Text style={[label, { marginBottom: SPACE.xs }]}>Recommended for</Text>
+          <Text style={[label, { marginBottom: SPACE.xs }]}>Commonly used for</Text>
           <View style={{ flexDirection: 'row', gap: SPACE.xs, flexWrap: 'wrap' }}>
             {site.preferred.slice(0, 4).map((c) => (
               <View

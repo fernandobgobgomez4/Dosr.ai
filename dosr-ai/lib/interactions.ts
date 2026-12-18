@@ -45,7 +45,7 @@ export const INTERACTIONS: Interaction[] = [
     match: (names) => names.some((n) => /Trenbolone|Nandrolone|Deca|NPP/i.test(n)),
     title: '19-nor → prolactin elevation',
     detail:
-      '19-nor compounds (tren, deca, NPP) raise prolactin. Bring cabergoline or P5P on hand and consider blood test ~4 weeks in.',
+      '19-nor compounds (tren, deca, NPP) raise prolactin. Users commonly keep cabergoline or P5P on hand and get bloodwork around 4 weeks in.',
     counter: "Cabergoline is the usual option for 19-nor prolactin symptoms — a clinician can confirm whether it's appropriate for you and at what dose.",
     related: ['Trenbolone', 'Nandrolone', 'Cabergoline'],
   },
@@ -72,9 +72,9 @@ export const INTERACTIONS: Interaction[] = [
     },
     title: 'AAS on already-low HDL',
     detail:
-      'Your latest HDL is below the reference floor. AAS (especially orals + tren) further crash HDL. Address lipids first.',
+      'Your latest HDL is below the reference floor. AAS (especially orals + tren) further crash HDL, so lipids are commonly addressed first.',
     counter:
-      'Omega-3, niacin, and Zone 2 cardio are commonly used to support lipids on AAS — a clinician can advise on supplements and amounts. Recheck lipids in ~6 weeks.',
+      'Omega-3, niacin, and Zone 2 cardio are commonly used to support lipids on AAS — a clinician can advise on supplements and amounts. Lipids are commonly rechecked after ~6 weeks.',
     related: ['Trenbolone', 'Anavar', 'Winstrol'],
   },
   {
@@ -86,7 +86,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Multiple 17α-alkylated orals',
     detail: 'Stacking two or more orals magnifies hepatotoxicity. Liver enzymes will rise.',
     counter:
-      'TUDCA and NAC are often used for liver support during oral cycles — discuss appropriateness and dosing with a clinician. Recheck ALT/AST/GGT mid-cycle and avoid alcohol entirely.',
+      'TUDCA and NAC are often used for liver support during oral cycles — discuss appropriateness and dosing with a clinician. ALT/AST/GGT are commonly rechecked mid-cycle. Avoid alcohol entirely.',
     related: ['TUDCA', 'NAC'],
   },
   {
@@ -99,7 +99,7 @@ export const INTERACTIONS: Interaction[] = [
     },
     title: 'Testosterone without AI on standby',
     detail:
-      'Most TRT/cycle users tolerate test fine without an AI, but having one available is wise if E2 symptoms appear.',
+      'Most TRT/cycle users tolerate test fine without an AI, but many keep one available in case E2 symptoms appear.',
     counter: "An aromatase inhibitor like anastrozole or aromasin is what's typically kept on hand for E2 symptoms — let bloodwork and a clinician decide whether and how much to use, rather than dosing blind.",
     related: ['Anastrozole', 'Exemestane'],
   },
@@ -115,7 +115,7 @@ export const INTERACTIONS: Interaction[] = [
     },
     title: 'GLP-1 + insulin',
     detail: "GLP-1 agonists potentiate insulin's hypoglycemic effect. Severe hypoglycemia risk.",
-    counter: "Because GLP-1s amplify insulin's effect, insulin needs often change — only your prescriber should adjust insulin dosing. Keep fast-acting glucose on hand for hypoglycemia.",
+    counter: "Because GLP-1s amplify insulin's effect, insulin needs often change — only your prescriber should adjust insulin dosing. Having fast-acting glucose on hand for hypoglycemia is the standard safety advice.",
     related: [],
   },
   {
@@ -124,8 +124,8 @@ export const INTERACTIONS: Interaction[] = [
     match: (names) => names.some((n) => /Trenbolone/i.test(n)),
     title: 'Trenbolone — cardiovascular strain',
     detail:
-      'Tren tanks cardio capacity, raises BP, and impairs endothelial function. Track BP weekly.',
-    counter: "Telmisartan and citrulline (plus cardio) are commonly used for blood-pressure support on tren — a clinician can advise whether an antihypertensive suits you. Check BP regularly and reconsider tren if resting BP reaches hypertensive range (around 140/90).",
+      'Tren tanks cardio capacity, raises BP, and impairs endothelial function. Weekly BP tracking is commonly described.',
+    counter: "Telmisartan and citrulline (plus cardio) are commonly used for blood-pressure support on tren — a clinician can advise whether an antihypertensive suits you. Regular BP checks are commonly described, and many users reconsider tren if resting BP reaches hypertensive range (around 140/90).",
     related: ['Telmisartan'],
   },
   {
@@ -144,7 +144,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Modafinil — stimulant stacking',
     detail:
       'Combining modafinil with caffeine can cause overstimulation, anxiety, and tachycardia. Pre-workout stims compound this.',
-    counter: 'Consider easing back on caffeine on modafinil days to avoid overstimulation, anxiety, and a racing heart.',
+    counter: 'Users often describe easing back on caffeine on modafinil days to avoid overstimulation, anxiety, and a racing heart.',
     related: [],
   },
   {
@@ -153,7 +153,7 @@ export const INTERACTIONS: Interaction[] = [
     match: (names) => names.some((n) => /Cabergoline/i.test(n)),
     title: 'Cabergoline — orthostatic hypotension',
     detail:
-      'Caber lowers BP and can cause dizziness/nausea on first doses. Take with food before bed.',
+      'Caber lowers BP and can cause dizziness/nausea on first doses. It is usually described as better tolerated with food before bed.',
     counter: "Cabergoline can cause first-dose dizziness, nausea, and lower blood pressure, so a low initial amount taken at night (and staying hydrated) is the usual approach — a clinician can confirm the right dose.",
     related: [],
   },
@@ -183,7 +183,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Insulin + AAS — glucose volatility',
     detail:
       'AAS blunt insulin sensitivity differently per compound. Tren is the worst offender. Insulin dosing predictability suffers.',
-    counter: "Monitor glucose more often (a CGM is ideal) — AAS, tren especially, blunt insulin sensitivity unpredictably; any insulin dose changes should come from your prescriber.",
+    counter: "More frequent glucose checks (often with a CGM) are commonly described — AAS, tren especially, blunt insulin sensitivity unpredictably; any insulin dose changes should come from your prescriber.",
     related: [],
   },
   {
@@ -193,7 +193,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Hepatotoxic SARMs in stack',
     detail:
       'RAD-140, YK-11, and S23 have documented hepatotoxicity. LGD-4033 less so but still measurable.',
-    counter: "TUDCA is commonly used for liver support during hepatotoxic SARM cycles — a clinician can advise on appropriateness and dosing. Run a liver panel mid- and post-cycle.",
+    counter: "TUDCA is commonly used for liver support during hepatotoxic SARM cycles — a clinician can advise on appropriateness and dosing. Liver panels mid- and post-cycle are commonly described.",
     related: ['TUDCA'],
   },
   {
@@ -206,8 +206,8 @@ export const INTERACTIONS: Interaction[] = [
     },
     title: 'Timing: stimulant + sleep peptides',
     detail:
-      "Modafinil's half-life is ~13h. Taking it after noon will fight your sleep peptide protocol.",
-    counter: "Modafinil's long (~13h) half-life means later-day use fights sleep-peptide protocols, which are typically used shortly before bed — keeping modafinil to the morning avoids the clash.",
+      "Modafinil's half-life is ~13h. Use after noon is described as working against sleep-peptide protocols.",
+    counter: "Modafinil's long (~13h) half-life means later-day use fights sleep-peptide protocols, which are typically used shortly before bed — morning-only modafinil is what is commonly described to avoid the clash.",
     related: [],
   },
   {
@@ -216,7 +216,7 @@ export const INTERACTIONS: Interaction[] = [
     match: (names) => names.some((n) => /T3|Liothyronine/i.test(n)),
     title: 'T3 — protein turnover',
     detail:
-      'T3 burns through muscle as readily as fat in a deficit. Always run with AAS or test base.',
+      'T3 burns through muscle as readily as fat in a deficit. It is commonly described as used alongside an AAS or test base.',
     counter: "T3 can burn muscle as readily as fat in a deficit, so it's generally used with an anabolic base and higher protein — using it during a clean PCT or natural phase is riskier; a clinician can advise.",
     related: [],
   },
@@ -230,7 +230,7 @@ export const INTERACTIONS: Interaction[] = [
     detail:
       'Calcium, iron, and magnesium supplements bind T4 in the gut and crash absorption.',
     counter:
-      'Calcium, iron, and magnesium bind levothyroxine in the gut and cut absorption — taking T4 on an empty stomach and spacing those supplements several hours apart preserves its effect.',
+      'Calcium, iron, and magnesium bind levothyroxine in the gut and cut absorption — T4 is commonly taken on an empty stomach, with those supplements spaced several hours apart.',
     timingHours: 4,
     related: [],
   },
@@ -286,7 +286,7 @@ export const INTERACTIONS: Interaction[] = [
     detail:
       "Vitamin K supplements (and large amounts of leafy greens) reverse warfarin's anticoagulant effect.",
     counter:
-      'Keep dietary vitamin K consistent week-to-week. Discuss any K supplement with your prescriber before starting.',
+      'Consistent dietary vitamin K week-to-week is the standard guidance. Discuss any K supplement with your prescriber before starting.',
     related: [],
   },
   {
@@ -325,8 +325,8 @@ export const INTERACTIONS: Interaction[] = [
     match: (names) => names.some((n) => /Modafinil|Armodafinil/i.test(n)),
     title: 'Timing: Modafinil cutoff',
     detail:
-      "Modafinil's half-life is ~13 h. Dosing after noon will fight sleep onset and degrade quality.",
-    counter: 'With a ~13h half-life, modafinil taken later in the day degrades sleep — morning-only use, well clear of bedtime, avoids that.',
+      "Modafinil's half-life is ~13 h. Use after noon is described as working against sleep onset and quality.",
+    counter: 'With a ~13h half-life, modafinil taken later in the day degrades sleep — morning-only use, well clear of bedtime, is what is commonly described.',
     timingHours: 12,
     related: [],
   },
@@ -337,7 +337,7 @@ export const INTERACTIONS: Interaction[] = [
     match: (names) => names.some((n) => /Levothyroxine|T4|Synthroid|T3|Liothyronine/i.test(n)),
     title: 'Timing: thyroid hormone & coffee',
     detail: 'Coffee reduces T4 absorption by up to 30% if taken too close to dosing.',
-    counter: 'Coffee can cut thyroid-hormone absorption by up to ~30% — taking it on waking and waiting about an hour before coffee or food preserves the dose.',
+    counter: 'Coffee can cut thyroid-hormone absorption by up to ~30% — it is commonly taken on waking, with coffee or food about an hour later.',
     timingHours: 1,
     related: [],
   },
@@ -352,7 +352,7 @@ export const INTERACTIONS: Interaction[] = [
     },
     title: 'Timing: cabergoline dosing',
     detail:
-      'Caber is most tolerable at night with food because of its hypotensive and nausea profile.',
+      'Caber is commonly described as most tolerable at night with food because of its hypotensive and nausea profile.',
     counter: 'Cabergoline is usually better tolerated in the evening with a small snack, given its hypotensive and nausea profile — pre-workout timing tends to backfire.',
     related: [],
   },
@@ -363,7 +363,7 @@ export const INTERACTIONS: Interaction[] = [
     match: (names) => names.some((n) => /DSIP|Apigenin|Glycine/i.test(n)),
     title: 'Timing: sleep peptides',
     detail:
-      'DSIP and similar sleep peptides act on the descending leg of cortisol — early evening dosing fights anxiety, late dosing fights insomnia.',
+      'DSIP and similar sleep peptides act on the descending leg of cortisol — early-evening use is described for anxiety, late use for insomnia.',
     counter: 'Sleep peptides like DSIP act on the cortisol wind-down, so they are typically used shortly before bed and kept away from daytime stimulants.',
     timingHours: 1,
     related: [],
@@ -473,7 +473,7 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
     compositionNote = `Single-category stack. ${known === 1 ? 'Its one Library compound is' : `All ${known} Library compounds are`} in ${label} — relatively focused profile.`;
   } else if (composition.steroid && composition.peptide) {
     compositionNote =
-      'Mixed AAS + peptide protocol. The peptides will support recovery and joint health while the steroids drive composition changes. Make sure your support compounds (AI, SERM, blood pressure mgmt) match the AAS load.';
+      'Mixed AAS + peptide protocol. The peptides will support recovery and joint health while the steroids drive composition changes. Support compounds (AI, SERM, blood-pressure management) are commonly discussed alongside the AAS load.';
   } else if (composition.peptide && composition.peptide >= 2) {
     compositionNote =
       "Multi-peptide stack. Watch for synergistic stacking on the GH axis if you've combined GHRPs and GHRH analogues — concentrations multiply, not add.";
@@ -507,23 +507,23 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
   const cycleCat = (cat: string) => items.some((it) => compoundByName(it.compound)?.cat === cat);
   let cycleWeeks = 16;
   let cycleNote =
-    'Peptide-only stacks can typically run for extended periods, though cycling 8-12 weeks on / 4 weeks off prevents receptor desensitization.';
+    'Peptide-only stacks are often run for extended periods; cycling 8-12 weeks on / 4 weeks off is commonly discussed to limit receptor desensitization.';
   if (cycleCat('steroid')) {
     cycleWeeks = 12;
     cycleNote =
-      'Bounded by the AAS in this stack. Standard cycle length is 8-12 weeks; longer creates HPTA suppression that takes proportionally longer to recover from. Plan PCT before starting.';
+      'Bounded by the AAS in this stack. Cycles in studies and user reports commonly run 8-12 weeks; longer is associated with HPTA suppression that takes proportionally longer to recover from. Studies and users commonly describe planning PCT before starting.';
   } else if (cycleCat('sarm')) {
     cycleWeeks = 8;
     cycleNote =
-      'SARMs require 8-week limits to manage suppression and lipid profile changes. Mini-PCT recommended after.';
+      'SARM cycles are commonly described as capped around 8 weeks because of suppression and lipid changes. Often discussed: a mini-PCT afterwards.';
   } else if (hasGH) {
     cycleWeeks = 16;
     cycleNote =
-      'GH/IGF-1 protocols can run 12-24 weeks. Longer is feasible but watch IGF-1 levels and joint discomfort. Cycle off 4-8 weeks before restarting.';
+      'GH/IGF-1 protocols are commonly described at 12-24 weeks; longer runs are discussed, with IGF-1 levels and joint discomfort monitored. Often discussed: 4-8 weeks off before restarting.';
   } else if (cycleCat('glp1')) {
     cycleWeeks = 999;
     cycleNote =
-      'GLP-1 agonists are typically run continuously for weight management. Taper off slowly to avoid rebound; muscle preservation requires high protein + resistance training.';
+      'GLP-1 agonists are typically used continuously for weight management. A slow taper is commonly described to limit rebound, and studies tie muscle preservation to high protein + resistance training.';
   }
 
   const concerns: StackConcern[] = [];
@@ -534,7 +534,7 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
     concerns.push({
       title: 'Test + Tren cardiovascular load',
       detail:
-        "This combination significantly elevates blood pressure, hematocrit, and LDL. Get a blood pressure cuff and check 2× weekly. Consider donating blood every 8-10 weeks. Cardio capacity will drop; don't ignore that signal.",
+        "This combination significantly elevates blood pressure, hematocrit, and LDL. Users commonly describe a home BP cuff with checks twice a week, and some donate blood every 8-10 weeks for hematocrit. Cardio capacity is described to drop; that signal matters.",
     });
   }
   const ghAxisCount = compoundData.filter(
@@ -548,7 +548,7 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
   if (ghAxisCount >= 3) {
     concerns.push({
       title: 'Multiple GH-axis compounds',
-      detail: `You have ${ghAxisCount} compounds acting on the GH/IGF-1 pathway. Effects multiply, not add. Watch for insulin resistance, water retention, carpal tunnel symptoms, and elevated fasting glucose. Consider an oral glucose tolerance test before starting.`,
+      detail: `You have ${ghAxisCount} compounds acting on the GH/IGF-1 pathway. Effects multiply, not add. Watch for insulin resistance, water retention, carpal tunnel symptoms, and elevated fasting glucose. An oral glucose tolerance test beforehand is often discussed.`,
     });
   }
   const has19nor = compoundNames.some(
@@ -561,14 +561,14 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
     concerns.push({
       title: '19-nor compound without prolactin management',
       detail:
-        "Trenbolone and Deca raise prolactin, which can cause gyno, libido crash, and emotional volatility. Cabergoline is the compound commonly used to manage this — a clinician can advise whether it's appropriate and at what dose. It's worth sorting out before symptoms appear, not after.",
+        "Trenbolone and Deca raise prolactin, which can cause gyno, libido crash, and emotional volatility. Cabergoline is the compound commonly used to manage this — a clinician can advise whether it's appropriate and at what dose. Users commonly discuss this before symptoms appear rather than after.",
     });
   }
   if (compoundNames.includes('pt-141') && (hasTest || hasTren)) {
     concerns.push({
       title: 'PT-141 with AAS — BP stacking',
       detail:
-        "PT-141 transiently raises blood pressure for 1-3 hours post-dose. Combined with AAS-elevated baseline BP, this can push you into hypertensive territory. Don't dose if your resting BP is already elevated.",
+        "PT-141 transiently raises blood pressure for 1-3 hours post-dose. Combined with AAS-elevated baseline BP, this can push you into hypertensive territory. Don't use it when your resting BP is already elevated.",
     });
   }
   // Any catalogue AI or SERM (Anastrozole, Exemestane, Letrozole, Tamoxifen,
@@ -578,7 +578,7 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
     concerns.push({
       title: 'No AI/SERM in stack',
       detail:
-        "If you experience high E2 symptoms (water retention, mood swings, gyno onset), have an aromatase inhibitor available. Don't run AI prophylactically — let bloodwork drive the decision.",
+        "If you experience high E2 symptoms (water retention, mood swings, gyno onset), an aromatase inhibitor is what is commonly kept available. Preventive AI use is generally discouraged; bloodwork usually drives the decision.",
     });
   }
 
@@ -600,13 +600,13 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
   } else if (concerns.length === 0) {
     verdict = 'Reasonable stack';
     verdictDetail =
-      'No major red flags from automated review. Standard bloodwork and cycle support recommended.';
+      'No major red flags from automated review. Standard bloodwork and cycle support are commonly described.';
     verdictColor = 'amber';
   } else if (concerns.length <= 2) {
     verdict = 'Stack has notable concerns';
     verdictDetail = `${concerns.length} concern${
       concerns.length !== 1 ? 's' : ''
-    } flagged below — readable and manageable with proper support compounds.`;
+    } flagged below — each with what is commonly described to manage it.`;
     verdictColor = 'amber';
   } else {
     verdict = 'High-complexity stack';
