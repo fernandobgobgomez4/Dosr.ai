@@ -39,7 +39,7 @@ import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { DropFace, DropFaceLive, PlateFace, type Behind, type Plate } from './HandFaces';
 import { PourCount } from '../water/pour';
-import { ACCENTS, C, fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, type AccentKey } from '../../lib/theme';
+import { ACCENTS, C, fonts, partColors, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, type AccentKey } from '../../lib/theme';
 import { registerTourTarget, type TargetRect } from '../../lib/tourTargets';
 import { haptic } from '../../lib/haptics';
 import { useCalmMotion } from '../../lib/useCalmMotion';
@@ -450,15 +450,15 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         </Animated.View>
       </Pressable>
       {part.live && !done && (
-        <View pointerEvents="none" style={{ position: 'absolute', top: -8, right: -6, zIndex: 5, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: color }}>
+        <View pointerEvents="none" style={{ position: 'absolute', top: -8, right: -6, zIndex: 5, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: partFill(color) }}>
           <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff' }} />
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.black, color: '#fff', letterSpacing: 0.8 }}>LIVE</Text>
         </View>
       )}
       {tagText.current ? (
         <Animated.View pointerEvents="none" style={[styles.tagWrap, { top: -(TAG_H + TAG_GAP) }, tagStyle]}>
-          <View onLayout={(e) => onTagWidth?.(e.nativeEvent.layout.width)} style={[styles.tag, { backgroundColor: color }]}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.tagText, { color: onPartColor(color) }]}>
+          <View onLayout={(e) => onTagWidth?.(e.nativeEvent.layout.width)} style={[styles.tag, { backgroundColor: partFill(color) }]}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.tagText, { color: onPartColor(partFill(color)) }]}>
               {tagText.current}
             </Text>
           </View>

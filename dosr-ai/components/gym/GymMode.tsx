@@ -23,7 +23,7 @@ import { useKumaWearing } from '../KumaCloset';
 import { outfitArt } from '../../lib/kumaArt';
 import { Btn, Chip, IconBtn, inkOn, useKit, useOnAccent } from '../nutrition/kit';
 import { useTheme, useNeutralTheme, PartScope } from '../../lib/ThemeContext';
-import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
+import { fonts, partColors, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useLiftSessions, usePrefs, useGymSetup, useBodyLogs } from '../../lib/AppDataContext';
 import { useLocalUserId, scopedKey } from '../../lib/localUserId';
@@ -82,7 +82,7 @@ type Pose = keyof typeof POSE;
 /** Ink on a lift-colour fill, by contrast against that colour (E14), not by its name. */
 function useOnLift() {
   const { accentKey } = useTheme();
-  return inkOn(partColors(accentKey).lift);
+  return inkOn(partFill(partColors(accentKey).lift)); // D5: lift fills stay #dc2626 (white ink 4.8:1)
 }
 
 function useUnits() {
@@ -203,7 +203,7 @@ const TopBar = memo(function TopBar({ day, startedAt, onPlan, onEnd }: { day: Da
           edges, so the clock stays centred and a long day name truncates instead of running under End. */}
       <View onLayout={(e) => setLeftW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
         <IconBtn name="chevD" label="Minimise Gym Mode. Your sets are saved." onPress={minimizeGym} />
-        <Btn label="End" size="sm" kind="color" color={lift} textColor={onLift} accessibilityLabel="End workout" onPress={onEnd} left={<Icon name="flag" size={14} color={onLift} strokeWidth={2.4} />} />
+        <Btn label="End" size="sm" kind="color" color={partFill(lift)} textColor={onLift} accessibilityLabel="End workout" onPress={onEnd} left={<Icon name="flag" size={14} color={onLift} strokeWidth={2.4} />} />
       </View>
       <View onLayout={(e) => setRightW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Btn label="Plan" size="sm" onPress={onPlan} left={<Icon name="menu" size={15} color={colors.white} strokeWidth={2.4} />} />
@@ -805,7 +805,7 @@ function PlanSheet({ w, hidden, enter, onClose, onEnd, onAdd, onSplit }: { w: Gy
       footer={
         <>
           <Btn kind="color" color={safe} textColor={inkOn(safe)} size="xl" label="Back to my set" onPress={onClose} />
-          <Btn size="md" kind="color" color={lift} textColor={onLift} label="End workout" onPress={onEnd} left={<Icon name="flag" size={14} color={onLift} strokeWidth={2.4} />} />
+          <Btn size="md" kind="color" color={partFill(lift)} textColor={onLift} label="End workout" onPress={onEnd} left={<Icon name="flag" size={14} color={onLift} strokeWidth={2.4} />} />
         </>
       }
     >
@@ -1252,7 +1252,7 @@ function GymPillLive({ w }: { w: GymWorkout }) {
             {left != null ? (left > 0 ? `rest ${fmtClock(left)} · set ${i + 1} next` : `rest's up · set ${i + 1}`) : `set ${i + 1} of ${L?.sets.length ?? 0}`}
           </Text>
         </View>
-        <View style={{ width: 44, height: 44, borderRadius: RADIUS.pill, backgroundColor: lift, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 44, height: 44, borderRadius: RADIUS.pill, backgroundColor: partFill(lift), alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="chevU" size={18} color="#fff" strokeWidth={2.6} />
         </View>
       </Pressable>

@@ -12,7 +12,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, partFill, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { Btn, useOnAccent } from '../nutrition/kit';
@@ -63,7 +63,7 @@ export function NextUpCard({
   const accentFill = item.color === colors.em;
   // Ink on the button's fill: the accent's own on-accent ink, or the part colour's (white on
   // Crimson). Black ink on a Crimson part used to read black-on-red (C1 #15 / C4 #21).
-  const onColor = accentFill ? onAccent : onPartColor(item.color);
+  const onColor = accentFill ? onAccent : onPartColor(partFill(item.color));
   // The first week's one full-width button is the kit's. Day 8 on the card is exactly as it was.
   const button =
     guide && item.cta && item.onPress ? (
@@ -71,8 +71,8 @@ export function NextUpCard({
         label={item.cta}
         onPress={item.onPress}
         kind={accentFill ? 'primary' : 'color'}
-        color={accentFill ? undefined : item.color}
-        textColor={accentFill ? undefined : onPartColor(item.color)}
+        color={accentFill ? undefined : partFill(item.color)}
+        textColor={accentFill ? undefined : onPartColor(partFill(item.color))}
         size={alt ? 'xl' : 'lg'}
       />
     ) : null;
@@ -100,7 +100,7 @@ export function NextUpCard({
         <View style={styles.row}>
           {item.cta && item.onPress ? (
             <View style={{ flex: 1 }}>
-              <Pressable onPress={item.onPress} accessibilityRole="button" style={[styles.cta, { backgroundColor: item.color }]}>
+              <Pressable onPress={item.onPress} accessibilityRole="button" style={[styles.cta, { backgroundColor: partFill(item.color) }]}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.ctaText, { color: onColor }]}>{item.cta}</Text>
               </Pressable>
             </View>

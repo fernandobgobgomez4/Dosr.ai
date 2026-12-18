@@ -9,7 +9,7 @@ import { Toggle } from '../Toggle';
 import { LiteSheet } from '../home/LiteSheet';
 import { InSheet } from './InSheet';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, partColors, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { track } from '../../lib/analytics';
 import { useGymSetup } from '../../lib/AppDataContext';
@@ -126,8 +126,8 @@ function StepCount({ count, split, onCount, onSplit }: { count: number; split: F
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACE.sm }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{SPLITS[s].name}</Text>
               {s === best && (
-                <View style={{ backgroundColor: lift, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: inkOn(lift), letterSpacing: 0.6 }}>BEST FIT</Text>
+                <View style={{ backgroundColor: partFill(lift), borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: inkOn(partFill(lift)), letterSpacing: 0.6 }}>BEST FIT</Text>
                 </View>
               )}
             </View>

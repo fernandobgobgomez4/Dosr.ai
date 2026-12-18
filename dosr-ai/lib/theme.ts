@@ -24,8 +24,10 @@ export const C = {
   cyan:      '#22d3ee',
   white:     '#ffffff',
   text:      '#dcdce0',
-  muted:     '#52525b',
-  mutedHi:   '#71717a',
+  // D5 batch 0 (12-17): both greys lifted to pass 4.5:1 as text on every surface (were #52525b 2.4:1 and
+  // #71717a 3.8:1 on card). muted is now 5.0+ on bg/surface/card/cardHi/sub, mutedHi 6.6+.
+  muted:     '#8a8a94',
+  mutedHi:   '#a1a1aa',
   sub:       '#1c1c22',
 };
 
@@ -276,8 +278,12 @@ export function partAccents(_accentKey?: AccentKey): Record<PartKey, AccentKey> 
   return PART_ACCENT;
 }
 
-/** An accent's readable colour on a dark card (Crimson's base is too dark; its hi is the readable red). */
-export const readableAccent = (k: AccentKey) => (k === 'rose' ? ACCENTS.rose.hi : (ACCENTS[k] ?? ACCENTS.emerald).base);
+/** An accent's readable colour as text on a dark card. D5 batch 0: Crimson reads as C.red (#ef4444,
+ *  4.6:1 on cardHi); its hi #dc2626 was 3.8:1 on a card, and its base is darker still. */
+export const readableAccent = (k: AccentKey) => (k === 'rose' ? C.red : (ACCENTS[k] ?? ACCENTS.emerald).base);
+/** A part colour used as a FILL under ink (D5 batch 0). Lift's text red can't carry white (3.8:1), so its
+ *  fills stay Crimson's hi #dc2626: white on it is 4.8:1, and onPartColor keeps white-on-red (C1 #15). */
+export const partFill = (color: string) => (color === C.red ? ACCENTS.rose.hi : color);
 
 /** The colour each part wears for this user's accent. */
 export function partColors(accentKey?: AccentKey): Record<PartKey, string> {
