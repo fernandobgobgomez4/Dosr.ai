@@ -230,7 +230,8 @@ export function targetDateOf(a: Answers): string | null {
   const now = weightKgOf(a, 'now'), goal = weightKgOf(a, 'goal');
   if (!now || !goal || Math.abs(now - goal) < 0.5) return null;
   const zone = goal < now ? PACE_PCT.loss : PACE_PCT.gain;
-  const lbPerWeek = now * LB * (a.by === 'safe' ? zone.fast : zone.gentle);
+  // Capped at what dayTargets can set (cut 1000 kcal/day = 2 lb/wk, gain 500 = 1 lb/wk), so the date stays reachable.
+  const lbPerWeek = Math.min(goal < now ? 2 : 1, now * LB * (a.by === 'safe' ? zone.fast : zone.gentle));
   const weeks = Math.max(2, (Math.abs(now - goal) * LB) / lbPerWeek);
   return localDateStr(new Date(Date.now() + weeks * 7 * 86_400_000));
 }

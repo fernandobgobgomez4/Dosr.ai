@@ -220,7 +220,7 @@ export default function NutritionGoalsScreen() {
                 </View>
                 <View style={{ flex: 1, gap: 2, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
                   <Text style={{ fontSize: SIZE.lg, ...MONO, color: k.white }}>
-                    ~{Math.abs(metric ? t.lbPerWeek / LB : t.lbPerWeek).toFixed(Math.abs(t.lbPerWeek) >= 0.95 ? 0 : 1)}
+                    ~{Math.abs(metric ? t.lbPerWeek / LB : t.lbPerWeek).toFixed(1) /* D5: paces are % of body weight now, e.g. 1.4 */}
                     <Text style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular }}> {unit}/wk</Text>
                   </Text>
                   <Text style={{ fontSize: 10.5 /* own geometry: three-up tile */, ...BOLD, color: A.muted }}>to start</Text>
