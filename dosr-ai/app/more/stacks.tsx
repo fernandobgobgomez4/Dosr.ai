@@ -469,7 +469,8 @@ function TemplatePreviewSheet({
 }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
-  // E8 (C114): nothing prefilled. Each field starts empty; "Studies used: …" fills it on a tap.
+  // E8 (C114): nothing prefilled. Each field starts empty; "Commonly used: …" fills it on a tap. Not
+  // "Studies used": these values carry no per-template source (verifier, 12-17), so the chip claims no study.
   const [freqs, setFreqs] = useState<string[]>(() => template.items.map(() => ''));
   const [weeks, setWeeks] = useState('');
   const [ongoing, setOngoing] = useState(false);
@@ -483,15 +484,16 @@ function TemplatePreviewSheet({
         onPress();
       }}
       accessibilityRole="button"
-      accessibilityLabel={`Studies used ${label}. Tap to use it.`}
+      accessibilityLabel={`Commonly used: ${label}. Tap to use it.`}
+      hitSlop={4}
       style={{ alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center', paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: on ? colors.emLine : colors.border, backgroundColor: on ? colors.emDim : colors.card }}
     >
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: on ? colors.em : colors.mutedHi }}>Studies used: {label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: on ? colors.em : colors.mutedHi }}>Commonly used: {label}</Text>
     </Pressable>
   );
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{
@@ -503,7 +505,7 @@ function TemplatePreviewSheet({
             maxHeight: '85%',
           }}
         >
-          <ScrollView contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}>
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: SPACE.lg }} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACE.sm, gap: SPACE.md }}>
               <View style={{ flex: 1 }}>
@@ -561,7 +563,7 @@ function TemplatePreviewSheet({
               Compounds
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 19, color: colors.mutedHi, fontFamily: fonts.regular, marginBottom: SPACE.md }}>
-              You choose how often and how long. Tap what studies used to fill it in, or pick your own. Your dose comes after.
+              You choose how often and how long. Tap what's commonly used to fill it in, or pick your own. Your dose comes after.
             </Text>
             <View style={{ gap: SPACE.md, marginBottom: SPACE.lg }}>
               {template.items.map((it, i) => ( // index key: static list (template items)
@@ -621,7 +623,7 @@ function TemplatePreviewSheet({
             </Bounce>
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -1677,6 +1679,7 @@ function StacksInner() {
       )}
       {showTemplate && (
         <TemplatePreviewSheet
+          key={showTemplate.id}
           template={showTemplate}
           onClose={() => setShowTemplate(null)}
           onAdopt={(freqs, weeks) => {

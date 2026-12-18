@@ -5,8 +5,8 @@
 // No amounts, ever (11-08, Fernando): a template is compounds only. The user enters their own
 // dose after adopting it. Never put a dose back in here (the "no prescription-drug doses anywhere" rule).
 //
-// No schedule set for them either (E8, his C114, App Review 1.4.2): how often and how long are what
-// studies used, shown as a "Studies used: …" chip beside an EMPTY field in the preview sheet. The
+// No schedule set for them either (E8, his C114, App Review 1.4.2): how often and how long are what's
+// commonly used, shown as a "Commonly used: …" chip beside an EMPTY field in the preview sheet. The
 // user taps it (or picks their own) to fill the field; the app never prefills a when / how long.
 
 export type ProtocolTemplateItem = { compound: string; dose: string; studiedFreq: string };
@@ -15,7 +15,7 @@ export type ProtocolTemplate = {
   id: string;
   name: string;
   category: string;
-  /** The length studies used, for the "Studies used" chip only. null = used ongoing. */
+  /** The commonly used length, for the "Commonly used" chip only. null = used ongoing. */
   studiedWeeks: number | null;
   desc: string;
   items: ProtocolTemplateItem[];
@@ -49,7 +49,7 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     id: 'glp1-cut',
     name: 'GLP-1 Weight Loss',
     category: 'Body composition',
-    studiedWeeks: 16,
+    studiedWeeks: null, // ongoing: weight-management use is continuous (STEP 1 ran 68 weeks); 16 was only the titration ramp
     desc: 'Semaglutide on a titrated schedule, as in the STEP trials.',
     items: [
       { compound: 'Semaglutide', dose: '', studiedFreq: 'Weekly (titrated)' },

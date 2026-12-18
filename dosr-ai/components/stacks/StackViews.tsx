@@ -423,7 +423,6 @@ export function TemplateRow({ t, first, onPress }: { t: ProtocolTemplate; first?
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ fontSize: SIZE.xs, lineHeight: 15, fontFamily: fonts.regular, color: colors.mutedHi }}>{t.desc}</Text>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 2 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: colors.muted }}>{t.category}</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: colors.muted }}>{n} compound{n === 1 ? '' : 's'}</Text>
       </View>
       <Icon name="chevR" size={13} color={colors.muted} />
