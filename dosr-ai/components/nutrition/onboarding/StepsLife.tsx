@@ -563,7 +563,7 @@ export function YourPlan({ a, back, onStart, onAdjust }: StepProps & { onStart: 
   const why = floorNote
     ? `Why: ${floorNote}`
     : t.fromBody && diff && weeks && plan.phase !== 'maintain'
-      ? `Why: ${r0(diff)} ${unit} in ${weeks} weeks is about ${rate.toFixed(rate >= 0.95 ? 0 : 1)} ${unit} a week to start${plan.phase === 'cut' ? ', a pace that helps you hold on to muscle' : ''}. The real rate drifts as you go, so the plan rechecks it.`
+      ? `Why: ${r0(diff)} ${unit} in ${weeks} weeks is about ${rate.toFixed(1)} ${unit} a week to start${plan.phase === 'cut' ? ', a pace that helps you hold on to muscle' : ''}. The real rate drifts as you go, so the plan rechecks it.`
       : t.fromBody
         ? 'Why: your maintenance comes from your height, weight, age and activity (Mifflin-St Jeor). It is an estimate; your weight trend will tell us how close it is.'
         : 'Your stats are missing, so these are starting numbers. Add them in Goals and the plan works them out.';
@@ -607,7 +607,7 @@ export function YourPlan({ a, back, onStart, onAdjust }: StepProps & { onStart: 
               {[
                 [t.cal.toLocaleString(), 'cal / day'],
                 [t.maintenance ? `${t.delta > 0 ? '+' : t.delta < 0 ? '−' : ''}${Math.abs(r0(t.delta))}` : '—', t.maintenance ? `${t.delta < 0 ? 'under' : 'over'} ${t.maintenance.toLocaleString()} maint.` : 'maintenance'],
-                [`~${rate.toFixed(rate >= 0.95 || rate === 0 ? 0 : 1)}`, `${unit} per week`],
+                [`~${rate === 0 ? '0' : rate.toFixed(1)}`, `${unit} per week`],
               ].map(([v, l]) => (
                 <View key={l} style={{ flex: 1, gap: 2, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
                   <Text style={{ fontSize: SIZE.lg, ...MONO, color: k.white }}>{v}</Text>

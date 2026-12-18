@@ -10,7 +10,7 @@ import { usePersistentState } from '../../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../../lib/localUserId';
 import { localDateStr } from '../../../lib/dates';
 import type { ActivityId, Demographics, Gender } from '../../../lib/demographics';
-import { DEFAULT_MEALS, NUTRITION_ONBOARDED_KEY, goalWeightOf, type MealKind, type NutritionPlan, type Phase, type PlanMeal, type Training } from '../../../lib/nutritionPlan';
+import { DEFAULT_MEALS, NUTRITION_ONBOARDED_KEY, PACE_PCT, goalWeightOf, type MealKind, type NutritionPlan, type Phase, type PlanMeal, type Training } from '../../../lib/nutritionPlan';
 import type { CoffeeCount, WaterButton } from '../../../lib/water';
 import type { Profile } from '../../../lib/profile';
 import { parseNum } from '../../../lib/numericField';
@@ -219,7 +219,8 @@ export function mealsOf(a: Answers, training: Training | undefined): PlanMeal[] 
 
 /**
  * The target date the pace choice implies. A date is used as given; the others
- * set a weekly rate (≈1 lb/week "as soon as is safe", 0.5 "no rush") and let
+ * set a weekly rate from body weight (D5: "as soon as is safe" = the top of the cited zone, 1%/wk to lose or
+ * 0.5%/wk to gain; "no rush" = the gentle end, 0.5% / 0.25%; sources at PACE_PCT) and let
  * the plan's own math (lib/nutritionPlan dayTargets) do the rest; "whatever's
  * best" leaves the phase's default pace.
  */
@@ -228,7 +229,9 @@ export function targetDateOf(a: Answers): string | null {
   if (a.by === 'best') return null;
   const now = weightKgOf(a, 'now'), goal = weightKgOf(a, 'goal');
   if (!now || !goal || Math.abs(now - goal) < 0.5) return null;
-  const lbPerWeek = a.by === 'safe' ? 1 : 0.5;
+  const zone = goal < now ? PACE_PCT.loss : PACE_PCT.gain;
+  // Capped at what dayTargets can set (cut 1000 kcal/day = 2 lb/wk, gain 500 = 1 lb/wk), so the date stays reachable.
+  const lbPerWeek = Math.min(goal < now ? 2 : 1, now * LB * (a.by === 'safe' ? zone.fast : zone.gentle));
   const weeks = Math.max(2, (Math.abs(now - goal) * LB) / lbPerWeek);
   return localDateStr(new Date(Date.now() + weeks * 7 * 86_400_000));
 }
