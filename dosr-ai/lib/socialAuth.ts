@@ -26,6 +26,7 @@
 // They are not secrets, but they are per-environment, so they stay out of code.
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
+import { IDENTITY_TAKEN, isAnonymous } from './anonAuth';
 
 export type SocialResult =
   | { status: 'ok' }
@@ -37,6 +38,27 @@ const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '';
 
 // Is the native module in THIS binary? A JS update can reach a build that
 // predates these packages; requiring a missing native module throws.
+// E6 / C110: an anonymous account (Save your plan's "Not now") LINKS the identity to the same user, so
+// nothing moves. An identity that already belongs to another account is refused, never switched to:
+// switching would strand this phone's progress (lib/anonAuth.ts).
+// `link` (Save your progress): link only, never sign in. With no readable anonymous session (a failed
+// refresh, a dropped connection) it stops with an error instead of falling through to a sign-in that
+// would leave this phone's progress behind.
+async function idTokenAuth(creds: { provider: 'apple' | 'google'; token: string; nonce?: string }, link: boolean): Promise<SocialResult> {
+  const { data, error: sessionError } = await supabase.auth.getSession();
+  if (link && (sessionError || !isAnonymous(data.session)))
+    return { status: 'error', message: 'Couldn’t reach your account just now. Check your connection and try again.' };
+  if (isAnonymous(data.session)) {
+    const { error } = await supabase.auth.linkIdentity(creds);
+    if (!error) return { status: 'ok' };
+    if (error.code === 'identity_already_exists') return { status: 'error', message: IDENTITY_TAKEN };
+    if (error.code === 'manual_linking_disabled') return { status: 'error', message: 'Saving with Apple or Google isn’t switched on yet. Try email for now.' };
+    return { status: 'error', message: error.message };
+  }
+  const { error } = await supabase.auth.signInWithIdToken(creds);
+  return error ? { status: 'error', message: error.message } : { status: 'ok' };
+}
+
 function tryRequire<T>(name: 'apple' | 'google'): T | null {
   try {
     // Lazy on purpose (see header): a static import would load the native module at startup.
@@ -79,7 +101,7 @@ export async function socialAvailable(): Promise<{ apple: boolean; google: boole
 }
 
 // ── Apple ──────────────────────────────────────────────────────────────────
-export async function signInWithApple(): Promise<SocialResult> {
+export async function signInWithApple(link = false): Promise<SocialResult> {
   const Apple = tryRequire<AppleModule>('apple');
   if (!Apple) return { status: 'error', message: 'Sign in with Apple needs the latest app update.' };
   const Crypto = await import('expo-crypto');
@@ -104,12 +126,8 @@ export async function signInWithApple(): Promise<SocialResult> {
     return { status: 'error', message: 'Apple did not return a sign-in token. Try again.' };
   }
 
-  const { error } = await supabase.auth.signInWithIdToken({
-    provider: 'apple',
-    token: credential.identityToken,
-    nonce: rawNonce,
-  });
-  if (error) return { status: 'error', message: error.message };
+  const res = await idTokenAuth({ provider: 'apple', token: credential.identityToken, nonce: rawNonce }, link);
+  if (res.status !== 'ok') return res;
 
   // First authorisation only: keep the name Apple will never send again.
   // Best-effort; a missing name just means onboarding's name field starts blank.
@@ -141,7 +159,7 @@ function configureGoogle(G: GoogleModule) {
   googleConfigured = true;
 }
 
-export async function signInWithGoogle(): Promise<SocialResult> {
+export async function signInWithGoogle(link = false): Promise<SocialResult> {
   const G = tryRequire<GoogleModule>('google');
   if (!G || !GOOGLE_WEB_CLIENT_ID) {
     return { status: 'error', message: 'Google sign-in is not set up in this build.' };
@@ -168,9 +186,7 @@ export async function signInWithGoogle(): Promise<SocialResult> {
 
   // No nonce: Google's iOS SDK puts its own in the token, which is why the
   // Supabase Google provider has "Skip nonce check" on.
-  const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: idToken });
-  if (error) return { status: 'error', message: error.message };
-  return { status: 'ok' };
+  return idTokenAuth({ provider: 'google', token: idToken }, link);
 }
 
 // Forget the Google account on this phone so the next "Continue with Google"

@@ -34,6 +34,7 @@ import { PartScope, useTheme } from '../../lib/ThemeContext';
 import { Backdrop } from '../../components/Backdrop';
 import { MOTION } from '../../lib/motion';
 import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
+import { FirstOpenAsk } from '../../components/FirstOpenAsk';
 
 // The Food page wears food amber (E20: the domain owns its colour).
 export default function NutritionToday() {
@@ -255,6 +256,8 @@ function NutritionTodayInner() {
           value="today"
           onChange={(v) => v === 'plan' && router.push('/more/nutrition-plan')}
         />
+        {/* E6: setup no longer asks food level; Food asks once. */}
+        <FirstOpenAsk ask="food" />
         <HandPair
           eaten={eaten}
           targets={targets}

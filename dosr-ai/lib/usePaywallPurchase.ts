@@ -17,7 +17,7 @@ export type Plan = 'annual' | 'monthly';
 // Maps RevenueCat introPrice.periodUnit (DAY/WEEK/MONTH/YEAR) to a display word.
 const UNIT_WORD: Record<string, string> = { DAY: 'day', WEEK: 'week', MONTH: 'month', YEAR: 'year' };
 
-export function usePaywallPurchase({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible: boolean; onClose: () => void; creatorCode?: string | null }) {
   const {
     offerings,
     loading,
@@ -39,6 +39,26 @@ export function usePaywallPurchase({ visible, onClose }: { visible: boolean; onC
   const annualPkg = offering?.annual ?? null;
   const monthlyPkg = offering?.monthly ?? null;
   const selectedPkg = plan === 'annual' ? annualPkg : monthlyPkg;
+
+  // A creator code on Android (E6, C96): the creator's own Play offer, when the plan's base plan has one
+  // tagged with the code (his Play Console step). Bought in place of the base plan; Play shows its terms.
+  // None found = the code is only recorded, the price is the usual one. iOS uses Apple's code sheet instead.
+  const creatorOption =
+    Platform.OS === 'android' && creatorCode
+      ? selectedPkg?.product.subscriptionOptions?.find((o) => !o.isBasePlan && o.tags.some((g) => g.toLowerCase() === creatorCode.toLowerCase())) ?? null
+      : null;
+  // Its paid intro price (a free phase is the trial, said as one), with how long it lasts.
+  // By position and value, never identity (the bridge hands back copies): the last phase is the full price,
+  // and an intro phase has a fixed number of cycles. None = free-trial-only or plain: the usual label.
+  const creatorPhase =
+    creatorOption?.pricingPhases.slice(0, -1).find((ph) => ph.price.amountMicros > 0 && ph.billingCycleCount != null) ?? null;
+  const creatorSpan = creatorPhase
+    ? (() => {
+        const n = creatorPhase.billingPeriod.value * (creatorPhase.billingCycleCount ?? 1);
+        const u = ({ DAY: 'day', WEEK: 'week', MONTH: 'month', YEAR: 'year' } as Record<string, string>)[creatorPhase.billingPeriod.unit] ?? 'period';
+        return `${n} ${u}${n === 1 ? '' : 's'}`;
+      })()
+    : '';
 
   const annualPriceStr = annualPkg?.product.priceString ?? null;
   const monthlyPriceStr = monthlyPkg?.product.priceString ?? null;
@@ -151,7 +171,7 @@ export function usePaywallPurchase({ visible, onClose }: { visible: boolean; onC
     setBusy(true);
     welcomedRef.current = false;
     const wasPaid = isPaidRef.current;
-    const res = await purchasePackage(selectedPkg);
+    const res = await purchasePackage(selectedPkg, creatorOption);
     if (mountedRef.current) setBusy(false);
     if (res.ok) {
       // The welcome opens once the entitlement is active, in whatever order that lands (C4 #22):
@@ -166,7 +186,7 @@ export function usePaywallPurchase({ visible, onClose }: { visible: boolean; onC
     }
     if (res.reason === 'cancelled') return;
     if (mountedRef.current) setError(res.message);
-  }, [selectedPkg, purchasePackage, onClose, armWelcome]);
+  }, [selectedPkg, creatorOption, purchasePackage, onClose, armWelcome]);
 
   const restore = useCallback(async () => {
     setError(null);
@@ -203,6 +223,8 @@ export function usePaywallPurchase({ visible, onClose }: { visible: boolean; onC
     ? 'Processing…'
     : !canPurchase
       ? 'Loading plans…'
+      : creatorPhase
+        ? `Subscribe — ${creatorPhase.price.formatted} for the first ${creatorSpan}, then ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`
       : trialPhrase
         ? `Start ${trialPhrase} — then ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`
         : `Subscribe — ${selectedPriceStr}${plan === 'annual' ? '/year' : '/mo'}`;
@@ -220,6 +242,7 @@ export function usePaywallPurchase({ visible, onClose }: { visible: boolean; onC
   }
 
   return {
+    creatorOffer: !!creatorOption,
     trialDays,
     introDays,
     trialLikely,

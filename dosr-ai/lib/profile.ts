@@ -28,6 +28,8 @@ export type Profile = {
   maintainBandKg?: number | null;
   /** Recomp's "how long", in weeks (onboarding v8, 12-06). Optional; missing = none set. */
   recompWeeks?: number | null;
+  /** Onboarded on v2 (E6, 12-17): Food, Lifts and Learn ask the questions setup no longer does. Missing = older install, never asked. */
+  firstOpenAsks?: boolean;
   /** ISO date the file was opened (onboarding finished). */
   openedAt: string | null;
 };

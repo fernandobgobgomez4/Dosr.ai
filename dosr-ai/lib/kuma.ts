@@ -12,21 +12,25 @@ import { OUTFIT_COLOR } from './theme';
 
 // ── Onboarding ───────────────────────────────────────────────────────────────
 export type KumaPeek = 'neutral' | 'look' | 'blink' | 'chew' | 'proud';
-export type OnboardingStep = 'welcome' | 'goal' | 'level' | 'body' | 'dose' | 'done';
+export type OnboardingStep =
+  | 'intro' | 'goal' | 'weight' | 'fact' | 'dose' | 'dose-pick' | 'dose-often'
+  | 'week' | 'sex' | 'agehgt' | 'name' | 'building' | 'done';
 export type KumaDirection = 'fat' | 'muscle' | 'both' | 'maintain';
 
+/** His line on each onboarding v2 screen (E6, 12-17): one per screen, so no screen is silent (D4). */
 export function onboardingLine(x: {
   step: OnboardingStep;
   name: string;
   direction: KumaDirection | null;
-  /** The pick on this Your level screen (0 = newest), or null before one. */
-  level: 0 | 1 | 2 | null | undefined;
+  /** Lift days a week picked on Your week. */
+  days: number;
+  doses: boolean;
+  sex: 'male' | 'female' | null;
 }): { line: string; pose: KumaPeek; cue?: string } {
   const n = x.name.trim();
   switch (x.step) {
-    case 'welcome':
-      // `cue`: the line's identity while the name is typed in it, so the bubble doesn't re-pop per letter (E2).
-      return n ? { line: `Nice to meet you, ${n}.`, pose: 'blink', cue: 'welcome:named' } : { line: "Oh, hey. I'm Kuma. I'll walk you through this.", pose: 'neutral' };
+    case 'intro':
+      return { line: "Oh, hey. I'm Kuma. I'll walk you through this.", pose: 'neutral' };
     case 'goal': {
       const by: Record<KumaDirection, { line: string; pose: KumaPeek }> = {
         fat: { line: 'Lose fat, keep the muscle. Food leads.', pose: 'chew' },
@@ -34,16 +38,33 @@ export function onboardingLine(x: {
         both: { line: 'Both? Slower, but it works.', pose: 'look' },
         maintain: { line: 'Hold the line. I like it.', pose: 'blink' },
       };
-      return x.direction ? by[x.direction] : { line: `What are we chasing${n ? `, ${n}` : ''}?`, pose: 'look' };
+      return x.direction ? by[x.direction] : { line: 'What are we chasing?', pose: 'look' };
     }
-    case 'level':
-      if (x.level === 0) return { line: 'Everyone starts somewhere.', pose: 'blink' };
-      if (x.level === 2) return { line: 'Oh, you know your way around.', pose: 'neutral' };
-      return { line: 'No wrong answer here.', pose: 'look' };
-    case 'body':
-      return { line: 'Asked once. I promise.', pose: 'look' };
+    case 'weight':
+      return { line: 'Just a starting point. No judging.', pose: 'blink' };
+    case 'fact':
+      return x.direction === 'muscle'
+        ? { line: "That's why we don't dirty-bulk.", pose: 'look' }
+        : { line: "That's why we don't crash-diet.", pose: 'look' };
     case 'dose':
       return { line: 'Optional. Skip it if you like.', pose: 'neutral' };
+    case 'dose-pick':
+    case 'dose-often':
+      return { line: 'Private to you. Always.', pose: 'look' };
+    case 'week':
+      if (x.days >= 6) return { line: 'Six days? Rest counts too.', pose: 'look' };
+      if (x.days >= 3) return { line: `${x.days} days. That's a real plan.`, pose: 'neutral' };
+      if (x.days > 0) return { line: 'A couple of days works. Really.', pose: 'blink' };
+      return { line: 'Your days, not your best week.', pose: 'look' };
+    case 'sex':
+      return { line: 'Asked once. I promise.', pose: 'look' };
+    case 'agehgt':
+      return { line: 'Almost there.', pose: 'blink' };
+    case 'name':
+      // `cue`: the line's identity while the name is typed in it, so the bubble doesn't re-pop per letter (E2).
+      return n ? { line: `Nice to meet you, ${n}.`, pose: 'blink', cue: 'name:named' } : { line: 'What do I call you?', pose: 'look' };
+    case 'building':
+      return { line: 'Doing the math…', pose: 'chew' };
     case 'done':
       return { line: `${n || 'Okay'}, here's what we're doing.`, pose: 'proud' };
   }

@@ -238,13 +238,13 @@ export function Ruler({
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACE.md, gap: SPACE.sm }}>
           <Text
             maxFontSizeMultiplier={TEXT_SCALE_CAP}
-            style={{ flex: 1, fontSize: SIZE.xs, letterSpacing: 1, textTransform: 'uppercase', fontFamily: fonts.mono, color: colors.mutedHi }}
+            style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.mutedHi }}
           >
             {label}
           </Text>
           {!touched && !!tag && (
             <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.sm, paddingHorizontal: SPACE.xs, paddingVertical: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi }}>
                 {tag}
               </Text>
             </View>
@@ -270,7 +270,7 @@ export function Ruler({
               accessibilityLabel={typeable ? `Type your ${label.toLowerCase()}` : `Keep ${big} as your ${label.toLowerCase()}`}
               hitSlop={8}
             >
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.mono, fontWeight: '700', letterSpacing: -0.3, color: touched ? colors.white : colors.muted }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: -0.3, color: touched ? colors.ink : colors.mutedHi }}>
                 {/* Typeable: the dotted "tap me" underline (as on a glossary word), number only. */}
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={
@@ -293,7 +293,7 @@ export function Ruler({
                   maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   importantForAccessibility="no"
                   accessibilityElementsHidden
-                  style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted, textAlign: 'right', opacity: touched ? 0 : 1 }}
+                  style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.mutedHi, textAlign: 'right', opacity: touched ? 0 : 1 }}
                 >
                   tap to type
                 </Text>
@@ -301,7 +301,7 @@ export function Ruler({
             </Pressable>
           )}
           {touched && !!trailing && (
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.em }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.em }}>
               {trailing}
             </Text>
           )}

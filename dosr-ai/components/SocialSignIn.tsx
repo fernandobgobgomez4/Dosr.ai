@@ -58,7 +58,7 @@ export function SocialSignIn({
   stay = false,
   divider = true,
 }: {
-  mode: 'sign-in' | 'sign-up' | 'save-plan';
+  mode: 'sign-in' | 'sign-up' | 'save-plan' | 'save-progress';
   onBusyChange?: (busy: boolean) => void;
   // Runs after the session lands, before navigation (sign-up files an invite code).
   onSignedIn?: () => Promise<void> | void;
@@ -97,12 +97,14 @@ export function SocialSignIn({
     if (!hadAccepted) setDisclaimerAccepted(true);
     let res: SocialResult;
     try {
-      res = which === 'apple' ? await signInWithApple() : await signInWithGoogle();
+      // Save your progress (an anonymous account, C110) only ever links, never signs in elsewhere.
+      const link = mode === 'save-progress';
+      res = which === 'apple' ? await signInWithApple(link) : await signInWithGoogle(link);
     } catch (e: unknown) {
       res = { status: 'error', message: e instanceof Error ? e.message : 'Sign-in did not finish. Try again.' };
     }
     track('auth', {
-      screen: mode === 'sign-up' ? 'sign_up' : mode === 'save-plan' ? 'save_plan' : 'sign_in',
+      screen: mode === 'sign-up' ? 'sign_up' : mode === 'save-plan' ? 'save_plan' : mode === 'save-progress' ? 'save_progress' : 'sign_in',
       method: which,
       result: res.status === 'ok' ? 'ok' : res.status === 'error' ? 'failed' : 'cancelled',
     });

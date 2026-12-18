@@ -32,6 +32,7 @@ import { LearnShelf } from './LearnShelf';
 import { foundYou } from '../../lib/learn/triggers';
 import { useProfile, type Pillar } from '../../lib/profile';
 import type { Lesson } from '../../lib/learn/types';
+import { FirstOpenAsk } from '../FirstOpenAsk';
 
 const OPEN_PATHS = PATHS.filter((p) => !p.held);
 
@@ -275,6 +276,9 @@ export function LearnHome() {
             ))}
           </Animated.View>
         ) : null}
+
+        {/* E6: "How far in" moved here from setup; asked only of someone tracking compounds. */}
+        {profile.focus.includes('cmpd') && <FirstOpenAsk ask="cmpd" />}
 
         {/* The bookshelf: the app's own row first, then one row per home */}
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(150)} style={{ gap: SPACE.md }}>

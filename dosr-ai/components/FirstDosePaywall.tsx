@@ -35,6 +35,7 @@ import { Icon, type IconName } from './Icon';
 import { PlanOption, PlanSkeleton, PRIVACY_URL, TERMS_URL } from './Paywall';
 import { useTheme } from '../lib/ThemeContext';
 import { useOnAccent } from './nutrition/kit';
+import { CreatorCodeField } from './onboarding/CreatorCodeField';
 import { useOpenMount } from '../lib/useOpenMount';
 import { getOpenPaywall, setOpenPaywallStep, track } from '../lib/analytics';
 import { CARD_DEPTH } from '../lib/depth';
@@ -122,10 +123,13 @@ function FirstDosePaywallSheet({
   const tone = useTone(colors, light);
   const { doses } = useDoses();
   const insets = useSafeAreaInsets();
-  const pw = usePaywallPurchase({ visible, onClose });
   // 'onboarding': step 1 is their plan, not the generic safety screen (lib/useOnboardingPaywall.ts).
   const { paywallVariant } = useRevenueCat();
   const onboarding = paywallVariant === 'onboarding';
+  // E6 (C96): the creator code lives on the onboarding sheet; a live one can carry a Play offer (Android).
+  const [creatorCode, setCreatorCode] = useState<string | null>(null);
+  const pw = usePaywallPurchase({ visible, onClose, creatorCode: onboarding ? creatorCode : null });
+  const creator = onboarding ? <CreatorCodeField onCode={setCreatorCode} /> : null;
   const reduced = useReducedMotion();
 
   // Entry #1 — their first dose ever: the one just saved when this opens
@@ -324,7 +328,7 @@ function FirstDosePaywallSheet({
           <TrialReminderStep key="s1" colors={colors} tone={tone} light={light} enter={enter} days={days} onNext={next} />
         )}
         {stepped && step === 2 && (
-          <TrialPlansStep key="s2" colors={colors} tone={tone} enter={enter} pw={pw} days={days} zero={zero} notifOk={notifOk} onLegal={openLegal} />
+          <TrialPlansStep key="s2" colors={colors} tone={tone} enter={enter} pw={pw} days={days} zero={zero} notifOk={notifOk} onLegal={openLegal} creator={creator} />
         )}
 
         {step === 2 && !stepped && (
@@ -618,6 +622,8 @@ function FirstDosePaywallSheet({
               </>
             )}
           </View>
+
+          {creator}
 
           {!!pw.error && (
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
@@ -923,10 +929,11 @@ function useOnboardingPlan() {
 }
 
 function OnboardingHero({ colors, p }: { colors: Colors; p: ReturnType<typeof useOnboardingPlan> }) {
-  const kick = { fontSize: SIZE.xs, fontFamily: fonts.mono, letterSpacing: 1.2, color: colors.mutedHi };
-  // own geometry: the key column is a fixed 58pt cell ("HERE FOR" wraps at 11)
-  const key = { width: 58, fontSize: 9.5, fontFamily: fonts.mono, letterSpacing: 1, color: colors.muted, paddingTop: 2 };
-  const val = { flex: 1, fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.regular, color: colors.text };
+  // Onboarding v2 (E6, his 12-17 call): regular Geist, sentence case, no small mono labels on this sheet.
+  const kick = { fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.mutedHi };
+  // own geometry: the key column is a fixed 72pt cell so the values line up
+  const key = { width: 72, fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.semibold, color: colors.mutedHi };
+  const val = { flex: 1, fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: colors.text };
   // card + text are the tokens the theme swaps, so this reads in Light as well as Dark.
   const ink = colors.text;
   const t = p.targets;
@@ -935,7 +942,7 @@ function OnboardingHero({ colors, p }: { colors: Colors; p: ReturnType<typeof us
     <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kick} numberOfLines={1}>
-          {p.food ? 'YOUR FOOD PLAN · SAVED' : `DOSR-AI · FILE · ${p.date}`}
+          {p.food ? 'Your food plan, saved' : `Your plan · ${p.date}`}
         </Text>
         <DosrLogo size={18} accent={colors.em} />
       </View>
@@ -945,16 +952,16 @@ function OnboardingHero({ colors, p }: { colors: Colors; p: ReturnType<typeof us
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.lg, fontFamily: fonts.bold, letterSpacing: -0.3, color: ink }} numberOfLines={1}>
               {p.phase}
             </Text>
-            {!!p.chip && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.text }}>{p.chip}</Text>}
+            {!!p.chip && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.text }}>{p.chip}</Text>}
           </View>
           <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2, marginTop: SPACE.md }}>
             {/* index key: static list (three macros) */ kcal.map((k, i) => (k > 0 ? <View key={i} style={{ flex: k, backgroundColor: [MACRO.p, MACRO.c, MACRO.f][i] }} /> : null))}
           </View>
           <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.sm }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: ink }}>{Math.round(t.cal).toLocaleString()} cal</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: MACRO.p }}>P {Math.round(t.p)}</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: MACRO.c }}>C {Math.round(t.c)}</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: MACRO.f }}>F {Math.round(t.f)}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: ink }}>{Math.round(t.cal).toLocaleString()} cal</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: MACRO.p }}>P {Math.round(t.p)}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: MACRO.c }}>C {Math.round(t.c)}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: MACRO.f }}>F {Math.round(t.f)}</Text>
           </View>
         </>
       ) : (
@@ -964,19 +971,19 @@ function OnboardingHero({ colors, p }: { colors: Colors; p: ReturnType<typeof us
           </Text>
           {!!p.here && (
             <View style={{ flexDirection: 'row', gap: SPACE.md, paddingVertical: 1, paddingRight: 64 /* own geometry: above the scale */ }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={key}>HERE FOR</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={key}>Here for</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={val}>{p.here}</Text>
             </View>
           )}
           {!!p.goal && (
             <View style={{ flexDirection: 'row', gap: SPACE.md, paddingVertical: 1, paddingRight: 64 /* own geometry: above the scale */ }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={key}>GOAL</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={key}>Goal</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={val}>{p.goal}</Text>
             </View>
           )}
           {/* The DAY 1 stamp from the file screen, at rest. Own geometry: the stamp keeps its size. */}
           <View style={{ position: 'absolute', right: 12, bottom: 12, borderWidth: 1.5, borderColor: colors.em, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, transform: [{ rotate: '-8deg' }] }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10, letterSpacing: 1.4, fontFamily: fonts.mono, fontWeight: '700', color: colors.em }}>DAY 1</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.em }}>Day 1</Text>
           </View>
         </>
       )}
@@ -1312,6 +1319,7 @@ function TrialPlansStep({
   zero,
   notifOk,
   onLegal,
+  creator,
 }: {
   colors: Colors;
   tone: Tone;
@@ -1321,6 +1329,8 @@ function TrialPlansStep({
   zero: string;
   notifOk: boolean | null;
   onLegal: (url: string) => void;
+  /** The onboarding sheet's "Have a creator code?" (E6, C96). */
+  creator?: React.ReactNode;
 }) {
   const chargeDay = plusDaysLabel(undefined, days);
   const remindDay = plusDaysLabel(undefined, Math.max(1, days - 2));
@@ -1384,12 +1394,13 @@ function TrialPlansStep({
             {sumRow('Reminder', notifOk === false ? 'Notifications are off' : remindDay)}
           </Animated.View>
         )}
+        {creator}
         {!!pw.error && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.red ?? '#ef4444', textAlign: 'center' }}>{pw.error}</Text>}
       </ScrollView>
       <CtaFoot
         colors={colors}
         tone={tone}
-        label={pw.busy ? 'Processing…' : trial ? 'Start free trial' : pw.ctaLabel}
+        label={pw.busy ? 'Processing…' : trial && !pw.creatorOffer ? 'Start free trial' : pw.ctaLabel}
         busy={pw.busy}
         disabled={pw.purchaseDisabled}
         note={
