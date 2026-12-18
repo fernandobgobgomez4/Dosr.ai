@@ -56,6 +56,8 @@ import { Pressable } from '../components/Pressable';
 import { Icon } from '../components/Icon';
 import { PillarArt } from '../components/onboarding/PillarArt';
 import { ShutterFinale, ShutterOpen, ShutterWatermark } from '../components/onboarding/Shutter';
+import { ShutterFill } from '../components/onboarding/ShutterFill';
+import { FillTiles } from '../components/onboarding/FillTiles';
 import { DosrLogo } from '../components/Brand';
 import { TodayHand, handColors, onPartColor, type HandKey, type HandPart } from '../components/home/TodayHand';
 import { plateOf } from '../components/home/HandFaces';
@@ -983,6 +985,8 @@ export default function Onboarding() {
   const em = (t: string) => <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>{t}</Text>;
   const title = (children: React.ReactNode) => <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.title, { color: colors.white }]}>{children}</Text>;
   const sub = (t: string) => <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.sub, { color: colors.mutedHi }]}>{t}</Text>;
+  // Where a question's grey sub-line was cut (D8, L1-E: the filling cards say it now): the same gap, no words.
+  const gap = () => <View style={s.subGap} />;
   const label = (t: string) => <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.label, { color: colors.text }]}>{t}</Text>;
   const note = (t: string, warn = false) => <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.note, { color: warn ? colors.amber : colors.mutedHi }]}>{t}</Text>;
   const wRange = RANGE[metric ? 'kg' : 'lb'];
@@ -1043,7 +1047,7 @@ export default function Onboarding() {
     >
       <View style={{ flex: 1, minWidth: 0, gap: SPACE.xs }}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.optTitle, { color: on ? colors.em : colors.white }]}>{t}</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.optSub, { color: colors.mutedHi }]}>{subText}</Text>
+        {subText ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.optSub, { color: colors.mutedHi }]}>{subText}</Text> : null}
       </View>
       {check(on)}
     </Pressable>
@@ -1065,7 +1069,8 @@ export default function Onboarding() {
   );
 
   // ── Your plan so far (D4): the Hand's four cards fill in above each question as they answer ──
-  // Shown on every question screen, so each answer visibly lands somewhere.
+  // Shown on every question screen, so each answer visibly lands somewhere. Since D8 (L1-E) they're
+  // the Hand's cards, each filling with its colour as its answer lands, with no heading.
   function soFar() {
     const has = (q: Step) => order(step) > order(q) || (q === step && ready);
     const waterUnits = metric ? 'ml' : 'oz';
@@ -1095,26 +1100,7 @@ export default function Onboarding() {
         fresh: step === 'weight',
       },
     ];
-    return (
-      <View style={s.soFar} accessibilityLabel={`Your plan so far: ${tiles.map((t) => `${t.sub} ${t.v === '–' ? 'not set' : t.v}`).join(', ')}`}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.soFarHead, { color: colors.mutedHi }]}>Your plan so far</Text>
-        <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-          {tiles.map((t) => {
-            const empty = t.v === '–';
-            return (
-              <View
-                key={t.k}
-                style={[s.tile, { backgroundColor: colors.card, borderColor: t.fresh ? colors.emLine : empty ? colors.border : colors.borderHi }]}
-              >
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.tileRank, { color: partColor[t.k] }]}>{RANK[t.k]}</Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[s.tileValue, { color: empty ? colors.mutedHi : colors.ink }]}>{t.v}</Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[s.tileSub, { color: colors.mutedHi }]}>{t.sub}</Text>
-              </View>
-            );
-          })}
-        </View>
-      </View>
-    );
+    return <FillTiles tiles={tiles} colors={partColor} />;
   }
 
   // ── Screens ────────────────────────────────────────────────────────────────
@@ -1146,7 +1132,7 @@ export default function Onboarding() {
         return (
           <>
             {title('What are you going for?')}
-            {sub('Your plan is built from this.')}
+            {gap()}
             <View style={s.dirs}>
               {DIRECTIONS.map((d) => {
                 const on = direction === d.id;
@@ -1239,7 +1225,7 @@ export default function Onboarding() {
         return (
           <>
             {title(showGw ? <>Your weight, and where you&apos;ll {em('land')}</> : 'Your weight')}
-            {sub('Your calories, protein and water start here.')}
+            {gap()}
             <View style={s.rowBetween}>
               <View />
               {unitToggle()}
@@ -1311,10 +1297,10 @@ export default function Onboarding() {
               <PillarArt pillar="cmpd" on={doses} />
             </View>
             {title('Anything you dose?')}
-            {sub('Peptides, GLP-1s, anything you track by the dose.')}
+            {gap()}
             <View style={{ gap: SPACE.md }}>
-              {option('Not right now', 'Straight to your week', doseAnswer === 'no', () => pickDose('no'))}
-              {option('Yes', 'Doses, sites and the vial math', doses, () => pickDose('yes'))}
+              {option('Not right now', '', doseAnswer === 'no', () => pickDose('no'))}
+              {option('Yes', '', doses, () => pickDose('yes'))}
             </View>
           </>
         );
@@ -1408,7 +1394,7 @@ export default function Onboarding() {
         return (
           <>
             {title('Your week')}
-            {sub('Your calories count your training and the rest of your day.')}
+            {gap()}
             {label('Days you lift')}
             <View style={s.chips}>
               {DAY_PRESETS.map((d) => chip(d.l, daysPick === d.id, () => pickPreset(d.id)))}
@@ -1439,7 +1425,7 @@ export default function Onboarding() {
             ) : (
               <View style={{ height: SPACE.md }} />
             )}
-            {label('Outside the gym, your day is mostly')}
+            {label('Outside the gym')}
             {seg(DAY_TYPES, dayType, pickDayType)}
             {dayType ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.quip, { color: colors.em }]}>{ACTIVITY_LINE[activityOf(dayType, trainingDays.length)]}</Text> : null}
           </>
@@ -1471,7 +1457,7 @@ export default function Onboarding() {
         return (
           <>
             {title('Your age and height')}
-            {sub('For your calorie math. Drag, or tap the number.')}
+            {gap()}
             <View style={s.rowBetween}>
               <View />
               {unitToggle()}
@@ -1489,15 +1475,15 @@ export default function Onboarding() {
                 onChange={(v) => setHeight(metric ? String(v) : feet(v))}
               />
             </View>
-            {note(hint || bodyRange || (!age || !height ? 'Drag each ruler to your number.' : 'Your plan does the math in a moment.'), !!(hint || bodyRange))}
+            {hint || bodyRange || !age || !height ? note(hint || bodyRange || 'Drag each ruler to your number.', !!(hint || bodyRange)) : null}
           </>
         );
       }
       case 'name':
         return (
           <>
-            {title('Last one. What should Kuma call you?')}
-            {sub('Your plan and Kuma use it. Nothing else.')}
+            {title('What should Kuma call you?')}
+            {gap()}
             <NamePop name={name} reduced={reduced} />
             <AppTextInput
               value={name}
@@ -1542,6 +1528,10 @@ export default function Onboarding() {
               ))}
             </View>
             {(defaulted.goal || defaulted.day || defaulted.days) && note('Anything marked default can be changed later in Goals and Gym Mode.')}
+            {/* D8 (L1-A): the mark fills one pour per row, on the rows' own timing, and its dot lights at full. */}
+            <View style={s.fillMark}>
+              <ShutterFill size={150} rows={lines.length} start={210} every={220} />
+            </View>
           </>
         );
       }
@@ -2233,6 +2223,7 @@ const s = StyleSheet.create({
   // One main question a screen, set big (D4: more space, bigger type).
   title: { fontSize: SIZE.xxl, lineHeight: 34, letterSpacing: -0.8, fontFamily: fonts.bold, marginBottom: SPACE.sm },
   sub: { fontSize: SIZE.md, lineHeight: 22, fontFamily: fonts.regular, marginBottom: SPACE.xl },
+  subGap: { height: SPACE.lg },
   kick: { fontSize: SIZE.sm, fontFamily: fonts.semibold, marginBottom: SPACE.xs },
   label: { fontSize: SIZE.sm, fontFamily: fonts.semibold, marginBottom: SPACE.sm },
   link: { fontSize: SIZE.sm, fontFamily: fonts.semibold },
@@ -2242,13 +2233,6 @@ const s = StyleSheet.create({
   ticker: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginTop: SPACE.sm, marginBottom: SPACE.lg },
   tick: { borderWidth: 1, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm },
   tickText: { fontSize: SIZE.sm, fontFamily: fonts.regular },
-  // Your plan so far: the Hand's four cards, filling in as they answer.
-  soFar: { marginBottom: SPACE.xl, gap: SPACE.sm },
-  soFarHead: { fontSize: SIZE.sm, fontFamily: fonts.semibold },
-  tile: { flex: 1, minHeight: 80, borderRadius: RADIUS.md, borderWidth: 1, padding: SPACE.sm, gap: 2 /* own geometry: three lines in a small card */ },
-  tileRank: { fontSize: SIZE.sm, fontFamily: fonts.black },
-  tileValue: { fontSize: SIZE.md, fontFamily: fonts.bold },
-  tileSub: { fontSize: SIZE.xs, lineHeight: 14, fontFamily: fonts.regular },
   opt: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.lg, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, minHeight: 76 },
   optTitle: { fontSize: SIZE.lg, fontFamily: fonts.bold },
   optSub: { fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular },
@@ -2289,6 +2273,7 @@ const s = StyleSheet.create({
   stack: { borderWidth: 1, borderRadius: RADIUS.lg, overflow: 'hidden' },
   stackRow: { gap: SPACE.sm, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md },
   // Building your plan: a ticked line per answer.
+  fillMark: { alignItems: 'center', marginTop: SPACE.xl },
   buildRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg },
   buildKey: { width: 52, fontSize: SIZE.sm, fontFamily: fonts.semibold },
   buildVal: { flex: 1, fontSize: SIZE.md, lineHeight: 20, fontFamily: fonts.medium },
