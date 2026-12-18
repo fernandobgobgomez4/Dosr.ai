@@ -21,7 +21,7 @@
     {
       "type": "scale",
       "title": "Feeling sick after meals?",
-      "intro": "Nausea is the most common side effect. Which helps most?",
+      "intro": "Nausea is the most common stomach side effect. Which helps most?",
       "options": [
         { "label": "One big meal", "title": "Usually worse", "body": "Large or greasy meals are the ones most likely to make it worse." },
         { "label": "Smaller meals", "title": "Yes, this one", "body": "Smaller, more frequent meals and stopping when you feel full help many people.", "sweet": true },
