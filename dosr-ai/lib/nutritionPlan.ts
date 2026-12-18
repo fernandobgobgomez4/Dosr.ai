@@ -14,7 +14,7 @@
 // The plan is synced as one jsonb doc (nutrition_prefs.plan_v2, migration 0026;
 // lib/nutritionSync.ts → pullNutritionV2 / pushNutritionV2).
 import { useCallback, useMemo } from 'react';
-import { phaseDelta } from './pace';
+import { legacyPhaseDelta, phaseDelta } from './pace';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { useFoodLogs, useFoodSetup, useLiftSessions } from './AppDataContext';
@@ -214,7 +214,8 @@ export function proteinRef(demo: Demographics | null | undefined, goalWeightKg: 
 
 export { PACE_PCT, phaseDelta } from './pace';
 
-export function dayTargets(plan: NutritionPlan, demo: Demographics | null | undefined, own: Goals): DayTargets {
+/** `deltaOf` is the no-date pace; D6 passes the pre-D5 one to see what an existing user's number used to be. */
+export function dayTargets(plan: NutritionPlan, demo: Demographics | null | undefined, own: Goals, deltaOf: (phase: Phase, weightLb: number) => number = phaseDelta): DayTargets {
   const maintenance = maintenanceOf(demo);
   const weightLb = demo?.weightKg ? demo.weightKg * LB : null;
   if (plan.mode === 'own' || !maintenance || !weightLb) {
@@ -222,7 +223,7 @@ export function dayTargets(plan: NutritionPlan, demo: Demographics | null | unde
     return { cal: own.cal, p: own.p, c: own.c, f: own.f, maintenance, delta, lbPerWeek: (delta * 7) / KCAL_PER_LB, projected: null, fromBody: false, floored: null, proteinCapped: null };
   }
 
-  let delta = phaseDelta(plan.phase, weightLb);
+  let delta = deltaOf(plan.phase, weightLb);
   const goalLb = plan.goalWeightKg ? plan.goalWeightKg * LB : null;
   if (goalLb && plan.targetDate) {
     const days = Math.max(7, (new Date(plan.targetDate + 'T12:00:00').getTime() - Date.now()) / 86_400_000);
@@ -412,6 +413,19 @@ export function useNutrition(dateArg?: string) {
 
   const targets = useMemo(() => dayTargets(plan, demographics, nutritionGoals), [plan, demographics, nutritionGoals]);
   const perMeal = useMemo(() => mealTargets(dayMeals, targets), [dayMeals, targets]);
+  // D6 (12-17): did the D5 pace change move THIS person's number? Their synced goals still hold the
+  // number from their last save; when that equals the old flat pace's answer at today's weight and the
+  // new one differs, the change (not their weight) moved it. New users saved the new number: never true.
+  const paceChanged = useMemo(() => {
+    if (!planReady || !foodPlanBuilt || plan.mode === 'own' || plan.targetDate || !targets.fromBody) return false;
+    const old = dayTargets(plan, demographics, nutritionGoals, legacyPhaseDelta).cal;
+    return nutritionGoals.cal === old && targets.cal !== old;
+  }, [planReady, foodPlanBuilt, plan, demographics, nutritionGoals, targets]);
+  /** Takes the new number into the synced goals (so the coach sees it too); paceChanged goes false. */
+  const acceptPace = useCallback(
+    () => setNutritionGoals((g) => ({ ...g, cal: targets.cal, p: targets.p, c: targets.c, f: targets.f })),
+    [setNutritionGoals, targets],
+  );
 
   const dayLogs = useMemo(() => nutritionLogs.filter((l) => l.date === date), [nutritionLogs, date]);
   const items: LoggedItem[] = useMemo(
@@ -564,6 +578,10 @@ export function useNutrition(dateArg?: string) {
     /** The saved plan has loaded (until then `meals` are the default plan's). */
     planReady,
     savePlan,
+    /** D6: the new pace changed their target since they last saved; show the one-time note. */
+    paceChanged,
+    oldCal: paceChanged ? nutritionGoals.cal : null,
+    acceptPace,
     targets,
     /** False until they built a plan or set goals: show what they ate, never a target. */
     hasTargets,

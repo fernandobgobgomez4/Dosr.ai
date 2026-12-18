@@ -35,6 +35,7 @@ import { Backdrop } from '../../components/Backdrop';
 import { MOTION } from '../../lib/motion';
 import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
 import { FirstOpenAsk } from '../../components/FirstOpenAsk';
+import { PaceUpdateNote } from '../../components/nutrition/PaceUpdateNote';
 
 // The Food page wears food amber (E20: the domain owns its colour).
 export default function NutritionToday() {
@@ -271,6 +272,8 @@ function NutritionTodayInner() {
           onLog={logWater}
           onOpenWater={() => router.push('/more/water')}
         />
+        {/* D6: once, for people whose target moved with the body-weight pace. */}
+        {!past && <PaceUpdateNote color={foodColor} changed={n.paceChanged} oldCal={n.oldCal} newCal={targets.cal} phase={n.plan.phase} onAccept={n.acceptPace} />}
 
         {/* No targets yet (a new account): what they ate, and where targets come from. Never the app's defaults. */}
         {!n.hasTargets && (
