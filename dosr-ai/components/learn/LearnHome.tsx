@@ -163,10 +163,10 @@ export function LearnHome() {
             <Pressable
               feel="dim"
               onPress={() => go('/learn/guides')}
-              hitSlop={{ top: 8, bottom: 8, left: 8 }}
+              hitSlop={{ top: 12, bottom: 12, left: 8 }}
               accessibilityRole="button"
               accessibilityLabel="DOSR-AI guides"
-              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, minHeight: 44, marginTop: SPACE.sm }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, minHeight: 24 /* own geometry: a heading-row link; hitSlop brings it to 48 */, marginTop: SPACE.sm }}
             >
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.em }}>DOSR-AI guides</Text>
               <Icon name="chevR" size={12} color={colors.em} strokeWidth={2.4} />
@@ -187,10 +187,10 @@ export function LearnHome() {
                   haptic('tick');
                   setSpin((n) => n + 1);
                 }}
-                hitSlop={{ top: 8, bottom: 8, left: 8 }}
+                hitSlop={{ top: 12, bottom: 12, left: 8 }}
                 accessibilityRole="button"
                 accessibilityLabel="Surprise me with other lessons"
-                style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, minHeight: 44, marginTop: SPACE.sm }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, minHeight: 24 /* own geometry: a heading-row link; hitSlop brings it to 48 */, marginTop: SPACE.sm }}
               >
                 <Icon name="rotate" size={13} color={colors.em} strokeWidth={2.2} />
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.em }}>Surprise me</Text>

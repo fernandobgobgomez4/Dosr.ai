@@ -36,7 +36,7 @@ export function StartCard({ lesson, read, onPress }: { lesson: Lesson; read: boo
   const { width } = useWindowDimensions();
   const wide = width >= WIDE;
   // own geometry: the phone-and-cards drawing, sized to sit beside the copy (bigger on a wide screen)
-  const art = wide ? 176 : 112;
+  const art = wide ? 176 : 96;
   return (
     <Pressable
       feel="scale"
@@ -49,7 +49,7 @@ export function StartCard({ lesson, read, onPress }: { lesson: Lesson; read: boo
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: wide ? SPACE.xl : SPACE.lg }}>
         <View style={{ flex: 1, gap: SPACE.sm }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Start here</Text>
-          <Text style={{ fontFamily: fonts.bold, fontSize: wide ? SIZE.xxl : SIZE.xl, lineHeight: wide ? 34 : 26, letterSpacing: -0.5, color: colors.ink }}>{lesson.title}</Text>
+          <Text style={{ fontFamily: fonts.bold, fontSize: wide ? SIZE.xxl : SIZE.xl, lineHeight: wide ? 34 : 26, letterSpacing: -0.5, color: colors.ink }}>{lesson.title.replace(/-/g, '\u2011') /* DOSR-AI never breaks at its hyphen */}</Text>
           <Text style={{ ...TYPE.caption, fontSize: SIZE.sm, lineHeight: 18, color: colors.mutedHi }}>{lesson.summary}</Text>
           <View
             style={{
