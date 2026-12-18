@@ -278,9 +278,12 @@ export function partAccents(_accentKey?: AccentKey): Record<PartKey, AccentKey> 
   return PART_ACCENT;
 }
 
-/** An accent's readable colour on a dark card (Crimson's base is too dark; its hi is the readable red). */
-// D5 batch 0: rose reads as C.red (#ef4444, 4.6:1 on cardHi); its hi #dc2626 was 3.8:1 on a card.
+/** An accent's readable colour as text on a dark card. D5 batch 0: Crimson reads as C.red (#ef4444,
+ *  4.6:1 on cardHi); its hi #dc2626 was 3.8:1 on a card, and its base is darker still. */
 export const readableAccent = (k: AccentKey) => (k === 'rose' ? C.red : (ACCENTS[k] ?? ACCENTS.emerald).base);
+/** A part colour used as a FILL under ink (D5 batch 0). Lift's text red can't carry white (3.8:1), so its
+ *  fills stay Crimson's hi #dc2626: white on it is 4.8:1, and onPartColor keeps white-on-red (C1 #15). */
+export const partFill = (color: string) => (color === C.red ? ACCENTS.rose.hi : color);
 
 /** The colour each part wears for this user's accent. */
 export function partColors(accentKey?: AccentKey): Record<PartKey, string> {
