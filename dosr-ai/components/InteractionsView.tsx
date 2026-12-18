@@ -342,14 +342,14 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
 
                 {/* Cycle length. Hidden when nothing could be scanned (C7 #35). */}
                 {analysis.known > 0 && (
-                <ScanSection title="Safe to run for" icon="check" iconColor={colors.cyan}>
+                <ScanSection title="Length commonly described" icon="check" iconColor={colors.cyan}>
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm, marginBottom: SPACE.xs }}>
                     {/* own geometry: the weeks number never shrinks, and 28 would outweigh the 18pt sheet title */}
                     <Text style={{ fontSize: 24, color: colors.ink, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.72 }}>
-                      {String(analysis.cycleLength.weeks)}
+                      {analysis.cycleLength.weeks === '∞' ? 'Ongoing' : String(analysis.cycleLength.weeks)}
                     </Text>
                     <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
-                      weeks max
+                      {analysis.cycleLength.weeks === '∞' ? '' : 'weeks'}
                     </Text>
                   </View>
                   <Text style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.medium, lineHeight: 16.5 }}>
@@ -967,7 +967,7 @@ export function InteractionsView() {
                           marginBottom: SPACE.xs,
                         }}
                       >
-                        Counter
+                        Commonly discussed
                       </Text>
                       <LearnText terms={COMPOUND_TERMS} style={{ fontSize: SIZE.xs, color: colors.text, lineHeight: 16.5, fontFamily: fonts.regular }}>{i.counter}</LearnText>
                     </View>

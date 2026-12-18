@@ -23,7 +23,7 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     name: 'TRT Base',
     category: 'Hormone replacement',
     weeks: null,
-    desc: 'Standard testosterone replacement with HCG and AI safety net.',
+    desc: 'A commonly discussed TRT layout: testosterone with HCG, and an AI kept on standby.',
     items: [
       { compound: 'Testosterone Cypionate', dose: '', freq: '2x weekly' },
       { compound: 'HCG', dose: '', freq: '2x weekly' },
@@ -35,7 +35,7 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     name: 'Peptide Healing Stack',
     category: 'Recovery',
     weeks: 6,
-    desc: 'BPC-157 + TB-500 protocol for tendon, ligament, and gut healing.',
+    desc: 'BPC-157 + TB-500, as commonly discussed for tendon, ligament and gut recovery.',
     items: [
       { compound: 'BPC-157', dose: '', freq: '2x daily' },
       { compound: 'TB-500', dose: '', freq: '2x weekly' },
@@ -46,7 +46,7 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     name: 'GLP-1 Weight Loss',
     category: 'Body composition',
     weeks: 16,
-    desc: 'Standard semaglutide titration for fat loss.',
+    desc: 'Semaglutide on a titrated schedule, as in the STEP trials.',
     items: [
       { compound: 'Semaglutide', dose: '', freq: 'Weekly (titrated)' },
       { compound: 'Vitamin B12', dose: '', freq: 'Weekly' },
@@ -58,7 +58,7 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     name: 'Longevity Stack',
     category: 'Longevity',
     weeks: null,
-    desc: 'Daily-driver longevity protocol with sleep and mitochondrial support.',
+    desc: 'A commonly discussed longevity layout with sleep and mitochondrial support.',
     items: [
       { compound: 'Rapamycin', dose: '', freq: 'Weekly' },
       { compound: 'Metformin', dose: '', freq: '2x daily' },
@@ -71,7 +71,7 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     name: 'GH Pulse Stack',
     category: 'Performance',
     weeks: 12,
-    desc: 'Ipamorelin + CJC-1295 no DAC for clean GH pulses 3x daily.',
+    desc: 'Ipamorelin + CJC-1295 no DAC, commonly described 3x daily for GH pulses.',
     items: [
       { compound: 'Ipamorelin', dose: '', freq: '3x daily' },
       { compound: 'CJC-1295 no DAC', dose: '', freq: '3x daily' },
@@ -82,7 +82,7 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     name: 'Recomp',
     category: 'Body composition',
     weeks: 8,
-    desc: 'Mild SARM/peptide recomposition stack.',
+    desc: 'A commonly discussed mild SARM/peptide recomposition layout.',
     items: [
       { compound: 'Ostarine (MK-2866)', dose: '', freq: 'Daily' },
       { compound: 'MK-677', dose: '', freq: 'Daily' },

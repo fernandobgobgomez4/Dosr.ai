@@ -212,7 +212,7 @@ export const COMPOUND_DETAILS: Record<string, CompoundDetail> = {
     benefits: [
       'Effective prolactin suppression',
       'Improves libido and erectile quality (low prolactin enables both)',
-      'Long half-life — twice weekly dosing only',
+      'Long half-life — studied at twice-weekly dosing',
     ],
     sideEffects: [
       'Nausea (common, especially first doses)',

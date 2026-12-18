@@ -86,7 +86,7 @@ export const INTERACTIONS: Interaction[] = [
     title: 'Multiple 17α-alkylated orals',
     detail: 'Stacking two or more orals magnifies hepatotoxicity. Liver enzymes will rise.',
     counter:
-      'TUDCA and NAC are often used for liver support during oral cycles — discuss appropriateness and dosing with a clinician. ALT/AST/GGT are commonly rechecked mid-cycle, and alcohol is usually avoided entirely.',
+      'TUDCA and NAC are often used for liver support during oral cycles — discuss appropriateness and dosing with a clinician. ALT/AST/GGT are commonly rechecked mid-cycle. Avoid alcohol entirely.',
     related: ['TUDCA', 'NAC'],
   },
   {
@@ -134,7 +134,7 @@ export const INTERACTIONS: Interaction[] = [
     match: (names) => names.some((n) => /PT-141|Bremelanotide/i.test(n)),
     title: 'PT-141 — transient BP rise',
     detail: 'PT-141 causes brief but real blood pressure spikes. Caution if hypertensive.',
-    counter: "PT-141 can spike blood pressure, so a conservative initial amount is usually advised — a clinician can guide dosing. Combining it with other vasoactive compounds the same day is generally avoided.",
+    counter: "PT-141 can spike blood pressure, so a conservative initial amount is usually advised — a clinician can guide dosing. Avoid combining it with other vasoactive compounds the same day.",
     related: [],
   },
   {
@@ -473,7 +473,7 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
     compositionNote = `Single-category stack. ${known === 1 ? 'Its one Library compound is' : `All ${known} Library compounds are`} in ${label} — relatively focused profile.`;
   } else if (composition.steroid && composition.peptide) {
     compositionNote =
-      'Mixed AAS + peptide protocol. The peptides will support recovery and joint health while the steroids drive composition changes. Make sure your support compounds (AI, SERM, blood pressure mgmt) match the AAS load.';
+      'Mixed AAS + peptide protocol. The peptides will support recovery and joint health while the steroids drive composition changes. Support compounds (AI, SERM, blood-pressure management) are commonly discussed alongside the AAS load.';
   } else if (composition.peptide && composition.peptide >= 2) {
     compositionNote =
       "Multi-peptide stack. Watch for synergistic stacking on the GH axis if you've combined GHRPs and GHRH analogues — concentrations multiply, not add.";
@@ -519,7 +519,7 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
   } else if (hasGH) {
     cycleWeeks = 16;
     cycleNote =
-      'GH/IGF-1 protocols are commonly described at 12-24 weeks; longer runs are discussed alongside IGF-1 levels and joint discomfort. Often discussed: 4-8 weeks off before restarting.';
+      'GH/IGF-1 protocols are commonly described at 12-24 weeks; longer runs are discussed, with IGF-1 levels and joint discomfort monitored. Often discussed: 4-8 weeks off before restarting.';
   } else if (cycleCat('glp1')) {
     cycleWeeks = 999;
     cycleNote =
@@ -561,14 +561,14 @@ export function analyzeStack(stack: Protocol): StackAnalysis {
     concerns.push({
       title: '19-nor compound without prolactin management',
       detail:
-        "Trenbolone and Deca raise prolactin, which can cause gyno, libido crash, and emotional volatility. Cabergoline is the compound commonly used to manage this — a clinician can advise whether it's appropriate and at what dose. It's worth sorting out before symptoms appear, not after.",
+        "Trenbolone and Deca raise prolactin, which can cause gyno, libido crash, and emotional volatility. Cabergoline is the compound commonly used to manage this — a clinician can advise whether it's appropriate and at what dose. Users commonly discuss this before symptoms appear rather than after.",
     });
   }
   if (compoundNames.includes('pt-141') && (hasTest || hasTren)) {
     concerns.push({
       title: 'PT-141 with AAS — BP stacking',
       detail:
-        "PT-141 transiently raises blood pressure for 1-3 hours post-dose. Combined with AAS-elevated baseline BP, this can push you into hypertensive territory. It is generally not used when resting BP is already elevated.",
+        "PT-141 transiently raises blood pressure for 1-3 hours post-dose. Combined with AAS-elevated baseline BP, this can push you into hypertensive territory. Don't use it when your resting BP is already elevated.",
     });
   }
   // Any catalogue AI or SERM (Anastrozole, Exemestane, Letrozole, Tamoxifen,
