@@ -107,6 +107,11 @@ type Events = {
   trial_notice: { action: 'shown' | 'keep_pro' | 'dismiss' };
   // How onboarding ended: the first-step card, Go to Home, or the food builder; skipped = header Skip used.
   onboarding_exit: { to: 'first_step' | 'home' | 'account'; skipped: boolean };
+  // The first log on Your plan (E3, C133): its sheet opened, a log made, or Later tapped. card = the
+  // lead card (dose, lift, food, water). Water has no log_added kind, so this is its only signal.
+  onboarding_first_log_opened: { card: 'dose' | 'lift' | 'food' | 'water' };
+  onboarding_first_log: { card: 'dose' | 'lift' | 'food' | 'water' };
+  onboarding_first_log_skipped: { card: 'dose' | 'lift' | 'food' | 'water' };
   // "Save your plan" opened on Your plan (12-06): what they tapped that asked for the account.
   save_plan_shown: { from: 'first_step' | 'home' | 'pro' };
   // The trial flow's steps (0 safety, 1 reminder, 2 plans) as they're reached.
@@ -117,7 +122,8 @@ type Events = {
   restore: { result: 'ok' | 'none' | 'cancelled' | 'failed' };
   // Account created / signed in (C4 #23): which screen, which way in, how it ended. No address, ever.
   auth: { screen: 'sign_up' | 'sign_in' | 'save_plan' | 'save_progress'; method: 'email' | 'apple' | 'google' | 'anonymous'; result: 'ok' | 'cancelled' | 'failed' };
-  log_added: { kind: 'dose' | 'lift' | 'meal' };
+  // source 'onboarding' = made from Your plan's first-log button (E3), so the funnel can see its lift.
+  log_added: { kind: 'dose' | 'lift' | 'meal'; source?: 'onboarding' };
   // Profile › Send feedback tapped (the mail app may or may not open).
   feedback_opened: undefined;
   // A coach reply reported (Apple 1.2 / Play AI content): the reply's id (a timestamp) + the reason. Never the text.
@@ -216,6 +222,13 @@ export function setCreatorProperty(code: string) {
 const SETTLE_MS = 4000;
 const madeAt = (id: string | number) => Number(/\d{13}/.exec(String(id))?.[0] ?? 0);
 
+// Where the next logs come from, while a screen other than the app's own log buttons has a log sheet up
+// (onboarding's first log, E3). null = the usual places. The scan below reads it as the log lands.
+let logSource: 'onboarding' | null = null;
+export function setLogSource(s: 'onboarding' | null) {
+  logSource = s;
+}
+
 export function useLogEvents() {
   const { doses } = useDoses();
   const { hydrated } = usePrefs();
@@ -235,7 +248,7 @@ export function useLogEvents() {
       const key = `${kind}:${id}`;
       if (sent.current.has(key) || madeAt(id) < readyAt.current) continue;
       sent.current.add(key);
-      track('log_added', { kind });
+      track('log_added', logSource ? { kind, source: logSource } : { kind });
     }
   };
   // Keyed on length: an edit never adds a log, and a delete needs no event.

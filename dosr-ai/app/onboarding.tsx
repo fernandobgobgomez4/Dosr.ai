@@ -3,9 +3,13 @@
 //   intro → [Your goal] goal → weight (+ goal weight / Maintain's band) → a sourced "did you know" (cut or bulk)
 //         → [Your stack] anything you dose? → what are you running? → how often?
 //         → [You] your week (days + the rest of the day) → male or female → age and height → name
-//         → [Your plan] building your plan → Your plan → the Pro sheet (soft) → Save your plan → Home
-// Home deals their Hand with the lead card marked LOG THIS and the tour points at it: the first log is
-// made on the Hand, not on a screen of its own.
+//         → [Your plan] building your plan → Your plan → the first log → the Pro sheet (soft) → Save your plan → Home
+// The first log (E3, C133, 12-18; lab S5CcXSrVF4hkmkgSv8G2hS option A): Your plan's button logs the lead
+// card ("Log today's dose", "Log your first meal", "Log your first set", "Log a glass") with Home's own
+// sheets, over the plan. The card fills, NEXT UP moves on, and the Pro sheet opens once, after it
+// ("Keep all of it", the after_first_log placement), then Continue goes on. "Later" skips: the old order
+// (the after-plan sheet). A log made signed out joins the account at Save your plan's claim
+// (lib/signedOutLogs.ts). Home's tour then starts past its "log this card" step.
 // Moved to the first open of their own screen (components/FirstOpenAsk.tsx): food level (Food), lifting
 // level + Gym / Home (Lifts, Gym Mode), how far in (Learn's compounds shelf). Your split is cut: Gym
 // Mode starts on DOSR's pick for their days (lib/splitRec), changed in its planner. Recomp's length is cut.
@@ -69,7 +73,7 @@ import {
 import { localDateStr, parseLocalDate } from '../lib/dates';
 import { BUNDLED_LESSONS } from '../lib/learn/content';
 import { firstKeyOf } from '../lib/firstWeek';
-import { useAppData, useStack, useGymSetup, usePrefs, useFoodSetup } from '../lib/AppDataContext';
+import { useAppData, useStack, useGymSetup, usePrefs, useFoodSetup, useFoodLogs, useLiftSessions } from '../lib/AppDataContext';
 import { useOnboarded } from '../lib/onboardingFlag';
 import { useSession } from '../lib/SessionContext';
 import { usePendingEmail, usePendingFirstStep } from '../lib/pendingEmail';
@@ -82,7 +86,7 @@ import type { ActivityId, Demographics, GoalId } from '../lib/demographics';
 import { fonts, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { providerFirstName } from '../lib/socialAuth';
-import { track } from '../lib/analytics';
+import { setLogSource, track } from '../lib/analytics';
 import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { enterApp, goTab } from '../lib/navigation';
@@ -92,6 +96,18 @@ import { NamePop } from '../components/onboarding/NamePop';
 import { KumaGuide, KUMA_ROOM } from '../components/onboarding/KumaGuide';
 import { onboardingLine } from '../lib/kuma';
 import { SavePlanSheet } from '../components/onboarding/SavePlanSheet';
+// The first log on Your plan (E3, C133): the Hand's own sheets, as Home opens them.
+import { LogModal } from '../components/LogModal';
+import { useCelebrate } from '../components/Celebration';
+import { useFirstDosePaywall } from '../lib/useFirstDosePaywall';
+import { carrySignedOutLogs } from '../lib/signedOutLogs';
+import { useSheetComing } from '../lib/sheetComing';
+import type { Dose } from '../lib/streak';
+import { QuickLogSheet } from '../components/nutrition/QuickLogSheet';
+import { LiftLogSheet } from '../components/home/HandSheets';
+import { WaterLite } from '../components/home/lite/WaterLite';
+import { usePour } from '../components/water/pour';
+import { useRecordDose } from '../lib/useRecordDose';
 import { startAnonymous } from '../lib/anonAuth';
 import { recommend } from '../lib/splitRec';
 
@@ -295,13 +311,17 @@ function imperialToCm(v: string): number | null {
 /** What Skip filled in for them (C95): marked "default" on Building your plan and Your plan, never hidden. */
 type Defaulted = { goal?: boolean; day?: boolean; days?: boolean };
 
+// Your plan's button is the first log itself (E3, C133, lab S5CcXSrVF4hkmkgSv8G2hS option A), worded
+// for the lead card. "Later" under it skips, honestly, and Your plan goes on as before.
+const FIRST_CTA: Record<HandKey, string> = { dose: 'Log today\u2019s dose', food: 'Log your first meal', lift: 'Log your first set', water: 'Log a glass' };
+
 export default function Onboarding() {
   const { colors, accentKey } = useTheme();
   const router = useRouter();
   const reduced = useReducedMotion();
   const { nickname, setNickname, setUserName, setDemographics } = useAppData();
-  const { protocols, setProtocols, addProtocol, customCompounds, setCustomCompounds, addCustomCompound } = useStack();
-  const { setGymPlan } = useGymSetup();
+  const { protocols, setProtocols, addProtocol, updateProtocol, customCompounds, setCustomCompounds, addCustomCompound } = useStack();
+  const { setGymPlan, gymPlan } = useGymSetup();
   const { unitSystem, setUnitSystem, hydrated: dataHydrated } = usePrefs();
   const { demographics, nutritionGoals, setNutritionGoals } = useFoodSetup();
   // Food targets they already have (a plan built, or their own goals) are never overwritten.
@@ -312,8 +332,23 @@ export default function Onboarding() {
   const [, setPendingFirstStep] = usePendingFirstStep();
   const proOffer = useOnboardingPaywall();
   const { paywallVisible } = useRevenueCat();
+  const sheetComing = useSheetComing();
   const [profile, setProfile] = useProfile();
   const { setPlan: setWaterPlan } = useWater();
+  // The first log on Your plan ('' = not yet, 'open' = its sheet is up, 'done' = logged).
+  const [firstLog, setFirstLog] = useState<'' | 'open' | 'done'>('');
+  const recordDose = useRecordDose();
+  const showFirstDosePaywall = useFirstDosePaywall();
+  const celebrate = useCelebrate();
+  const water = useWater();
+  const pour = usePour(water.totalOz);
+  const { nutritionLogs: foodLogs } = useFoodLogs();
+  const { liftSessions } = useLiftSessions();
+  const logCount = useRef(0);
+  // A log made before any account exists lands in the signed-out bucket; the claim carries it over
+  // (lib/signedOutLogs.ts). The dose they logged also fills Stack 1's blank when the plan is re-saved.
+  const loggedSignedOut = useRef(false);
+  const firstDose = useRef<{ compound: string; dose: string } | null>(null);
   const metric = unitSystem === 'metric';
 
   // Text on an accent fill: the kit's one rule, dark on every accent, white on Crimson (C4 #21).
@@ -691,7 +726,8 @@ export default function Onboarding() {
     if (stack.length && (fresh || !protocols.some((p) => p.name === 'Stack 1'))) {
       addProtocol({
         name: 'Stack 1',
-        items: stack.map((compound) => ({ compound, dose: '', freq: freqs[compound] ?? '' })),
+        // The one exception: the dose they logged on Your plan is theirs, so it fills its blank.
+        items: stack.map((compound) => ({ compound, dose: firstDose.current?.compound === compound ? firstDose.current.dose : '', freq: freqs[compound] ?? '' })),
         startDate: new Date().toISOString(),
       });
       stack.forEach((c) => {
@@ -858,7 +894,12 @@ export default function Onboarding() {
     haptic('light');
     setAfter('pro');
     sawPaywall.current = false;
-    if (!proOffer.openAfterPlan()) next();
+    // After a first log on Your plan, their one sheet is the after-log one ("Keep all of it"): opened
+    // already by its moment, or now if it's still waiting. Never the after-plan sheet as well.
+    const opened = firstLog === 'done'
+      ? proOffer.firstLogSince > 0 && proOffer.offer(0, 'after_first_log')
+      : proOffer.openAfterPlan();
+    if (!opened) next();
     function next() {
       if (!hasAccount) askAccount();
       else exitDeal();
@@ -890,6 +931,11 @@ export default function Onboarding() {
     // server flag, so any body or stack already on the account counts too. (Not the phone's own
     // onboarded flag: on an upgraded phone it can carry over to a brand-new account.)
     const existing = session?.user?.user_metadata?.onboarded === true || !!demographics || protocols.length > 0;
+    // A first log made signed out joins whichever account this is, new or existing (never dropped).
+    if (loggedSignedOut.current) {
+      loggedSignedOut.current = false;
+      void carrySignedOutLogs(localId);
+    }
     if (existing) {
       savedFor.current = localId;
       forgetSignedOutPlan();
@@ -1523,7 +1569,7 @@ export default function Onboarding() {
         <TheDeal
           base={base} focus={focus} stack={stack} firstKey={firstKey} weightKg={bodyDemo ? weightKg : null} avgWeight={!weight}
           direction={direction} planTargets={planTargets} metric={metric} promise={promise} avgBody={!!bodyDemo && avgBody}
-          defaulted={defaulted}
+          defaulted={defaulted} logged={firstLog === 'done' ? firstKey : null}
         />
       </>
     );
@@ -1556,18 +1602,68 @@ export default function Onboarding() {
     step === 'intro' ? 'Build my plan'
       : step === 'name' ? 'Build my plan'
         : step === 'building' ? 'See my plan'
+            : step === 'done' && firstLog !== 'done' ? FIRST_CTA[firstKey]
             : 'Continue';
+  // An email sign-up waiting on its link has no account to buy on yet: its Pro sheet waits for its
+  // first Home with a session (app/_layout.tsx), as before, even after a first log here.
   const verifying = !session && !!pendingEmail;
+  function onCtaPlan() {
+    if (verifying) {
+      proOffer.deferUntilVerified();
+      return exitDeal();
+    }
+    return onPlanDone();
+  }
+  // What a sheet logged, counted when it opens, so closing it empty isn't a log. The sheets call
+  // onClose from their own closures: the latest count is read from a ref, a beat later.
+  const countLogs = () => (foodLogs?.length ?? 0) + (liftSessions?.length ?? 0) + water.entries.length;
+  const latestCount = useRef(0);
+  latestCount.current = countLogs();
+  const openFirstLog = () => {
+    haptic('light');
+    logCount.current = countLogs();
+    // The Pro sheet waits for this log ("Keep all of it", lib/useOnboardingPaywall after_first_log):
+    // the dose, meal and workout moments open it at their own beat; water opens it below.
+    if (!verifying) proOffer.deferUntilFirstLog();
+    setLogSource('onboarding');
+    track('onboarding_first_log_opened', { card: firstKey });
+    setFirstLog('open');
+  };
+  const closeFirstLog = (logged?: boolean) => {
+    setTimeout(() => {
+      setLogSource(null);
+      const did = logged || latestCount.current > logCount.current;
+      if (did) {
+        if (!localId) loggedSignedOut.current = true;
+        track('onboarding_first_log', { card: firstKey });
+        // Water has no moment of its own: its sheet opens as the pour settles.
+        if (firstKey === 'water' && proOffer.firstLogSince > 0) proOffer.offer(MOTION.duration.base, 'after_first_log');
+      }
+      setFirstLog((f) => (did ? 'done' : f === 'open' ? '' : f));
+    }, 60);
+  };
+  // Log Dose's save, as Home's (app/(tabs)/index.tsx handleDoseSaved): the dose, Stack 1's blank filled
+  // with what they logged, the first-dose ring, then the Pro sheet at its beat. The amount is theirs.
+  const saveFirstDose = (dose: Dose & { siteId?: string }) => {
+    recordDose(dose);
+    const logged = `${dose.amount ?? ''}${dose.unit ?? ''}`.trim();
+    if (logged && dose.amount) {
+      firstDose.current = { compound: dose.peptide, dose: logged };
+      (protocols || []).forEach((p) => {
+        if (!p.items.some((it) => it.compound === dose.peptide && !it.dose)) return;
+        updateProtocol(p.id, { items: p.items.map((it) => (it.compound === dose.peptide && !it.dose ? { ...it, dose: logged } : it)) });
+      });
+    }
+    if (!verifying) showFirstDosePaywall();
+    const line = [logged, dose.peptide].filter(Boolean).join(' · ');
+    celebrate({ level: 'ring', title: 'First dose logged', body: line || 'Streak alive for today' });
+    closeFirstLog(true);
+  };
   function onCta() {
     if (!ready || tooSoon()) return;
     if (step === 'done') {
-      // An email sign-up waiting on its link has no account to buy on yet: its Pro sheet waits for its
-      // first Home with a session (app/_layout.tsx), as before.
-      if (verifying) {
-        proOffer.deferUntilVerified();
-        return exitDeal();
-      }
-      return onPlanDone();
+      if (firstLog !== 'done') return openFirstLog();
+      return onCtaPlan();
     }
     track('onboarding_step_answered', { step, skipped: false });
     // Skip's run: past sex, straight to Building your plan.
@@ -1598,7 +1694,9 @@ export default function Onboarding() {
           }
         : step === 'goal' || step === 'weight' || step === 'fact' || step === 'dose' || step === 'dose-pick' || step === 'dose-often' || step === 'week'
           ? { l: 'Skip, use defaults', go: skipToPlan }
-          : null;
+          : step === 'done' && firstLog !== 'done'
+            ? { l: 'Later', go: () => { if (!ready || tooSoon() || after !== '') return; track('onboarding_first_log_skipped', { card: firstKey }); onCtaPlan(); } }
+            : null;
   // Your plan's button is their first log, in the lead card's colour.
   const doneColor = partColor[firstKey];
   const doneAccent = firstKey === 'dose';
@@ -1707,7 +1805,8 @@ export default function Onboarding() {
             label={ctaLabel}
             lines={1}
             onPress={onCta}
-            disabled={!ready || after !== ''}
+            // A moment or the Pro sheet on its way after the first log: Continue waits for it.
+            disabled={!ready || after !== '' || firstLog === 'open' || (step === 'done' && (paywallVisible || sheetComing))}
             size="xl"
             kind={!ready && step !== 'done' ? 'secondary' : step === 'done' && !doneAccent ? 'color' : 'primary'}
             color={step === 'done' && !doneAccent ? partFill(doneColor) : undefined}
@@ -1739,6 +1838,19 @@ export default function Onboarding() {
         </View>
       </KeyboardAvoidingView>
       {finale && <ShutterFinale onDone={endFinale} />}
+      {/* The lead card's own sheet, over Your plan (Home's sheets, unchanged). */}
+      {firstLog === 'open' && firstKey === 'dose' && (
+        <LogModal
+          prefill={stack[0] ? { compound: stack[0] } : null}
+          customCompounds={customCompounds}
+          protocols={protocols}
+          onClose={() => closeFirstLog()}
+          onSave={saveFirstDose}
+        />
+      )}
+      {firstLog === 'open' && firstKey === 'food' && <QuickLogSheet onClose={() => closeFirstLog()} />}
+      {firstLog === 'open' && firstKey === 'lift' && <LiftLogSheet compact startExerciseId={firstPlanLift(gymPlan) ?? undefined} onClose={() => closeFirstLog()} />}
+      {firstLog === 'open' && firstKey === 'water' && <WaterLite onClose={() => closeFirstLog()} pour={pour} />}
       {saveOpen && (
         <SavePlanSheet
           onClose={() => {
@@ -1797,7 +1909,9 @@ function perMuscle(plan: GymPlan, days: number): number | null {
   return plan.split === 'custom' ? null : timesPerWeek(plan.split, days);
 }
 
-function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction, planTargets, metric, promise, avgBody, defaulted }: {
+function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction, planTargets, metric, promise, avgBody, defaulted, logged }: {
+  /** The card they just logged on Your plan (E3): it fills, and NEXT UP moves on. */
+  logged?: HandKey | null;
   base: number;
   focus: Pillar[];
   stack: string[];
@@ -1848,6 +1962,14 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
       goal: units === 'ml' ? Math.round(toUnit(water.goalRest, 'ml') / 100) / 10 : Math.round(water.goalRest),
     },
   ];
+  // The logged card counts its log, as Home's card does.
+  if (logged) {
+    const i = parts.findIndex((p) => p.key === logged);
+    const p = parts[i];
+    parts[i] = logged === 'water'
+      ? { ...p, n: units === 'ml' ? Math.round(toUnit(water.totalOz, 'ml') / 100) / 10 : Math.round(water.totalOz), drop: water.goalRest ? water.totalOz / water.goalRest : 0 }
+      : { ...p, n: 1, goal: Math.max(1, p.goal), filled: 1, ...(logged === 'dose' ? { done: true } : {}) };
+  }
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const n0 = (n: number) => Math.round(n).toLocaleString();
   const autoWater = water.plan.goalMode !== 'manual' && weightKg !== null;
@@ -2025,7 +2147,7 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
         </Reveal>
       )}
       <Later ms={base}>
-        <TodayHand parts={parts} day={0} lit={{ key: firstKey, tag: 'START HERE', quietOthers: false }} still />
+        <TodayHand parts={parts} day={0} lit={logged ? { key: deal[1], tag: 'NEXT UP', quietOthers: false } : { key: firstKey, tag: 'START HERE', quietOthers: false }} still />
       </Later>
       <Card pad={SPACE.lg} style={{ gap: SPACE.xs, marginTop: SPACE.sm }}>
         {deal.map((k, i) => (

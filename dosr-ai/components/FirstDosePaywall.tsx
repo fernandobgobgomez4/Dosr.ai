@@ -126,6 +126,9 @@ function FirstDosePaywallSheet({
   // 'onboarding': step 1 is their plan, not the generic safety screen (lib/useOnboardingPaywall.ts).
   const { paywallVariant } = useRevenueCat();
   const onboarding = paywallVariant === 'onboarding';
+  // E3 (C133): the onboarding sheet that opens right after the first log made on Your plan reads
+  // "Keep all of it" (their first log is in), not "Now run it with Pro".
+  const afterLog = onboarding && getOpenPaywall().placement === 'after_first_log';
   // E6 (C96): the creator code lives on the onboarding sheet; a live one can carry a Play offer (Android).
   const [creatorCode, setCreatorCode] = useState<string | null>(null);
   const pw = usePaywallPurchase({ visible, onClose, creatorCode: onboarding ? creatorCode : null });
@@ -322,7 +325,7 @@ function FirstDosePaywallSheet({
           <TrialSafetyStep key="s0" colors={colors} tone={tone} enter={enter} days={days} zero={zero} onNext={next} />
         )}
         {stepped && step === 0 && onboarding && (
-          <OnboardingStep key="o0" colors={colors} tone={tone} enter={enter} days={days} zero={zero} onNext={next} onFree={onClose} />
+          <OnboardingStep key="o0" colors={colors} tone={tone} enter={enter} days={days} zero={zero} onNext={next} onFree={onClose} afterLog={afterLog} />
         )}
         {stepped && step === 1 && (
           <TrialReminderStep key="s1" colors={colors} tone={tone} light={light} enter={enter} days={days} onNext={next} />
@@ -346,7 +349,7 @@ function FirstDosePaywallSheet({
                 letterSpacing: -0.7,
               }}
             >
-              {stepped ? 'Pick your plan.' : onboarding ? 'Now run it with Pro.' : 'Keep all of it.'}
+              {stepped ? 'Pick your plan.' : onboarding && !afterLog ? 'Now run it with Pro.' : 'Keep all of it.'}
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
@@ -359,7 +362,9 @@ function FirstDosePaywallSheet({
             >
               {stepped
                 ? (trialPlansLine(pw.trialOn, days, chargeDay)?.lead ?? 'Cancel anytime in your store settings.')
-                : onboarding
+                : afterLog
+                  ? 'Your first log is in. Pro runs the rest of your plan.'
+                  : onboarding
                   ? 'Everything below works on your plan from today.'
                   : 'Free keeps every entry. Pro adds Progress, bloodwork, more Kuma messages and more photo logs.'}
             </Text>
@@ -1094,17 +1099,17 @@ function StartOnFree({ tone, onPress }: { tone: Tone; onPress: () => void }) {
 
 // Step 1 of the onboarding flow. "$0.00 today" sits in the lead so the safety
 // answer is above the fold; steps 2 and 3 are the shipped ones.
-function OnboardingStep({ colors, tone, enter, days, zero, onNext, onFree }: { colors: Colors; tone: Tone; enter: StepKit['enter']; days: number; zero: string; onNext: () => void; onFree: () => void }) {
+function OnboardingStep({ colors, tone, enter, days, zero, onNext, onFree, afterLog }: { colors: Colors; tone: Tone; enter: StepKit['enter']; days: number; zero: string; onNext: () => void; onFree: () => void; afterLog?: boolean }) {
   const p = useOnboardingPlan();
   return (
     <>
       <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.xl, paddingBottom: SPACE.md, gap: SPACE.lg }} showsVerticalScrollIndicator={false}>
         <Animated.View entering={enter(0)}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.em, letterSpacing: 0.1 }}>
-            {p.food ? 'Your food plan is set' : 'Your plan is ready'}
+            {afterLog ? 'Your first log is in' : p.food ? 'Your food plan is set' : 'Your plan is ready'}
           </Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, lineHeight: 32, fontFamily: fonts.bold, letterSpacing: -1, color: tone.title, marginTop: SPACE.sm }}>
-            Now run it with Pro.
+            {afterLog ? 'Keep all of it.' : 'Now run it with Pro.'}
           </Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, lineHeight: 22, fontFamily: fonts.regular, color: tone.body, marginTop: SPACE.md, maxWidth: 320 }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.semibold, color: colors.em }}>{zero} today.</Text>
