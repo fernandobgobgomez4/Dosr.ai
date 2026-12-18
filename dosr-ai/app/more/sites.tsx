@@ -171,7 +171,7 @@ function SelectedSiteCard({
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACE.sm }}>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.xs, flexWrap: 'wrap' }}>
-            <Text style={{ fontSize: SIZE.sm, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.2 }}>
+            <Text style={{ fontSize: SIZE.sm, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, letterSpacing: -0.2 }}>
               {site.name}
             </Text>
             <View
@@ -214,10 +214,10 @@ function SelectedSiteCard({
           {
             l: 'Last Used',
             v: stat.last ? (stat.daysAgo === 0 ? 'Today' : stat.daysAgo === 1 ? 'Yesterday' : `${stat.daysAgo}d ago`) : 'Never',
-            c: colors.white,
+            c: colors.ink,
           },
-          { l: '30d Uses', v: String(stat.count30), c: stat.count30 >= LIPO_WARN_THRESHOLD ? colors.violet : colors.white },
-          { l: 'Total', v: String(logs.length), c: colors.white },
+          { l: '30d Uses', v: String(stat.count30), c: stat.count30 >= LIPO_WARN_THRESHOLD ? colors.violet : colors.ink },
+          { l: 'Total', v: String(logs.length), c: colors.ink },
         ].map((s) => (
           <View
             key={s.l}
@@ -275,7 +275,7 @@ function SelectedSiteCard({
                   }}
                 >
                   <View style={{ width: 44 }}>
-                    <Text style={{ fontSize: SIZE.xs, color: colors.white, fontFamily: fonts.mono, fontWeight: '700' }}>
+                    <Text style={{ fontSize: SIZE.xs, color: colors.ink, fontFamily: fonts.mono, fontWeight: '700' }}>
                       {d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                     </Text>
                     {/* own geometry: the fixed 44 px date column */}
@@ -401,7 +401,7 @@ function SiteOptionRow({
             flex: 1,
             fontSize: SIZE.sm,
             fontWeight: active ? '700' : '600',
-            color: active ? colors.white : colors.text,
+            color: active ? colors.ink : colors.text,
             fontFamily: active ? fonts.bold : fonts.regular,
           }}
         >
@@ -545,7 +545,7 @@ function SiteLogModal({
               <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: SPACE.lg }} />
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACE.lg }}>
                 <View>
-                  <Text style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}>
+                  <Text style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}>
                     {headerTitle}
                   </Text>
                   <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular }}>
@@ -597,7 +597,7 @@ function SiteLogModal({
                         <Icon name="vial" size={16} color={colors.em} strokeWidth={2} />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={{ fontSize: SIZE.md, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.2 }}>
+                        <Text style={{ fontSize: SIZE.md, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, letterSpacing: -0.2 }}>
                           {compound}
                         </Text>
                         {!!source && (
@@ -642,7 +642,7 @@ function SiteLogModal({
                         <Icon name="vial" size={16} color={colors.em} strokeWidth={2} />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={{ fontSize: SIZE.sm, fontWeight: '700', color: colors.white, fontFamily: fonts.bold }}>
+                        <Text style={{ fontSize: SIZE.sm, fontWeight: '700', color: colors.ink, fontFamily: fonts.bold }}>
                           Pick a compound
                         </Text>
                         <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: 1 }}>
@@ -730,7 +730,7 @@ function SiteLogModal({
                     >
                       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: routeColor(selectedSite?.route ?? 'SubQ') }} />
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text numberOfLines={1} style={{ fontSize: SIZE.md, fontWeight: '700', color: colors.white, fontFamily: fonts.bold }}>
+                        <Text numberOfLines={1} style={{ fontSize: SIZE.md, fontWeight: '700', color: colors.ink, fontFamily: fonts.bold }}>
                           {selectedSite?.name ?? 'Pick a site'}
                         </Text>
                         {selectedSite && (
@@ -795,7 +795,7 @@ function SiteLogModal({
                       onChangeText={setSearch}
                       placeholder="Search compounds…"
                       placeholderTextColor={colors.muted}
-                      style={{ flex: 1, paddingVertical: SPACE.md, fontSize: SIZE.md, color: colors.white, fontFamily: fonts.regular }}
+                      style={{ flex: 1, paddingVertical: SPACE.md, fontSize: SIZE.md, color: colors.ink, fontFamily: fonts.regular }}
                     />
                     {!!search && (
                       <Pressable onPress={() => setSearch('')} hitSlop={8}>
@@ -816,7 +816,7 @@ function SiteLogModal({
                           >
                             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.em }} />
                             <View style={{ flex: 1, minWidth: 0 }}>
-                              <Text style={{ fontSize: SIZE.sm, fontWeight: '700', color: colors.white, fontFamily: fonts.bold }}>
+                              <Text style={{ fontSize: SIZE.sm, fontWeight: '700', color: colors.ink, fontFamily: fonts.bold }}>
                                 {it.compound}
                               </Text>
                               <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
@@ -843,7 +843,7 @@ function SiteLogModal({
                         style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}
                       >
                         <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={{ fontSize: SIZE.sm, fontWeight: '700', color: colors.white, fontFamily: fonts.bold }}>
+                          <Text style={{ fontSize: SIZE.sm, fontWeight: '700', color: colors.ink, fontFamily: fonts.bold }}>
                             {c.name}
                           </Text>
                           <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500', marginTop: 1 }}>
@@ -1005,7 +1005,7 @@ function SiteTrackerInner() {
               style={{
                 fontSize: SIZE.xxl,
                 fontWeight: '800',
-                color: colors.white,
+                color: colors.ink,
                 fontFamily: fonts.extrabold,
                 lineHeight: 30.8,
                 marginTop: SPACE.xs,
@@ -1281,7 +1281,7 @@ function SiteTrackerInner() {
                   <Icon name="warn" size={15} color={colors.violet} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: SIZE.sm, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold }}>
+                  <Text style={{ fontSize: SIZE.sm, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold }}>
                     Lipodystrophy risk
                   </Text>
                   <Text style={{ ...TYPE.caption, color: colors.mutedHi, marginTop: 2 }}>

@@ -90,7 +90,7 @@ export function AASLabsSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet onClose={onClose}>
-      <Text style={[TYPE.sheetTitle, { color: colors.white }]}>Steroid / SARM labs</Text>
+      <Text style={[TYPE.sheetTitle, { color: colors.ink }]}>Steroid / SARM labs</Text>
       <Text style={[styles.sub, { color: colors.mutedHi }]}>
         {last ? `Latest values · newest draw ${fmtDay(last)}` : 'No results yet'} · your lab&apos;s range when the sheet had one, not a diagnosis
       </Text>
@@ -106,7 +106,7 @@ export function AASLabsSheet({ onClose }: { onClose: () => void }) {
           return (
             <View key={id} style={[styles.lab, { borderTopColor: colors.border }]}>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.n, { color: colors.white, flexShrink: 1 }]}>{m.name}</Text>
+                <Text style={[styles.n, { color: colors.ink, flexShrink: 1 }]}>{m.name}</Text>
                 <Text style={[styles.r, { color: colors.mutedHi }]}>
                   {rangeText(j ?? { status: null, ...(rangeFor(m, sex) ?? { kind: null }) }, m.unit)}
                 </Text>
@@ -161,7 +161,7 @@ export function PhaseSheet({
   };
   return (
     <Sheet onClose={onClose}>
-      <Text style={[TYPE.sheetTitle, { color: colors.white }]}>Where are you now?</Text>
+      <Text style={[TYPE.sheetTitle, { color: colors.ink }]}>Where are you now?</Text>
       <Text style={[styles.sub, { color: colors.mutedHi }]}>Your charts show each phase, so you can see before, during and after.</Text>
       <View style={{ gap: SPACE.sm, marginTop: SPACE.lg }}>
         {OPTS.map((o) => {
@@ -179,7 +179,7 @@ export function PhaseSheet({
             >
               <View style={[styles.dot, { backgroundColor: c }]} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.n, { color: colors.white }]}>{PHASE_LABEL[o.p]}</Text>
+                <Text style={[styles.n, { color: colors.ink }]}>{PHASE_LABEL[o.p]}</Text>
                 <Text style={[styles.r, { color: colors.mutedHi }]}>{o.s}</Text>
               </View>
               {on && <Text style={{ color: c, fontFamily: fonts.extrabold }}>✓</Text>}
@@ -189,14 +189,14 @@ export function PhaseSheet({
       </View>
       <View style={[styles.lab, { borderTopColor: colors.border, marginTop: SPACE.lg, alignItems: 'center' }]}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.n, { color: colors.white }]}>Years of use before DOSR-AI</Text>
+          <Text style={[styles.n, { color: colors.ink }]}>Years of use before DOSR-AI</Text>
           <Text style={[styles.r, { color: colors.mutedHi }]}>Time on cycle, added up. A rough guess is fine.</Text>
         </View>
         <View style={[styles.stepper, { borderColor: colors.borderHi }]}>
           <Pressable onPress={() => step(-0.5)} style={styles.stepBtn}>
             <Text style={[styles.stepTxt, { color: colors.mutedHi }]}>−</Text>
           </Pressable>
-          <Text style={[styles.stepVal, { color: colors.white }]}>{priorYears}</Text>
+          <Text style={[styles.stepVal, { color: colors.ink }]}>{priorYears}</Text>
           <Pressable onPress={() => step(0.5)} style={styles.stepBtn}>
             <Text style={[styles.stepTxt, { color: colors.mutedHi }]}>+</Text>
           </Pressable>

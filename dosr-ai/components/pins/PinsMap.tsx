@@ -44,7 +44,7 @@ export function PinsMap({ selectedId, onSelect, count, view, onView }: { selecte
             accessibilityState={{ selected: view === v }}
             style={{ paddingHorizontal: SPACE.lg, paddingVertical: SPACE.xs, minHeight: 44, justifyContent: 'center', borderRadius: RADIUS.sm, backgroundColor: view === v ? colors.card : 'transparent' }}
           >
-            <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: view === v ? colors.white : colors.mutedHi }}>{v === 'front' ? 'Front' : 'Back'}</Text>
+            <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: view === v ? colors.ink : colors.mutedHi }}>{v === 'front' ? 'Front' : 'Back'}</Text>
           </Pressable>
         ))}
       </View>
@@ -70,7 +70,7 @@ export function PinsMap({ selectedId, onSelect, count, view, onView }: { selecte
       {sel ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderTopWidth: 1, borderTopColor: colors.sub, paddingTop: SPACE.sm }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: st ? SITE_STATE_COLOR[st.state] : colors.muted }} />
-          <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.white }} numberOfLines={1}>
+          <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.ink }} numberOfLines={1}>
             {sel.name}
             <Text style={{ fontFamily: fonts.mono, color: colors.mutedHi }}>{`  ${count} pin${count === 1 ? '' : 's'} · ${rest}`}</Text>
           </Text>

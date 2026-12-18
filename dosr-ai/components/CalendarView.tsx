@@ -166,7 +166,7 @@ export function CalendarView() {
                 style={{
                   fontSize: SIZE.xxl,
                   fontWeight: '800',
-                  color: colors.white,
+                  color: colors.ink,
                   fontFamily: fonts.extrabold,
                   letterSpacing: -0.48,
                 }}
@@ -281,7 +281,7 @@ export function CalendarView() {
           const isToday = isCurMonth && d === today.getDate();
           const isSel = d === sel;
           const bg = isSel ? colors.emDim : tintHex(cnt, colors.em, colors.sub);
-          const dayColor = isSel ? colors.emHi : isToday || cnt > 0 ? colors.white : colors.muted;
+          const dayColor = isSel ? colors.emHi : isToday || cnt > 0 ? colors.ink : colors.muted;
           return (
             <Pressable
               key={d}
@@ -359,7 +359,7 @@ export function CalendarView() {
                 flex: 1,
                 fontSize: SIZE.sm,
                 fontWeight: '700',
-                color: colors.white,
+                color: colors.ink,
                 fontFamily: fonts.bold,
                 letterSpacing: -0.13,
               }}

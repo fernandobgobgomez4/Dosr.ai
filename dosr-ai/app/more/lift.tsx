@@ -164,7 +164,7 @@ function LiftDetailInner() {
     <View style={{ flex: 1, paddingVertical: SPACE.md, alignItems: 'center', borderRightWidth: last ? 0 : 1, borderRightColor: colors.border }}>
       {/* own geometry: kicker in the three-up stat cells ('SINCE SEP 20') */}
       <Text style={{ fontSize: 9, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.72, textTransform: 'uppercase' }}>{label}</Text>
-      <Text style={{ fontSize: SIZE.sm, color: accent ? colors.emHi : colors.white, fontWeight: '800', fontFamily: fonts.mono, marginTop: SPACE.xs }}>{value}</Text>
+      <Text style={{ fontSize: SIZE.sm, color: accent ? colors.emHi : colors.ink, fontWeight: '800', fontFamily: fonts.mono, marginTop: SPACE.xs }}>{value}</Text>
     </View>
   );
 
@@ -197,7 +197,7 @@ function LiftDetailInner() {
                 </View>
               )}
             </View>
-            <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.7, marginTop: SPACE.xs }}>{exercise.l}</Text>
+            <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.7, marginTop: SPACE.xs }}>{exercise.l}</Text>
           </View>
 
           <View style={{ paddingTop: SPACE.md, paddingHorizontal: SPACE.lg, paddingBottom: SPACE.xs, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', minHeight: 64 }}>
@@ -206,7 +206,7 @@ function LiftDetailInner() {
                 {byReps ? 'MOST REPS' : 'TOP WEIGHT'} · {active == null ? 'NOW' : shortDate(cur.session.date).toUpperCase()}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs, marginTop: 2 }}>
-                <Text style={{ fontSize: SIZE.display, lineHeight: 44, color: colors.white, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -1.6 }}>{val(cur.best)}</Text>
+                <Text style={{ fontSize: SIZE.display, lineHeight: 44, color: colors.ink, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -1.6 }}>{val(cur.best)}</Text>
                 <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>{vUnit}</Text>
               </View>
             </View>
@@ -278,7 +278,7 @@ function LiftDetailInner() {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <View style={{ flexShrink: 1 }}>
                 <Text style={kicker}>Next milestone</Text>
-                <Text style={{ fontSize: SIZE.lg, color: colors.white, fontWeight: '800', fontFamily: fonts.extrabold, marginTop: SPACE.xs }}>
+                <Text style={{ fontSize: SIZE.lg, color: colors.ink, fontWeight: '800', fontFamily: fonts.extrabold, marginTop: SPACE.xs }}>
                   {ms.target} {unit}
                   {plates && (
                     <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
@@ -375,7 +375,7 @@ function LiftDetailInner() {
               >
                 {/* own geometry: the fixed 56 px date column */}
                 <View style={{ width: 56 }}>
-                  <Text style={{ fontSize: 12, color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{shortDate(p.session.date)}</Text>
+                  <Text style={{ fontSize: 12, color: colors.ink, fontWeight: '700', fontFamily: fonts.bold }}>{shortDate(p.session.date)}</Text>
                   <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono }}>{agoLabel(p.session.date)}</Text>
                 </View>
                 <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
@@ -389,7 +389,7 @@ function LiftDetailInner() {
                   ))}
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ fontSize: SIZE.sm, color: colors.white, fontWeight: '800', fontFamily: fonts.mono }}>{val(p.best)}</Text>
+                  <Text style={{ fontSize: SIZE.sm, color: colors.ink, fontWeight: '800', fontFamily: fonts.mono }}>{val(p.best)}</Text>
                   <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, fontWeight: '700', color: d != null && d > 0 ? colors.emHi : colors.mutedHi }}>
                     {d == null ? 'first' : `${p.pr ? 'PR ' : ''}${signed(d)}`}
                   </Text>

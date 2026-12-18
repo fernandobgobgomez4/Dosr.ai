@@ -73,7 +73,7 @@ export function FeelSheet({
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} feel="none">
         <Pressable onPress={(e) => e.stopPropagation()} feel="none" style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[TYPE.sheetTitle, { color: colors.white }]}>{variant === 'mood' ? "How's your mood?" : "How's today?"}</Text>
+          <Text style={[TYPE.sheetTitle, { color: colors.ink }]}>{variant === 'mood' ? "How's your mood?" : "How's today?"}</Text>
           <Text style={[styles.sub, { color: colors.mutedHi }]}>
             {variant === 'mood' ? 'One tap. It saves to Symptoms so you and your doctor can see the pattern.' : `${compound} logged. One tap, so you can see patterns later.`}
           </Text>

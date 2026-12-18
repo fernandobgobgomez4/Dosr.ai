@@ -50,7 +50,7 @@ export default function PathScreen() {
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Backdrop />
       <SafeAreaView style={{ flex: 1, padding: SPACE.lg, gap: SPACE.md }}>
-        <Text style={{ ...TYPE.sheetTitle, color: colors.white }}>{path ? path.title : 'Path not found'}</Text>
+        <Text style={{ ...TYPE.sheetTitle, color: colors.ink }}>{path ? path.title : 'Path not found'}</Text>
         {path?.held ? <Text style={{ ...TYPE.body, color: colors.mutedHi }}>{path.held}</Text> : null}
         <Pressable onPress={close} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
           <Text style={{ ...TYPE.body, color: colors.em }}>Back to Learn</Text>
@@ -78,13 +78,13 @@ export default function PathScreen() {
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
           <AnimatedRing pct={ringLessons.length ? (score / ringLessons.length) * 100 : 0} size={66} stroke={6} color={tint}>
-            <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: colors.white }}>
+            <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: colors.ink }}>
               {Math.floor(score)}/{ringLessons.length}
             </Text>
           </AnimatedRing>
           <View style={{ flex: 1, gap: SPACE.xs }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: tint }}>{fam ? `${fam.rank} · Home` : 'Path'}</Text>
-            <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, letterSpacing: -0.5, color: colors.white }}>{fam?.title ?? path?.title ?? 'Path'}</Text>
+            <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, letterSpacing: -0.5, color: colors.ink }}>{fam?.title ?? path?.title ?? 'Path'}</Text>
             <Text style={{ ...TYPE.caption, fontSize: SIZE.sm, lineHeight: 18, color: colors.mutedHi }}>{fam?.blurb ?? path?.blurb}</Text>
           </View>
         </View>

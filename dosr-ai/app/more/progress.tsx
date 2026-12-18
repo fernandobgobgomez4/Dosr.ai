@@ -118,7 +118,7 @@ function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
             <Text
               style={{
                 fontSize: SIZE.sm,
-                color: colors.white,
+                color: colors.ink,
                 fontWeight: '700',
                 fontFamily: fonts.bold,
                 letterSpacing: -0.125,
@@ -180,7 +180,7 @@ function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
                     borderRadius: RADIUS.md,
                     paddingVertical: SPACE.sm,
                     paddingHorizontal: SPACE.md,
-                    color: colors.white,
+                    color: colors.ink,
                     fontSize: SIZE.md,
                     fontWeight: '700',
                     fontFamily: fonts.mono,
@@ -281,7 +281,7 @@ function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
                       <Text
                         style={{
                           fontSize: SIZE.xs,
-                          color: colors.white,
+                          color: colors.ink,
                           fontWeight: '800',
                           fontFamily: fonts.mono,
                           marginTop: 2,
@@ -413,7 +413,7 @@ export function ProgressScreen() {
             style={{
               fontSize: SIZE.xxl,
               fontWeight: '800',
-              color: colors.white,
+              color: colors.ink,
               fontFamily: fonts.extrabold,
               lineHeight: 30.8,
               marginTop: SPACE.xs,
@@ -458,7 +458,7 @@ export function ProgressScreen() {
                     Log a lift
                   </Text>
                 </Pressable>
-                <Btn label="Log cardio" size="md" style={{ marginTop: SPACE.sm }} onPress={() => setShowCardio(true)} left={<Icon name="plus" size={14} color={colors.white} strokeWidth={2.6} />} />
+                <Btn label="Log cardio" size="md" style={{ marginTop: SPACE.sm }} onPress={() => setShowCardio(true)} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} />
               </Animated.View>
 
               {/* This week (under Log a lift since K1): volume, the training calendar, streak, latest PR */}
@@ -541,7 +541,7 @@ export function ProgressScreen() {
                                 <Text
                                   style={{
                                     fontSize: SIZE.sm,
-                                    color: colors.white,
+                                    color: colors.ink,
                                     fontWeight: '700',
                                     fontFamily: fonts.bold,
                                     letterSpacing: -0.06,

@@ -126,7 +126,7 @@ function MyVialsInner({ onAddVial }: { onAddVial: () => void }) {
     return (
       <View style={{ gap: SPACE.md }}>
         <View style={{ backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.lg, gap: SPACE.sm }}>
-          <Text style={{ ...TYPE.rowTitle, color: colors.white, fontSize: SIZE.lg }}>Your fridge is empty</Text>
+          <Text style={{ ...TYPE.rowTitle, color: colors.ink, fontSize: SIZE.lg }}>Your fridge is empty</Text>
           <Text style={{ ...TYPE.body, color: colors.mutedHi }}>
             Work out a vial under Math, then tap Save as my vial. DOSR-AI counts down every dose you log from it and warns you 7 days
             before you run out.
@@ -163,7 +163,7 @@ function MyVialsInner({ onAddVial }: { onAddVial: () => void }) {
         <View style={{ alignItems: 'flex-end', gap: SPACE.sm }}>
           <View style={{ borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, paddingHorizontal: SPACE.sm, paddingVertical: SPACE.xs, alignItems: 'center' }}>
             <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, /* own geometry: storage badge */ color: colors.mutedHi }}>{kept === 'room' ? 'Room temp' : kept === 'both' ? 'Peptides cold' : 'Fridge'}</Text>
-            <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: colors.white }}>{kept === 'room' ? '20–25°C' : '2–8°C'}</Text>
+            <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: colors.ink }}>{kept === 'room' ? '20–25°C' : '2–8°C'}</Text>
             {kept === 'both' && <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, /* own geometry: storage badge */ color: colors.mutedHi }}>oils 20–25°C</Text>}
             <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, /* own geometry: storage badge */ color: colors.mutedHi }}>
               {vials.length} vial{vials.length === 1 ? '' : 's'}
@@ -224,7 +224,7 @@ function MyVialsInner({ onAddVial }: { onAddVial: () => void }) {
                     </View>
                   )}
                   <View>
-                    <Text style={{ fontFamily: fonts.bold, fontSize: 11.5, /* own geometry: shelf tag */ color: colors.white }} numberOfLines={1}>
+                    <Text style={{ fontFamily: fonts.bold, fontSize: 11.5, /* own geometry: shelf tag */ color: colors.ink }} numberOfLines={1}>
                       {c}
                     </Text>
                     <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, /* own geometry: shelf tag */ color: warn ? tone : colors.mutedHi }}>
@@ -248,7 +248,7 @@ function MyVialsInner({ onAddVial }: { onAddVial: () => void }) {
               style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.sm, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}
             >
               <Text style={{ width: 74, fontFamily: fonts.mono, fontSize: SIZE.xs, color: colors.mutedHi }}>{fmtDay(row.day)}</Text>
-              <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.white }} numberOfLines={1}>
+              <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.ink }} numberOfLines={1}>
                 {row.c}
                 {row.vial ? <Text style={{ fontFamily: fonts.regular, color: colors.mutedHi }}>{`  ${row.vial.dose} ${row.vial.doseUnit}`}</Text> : null}
               </Text>
@@ -354,7 +354,7 @@ function LessonLink({ vials = [] }: { vials?: Vial[] }) {
             <Icon name={l.icon} size={15} color={colors.em} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ ...TYPE.rowTitle, color: colors.white, fontSize: SIZE.md }}>{l.title}</Text>
+            <Text style={{ ...TYPE.rowTitle, color: colors.ink, fontSize: SIZE.md }}>{l.title}</Text>
             <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>{l.meta}</Text>
           </View>
           <Icon name="chevR" size={14} color={colors.mutedHi} />
@@ -433,7 +433,7 @@ function VialSheet({
           <ScrollView bounces={false}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md }}>
               <View style={{ flex: 1 }}>
-                <Text style={{ ...TYPE.sheetTitle, color: colors.white }}>{vial.compound}</Text>
+                <Text style={{ ...TYPE.sheetTitle, color: colors.ink }}>{vial.compound}</Text>
                 <Text style={{ ...TYPE.rowSub, color: colors.mutedHi, marginTop: 2 }}>
                   {vial.label}
                   {vial.bac ? ` · ${vial.bac} mL BAC` : ''} ·{' '}
@@ -450,7 +450,7 @@ function VialSheet({
               <View style={{ flex: 1 }}>
                 {sealed ? (
                   <>
-                    <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.display, color: colors.white, letterSpacing: -1.5 }}>
+                    <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.display, color: colors.ink, letterSpacing: -1.5 }}>
                       {vial.per}
                       <Text style={{ fontSize: SIZE.md, color: colors.mutedHi, fontFamily: fonts.regular }}> doses</Text>
                     </Text>
@@ -458,18 +458,18 @@ function VialSheet({
                   </>
                 ) : (
                   <>
-                    <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.display, color: colors.white, letterSpacing: -1.5 }}>
+                    <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.display, color: colors.ink, letterSpacing: -1.5 }}>
                       {n}
                       <Text style={{ fontSize: SIZE.md, color: colors.mutedHi, fontFamily: fonts.regular }}> / {vial.per}</Text>
                     </Text>
                     <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>dose{n === 1 ? '' : 's'} left in this vial</Text>
                     <View style={{ flexDirection: 'row', gap: SPACE.lg, marginTop: SPACE.md }}>
                       <View>
-                        <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.md, color: colors.white }}>{(n * vial.ml).toFixed(2)}</Text>
+                        <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.md, color: colors.ink }}>{(n * vial.ml).toFixed(2)}</Text>
                         <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>mL left</Text>
                       </View>
                       <View>
-                        <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.md, color: colors.white }}>
+                        <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.md, color: colors.ink }}>
                           {vial.dose} {vial.doseUnit}
                         </Text>
                         <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>each dose · {vialDrawText(vial.ml, vial.syringeId)}</Text>
@@ -493,7 +493,7 @@ function VialSheet({
                             hitSlop={4}
                             style={{ width: 36, height: 32, borderRadius: RADIUS.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.sub, alignItems: 'center', justifyContent: 'center', opacity: ok ? 1 : 0.4 }}
                           >
-                            <Text style={{ fontFamily: fonts.bold, fontSize: 17, /* own geometry: glyph in a 36x32 stepper */ color: colors.white }}>{t}</Text>
+                            <Text style={{ fontFamily: fonts.bold, fontSize: 17, /* own geometry: glyph in a 36x32 stepper */ color: colors.ink }}>{t}</Text>
                           </Pressable>
                         );
                       })}
@@ -523,7 +523,7 @@ function VialSheet({
             <Pressable onPress={onToggleLock} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md }}>
               <Icon name="lock" size={14} color={vial.locked ? colors.em : colors.mutedHi} />
               <View style={{ flex: 1 }}>
-                <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.md, color: colors.white }}>Lock this dose</Text>
+                <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.md, color: colors.ink }}>Lock this dose</Text>
                 <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>Log Dose fills it in for you. Tap it there to change it once.</Text>
               </View>
               <Toggle on={vial.locked} onToggle={onToggleLock} />

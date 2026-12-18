@@ -41,7 +41,7 @@ export function LessonDot({ state, n, next, size = 30 }: { state: LessonState; n
           <Path d={`M${r} 0 A${r} ${r} 0 0 0 ${r} ${size} Z`} fill={colors.em} />
         </Svg>
       ) : null}
-      <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: state === 'half' ? colors.white : next ? colors.em : colors.mutedHi }}>
+      <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: state === 'half' ? colors.ink : next ? colors.em : colors.mutedHi }}>
         {state === 'half' ? '' : n}
       </Text>
     </View>

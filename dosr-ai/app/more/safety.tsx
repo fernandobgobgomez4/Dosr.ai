@@ -380,7 +380,7 @@ function LogSymptomSheet({
                       style={{
                         fontSize: SIZE.lg,
                         fontWeight: '800',
-                        color: colors.white,
+                        color: colors.ink,
                         fontFamily: fonts.extrabold,
                         letterSpacing: -0.475,
                       }}
@@ -517,7 +517,7 @@ function LogSymptomSheet({
                               numberOfLines={1}
                               style={{
                                 fontSize: SIZE.xs,
-                                color: colors.white,
+                                color: colors.ink,
                                 fontWeight: '700',
                                 fontFamily: fonts.bold,
                                 letterSpacing: -0.115,
@@ -678,7 +678,7 @@ function LogSymptomSheet({
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text
-                        style={{ fontSize: SIZE.md, fontWeight: '700', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.21 }}
+                        style={{ fontSize: SIZE.md, fontWeight: '700', color: colors.ink, fontFamily: fonts.bold, letterSpacing: -0.21 }}
                       >
                         {picked.name}
                       </Text>
@@ -877,7 +877,7 @@ function SymptomDetailSheet({
                     {sysMeta.l || sym.system}
                   </Text>
                   <Text
-                    style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.45, marginTop: 2 }}
+                    style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, letterSpacing: -0.45, marginTop: 2 }}
                   >
                     {sym.name}
                   </Text>
@@ -904,8 +904,8 @@ function SymptomDetailSheet({
             {/* Stats */}
             <View style={{ flexDirection: 'row', gap: SPACE.sm, marginBottom: SPACE.md }}>
               {[
-                { l: 'Entries', v: String(myEntries.length), c: colors.white },
-                { l: 'Avg', v: avg.toFixed(1), c: colors.white },
+                { l: 'Entries', v: String(myEntries.length), c: colors.ink },
+                { l: 'Avg', v: avg.toFixed(1), c: colors.ink },
                 { l: 'Peak', v: `${peak}/10`, c: sevC(peak) },
               ].map((s) => (
                 <View
@@ -1130,7 +1130,7 @@ function ClearConfirmSheet({
               marginBottom: SPACE.lg,
             }}
           />
-          <Text style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}>
+          <Text style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}>
             Clear all symptom entries?
           </Text>
           <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular, marginTop: SPACE.sm, lineHeight: 18.75 }}>
@@ -1350,7 +1350,7 @@ export default function SymptomsScreen() {
               style={{
                 fontSize: SIZE.xxl,
                 fontWeight: '800',
-                color: colors.white,
+                color: colors.ink,
                 fontFamily: fonts.extrabold,
                 lineHeight: 30.8,
                 marginTop: SPACE.xs,
@@ -1515,7 +1515,7 @@ export default function SymptomsScreen() {
                       <View style={{ flex: 1 }}>
                         <Text
                           numberOfLines={1}
-                          style={{ fontSize: SIZE.sm, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.06 }}
+                          style={{ fontSize: SIZE.sm, color: colors.ink, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.06 }}
                         >
                           {s.name}
                         </Text>
@@ -1597,9 +1597,9 @@ export default function SymptomsScreen() {
                       }}
                     >
                       <Text style={{ fontSize: SIZE.xs, color: colors.text, fontFamily: fonts.regular, lineHeight: 16.675 }}>
-                        Your <Text style={{ color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{p.symptom.name}</Text>{' '}
+                        Your <Text style={{ color: colors.ink, fontWeight: '700', fontFamily: fonts.bold }}>{p.symptom.name}</Text>{' '}
                         tends to spike <Text style={{ color: colors.em, fontWeight: '700', fontFamily: fonts.bold }}>1–3 days</Text> after{' '}
-                        <Text style={{ color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{p.compound}</Text>.
+                        <Text style={{ color: colors.ink, fontWeight: '700', fontFamily: fonts.bold }}>{p.compound}</Text>.
                       </Text>
                     </Pressable>
                   ))}
@@ -1623,7 +1623,7 @@ export default function SymptomsScreen() {
             >
               <Text style={kicker}>This week</Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', marginTop: SPACE.xs }}>
-                <Text style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.36 }}>
+                <Text style={{ fontSize: SIZE.lg, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, letterSpacing: -0.36 }}>
                   {last7.length}{' '}
                   <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>entries</Text>
                 </Text>
@@ -1697,7 +1697,7 @@ export default function SymptomsScreen() {
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text
-                            style={{ fontSize: SIZE.sm, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}
+                            style={{ fontSize: SIZE.sm, color: colors.ink, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}
                           >
                             {sym.name}
                           </Text>
@@ -1799,7 +1799,7 @@ export default function SymptomsScreen() {
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                               <Icon name={symIcon(sym) as IconName} size={13} color={sm.c} strokeWidth={2} />
                               <Text
-                                style={{ fontSize: SIZE.sm, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}
+                                style={{ fontSize: SIZE.sm, color: colors.ink, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.13 }}
                               >
                                 {sym.name}
                               </Text>

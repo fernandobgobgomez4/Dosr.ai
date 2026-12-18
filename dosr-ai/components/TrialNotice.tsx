@@ -92,7 +92,7 @@ export function TrialNotice() {
         </Text>
         {ROWS.map(([what, cap], i) => (
           <View key={what} style={{ flexDirection: 'row', gap: SPACE.md, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.white }}>{what}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.ink }}>{what}</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.mono, color: colors.mutedHi, textAlign: 'right' }}>{cap}</Text>
           </View>
         ))}

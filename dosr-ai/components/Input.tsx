@@ -45,7 +45,7 @@ export function fieldStyle(colors: Palette, kind: 'text' | 'number' = 'text') {
     borderRadius: RADIUS.md,
     paddingVertical: SPACE.md,
     paddingHorizontal: SPACE.md,
-    color: colors.white,
+    color: colors.ink,
     fontSize: SIZE.md,
     letterSpacing: kind === 'number' ? 0 : -0.1,
     fontFamily: kind === 'number' ? fonts.mono : fonts.medium,

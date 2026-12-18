@@ -544,7 +544,7 @@ export function BloodworkUploadSheet({
                   <Text
                     style={{
                       fontSize: SIZE.xl,
-                      color: colors.white,
+                      color: colors.ink,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.5,
                     }}
@@ -618,7 +618,7 @@ export function BloodworkUploadSheet({
                       <Text
                         style={{
                           fontSize: SIZE.md,
-                          color: colors.white,
+                          color: colors.ink,
                           fontFamily: fonts.extrabold,
                           letterSpacing: -0.21,
                         }}
@@ -877,7 +877,7 @@ export function BloodworkUploadSheet({
                   <Text
                     style={{
                       fontSize: SIZE.md,
-                      color: colors.white,
+                      color: colors.ink,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.21,
                     }}

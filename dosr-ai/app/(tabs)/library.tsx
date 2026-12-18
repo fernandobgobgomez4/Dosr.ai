@@ -192,7 +192,7 @@ function StackPickerSheet({
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                   style={{
                     fontSize: SIZE.xl,
-                    color: colors.white,
+                    color: colors.ink,
                     fontFamily: fonts.extrabold,
                     letterSpacing: -0.66,
                     marginTop: SPACE.xs,
@@ -265,7 +265,7 @@ function StackPickerSheet({
                       <Icon name="vial" size={15} color={colors.em} />
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowTitle, color: colors.white }}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowTitle, color: colors.ink }}>
                         {s.name}
                       </Text>
                       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
@@ -578,7 +578,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.xl,
-                  color: colors.white,
+                  color: colors.ink,
                   fontFamily: fonts.extrabold,
                   letterSpacing: -0.55,
                 }}
@@ -709,7 +709,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                 style={{
                   fontSize: SIZE.xs,
                   fontWeight: '700',
-                  color: colors.white,
+                  color: colors.ink,
                   marginTop: SPACE.xs,
                   fontFamily: m.l === 'Half-life' ? fonts.mono : fonts.bold,
                   letterSpacing: -0.055,
@@ -935,7 +935,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
                       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{
                           fontSize: SIZE.xs,
-                          color: colors.white,
+                          color: colors.ink,
                           fontFamily: fonts.bold,
                           letterSpacing: -0.055,
                         }}
@@ -1232,7 +1232,7 @@ function CustomCompoundSheet({
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.lg,
-                      color: colors.white,
+                      color: colors.ink,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.475,
                     }}
@@ -1568,7 +1568,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.xl,
-                      color: colors.white,
+                      color: colors.ink,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.55,
                       marginTop: 2,
@@ -1639,7 +1639,7 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                     style={{
                       fontSize: SIZE.md,
-                      color: colors.white,
+                      color: colors.ink,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.225,
                     }}
@@ -1954,7 +1954,7 @@ const CompoundRow = React.memo(function CompoundRow({
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{
                 fontSize: SIZE.md,
-                color: colors.white,
+                color: colors.ink,
                 fontFamily: fonts.bold,
                 letterSpacing: -0.22,
               }}
@@ -2281,7 +2281,7 @@ export default function LibraryScreen() {
             paddingVertical: SPACE.md,
             paddingLeft: 36, // own geometry: above the scale
             paddingRight: q ? 40 : SPACE.md,
-            color: colors.white,
+            color: colors.ink,
             fontSize: SIZE.sm,
             fontFamily: fonts.medium,
           }}
@@ -2515,7 +2515,7 @@ function CategorySheet({
         <Pressable style={{ flex: 1 }} onPress={onClose} feel="none" accessibilityLabel="Close" />
         <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderColor: colors.border, paddingTop: SPACE.md, paddingHorizontal: SPACE.lg, paddingBottom: 34 /* own geometry: scroll-end clearance */, gap: SPACE.lg }}>
           <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center' }} />
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white, textAlign: 'center' }}>Show me</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.ink, textAlign: 'center' }}>Show me</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
             {tabs.map((t) => {
               const on = t.id === value;
@@ -2528,7 +2528,7 @@ function CategorySheet({
                   style={{ flexBasis: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 46, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, borderWidth: 1, borderColor: on ? colors.em : colors.border, backgroundColor: on ? colors.emDim : colors.card }}
                 >
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.id === 'all' ? colors.mutedHi : t.c || colors.em }} />
-                  <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: on ? colors.white : colors.text }}>
+                  <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: on ? colors.ink : colors.text }}>
                     {t.l}
                   </Text>
                   <Text maxFontSizeMultiplier={1.3} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{count(t.id)}</Text>

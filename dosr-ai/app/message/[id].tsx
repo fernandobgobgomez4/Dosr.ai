@@ -375,7 +375,7 @@ function MessageThread() {
                 style={{
                   fontSize: 16,
                   fontWeight: '800',
-                  color: colors.white,
+                  color: colors.ink,
                   fontFamily: fonts.extrabold,
                   letterSpacing: -0.35,
                 }}
@@ -430,7 +430,7 @@ function MessageThread() {
               <Text
                 style={{
                   fontSize: 15,
-                  color: colors.white,
+                  color: colors.ink,
                   fontWeight: '800',
                   fontFamily: fonts.extrabold,
                   letterSpacing: -0.3,
@@ -744,7 +744,7 @@ function MessageThread() {
               paddingVertical: Platform.OS === 'ios' ? 12 : 9,
               paddingHorizontal: 16,
               maxHeight: 110,
-              color: colors.white,
+              color: colors.ink,
               fontSize: 14.5,
               lineHeight: 19,
               fontFamily: fonts.medium,
@@ -793,7 +793,7 @@ function MessageThread() {
                 style={{
                   fontSize: 18,
                   fontWeight: '800',
-                  color: colors.white,
+                  color: colors.ink,
                   fontFamily: fonts.extrabold,
                   marginTop: 12,
                   letterSpacing: -0.36,

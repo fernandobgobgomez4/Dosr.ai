@@ -89,7 +89,7 @@ export function NextUpCard({
           </Pressable>
         ) : null}
       </View>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]} numberOfLines={2}>{item.title}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.ink }]} numberOfLines={2}>{item.title}</Text>
       {item.sub ? (
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sub, { color: colors.mutedHi }]} numberOfLines={2}>{item.sub}</Text>
       ) : null}

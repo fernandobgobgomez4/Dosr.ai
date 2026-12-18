@@ -161,7 +161,7 @@ function DialogSheet({ id, kind, opts, inline }: { id: number; kind: 'confirm' |
               {/* The one primary: kit Btn with its pressed edge. Confirm = red (edge #942a2a via
                   shade()), white text; a notice's fix = the accent. The way out = kit secondary. */}
               {isConfirm ? (
-                <Btn kind="color" color={colors.red} textColor={colors.white} size="xl" lines={1} label={c.action} onPress={primary} />
+                <Btn kind="color" color={colors.red} textColor={colors.ink} size="xl" lines={1} label={c.action} onPress={primary} />
               ) : n.action ? (
                 <Btn kind="primary" size="xl" lines={1} label={n.action.label} onPress={primary} />
               ) : null}
@@ -219,7 +219,7 @@ function UndoToast({ label }: { label: string }) {
           </Svg>
           <Icon name="rotate" size={11} color={colors.mutedHi} strokeWidth={2.4} />
         </View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.white }}>{label}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.ink }}>{label}</Text>
         <Pressable
           onPress={() => {
             haptic('light');

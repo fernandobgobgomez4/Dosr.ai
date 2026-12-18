@@ -174,7 +174,7 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
         <View style={{ width: 14, height: 1, backgroundColor: colors.em }} />
         <Text style={{ ...TYPE.kicker, color: colors.mutedHi }}>Invite friends</Text>
       </View>
-      <Text style={{ ...TYPE.rowTitle, color: colors.white }}>{title}</Text>
+      <Text style={{ ...TYPE.rowTitle, color: colors.ink }}>{title}</Text>
       <Text style={{ ...TYPE.body, color: colors.mutedHi, marginTop: SPACE.xs }}>{body}</Text>
 
       <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.md }}>
@@ -195,7 +195,7 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
             }}
           >
             <Icon name={t.ic} size={16} color={t.on ? colors.em : t.wait ? colors.mutedHi : colors.muted} strokeWidth={2} />
-            <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.md, color: t.on ? colors.white : colors.text }}>{t.v}</Text>
+            <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.md, color: t.on ? colors.ink : colors.text }}>{t.v}</Text>
             <Text style={{ fontSize: 10.5 /* own geometry: three-up tile label */, fontFamily: fonts.bold, fontWeight: '700', letterSpacing: 0.3, color: t.on ? colors.em : colors.muted }}>
               {t.l}
             </Text>
@@ -220,7 +220,7 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
         >
           <Icon name="star" size={18} color={colors.em} strokeWidth={1.6} filled />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white }}>Pro until {shortDate(proUntil)}</Text>
+            <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.ink }}>Pro until {shortDate(proUntil)}</Text>
             <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>
               {maxed ? 'That is the most invites can earn.' : 'Each new friend adds 2 more weeks.'}
             </Text>
@@ -247,7 +247,7 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
             justifyContent: 'space-between',
           }}
         >
-          <Text style={{ flexShrink: 1, fontFamily: fonts.mono, fontSize: SIZE.md, color: colors.white, letterSpacing: 1.5 }}>{status.code}</Text>
+          <Text style={{ flexShrink: 1, fontFamily: fonts.mono, fontSize: SIZE.md, color: colors.ink, letterSpacing: 1.5 }}>{status.code}</Text>
           <Text style={{ fontSize: 10.5 /* own geometry: status word */, fontFamily: fonts.semibold, fontWeight: '600', color: copied ? colors.em : colors.mutedHi }}>
             {copied ? 'Copied' : 'Copy'}
           </Text>
@@ -315,7 +315,7 @@ export function InviteCard({ delay = 0 }: { delay?: number }) {
                   backgroundColor: colors.bg,
                   borderRadius: RADIUS.md,
                   paddingHorizontal: SPACE.md,
-                  color: colors.white,
+                  color: colors.ink,
                   fontFamily: fonts.mono,
                   fontSize: SIZE.md,
                   letterSpacing: 1.5,

@@ -77,7 +77,7 @@ export function LiteSheet({
           <SheetGrip drag={drag} color={kit ? k.line : colors.border}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: SPACE.xs }}>
               <View style={{ flex: 1 }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kit ? { fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.7 } : { ...TYPE.sheetTitle, color: colors.white }}>{title}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kit ? { fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.7 } : { ...TYPE.sheetTitle, color: colors.ink }}>{title}</Text>
                 {sub ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: kit ? fonts.bold : fonts.regular, color: colors.mutedHi, marginTop: 1 }}>{sub}</Text> : null}
               </View>
               <Pressable

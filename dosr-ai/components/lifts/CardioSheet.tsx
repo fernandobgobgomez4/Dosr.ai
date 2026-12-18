@@ -130,7 +130,7 @@ export function CardioSheet({ inline, enter, onClose, onBack, onDone }: { inline
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase', color: repeated ? colors.em : liftColor }}>
               {repeated ? `Logged · ${cardioName(last.kind)}` : `Repeat last ${cardioName(last.kind)}`}
             </Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, color: colors.white }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, color: colors.ink }}>
               {cardioLine(last, imp)}
             </Text>
           </View>
@@ -152,7 +152,7 @@ export function CardioSheet({ inline, enter, onClose, onBack, onDone }: { inline
       <View style={{ gap: SPACE.sm }}>
         <Label text="How long" />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityLiveRegion="polite" style={{ fontFamily: fonts.mono, fontSize: SIZE.xxl, color: colors.white }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityLiveRegion="polite" style={{ fontFamily: fonts.mono, fontSize: SIZE.xxl, color: colors.ink }}>
             {min}
             <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi }}> min</Text>
           </Text>

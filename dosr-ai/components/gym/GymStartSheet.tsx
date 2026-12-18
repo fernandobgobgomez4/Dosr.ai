@@ -91,8 +91,8 @@ function GymStartSheetInner({ above, onClose, onLogOne, focus, forDay }: { above
           <>
             <Btn kind="primary" size="xl" label="Start Gym Mode" style={{ height: 56 }} onPress={() => { onClose(); start(day, lead); }} />
             <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-              <Btn label="Log one lift" size="md" flex={1} onPress={onLogOne} left={<Icon name="plus" size={14} color={colors.white} strokeWidth={2.6} />} />
-              <Btn label="Log cardio" size="md" flex={1} onPress={() => setCardio(true)} left={<Icon name="plus" size={14} color={colors.white} strokeWidth={2.6} />} />
+              <Btn label="Log one lift" size="md" flex={1} onPress={onLogOne} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} />
+              <Btn label="Log cardio" size="md" flex={1} onPress={() => setCardio(true)} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} />
             </View>
           </>
         )
@@ -114,7 +114,7 @@ function GymStartSheetInner({ above, onClose, onLogOne, focus, forDay }: { above
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, letterSpacing: 1.2, textTransform: 'uppercase', color: repeated ? colors.em : liftColor }}>
                   {repeated ? `Logged · ${repeated.sets.length} ${repeated.sets.length === 1 ? 'set' : 'sets'}` : `Repeat last ${liftName}`}
                 </Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, color: colors.white }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, color: colors.ink }}>
                   {setsLine}
                 </Text>
               </View>

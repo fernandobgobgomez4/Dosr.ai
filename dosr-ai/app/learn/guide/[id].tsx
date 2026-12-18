@@ -29,7 +29,7 @@ export default function GuideScreen() {
       ) : (
         // A bad link gets a way out, like the path and lesson screens (C5 #25).
         <SafeAreaView style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACE.md }}>
-          <Text style={{ ...TYPE.sheetTitle, color: colors.white }}>Guide not found</Text>
+          <Text style={{ ...TYPE.sheetTitle, color: colors.ink }}>Guide not found</Text>
           <Pressable onPress={close} accessibilityRole="button" hitSlop={12}>
             <Text style={{ ...TYPE.body, color: colors.em }}>Back to Learn</Text>
           </Pressable>

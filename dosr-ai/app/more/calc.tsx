@@ -206,7 +206,7 @@ const SyringeRow = React.memo(function SyringeRow({
             >
               {s.name}
             </Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.white, fontWeight: '700', fontFamily: fonts.mono, marginTop: 1 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.ink, fontWeight: '700', fontFamily: fonts.mono, marginTop: 1 }}>
               {valid ? `${fmtReading(s, v)} ${s.perMl ? 'u' : 'mL'}` : '—'}
             </Text>
           </Pressable>
@@ -261,7 +261,7 @@ function PinnedAnswer({ pin }: { pin: PinInfo }) {
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>
         Draw to
       </Text>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -1 }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, letterSpacing: -1 }}>
         {pin.text}
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, letterSpacing: 0, fontFamily: fonts.regular }}> {pin.unit}</Text>
       </Text>
@@ -307,7 +307,7 @@ function CostCard({
   const inputStyle = [IS, { paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }];
 
   const stats = [
-    { l: 'Per dose', v: `$${costPerDose.toFixed(2)}`, c: colors.white },
+    { l: 'Per dose', v: `$${costPerDose.toFixed(2)}`, c: colors.ink },
     { l: 'Per month', v: dosesPerWeek > 0 ? `$${costPerMonth.toFixed(0)}` : '—', c: colors.em },
     { l: 'Per week', v: dosesPerWeek > 0 ? `$${costPerWeek.toFixed(2)}` : '—', c: colors.cyan },
     { l: 'Per cycle', v: costPerCycle > 0 ? `$${costPerCycle.toFixed(0)}` : '—', c: colors.violet },
@@ -335,7 +335,7 @@ function CostCard({
         style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg }}
       >
         <Icon name="chart" size={14} color={colors.em} />
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.white, flex: 1 }}>Cost</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.ink, flex: 1 }}>Cost</Text>
         {open ? (
           dosesPerVial > 0 && (
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '600' }}>
@@ -344,7 +344,7 @@ function CostCard({
             </Text>
           )
         ) : valid ? (
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.white, fontFamily: fonts.mono, fontWeight: '700' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.ink, fontFamily: fonts.mono, fontWeight: '700' }}>
             ${costPerDose.toFixed(2)}
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}> /dose  </Text>
             {/* No "$0 /mo" before doses/week is typed (C8 #31): it read like a result. */}
@@ -600,7 +600,7 @@ function ReconCalc({
                       }}
                       style={chip(false)}
                     >
-                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12 /* own geometry: preset pill */, color: colors.white, fontWeight: '700', fontFamily: fonts.bold }}>{p.name}</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12 /* own geometry: preset pill */, color: colors.ink, fontWeight: '700', fontFamily: fonts.bold }}>{p.name}</Text>
                       <Pressable
                         onPress={() => deletePreset(i)}
                         hitSlop={8}
@@ -891,7 +891,7 @@ function BlendCalc() {
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                       style={{
                         fontSize: SIZE.sm,
-                        color: isPrimary ? colors.em : colors.white,
+                        color: isPrimary ? colors.em : colors.ink,
                         fontWeight: '800',
                         fontFamily: fonts.mono,
                       }}
@@ -938,7 +938,7 @@ function BlendCalc() {
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, flexShrink: 1, color: colors.text, fontWeight: '600', fontFamily: fonts.semibold }}>
                     {c.n}
                   </Text>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.white, fontWeight: '700', fontFamily: fonts.mono }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.ink, fontWeight: '700', fontFamily: fonts.mono }}>
                     <AnimatedNumber
                       value={inMg ? mcg / 1000 : mcg}
                       format={(n) => (inMg ? n.toFixed(2) : Math.round(n))}
@@ -1004,7 +1004,7 @@ function ConvertCalc() {
   const bigNum = (size: number) => ({
     fontSize: size,
     fontWeight: '800' as const,
-    color: colors.white,
+    color: colors.ink,
     fontFamily: fonts.extrabold,
     letterSpacing: -0.03 * size,
     textAlign: 'center' as const,
@@ -1586,7 +1586,7 @@ export default function CalcScreen() {
               style={{
                 fontSize: SIZE.xl,
                 fontWeight: '800',
-                color: colors.white,
+                color: colors.ink,
                 fontFamily: fonts.extrabold,
                 letterSpacing: -0.7,
               }}
@@ -1662,7 +1662,7 @@ export default function CalcScreen() {
                   style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg }}
                 >
                   <Icon name="calc" size={13} color={colors.em} />
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.white, flex: 1 }}>Quick convert</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.ink, flex: 1 }}>Quick convert</Text>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: colors.mutedHi }}>mg ↔ mcg · IU · units</Text>
                   <Icon name={convertOpen ? 'chevU' : 'chevD'} size={13} color={colors.mutedHi} />
                 </Pressable>

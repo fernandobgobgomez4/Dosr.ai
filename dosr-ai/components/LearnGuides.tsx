@@ -156,7 +156,7 @@ export function GuideDetail({ guide, onBack }: { guide: LearnGuide; onBack: () =
           <Text
             style={{
               fontSize: SIZE.xl,
-              color: colors.white,
+              color: colors.ink,
               fontFamily: fonts.extrabold,
               lineHeight: 27,
               letterSpacing: -0.5,

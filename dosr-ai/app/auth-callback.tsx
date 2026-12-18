@@ -106,7 +106,7 @@ export default function AuthCallback() {
             effect above is already routing away. */}
         {!session && timedOut ? (
           <>
-            <Text style={[styles.title, { color: colors.white }]}>Link expired</Text>
+            <Text style={[styles.title, { color: colors.ink }]}>Link expired</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>
               {offerResend || wasReset
                 ? 'This link may have expired or already been used. Send yourself a new one.'
@@ -124,7 +124,7 @@ export default function AuthCallback() {
           </>
         ) : showConfirmed ? (
           <>
-            <Text style={[styles.title, { color: colors.white }]}>You&apos;re confirmed</Text>
+            <Text style={[styles.title, { color: colors.ink }]}>You&apos;re confirmed</Text>
             <Text style={[styles.sub, { color: colors.mutedHi }]}>
               Backing up your logs now.
             </Text>

@@ -129,7 +129,7 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>
             {lift.muscle} · {LIFT_EQUIP_LABEL[lift.equip] ?? lift.equip}
           </Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.8 }}>{lift.l}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.8 }}>{lift.l}</Text>
         </View>
 
         {/* Player: the lift, or the muscle view when it has no animation yet */}
@@ -216,7 +216,7 @@ export function LiftGuideView({ id, onBack, active = true, backLabel = 'Library'
           >
             <View style={{ flex: 1, gap: SPACE.xs }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>Your history</Text>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink }}>
                 {summary.metric === 'weight' ? `Best ${show(summary.best)} ${unit}` : `Best ${summary.best} reps`} · {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}
               </Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi }}>Last logged {shortDate(summary.lastDate)}</Text>

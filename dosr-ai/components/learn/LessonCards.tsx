@@ -21,7 +21,7 @@ import { Mascot } from '../Mascot';
 export function CardTitle({ children }: { children: string }) {
   const { colors } = useTheme();
   return (
-    <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, lineHeight: 26, letterSpacing: -0.5, color: colors.white }}>
+    <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.xl, lineHeight: 26, letterSpacing: -0.5, color: colors.ink }}>
       {plain(children)}
     </Text>
   );
@@ -43,7 +43,7 @@ function Explain({ title, body }: { title: string; body: string }) {
         gap: SPACE.sm,
       }}
     >
-      <Text style={{ ...TYPE.rowTitle, color: colors.white }}>{title}</Text>
+      <Text style={{ ...TYPE.rowTitle, color: colors.ink }}>{title}</Text>
       <LearnText style={{ ...TYPE.body, color: colors.text }}>{body}</LearnText>
     </Animated.View>
   );
@@ -61,7 +61,7 @@ export function TextCard({ card }: { card: TextCardT }) {
         <Animated.View entering={FadeIn.duration(MOTION.duration.nav).delay(200)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md, marginTop: SPACE.sm }}>
           <Mascot pose="happy" size={58} />
           <View style={{ flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.lg, borderBottomLeftRadius: RADIUS.sm, padding: SPACE.md }}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, lineHeight: 21, color: colors.white }}>{card.panda}</Text>
+            <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, lineHeight: 21, color: colors.ink }}>{card.panda}</Text>
           </View>
         </Animated.View>
       ) : null}
@@ -153,7 +153,7 @@ export function SliderCard({ card }: { card: SliderCardT }) {
             fontSize: 60,
             lineHeight: 64,
             letterSpacing: -2,
-            color: colors.white,
+            color: colors.ink,
             fontVariant: ['tabular-nums'],
           }}
         >
@@ -191,7 +191,7 @@ export function SliderCard({ card }: { card: SliderCardT }) {
             width: THUMB,
             height: THUMB,
             borderRadius: THUMB / 2,
-            backgroundColor: colors.white,
+            backgroundColor: colors.ink,
             boxShadow: '0px 2px 8px rgba(0,0,0,0.5)',
           }}
         />
@@ -273,7 +273,7 @@ export function ScaleCard({ card }: { card: ScaleCardT }) {
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                style={{ fontFamily: fonts.bold, fontSize: labelSize, color: on ? onAccent : colors.white }}
+                style={{ fontFamily: fonts.bold, fontSize: labelSize, color: on ? onAccent : colors.ink }}
               >
                 {o.label}
               </Text>

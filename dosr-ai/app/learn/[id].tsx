@@ -106,7 +106,7 @@ export default function LessonScreen() {
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Backdrop />
       <SafeAreaView style={{ flex: 1, padding: SPACE.lg, gap: SPACE.md }}>
-        <Text style={{ ...TYPE.sheetTitle, color: colors.white }}>Lesson not found</Text>
+        <Text style={{ ...TYPE.sheetTitle, color: colors.ink }}>Lesson not found</Text>
         <Pressable onPress={close}>
           <Text style={{ ...TYPE.body, color: colors.em }}>Back to Learn</Text>
         </Pressable>

@@ -51,7 +51,7 @@ export function LoaderHeader({
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs }}>
           {typeof value === 'string' || typeof value === 'number' ? (
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 36 /* own geometry: the Dumbbell field sizes itself 23 per char at 36 */, lineHeight: 42, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, letterSpacing: -1.2 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 36 /* own geometry: the Dumbbell field sizes itself 23 per char at 36 */, lineHeight: 42, fontWeight: '800', fontFamily: fonts.mono, color: colors.ink, letterSpacing: -1.2 }}>
               {value}
             </Text>
           ) : (
@@ -147,7 +147,7 @@ export function PlateTiles({
                 <Circle cx={20} cy={20} r={2.6} fill="#0e0e11" />
               </Svg>
             </View>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12 /* own geometry: fixed 72 tall tile, several across */, fontFamily: fonts.mono, fontWeight: '800', color: colors.white }}>{fmt(p.weight)}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12 /* own geometry: fixed 72 tall tile, several across */, fontFamily: fonts.mono, fontWeight: '800', color: colors.ink }}>{fmt(p.weight)}</Text>
           </Pressable>
         );
       })}
@@ -205,7 +205,7 @@ export function MiniSegment<T extends string | number>({
             accessibilityState={{ selected: sel }}
             style={{ minHeight: 28, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, justifyContent: 'center', backgroundColor: sel ? colors.border : 'transparent' }}
           >
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10 /* own geometry: segment pill in the header */, fontFamily: fonts.bold, fontWeight: '700', color: sel ? colors.white : colors.mutedHi }}>{o.label}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 10 /* own geometry: segment pill in the header */, fontFamily: fonts.bold, fontWeight: '700', color: sel ? colors.ink : colors.mutedHi }}>{o.label}</Text>
           </Pressable>
         );
       })}

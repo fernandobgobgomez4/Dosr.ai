@@ -294,7 +294,7 @@ export function BarbellLoader({
                   borderRadius: RADIUS.md,
                   paddingVertical: SPACE.sm,
                   paddingHorizontal: 10, // own geometry: fixed 76 wide field
-                  color: colors.white,
+                  color: colors.ink,
                   fontSize: 14, // own geometry: fixed 76 wide field
                   fontFamily: fonts.mono,
                   fontWeight: '700',

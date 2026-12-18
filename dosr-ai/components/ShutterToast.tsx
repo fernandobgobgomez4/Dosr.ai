@@ -242,7 +242,7 @@ export function ShutterToast({
         ))}
       </View>
       <Animated.View style={[styles.text, textStyle]}>
-        <Text style={[styles.title, { color: colors.white }]} numberOfLines={1}>
+        <Text style={[styles.title, { color: colors.ink }]} numberOfLines={1}>
           {title}
         </Text>
         {body ? (

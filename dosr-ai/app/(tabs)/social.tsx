@@ -250,7 +250,7 @@ function PostCard({
           </Text>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ ...TYPE.rowTitle, color: colors.white }}>You</Text>
+          <Text style={{ ...TYPE.rowTitle, color: colors.ink }}>You</Text>
           <Text style={{ ...TYPE.rowSub, color: colors.mutedHi, fontSize: 10.5, marginTop: 1 }}>
             @you · {fmtTime(post.ts, post.time)}
           </Text>
@@ -366,7 +366,7 @@ function PostCard({
               {attachedStack ? 'Sharing stack' : 'Sharing protocol'}
             </Text>
             <Text
-              style={{ fontSize: 12.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, marginTop: 1 }}
+              style={{ fontSize: 12.5, color: colors.ink, fontWeight: '700', fontFamily: fonts.bold, marginTop: 1 }}
             >
               {attachedName}
             </Text>
@@ -487,7 +487,7 @@ function PostCard({
                       }}
                     >
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                        <Text style={{ fontSize: 11.5, fontWeight: '700', color: colors.white, fontFamily: fonts.bold }}>
+                        <Text style={{ fontSize: 11.5, fontWeight: '700', color: colors.ink, fontFamily: fonts.bold }}>
                           You
                         </Text>
                         <Text style={{ fontSize: 9.5, color: colors.mutedHi, fontFamily: fonts.mono }}>
@@ -558,7 +558,7 @@ function PostCard({
                                 }}
                               >
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 1 }}>
-                                  <Text style={{ fontSize: 10.5, fontWeight: '700', color: colors.white, fontFamily: fonts.bold }}>
+                                  <Text style={{ fontSize: 10.5, fontWeight: '700', color: colors.ink, fontFamily: fonts.bold }}>
                                     You
                                   </Text>
                                   <Text style={{ fontSize: 9, color: colors.mutedHi, fontFamily: fonts.mono }}>
@@ -606,7 +606,7 @@ function PostCard({
                             borderRadius: 9,
                             paddingVertical: 7,
                             paddingHorizontal: 10,
-                            color: colors.white,
+                            color: colors.ink,
                             fontSize: 11.5,
                             fontFamily: fonts.medium,
                             fontWeight: '500',
@@ -652,7 +652,7 @@ function PostCard({
                 borderRadius: 10,
                 paddingVertical: 9,
                 paddingHorizontal: 12,
-                color: colors.white,
+                color: colors.ink,
                 fontSize: 12.5,
                 fontFamily: fonts.medium,
                 fontWeight: '500',
@@ -1056,7 +1056,7 @@ function TemplatesTab() {
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text
-                  style={{ fontSize: 14, fontWeight: '700', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.21 }}
+                  style={{ fontSize: 14, fontWeight: '700', color: colors.ink, fontFamily: fonts.bold, letterSpacing: -0.21 }}
                 >
                   {t.name}
                 </Text>
@@ -1237,7 +1237,7 @@ function PublishStackModal({
               >
                 <View style={{ flex: 1 }}>
                   <Text
-                    style={{ fontSize: 19, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}
+                    style={{ fontSize: 19, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, letterSpacing: -0.475 }}
                   >
                     Publish stack
                   </Text>
@@ -1290,7 +1290,7 @@ function PublishStackModal({
                     >
                       <View>
                         <Text
-                          style={{ fontSize: 12.5, color: sel ? colors.em : colors.white, fontWeight: '700', fontFamily: fonts.bold }}
+                          style={{ fontSize: 12.5, color: sel ? colors.em : colors.ink, fontWeight: '700', fontFamily: fonts.bold }}
                         >
                           {p.name}
                         </Text>
@@ -1347,7 +1347,7 @@ function PublishStackModal({
                   borderRadius: 10,
                   paddingVertical: 10,
                   paddingHorizontal: 12,
-                  color: colors.white,
+                  color: colors.ink,
                   fontSize: 13,
                   fontFamily: fonts.regular,
                   minHeight: 72,
@@ -1484,7 +1484,7 @@ function PostComposer({
                     >
                       <Icon name="chevL" size={17} color={colors.mutedHi} />
                     </Pressable>
-                    <Text style={{ fontSize: 16, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.32 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, letterSpacing: -0.32 }}>
                       Attach a stack
                     </Text>
                   </View>
@@ -1552,7 +1552,7 @@ function PostComposer({
                           </View>
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text
-                              style={{ fontSize: 13.5, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.2 }}
+                              style={{ fontSize: 13.5, color: colors.ink, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.2 }}
                               numberOfLines={1}
                             >
                               {p.name}
@@ -1575,7 +1575,7 @@ function PostComposer({
                   >
                     <View style={{ flex: 1 }}>
                       <Text
-                        style={{ fontSize: 22, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.55 }}
+                        style={{ fontSize: 22, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, letterSpacing: -0.55 }}
                       >
                         New Post
                       </Text>
@@ -1617,7 +1617,7 @@ function PostComposer({
                       borderRadius: 13,
                       paddingVertical: 14,
                       paddingHorizontal: 14,
-                      color: colors.white,
+                      color: colors.ink,
                       fontSize: 14,
                       fontFamily: fonts.medium,
                       fontWeight: '500',
@@ -1759,7 +1759,7 @@ function PostComposer({
                           Attached stack
                         </Text>
                         <Text
-                          style={{ fontSize: 13, color: colors.white, fontWeight: '700', fontFamily: fonts.bold, marginTop: 2, letterSpacing: -0.2 }}
+                          style={{ fontSize: 13, color: colors.ink, fontWeight: '700', fontFamily: fonts.bold, marginTop: 2, letterSpacing: -0.2 }}
                           numberOfLines={1}
                         >
                           {attachedStack.name}
@@ -1888,7 +1888,7 @@ function DiscoverTab({
             paddingVertical: 11,
             paddingLeft: 38,
             paddingRight: 36,
-            color: colors.white,
+            color: colors.ink,
             fontSize: 13,
             fontFamily: fonts.medium,
             fontWeight: '500',
@@ -1995,7 +1995,7 @@ function DiscoverTab({
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                     <Text
-                      style={{ fontSize: 13.5, fontWeight: '700', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.2 }}
+                      style={{ fontSize: 13.5, fontWeight: '700', color: colors.ink, fontFamily: fonts.bold, letterSpacing: -0.2 }}
                     >
                       {c.name}
                     </Text>
@@ -2167,7 +2167,7 @@ function MessagesTab({
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                 <Text
-                  style={{ fontSize: 13, fontWeight: '700', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.2 }}
+                  style={{ fontSize: 13, fontWeight: '700', color: colors.ink, fontFamily: fonts.bold, letterSpacing: -0.2 }}
                 >
                   {c.name}
                 </Text>
@@ -2259,7 +2259,7 @@ function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => v
             <View style={{ alignItems: 'center', marginBottom: 16 }}>
               <Avatar creator={creator} size={74} radius={18} />
               <Text
-                style={{ fontSize: 18, fontWeight: '800', color: colors.white, fontFamily: fonts.extrabold, letterSpacing: -0.45, marginTop: 11 }}
+                style={{ fontSize: 18, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, letterSpacing: -0.45, marginTop: 11 /* own geometry: unchanged, line touched only by the D5 ink codemod */ }}
               >
                 {creator.name}
               </Text>
@@ -2274,7 +2274,7 @@ function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => v
 
               <View style={{ flexDirection: 'row', gap: 18, marginTop: 14, alignItems: 'center' }}>
                 <View style={{ alignItems: 'center' }}>
-                  <Text style={{ fontSize: 18, color: colors.white, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.36 }}>
+                  <Text style={{ fontSize: 18, color: colors.ink, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.36 }}>
                     {(creator.followers / 1000).toFixed(1)}k
                   </Text>
                   <Text
@@ -2285,7 +2285,7 @@ function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => v
                 </View>
                 <View style={{ width: 1, height: 30, backgroundColor: colors.border }} />
                 <View style={{ alignItems: 'center' }}>
-                  <Text style={{ fontSize: 18, color: colors.white, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.36 }}>
+                  <Text style={{ fontSize: 18, color: colors.ink, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.36 }}>
                     {creator.protocols}
                   </Text>
                   <Text
@@ -2356,7 +2356,7 @@ function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => v
                   >
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text
-                        style={{ fontSize: 13, fontWeight: '700', color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.13 }}
+                        style={{ fontSize: 13, fontWeight: '700', color: colors.ink, fontFamily: fonts.bold, letterSpacing: -0.13 }}
                       >
                         {t.name}
                       </Text>
@@ -2475,7 +2475,7 @@ export default function SocialScreen() {
               style={{
                 fontSize: 28,
                 fontWeight: '800',
-                color: colors.white,
+                color: colors.ink,
                 fontFamily: fonts.extrabold,
                 lineHeight: 30.8,
                 marginTop: 3,

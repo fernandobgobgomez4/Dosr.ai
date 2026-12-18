@@ -42,7 +42,7 @@ export function FamilyLessonRow({ family, onLeave, style }: { family: Family; on
       accessibilityLabel={`Lesson: ${lesson.title}, ${lesson.minutes} min`}
     >
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]} numberOfLines={2}>{lesson.title}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.ink }]} numberOfLines={2}>{lesson.title}</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sub, { color: colors.mutedHi }]}>{lesson.minutes} min</Text>
       </View>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.go, { color: colors.em }]}>Open ›</Text>

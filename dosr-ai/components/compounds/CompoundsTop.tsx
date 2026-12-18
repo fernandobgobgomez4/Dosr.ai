@@ -152,7 +152,7 @@ export function CompoundsTop({ next, vials }: { next: { day: string; compound: s
             >
               <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: dose }} />
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.white }} numberOfLines={1}>{it.compound}</Text>
+                <Text style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.ink }} numberOfLines={1}>{it.compound}</Text>
                 <Text style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }} numberOfLines={1}>
                   {[it.dose, freqLabel(it.freq), many ? it.stack : null].filter(Boolean).join(' · ')}
                 </Text>
@@ -182,7 +182,7 @@ export function CompoundsTop({ next, vials }: { next: { day: string; compound: s
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md, borderBottomWidth: i === recent.length - 1 ? 0 : 1, borderBottomColor: colors.sub }}>
                     <Text style={{ width: 44 /* own geometry: the time column */, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{d.time || '—'}</Text>
                     <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.white }} numberOfLines={1}>
+                      <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.ink }} numberOfLines={1}>
                         {d.peptide}
                         {d.amount ? <Text style={{ fontFamily: fonts.mono, color: colors.mutedHi }}>{`  ${d.amount}${d.unit ?? ''}`}</Text> : null}
                       </Text>

@@ -194,7 +194,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                 <Text
                   style={{
                     fontSize: SIZE.lg,
-                    color: colors.white,
+                    color: colors.ink,
                     fontFamily: fonts.extrabold,
                     letterSpacing: -0.475,
                     marginTop: 2,
@@ -229,7 +229,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                 {/* own geometry: paddingTop 40 / bottom 20 frame the mascot */}
                 <Mascot pose="scanning" size={96} />
                 <Text
-                  style={{ fontSize: SIZE.md, color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.21, marginTop: SPACE.lg }}
+                  style={{ fontSize: SIZE.md, color: colors.ink, fontFamily: fonts.bold, letterSpacing: -0.21, marginTop: SPACE.lg }}
                 >
                   Analyzing your stack…
                 </Text>
@@ -345,7 +345,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
                 <ScanSection title="Safe to run for" icon="check" iconColor={colors.cyan}>
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm, marginBottom: SPACE.xs }}>
                     {/* own geometry: the weeks number never shrinks, and 28 would outweigh the 18pt sheet title */}
-                    <Text style={{ fontSize: 24, color: colors.white, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.72 }}>
+                    <Text style={{ fontSize: 24, color: colors.ink, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.72 }}>
                       {String(analysis.cycleLength.weeks)}
                     </Text>
                     <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>
@@ -475,7 +475,7 @@ function StackPickerSheet({
                 <Text
                   style={{
                     fontSize: SIZE.lg,
-                    color: colors.white,
+                    color: colors.ink,
                     fontFamily: fonts.extrabold,
                     letterSpacing: -0.475,
                     marginTop: 2,
@@ -533,7 +533,7 @@ function StackPickerSheet({
                     }}
                   >
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: SIZE.sm, color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.13 }}>
+                      <Text style={{ fontSize: SIZE.sm, color: colors.ink, fontFamily: fonts.bold, letterSpacing: -0.13 }}>
                         {stack.name}
                       </Text>
                       <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 1, fontWeight: '500' }}>
@@ -691,7 +691,7 @@ export function InteractionsView() {
           <View style={{ flexShrink: 1 }}>
             <Text style={kicker}>Across all stacks</Text>
             <Text
-              style={{ fontSize: SIZE.lg, color: colors.white, fontFamily: fonts.extrabold, marginTop: SPACE.xs, letterSpacing: -0.45 }}
+              style={{ fontSize: SIZE.lg, color: colors.ink, fontFamily: fonts.extrabold, marginTop: SPACE.xs, letterSpacing: -0.45 }}
             >
               {myInteractions.length} flag{myInteractions.length !== 1 ? 's' : ''} found
             </Text>
@@ -781,7 +781,7 @@ export function InteractionsView() {
                     paddingHorizontal: SPACE.md,
                   }}
                 >
-                  <Text style={{ fontSize: SIZE.sm, color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.12 }}>
+                  <Text style={{ fontSize: SIZE.sm, color: colors.ink, fontFamily: fonts.bold, letterSpacing: -0.12 }}>
                     {r.compound}
                   </Text>
                   <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, marginTop: 2, fontFamily: fonts.regular, lineHeight: 15 }}>
@@ -858,7 +858,7 @@ export function InteractionsView() {
                       style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: SPACE.sm, marginBottom: SPACE.sm }}
                     >
                       <Text
-                        style={{ flex: 1, fontSize: SIZE.sm, color: colors.white, fontFamily: fonts.bold, letterSpacing: -0.13 }}
+                        style={{ flex: 1, fontSize: SIZE.sm, color: colors.ink, fontFamily: fonts.bold, letterSpacing: -0.13 }}
                       >
                         {i.title}
                       </Text>

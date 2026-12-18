@@ -111,7 +111,7 @@ export function SaveVialSheet({
           style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, padding: SPACE.lg, paddingBottom: 34 /* own geometry: scroll-end clearance */, gap: SPACE.lg }}
         >
           <View>
-            <Text style={{ ...TYPE.sheetTitle, color: colors.white }}>Save as my vial</Text>
+            <Text style={{ ...TYPE.sheetTitle, color: colors.ink }}>Save as my vial</Text>
             <Text style={{ ...TYPE.rowSub, color: colors.mutedHi, marginTop: 2 }}>
               {draft.label}
               {draft.bac ? ` · ${draft.bac} mL BAC` : ''} · {draft.dose} {draft.doseUnit} a dose · {draft.per} {draft.per === 1 ? 'dose' : 'doses'}
@@ -130,7 +130,7 @@ export function SaveVialSheet({
               placeholder="Search the library"
               placeholderTextColor={colors.muted}
               autoCorrect={false}
-              style={{ backgroundColor: colors.bg, borderColor: exact ? colors.em : colors.border, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.md, color: colors.white, fontFamily: fonts.regular, fontSize: SIZE.md }}
+              style={{ backgroundColor: colors.bg, borderColor: exact ? colors.em : colors.border, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.md, color: colors.ink, fontFamily: fonts.regular, fontSize: SIZE.md }}
             />
             {matches.length > 0 && (
               <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, overflow: 'hidden' }}>
@@ -141,7 +141,7 @@ export function SaveVialSheet({
                     style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.md, backgroundColor: colors.card, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}
                   >
                     <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: categoryMeta(m.cat).c }} />
-                    <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: SIZE.md, color: colors.white }}>{m.name}</Text>
+                    <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: SIZE.md, color: colors.ink }}>{m.name}</Text>
                     <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>{categoryMeta(m.cat).l}</Text>
                   </Pressable>
                 ))}
@@ -156,7 +156,7 @@ export function SaveVialSheet({
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}>
                   {picks.map((p) => (
                     <Pressable key={p} onPress={() => pickCompound(p)} style={chip(false)}>
-                      <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.white }}>{p}</Text>
+                      <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.ink }}>{p}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -166,16 +166,16 @@ export function SaveVialSheet({
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.md, color: colors.white }}>Sealed spares</Text>
+              <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.md, color: colors.ink }}>Sealed spares</Text>
               <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>Same vial, still in the box. Counted in your restock date.</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
               <Pressable onPress={() => setSpares((n) => Math.max(0, n - 1))} hitSlop={6} style={{ ...chip(false), paddingHorizontal: SPACE.md }} accessibilityLabel="One fewer spare">
-                <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, color: colors.white }}>−</Text>
+                <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, color: colors.ink }}>−</Text>
               </Pressable>
-              <Text style={{ width: 30, textAlign: 'center', fontFamily: fonts.mono, fontSize: 17, /* own geometry: count in a 30-wide cell */ color: colors.white }}>{spares}</Text>
+              <Text style={{ width: 30, textAlign: 'center', fontFamily: fonts.mono, fontSize: 17, /* own geometry: count in a 30-wide cell */ color: colors.ink }}>{spares}</Text>
               <Pressable onPress={() => setSpares((n) => Math.min(20, n + 1))} hitSlop={6} style={{ ...chip(false), paddingHorizontal: SPACE.md }} accessibilityLabel="One more spare">
-                <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, color: colors.white }}>+</Text>
+                <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, color: colors.ink }}>+</Text>
               </Pressable>
             </View>
           </View>
@@ -194,7 +194,7 @@ export function SaveVialSheet({
                     }}
                     style={chip(every === o.v)}
                   >
-                    <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.white }}>{o.l}</Text>
+                    <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.ink }}>{o.l}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -210,7 +210,7 @@ export function SaveVialSheet({
           <Pressable onPress={() => setLocked((l) => !l)} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
             <Icon name="lock" size={14} color={locked ? colors.em : colors.mutedHi} />
             <View style={{ flex: 1 }}>
-              <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.md, color: colors.white }}>Lock this dose</Text>
+              <Text style={{ ...TYPE.rowTitle, fontSize: SIZE.md, color: colors.ink }}>Lock this dose</Text>
               <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>Log Dose fills it in for you.</Text>
             </View>
             <Toggle on={locked} onToggle={() => setLocked((l) => !l)} />

@@ -87,7 +87,7 @@ export function VerifyEmailBanner() {
           style={{
             fontSize: SIZE.sm,
             fontWeight: '700',
-            color: colors.white,
+            color: colors.ink,
             fontFamily: fonts.bold,
             letterSpacing: -0.13,
           }}

@@ -118,7 +118,7 @@ export function PlanOption({
             style={{
               fontSize: SIZE.md,
               fontFamily: fonts.extrabold,
-              color: colors.white,
+              color: colors.ink,
               letterSpacing: -0.2,
             }}
           >

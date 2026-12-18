@@ -105,7 +105,7 @@ export default function ProgressPhotos() {
         <Pressable onPress={() => router.back()} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: SPACE.xs }} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={{ color: colors.mutedHi, fontFamily: fonts.semibold, fontSize: SIZE.sm }}>‹ Progress</Text>
         </Pressable>
-        <Text style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>Photos</Text>
+        <Text style={{ color: colors.ink, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>Photos</Text>
         <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular, fontSize: SIZE.sm }}>Same spot, same light, once a week. Private: only you can see them.</Text>
       </View>
 
@@ -139,7 +139,7 @@ export default function ProgressPhotos() {
           />
           <View style={st.meta}>
             <View style={{ flexShrink: 1 }}>
-              <Text style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md }}>{cur ? fmt(cur.date) : ''}</Text>
+              <Text style={{ color: colors.ink, fontFamily: fonts.semibold, fontSize: SIZE.md }}>{cur ? fmt(cur.date) : ''}</Text>
               <Text style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>
                 {idx + 1} of {photos.length}
                 {cur?.weightKg != null ? ` · ${(imp ? cur.weightKg * LB : cur.weightKg).toFixed(1)} ${imp ? 'lb' : 'kg'}` : ''}

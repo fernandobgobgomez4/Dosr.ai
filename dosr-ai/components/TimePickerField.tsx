@@ -118,7 +118,7 @@ export function TimePickerField({
         }}
       >
         <Icon name="clock" size={15} color={colors.mutedHi} />
-        <Text style={{ flex: 1, fontSize: SIZE.sm, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' }}>
+        <Text style={{ flex: 1, fontSize: SIZE.sm, color: colors.ink, fontFamily: fonts.bold, fontWeight: '700' }}>
           {fmt12(h, m)}
         </Text>
         <Icon name="chevD" size={12} color={colors.mutedHi} />
@@ -135,7 +135,7 @@ export function TimePickerField({
               style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, padding: SPACE.lg }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACE.lg }}>
-                <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>
+                <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink }}>
                   {fmt12(h, m)}
                 </Text>
                 <Pressable
@@ -151,7 +151,7 @@ export function TimePickerField({
                 {/* Hour */}
                 <View style={{ alignItems: 'center', gap: SPACE.sm }}>
                   {stepperBtn('+', () => stepH(1))}
-                  <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 36, textAlign: 'center' }}>
+                  <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.ink, minWidth: 36, textAlign: 'center' }}>
                     {h % 12 || 12}
                   </Text>
                   {stepperBtn('−', () => stepH(-1))}
@@ -160,7 +160,7 @@ export function TimePickerField({
                 {/* Minute (5-min steps) */}
                 <View style={{ alignItems: 'center', gap: SPACE.sm }}>
                   {stepperBtn('+', () => stepM(5))}
-                  <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 36, textAlign: 'center' }}>
+                  <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.ink, minWidth: 36, textAlign: 'center' }}>
                     {pad(m)}
                   </Text>
                   {stepperBtn('−', () => stepM(-5))}
@@ -171,7 +171,7 @@ export function TimePickerField({
                   hitSlop={6}
                   style={{ marginLeft: SPACE.xs, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}
                 >
-                  <Text style={{ fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}>
+                  <Text style={{ fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink }}>
                     {h >= 12 ? 'PM' : 'AM'}
                   </Text>
                 </Pressable>

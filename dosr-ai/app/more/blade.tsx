@@ -120,7 +120,7 @@ export default function BladePage() {
           {/* The deck's colour dot, not the old shutter blade (E12). Back is the ‹ Progress link above, like Timeline and Photos. */}
           <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: heroOn ? c : colors.muted }} />
           <View style={{ flex: 1 }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>{title}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.ink, fontFamily: fonts.extrabold, fontSize: SIZE.xxl, letterSpacing: -0.5 }}>{title}</Text>
             {/* No "this week's focus" (E15): the deck has no focus, and it could point at the hidden Recovery. */}
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: !heroOn ? colors.muted : b.state === 'stale' && !doses ? colors.amber : c, fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.8 }}>
               {word.toUpperCase()}
@@ -128,7 +128,7 @@ export default function BladePage() {
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             {/* own geometry: the part's hero score numeral */}
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: heroOn ? colors.white : colors.muted, fontFamily: fonts.mono, fontSize: 32, fontWeight: '700' }}>{hero == null ? '—' : doses ? `${hero}%` : hero}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: heroOn ? colors.ink : colors.muted, fontFamily: fonts.mono, fontSize: 32, fontWeight: '700' }}>{hero == null ? '—' : doses ? `${hero}%` : hero}</Text>
             {heroOn && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: heroDelta && heroDelta > 0 ? c : colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{arrow(heroDelta, doses ? ' pts' : '')}</Text>}
           </View>
         </View>
@@ -166,7 +166,7 @@ export default function BladePage() {
           <View style={[s.card, { backgroundColor: colors.card, borderColor: neckOld ? colors.amberLine : colors.border }]}>
             <View style={s.rowBetween}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.kicker, { color: colors.mutedHi }]}>BODY-FAT ESTIMATE</Text>
-              {bf.value && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.mono, fontSize: SIZE.xl, fontWeight: '700' }}>{bf.value}</Text>}
+              {bf.value && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.ink, fontFamily: fonts.mono, fontSize: SIZE.xl, fontWeight: '700' }}>{bf.value}</Text>}
             </View>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.body, { color: neckOld ? colors.amber : colors.mutedHi }]}>{bf.line}</Text>
             {bf.action && (
@@ -204,13 +204,13 @@ export default function BladePage() {
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.kicker, { color: colors.mutedHi, marginTop: SPACE.sm }]}>MISSING SOMETHING?</Text>
         {fixes.map((f) => (
           <Pressable key={f.label} onPress={() => { haptic('light'); setFix(f.go); }} style={[s.card, s.rowBetween, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>{f.label}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.ink, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>{f.label}</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em, fontFamily: fonts.semibold, fontSize: SIZE.lg }}>+</Text>
           </Pressable>
         ))}
         {id === 'health' && (
           <Pressable onPress={() => router.push('/more/labs')} style={[s.card, s.rowBetween, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>Add bloodwork</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.ink, fontFamily: fonts.semibold, fontSize: SIZE.md, flexShrink: 1 }}>Add bloodwork</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontSize: SIZE.lg }}>›</Text>
           </Pressable>
         )}

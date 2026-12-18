@@ -217,7 +217,7 @@ export function CheckInRecapSheet({ checkins, editing, measureOpen, onSave, onCl
     <View style={{ gap: SPACE.sm }}>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: A.muted }}>Weight · optional</Text>
       <FocusBox style={{ flexDirection: 'row', alignItems: 'center', height: 52, borderRadius: RADIUS.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: SPACE.md }}>
-        <AppTextInput value={w} onChangeText={(t) => setW(commaToDot(t).replace(/[^0-9.]/g, '').slice(0, 6))} keyboardType="decimal-pad" placeholder={W.lastKg ? (W.imp ? W.lastKg * LB : W.lastKg).toFixed(1) : '—'} placeholderTextColor={colors.muted} style={{ flex: 1, color: colors.white, fontFamily: fonts.mono, fontSize: SIZE.xl }} />
+        <AppTextInput value={w} onChangeText={(t) => setW(commaToDot(t).replace(/[^0-9.]/g, '').slice(0, 6))} keyboardType="decimal-pad" placeholder={W.lastKg ? (W.imp ? W.lastKg * LB : W.lastKg).toFixed(1) : '—'} placeholderTextColor={colors.muted} style={{ flex: 1, color: colors.ink, fontFamily: fonts.mono, fontSize: SIZE.xl }} />
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{unit}</Text>
       </FocusBox>
     </View>
@@ -226,7 +226,7 @@ export function CheckInRecapSheet({ checkins, editing, measureOpen, onSave, onCl
     <View style={{ gap: SPACE.sm }}>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: A.muted }}>Waist · at the belly button, relaxed</Text>
       <FocusBox style={{ flexDirection: 'row', alignItems: 'center', height: 52, borderRadius: RADIUS.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: SPACE.md }}>
-        <AppTextInput value={waist} onChangeText={(t) => setWaist(commaToDot(t).replace(/[^0-9.]/g, '').slice(0, 6))} keyboardType="decimal-pad" placeholder={W.last?.waistIn ? (W.imp ? W.last.waistIn : W.last.waistIn * 2.54).toFixed(1) : '—'} placeholderTextColor={colors.muted} style={{ flex: 1, color: colors.white, fontFamily: fonts.mono, fontSize: SIZE.xl }} />
+        <AppTextInput value={waist} onChangeText={(t) => setWaist(commaToDot(t).replace(/[^0-9.]/g, '').slice(0, 6))} keyboardType="decimal-pad" placeholder={W.last?.waistIn ? (W.imp ? W.last.waistIn : W.last.waistIn * 2.54).toFixed(1) : '—'} placeholderTextColor={colors.muted} style={{ flex: 1, color: colors.ink, fontFamily: fonts.mono, fontSize: SIZE.xl }} />
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.mutedHi, fontFamily: fonts.mono, fontSize: SIZE.xs }}>{W.imp ? 'in' : 'cm'}</Text>
       </FocusBox>
     </View>

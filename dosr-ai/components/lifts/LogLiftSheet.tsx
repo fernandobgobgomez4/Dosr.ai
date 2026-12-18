@@ -172,7 +172,7 @@ function CustomExerciseSheet({
                     style={{
                       fontSize: SIZE.xl,
                       fontWeight: '800',
-                      color: colors.white,
+                      color: colors.ink,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.55,
                       marginTop: 2,
@@ -215,7 +215,7 @@ function CustomExerciseSheet({
                     borderRadius: RADIUS.md,
                     paddingVertical: SPACE.md,
                     paddingHorizontal: SPACE.md,
-                    color: colors.white,
+                    color: colors.ink,
                     fontSize: SIZE.sm,
                     fontFamily: fonts.medium,
                     fontWeight: '500',
@@ -942,7 +942,7 @@ export function LogLiftSheet({
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   };
-  const stepTxt = { fontSize: SIZE.xl, color: colors.white, fontFamily: fonts.bold, fontWeight: '700' as const };
+  const stepTxt = { fontSize: SIZE.xl, color: colors.ink, fontFamily: fonts.bold, fontWeight: '700' as const };
 
   const content = pickerOpen ? (
                 <>
@@ -1047,7 +1047,7 @@ export function LogLiftSheet({
                             >
                               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                                 numberOfLines={2}
-                                style={{ fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white }}
+                                style={{ fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink }}
                               >
                                 {ex.l}
                               </Text>
@@ -1133,7 +1133,7 @@ export function LogLiftSheet({
                               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                                 style={{
                                   fontSize: SIZE.sm,
-                                  color: colors.white,
+                                  color: colors.ink,
                                   fontWeight: '700',
                                   fontFamily: fonts.bold,
                                   letterSpacing: -0.06,
@@ -1222,7 +1222,7 @@ export function LogLiftSheet({
                       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                         style={{
                           fontWeight: '800',
-                          color: colors.white,
+                          color: colors.ink,
                           fontSize: SIZE.md,
                           fontFamily: fonts.extrabold,
                           letterSpacing: -0.2,
@@ -1389,7 +1389,7 @@ export function LogLiftSheet({
                               fontSize: 34, // own geometry: the weight stepper's number
                               fontWeight: '800',
                               fontFamily: fonts.mono,
-                              color: colors.white,
+                              color: colors.ink,
                               paddingVertical: 0,
                             }}
                           />
@@ -1544,7 +1544,7 @@ export function LogLiftSheet({
                           fontSize: 34, // own geometry: fixed 84 wide reps number
                           fontWeight: '800',
                           fontFamily: fonts.mono,
-                          color: colors.white,
+                          color: colors.ink,
                         }}
                       >
                         {reps}
@@ -1641,7 +1641,7 @@ export function LogLiftSheet({
                               {i + 1}
                             </Text>
                           </View>
-                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, color: colors.white, fontFamily: fonts.mono, fontWeight: '800' }}>
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, color: colors.ink, fontFamily: fonts.mono, fontWeight: '800' }}>
                             {x.assist != null ? `−${x.assist} assist` : x.weight > 0 ? x.weight : 'bw'} × {x.reps}
                             {x.assist != null && (
                               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold }}>  lifts {x.weight}</Text>
@@ -1678,8 +1678,8 @@ export function LogLiftSheet({
                     <View style={{ flexDirection: 'row', gap: 6 /* own geometry: three tiles across */ }}>
                       {[
                         { l: '1RM est.', v: `${Math.round(toDisplay(previewBest))} ${weightUnit}`, c: colors.em },
-                        { l: 'Volume', v: `${Math.round(toDisplay(previewVol))} ${weightUnit}`, c: colors.white },
-                        { l: 'Sets', v: String(validSets.length), c: colors.white },
+                        { l: 'Volume', v: `${Math.round(toDisplay(previewVol))} ${weightUnit}`, c: colors.ink },
+                        { l: 'Sets', v: String(validSets.length), c: colors.ink },
                       ].map((t) => (
                         <View
                           key={t.l}
@@ -1797,7 +1797,7 @@ export function LogLiftSheet({
     applyWeight(Math.max(0, Math.round((cw + dir * goStep) * 100) / 100));
   };
   const cStep = { width: 46, height: 46, borderRadius: RADIUS.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center' as const, justifyContent: 'center' as const };
-  const cStepTxt = { fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: colors.white };
+  const cStepTxt = { fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: colors.ink };
   const cLS = { fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.bold, letterSpacing: 1, textTransform: 'uppercase' as const };
   const prTag = prPace ? noteEl : undefined;
   const compactEl = (
@@ -1809,7 +1809,7 @@ export function LogLiftSheet({
         style={{ backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}
       >
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontSize: SIZE.md, fontFamily: fonts.extrabold, letterSpacing: -0.2 }}>{exercise?.l ?? 'Lift'}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.ink, fontSize: SIZE.md, fontFamily: fonts.extrabold, letterSpacing: -0.2 }}>{exercise?.l ?? 'Lift'}</Text>
           {exercise && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, marginTop: 1 }}>{exercise.muscle} · {LIFT_EQUIP_LABEL[exercise.equip] || exercise.equip}</Text>}
         </View>
         <View style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, minHeight: 34, paddingHorizontal: SPACE.md, justifyContent: 'center' }}>
@@ -1841,7 +1841,7 @@ export function LogLiftSheet({
             <Pressable onPress={() => nudgeCompact(-1)} accessibilityLabel={`${goStep} ${weightUnit} lighter`} style={cStep}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cStepTxt}>−</Text>
             </Pressable>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ minWidth: 90, textAlign: 'center', fontSize: SIZE.display, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ minWidth: 90, textAlign: 'center', fontSize: SIZE.display, fontWeight: '800', fontFamily: fonts.mono, color: colors.ink }}>
               {cw || (isBodyweight ? 'bw' : 0)}
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi }}> {weightUnit}</Text>
             </Text>
@@ -1876,7 +1876,7 @@ export function LogLiftSheet({
           <Pressable onPress={() => { haptic('tick'); setReps((r) => Math.max(1, r - 1)); }} accessibilityLabel="One rep fewer" style={cStep}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cStepTxt}>−</Text>
           </Pressable>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.display, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, minWidth: 50, textAlign: 'center' }}>{reps}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.display, fontWeight: '800', fontFamily: fonts.mono, color: colors.ink, minWidth: 50, textAlign: 'center' }}>{reps}</Text>
           <Pressable onPress={() => { haptic('tick'); setReps((r) => Math.min(100, r + 1)); }} accessibilityLabel="One rep more" style={cStep}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={cStepTxt}>+</Text>
           </Pressable>
@@ -1910,7 +1910,7 @@ export function LogLiftSheet({
                 style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, backgroundColor: on ? colors.emDim : colors.card, borderWidth: 1, borderColor: on ? colors.em : colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}
               >
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.muted, width: 14 }}>{i + 1}</Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.mono, color: colors.white }}>{x.weight > 0 ? x.weight : 'bw'}×{x.reps}</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.mono, color: colors.ink }}>{x.weight > 0 ? x.weight : 'bw'}×{x.reps}</Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>est. 1RM {Math.round(toDisplay(est(x)))}</Text>
                 {x.pr && (
                   <View style={{ backgroundColor: colors.em, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm }}>
@@ -2021,7 +2021,7 @@ export function LogLiftSheet({
                     style={{
                       fontSize: SIZE.lg,
                       fontWeight: '800',
-                      color: colors.white,
+                      color: colors.ink,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.475,
                       marginTop: 2,

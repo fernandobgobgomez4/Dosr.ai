@@ -30,7 +30,7 @@ function Bar({ state }: { state: RunDay }) {
   const base = { flex: 1, maxWidth: 10, borderRadius: 2 };
   if (state === 'logged') return <View style={[base, { height: BAR_H, backgroundColor: colors.em }]} />;
   if (state === 'missed') return <View style={[base, { height: BAR_H, backgroundColor: colors.borderHi }]} />;
-  if (state === 'due') return <View style={[base, { height: BAR_H, borderWidth: 1, borderColor: colors.white }]} />;
+  if (state === 'due') return <View style={[base, { height: BAR_H, borderWidth: 1, borderColor: colors.ink }]} />;
   // Not a dose day: a low stub, so the strip still reads as one bar per day.
   return <View style={[base, { height: 4, backgroundColor: colors.border }]} />;
 }
@@ -43,7 +43,7 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ ...TYPE.kicker, color: colors.mutedHi, minWidth: 92, maxWidth: '40%' }}>
         {label}
       </Text>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, minWidth: 0, ...NUM, fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.white }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, minWidth: 0, ...NUM, fontSize: SIZE.sm, fontFamily: fonts.bold, fontWeight: '700', color: colors.ink }}>
         {value}
         {sub ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.regular, fontWeight: '400', color: colors.mutedHi }}>{` ${sub}`}</Text> : null}
       </Text>

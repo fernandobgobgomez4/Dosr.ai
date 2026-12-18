@@ -237,7 +237,7 @@ function CelebrationToast({
                 </View>
               ) : null}
               <View style={styles.toastBody}>
-                <Text style={[styles.toastTitle, { color: colors.white }]}>{e.title}</Text>
+                <Text style={[styles.toastTitle, { color: colors.ink }]}>{e.title}</Text>
                 {e.body ? (
                   <Text style={[styles.toastSub, { color: colors.mutedHi }]}>{e.body}</Text>
                 ) : null}
@@ -267,7 +267,7 @@ function CelebrationToast({
             <View style={styles.modalMascot}>
               <Mascot pose="celebrating" size={88} />
             </View>
-            <Text style={[styles.modalTitle, { color: colors.white }]}>{modalItem.title}</Text>
+            <Text style={[styles.modalTitle, { color: colors.ink }]}>{modalItem.title}</Text>
             {modalItem.body ? (
               <Text style={[styles.modalBody, { color: colors.mutedHi }]}>{modalItem.body}</Text>
             ) : null}
@@ -335,10 +335,10 @@ function BigMoment({ item, onDone }: { item: QueuedEvent; onDone: () => void }) 
             <Image source={MOMENT_ART[item.art ?? 'jump']} style={{ width: 124, height: 124 }} resizeMode="contain" />
           </Animated.View>
         </View>
-        <Animated.Text style={[styles.bigTitle, { color: colors.white }, titleStyle]}>{item.title}</Animated.Text>
+        <Animated.Text style={[styles.bigTitle, { color: colors.ink }, titleStyle]}>{item.title}</Animated.Text>
         {!!item.stat && (
           <View style={[styles.stat, { backgroundColor: colors.emDim, borderColor: colors.emLine }]}>
-            <Text style={[styles.statText, { color: colors.white }]}>{item.stat}</Text>
+            <Text style={[styles.statText, { color: colors.ink }]}>{item.stat}</Text>
           </View>
         )}
         {item.body ? <Text style={[styles.bigBody, { color: colors.mutedHi }]}>{item.body}</Text> : null}
