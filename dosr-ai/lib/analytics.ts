@@ -66,6 +66,11 @@ export type PaywallSkipReason =
 /** Why a coach reply was reported (components/CoachReportSheet). */
 export type CoachReportReason = 'unsafe' | 'offensive' | 'other';
 
+/** A tapped notification's kind, for notification_opened. Fixed labels only. */
+export type NotificationKind =
+  | 'dose' | 'dose_snooze' | 'water' | 'vial' | 'bp' | 'trial' | 'streak' | 'rest' | 'royal'
+  | 'card_lift' | 'card_food' | 'card_water' | 'lesson' | 'update_nudge' | 'push' | 'other';
+
 type Events = {
   // Which screen is up (E6, 12-13), so a funnel can show where people leave. `screen` is the route's
   // file pattern ('learn/[id]', 'more/food', 'home'), never an id or a value, or a big sheet that acts
@@ -130,6 +135,25 @@ type Events = {
   // account ('filed'). The code is a creator's public marketing label (ALEX), not a health value.
   // 'redeem_sheet' = Apple's offer-code sheet opened for it (iOS); 'play_offer' = the creator's Play offer found (Android).
   creator_code: { result: 'entered' | 'filed' | 'redeem_sheet' | 'play_offer'; code: string };
+  // Activation (D7, his C119; lib/activation.ts): once per account, worked out on the phone from its own
+  // logs. two_day = logs on 2 different days within the first 3 (the main number); setup = a first log
+  // and a reminder on within 24 hours; 3of7 = logs on 3 of the first 7 days. days_since_install: 0 = install day.
+  activated_two_day: { days_since_install: number };
+  activated_setup: { days_since_install: number };
+  activated_3of7: { days_since_install: number };
+  // A store free trial began (D7): sent with purchase { ok } when the bought plan's entitlement comes back
+  // in its trial period. period_type = RevenueCat's (TRIAL / INTRO). The app's own 7-day reverse trial
+  // (lib/proTrial) is not this; it starts with the account.
+  trial_started: { plan: string; period_type: string; placement: PaywallPlacement };
+  // A Learn lesson read for the first time (lib/learn/progress markRead). lesson = the lesson's content
+  // id (e.g. 'sets-reps-rest'), never anything the user typed. has_action = it also asks them to do something.
+  lesson_completed: { lesson: string; has_action: boolean };
+  // A notification tapped (lib/activation's NotificationOpens): which kind, from its id prefix or data.
+  // action = the button pressed ('open' for the notification itself, 'log', 'snooze').
+  notification_opened: { kind: NotificationKind; action: 'open' | 'log' | 'snooze' | 'other' };
+  // The App Store / Play rating sheet was asked for (lib/reviewPrompt): which happy moment. The store
+  // may still decide not to show it; this is the ask.
+  review_prompt_shown: { moment: 'pr' | 'first-week' | 'good-week' };
   gym_mode: { action: 'start' | 'finish' | 'end_early' | 'end_empty' | 'swap' | 'split_saved' | 'undo_set' | 'reorder_today' | 'reorder_plan' | 'fix_set' | 'level_set'; level?: 0 | 1 | 2 };
 };
 

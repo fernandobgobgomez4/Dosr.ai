@@ -18,6 +18,7 @@ import { useAutoPaywallBudget } from './autoPaywall';
 import { useProfile } from './profile';
 import { useDoses } from './AppDataContext';
 import { currentAppVersion } from './appRelease';
+import { track } from './analytics';
 
 export type ReviewMoment = 'pr' | 'first-week' | 'good-week';
 
@@ -43,7 +44,7 @@ export function useReviewPrompt() {
   const busy = useRef(false);
 
   return useCallback(
-    async (_moment: ReviewMoment, delayMs = 1800) => {
+    async (moment: ReviewMoment, delayMs = 1800) => {
       if (busy.current || quietThisSession || !hydrated || !paywall.ready) return;
       // A paywall already went up today: stay quiet.
       if (!paywall.available) return;
@@ -62,6 +63,7 @@ export function useReviewPrompt() {
         // Let the celebration land first; the system sheet would cut it off.
         await new Promise((r) => setTimeout(r, delayMs));
         setAsked({ version, on: localDateStr() });
+        track('review_prompt_shown', { moment });
         await StoreReview.requestReview();
       } catch {
         // The store said no or isn't there (web, simulator): nothing to do.

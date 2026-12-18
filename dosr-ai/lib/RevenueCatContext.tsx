@@ -483,6 +483,9 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
       const { customerInfo: info } = option ? await Purchases.purchaseSubscriptionOption(option) : await Purchases.purchasePackage(pkg);
       setCustomerInfo(info);
       track('purchase', { result: 'ok', plan: pkg.packageType, variant, placement });
+      // A store free trial (D7): the entitlement comes back in its trial (or paid intro) period.
+      const period = info.entitlements.active[ENTITLEMENT_ID]?.periodType;
+      if (period === 'TRIAL' || period === 'INTRO') track('trial_started', { plan: pkg.packageType, period_type: period, placement });
       return { ok: true };
     } catch (e) {
       console.warn('[RevenueCat] purchasePackage failed:', e);

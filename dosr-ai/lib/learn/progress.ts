@@ -9,13 +9,14 @@
 //
 // `known` is the glossary: a term the user has learned (tapped "Got it", or
 // finished the lesson that teaches it) loses its underline everywhere.
-import { createContext, useCallback, useMemo } from 'react';
+import { createContext, useCallback, useMemo, useRef } from 'react';
 import { useLiftSessions } from '../AppDataContext';
 import { useLocalUserId, scopedKey } from '../localUserId';
 import { usePersistentState } from '../storage';
 import { localDateStr } from '../dates';
 import { INTRO_ID, TERMS } from './content';
 import { checkCondition } from './triggers';
+import { track } from '../analytics';
 import type { Condition, Lesson } from './types';
 
 export type LearnProgress = {
@@ -67,16 +68,25 @@ export function useLearnProgress() {
 
   const p = useMemo(() => ({ ...EMPTY, ...progress }), [progress]);
 
+  // lesson_completed (D7): the first read of a lesson on this account, sent outside the state updater
+  // (React may run an updater twice). Read through a ref so markRead keeps its identity.
+  const readRef = useRef(p.read);
+  readRef.current = p.read;
   const markRead = useCallback(
-    (lesson: Lesson) =>
+    (lesson: Lesson) => {
+      if (hydrated && !readRef.current[lesson.id] && lesson.id !== INTRO_ID) {
+        readRef.current = { ...readRef.current, [lesson.id]: 'now' };
+        track('lesson_completed', { lesson: lesson.id, has_action: !!(lesson.action || lesson.doneWhen) });
+      }
       setProgress((prev) => {
         const cur = { ...EMPTY, ...prev };
         const known = { ...cur.known };
         // Finishing a lesson teaches its terms.
         for (const [term, t] of Object.entries(TERMS)) if (t.lesson === lesson.id) known[term] = true;
         return { ...cur, read: { ...cur.read, [lesson.id]: cur.read[lesson.id] ?? new Date().toISOString() }, known };
-      }),
-    [setProgress],
+      });
+    },
+    [setProgress, hydrated],
   );
 
   const setDid = useCallback(
