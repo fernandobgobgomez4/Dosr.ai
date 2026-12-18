@@ -11,7 +11,7 @@ export const MOTION = {
   // Tween durations (ms).
   duration: {
     fast: 160, // press states, quick fades
-    nav: 230, // longer UI transitions (screen changes themselves are instant since 11-08)
+    nav: 230, // longer UI transitions (screen changes use MOTION.arrive since E5)
     base: 320, // standard transitions, entrances
     slow: 520, // deliberate reveals
     count: 600, // number count-ups
@@ -58,6 +58,17 @@ export const MOTION = {
     // the level pours for ms + msPerOz × the drink (cup 404, bottle 692), leading with the J card's
     // wave, then sloshes once on handSettle. Undo drains over duration.base.
     pour: { ms: 260, msPerOz: 18 },
+  },
+  // Screen arrival (E5 "Fill", his pick C135, lab Fmg8ME37dAKRC2sX1xNWng): a screen's content fades
+  // and rises in on our own layer while the native stack stays on 'none' (components/ScreenArrival).
+  // Movement rides spring.snappy; these are the distances and the fade lengths.
+  arrive: {
+    tabRise: 10, // pt the content rises on a tab change
+    pushRise: 16, // pt it rises on a push into a /more tool
+    backSlide: 12, // pt it slides in from the left on "back"
+    tabFadeMs: 180,
+    pushFadeMs: 220,
+    reducedMs: 150, // Reduce Motion: fade only (Reanimated's system rule makes it instant)
   },
   // Stagger step (ms) for entrance reveals; cap total so screens never feel slow.
   stagger: 55,

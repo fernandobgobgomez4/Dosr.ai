@@ -2,27 +2,45 @@
 // rendered by the custom root TabBar. The centre "More" button pops the radial
 // tool wheel; see components/TabBar.tsx.
 //
-// Tab switches are INSTANT (11-08). Native bottom-tabs `animation` is the SDK 54
-// freeze regression (expo/expo #39587), and the JS-layer slide we faked in its
-// place started each screen at 70% opacity and 24 px off — Fernando: "I'm down
-// for them to be instant. I just don't want them to look glitchy." With no
-// motion there is nothing for a rapid tap to interrupt. Only the background
-// wrapper stays: it is what stops the nav theme's white scene showing through.
+// Tab switches ARRIVE (E5, his pick C135): native bottom-tabs `animation` is still
+// off (the SDK 54 freeze regression, expo/expo #39587). The old JS slide started
+// each screen at 70% opacity, so the last one showed through ("glitchy"). Now the
+// screen's opaque background is there at once and only its content fades + rises
+// in on top (components/ScreenArrival), so nothing shows through. The background
+// wrapper also stops the nav theme's white scene showing through.
 import React from 'react';
 import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';
 import { MascotCorner } from '../../components/Mascot';
+import { ScreenArrival } from '../../components/ScreenArrival';
 import { RouteErrorFallback } from '../../components/ErrorBoundary';
 import { LEARN_TAB, SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../../lib/featureFlags';
 import { useTheme } from '../../lib/ThemeContext';
 import { HealthSync } from '../../lib/health';
 
+// The root routes that cover the tabs at once (app/_layout.tsx, animation 'none'): back from one, the tab arrives.
+const INSTANT_COVERS = ['more'] as const;
+
 // Wraps every tab screen (via the navigator's screenLayout) in the app
 // background — the navigator's scene container defaults to the nav-theme WHITE.
-function TabScreenBg({ children }: { children: React.ReactNode }) {
+function TabScreenBg({
+  children,
+  navigation,
+  routeKey,
+}: {
+  children: React.ReactNode;
+  navigation: React.ComponentProps<typeof ScreenArrival>['navigation'];
+  routeKey: string;
+}) {
   const { colors } = useTheme();
-  return <View style={{ flex: 1, backgroundColor: colors.bg }}>{children}</View>;
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScreenArrival kind="tab" navigation={navigation} routeKey={routeKey} instantCovers={INSTANT_COVERS}>
+        {children}
+      </ScreenArrival>
+    </View>
+  );
 }
 
 export default function TabsLayout() {
@@ -46,7 +64,11 @@ export default function TabsLayout() {
         // freezeOnBlur (perf, 11-14): attached is cheap, but re-rendering four hidden tabs on
         // every data change was not. Hidden tabs pause and catch up when shown.
         screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg }, freezeOnBlur: true }}
-        screenLayout={({ children }) => <TabScreenBg>{children}</TabScreenBg>}
+        screenLayout={({ children, navigation, route }) => (
+          <TabScreenBg navigation={navigation} routeKey={route.key}>
+            {children}
+          </TabScreenBg>
+        )}
         tabBar={() => null}
       >
         <Tabs.Screen name="index" options={{ title: 'Home' }} />
