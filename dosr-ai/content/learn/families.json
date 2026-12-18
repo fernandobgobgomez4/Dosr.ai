@@ -3,7 +3,7 @@
     "id": "dose",
     "rank": "A",
     "title": "Dose",
-    "blurb": "Mixing a vial, pinning, and staying healthy.",
+    "blurb": "Mixing a vial, giving a shot, and staying healthy.",
     "guided": ["how-to-reconstitute", "how-to-pin", "how-to-pin-im"]
   },
   {
@@ -24,7 +24,7 @@
     "id": "water",
     "rank": "J",
     "title": "Water / Recover",
-    "blurb": "How much to drink, and when to back off.",
+    "blurb": "How much to drink, and when it's too much.",
     "guided": ["why-water-matters", "how-much-water", "too-much-water"]
   }
 ]
