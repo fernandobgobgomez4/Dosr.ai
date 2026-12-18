@@ -342,7 +342,7 @@ function ScanStackModal({ stack, onClose }: { stack: Protocol; onClose: () => vo
 
                 {/* Cycle length. Hidden when nothing could be scanned (C7 #35). */}
                 {analysis.known > 0 && (
-                <ScanSection title="Length commonly described" icon="check" iconColor={colors.cyan}>
+                <ScanSection title="Length commonly described" icon="cal" iconColor={colors.cyan}>
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm, marginBottom: SPACE.xs }}>
                     {/* own geometry: the weeks number never shrinks, and 28 would outweigh the 18pt sheet title */}
                     <Text style={{ fontSize: 24, color: colors.ink, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.72 }}>
