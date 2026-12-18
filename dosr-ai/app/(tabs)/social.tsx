@@ -947,7 +947,8 @@ function TemplatesTab() {
 
   const adopt = (t: CommunityTemplate) => {
     haptic('medium');
-    addProtocol({ name: t.name, items: t.items, startDate: new Date().toISOString() });
+    // E8 (C114): a template never sets a schedule; how often starts empty, set on the stack.
+    addProtocol({ name: t.name, items: t.items.map((it) => ({ ...it, freq: '' })), startDate: new Date().toISOString() });
     setAdopted((s) => new Set([...s, t.id]));
     // Copy-count rules: copying your OWN published stack never counts you as
     // an adopter, and the same user re-copying a template only counts once —
@@ -2205,7 +2206,8 @@ function CreatorSheet({ creator, onClose }: { creator: Creator; onClose: () => v
 
   const adopt = (t: CommunityTemplate) => {
     haptic('medium');
-    addProtocol({ name: t.name, items: t.items, startDate: new Date().toISOString() });
+    // E8 (C114): a template never sets a schedule; how often starts empty, set on the stack.
+    addProtocol({ name: t.name, items: t.items.map((it) => ({ ...it, freq: '' })), startDate: new Date().toISOString() });
     setAdopted((s) => new Set([...s, t.id]));
     setTimeout(
       () =>

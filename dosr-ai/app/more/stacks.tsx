@@ -464,13 +464,36 @@ function TemplatePreviewSheet({
 }: {
   template: ProtocolTemplate;
   onClose: () => void;
-  onAdopt: () => void;
+  /** Their own choices: how often per compound (in template order) and a length in weeks (undefined = ongoing). */
+  onAdopt: (freqs: string[], weeks: number | undefined) => void;
 }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
+  // E8 (C114): nothing prefilled. Each field starts empty; "Commonly used: …" fills it on a tap. Not
+  // "Studies used": these values carry no per-template source (verifier, 12-17), so the chip claims no study.
+  const [freqs, setFreqs] = useState<string[]>(() => template.items.map(() => ''));
+  const [weeks, setWeeks] = useState('');
+  const [ongoing, setOngoing] = useState(false);
+  const ready = freqs.every((f) => !!f);
+  const IS = { ...fieldStyle(colors) };
+  const LS = fieldLabel(colors);
+  const studied = (label: string, on: boolean, onPress: () => void) => (
+    <Pressable
+      onPress={() => {
+        haptic('light');
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`Commonly used: ${label}. Tap to use it.`}
+      hitSlop={4}
+      style={{ alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center', paddingHorizontal: SPACE.md, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: on ? colors.emLine : colors.border, backgroundColor: on ? colors.emDim : colors.card }}
+    >
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: on ? colors.em : colors.mutedHi }}>Commonly used: {label}</Text>
+    </Pressable>
+  );
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }}>
+      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: SCRIM, justifyContent: 'flex-end' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{
@@ -482,7 +505,7 @@ function TemplatePreviewSheet({
             maxHeight: '85%',
           }}
         >
-          <ScrollView contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}>
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: SPACE.lg }} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACE.sm, gap: SPACE.md }}>
               <View style={{ flex: 1 }}>
@@ -525,20 +548,6 @@ function TemplatePreviewSheet({
                   {template.category}
                 </Text>
               </View>
-              <View
-                style={{
-                  backgroundColor: colors.card,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  paddingVertical: SPACE.xs,
-                  paddingHorizontal: SPACE.sm,
-                  borderRadius: 5,
-                }}
-              >
-                <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.57, textTransform: 'uppercase' }}>
-                  {template.weeks ? `${template.weeks} weeks` : 'Ongoing'}
-                </Text>
-              </View>
             </View>
             <Text
               style={{
@@ -553,46 +562,68 @@ function TemplatePreviewSheet({
             >
               Compounds
             </Text>
-            <View style={{ gap: SPACE.sm, marginBottom: SPACE.lg }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 19, color: colors.mutedHi, fontFamily: fonts.regular, marginBottom: SPACE.md }}>
+              You choose how often and how long. Tap what’s commonly used to fill it in, or pick your own. Your dose comes after.
+            </Text>
+            <View style={{ gap: SPACE.md, marginBottom: SPACE.lg }}>
               {template.items.map((it, i) => ( // index key: static list (template items)
                 <View
                   key={i}
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    paddingVertical: SPACE.md,
-                    paddingHorizontal: SPACE.md,
-                    backgroundColor: colors.card,
-                    ...CARD_DEPTH,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: RADIUS.md,
-                  }}
+                  style={{ gap: SPACE.sm, padding: SPACE.md, backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md }}
                 >
-                  <Text
-                    style={{ fontSize: SIZE.sm, color: colors.ink, flexShrink: 1, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: -0.2 }}
-                  >
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, color: colors.ink, fontFamily: fonts.bold, letterSpacing: -0.2 }}>
                     {it.compound}
                   </Text>
-                  <Text style={{ fontSize: SIZE.xs, color: colors.em, fontWeight: '600', fontFamily: fonts.mono }}>
-                    {[it.dose, it.freq].filter(Boolean).join(' · ')}
-                  </Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>How often</Text>
+                  {studied(it.studiedFreq, freqs[i] === it.studiedFreq, () => setFreqs((f) => f.map((v, j) => (j === i ? it.studiedFreq : v))))}
+                  <FreqChips value={freqs[i]} onChange={(v) => setFreqs((f) => f.map((x, j) => (j === i ? v : x)))} />
                 </View>
               ))}
             </View>
+            <View style={{ gap: SPACE.sm, marginBottom: SPACE.lg }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>How long (weeks, optional)</Text>
+              {studied(
+                template.studiedWeeks ? `${template.studiedWeeks} weeks` : 'ongoing',
+                template.studiedWeeks ? weeks === String(template.studiedWeeks) : ongoing,
+                () => {
+                  if (template.studiedWeeks) {
+                    setWeeks(String(template.studiedWeeks));
+                    setOngoing(false);
+                  } else {
+                    setWeeks('');
+                    setOngoing(true);
+                  }
+                },
+              )}
+              <AppTextInput
+                maxLength={3}
+                value={weeks}
+                onChangeText={(v) => {
+                  setWeeks(v.replace(/[^0-9]/g, ''));
+                  setOngoing(false);
+                }}
+                placeholder="Leave blank for ongoing"
+                placeholderTextColor={colors.muted}
+                keyboardType="number-pad"
+                style={IS}
+              />
+            </View>
             <Bounce
-              onPress={onAdopt}
+              onPress={() => {
+                if (!ready) return;
+                onAdopt(freqs, weeks ? parseInt(weeks, 10) || undefined : undefined);
+              }}
+              disabled={!ready}
               haptic={null}
-              style={{ backgroundColor: colors.em, paddingVertical: SPACE.lg, minHeight: 52, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' }}
+              style={{ backgroundColor: ready ? colors.em : colors.sub, paddingVertical: SPACE.lg, minHeight: 52, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.13 }}>
-                Adopt this template
+              <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: ready ? onAccent : colors.mutedHi, letterSpacing: -0.13 }}>
+                {ready ? 'Adopt this template' : 'Choose how often for each'}
               </Text>
             </Bounce>
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -1648,17 +1679,19 @@ function StacksInner() {
       )}
       {showTemplate && (
         <TemplatePreviewSheet
+          key={showTemplate.id}
           template={showTemplate}
           onClose={() => setShowTemplate(null)}
-          onAdopt={() => {
+          onAdopt={(freqs, weeks) => {
             if (stackCapBlocked()) {
               setShowTemplate(null);
               return;
             }
+            // E8 (C114): only what they chose; no dose (they add it), no schedule from the template.
             addProtocol({
               name: showTemplate.name,
-              items: showTemplate.items,
-              weeks: showTemplate.weeks ?? undefined,
+              items: showTemplate.items.map((it, i) => ({ compound: it.compound, dose: '', freq: freqs[i] })),
+              weeks,
               startDate: new Date().toISOString(),
             } as Omit<Protocol, 'id'>);
             win.milestone({ title: 'Template added!', icon: 'dna', pose: 'cheering' });
