@@ -6,7 +6,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { familyOf } from '../../lib/learn/families';
 import { haptic } from '../../lib/haptics';
 import { useLiftSessions, useFoodLogs, useDoses } from '../../lib/AppDataContext';
 import { useWater } from '../../lib/water';
@@ -44,7 +45,7 @@ export function GuideLesson({ id }: { id: string }) {
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowTitle, { color: colors.ink }]} numberOfLines={2}>{lesson.title}</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowSub, { color: colors.mutedHi }]}>Today&apos;s lesson · {lesson.minutes} min</Text>
       </View>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.go, { color: colors.em }]}>Open ›</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.go, { color: partColors()[familyOf(lesson)] }]}>Open ›</Text>
     </Pressable>
   );
 }

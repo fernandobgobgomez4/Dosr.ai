@@ -7,7 +7,7 @@ import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useStack } from '../../lib/AppDataContext';
 import { ROUTE_DIFF, routeInfo } from '../../lib/routeInfo';
@@ -75,8 +75,8 @@ export function RouteNote({ compound, onLeave }: { compound: string; onLeave?: (
               accessibilityRole="button"
               style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 44 }}
             >
-              <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.em }}>{l.title}</Text>
-              <Icon name="chevR" size={12} color={colors.em} />
+              <Text style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: partColors().dose }}>{l.title}</Text>
+              <Icon name="chevR" size={12} color={partColors().dose} />
             </Pressable>
           ))}
         </View>

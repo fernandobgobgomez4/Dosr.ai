@@ -6,7 +6,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useLessons } from '../../lib/learn/content';
 import { familyById, nextGuided } from '../../lib/learn/families';
@@ -45,7 +45,7 @@ export function FamilyLessonRow({ family, onLeave, style }: { family: Family; on
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.ink }]} numberOfLines={2}>{lesson.title}</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sub, { color: colors.mutedHi }]}>{lesson.minutes} min</Text>
       </View>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.go, { color: colors.em }]}>Open ›</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.go, { color: partColors()[family] }]}>Open ›</Text>
     </Pressable>
   );
 }

@@ -42,7 +42,7 @@ import { getStudyDosing } from '../../lib/studyDosing';
 import { StudyDosing } from '../../components/library/StudyDosing';
 import { haptic } from '../../lib/haptics';
 import { confirm } from '../../lib/dialogs';
-import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
+import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 
 import { Icon, type IconName } from '../../components/Icon';
@@ -828,7 +828,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
         {trail.length > 0 && (
           <Animated.View entering={FadeIn.duration(MOTION.duration.base).delay(270)}>
             {sectionHeader('Learn', cmcol, 'book')}
-            <LessonTrail lessons={trail} held={isHeld} />
+            <LessonTrail lessons={trail} held={isHeld} tint={partColors().dose} />
           </Animated.View>
         )}
 
