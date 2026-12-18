@@ -37,7 +37,7 @@ import { useAppData } from '../lib/AppDataContext';
 import { haptic } from '../lib/haptics';
 import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
 import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
-import { setKumaCorner, takeKumaLanding } from '../lib/flood';
+import { KUMA_ENTRANCE, setKumaCorner, takeKumaLanding } from '../lib/flood';
 import { useTourFlags } from '../lib/tourFlags';
 import { SOCIAL_ENABLED } from '../lib/featureFlags';
 import { fonts, SPACE } from '../lib/theme';
@@ -508,7 +508,8 @@ export function MascotCorner() {
           onAsk={() => {
             setSheet(false);
             if (!coachFound) setCoachFound(true);
-            router.push('/more/assistant');
+            if (KUMA_ENTRANCE === 'takeoff') router.push({ pathname: '/more/assistant', params: { from: 'panda' } });
+            else router.push('/more/assistant');
           }}
         />
       )}

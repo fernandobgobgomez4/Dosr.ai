@@ -7,6 +7,13 @@ import { MOTION } from './motion';
 
 export type FloodPoint = { x: number; y: number };
 
+/**
+ * How Kuma's chat opens from his sheet. 'fill' (E5, C135): the flood out of "Ask Kuma" and the drain back.
+ * 'takeoff' = the 10-29 entrance (components/PandaTakeoff: the chat rises with him riding its edge,
+ * back is instant). One switch, so either can come back without touching the screens.
+ */
+export const KUMA_ENTRANCE: 'fill' | 'takeoff' = 'fill';
+
 // The root host's state: progress 0 (gone) → 1 (the whole screen), and the point it fills from.
 export const rootFlood = {
   p: makeMutable(0),

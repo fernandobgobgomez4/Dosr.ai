@@ -34,7 +34,7 @@ import { useMascot } from './Mascot';
 import { useGymLive } from '../lib/gymSession';
 import { useSheetView } from '../lib/analytics';
 import { FloodCircle } from './Flood';
-import { fillThen } from '../lib/flood';
+import { fillThen, KUMA_ENTRANCE } from '../lib/flood';
 
 const PROUD = require('../assets/mascot/proud.png');
 const CLOSET_KEY = 'kumaCloset';
@@ -630,7 +630,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
     haptic('light');
     if (asking.current) return;
     asking.current = true;
-    if (reduced || !askRef.current) {
+    if (reduced || KUMA_ENTRANCE !== 'fill' || !askRef.current) {
       onAsk();
       return;
     }
