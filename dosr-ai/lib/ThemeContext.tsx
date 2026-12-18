@@ -11,9 +11,10 @@ import { usePersistentState } from './storage';
 import { setAppIconForAccent } from './appIcon';
 import { setNotifyAccent } from './notifyBudget';
 import {
-  C,
   ACCENTS,
+  ACCENTS_PAPER,
   THEMES,
+  onAccentFor,
   PICKABLE_THEMES,
   setPartAccent,
   partAccents,
@@ -91,7 +92,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [themeHydrated, themeKey, setThemeKeyRaw]);
 
   const value = useMemo<ThemeContextValue>(() => {
-    const accent = ACCENTS[accentKey] ?? ACCENTS[DEFAULT_ACCENT];
+    // Paper wears its own darker version of each accent (none of it is pickable until 1.1.2).
+    const accent = (themeKey === 'paper' ? ACCENTS_PAPER[accentKey] : undefined) ?? ACCENTS[accentKey] ?? ACCENTS[DEFAULT_ACCENT];
     // Notifications wear the accent too. Set while rendering (not in an effect) so it is in place
     // before any child effect schedules a notification on launch.
     setNotifyAccent(accent.hi);
@@ -99,14 +101,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // while rendering, not in an effect, so it is in place before any child renders.
     setPartAccent(accentKey);
     const theme = THEMES[themeKey] ?? THEMES.dark;
-    // Resolved palette: base tokens, with theme surfaces and accent-driven
-    // emerald tokens overridden.
+    // Resolved palette: the look's whole palette (D5 batch 1; Dark's is C), with the
+    // accent-driven emerald tokens and the ink on them overridden.
     const colors: Palette = {
-      ...C,
-      bg: theme.bg,
-      surface: theme.surface,
-      card: theme.card,
-      text: theme.text,
+      ...theme.palette,
+      onAccent: onAccentFor(accent.base, theme.palette),
       em: accent.base,
       emHi: accent.hi,
       emGlow: accent.glow,
@@ -149,7 +148,7 @@ export function PartScope({ part, children }: { part: ScopePart; children: React
   const neutral = useContext(NeutralContext) ?? parent; // a nested scope keeps the user's accent as neutral
   const value = useMemo<ThemeContextValue>(() => {
     const a = ACCENTS[partAccents()[part]];
-    return { ...parent, accent: a, colors: { ...parent.colors, em: a.base, emHi: a.hi, emGlow: a.glow, emDim: a.dim, emLine: a.line } };
+    return { ...parent, accent: a, colors: { ...parent.colors, onAccent: onAccentFor(a.base, parent.colors), em: a.base, emHi: a.hi, emGlow: a.glow, emDim: a.dim, emLine: a.line } };
   }, [parent, part]);
   return (
     <NeutralContext.Provider value={neutral}>
