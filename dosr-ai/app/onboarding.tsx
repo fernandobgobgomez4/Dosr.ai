@@ -100,7 +100,7 @@ import { SavePlanSheet } from '../components/onboarding/SavePlanSheet';
 import { LogModal } from '../components/LogModal';
 import { useCelebrate } from '../components/Celebration';
 import { useFirstDosePaywall } from '../lib/useFirstDosePaywall';
-import { carrySignedOutLogs } from '../lib/signedOutLogs';
+import { carrySignedOutLogs, markSignedOutRun } from '../lib/signedOutLogs';
 import { useSheetComing } from '../lib/sheetComing';
 import { useAutoPaywallBudget } from '../lib/autoPaywall';
 import type { Dose } from '../lib/streak';
@@ -935,8 +935,9 @@ export default function Onboarding() {
     // server flag, so any body or stack already on the account counts too. (Not the phone's own
     // onboarded flag: on an upgraded phone it can carry over to a brand-new account.)
     const existing = session?.user?.user_metadata?.onboarded === true || !!demographics || protocols.length > 0;
-    // A log made signed out (on Your plan, now or before a relaunch) joins whichever account this is,
-    // new or existing. Decided from what's stored, so it survives an app kill; empty = no-op.
+    // A log made signed out on Your plan (this run, also before a relaunch) joins whichever account
+    // this is, new or existing. Decided from the stored run mark, so it survives an app kill; no mark =
+    // no-op, and older signed-out history on the phone is never carried (C134).
     if (carriedFor.current !== localId) {
       carriedFor.current = localId;
       void carrySignedOutLogs(localId);
@@ -1633,7 +1634,9 @@ export default function Onboarding() {
     else proOffer.deferUntilFirstLog();
     setLogSource('onboarding');
     track('onboarding_first_log_opened', { card: firstKey });
-    setFirstLog('open');
+    // Signed out: note what the bucket already holds, so the claim carries only this run's log (C134).
+    if (localId) setFirstLog('open');
+    else void markSignedOutRun().then(() => setFirstLog('open'), () => setFirstLog('open'));
   };
   const closeFirstLog = (logged?: boolean) => {
     setTimeout(() => {

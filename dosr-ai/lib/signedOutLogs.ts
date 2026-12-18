@@ -2,8 +2,8 @@
 // while they may still be signed out, so the dose, meal, set or glass lands in the signed-out bucket
 // (scopedKey(base, '') = `${base}:_none`, lib/localUserId.ts). When "Save your plan" lands an account
 // (Apple, Google, email, or "Not now"'s anonymous one), onboarding's claim calls carrySignedOutLogs:
-// every log in the signed-out bucket joins the account's own, merged by id, then the signed-out copy
-// is forgotten. Nothing is lost (an account that already finished onboarding keeps its data AND gets
+// the logs made during this run (C134: never older signed-out history) join the account's own, merged
+// by id, then leave the signed-out bucket. Nothing is lost (an account that already finished onboarding keeps its data AND gets
 // the log) and nothing is doubled (an id already on the account is skipped, so a second run is a no-op).
 //
 // The one-time flags the first log spends travel with it, so the account doesn't replay them: the
@@ -27,23 +27,39 @@ const LISTS = ['nutritionCustomFoods', 'customExercises', 'doses', 'siteLogs', '
 
 type Seen = { done: Record<string, string> };
 
-/** True when the signed-out bucket holds any log (so a claim knows there's something to carry). */
-export async function hasSignedOutLogs(): Promise<boolean> {
-  for (const k of LISTS) if ((await readPersistentValue<WithId[]>(scopedKey(k, ''), [])).length) return true;
+// This run's mark (C134, 12-18): only logs made during THIS onboarding run are carried. On a phone with
+// older signed-out history (the pre-anonymous "Not now", C92) that history stays where it is, so on a
+// shared phone one person's logs never land in another's account. The mark is what the signed-out
+// bucket already held when Your plan's log sheet first opened; anything not in it is this run's.
+const RUN_KEY = 'signedOutRun';
+type RunMark = { lists: Record<string, string[]>; water: number[] };
+
+/** Note what the signed-out bucket holds before this run's first log (kept across a relaunch: the
+ *  first mark wins until a claim carries it). Resolve before opening the sheet. */
+export async function markSignedOutRun(): Promise<void> {
+  const key = scopedKey(RUN_KEY, '');
+  if (await readPersistentValue<RunMark | null>(key, null)) return;
+  const lists: Record<string, string[]> = {};
+  for (const k of LISTS) lists[k] = (await readPersistentValue<WithId[]>(scopedKey(k, ''), [])).map((r) => String(r.id));
   const day = await readPersistentValue<WaterDay>(scopedKey(WATER_KEYS.day, ''), EMPTY_WATER_DAY);
-  return day.date === localDateStr() && day.entries.length > 0;
+  const water = day.date === localDateStr() ? day.entries.map((e) => e.t) : [];
+  updatePersistentValue<RunMark | null>(key, () => ({ lists, water }), null);
+  await flushPersistentWrites();
 }
 
 /**
- * Move the signed-out bucket's logs (and the first-log flags) onto account `toId`. Each account key is
+ * Move this run's signed-out logs (and the first-log flags) onto account `toId`. Each account key is
  * read before it's written, so a key no screen has loaded yet is merged with what's on disk, never
- * overwritten. The signed-out copy is forgotten only once the account's copy is on disk. Safe to call
- * twice, and a no-op when the bucket is empty or `toId` is '' (no account).
+ * overwritten. The signed-out copy loses this run's rows only once the account's copy is on disk. Safe
+ * to call twice, and a no-op with no run mark or when `toId` is '' (no account).
  */
 export async function carrySignedOutLogs(toId: string): Promise<void> {
-  if (!toId || !(await hasSignedOutLogs())) return;
+  if (!toId) return;
+  const mark = await readPersistentValue<RunMark | null>(scopedKey(RUN_KEY, ''), null);
+  if (!mark) return;
   const from = (k: string) => scopedKey(k, '');
   const to = (k: string) => scopedKey(k, toId);
+  const before = (k: string) => new Set(mark.lists[k] ?? []);
 
   // The flags first: the moment a carried meal or set appears on the account, the milestone moments
   // and the Pro sheet already know it was spent, so neither plays twice. A "spent" one stays spent
@@ -75,7 +91,8 @@ export async function carrySignedOutLogs(toId: string): Promise<void> {
   }
 
   for (const k of LISTS) {
-    const theirs = await readPersistentValue<WithId[]>(from(k), []);
+    const old = before(k);
+    const theirs = (await readPersistentValue<WithId[]>(from(k), [])).filter((r) => !old.has(String(r.id)));
     if (!theirs.length) continue;
     await readPersistentValue<WithId[]>(to(k), []);
     updatePersistentValue<WithId[]>(to(k), (prev) => mergeById(prev ?? [], theirs), []);
@@ -83,7 +100,9 @@ export async function carrySignedOutLogs(toId: string): Promise<void> {
   // Water: today's entries, and the count the rest of the app reads (AppDataContext 'water'), worked out
   // again from the merged entries so it matches them.
   const today = localDateStr();
-  const outDay = await readPersistentValue<WaterDay>(from(WATER_KEYS.day), EMPTY_WATER_DAY);
+  const oldWater = new Set(mark.water);
+  const bucketDay = await readPersistentValue<WaterDay>(from(WATER_KEYS.day), EMPTY_WATER_DAY);
+  const outDay: WaterDay = { ...bucketDay, entries: bucketDay.entries.filter((e) => !oldWater.has(e.t)) };
   if (outDay.date === today && outDay.entries.length) {
     const acctDay = await readPersistentValue<WaterDay>(to(WATER_KEYS.day), EMPTY_WATER_DAY);
     const plan = await readPersistentValue<WaterPlan>(to(WATER_KEYS.plan), WATER_DEFAULT_PLAN);
@@ -106,13 +125,25 @@ export async function carrySignedOutLogs(toId: string): Promise<void> {
     updatePersistentValue<number>(to('water'), () => cups, 0);
   }
 
-  // The signed-out copy is forgotten, so the next person to onboard signed out on this phone starts
-  // clean, but only once the account's copy is on disk: a kill in between leaves both, and the next
-  // claim merges again by id (nothing doubled). A failed write keeps the signed-out copy too.
+  // Once the account's copy is on disk, the signed-out bucket goes back to what it held before this
+  // run (older history untouched), and the mark and the run's flags go. A kill in between leaves the
+  // mark and the rows, and the next claim merges again by id (nothing doubled). A failed write keeps
+  // everything.
   if (!(await flushPersistentWrites())) return;
+  const gone: string[] = [];
+  for (const k of LISTS) {
+    const old = before(k);
+    const left = (await readPersistentValue<WithId[]>(from(k), [])).filter((r) => old.has(String(r.id)));
+    if (left.length) updatePersistentValue<WithId[]>(from(k), () => left, []);
+    else gone.push(from(k));
+  }
+  const dayLeft = bucketDay.entries.filter((e) => oldWater.has(e.t));
+  if (dayLeft.length) updatePersistentValue<WaterDay>(from(WATER_KEYS.day), () => ({ ...bucketDay, entries: dayLeft }), EMPTY_WATER_DAY);
+  else gone.push(from(WATER_KEYS.day), from('water'), from('waterDate'));
   forgetPersistentKeys([
-    ...LISTS.map(from), from(WATER_KEYS.day), from('water'), from('waterDate'),
+    ...gone, from(RUN_KEY),
     from('onboardingPaywallShown'), from('firstDosePaywallShown'), from('onboardingPaywallAfterLogAt'),
     from('autoPaywallDay'), from('milestones'),
   ]);
+  await flushPersistentWrites();
 }
