@@ -69,6 +69,8 @@ export const MOTION = {
     tabFadeMs: 180,
     pushFadeMs: 220,
     reducedMs: 150, // Reduce Motion: fade only (Reanimated's system rule makes it instant)
+    fillMs: 460, // the flood filling the screen out from a point (lib/flood), out-cubic
+    drainMs: 320, // and draining back into one, in-cubic
   },
   // Stagger step (ms) for entrance reveals; cap total so screens never feel slow.
   stagger: 55,

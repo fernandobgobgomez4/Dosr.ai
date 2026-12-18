@@ -765,6 +765,7 @@ export function Sheet({
   footer,
   surface,
   backdrop,
+  overlay,
 }: {
   children: React.ReactNode;
   onClose: () => void;
@@ -773,6 +774,8 @@ export function Sheet({
   footer?: React.ReactNode;
   surface?: string;
   backdrop?: React.ReactNode;
+  /** A full-cover layer drawn over everything inside the same Modal (iOS won't stack a second Modal). */
+  overlay?: React.ReactNode;
 }) {
   const k = useKit();
   const drag = useSheetDrag(onClose);
@@ -800,6 +803,7 @@ export function Sheet({
           </KeyboardRoom>
         </View>
       </SheetKeyboard>
+      {overlay}
       </SheetRoot>
     </Modal>
   );
