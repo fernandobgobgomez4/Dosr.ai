@@ -1,5 +1,5 @@
 // Activation rules (D7, his C119, 12-17): run with `npx sucrase-node lib/activation.check.ts`.
-import { dueActivations, dayGap } from './activationRules';
+import { dueActivations, dayGap, installAtOf, madeDay } from './activationRules';
 let failed = 0;
 const ok = (name: string, cond: boolean, got: unknown = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${name} ${cond ? '' : `(got ${got})`}`); if (!cond) failed++; };
 const at = (day: string, hh = 9) => new Date(`${day}T${String(hh).padStart(2, '0')}:00:00`).getTime();
@@ -24,4 +24,9 @@ ok('setup: next-morning log inside 24h counts', run(['2026-12-18'], '2026-12-18'
 ok('setup: reminder after 24h does not', !run(['2026-12-17'], '2026-12-18', install + 25 * H).includes('activated_setup'));
 ok('setup: no log, no setup', !run([], '2026-12-17', install + H).includes('activated_setup'));
 ok('setup: first log 2 days later does not', !run(['2026-12-19'], '2026-12-19', install + H).includes('activated_setup'));
+ok('install ignores log dates: min of account, onboarding, first seen', installAtOf(install + 5 * H, install, NaN) === install);
+ok('install with no account date: first seen', installAtOf(install, NaN, NaN) === install);
+ok('a back-dated dose counts on the day it was made', madeDay(at('2026-12-18', 10), '2026-12-11') === '2026-12-18');
+ok('a log with no stamp in its id uses its date', madeDay('abc', '2026-12-18') === '2026-12-18');
+ok('setup: reminder 13h after an 8 pm install counts', run(['2026-12-18'], '2026-12-18', install + 13 * H).includes('activated_setup'));
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); } else console.log('\nall activation checks pass');

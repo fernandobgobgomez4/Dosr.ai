@@ -17,6 +17,7 @@ import { localDateStr } from '../dates';
 import { INTRO_ID, TERMS } from './content';
 import { checkCondition } from './triggers';
 import { track } from '../analytics';
+import { familyOf } from './families';
 import type { Condition, Lesson } from './types';
 
 export type LearnProgress = {
@@ -76,7 +77,8 @@ export function useLearnProgress() {
     (lesson: Lesson) => {
       if (hydrated && !readRef.current[lesson.id] && lesson.id !== INTRO_ID) {
         readRef.current = { ...readRef.current, [lesson.id]: 'now' };
-        track('lesson_completed', { lesson: lesson.id, has_action: !!(lesson.action || lesson.doneWhen) });
+        // Its home (dose / lift / food / water), never its id: an id like 'how-to-pin-im' would say what they take.
+        track('lesson_completed', { family: familyOf(lesson), has_action: !!(lesson.action || lesson.doneWhen) });
       }
       setProgress((prev) => {
         const cur = { ...EMPTY, ...prev };

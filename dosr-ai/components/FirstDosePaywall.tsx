@@ -358,7 +358,7 @@ function FirstDosePaywallSheet({
               }}
             >
               {stepped
-                ? (trialPlansLine(pw.trialOn, days, chargeDay)?.lead ?? `Cancel before ${chargeDay} and you pay nothing.`)
+                ? (trialPlansLine(pw.trialOn, days, chargeDay)?.lead ?? 'Cancel anytime in your store settings.')
                 : onboarding
                   ? 'Everything below works on your plan from today.'
                   : 'Free keeps every entry. Pro adds Progress, bloodwork, more Kuma messages and more photo logs.'}

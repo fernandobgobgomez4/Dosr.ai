@@ -48,3 +48,17 @@ export function dueActivations({ installAt, logDays, reminderAt, now, fired }: A
   return out;
 }
 
+
+/**
+ * The install moment: the earliest of the account's creation, onboarding's open date and the first time
+ * this phone saw the account. Never a log's date: Log Dose can back-date, which would drag day 0 back.
+ */
+export function installAtOf(firstSeen: number, createdAt: number, openedAt: number): number {
+  return Math.min(...[firstSeen, createdAt, openedAt].filter(Number.isFinite));
+}
+
+/** The local day a log was MADE: the 13-digit ms stamp in its id when it has one, else the day it is filed under. */
+export function madeDay(id: string | number, date: string): string {
+  const ms = Number(/\d{13}/.exec(String(id))?.[0] ?? 0);
+  return ms ? localDateStr(new Date(ms)) : date.slice(0, 10);
+}

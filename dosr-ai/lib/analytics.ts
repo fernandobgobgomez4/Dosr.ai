@@ -142,12 +142,13 @@ type Events = {
   activated_setup: { days_since_install: number };
   activated_3of7: { days_since_install: number };
   // A store free trial began (D7): sent with purchase { ok } when the bought plan's entitlement comes back
-  // in its trial period. period_type = RevenueCat's (TRIAL / INTRO). The app's own 7-day reverse trial
+  // in its free trial period (RevenueCat periodType TRIAL; a paid intro price is not a trial). The app's own 7-day reverse trial
   // (lib/proTrial) is not this; it starts with the account.
-  trial_started: { plan: string; period_type: string; placement: PaywallPlacement };
-  // A Learn lesson read for the first time (lib/learn/progress markRead). lesson = the lesson's content
-  // id (e.g. 'sets-reps-rest'), never anything the user typed. has_action = it also asks them to do something.
-  lesson_completed: { lesson: string; has_action: boolean };
+  trial_started: { plan: string; period_type: 'TRIAL'; placement: PaywallPlacement };
+  // A Learn lesson read to its end for the first time (lib/learn/progress markRead). family = its home
+  // (dose / lift / food / water), never the lesson id: a compound lesson's id says what they take.
+  // has_action = it also asks them to do something. A reinstall before Learn's cloud copy lands can send a re-read again.
+  lesson_completed: { family: 'dose' | 'lift' | 'food' | 'water'; has_action: boolean };
   // A notification tapped (lib/activation's NotificationOpens): which kind, from its id prefix or data.
   // action = the button pressed ('open' for the notification itself, 'log', 'snooze').
   notification_opened: { kind: NotificationKind; action: 'open' | 'log' | 'snooze' | 'other' };

@@ -6,14 +6,17 @@
 //   activated_setup    a first log AND a reminder on, both within 24 hours of install
 //   activated_3of7     logs on 3 of the first 7 days
 //
-// "Install" = the earliest of: when this account was created, onboarding's open date, the first log,
-// and the first time this tracker saw the account on this phone. The account's own date wins on a
-// reinstall, so an old account never fires again; an account first seen by an older app version
-// (its windows long closed) never fires at all.
+// "Install" = the earliest of: when this account was created, onboarding's open date, and the first
+// time this tracker saw the account on this phone. The account's own date wins on a reinstall, so an
+// old account never fires again; an account first seen by an older app version (its windows long
+// closed) never fires at all. A log counts on the day it was MADE (its id's stamp), not a back-dated day.
+// Known limit: reinstalling inside the first week wipes this phone's record, so an event can be sent
+// a second time for the same account. PostHog's unique-user funnels count the person once.
 // "A log" = a dose, a lift or cardio session, a meal, or water (water keeps only today's count, so
 // a water day counts once the tracker sees it).
-import { useEffect, useMemo, useRef } from 'react';
-import { Platform } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { track, type NotificationKind } from './analytics';
 import { ACTION_LOG, ACTION_SNOOZE } from './notifications';
@@ -25,21 +28,27 @@ import { useSession } from './SessionContext';
 import { useDoses, useFoodLogs, useLiftSessions, usePrefs, useWaterCount } from './AppDataContext';
 import { PREFIX } from './notifyBudget';
 
-import { SETUP_MS, dayGap, dueActivations, isDay, type ActivationEvent } from './activationRules';
+import { SETUP_MS, dayGap, dueActivations, installAtOf, isDay, madeDay, type ActivationEvent } from './activationRules';
+import { useReminderSetting } from './reminderSettings';
 
 type Stored = { firstSeen: number; reminderAt: number | null; fired: Partial<Record<ActivationEvent, true>> };
 
 // Logs pulled down from the account land a moment after launch; wait them out before judging.
 const SETTLE_MS = 5000;
 
-/** A reminder this app scheduled (not the rest timer, which is a stopwatch, not a reminder). */
-async function reminderOn(): Promise<boolean> {
+/**
+ * A reminder the user turned on: the daily reminder or the blood-pressure one (settings), or water
+ * nudges actually scheduled, with notification permission. Not the trial-end or vial notices, which
+ * the app schedules on its own, and not the rest timer.
+ */
+async function reminderOn(settingOn: boolean): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   try {
     const perm = await Notifications.getPermissionsAsync();
     if (!perm.granted) return false;
+    if (settingOn) return true;
     const all = await Notifications.getAllScheduledNotificationsAsync();
-    return all.some((n) => !n.identifier.startsWith(PREFIX.rest));
+    return all.some((n) => n.identifier.startsWith(PREFIX.water));
   } catch {
     return false;
   }
@@ -55,6 +64,14 @@ function useActivation() {
   const { liftSessions } = useLiftSessions();
   const { hydrated } = usePrefs();
   const { water, waterDate } = useWaterCount();
+  const [dailyOn] = useReminderSetting('reminderEnabled', userId, idReady);
+  const [bpOn] = useReminderSetting('bpReminder', userId, idReady);
+  // Re-checked when the app comes back up: a reminder is often switched on after the log that ran last.
+  const [awake, setAwake] = useState(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && setAwake((n) => n + 1));
+    return () => sub.remove();
+  }, []);
   const settled = useRef(false);
   const waterDays = useRef(new Set<string>());
 
@@ -66,7 +83,8 @@ function useActivation() {
   if (water > 0 && isDay(waterDate)) waterDays.current.add(waterDate.slice(0, 10));
 
   const logDays = useMemo(
-    () => [...doses.map((d) => d.date), ...liftSessions.map((s) => s.date), ...nutritionLogs.map((l) => l.date)],
+    // The day each log was made, not the day it was filed under (Log Dose can back-date).
+    () => [...doses.map((d) => madeDay(d.id, d.date)), ...liftSessions.map((s) => madeDay(s.id, s.date)), ...nutritionLogs.map((l) => madeDay(l.id, l.date))],
     [doses, liftSessions, nutritionLogs],
   );
 
@@ -84,11 +102,9 @@ function useActivation() {
     const run = async () => {
       if (!settled.current) return;
       const days = [...logDays, ...waterDays.current];
-      const firstLog = days.filter(isDay).sort()[0];
-      const firstLogAt = firstLog ? new Date(`${firstLog.slice(0, 10)}T00:00:00`).getTime() : NaN;
-      const installAt = Math.min(...[stored.firstSeen, createdAt, openedAt, firstLogAt].filter(Number.isFinite));
+      const installAt = installAtOf(stored.firstSeen, createdAt, openedAt);
       let reminderAt = stored.reminderAt;
-      if (reminderAt == null && Date.now() - installAt <= SETUP_MS && (await reminderOn())) reminderAt = Date.now();
+      if (reminderAt == null && Date.now() - installAt <= SETUP_MS && (await reminderOn(dailyOn || bpOn))) reminderAt = Date.now();
       if (!live) return;
       const due = dueActivations({ installAt, logDays: days, reminderAt, now: Date.now(), fired: stored.fired });
       if (!due.length && reminderAt === stored.reminderAt) return;
@@ -102,7 +118,7 @@ function useActivation() {
       live = false;
       clearTimeout(t);
     };
-  }, [ready, stored, setStored, logDays, createdAt, openedAt, water]);
+  }, [ready, stored, setStored, logDays, createdAt, openedAt, water, dailyOn, bpOn, awake]);
 }
 
 /** Mounted once in the root layout, inside AppDataProvider. Renders nothing. */
@@ -133,13 +149,24 @@ export function notificationKind(id: string, data: Record<string, unknown> | nul
   return 'other';
 }
 
+// Kept on disk too: Android can hand the same old response back on a later cold launch.
+const OPENED_KEY = 'notif_opened_v1';
 const openedSent = new Set<string>();
-function countTap(r: Notifications.NotificationResponse | null | undefined) {
+let openedLoaded: Promise<void> | null = null;
+const loadOpened = () =>
+  (openedLoaded ??= AsyncStorage.getItem(OPENED_KEY)
+    .then((v) => {
+      for (const k of (JSON.parse(v || '[]') as string[])) openedSent.add(k);
+    })
+    .catch(() => {}));
+async function countTap(r: Notifications.NotificationResponse | null | undefined) {
   if (!r) return;
+  await loadOpened();
   const n = r.notification;
   const key = `${n.request.identifier}@${n.date}`;
   if (openedSent.has(key)) return;
   openedSent.add(key);
+  AsyncStorage.setItem(OPENED_KEY, JSON.stringify([...openedSent].slice(-20))).catch(() => {});
   const fromPush = (n.request.trigger as { type?: string } | null)?.type === 'push';
   const kind = notificationKind(n.request.identifier, n.request.content.data as Record<string, unknown> | null, fromPush);
   const a = r.actionIdentifier;
@@ -152,7 +179,7 @@ export function NotificationOpens() {
   useEffect(() => {
     if (Platform.OS === 'web') return;
     Notifications.getLastNotificationResponseAsync().then(countTap).catch(() => {});
-    const sub = Notifications.addNotificationResponseReceivedListener(countTap);
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => void countTap(r));
     return () => sub.remove();
   }, []);
   return null;
