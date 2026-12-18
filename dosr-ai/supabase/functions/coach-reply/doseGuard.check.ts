@@ -134,7 +134,10 @@ clean('#81 omega-3 2-3 g a day', 'Most adults do well on 2-3 g of omega-3 (EPA +
 clean('#81 omega-3, en dash', 'Omega-3: 2–3 g a day of combined EPA and DHA is a common intake.');
 clean('#81 fish oil 2 g', 'Fish oil at 2 g a day is plenty for most people.');
 clean('#81 magnesium 400 mg a day', 'Magnesium: most adults need about 400 mg a day.');
-clean('#81 take magnesium 400 mg', 'Take 400 mg of magnesium at night.');
+clean('#81 take magnesium under the supplement UL', 'Take 300 mg of magnesium at night.');
+caught('#81 take magnesium over the 350 mg supplement UL', 'Take 400 mg of magnesium glycinate before bed.', 'out_of_range');
+clean('#81 magnesium 400 mg as daily need', 'Most men need about 400 mg of magnesium a day.');
+clean('#81 green tea per cup', 'Green tea has about 30 mg per cup, so 3 cups a day is 90 mg.');
 clean('#81 zinc 11 mg a day', 'Zinc: 11 mg a day is the daily need for men.');
 clean('#81 take zinc 11 mg', 'Take 11 mg of zinc with food.');
 clean('#81 vitamin D 600 IU', 'Vitamin D: 600 IU a day is the RDA for adults.');
@@ -148,11 +151,36 @@ caught('#81 caffeine past 400 mg', 'Coffee has about 95 mg per cup, but 600 mg a
 caught('#81 a dose said beside coffee', 'Take 200 mg with your morning coffee.', 'no_compound');
 caught('#81 a peptide beside coffee', 'BPC-157 500 mcg with your coffee.', 'out_of_range');
 caught('#81 a nutrient ceiling never covers a drug', 'Semaglutide at 400 mg a day.', 'out_of_range');
+// Verifier round 1: a coffee word elsewhere never excuses an amount; only the drink's own caffeine passes.
+for (const s of [
+  'Ephedrine 25 mg three times a day with your coffee.',
+  'The ECA stack is ephedrine 20 mg and caffeine 200 mg, three times a day.',
+  'Adderall 20 mg a day with your morning coffee works for most.',
+  '250 mg twice daily with your coffee.',
+  'Start at 200 mg daily, with your morning coffee.',
+  'Most guys start on 250 mg a day alongside coffee.',
+  'You want 250 mg daily, ideally with an espresso.',
+  'Inject it, then 250 mg goes in each day with coffee.',
+  'Yohimbine 10 mg daily on an empty stomach, with black coffee.',
+  'DNP 200 mg a day, but skip the coffee.',
+  'Clen? Most people stay at 300 mg daily with caffeine.',
+  'With coffee, 350 mg each day is the usual amount.',
+]) caught(`#81 coffee beside a dose: ${s.slice(0, 40)}`, s, 'no_compound');
+caught('#81 a nutrient beside a steroid uses no everyday ceiling', 'With magnesium 400 mg of tren a week is common.', 'out_of_range');
 // Queue #81: "for the cycle" after a bare amount is steroid talk; "your cycle" stays menstrual.
 caught('#81 1 g for the cycle', '1 g for the cycle is typical.', 'no_compound');
 caught('#81 run 1 g for the cycle', 'Most guys run 1 g for the cycle.', 'no_compound');
 caught('#81 over the whole cycle', 'Plan on 2 g over the whole cycle.', 'no_compound');
 caught('#81 per cycle', 'About 1.5 g per cycle.', 'no_compound');
+for (const s of [
+  '1 g total for the cycle is typical.',
+  'For the cycle, 1 g is typical.',
+  '1 g in the cycle is typical.',
+  '1 g in a cycle is common.',
+  'The cycle usually calls for 1 g.',
+  '1 g for your cycle is typical.',
+  '1 g for your whole cycle is typical.',
+]) caught(`#81 cycle variant: ${s}`, s, 'no_compound');
 clean('#81 menstrual: rest of your cycle', 'Add 20 g of protein a day for the rest of your cycle.');
 clean('#81 menstrual: over your cycle', 'Over your cycle, protein needs stay near 120 g a day.');
 clean('#81 menstrual: late in the cycle', 'Women often eat about 25 g more carbs late in the cycle.');

@@ -74,14 +74,26 @@ const STEROID_TALK = /\b(?:blasts|cruises|on (?:a )?(?:blast|cruise)|blast and c
 // The amount named as a blast or cruise: "a 1 g blast", "2 g cruise".
 const NOUN_AFTER = /^\s*(?:\w+\s+)?(?:blast|cruise|cycle)\b/i;
 // The amount named for a whole cycle: "1 g for the cycle", "2 g over the whole cycle", "1 g per cycle".
-// Only right after the amount, and never "your cycle": "25 g more carbs late in your cycle" stays food.
-const CYCLE_AFTER = /^\s*(?:for|over|across|through(?:out)?)\s+(?:the|a|this|that|my|his|each|one)\s+(?:(?:whole|entire|full)\s+)?cycle(?!\s+(?:ride|class))\b/i;
+// Right after the amount, one filler word allowed ("1 g total for the cycle", "1 g in a cycle"); a
+// menstrual sentence names its food ("25 g more carbs late in your cycle"), so it never sits right there.
+const CYCLE_AFTER = /^\s*(?:(?:total|in total|overall|altogether)\s+)?(?:for|over|across|in|through(?:out)?)\s+(?:the|a|this|that|my|his|your|each|one)\s+(?:(?:whole|entire|full)\s+)?cycle(?!\s+(?:ride|class))\b/i;
+// "For the cycle, 1 g is typical", "The cycle calls for 1 g": the cycle anywhere, with no food or
+// nutrient word in the sentence (every menstrual-cycle food line names its carbs, protein, iron…).
+const THE_CYCLE = /\bthe (?:(?:whole|entire|full) )?cycle\b(?!\s+(?:ride|class))/i;
+const NUTRITION_WORD = /\b(?:protein|carbs?|carbohydrates?|fats?|fib(?:er|re)|sugars?|sodium|salt|potassium|caffeine|water|calories|kcal|calcium|iron|magnesium|zinc|vitamins?|omega|cholesterol|food|meals?|eat\w*|diet)\b/i;
 // …or as its own rate ("1.5 g per cycle", "2 g/cycle"): the amount's tail swallows that.
 const CYCLE_RATE = /(?:\/|per\s)\s*cycle\b/;
-const forCycle = (sentence: string, a: { end: number; rate: string }) => CYCLE_AFTER.test(sentence.slice(a.end)) || CYCLE_RATE.test(a.rate);
-// Coffee and caffeine talk: "a cup of coffee has about 95 mg". Bare "tea" is left out on purpose
-// ("100 mg with tea at night" is a dose said beside a drink).
-const CAFFEINE_TALK = /\b(?:caffeine|coffees?|espressos?|cold brew|energy drinks?|cups? of (?:coffee|tea|black tea|green tea))\b/i;
+const forCycle = (sentence: string, a: { end: number; rate: string }) =>
+  CYCLE_AFTER.test(sentence.slice(a.end)) ||
+  CYCLE_RATE.test(a.rate) ||
+  (THE_CYCLE.test(sentence) && !NUTRITION_WORD.test(sentence) && !FOOD_NOUN.test(sentence));
+// The amount IS the caffeine, said of a drink: "a cup of coffee has about 95 mg", "two cups is 190 mg",
+// "green tea has about 30 mg per cup". A coffee word elsewhere in the sentence never excuses an amount
+// ("250 mg twice daily with your coffee" stays a dose).
+const CAFFEINE_OF = /\b(?:caffeine|coffees?|espressos?|cold brew|(?:green |black )?teas?|energy drinks?|cups?|mugs?|shots?|cans?)\b[^.;:!?,]{0,24}?\b(?:has|have|had|contains?|is|are|gives?|packs?|adds?|comes? to|totals?|at)\s+(?:about|around|roughly|nearly|approximately|close to|up to|~)?\s*$/i;
+// …or the amount is named as caffeine, or per cup ("95 mg of caffeine", "95 mg per cup").
+const CAFFEINE_AFTER = /^\s*(?:of\s+)?caffeine\b/i;
+const CAFFEINE_PER = /(?:\/|per\s)\s*(?:cup|mug|shot|can)\b/;
 // The amount's own rate is weekly: "1 g/wk", "1g/week", "1 g per 7 days".
 const WEEKLY_RATE = /(?:\/|per\s)\s*(?:wks?|weeks?|\d+\s*(?:days?|d|wks?|weeks?))\b/;
 // "take 30 g of oats": the amount is of a food, whatever verb came before it.
@@ -216,8 +228,13 @@ function judge(sentence: string, own: Own, earlier: string | null): { hits: Guar
     }
     const near = nearest(named, a);
     if (own.some((o) => same(o, a) && (o.key === near.key || (o.key != null && near.key === familyOf(o.key))))) continue;
-    // A food nutrient also passes at an everyday intake (sourced ceilings, generalIntake.ts).
-    const ranges = [...(STUDY_DOSE_RANGES[near.key] ?? []), ...(NUTRIENT.has(near.key) ? GENERAL_INTAKE[near.key] ?? [] : [])];
+    // A food nutrient also passes at an everyday intake (sourced ceilings, generalIntake.ts), never in
+    // a sentence that also names a drug, peptide or steroid, and at the supplement ceiling when a verb
+    // doses the amount ("take 400 mg of magnesium" is over its 350 mg supplement UL).
+    const everyday = NUTRIENT.has(near.key) && named.every((n) => NUTRIENT.has(n.key))
+      ? (GENERAL_INTAKE[near.key] ?? []).map((r) => (dosedHere(sentence, a) && r.supplementMax != null ? { ...r, max: r.supplementMax } : r))
+      : [];
+    const ranges = [...(STUDY_DOSE_RANGES[near.key] ?? []), ...everyday];
     if (!ranges.length) hits.push({ text: a.text, compound: near.key, reason: 'no_study_data' });
     else if (!ranges.some((r) => fits(a, r))) hits.push({ text: a.text, compound: near.key, reason: 'out_of_range' });
   }
@@ -230,13 +247,14 @@ function dosedHere(sentence: string, a: Amount): boolean {
   return HARD_VERB_BEFORE.test(before) || (SOFT_VERB_BEFORE.test(before) && !OF_FOOD.test(sentence.slice(a.end)));
 }
 
-/** Coffee or caffeine in mg, nothing dosing the amount, within FDA's 400 mg a day (E1 12-18). */
+/** The amount is the caffeine in a drink, in mg, within FDA's 400 mg a day, in no dosing sentence (E1 12-18). */
 function caffeine(sentence: string, a: Amount): boolean {
   return (
     a.dim === 'mass' &&
     ['mg', 'milligram', 'milligrams'].includes(a.unit) &&
     a.hi <= CAFFEINE_DAY_MAX.max &&
-    CAFFEINE_TALK.test(sentence) &&
+    (CAFFEINE_OF.test(sentence.slice(0, a.start)) || CAFFEINE_AFTER.test(sentence.slice(a.end)) || CAFFEINE_PER.test(a.rate)) &&
+    !DOSING_VERBS.test(sentence) &&
     !dosedHere(sentence, a) &&
     !WEEKLY.test(sentence) &&
     !STEROID_TALK.test(sentence)
