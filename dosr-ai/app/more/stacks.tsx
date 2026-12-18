@@ -563,7 +563,7 @@ function TemplatePreviewSheet({
               Compounds
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 19, color: colors.mutedHi, fontFamily: fonts.regular, marginBottom: SPACE.md }}>
-              You choose how often and how long. Tap what's commonly used to fill it in, or pick your own. Your dose comes after.
+              You choose how often and how long. Tap what’s commonly used to fill it in, or pick your own. Your dose comes after.
             </Text>
             <View style={{ gap: SPACE.md, marginBottom: SPACE.lg }}>
               {template.items.map((it, i) => ( // index key: static list (template items)
