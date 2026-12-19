@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: -6,
     top: '50%',
-    marginTop: -5,
+    marginTop: -5, /* own geometry: half the 10 px tail, so it centres on the bubble's edge */
     width: 10,
     height: 10,
     borderRightWidth: 1,
