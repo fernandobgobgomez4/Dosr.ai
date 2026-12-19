@@ -221,13 +221,19 @@ const shortDate = (d: Date) =>
   d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' as const } : {}) });
 // Moving on: the next screen's rows rise in one after another.
 // A new Keyframe per row: .delay() sets it on the instance, so one shared instance can't stagger.
+// Web only (queue #90): Reanimated's web layer schedules a clean-up for every custom Keyframe that
+// re-places the element from a snapshot taken at animation end; when that end never comes (the row
+// left first, as on "Skip, use defaults") the snapshot is missing and it throws "reading 'top'". A
+// preset (FadeIn) never takes that path. Phones keep the rise; web (labs, captures) gets the fade.
 const riseAt = (delayMs: number) =>
-  new Keyframe({
-    0: { opacity: 0, transform: [{ translateY: 10 }] },
-    100: { opacity: 1, transform: [{ translateY: 0 }] },
-  })
-    .duration(MOTION.duration.nav)
-    .delay(delayMs);
+  Platform.OS === 'web'
+    ? FadeIn.duration(MOTION.duration.nav).delay(delayMs)
+    : new Keyframe({
+        0: { opacity: 0, transform: [{ translateY: 10 }] },
+        100: { opacity: 1, transform: [{ translateY: 0 }] },
+      })
+        .duration(MOTION.duration.nav)
+        .delay(delayMs);
 const RISE = riseAt(0);
 
 const DIRECTIONS: { id: GoalDirection; l: string; sub: string }[] = [
