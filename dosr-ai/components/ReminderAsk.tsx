@@ -154,6 +154,8 @@ export function ReminderAsk() {
   );
   useEffect(() => {
     if (justLogged && !asked && !enabled && !pending.current) pending.current = justLogged;
+    // The log was undone (D3, Home's one-tap Undo): nothing to ask about any more.
+    if (!justLogged) pending.current = null;
   }, [justLogged, asked, enabled]);
   // What the plan will name, from the same inputs ReminderRearm plans from (read when the sheet opens).
   const planKinds = useMemo((): PlanKind[] => {

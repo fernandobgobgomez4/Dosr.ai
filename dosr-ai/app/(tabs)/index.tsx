@@ -94,6 +94,7 @@ import { track } from '../../lib/analytics';
 import { inkOn } from '../../components/nutrition/kit';
 import { usualFor, usualMissing } from '../../lib/usuals';
 import { undoable } from '../../lib/dialogs';
+import { setSheetComing } from '../../lib/sheetComing';
 import { roundWeight } from '../../lib/plates';
 import { siteLogIdForDose } from '../../lib/sites';
 
@@ -125,6 +126,9 @@ export default function HomeScreen() {
   const recordDose = useRecordDose();
   // Next up's one-tap logs (D2): a double tap logs once (GymStartSheet's Repeat row waits the same 1.5 s).
   const oneTapAt = useRef(0);
+  // For a held dose's follow-ups (D3), which run up to 5 s after the tap: the stack and Home's sheets as they are then.
+  const protocolsRef = useRef(protocols);
+  const homeSheetOpen = useRef(false);
   const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();
   const { active: tutorialActive } = useTourFlags();
@@ -242,17 +246,22 @@ export default function HomeScreen() {
     // Onboarding saves the stack with blank doses (we never invent one). The first
     // log of a compound fills its blank, so Home's next-dose card knows the amount.
     const logged = `${dose.amount ?? ''}${dose.unit ?? ''}`.trim();
-    const filled: { id: number; items: (typeof protocols)[number]['items'] }[] = [];
+    const filled: { id: number }[] = [];
     if (logged && dose.amount) {
       (protocols || []).forEach((p) => {
         if (!p.items.some((it) => it.compound === dose.peptide && !it.dose)) return;
-        filled.push({ id: p.id, items: p.items });
+        filled.push({ id: p.id });
         updateProtocol(p.id, {
           items: p.items.map((it) => (it.compound === dose.peptide && !it.dose ? { ...it, dose: logged } : it)),
         });
       });
     }
-    const unfill = () => filled.forEach((f) => updateProtocol(f.id, { items: f.items }));
+    // Only the filled dose goes back to blank, on the stack as it is at Undo (any other edit stays).
+    const unfill = () =>
+      filled.forEach((f) => {
+        const p = (protocolsRef.current || []).find((x) => x.id === f.id);
+        if (p) updateProtocol(p.id, { items: p.items.map((it) => (it.compound === dose.peptide && it.dose === logged ? { ...it, dose: '' } : it)) });
+      });
     // Decided now, from the doses as they were before this one (the GLP-1 window counts them).
     const custom = (customCompounds || []) as { name: string; cat?: string }[];
     const glp1Ask = isGlp1Name(dose.peptide, custom) && inGlp1CheckinWindow(doses || [], custom);
@@ -261,11 +270,12 @@ export default function HomeScreen() {
       const paywallComing = showFirstDosePaywall();
       // GLP-1 mode: a one-tap check-in for the first 4 weeks, after Log Dose has closed. Never stacked on
       // the first-dose paywall (the next dose asks) and never over a live workout (audit 11-18).
+      // Held (one-tap), it runs when Undo's window closes: not over a sheet opened meanwhile ("Other").
       if (!paywallComing && glp1Ask) {
-        setTimeout(() => !gymState().workout && setFeelFor({ compound: dose.peptide, doseId: dose.id }), hold ? 0 : 2400);
+        setTimeout(() => !gymState().workout && !(hold && homeSheetOpen.current) && setFeelFor({ compound: dose.peptide, doseId: dose.id }), hold ? 0 : 2400);
       }
-      // Modal — streak milestones only, with the Pro unlock's 5-tick rhythm.
-      if (isMilestone) {
+      // Modal — streak milestones only, with the Pro unlock's 5-tick rhythm. Never over a workout.
+      if (isMilestone && !(hold && gymState().workout)) {
         hapticRhythm();
         celebrate({
           level: 'modal',
@@ -575,6 +585,10 @@ export default function HomeScreen() {
   // Frozen when the quick logger opens: its first set writes today's row, which moves the plan's
   // "next lift" on; the open sheet must keep logging the lift it opened with.
   const [liftOneId, setLiftOneId] = useState<string | null>(null);
+  useEffect(() => {
+    protocolsRef.current = protocols;
+    homeSheetOpen.current = showLog || !!playing || liftOne || bpOpen || !!feelFor;
+  }, [protocols, showLog, playing, liftOne, bpOpen, feelFor]);
   const gymToday = useGymToday();
   const endPlay = () => {
     setPlaying(null);
@@ -882,15 +896,22 @@ export default function HomeScreen() {
           const r = quickLog(true);
           if (!r) return play('dose');
           const { dose: d, after } = r;
+          // Other prompts (Home's Pro offer, the reminder ask, the tour) wait out the Undo window, as
+          // they waited for the first-dose sheet when it was armed at once.
+          setSheetComing('dose-undo', true);
           undoable({
             label: `${d.peptide} logged`,
             restore: () => {
+              setSheetComing('dose-undo', false);
               removeDose(d.id);
               giveBackDose(d);
               setSiteLogs((prev) => prev.filter((l) => l.id !== siteLogIdForDose(d.id)));
               after.unfill();
             },
-            commit: after.later,
+            commit: () => {
+              setSheetComing('dose-undo', false);
+              after.later();
+            },
           });
         },
       };
