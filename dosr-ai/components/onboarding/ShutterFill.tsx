@@ -5,6 +5,7 @@
 // ShutterLoader spinners stay as they are (C147 is still his call).
 // Reduce Motion: the mark is full and lit from the start, as ShutterLoader is today.
 import React, { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, ClipPath, Defs, G, Path } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
@@ -53,7 +54,9 @@ export function ShutterFill({ size, rows, start, every }: { size: number; rows: 
   });
   const dot = useAnimatedProps(() => ({ fill: t.value >= end ? emHi : DIM }));
   return (
-    <Svg width={size} height={size} viewBox="-340 -340 680 680" accessibilityRole="progressbar" accessibilityLabel="Building your plan">
+    // The label sits on a View, as ShutterLoader's does: react-native-svg's Svg drops it on some platforms.
+    <View accessible accessibilityRole="image" accessibilityLabel="Building your plan">
+    <Svg width={size} height={size} viewBox="-340 -340 680 680">
       <Defs>
         <ClipPath id={id}>
           {[0, 1, 2, 3, 4, 5].map((k) => (
@@ -70,5 +73,6 @@ export function ShutterFill({ size, rows, start, every }: { size: number; rows: 
       <Circle r={85} fill={DISC} />
       <AnimatedCircle r={26} animatedProps={dot} />
     </Svg>
+    </View>
   );
 }

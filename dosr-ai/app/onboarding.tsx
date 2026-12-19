@@ -57,7 +57,7 @@ import { Icon } from '../components/Icon';
 import { PillarArt } from '../components/onboarding/PillarArt';
 import { ShutterFinale, ShutterOpen, ShutterWatermark } from '../components/onboarding/Shutter';
 import { ShutterFill } from '../components/onboarding/ShutterFill';
-import { FillTiles } from '../components/onboarding/FillTiles';
+import { FillTiles, type FillTile } from '../components/onboarding/FillTiles';
 import { DosrLogo } from '../components/Brand';
 import { TodayHand, handColors, onPartColor, type HandKey, type HandPart } from '../components/home/TodayHand';
 import { plateOf } from '../components/home/HandFaces';
@@ -1074,12 +1074,13 @@ export default function Onboarding() {
   function soFar() {
     const has = (q: Step) => order(step) > order(q) || (q === step && ready);
     const waterUnits = metric ? 'ml' : 'oz';
-    const tiles: { k: HandKey; v: string; sub: string; fresh: boolean }[] = [
+    const tiles: FillTile[] = [
       {
         k: 'dose',
         v: doseAnswer === 'no' ? 'Off' : doses ? (stack.length ? `${stack.length} picked` : 'Yes') : '–',
         sub: doses && stack[0] ? (stack.length > 1 ? `${stack[0]} +${stack.length - 1}` : stack[0]) : 'Dose',
         fresh: step === 'dose' || step === 'dose-pick' || step === 'dose-often',
+        off: doseAnswer === 'no',
       },
       {
         k: 'lift',
@@ -1368,7 +1369,7 @@ export default function Onboarding() {
         return (
           <>
             {title('How often do you take them?')}
-            {sub('One row each. Leave any for later: Home asks when it matters.')}
+            {gap()}
             <View style={[s.stack, { borderColor: colors.borderHi }]}>
               {stack.map((c, i) => (
                 <Animated.View
