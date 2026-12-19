@@ -15,6 +15,7 @@ import { MOTION } from '../lib/motion';
 import { AccessibilityInfo, Modal, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Extrapolation, FadeInDown, FadeOutDown, interpolate, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePathname } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
 import { Pressable } from './Pressable';
 import { Icon } from './Icon';
@@ -190,6 +191,11 @@ export function UndoHost() {
   return <UndoToast key={u.id} label={u.label} />;
 }
 
+// D4 (12-19): on Home, Kuma peeks in the bottom-right corner at the toast's height, so the toast keeps
+// to the left of his peek (Panda.tsx PEEK_W, 84) and never covers his ear or his bubble. Copied, not
+// imported: Panda.tsx's KUMA_LANE (E3, fix/e1-kuma-bubble) isn't on integration yet. Use it once it is.
+const KUMA_PEEK_W = 84;
+
 function UndoToast({ label }: { label: string }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -198,6 +204,7 @@ function UndoToast({ label }: { label: string }) {
   const rest = useRest();
   const gymLive = useGymLive();
   const lift = rest || gymLive ? 64 : 0;
+  const onHome = usePathname() === '/';
   const left = useSharedValue(1);
   useEffect(() => {
     left.value = withTiming(0, { duration: UNDO_MS, easing: Easing.linear });
@@ -205,12 +212,12 @@ function UndoToast({ label }: { label: string }) {
   }, [left, label]);
   const ring = useAnimatedProps(() => ({ strokeDashoffset: LEN * (1 - left.value) }));
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 84 + lift, alignItems: 'center' }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: onHome ? SPACE.md : 0, right: onHome ? KUMA_PEEK_W : 0, bottom: insets.bottom + 84 + lift, alignItems: 'center' }}>
       <Animated.View
         entering={FadeInDown.duration(MOTION.duration.nav).easing(EASE)}
         exiting={FadeOutDown.duration(MOTION.duration.fast)}
         accessibilityLiveRegion="polite"
-        style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.sm, paddingLeft: SPACE.md, paddingRight: SPACE.sm, borderRadius: RADIUS.pill, backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi }}
+        style={{ maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.sm, paddingLeft: SPACE.md, paddingRight: SPACE.sm, borderRadius: RADIUS.pill, backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi }}
       >
         <View style={{ width: 22, height: 22, alignItems: 'center', justifyContent: 'center' }}>
           <Svg width={22} height={22} viewBox="0 0 22 22" style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
@@ -219,7 +226,7 @@ function UndoToast({ label }: { label: string }) {
           </Svg>
           <Icon name="rotate" size={11} color={colors.mutedHi} strokeWidth={2.4} />
         </View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.ink }}>{label}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flexShrink: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.ink }}>{label}</Text>
         <Pressable
           onPress={() => {
             haptic('light');
