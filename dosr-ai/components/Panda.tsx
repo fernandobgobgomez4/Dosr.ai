@@ -387,6 +387,9 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent, opts?: { 
 
 // ── The figure ──────────────────────────────────────────────────────────────
 const PEEK_W = 84;
+// E3: the strip his corner peek takes above the tab bar (his peek is PEEK_W x 0.95). Home's scroll
+// stops above it, so on Home he never sits on a control, in any state or at any scroll position.
+export const KUMA_LANE = Math.ceil(PEEK_W * 0.95);
 const POP_H = 128;
 
 export function PandaFigure({ home, sweatband }: { home: boolean; sweatband: boolean }) {
