@@ -76,14 +76,23 @@ export function useSheetDrag(
       mounted.current = false;
     };
   }, []);
+  // The pending stay-check: a new drop or a grab cancels it, so it can't spring back over a second close.
+  const stay = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearStay = useCallback(() => {
+    if (stay.current) clearTimeout(stay.current);
+    stay.current = null;
+  }, []);
+  useEffect(() => clearStay, [clearStay]);
   const settle = useCallback(
     (close: () => void) => {
       close();
-      setTimeout(() => {
+      clearStay();
+      stay.current = setTimeout(() => {
+        stay.current = null;
         if (mounted.current) y.value = withSpring(0, MOTION.character.sheetSnap);
       }, STAY_CHECK_MS);
     },
-    [y],
+    [y, clearStay],
   );
   const fire = useCallback(() => settle(closeRef.current), [settle]);
 
@@ -94,13 +103,14 @@ export function useSheetDrag(
   }, [enter, y]);
 
   const drop = useCallback((cancelled?: () => void, then?: () => void) => {
+    clearStay();
     y.value = withTiming(DROP_PX, { duration: DROP_MS }, (done) => {
       if (done) {
         if (then) runOnJS(settle)(then);
         else runOnJS(fire)();
       } else if (cancelled) runOnJS(cancelled)();
     });
-  }, [y, fire, settle]);
+  }, [y, fire, settle, clearStay]);
 
   const gestures = useMemo(() => {
     const finish = (dy: number, vy: number) => {
@@ -118,6 +128,7 @@ export function useSheetDrag(
       .failOffsetX([-24, 24])
       .onStart(() => {
         base.value = y.value; // caught mid-rise: move from where it is, not jump to the finger
+        runOnJS(clearStay)();
       })
       .onUpdate((e) => {
         y.value = Math.max(0, base.value + e.translationY);
@@ -141,7 +152,7 @@ export function useSheetDrag(
       })
       .onEnd((e) => finish(y.value, e.velocityY));
     return { grip, body, native };
-  }, [y, scrollY, base, fire]);
+  }, [y, scrollY, base, fire, clearStay]);
 
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.value = e.contentOffset.y;
