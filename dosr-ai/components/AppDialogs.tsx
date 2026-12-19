@@ -192,9 +192,10 @@ export function UndoHost() {
 }
 
 // D4 (12-19): on Home, Kuma peeks in the bottom-right corner at the toast's height, so the toast keeps
-// to the left of his peek (Panda.tsx PEEK_W, 84) and never covers his ear or his bubble. Copied, not
-// imported: Panda.tsx's KUMA_LANE (E3, fix/e1-kuma-bubble) isn't on integration yet. Use it once it is.
-const KUMA_PEEK_W = 84;
+// left of his whole footprint: his peek (Panda.tsx PEEK_W, 84) plus the corner's inset from the edge
+// (Mascot.tsx cornerInner right: 10), plus a gap. A width, so not E3's KUMA_LANE (that's his strip's
+// height above the tab bar). His ~2 s pop reactions are wider than the peek and can still meet it.
+const KUMA_CLEAR = 84 + 10 + SPACE.sm;
 
 function UndoToast({ label }: { label: string }) {
   const { colors } = useTheme();
@@ -212,7 +213,7 @@ function UndoToast({ label }: { label: string }) {
   }, [left, label]);
   const ring = useAnimatedProps(() => ({ strokeDashoffset: LEN * (1 - left.value) }));
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: onHome ? SPACE.md : 0, right: onHome ? KUMA_PEEK_W : 0, bottom: insets.bottom + 84 + lift, alignItems: 'center' }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: SPACE.md, right: onHome ? KUMA_CLEAR : SPACE.md, bottom: insets.bottom + 84 + lift, alignItems: 'center' }}>
       <Animated.View
         entering={FadeInDown.duration(MOTION.duration.nav).easing(EASE)}
         exiting={FadeOutDown.duration(MOTION.duration.fast)}
@@ -226,7 +227,7 @@ function UndoToast({ label }: { label: string }) {
           </Svg>
           <Icon name="rotate" size={11} color={colors.mutedHi} strokeWidth={2.4} />
         </View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flexShrink: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.ink }}>{label}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} ellipsizeMode="middle" style={{ flexShrink: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.ink }}>{label}</Text>
         <Pressable
           onPress={() => {
             haptic('light');
