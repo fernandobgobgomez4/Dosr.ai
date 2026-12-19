@@ -33,7 +33,7 @@ import {
 import { useTourFlags } from '../../lib/tourFlags';
 import { useTour } from '../../components/TourOverlay';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
-import { useSheetComing } from '../../lib/sheetComing';
+import { setSheetComing, useSheetComing } from '../../lib/sheetComing';
 import { FIRST_LOG_WAIT_MS, useOnboardingPaywall } from '../../lib/useOnboardingPaywall';
 import { useUpdateCardUp } from '../../components/UpdateNudge';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
@@ -94,7 +94,6 @@ import { track } from '../../lib/analytics';
 import { inkOn } from '../../components/nutrition/kit';
 import { usualFor, usualMissing } from '../../lib/usuals';
 import { undoable } from '../../lib/dialogs';
-import { setSheetComing } from '../../lib/sheetComing';
 import { roundWeight } from '../../lib/plates';
 import { siteLogIdForDose } from '../../lib/sites';
 
@@ -896,9 +895,6 @@ export default function HomeScreen() {
           const r = quickLog(true);
           if (!r) return play('dose');
           const { dose: d, after } = r;
-          // Other prompts (Home's Pro offer, the reminder ask, the tour) wait out the Undo window, as
-          // they waited for the first-dose sheet when it was armed at once.
-          setSheetComing('dose-undo', true);
           undoable({
             label: `${d.peptide} logged`,
             restore: () => {
@@ -913,6 +909,10 @@ export default function HomeScreen() {
               after.later();
             },
           });
+          // Other prompts (Home's Pro offer, the reminder ask, the tour) wait out the Undo window, as they
+          // waited for the first-dose sheet when it was armed at once. Set after undoable(): a dose one-tapped
+          // inside the last one's window commits that one first, and its commit clears the same hold.
+          setSheetComing('dose-undo', true);
         },
       };
     } else if (liftLast && planFirst) {
