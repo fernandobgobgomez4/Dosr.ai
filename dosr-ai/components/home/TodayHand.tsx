@@ -66,7 +66,15 @@ export type HandPart = {
   drop?: number;
   /** Set when "done" can't be read from n/goal (water: the card shows rounded oz / L). */
   done?: boolean;
+  /** D2 (his C158 = L): what's due right now ("Due now", "Push day", "Lunch now"). It takes the
+   *  label's place and stands out (DUE_LOOK), on the card itself: no raised card, no tag. */
+  due?: string;
 };
+
+/** How a due word stands out on its card (D2 lab, three options): a filled chip in the card's colour,
+ *  a dot before white words, or a bar under the words. */
+export type DueLook = 'chip' | 'dot' | 'bar';
+export const DUE_LOOK: DueLook = 'chip';
 
 const RANK: Record<HandKey, string> = { dose: 'A', lift: 'K', food: 'Q', water: 'J' };
 const ORDER: HandKey[] = ['dose', 'lift', 'food', 'water'];
@@ -379,7 +387,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         accessibilityLabel={
           still
             ? `${part.label} card${litTag ? `, ${litTag.toLowerCase()}` : ''}`
-            : `${part.label}: ${part.n} of ${part.goal}${done ? ', done' : ''}${part.plate?.behind ? `, ${{ P: 'protein', C: 'carbs', F: 'fat' }[part.plate.behind.k]} ${part.plate.behind.g} grams left` : part.plate ? ', macros hit' : ''}${litTag ? `, ${litTag.toLowerCase()}` : ''}. Tap to log, hold to open.`
+            : `${part.label}${part.due ? `, ${part.due.toLowerCase()}` : ''}: ${part.n} of ${part.goal}${done ? ', done' : ''}${part.plate?.behind ? `, ${{ P: 'protein', C: 'carbs', F: 'fat' }[part.plate.behind.k]} ${part.plate.behind.g} grams left` : part.plate ? ', macros hit' : ''}${litTag ? `, ${litTag.toLowerCase()}` : ''}. Tap to log, hold to open.`
         }
         style={{ width: w, height: h }}
       >
@@ -424,7 +432,11 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
               {part.goal > 0 ? num(part.n) : '—'}
               {part.goal > 0 && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
             </Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{part.live ? 'Gym Mode' : near ? '1 to flip' : part.label}</Text>
+            {part.due && !part.live && !near ? (
+              <DueWord word={part.due} color={color} size={labelSize} />
+            ) : (
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{part.live ? 'Gym Mode' : near ? '1 to flip' : part.label}</Text>
+            )}
           </View>
         </Animated.View>
 
@@ -650,7 +662,37 @@ const styles = StyleSheet.create({
   tagWrap: { position: 'absolute', left: -SPACE.xl, right: -SPACE.xl, alignItems: 'center' },
   tag: { height: TAG_H, justifyContent: 'center', paddingHorizontal: SPACE.sm, borderRadius: RADIUS.pill },
   tagText: { fontSize: SIZE.xs, lineHeight: 14, fontFamily: fonts.black, letterSpacing: 0.8 },
+  dueChip: { marginTop: 2, paddingHorizontal: SPACE.xs, paddingVertical: 1, borderRadius: RADIUS.sm },
+  dueRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
 });
+
+/** The due word on a card's label line (D2): it reads as different from a plain label at a glance. */
+function DueWord({ word, color, size }: { word: string; color: string; size: number }) {
+  const { colors } = useTheme();
+  const text = { fontSize: size, fontFamily: fonts.black, letterSpacing: 0.9 };
+  if (DUE_LOOK === 'chip') {
+    const fill = partFill(color);
+    return (
+      <View style={[styles.dueChip, { backgroundColor: fill }]}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.label, text, { marginTop: 0, color: onPartColor(fill) }]}>{word}</Text>
+      </View>
+    );
+  }
+  if (DUE_LOOK === 'dot') {
+    return (
+      <View style={styles.dueRow}>
+        <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: color }} />
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.label, text, { marginTop: 0, color: colors.ink }]}>{word}</Text>
+      </View>
+    );
+  }
+  return (
+    <View style={{ alignItems: 'center', marginTop: 2 }}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.label, text, { marginTop: 0, color }]}>{word}</Text>
+      <View style={{ alignSelf: 'stretch', height: 2, borderRadius: 1, marginTop: 2, backgroundColor: color }} />
+    </View>
+  );
+}
 
 /** The Water sheet's pour, so the played J card fills and turns in step with it (M2, 12-03). */
 export type PlayedPour = { level: SharedValue<number>; amp: SharedValue<number>; goalOz: number; units: 'oz' | 'ml' };

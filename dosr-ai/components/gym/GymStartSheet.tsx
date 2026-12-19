@@ -9,7 +9,7 @@ import { LiteSheet } from '../home/LiteSheet';
 import { useTheme, PartScope } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useLiftSessions, useGymSetup, usePrefs } from '../../lib/AppDataContext';
-import { dayName, lastTop, liftsFor, nextDay, splitName, type DayKey } from '../../lib/gymPlan';
+import { dayName, lastTop, liftsFor, nextDay, repeatSession, splitName, type DayKey } from '../../lib/gymPlan';
 import { LiftPickerList, PlanEditor } from './GymMode';
 import { useGymActions } from './useGymActions';
 import { SplitSetupSheet } from './SplitSetup';
@@ -71,7 +71,8 @@ function GymStartSheetInner({ above, onClose, onLogOne, focus, forDay }: { above
       setRepeated(null);
       return;
     }
-    const row: LiftSession = { id: `ls_${Date.now()}`, date: today, exerciseId: first.exerciseId, sets: last.session.sets.map((x) => ({ ...x })) };
+    const row = repeatSession(liftSessions, first.exerciseId, today);
+    if (!row) return;
     haptic('success');
     setLiftSessions((prev) => [...prev, row].sort((a, b) => a.date.localeCompare(b.date)));
     flushPersistentWrites();

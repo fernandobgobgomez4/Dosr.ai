@@ -17,7 +17,8 @@ import { getScheduledOn, getScheduledToday, STREAK_MILESTONES, type Dose } from 
 import { useRecordDose } from '../../lib/useRecordDose';
 import { useFirstDosePaywall } from '../../lib/useFirstDosePaywall';
 import { useStreak } from '../../lib/useStreak';
-import { localDateStr } from '../../lib/dates';
+import { localDateStr, parseLocalDate } from '../../lib/dates';
+import type { FoodLog } from '../../lib/foods';
 import { useToday } from '../../lib/useToday';
 import { bestRun } from '../../lib/habit';
 import { haptic, hapticRhythm } from '../../lib/haptics';
@@ -76,12 +77,12 @@ import { GymStartSheet } from '../../components/gym/GymStartSheet';
 import { cardioMinutesOn } from '../../lib/cardio';
 import { useGymToday } from '../../components/gym/GymMode';
 import { closeSummary, gymState, minimizeGym, openGym, useGymBusy } from '../../lib/gymSession';
-import { DAY_SHORT, dayName as planDayName, daysToNextLift, liftsFor } from '../../lib/gymPlan';
+import { DAY_SHORT, dayName as planDayName, daysToNextLift, lastTop, liftsFor, repeatSession } from '../../lib/gymPlan';
 import { firstPlanLift } from '../../lib/liftAnim';
 import { WaterLite } from '../../components/home/lite/WaterLite';
 import { usePour } from '../../components/water/pour';
 import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
-import { usePersistentState } from '../../lib/storage';
+import { flushPersistentWrites, usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { fmt as fmtWater, toUnit as waterUnit, useWater } from '../../lib/water';
 import { timeLabel, useNutrition, mealLogged } from '../../lib/nutritionPlan';
@@ -91,6 +92,10 @@ import { routeFor } from '../../lib/liftLoaders';
 import { HowOftenSheet, firstUnscheduled, freqId, withFreq } from '../../components/stacks/HowOften';
 import { track } from '../../lib/analytics';
 import { inkOn } from '../../components/nutrition/kit';
+import { usualFor, usualMissing } from '../../lib/usuals';
+import { undoable } from '../../lib/dialogs';
+import { useWinFeedback } from '../../components/winFeedback';
+import { siteLogIdForDose } from '../../lib/sites';
 
 // ── Screen ───────────────────────────────────────────────────────────────────
 // Notification taps already acted on (one launch can replay the same response).
@@ -112,12 +117,15 @@ const normName = (n: string | undefined) => (n || '').toLowerCase().trim();
 export default function HomeScreen() {
   const { colors, accentKey } = useTheme();
   const router = useRouter();
-  const { doses } = useDoses();
+  const { doses, removeDose, setSiteLogs } = useDoses();
   const { protocols, customCompounds, updateProtocol } = useStack();
   const { customExercises, machineSetups, gymPlan } = useGymSetup();
   const { unitSystem, hydrated: dataReady } = usePrefs();
-  const { liftSessions } = useLiftSessions();
+  const { liftSessions, setLiftSessions } = useLiftSessions();
   const recordDose = useRecordDose();
+  const win = useWinFeedback();
+  // Next up's one-tap logs (D2): a double tap logs once (GymStartSheet's Repeat row waits the same 1.5 s).
+  const oneTapAt = useRef(0);
   const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();
   const { active: tutorialActive } = useTourFlags();
@@ -346,7 +354,7 @@ export default function HomeScreen() {
     setPulse((p) => ({ key, n: (p?.n ?? 0) + 1 }));
   };
   // What a one-tap "Log it" would save: the vial's dose (else the stack's), at the next site.
-  const { vials, take } = useVials();
+  const { vials, take, giveBackDose } = useVials();
   // Restock in Next up (tunneling C, 12-08): the next dose's own vial, when it runs low, shows as a
   // quiet row under it (vial at its real fill, run-out day, Vials ›) instead of only on Stacks.
   const restock = useMemo(() => {
@@ -382,17 +390,15 @@ export default function HomeScreen() {
     router.push('/more/stacks' as never);
   };
 
-  // "Log it" on the reminder: save the next dose without the sheet. False when there's no dose to
-  // log (nothing due, or a stack item with no dose yet), and the caller opens Log Dose instead.
-  const quickLog = () => {
-    // The tour never creates data (same rule as openLog).
-    if (isTourEventsActive()) return false;
-    if (!next) return false;
+  // The next dose as one tap would save it, or null when there's no amount to save (nothing due, or a
+  // stack item with no dose yet and no vial). Shared by the reminder's "Log it" and Next up (D2).
+  const quickDose = () => {
+    if (!next) return null;
     const v = nextVial(vials, next.compound);
     const m = v ? null : (next.dose || '').match(/(\d+(?:\.\d+)?)\s*(mcg|mg|g|IU|mL)/i);
-    if (!v && !m) return false;
+    if (!v && !m) return null;
     const takesSite = nextRoute === 'SubQ' || nextRoute === 'IM';
-    const dose = {
+    return {
       id: Date.now(),
       peptide: next.compound,
       amount: v ? v.dose : m![1],
@@ -402,10 +408,20 @@ export default function HomeScreen() {
       route: nextRoute,
       notes: '',
       siteId: takesSite ? nextSiteForLog?.id : undefined,
+      fromVial: !!v && takesSite,
     };
+  };
+  // "Log it" on the reminder: save the next dose without the sheet. The saved dose, or false when
+  // quickDose has nothing to save, and the caller opens Log Dose instead.
+  const quickLog = () => {
+    // The tour never creates data (same rule as openLog).
+    if (isTourEventsActive()) return false;
+    const q = quickDose();
+    if (!q) return false;
+    const { fromVial, ...dose } = q;
     handleDoseSaved(dose);
-    if (v && takesSite) take(next.compound, doseKey(dose));
-    return true;
+    if (fromVial) take(dose.peptide, doseKey(dose));
+    return dose;
   };
 
   // Tapping a notification lands on the thing it named (11-10, "it takes you to the Ace to log"):
@@ -534,7 +550,7 @@ export default function HomeScreen() {
   const water = useWater();
   // The Water sheet's pour (M2, 12-03): the sheet's bar and the played J card above it share it.
   const waterPour = usePour(water.totalOz);
-  const { meals, eaten, targets, hasTargets } = useNutrition();
+  const { meals, eaten, targets, hasTargets, findFood, addFood, removeLog } = useNutrition();
   const liftPlan = useMemo(
     () => planNext(liftSessions, [...LIFT_EXERCISES, ...customExercises], todayStr),
     [liftSessions, customExercises, todayStr],
@@ -561,7 +577,13 @@ export default function HomeScreen() {
       // Nothing due yet in their first week (onboarding's stack has no schedule): open on the
       // stack's first compound, never with an amount we didn't get from them.
       const stackFirst = inFirstWeek ? protocols?.[0]?.items?.[0]?.compound : undefined;
-      openLog(next ? { compound: next.compound, dose: next.dose, siteId: nextSiteForLog?.id } : stackFirst ? { compound: stackFirst } : null);
+      // Nothing due (his C160, 12-19): it opens on your last dose, the compound and amount you logged.
+      const last = next ? undefined : [...((doses || []) as Dose[])].sort((a, b) => `${b.date}T${b.time || '00:00'}`.localeCompare(`${a.date}T${a.time || '00:00'}`) || b.id - a.id)[0];
+      openLog(
+        next ? { compound: next.compound, dose: next.dose, siteId: nextSiteForLog?.id }
+          : last ? { compound: last.peptide, dose: `${last.amount ?? ''}${last.unit ?? ''}`.trim() }
+            : stackFirst ? { compound: stackFirst } : null,
+      );
       return;
     }
     if (isTourEventsActive()) return;
@@ -706,6 +728,8 @@ export default function HomeScreen() {
     .filter((p) => p.key !== 'dose' && !(p.done ?? p.n >= p.goal) && !(p.key === 'lift' && gymToday.endedToday))
     .sort((a, b) => a.n / a.goal - b.n / b.goal);
   let nextUp: NextUp;
+  // The next meal that has nothing in it yet (the one just logged is already counted below).
+  const nextMeal = meals.find((m) => !mealLogged(m) && m.status !== 'missed') ?? meals.find((m) => !mealLogged(m)) ?? currentMeal(meals);
   const liveLift = gymToday.live ? [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === gymToday.currentLift) : undefined;
   if (gymToday.live && liveLift) {
     nextUp = {
@@ -717,7 +741,8 @@ export default function HomeScreen() {
   } else if (next && handParts.some((p) => p.key === 'dose')) {
     nextUp = {
       kicker: 'Next up · Dose', color: handColor.dose, key: 'dose', title: next.compound,
-      sub: [next.dose, nextSiteForLog ? `${nextSiteForLog.side ? `${nextSiteForLog.side} ` : ''}${nextSiteForLog.name}`.trim() : null].filter(Boolean).join(' · ') || undefined,
+      // The site's name already says its side ("Lower Left Abdomen"): no "L " before it (#91).
+      sub: [next.dose, nextSiteForLog?.name].filter(Boolean).join(' · ') || undefined,
       count: `${doneN}/${scheduled.length}`, cta: 'Log dose', onPress: () => play('dose'),
     };
   } else if (behind[0]?.key === 'water') {
@@ -727,8 +752,7 @@ export default function HomeScreen() {
       sub: `${fmtWater(water.totalOz, u)} of ${fmtWater(water.goalOz, u)} today`, cta: 'Log water', onPress: () => play('water'),
     };
   } else if (behind[0]?.key === 'food') {
-    // The next meal that has nothing in it yet (the one just logged is already counted below).
-    const meal = meals.find((m) => !mealLogged(m) && m.status !== 'missed') ?? meals.find((m) => !mealLogged(m)) ?? currentMeal(meals);
+    const meal = nextMeal;
     nextUp = {
       kicker: 'Next up · Food', color: handColor.food, key: 'food',
       title: meal ? (hasTargets ? `${meal.label} · ${Math.round(meal.target.cal).toLocaleString()} kcal` : meal.label) : 'Log a meal',
@@ -792,6 +816,111 @@ export default function HomeScreen() {
     };
   } else if (showGuide && !gymToday.live) {
     nextUp = { ...nextUp, kicker: `Day ${firstDay} of 7 · ${nextUp.key ? 'next up' : 'all in'}` };
+  }
+  // ── Due words on the cards (D2, his C158 = L, 12-19) ──────────────────────────
+  // What's due right now takes the card's label line and stands out there (TodayHand DueWord). Two words
+  // fit a card ("Lunch now", "Push day"); a long name goes alone ("Breakfast").
+  const fit2 = (a: string, b: string) => (`${a} ${b}`.length <= 10 ? `${a} ${b}` : a);
+  const dueMeal = currentMeal(meals);
+  const due: Partial<Record<HandKey, string>> = {};
+  if (next) due.dose = 'Due today';
+  if (gymToday.day && planFirst && !gymToday.endedToday && !liftRest && !gymToday.live) due.lift = fit2(planDayName(gymPlan, gymToday.day), 'day');
+  if (dueMeal && !mealLogged(dueMeal) && dueMeal.kind !== 'snack') due.food = fit2(dueMeal.label, 'now');
+  if (water.behindOz > 0) due.water = 'Behind';
+  for (const p of handParts) if (due[p.key] && !(p.done ?? p.n >= p.goal)) p.due = due[p.key];
+
+  // ── One-tap repeat in Next up (D2, his C159, 12-19) ───────────────────────────
+  // The button logs what you'd log again (the due dose, last time's sets, your usual meal, your last
+  // drink) in one tap, with Undo for 5 s; "Other" beside it opens the card's sheet as before. Not while
+  // the first-week guide owns Next up, or Gym Mode runs.
+  const guideOwns = showGuide && !gymToday.live && (!firstLogDone || (holdHowOften && !!unschedFirst));
+  const once = () => {
+    if (Date.now() - oneTapAt.current < 1500) return false;
+    oneTapAt.current = Date.now();
+    return !isTourEventsActive();
+  };
+  const ago = (d: string) => {
+    const days = Math.round((parseLocalDate(todayStr).getTime() - parseLocalDate(d).getTime()) / 86400000);
+    const wd = parseLocalDate(d).toLocaleDateString(undefined, { weekday: 'long' });
+    return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? wd : `last ${wd}`;
+  };
+  let ghost: { label: string; onPress: () => void } | null = null;
+  if (nextUp.key && !guideOwns && !gymToday.live) {
+    const k = nextUp.key;
+    const plain = nextUp;
+    const q = k === 'dose' ? quickDose() : null;
+    const liftLast = k === 'lift' && planFirstId && nextUp.cta !== 'Log a lift' ? lastTop(liftSessions, planFirstId, todayStr) : undefined;
+    const usual = k === 'food' && nextMeal ? usualFor(nextMeal.id, todayStr, (allFood || []) as FoodLog[], findFood) : null;
+    const usualRest = usual && nextMeal ? usualMissing(usual, nextMeal.id, todayStr, (allFood || []) as FoodLog[]) : [];
+    const drink = k === 'water' ? [...water.entries].reverse().find((e) => !e.kind || e.kind === 'water') : undefined;
+    if (q) {
+      nextUp = {
+        ...nextUp,
+        sub: [`${q.amount}${q.unit}`, nextSiteForLog?.name].filter(Boolean).join(' · '),
+        cta: 'Log it',
+        onPress: () => {
+          if (!once()) return;
+          const d = quickLog();
+          if (!d) return play('dose');
+          undoable({
+            label: `${d.peptide} logged`,
+            restore: () => {
+              removeDose(d.id);
+              giveBackDose(d);
+              setSiteLogs((prev) => prev.filter((l) => l.id !== siteLogIdForDose(d.id)));
+            },
+          });
+        },
+      };
+    } else if (liftLast && planFirst) {
+      const n = liftLast.session.sets.length;
+      const w = liftLast.top.weight > 0 ? `${Math.round(isImperial ? liftLast.top.weight * 2.20462 : liftLast.top.weight)}` : 'body';
+      nextUp = {
+        ...nextUp,
+        sub: `${n} ${n === 1 ? 'set' : 'sets'}, same as ${ago(liftLast.session.date)} · top ${w} × ${liftLast.top.reps}`,
+        cta: 'Repeat',
+        onPress: () => {
+          if (!once()) return;
+          const row = repeatSession(liftSessions, planFirst.id, todayStr);
+          if (!row) return play('lift');
+          setLiftSessions((prev) => [...prev, row].sort((a, b) => a.date.localeCompare(b.date)));
+          flushPersistentWrites();
+          track('log_added', { kind: 'lift' });
+          win.small({ title: `${planFirst.l} logged`, body: `${row.sets.length} ${row.sets.length === 1 ? 'set' : 'sets'}, same as last time` });
+          undoable({ label: `${planFirst.l} logged`, restore: () => setLiftSessions((prev) => prev.filter((x) => x.id !== row.id)) });
+        },
+      };
+    } else if (usual && usualRest.length && nextMeal) {
+      const mealName = nextMeal.label.toLowerCase();
+      nextUp = {
+        ...nextUp,
+        title: `Your usual ${mealName}`,
+        sub: usualRest.map((x) => x.food.name.replace(/\s*\(.*?\)/g, '')).join(' · '),
+        cta: 'Log it',
+        onPress: () => {
+          if (!once()) return;
+          // The same save as the sheet's Your usual: one addFood per food not in the meal yet.
+          const ids = usualRest.map((x) => addFood(x.food, nextMeal.id, x.servings));
+          win.small({ title: 'Your usual, logged', body: `on ${mealName}`, icon: 'flame' });
+          undoable({ label: `Usual ${mealName} logged`, restore: () => ids.forEach((id) => removeLog(id)) });
+        },
+      };
+    } else if (k === 'water') {
+      const oz = drink?.oz ?? waterStep;
+      const amount = fmtWater(oz, water.plan.units);
+      nextUp = {
+        ...nextUp,
+        cta: `+${amount}`,
+        onPress: () => {
+          if (!once()) return;
+          const t = water.log(oz);
+          win.small({ title: `+${amount} water` });
+          undoable({ label: `${amount} water logged`, restore: () => water.remove(t) });
+        },
+      };
+    }
+    // A one-tap button gets "Other" beside it: the way to the card's sheet for anything else.
+    if (nextUp !== plain) ghost = { label: 'Other', onPress: () => play(k) };
   }
   const guideLessonId = showGuide && firstDay ? lessonFor(firstDay, profile.focus, stackPin) : null;
 
@@ -998,7 +1127,8 @@ export default function HomeScreen() {
           <NextUpCard
             item={nextUp}
             restock={nextUp.key === 'dose' && restock ? { ...restock, onPress: () => router.push('/more/calc?tab=vials' as never) } : null}
-            onStacks={skipsCompounds || inFirstWeek ? undefined : goStacks}
+            onStacks={ghost ? ghost.onPress : skipsCompounds || inFirstWeek ? undefined : goStacks}
+            ghostLabel={ghost?.label}
             week={showGuide ? firstDay : null}
             alt={guideAlt}
             onHide={showGuide ? hideGuide : undefined}

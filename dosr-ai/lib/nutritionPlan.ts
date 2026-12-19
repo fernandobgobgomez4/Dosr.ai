@@ -515,10 +515,13 @@ export function useNutrition(dateArg?: string) {
       // (macros and nutrients alike, as before), so the snapshot doesn't count then.
       // Every path that creates a FoodLog must snapshot foodNut(food) like this.
       const nut = foodNut(food);
+      // The new entry's id, so a one-tap log can Undo exactly what it added (D2).
+      const id = newFoodLogId();
       setNutritionLogs((prev) => [
         ...prev,
-        { id: newFoodLogId(), date, meal, foodId: food.id, servings, ...(nut ? { nut } : {}) },
+        { id, date, meal, foodId: food.id, servings, ...(nut ? { nut } : {}) },
       ]);
+      return id;
     },
     [date, setNutritionLogs, setNutritionCustomFoods],
   );

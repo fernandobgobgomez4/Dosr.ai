@@ -42,7 +42,10 @@ export function NextUpCard({
   alt,
   onHide,
   children,
+  ghostLabel,
 }: {
+  /** The ghost button's words (default "Compounds"; "Other" beside a one-tap repeat, D2). */
+  ghostLabel?: string;
   item: NextUp;
   onStacks?: () => void;
   /** The next dose's vial running low: a quiet row under a divider, in the dose's colour (never amber). */
@@ -110,7 +113,7 @@ export function NextUpCard({
           {onStacks ? (
             <View>
               <Pressable onPress={onStacks} accessibilityRole="button" style={[styles.ghost, { borderColor: colors.borderHi }]}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.ghostText, { color: colors.mutedHi }]}>Compounds</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.ghostText, { color: colors.mutedHi }]}>{ghostLabel ?? 'Compounds'}</Text>
               </Pressable>
             </View>
           ) : null}

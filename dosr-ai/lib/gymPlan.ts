@@ -260,6 +260,13 @@ export function lastTop(sessions: LiftSession[], exerciseId: string, beforeDate?
   return s ? { session: s, top: topSetOf(s.sets)! } : undefined;
 }
 
+/** "Repeat last": a new session on `date` with the same sets as `exerciseId`'s last one before it, or
+ *  undefined when there's none. One builder for the K sheet's Repeat row and Home's Next up (D2). */
+export function repeatSession(sessions: LiftSession[], exerciseId: string, date: string): LiftSession | undefined {
+  const last = lastTop(sessions, exerciseId, date);
+  return last ? { id: `ls_${Date.now()}`, date, exerciseId, sets: last.session.sets.map((x) => ({ ...x })) } : undefined;
+}
+
 /** Parse a cloud or stored value back into a plan; null when it isn't one. */
 export function revivePlan(v: unknown): GymPlan | null {
   if (!v || typeof v !== 'object') return null;
