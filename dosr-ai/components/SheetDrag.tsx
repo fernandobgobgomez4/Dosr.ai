@@ -23,6 +23,7 @@ const CLOSE_VELOCITY = 900;
 /** Off the bottom of any phone: where a dropped (or not yet risen) sheet sits. */
 export const DROP_PX = 900;
 const DROP_MS = 180;
+const STAY_CHECK_MS = 150;
 
 export type SheetDrag = {
   /** Put on the sheet's Animated.View: it follows the finger. */
@@ -66,7 +67,8 @@ export function useSheetDrag(
   closeRef.current = onClose;
   // A close that doesn't unmount the sheet (a sub-view's back, a busy no-op, a parent that only swaps the
   // content) must not leave it dropped off screen with its Modal still taking every touch: if it is still
-  // mounted two frames after its close ran, it springs back up (E5 verifier r1).
+  // mounted 150 ms after its close ran (a normal close has unmounted it long before), it springs back up
+  // (E5 verifier r1/r2).
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -77,11 +79,9 @@ export function useSheetDrag(
   const settle = useCallback(
     (close: () => void) => {
       close();
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          if (mounted.current) y.value = withSpring(0, MOTION.character.sheetSnap);
-        }),
-      );
+      setTimeout(() => {
+        if (mounted.current) y.value = withSpring(0, MOTION.character.sheetSnap);
+      }, STAY_CHECK_MS);
     },
     [y],
   );
@@ -122,7 +122,8 @@ export function useSheetDrag(
       .onUpdate((e) => {
         y.value = Math.max(0, base.value + e.translationY);
       })
-      .onEnd((e) => finish(y.value, e.velocityY));
+      // How far the finger pulled down decides, not where the sheet is (caught mid-rise it sits low).
+      .onEnd((e) => finish(e.translationY, e.velocityY));
     const native = Gesture.Native();
     const body = Gesture.Pan()
       .activeOffsetY(10)
