@@ -94,7 +94,7 @@ import { track } from '../../lib/analytics';
 import { inkOn } from '../../components/nutrition/kit';
 import { usualFor, usualMissing } from '../../lib/usuals';
 import { undoable } from '../../lib/dialogs';
-import { useWinFeedback } from '../../components/winFeedback';
+import { roundWeight } from '../../lib/plates';
 import { siteLogIdForDose } from '../../lib/sites';
 
 // ── Screen ───────────────────────────────────────────────────────────────────
@@ -123,7 +123,6 @@ export default function HomeScreen() {
   const { unitSystem, hydrated: dataReady } = usePrefs();
   const { liftSessions, setLiftSessions } = useLiftSessions();
   const recordDose = useRecordDose();
-  const win = useWinFeedback();
   // Next up's one-tap logs (D2): a double tap logs once (GymStartSheet's Repeat row waits the same 1.5 s).
   const oneTapAt = useRef(0);
   const showFirstDosePaywall = useFirstDosePaywall();
@@ -825,8 +824,10 @@ export default function HomeScreen() {
   const due: Partial<Record<HandKey, string>> = {};
   if (next) due.dose = 'Due today';
   if (gymToday.day && planFirst && !gymToday.endedToday && !liftRest && !gymToday.live) due.lift = fit2(planDayName(gymPlan, gymToday.day), 'day');
-  if (dueMeal && !mealLogged(dueMeal) && dueMeal.kind !== 'snack') due.food = fit2(dueMeal.label, 'now');
-  if (water.behindOz > 0) due.water = 'Behind';
+  // The meal it's time for, and the one Next up offers: the card and Next up never name different meals.
+  if (dueMeal && dueMeal === nextMeal && !mealLogged(dueMeal) && dueMeal.kind !== 'snack') due.food = fit2(dueMeal.label, 'now');
+  // A glass behind, not a sip: otherwise the J is "Behind" most of the day and nothing stands out.
+  if (water.behindOz >= waterStep) due.water = 'Behind';
   for (const p of handParts) if (due[p.key] && !(p.done ?? p.n >= p.goal)) p.due = due[p.key];
 
   // ── One-tap repeat in Next up (D2, his C159, 12-19) ───────────────────────────
@@ -879,10 +880,11 @@ export default function HomeScreen() {
       };
     } else if (liftLast && planFirst) {
       const n = liftLast.session.sets.length;
-      const w = liftLast.top.weight > 0 ? `${Math.round(isImperial ? liftLast.top.weight * 2.20462 : liftLast.top.weight)}` : 'body';
+      const unit = isImperial ? 'lb' : 'kg';
+      const w = liftLast.top.weight > 0 ? `${roundWeight(isImperial ? liftLast.top.weight * 2.20462 : liftLast.top.weight, unit)} ${unit}` : 'Bodyweight';
       nextUp = {
         ...nextUp,
-        sub: `${n} ${n === 1 ? 'set' : 'sets'}, same as ${ago(liftLast.session.date)} · top ${w} × ${liftLast.top.reps}`,
+        sub: `${n} ${n === 1 ? 'set' : 'sets'} · ${w} × ${liftLast.top.reps}`,
         cta: 'Repeat',
         onPress: () => {
           if (!once()) return;
@@ -891,7 +893,8 @@ export default function HomeScreen() {
           setLiftSessions((prev) => [...prev, row].sort((a, b) => a.date.localeCompare(b.date)));
           flushPersistentWrites();
           track('log_added', { kind: 'lift' });
-          win.small({ title: `${planFirst.l} logged`, body: `${row.sets.length} ${row.sets.length === 1 ? 'set' : 'sets'}, same as last time` });
+          // One notice per tap: the Undo toast says what was logged.
+          haptic('success');
           undoable({ label: `${planFirst.l} logged`, restore: () => setLiftSessions((prev) => prev.filter((x) => x.id !== row.id)) });
         },
       };
@@ -906,7 +909,7 @@ export default function HomeScreen() {
           if (!once()) return;
           // The same save as the sheet's Your usual: one addFood per food not in the meal yet.
           const ids = usualRest.map((x) => addFood(x.food, nextMeal.id, x.servings));
-          win.small({ title: 'Your usual, logged', body: `on ${mealName}`, icon: 'flame' });
+          haptic('success');
           undoable({ label: `Usual ${mealName} logged`, restore: () => ids.forEach((id) => removeLog(id)) });
         },
       };
@@ -919,7 +922,7 @@ export default function HomeScreen() {
         onPress: () => {
           if (!once()) return;
           const t = water.log(oz);
-          win.small({ title: `+${amount} water` });
+          haptic('success');
           undoable({ label: `${amount} water logged`, restore: () => water.remove(t) });
         },
       };

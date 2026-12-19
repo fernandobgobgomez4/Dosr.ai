@@ -112,7 +112,7 @@ export function NextUpCard({
           )}
           {onStacks ? (
             <View>
-              <Pressable onPress={onStacks} accessibilityRole="button" style={[styles.ghost, { borderColor: colors.borderHi }]}>
+              <Pressable onPress={onStacks} accessibilityRole="button" accessibilityLabel={ghostLabel === 'Other' ? `Other: open the ${item.key ?? ''} sheet` : undefined} style={[styles.ghost, { borderColor: colors.borderHi }]}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.ghostText, { color: colors.mutedHi }]}>{ghostLabel ?? 'Compounds'}</Text>
               </Pressable>
             </View>

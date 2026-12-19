@@ -674,7 +674,7 @@ function DueWord({ word, color, size }: { word: string; color: string; size: num
     const fill = partFill(color);
     return (
       <View style={[styles.dueChip, { backgroundColor: fill }]}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.label, text, { marginTop: 0, color: onPartColor(fill) }]}>{word}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.label, text, { marginTop: 0, color: onPartColor(fill) }]}>{word}</Text>
       </View>
     );
   }
@@ -682,13 +682,13 @@ function DueWord({ word, color, size }: { word: string; color: string; size: num
     return (
       <View style={styles.dueRow}>
         <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: color }} />
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.label, text, { marginTop: 0, color: colors.ink }]}>{word}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.label, text, { marginTop: 0, color: colors.ink }]}>{word}</Text>
       </View>
     );
   }
   return (
     <View style={{ alignItems: 'center', marginTop: 2 }}>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.label, text, { marginTop: 0, color }]}>{word}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.label, text, { marginTop: 0, color }]}>{word}</Text>
       <View style={{ alignSelf: 'stretch', height: 2, borderRadius: 1, marginTop: 2, backgroundColor: color }} />
     </View>
   );
