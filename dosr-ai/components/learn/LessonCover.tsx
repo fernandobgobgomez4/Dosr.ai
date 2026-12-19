@@ -2,7 +2,7 @@
 // Until his art for a lesson lands in lib/learn/covers.ts, the placeholder is drawn in the lesson's
 // home colour: a flat field, a printed border inset like a book's, the home's pip in a thin ring,
 // and (large enough) the card's rank and the lesson's number. The top-left fifth stays plain on
-// both, so the shelf's minutes badge has a quiet corner.
+// both, so a corner badge has a quiet spot.
 // Used by Moment cards (MomentCard).
 import React from 'react';
 import { Image, Text, View } from 'react-native';

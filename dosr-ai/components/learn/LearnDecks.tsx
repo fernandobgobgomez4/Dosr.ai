@@ -49,7 +49,9 @@ export function StartCard({ lesson, read, onPress }: { lesson: Lesson; read: boo
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: wide ? SPACE.xl : SPACE.lg }}>
         <View style={{ flex: 1, gap: SPACE.sm }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Start here</Text>
-          <Text style={{ fontFamily: fonts.bold, fontSize: wide ? SIZE.xxl : SIZE.xl, lineHeight: wide ? 34 : 26, letterSpacing: -0.5, color: colors.ink }}>{lesson.title.replace(/-/g, '\u2011') /* DOSR-AI never breaks at its hyphen */}</Text>
+          <Text style={{ fontFamily: fonts.bold, fontSize: wide ? SIZE.xxl : SIZE.xl, lineHeight: wide ? 34 : 26, letterSpacing: -0.5, color: colors.ink }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+            {lesson.title /* one line, shrinking if it must, so DOSR-AI never breaks at its hyphen */}
+          </Text>
           <Text style={{ ...TYPE.caption, fontSize: SIZE.sm, lineHeight: 18, color: colors.mutedHi }}>{lesson.summary}</Text>
           <View
             style={{
@@ -128,15 +130,18 @@ function Deck({ f, lessons, isDone, width, onPress }: { f: LearnFamily; lessons:
 /** The four homes as the Hand's cards: 2 × 2 on a phone, one row of four on a wide screen. */
 export function DeckGrid({ lessons, isDone, onOpenHome }: { lessons: Lesson[]; isDone: (l: Lesson) => boolean; onOpenHome: (f: LearnFamily) => void }) {
   const { width: screen } = useWindowDimensions();
-  const [w, setW] = React.useState(0);
+  // A first guess from the screen (Learn's side padding), so the decks are there on the first frame; layout refines it.
+  const [w, setW] = React.useState(screen - SPACE.lg * 2);
   const cols = screen >= WIDE ? 4 : 2;
   const card = w ? Math.floor((w - SPACE.md * (cols - 1)) / cols) : 0;
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.md }}>
       {card
-        ? FAMILIES.map((f) => (
-            <Deck key={f.id} f={f} lessons={familyLessons(lessons, f).all} isDone={isDone} width={card} onPress={() => onOpenHome(f)} />
-          ))
+        ? FAMILIES.map((f) => {
+            const ls = familyLessons(lessons, f).all;
+            // A home with nothing in it (lessons still loading) stays off the table, as the shelf's rows did.
+            return ls.length ? <Deck key={f.id} f={f} lessons={ls} isDone={isDone} width={card} onPress={() => onOpenHome(f)} /> : null;
+          })
         : null}
     </View>
   );

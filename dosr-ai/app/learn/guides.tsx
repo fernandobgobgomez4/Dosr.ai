@@ -42,7 +42,7 @@ export default function GuidesScreen() {
       <Backdrop />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView contentContainerStyle={{ padding: SPACE.lg, paddingBottom: SPACE.xl * 2, gap: SPACE.lg }}>
-          <Pressable onPress={close} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, alignSelf: 'flex-start', minHeight: 36 }}>
+          <Pressable onPress={close} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to Learn" style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, alignSelf: 'flex-start', minHeight: 36 }}>
             <Icon name="chevL" size={15} color={colors.em} strokeWidth={2.4} />
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.text }}>Learn</Text>
           </Pressable>

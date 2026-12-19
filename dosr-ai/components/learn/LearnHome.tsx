@@ -19,11 +19,9 @@ import { useTheme } from '../../lib/ThemeContext';
 import { useDoses, useLiftSessions, useStack } from '../../lib/AppDataContext';
 import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
 import { haptic } from '../../lib/haptics';
-import { faintInk, fonts, onPartInk, partColors, partFill, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../Backdrop';
-import { useOnAccent } from '../nutrition/kit';
 import { INTRO_LESSON, PATHS, useLessons } from '../../lib/learn/content';
-import { familyById, familyOf } from '../../lib/learn/families';
 import { useLearnProgress } from '../../lib/learn/progress';
 import { DeckGrid, StartCard } from './LearnDecks';
 import { MomentCard } from './MomentCard';
@@ -49,9 +47,7 @@ function Kicker({ children }: { children: string }) {
 }
 
 export function LearnHome() {
-  const { colors, accentKey } = useTheme();
-  const part = partColors(accentKey);
-  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C5 #3)
+  const { colors } = useTheme();
   const router = useRouter();
   // A double tap pushed the lesson twice (the slide-in takes ~350 ms), so Done landed on a second
   // copy of the same lesson. One push per 800 ms.
@@ -105,16 +101,16 @@ export function LearnHome() {
     return fresh.length ? fresh : unread.length ? unread : ordered;
   }, [openLessons, progress.read, found, profile.focus, profile.level]);
   const [spin, setSpin] = useState(0);
-  // Picked for you: what your own logs found first, then the next lessons in your order. Surprise me
-  // (it used to sit on Today's minute) deals the pool's next three, wrapping round; the found ones
-  // step aside once they spin, so every tap shows new lessons.
+  // Picked for you: what your own logs found always first, then the next lessons in your order.
+  // Surprise me (it used to sit on Today's minute) deals the next ones into the slots left, wrapping
+  // round. It shows only when there's more to deal than fits.
+  const rest = useMemo(() => pool.filter((l) => !found.includes(l)), [pool, found]);
+  const slots = Math.max(0, 3 - found.length);
+  const canSurprise = rest.length > slots && slots > 0;
   const picks = useMemo(() => {
-    const rest = pool.filter((l) => !found.includes(l));
-    if (!spin) return [...found, ...rest].slice(0, 3);
-    if (!rest.length) return found.slice(0, 3);
-    const at = (spin * 3) % rest.length;
-    return [...rest.slice(at), ...rest.slice(0, at)].slice(0, 3);
-  }, [found, pool, spin]);
+    const at = rest.length ? (spin * slots) % rest.length : 0;
+    return [...found, ...[...rest.slice(at), ...rest.slice(0, at)].slice(0, slots)].slice(0, 3);
+  }, [found, rest, slots, spin]);
 
   const doneCount = openLessons.filter((l) => stateOf(l) === 'done').length;
   const knownCount = Object.keys(progress.known).length;
@@ -152,21 +148,21 @@ export function LearnHome() {
         </Animated.View>
         {/* Start here (D9, his "Start + Four Decks"): the app's run-through, first, for everyone. */}
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(50)}>
-          <StartCard lesson={INTRO_LESSON} read={!!progress.read[INTRO_LESSON.id]} onPress={() => open(INTRO_LESSON)} />
+          <StartCard lesson={INTRO_LESSON} read={learnHydrated && !!progress.read[INTRO_LESSON.id]} onPress={() => open(INTRO_LESSON)} />
         </Animated.View>
 
         {/* Your Hand: the four homes as the Hand's cards, each opening its path. The app guides
             (and their safety pages) sit behind the link on the right. */}
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(100)} style={{ gap: SPACE.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginVertical: -SPACE.sm }}>
             <Kicker>Your hand</Kicker>
             <Pressable
               feel="dim"
               onPress={() => go('/learn/guides')}
-              hitSlop={{ top: 12, bottom: 12, left: 8 }}
+              hitSlop={{ left: 8 }}
               accessibilityRole="button"
               accessibilityLabel="DOSR-AI guides"
-              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, minHeight: 24 /* own geometry: a heading-row link; hitSlop brings it to 48 */, marginTop: SPACE.sm }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, minHeight: 44, marginTop: SPACE.sm }}
             >
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.em }}>DOSR-AI guides</Text>
               <Icon name="chevR" size={12} color={colors.em} strokeWidth={2.4} />
@@ -179,22 +175,24 @@ export function LearnHome() {
             (Today's minute folded in here, D9). Surprise me deals the next three. Moment cards (D6). */}
         {picks.length ? (
           <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(150)} style={{ gap: SPACE.sm }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginVertical: -SPACE.sm }}>
               <Kicker>Picked for you</Kicker>
+              {canSurprise ? (
               <Pressable
                 feel="dim"
                 onPress={() => {
                   haptic('tick');
                   setSpin((n) => n + 1);
                 }}
-                hitSlop={{ top: 12, bottom: 12, left: 8 }}
+                hitSlop={{ left: 8 }}
                 accessibilityRole="button"
                 accessibilityLabel="Surprise me with other lessons"
-                style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, minHeight: 24 /* own geometry: a heading-row link; hitSlop brings it to 48 */, marginTop: SPACE.sm }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, minHeight: 44, marginTop: SPACE.sm }}
               >
                 <Icon name="rotate" size={13} color={colors.em} strokeWidth={2.2} />
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.em }}>Surprise me</Text>
               </Pressable>
+              ) : null}
             </View>
             <Animated.View key={spin} entering={FadeIn.duration(MOTION.duration.fast)} style={{ gap: SPACE.sm }}>
               {picks.map((l) => (
