@@ -39,7 +39,7 @@ import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
 import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
 import { useTourFlags } from '../lib/tourFlags';
 import { SOCIAL_ENABLED } from '../lib/featureFlags';
-import { fonts, SPACE } from '../lib/theme';
+import { fonts, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { Icon } from './Icon';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
@@ -472,7 +472,9 @@ export function MascotCorner() {
             accessibilityLiveRegion="polite"
             style={[styles.bubble, { maxWidth: bubbleMax, backgroundColor: colors.card, borderColor: colors.emLine }]}
           >
-            <Text style={[styles.bubbleText, { color: colors.text }]}>{bubble.text}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={BUBBLE_LINES} style={[styles.bubbleText, { color: colors.text }]}>
+              {bubble.text}
+            </Text>
             <View style={[styles.bubbleTail, { backgroundColor: colors.card, borderColor: colors.emLine }]} />
           </Animated.View>
         )}
@@ -513,6 +515,8 @@ export function MascotCorner() {
 // The corner's right inset and the room his peek takes (Panda PEEK_W 84), for the bubble's width.
 const CORNER_RIGHT = 10;
 const PANDA_SLOT = 84;
+// Room for the longest line (the PR and first-session lines) at the text-size cap, like KumaGuide's bubble.
+const BUBBLE_LINES = 4;
 
 const styles = StyleSheet.create({
   // Outer wrapper spans the full screen; pointerEvents=box-none lets the empty
@@ -527,13 +531,14 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   // Bottom-right, peeking over the tab bar: the screen area ends at its top edge. A row (E1): the
-  // bubble sits to his left, level with his head, instead of stacked above him over the screen.
+  // bubble sits to his left, level with his head, instead of stacked above him over the screen. Both
+  // sit on the bottom edge, so a tall bubble grows upward and he never lifts off the tab bar.
   cornerInner: {
     position: 'absolute',
     right: CORNER_RIGHT,
     bottom: 0,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     gap: SPACE.sm,
   },
   // Bubble + tail colors come from the theme at render time (colors.card), so
@@ -544,6 +549,8 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     paddingHorizontal: 12,
     paddingVertical: SPACE.sm,
+    // Lifts a one- or two-line bubble to his face (his peek is 80 tall); taller ones grow upward.
+    marginBottom: SPACE.lg,
   },
   bubbleText: {
     fontSize: 11.5,
@@ -555,8 +562,7 @@ const styles = StyleSheet.create({
   bubbleTail: {
     position: 'absolute',
     right: -6,
-    top: '50%',
-    marginTop: -5, /* own geometry: half the 10 px tail, so it centres on the bubble's edge */
+    bottom: SPACE.md,
     width: 10,
     height: 10,
     borderRightWidth: 1,
