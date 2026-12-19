@@ -49,7 +49,7 @@ export function StartCard({ lesson, read, onPress }: { lesson: Lesson; read: boo
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: wide ? SPACE.xl : SPACE.lg }}>
         <View style={{ flex: 1, gap: SPACE.sm }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Start here</Text>
-          <Text style={{ fontFamily: fonts.bold, fontSize: wide ? SIZE.xxl : SIZE.xl, lineHeight: wide ? 34 : 26, letterSpacing: -0.5, color: colors.ink }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+          <Text style={{ fontFamily: fonts.bold, fontSize: wide ? SIZE.xxl : SIZE.xl, lineHeight: wide ? 34 : 26, letterSpacing: -0.5, color: colors.ink }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={TEXT_SCALE_CAP}>
             {lesson.title /* one line, shrinking if it must, so DOSR-AI never breaks at its hyphen */}
           </Text>
           <Text style={{ ...TYPE.caption, fontSize: SIZE.sm, lineHeight: 18, color: colors.mutedHi }}>{lesson.summary}</Text>
