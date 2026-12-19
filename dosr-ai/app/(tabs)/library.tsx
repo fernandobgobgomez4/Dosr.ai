@@ -30,6 +30,7 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  cancelAnimation,
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
@@ -2117,7 +2118,12 @@ export default function LibraryScreen() {
   const from = useSharedValue<RowRect>({ x: 0, y: 0, w: 0, h: 0 });
   const to = useSharedValue<RowRect>({ x: 0, y: 0, w: 0, h: 0 });
   const tint = useSharedValue(colors.em);
-  const unmount = useCallback((id: number) => setShown((c) => (c && c.id === id ? null : c)), []);
+  // Every open and close bumps gen: a measure or timing that lands after the next one began does nothing
+  // (verifier r3: a back pressed mid-measure must not have a stale open fade the page in, untouchable).
+  const gen = useRef(0);
+  const unmount = useCallback((id: number, g: number) => {
+    if (g === gen.current) setShown((c) => (c && c.id === id ? null : c));
+  }, []);
   // A view's rect in the pane's own space (the panel is drawn there), or null.
   const measureIn = useCallback((v: View | null, done: (r: RowRect | null) => void) => {
     if (!v || !pane.current) return done(null);
@@ -2126,13 +2132,17 @@ export default function LibraryScreen() {
     );
   }, []);
   const arriveOnly = useCallback(() => {
+    grow.value = 0;
     from.value = { x: 0, y: 0, w: 0, h: 0 };
     const A = MOTION.arrive;
     page.value = 0;
     page.value = withTiming(1, { duration: reduced ? A.reducedMs : A.pushFadeMs, easing: REasing.out(REasing.cubic) });
-  }, [reduced, from, page]);
+  }, [reduced, from, page, grow]);
   const openCompound = useCallback(
     (c: Compound, at?: RowRect | null) => {
+      const g = ++gen.current;
+      cancelAnimation(grow);
+      cancelAnimation(page);
       setShown(c);
       setOpenId(c.id);
       tint.value = c.custom ? colors.violet : categoryMeta(c.cat).c;
@@ -2140,12 +2150,14 @@ export default function LibraryScreen() {
       page.value = 0;
       const rowAt = at;
       pane.current.measureInWindow((px, py) => {
+        if (g !== gen.current) return;
         from.value = { x: rowAt.x - px, y: rowAt.y - py, w: rowAt.w, h: rowAt.h };
         grow.value = 0;
         // The page mounts this frame: its title card has a rect a frame or two later.
         let tries = 0;
         const find = () =>
           measureIn(titleRef.current, (r) => {
+            if (g !== gen.current) return;
             if (!r && tries++ < 6) return requestAnimationFrame(find);
             if (!r) return arriveOnly();
             to.value = r;
@@ -2162,16 +2174,20 @@ export default function LibraryScreen() {
     const id = openId;
     setOpenId(null);
     if (id == null) return;
+    const g = ++gen.current;
     const A = MOTION.arrive;
     const fadeAway = () => {
       from.value = { x: 0, y: 0, w: 0, h: 0 };
+      cancelAnimation(grow);
+      grow.value = 0;
       page.value = withTiming(0, { duration: A.reducedMs }, (done) => {
-        if (done) runOnJS(unmount)(id);
+        if (done) runOnJS(unmount)(id, g);
       });
     };
     if (reduced || from.value.w === 0) return fadeAway();
     // Back to the row only while the title card is on screen (scrolled away: the page just fades).
     measureIn(titleRef.current, (r) => {
+      if (g !== gen.current) return;
       if (!r || r.y + r.h < 0) return fadeAway();
       to.value = r;
       grow.value = 1;
@@ -2180,7 +2196,7 @@ export default function LibraryScreen() {
         A.morphOutMs * 0.2,
         withTiming(0, { duration: A.morphOutMs, easing: REasing.bezier(0.4, 0, 0.2, 1) }, (done) => {
           // Unmount once it is the row again; a re-open meanwhile cancels this.
-          if (done) runOnJS(unmount)(id);
+          if (done) runOnJS(unmount)(id, g);
         }),
       );
     });
@@ -2209,6 +2225,9 @@ export default function LibraryScreen() {
       transform: [{ scale: interpolate(g, [0, 0.5, 1], [1, 1.02, 1]) }],
     };
   });
+  // The page's ground: it covers the list as the card flies (in step with it), so the page's content
+  // never fades over the list's text.
+  const groundStyle = useAnimatedStyle(() => ({ opacity: from.value.w > 0 ? Math.min(1, grow.value * 1.4) : page.value }));
   const pageStyle = useAnimatedStyle(() => ({
     opacity: page.value,
     transform: [{ translateY: interpolate(page.value, [0, 1], [reduced || from.value.w > 0 ? 0 : MOTION.arrive.pushRise, 0]) }],
@@ -2497,6 +2516,7 @@ export default function LibraryScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <View
       ref={pane}
+      collapsable={false}
       style={halfStyle(section === 'compounds')}
       {...halfProps(section === 'compounds')}
     >
@@ -2585,6 +2605,7 @@ export default function LibraryScreen() {
           accessibilityElementsHidden={openId == null}
           importantForAccessibility={openId != null ? 'auto' : 'no-hide-descendants'}
         >
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, groundStyle]} />
           <Animated.View style={[StyleSheet.absoluteFill, pageStyle]}>
             <DetailView key={shown.id} compound={shown} onBack={closeCompound} titleRef={titleRef} />
           </Animated.View>
