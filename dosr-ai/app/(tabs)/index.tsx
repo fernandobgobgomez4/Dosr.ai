@@ -217,7 +217,10 @@ export default function HomeScreen() {
   // Persist a logged dose, then fire the mascot reaction + celebration tiers
   // the web build ran inside addDose (App.jsx.txt:18559) — kept here since the
   // RN addDose stays pure. Tiers escalate: inline "+1" → toast → milestone modal.
-  const handleDoseSaved = (dose: Dose & { siteId?: string }) => {
+  // `hold` (D3, Next up's one-tap): the follow-ups (first-dose paywall, GLP-1 check-in, streak card) wait
+  // for the Undo window to close, so an undone dose triggers none of them. Returns `later` (run the
+  // follow-ups; already run without hold) and `unfill` (put back the stack's blank dose this log filled).
+  const handleDoseSaved = (dose: Dose & { siteId?: string }, hold = false) => {
     const tStr = localDateStr();
     const dosesToday = (doses || []).filter((x) => x.date === tStr).length;
     const scheduledToday = scheduled.length;
@@ -239,22 +242,41 @@ export default function HomeScreen() {
     // Onboarding saves the stack with blank doses (we never invent one). The first
     // log of a compound fills its blank, so Home's next-dose card knows the amount.
     const logged = `${dose.amount ?? ''}${dose.unit ?? ''}`.trim();
+    const filled: { id: number; items: (typeof protocols)[number]['items'] }[] = [];
     if (logged && dose.amount) {
       (protocols || []).forEach((p) => {
         if (!p.items.some((it) => it.compound === dose.peptide && !it.dose)) return;
+        filled.push({ id: p.id, items: p.items });
         updateProtocol(p.id, {
           items: p.items.map((it) => (it.compound === dose.peptide && !it.dose ? { ...it, dose: logged } : it)),
         });
       });
     }
-    // Their first dose ever: the Pro sheet, once, after the toast below has run.
-    const paywallComing = showFirstDosePaywall();
-    // GLP-1 mode: a one-tap check-in for the first 4 weeks, after Log Dose has closed. Never stacked on
-    // the first-dose paywall (the next dose asks) and never over a live workout (audit 11-18).
+    const unfill = () => filled.forEach((f) => updateProtocol(f.id, { items: f.items }));
+    // Decided now, from the doses as they were before this one (the GLP-1 window counts them).
     const custom = (customCompounds || []) as { name: string; cat?: string }[];
-    if (!paywallComing && isGlp1Name(dose.peptide, custom) && inGlp1CheckinWindow(doses || [], custom)) {
-      setTimeout(() => !gymState().workout && setFeelFor({ compound: dose.peptide, doseId: dose.id }), 2400);
-    }
+    const glp1Ask = isGlp1Name(dose.peptide, custom) && inGlp1CheckinWindow(doses || [], custom);
+    const later = () => {
+      // Their first dose ever: the Pro sheet, once, after the toast has run.
+      const paywallComing = showFirstDosePaywall();
+      // GLP-1 mode: a one-tap check-in for the first 4 weeks, after Log Dose has closed. Never stacked on
+      // the first-dose paywall (the next dose asks) and never over a live workout (audit 11-18).
+      if (!paywallComing && glp1Ask) {
+        setTimeout(() => !gymState().workout && setFeelFor({ compound: dose.peptide, doseId: dose.id }), hold ? 0 : 2400);
+      }
+      // Modal — streak milestones only, with the Pro unlock's 5-tick rhythm.
+      if (isMilestone) {
+        hapticRhythm();
+        celebrate({
+          level: 'modal',
+          title: `${newStreak}-day streak!`,
+          body: 'You earned this. Keep showing up.',
+          icon: 'flame',
+          confetti: true,
+          dismissLabel: 'Onward',
+        });
+      }
+    };
 
     // No mascot here: the panda is never attached to dose logging (mascot spec).
 
@@ -271,19 +293,8 @@ export default function HomeScreen() {
     } else {
       celebrate({ level: 'shutter', title: 'Dose logged', body: doseLine });
     }
-
-    // Modal — streak milestones only, with the Pro unlock's 5-tick rhythm.
-    if (isMilestone) {
-      hapticRhythm();
-      celebrate({
-        level: 'modal',
-        title: `${newStreak}-day streak!`,
-        body: 'You earned this. Keep showing up.',
-        icon: 'flame',
-        confetti: true,
-        dismissLabel: 'Onward',
-      });
-    }
+    if (!hold) later();
+    return { later, unfill };
   };
 
   // When nothing is left today: the next scheduled dose (up to two weeks out), for the countdown card.
@@ -412,15 +423,15 @@ export default function HomeScreen() {
   };
   // "Log it" on the reminder: save the next dose without the sheet. The saved dose, or false when
   // quickDose has nothing to save, and the caller opens Log Dose instead.
-  const quickLog = () => {
+  const quickLog = (hold = false) => {
     // The tour never creates data (same rule as openLog).
     if (isTourEventsActive()) return false;
     const q = quickDose();
     if (!q) return false;
     const { fromVial, ...dose } = q;
-    handleDoseSaved(dose);
+    const after = handleDoseSaved(dose, hold);
     if (fromVial) take(dose.peptide, doseKey(dose));
-    return dose;
+    return { dose, after };
   };
 
   // Tapping a notification lands on the thing it named (11-10, "it takes you to the Ace to log"):
@@ -866,15 +877,20 @@ export default function HomeScreen() {
         cta: 'Log it',
         onPress: () => {
           if (!once()) return;
-          const d = quickLog();
-          if (!d) return play('dose');
+          // Held (D3): Undo takes back everything this log did; its follow-ups run only once the Undo
+          // window closes (commit), so an undone dose never opens a paywall, check-in or streak card.
+          const r = quickLog(true);
+          if (!r) return play('dose');
+          const { dose: d, after } = r;
           undoable({
             label: `${d.peptide} logged`,
             restore: () => {
               removeDose(d.id);
               giveBackDose(d);
               setSiteLogs((prev) => prev.filter((l) => l.id !== siteLogIdForDose(d.id)));
+              after.unfill();
             },
+            commit: after.later,
           });
         },
       };
@@ -1228,7 +1244,7 @@ export default function HomeScreen() {
             setLogPrefill(null);
             endPlay();
           }}
-          onSave={handleDoseSaved}
+          onSave={(d) => void handleDoseSaved(d)}
           above={playing === 'dose' ? playedCard : undefined}
         />
       )}
