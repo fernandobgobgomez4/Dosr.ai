@@ -52,7 +52,9 @@ export function ShutterFill({ size, rows, start, every }: { size: number; rows: 
     }
     return { d: `${d} V340 H-340Z` };
   });
-  const dot = useAnimatedProps(() => ({ fill: t.value >= end ? emHi : DIM }));
+  // The lit dot fades in over the dim one: an animated opacity, which every platform's SVG takes
+  // (an animated fill colour never updated on web).
+  const dot = useAnimatedProps(() => ({ opacity: t.value >= end ? 1 : 0 }));
   return (
     // The label sits on a View, as ShutterLoader's does: react-native-svg's Svg drops it on some platforms.
     <View accessible accessibilityRole="image" accessibilityLabel="Building your plan">
@@ -71,7 +73,8 @@ export function ShutterFill({ size, rows, start, every }: { size: number; rows: 
         <AnimatedPath animatedProps={liquid} fill={em} />
       </G>
       <Circle r={85} fill={DISC} />
-      <AnimatedCircle r={26} animatedProps={dot} />
+      <Circle r={26} fill={DIM} />
+      <AnimatedCircle r={26} fill={emHi} animatedProps={dot} />
     </Svg>
     </View>
   );
