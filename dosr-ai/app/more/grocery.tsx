@@ -79,7 +79,7 @@ export default function GroceryScreen() {
   // Adding falls the sheet away instead of cutting it (E5 confirm moments).
   const addSheet = useSheetHandle();
   const addTyped = () => {
-    if (!text.trim()) return;
+    if (!text.trim() || addSheet.closing) return; // one add per tap while the sheet falls
     kitchen.addOwnToGrocery(text);
     setText('');
     addSheet.drop(() => setAdding(false));

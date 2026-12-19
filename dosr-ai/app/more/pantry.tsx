@@ -488,6 +488,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
             <Btn
               label="Remove"
               onPress={() => {
+                if (editSheet.closing) return; // a second tap while it falls must not remove twice
                 removeWithUndo(kitchen, editing);
                 editSheet.drop(() => setEditing(null));
               }}
@@ -498,6 +499,7 @@ function ShelfList({ shelf, color, onBack, onAdd, sheet }: { shelf: Shelf; color
             <Btn
               label="Save"
               onPress={() => {
+                if (editSheet.closing) return;
                 kitchen.updatePantry(editing.id, { note: note.trim() || undefined });
                 editSheet.drop(() => setEditing(null));
               }}

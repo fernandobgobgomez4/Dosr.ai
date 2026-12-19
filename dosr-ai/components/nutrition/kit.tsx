@@ -835,21 +835,44 @@ export function Sheet({
 // A kit Sheet's drop (SheetDrag): its title X falls the sheet away first, then runs the X's own handler.
 const SheetCloseCtx = createContext<((cancelled?: () => void, then?: () => void) => void) | null>(null);
 
-export type SheetHandle = { drop: (then: () => void) => void; bind: (d: ((cancelled?: () => void, then?: () => void) => void) | null) => void };
+export type SheetHandle = {
+  drop: (then: () => void) => void;
+  /** True from a drop until its close has run: a Save/Log checks it so a second tap can't write twice. */
+  readonly closing: boolean;
+  bind: (d: ((cancelled?: () => void, then?: () => void) => void) | null) => void;
+};
 
 /**
  * For the component that renders a kit Sheet: pass it as `handle`, then `handle.drop(then)` from a
  * Done/Save/Add falls the sheet away (180 ms, the scrim fading) before `then` closes it, instead of a
- * cut. Not bound (no sheet up, or Reduce Motion's instant sheet): runs `then` at once.
+ * cut. Not bound (no sheet up): runs `then` at once. Under Reduce Motion the drop is Reanimated's
+ * instant timing. Check `closing` before a write: the sheet is still tappable while it falls.
  */
 export function useSheetHandle(): SheetHandle {
   const ref = useRef<((cancelled?: () => void, then?: () => void) => void) | null>(null);
+  const busy = useRef(false);
   const h = useRef<SheetHandle | null>(null);
   if (!h.current) {
     h.current = {
-      drop: (then) => (ref.current ? ref.current(undefined, then) : then()),
+      drop: (then) => {
+        if (busy.current) return;
+        const run = () => {
+          busy.current = false;
+          then();
+        };
+        if (!ref.current) return then();
+        busy.current = true;
+        // A finger catching the sheet mid-drop keeps it open: let the next tap act again.
+        ref.current(() => {
+          busy.current = false;
+        }, run);
+      },
+      get closing() {
+        return busy.current;
+      },
       bind: (d) => {
         ref.current = d;
+        busy.current = false;
       },
     };
   }

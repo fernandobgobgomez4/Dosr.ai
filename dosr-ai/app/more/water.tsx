@@ -422,6 +422,7 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
     });
   };
   const log = () => {
+    if (sheetH.closing) return; // still falling after a Log: a second tap must not log twice
     if (!(oz > 0)) return;
     haptic('success');
     let t: number | undefined;

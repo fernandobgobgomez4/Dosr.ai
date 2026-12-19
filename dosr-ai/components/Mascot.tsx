@@ -434,7 +434,7 @@ export function MascotCorner() {
   const [focus, setFocus] = useState<OutfitId | null>(null);
   // Back from his chat (E5 Fill): the chat drained into him, so he lands with a peek as it ends.
   const reducedMotion = useReducedMotion();
-  const landing = useRef(takeKumaLanding() && !reducedMotion).current;
+  const [landing] = useState(() => takeKumaLanding() && !reducedMotion); // read once, at mount
   const land = useSharedValue(landing ? 0.86 : 1);
   useEffect(() => {
     if (landing) land.value = withDelay(MOTION.arrive.drainMs - 60, withSpring(1, MOTION.character.peek));

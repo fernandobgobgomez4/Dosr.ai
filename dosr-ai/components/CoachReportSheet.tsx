@@ -32,7 +32,7 @@ export function CoachReportSheet({
   const [hide, setHide] = useState(true);
 
   const send = () => {
-    if (!reason) return;
+    if (!reason || sheetH.closing) return; // one report per tap, even while the sheet falls
     haptic('success');
     track('coach_report', { reply: replyId, reason });
     sheetH.drop(() => onSent(hide));

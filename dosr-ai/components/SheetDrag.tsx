@@ -64,7 +64,28 @@ export function useSheetDrag(
   const base = useSharedValue(0);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  const fire = useCallback(() => closeRef.current(), []);
+  // A close that doesn't unmount the sheet (a sub-view's back, a busy no-op, a parent that only swaps the
+  // content) must not leave it dropped off screen with its Modal still taking every touch: if it is still
+  // mounted two frames after its close ran, it springs back up (E5 verifier r1).
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const settle = useCallback(
+    (close: () => void) => {
+      close();
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (mounted.current) y.value = withSpring(0, MOTION.character.sheetSnap);
+        }),
+      );
+    },
+    [y],
+  );
+  const fire = useCallback(() => settle(closeRef.current), [settle]);
 
   useEffect(() => {
     if (enter) y.value = withSpring(0, enterSpring);
@@ -74,10 +95,12 @@ export function useSheetDrag(
 
   const drop = useCallback((cancelled?: () => void, then?: () => void) => {
     y.value = withTiming(DROP_PX, { duration: DROP_MS }, (done) => {
-      if (done) runOnJS(then ?? fire)();
-      else if (cancelled) runOnJS(cancelled)();
+      if (done) {
+        if (then) runOnJS(settle)(then);
+        else runOnJS(fire)();
+      } else if (cancelled) runOnJS(cancelled)();
     });
-  }, [y, fire]);
+  }, [y, fire, settle]);
 
   const gestures = useMemo(() => {
     const finish = (dy: number, vy: number) => {
@@ -93,8 +116,11 @@ export function useSheetDrag(
     const grip = Gesture.Pan()
       .activeOffsetY(6)
       .failOffsetX([-24, 24])
+      .onStart(() => {
+        base.value = y.value; // caught mid-rise: move from where it is, not jump to the finger
+      })
       .onUpdate((e) => {
-        y.value = Math.max(0, e.translationY);
+        y.value = Math.max(0, base.value + e.translationY);
       })
       .onEnd((e) => finish(y.value, e.velocityY));
     const native = Gesture.Native();

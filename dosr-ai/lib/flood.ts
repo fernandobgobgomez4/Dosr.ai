@@ -45,6 +45,9 @@ export function drainBack(go: () => void, reduced: boolean, fallback: FloodPoint
     go();
     return;
   }
+  // One drain at a time: a double tap on back must not go back twice (it would pop what's under the chat).
+  if (Date.now() - drainingAt < MOTION.arrive.drainMs + 120) return;
+  drainingAt = Date.now();
   const to = corner ?? fallback;
   rootFlood.x.value = to.x;
   rootFlood.y.value = to.y;
@@ -56,6 +59,8 @@ export function drainBack(go: () => void, reduced: boolean, fallback: FloodPoint
     rootFlood.p.value = withTiming(0, { duration: MOTION.arrive.drainMs, easing: Easing.in(Easing.cubic) });
   });
 }
+
+let drainingAt = 0;
 
 /** Fill a local flood (0 → 1) out from its point, then call `done` on the JS thread. */
 export function fillThen(p: { value: number }, done: () => void) {
