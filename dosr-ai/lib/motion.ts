@@ -75,6 +75,9 @@ export const MOTION = {
     sheet: { damping: 24, stiffness: 260, mass: 0.9 },
     surfaceMs: 760,
     surfaceAmp: 10, // pt the surface sloshes above the sheet's edge at its start
+    /** Library: a row grows into its compound page, and back shrinks it into the row. */
+    morphMs: 420,
+    morphOutMs: 300,
   },
   // Stagger step (ms) for entrance reveals; cap total so screens never feel slow.
   stagger: 55,
