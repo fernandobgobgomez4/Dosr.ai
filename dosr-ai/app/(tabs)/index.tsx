@@ -854,9 +854,14 @@ export default function HomeScreen() {
     const usualRest = usual && nextMeal ? usualMissing(usual, nextMeal.id, todayStr, (allFood || []) as FoodLog[]) : [];
     const drink = k === 'water' ? [...water.entries].reverse().find((e) => !e.kind || e.kind === 'water') : undefined;
     if (q) {
+      // "Same as yesterday" when the last dose of it was this amount; otherwise the amount itself.
+      const prev = ((doses || []) as Dose[])
+        .filter((x) => x.peptide === q.peptide && x.date < todayStr)
+        .sort((a, b) => `${b.date}T${b.time || '00:00'}`.localeCompare(`${a.date}T${a.time || '00:00'}`))[0];
+      const same = prev && `${prev.amount}${prev.unit}` === `${q.amount}${q.unit}`;
       nextUp = {
         ...nextUp,
-        sub: [`${q.amount}${q.unit}`, nextSiteForLog?.name].filter(Boolean).join(' · '),
+        sub: [same ? `Same as ${ago(prev.date)}` : `${q.amount}${q.unit}`, nextSiteForLog?.name].filter(Boolean).join(' · '),
         cta: 'Log it',
         onPress: () => {
           if (!once()) return;
