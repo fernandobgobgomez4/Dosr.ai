@@ -388,7 +388,6 @@ export default function Onboarding() {
   // "Not sure? Build it for me": open, what they want most, and the want a picked suggestion came from.
   const [helpMode, setHelpMode] = useState(false);
   const [want, setWant] = useState<Want | null>(null);
-  const [, setHelped] = useState<Want | null>(null);
   const [stack, setStack] = useState<string[]>([]);
   // How often each picked compound is taken (the Stacks strings); missing = later ("No schedule set").
   const [freqs, setFreqs] = useState<Record<string, string>>({});
@@ -461,7 +460,7 @@ export default function Onboarding() {
   // ── Validation ─────────────────────────────────────────────────────────────
   // The rulers: an empty answer means "not dragged yet", which reads as the average for the sex
   // they picked: it's only where the needle starts. Age and height wait until both are set, unless
-  // they take the screen's own skip (averages, marked "avg" on the plan).
+  // they take the screen's own skip (averages; Your plan says once that some answers are defaults).
   const avg = AVG[sex ?? 'male'];
   const ageV = age || String(avg.age);
   const heightV = height || (metric ? String(avg.cm) : feet(avg.in));
@@ -550,14 +549,12 @@ export default function Onboarding() {
     haptic(on ? 'soft' : 'medium');
     setGoal(on ? null : d);
     setHelpMode(false);
-    setHelped(null);
   };
   // "Not sure? Build it for me": opens the two quick picks in place of a goal.
   const pickHelp = () => {
     if (busy()) return;
     haptic('medium');
     setHelpMode(true);
-    setHelped(null);
     setGoal(null);
   };
   const pickWant = (w: Want) => {
@@ -572,7 +569,6 @@ export default function Onboarding() {
     if (busy()) return;
     haptic('medium');
     setGoal(d);
-    setHelped(want);
     setHelpMode(false);
   };
   // "Anything you dose?": No drops every compound answer and moves on; Yes moves on to the picker.
@@ -1089,12 +1085,12 @@ export default function Onboarding() {
     });
     const parts: HandPart[] = [
       card('dose', 'Dose', doseAnswer === 'no' ? null : doses ? (stack.length ? (stack.length > 1 ? `${stack.length} picked` : stack[0]) : 'Yes') : null, doseAnswer === 'no'),
-      card('lift', 'Lift', daysPick && (has('week') || daysPick !== 'pick') ? (days.length ? `${days.length} days` : 'None yet') : null),
-      card('food', 'Food', planTargets && order(step) > order('sex') ? `${planTargets.cal.toLocaleString()} cal` : direction ? GOAL_NAME[direction] : null),
+      card('lift', 'Lift', daysPick && (daysPick !== 'pick' || days.length > 0 || has('week')) ? (days.length ? `${days.length} days` : 'None yet') : null),
+      card('food', 'Food', planTargets && order(step) > order('sex') ? `${planTargets.cal.toLocaleString()} kcal` : direction ? GOAL_NAME[direction] : null),
       card('water', 'Water', weight && weightKg ? fmtWater(autoGoal(weightKg, false).base, waterUnits) : null),
     ];
     return (
-      <View style={s.soFar} accessible accessibilityLabel={`Your plan so far: ${parts.map((p) => `${p.label} ${p.face ?? 'not set'}`).join(', ')}`}>
+      <View style={s.soFar} accessible accessibilityLabel={`Your plan so far: ${parts.map((p) => `${p.label} ${p.face ?? (p.key === 'dose' && doseAnswer === 'no' ? 'off' : 'not set')}`).join(', ')}`}>
         <TodayHand parts={parts} day={0} intro />
       </View>
     );
@@ -1923,7 +1919,7 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
   promise: PlanPromise | null;
   /** Some of the body behind these numbers is an average (About you's rulers, 12-06). */
   avgBody: boolean;
-  /** What Skip filled in (C95): marked "default" on the rows it shaped. */
+  /** What Skip filled in (C95): one quiet line under the cards says some answers are defaults. */
   defaulted: Defaulted;
 }) {
   const { colors, accentKey } = useTheme();
@@ -2105,7 +2101,7 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
       </View>
       {/* E18 (his words): the card's answer in its suit colour, as the Hand above wears it. */}
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[s.planBig, { color: partColor[k] }]}>{tiles[k][0]}</Text>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={[s.planUnit, { color: colors.ink }]}>{tiles[k][1]}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.planUnit, { color: colors.ink }]}>{tiles[k][1]}</Text>
     </View>
   );
   return (
@@ -2145,6 +2141,12 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
           );
         })}
       </View>
+      {/* C95 + L2 O2/O3: what Skip filled in is said once, quietly, not in brackets on each card. */}
+      {(defaulted.goal || defaulted.day || defaulted.days || avgBody) && (
+        <Reveal delay={base && base + 1500}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.planNote, { color: colors.mutedHi }]}>Some answers use defaults. Change them in Goals.</Text>
+        </Reveal>
+      )}
       {sheet && open && (
         <Sheet onClose={close} scroll={false} footer={<Btn label="Got it" size="lg" onPress={close} />}>
           <SheetTitle title={sheet.title} onClose={close} />
@@ -2251,8 +2253,8 @@ const s = StyleSheet.create({
   resMeta: { fontSize: SIZE.sm, fontFamily: fonts.semibold },
   stack: { borderWidth: 1, borderRadius: RADIUS.lg, overflow: 'hidden' },
   stackRow: { gap: SPACE.sm, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md },
-  // The Hand above each question (C197): pulled up under the header, with room before the question.
-  soFar: { marginTop: -SPACE.lg, marginBottom: SPACE.md },
+  // The Hand above each question (C197): its own top padding leaves room for the flip's lift and sparks.
+  soFar: { marginBottom: SPACE.md },
   // Building your plan: a ticked line per answer.
   fillMark: { alignItems: 'center', marginTop: SPACE.xl },
   buildRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg },
@@ -2267,6 +2269,7 @@ const s = StyleSheet.create({
   planRank: { fontSize: SIZE.md, fontFamily: fonts.black },
   // Own geometry: the plan's one big number, Geist SemiBold tabular like the Hand's counts.
   planBig: { fontSize: SIZE.display, lineHeight: 46, letterSpacing: -0.8, fontFamily: fonts.semibold, fontVariant: ['tabular-nums'], marginTop: SPACE.sm },
+  planNote: { fontSize: SIZE.sm, lineHeight: 20, fontFamily: fonts.regular, paddingTop: SPACE.md },
   planUnit: { fontSize: SIZE.md, lineHeight: 20, fontFamily: fonts.semibold },
   why: { flexDirection: 'row', alignItems: 'center', gap: 2 /* own geometry */ },
   whyText: { fontSize: SIZE.sm, fontFamily: fonts.medium },

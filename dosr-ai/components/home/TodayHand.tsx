@@ -19,7 +19,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { sprung } from '../../lib/motionAnims';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   runOnJS,
@@ -472,7 +472,8 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
           </View>
           <View style={[styles.readout, { bottom: Math.round(h * 0.09) }]}>
             {/* C188 (his yes 12-20): the done face counts in the waiting face's type, so the number doesn't change font on the flip. */}
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ ...waitingNum(numSize), color: colors.ink }}>
+            {/* Onboarding's answers ("Build muscle", "Retatrutide") are words, not counts: they may shrink further to fit. */}
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={intro && part.face ? 0.5 : 0.8} style={{ ...waitingNum(numSize), color: colors.ink, ...(intro && part.face ? { paddingHorizontal: 4 } : null) }}>
               {intro && part.face ? part.face : num(part.goal)}
               {!(intro && part.face) && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
             </Text>
@@ -537,7 +538,10 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
   const { colors, accentKey } = useTheme();
   const focused = useIsFocused();
   const calm = useCalmMotion();
-  const [width, setWidth] = useState(0);
+  // Onboarding remounts the Hand on every question: start at the screen's width less its gutters so the
+  // cards are there on the first frame instead of popping in after layout (C197).
+  const win = useWindowDimensions();
+  const [width, setWidth] = useState(intro ? win.width - 2 * SPACE.xl : 0);
   const palette = handColors(accentKey);
   const cards = ORDER.map((k) => parts.find((p) => p.key === k)).filter(Boolean) as HandPart[];
   // A goal-0 card (the Ace on a rest day) has nothing to finish, so it neither counts nor blocks.
