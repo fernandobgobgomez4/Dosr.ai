@@ -21,6 +21,7 @@ import { SHUTTER_LIFETIME } from '../components/ShutterToast';
 import { useAutoPaywallBudget } from './autoPaywall';
 import { gymState, useGymBusy } from './gymSession';
 import { setSheetComing } from './sheetComing';
+import { afterLesson } from './lessonOpen';
 import { trackPaywallSkip } from './analytics';
 import { useOnboardingPaywall } from './useOnboardingPaywall';
 
@@ -45,8 +46,12 @@ function openAfterToast(open: () => void) {
   if (timer.current) clearTimeout(timer.current);
   timer.current = setTimeout(() => {
     timer.current = null;
-    if (gymState().workout || gymState().open) heldOpen.current = open;
-    else open();
+    // A lesson opened from the log's moment card is on screen: the sheet waits until it closes (D2).
+    afterLesson(() => {
+      if (gymState().workout || gymState().open) heldOpen.current = open;
+      else open();
+      syncComing();
+    });
     syncComing();
   }, AFTER_TOAST_MS);
   syncComing();

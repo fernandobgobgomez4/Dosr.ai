@@ -43,6 +43,7 @@ import { useMascot } from './Mascot';
 import { useKumaWearing } from './KumaCloset';
 import { REACTION_LINES } from '../lib/kuma';
 import { undoLive } from '../lib/dialogs';
+import { PEEK_W } from '../lib/kumaCorner';
 import { outfitArt } from '../lib/kumaArt';
 
 const IMG = {
@@ -389,7 +390,6 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent, opts?: { 
 }
 
 // ── The figure ──────────────────────────────────────────────────────────────
-const PEEK_W = 84;
 // E3: the strip his corner peek takes above the tab bar (his peek is PEEK_W x 0.95). Home's scroll
 // stops above it, so on Home he never sits on a control, in any state or at any scroll position.
 export const KUMA_LANE = Math.ceil(PEEK_W * 0.95);

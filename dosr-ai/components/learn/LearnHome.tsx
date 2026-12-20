@@ -175,7 +175,9 @@ export function LearnHome() {
             (Today's minute folded in here, D9). Surprise me deals the next three. Moment cards (D6). */}
         {picks.length ? (
           <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(150)} style={{ gap: SPACE.sm }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginVertical: -SPACE.sm }}>
+            {/* D2 (1.1.2): Surprise me sits beside the kicker, on the left, clear of Kuma's bottom-right peek
+                (it sat under him on a 390 x 844 phone). Kuma's lane on other tabs is still his call (C2). */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 44, marginVertical: -SPACE.sm }}>
               <Kicker>Picked for you</Kicker>
               {canSurprise ? (
               <Pressable

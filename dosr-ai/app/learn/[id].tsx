@@ -23,6 +23,7 @@ import { Backdrop } from '../../components/Backdrop';
 import { INTRO_ID, INTRO_LESSON, useLessonsCache } from '../../lib/learn/content';
 import { familyById, familyOf } from '../../lib/learn/families';
 import { LearnProgressContext, useLearnProgress } from '../../lib/learn/progress';
+import { lessonOpened } from '../../lib/lessonOpen';
 import type { LessonCard } from '../../lib/learn/types';
 
 // Card types this build can draw. Anything else (e.g. 'figure') is skipped.
@@ -59,6 +60,8 @@ export default function LessonScreen() {
   const atEnd = i >= cards.length;
   // "Finish it" on a read lesson opens straight on the end screen, where its action is (Learn audit 11-21).
   const jumped = useRef(false);
+  // While a lesson is open, the automatic Pro sheets wait for it to close (D2: a moment card's lesson).
+  useEffect(() => lessonOpened(), []);
   useEffect(() => {
     if (at === 'end' && cards.length && !jumped.current) {
       jumped.current = true;

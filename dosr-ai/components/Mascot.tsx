@@ -23,6 +23,7 @@ import Animated, { FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useShare
 import { useCalmMotion, stopLoop } from '../lib/useCalmMotion';
 import { useRouter, usePathname } from 'expo-router';
 import { PandaFigure, usePanda } from './Panda';
+import { KUMA_CORNER_RIGHT, PEEK_W } from '../lib/kumaCorner';
 import { announceOutfit, hasAnnouncedOutfit, KumaCloset, NEW_OUTFITS, NEWS_LINE, takeAnnouncedOutfit, useKumaCloset, useKumaNews, useKumaWearing } from './KumaCloset';
 import { outfitArt } from '../lib/kumaArt';
 import { useRevenueCat } from '../lib/RevenueCatContext';
@@ -30,6 +31,7 @@ import { useGymBusy } from '../lib/gymSession';
 import { graceActive, useGraceMark } from '../lib/progressGrace';
 import { useLiteSheetOpen } from '../lib/liteSheetOpen';
 import { useSheetComing } from '../lib/sheetComing';
+import { useUndo } from '../lib/dialogs';
 import { useUpdateCardUp } from './UpdateNudge';
 import type { OutfitId } from '../lib/kuma';
 import { useTheme } from '../lib/ThemeContext';
@@ -309,6 +311,9 @@ export function MascotCorner() {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const { bubble, dismissBubble, say } = useMascot();
+  // His bubble and the Undo toast share the strip above the tab bar: while a toast is up, the bubble
+  // steps aside (it comes back if its time isn't up), so the toast is the one notice (D2, 1.1.2).
+  const undoUp = useUndo() !== null;
   const router = useRouter();
   const pathname = usePathname();
   const tour = useTourFlags();
@@ -474,7 +479,7 @@ export function MascotCorner() {
             tap: it covered the Water / Recover chevron and Surprise me on Learn and ate the tap. Taps
             pass through it to the screen; it times out on its own, and a tap on him still dismisses it
             or opens the vault on "Tap me" news. */}
-        {bubble && (
+        {bubble && !undoUp && (
           <Animated.View
             pointerEvents="none"
             entering={FadeIn.duration(MOTION.duration.nav)}
@@ -525,9 +530,9 @@ export function MascotCorner() {
   );
 }
 
-// The corner's right inset and the room his peek takes (Panda PEEK_W 84), for the bubble's width.
-const CORNER_RIGHT = 10;
-const PANDA_SLOT = 84;
+// The corner's right inset and the room his peek takes, for the bubble's width (shared with Panda, D4).
+const CORNER_RIGHT = KUMA_CORNER_RIGHT;
+const PANDA_SLOT = PEEK_W;
 // Room for the longest line (the PR and first-session lines) at the text-size cap, like KumaGuide's bubble.
 const BUBBLE_LINES = 4;
 
@@ -595,7 +600,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   mascotBtn: {
-    minWidth: 84,
+    minWidth: PEEK_W,
     alignItems: 'flex-end',
     justifyContent: 'flex-end',
   },
