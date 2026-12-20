@@ -14,7 +14,7 @@ import { useLiftSessions } from '../AppDataContext';
 import { useLocalUserId, scopedKey } from '../localUserId';
 import { usePersistentState } from '../storage';
 import { localDateStr } from '../dates';
-import { INTRO_ID, TERMS } from './content';
+import { isOffShelf, TERMS } from './content';
 import { checkCondition } from './triggers';
 import { track } from '../analytics';
 import { familyOf } from './families';
@@ -75,7 +75,7 @@ export function useLearnProgress() {
   readRef.current = p.read;
   const markRead = useCallback(
     (lesson: Lesson) => {
-      if (hydrated && !readRef.current[lesson.id] && lesson.id !== INTRO_ID) {
+      if (hydrated && !readRef.current[lesson.id] && !isOffShelf(lesson.id)) {
         readRef.current = { ...readRef.current, [lesson.id]: 'now' };
         // Its home (dose / lift / food / water), never its id: an id like 'how-to-pin-im' would say what they take.
         track('lesson_completed', { family: familyOf(lesson), has_action: !!(lesson.action || lesson.doneWhen) });
@@ -174,9 +174,9 @@ export function useLessonReadDates(): string[] {
   const [progress] = usePersistentState<LearnProgress>(scopedKey(LEARN_KEY, userId), EMPTY);
   return useMemo(() => {
     const days = new Set<string>();
-    // The app's run-through (D38) is a tour, not a lesson: it never keeps a day on its own.
+    // The app's run-through (D38) and the page guides (C191) are tours, not lessons: they never keep a day on their own.
     for (const [id, at] of Object.entries(progress?.read ?? {})) {
-      if (id === INTRO_ID) continue;
+      if (isOffShelf(id)) continue;
       const d = new Date(at);
       if (!Number.isNaN(d.getTime())) days.add(localDateStr(d));
     }

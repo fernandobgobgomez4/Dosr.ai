@@ -1,0 +1,38 @@
+{
+  "id": "guide-history",
+  "path": "app",
+  "order": 2,
+  "title": "How History works",
+  "summary": "Every log in one place, every dose on a map, and how you've felt.",
+  "minutes": 2,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Everything you've logged",
+      "body": "History keeps every log in one place: doses, training, food and water. You read it here. To fix an entry, go to where you logged it.",
+      "panda": "The days add up faster than you think."
+    },
+    {
+      "type": "text",
+      "title": "Four cards",
+      "body": "Each card shows your last 30 days: a count, what it adds up to, and a 5-week grid. A filled square is a day you logged. Tap a card to see it day by day."
+    },
+    {
+      "type": "text",
+      "title": "Pins: every dose",
+      "body": "Tap Pins at the top. The body map shows where your shots went. Flip Front or Back, and tap a spot to see only its pins. Show all brings the rest back."
+    },
+    {
+      "type": "text",
+      "title": "Fix a dose",
+      "body": "In the list under the map, tap the pencil to edit a dose or the x to delete it. Calendar shows your doses by month: tap a day to see it. Moving from another app? Import CSV brings your old doses in."
+    },
+    {
+      "type": "text",
+      "title": "Safety",
+      "body": "Tap Safety at the top to track how you feel. Tap Log symptom, or one of the quick buttons for two taps.\n\nSpots and rest days, under the map, shows how long each spot has rested."
+    }
+  ],
+  "source": "DOSR-AI"
+}

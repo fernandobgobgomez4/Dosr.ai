@@ -20,7 +20,7 @@ import { useOnAccent } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
-import { INTRO_ID, INTRO_LESSON, useLessonsCache } from '../../lib/learn/content';
+import { OFF_SHELF, isOffShelf, useLessonsCache } from '../../lib/learn/content';
 import { familyById, familyOf } from '../../lib/learn/families';
 import { LearnProgressContext, useLearnProgress } from '../../lib/learn/progress';
 import { lessonOpened } from '../../lib/lessonOpen';
@@ -50,7 +50,7 @@ export default function LessonScreen() {
   const { lessons, hydrated } = useLessonsCache();
   const learn = useLearnProgress();
   const { markRead, setDid } = learn;
-  const found = id === INTRO_ID ? INTRO_LESSON : lessons.find((l) => l.id === id);
+  const found = isOffShelf(id) ? OFF_SHELF[id] : lessons.find((l) => l.id === id);
   const cards = (found?.cards ?? []).filter((c) => DRAWN.has(c.type));
   // A lesson with no card this build can draw (e.g. a future all-figure remote lesson) is
   // "not found" here, rather than opening on the end screen and counting as read (C5 #24).
@@ -119,7 +119,8 @@ export default function LessonScreen() {
   }
 
   // Its home's name (Eat, Lift, ...): the kicker and the "counts toward" line.
-  const intro = lesson.id === INTRO_ID;
+  // The run-through and the page guides (C191) count toward no path: their kicker is the app's name.
+  const intro = isOffShelf(lesson.id);
   const path = intro ? { title: 'DOSR-AI' } : familyById(familyOf(lesson));
   const total = cards.length + 1; // + the end screen
 

@@ -25,7 +25,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme, PartScope, useNeutralTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH, heroGlow } from '../../lib/depth';
-import { useDoses } from '../../lib/AppDataContext';
+import { useDoses, useFoodLogs, useLiftSessions, useWaterCount } from '../../lib/AppDataContext';
 import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
@@ -39,6 +39,7 @@ import type { Dose } from '../../lib/streak';
 import { Backdrop } from '../../components/Backdrop';
 import { HistorySwitch } from '../../components/HistorySwitch';
 import { HistoryHome } from '../../components/history/HistoryHome';
+import { NewHere } from '../../components/NewHere';
 import { Icon } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { CalendarView } from '../../components/CalendarView';
@@ -895,6 +896,12 @@ export default function HistoryScreen() {
 
 function AllHistory() {
   const { colors } = useTheme();
+  // Any log at all (dose, lift, food, water ever set) means History already holds their own entries.
+  const doseCount = useDoses().doses?.length ?? 0;
+  const liftCount = useLiftSessions().liftSessions.length;
+  const foodCount = useFoodLogs().nutritionLogs.length;
+  const waterSet = !!useWaterCount().waterDate;
+  const loggedAny = doseCount + liftCount + foodCount > 0 || waterSet;
   const router = useRouter();
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -908,6 +915,7 @@ function AllHistory() {
             <View style={{ alignItems: 'center', marginTop: 2 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 1.1, textTransform: 'uppercase' }}>{"Everything you've logged"}</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, lineHeight: 30.8, marginTop: SPACE.xs, letterSpacing: -0.84 }}>History</Text>
+              <NewHere page="history" logged={loggedAny} />
             </View>
           </View>
           <HistorySwitch active="all" />

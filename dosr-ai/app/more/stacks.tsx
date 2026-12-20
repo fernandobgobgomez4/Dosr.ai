@@ -18,6 +18,7 @@ import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { CompoundsTop } from '../../components/compounds/CompoundsTop';
+import { NewHere } from '../../components/NewHere';
 import { useTheme, PartScope } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { useSelectPop } from '../../components/SelectPop';
@@ -1519,6 +1520,7 @@ function StacksInner() {
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink, lineHeight: 30.8, letterSpacing: -0.84 }}>
               Compounds
             </Text>
+            <NewHere page="compounds" logged={allDoses.length > 0} />
           </View>
           <Pressable
             onPress={openNew}
