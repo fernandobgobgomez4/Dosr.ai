@@ -337,8 +337,6 @@ export default function Onboarding() {
   const { demographics, nutritionGoals, setNutritionGoals } = useFoodSetup();
   // Food targets they already have (a plan built, or their own goals) are never overwritten.
   const hadTargets = useHasTargets();
-  // E6 (12-20): the targets they already have, so every screen can show what the save will really keep.
-  const { targets: ownTargets } = useNutrition();
   const { setOnboarded } = useOnboarded();
   const { session, profileReady } = useSession();
   const [pendingEmail] = usePendingEmail();
@@ -669,8 +667,19 @@ export default function Onboarding() {
   // The save freezes its choice (keptAtSave): once a new user's plan is written they "have targets" too,
   // and the done screen must not flip to reading it as kept.
   const [keptAtSave, setKeptAtSave] = useState<boolean | null>(null);
-  const keepsOwn = keptAtSave ?? !!(localId && hadTargets);
-  const shownTargets = planTargets && keepsOwn ? ownTargets : planTargets;
+  const keepsOwn = keptAtSave ?? !!(planTargets && localId && hadTargets);
+  // The plan they keep, read lightly (not useNutrition: the questions never run the data hooks), and
+  // its targets as they'll stand AFTER the save: the save still writes this run's body (and activity)
+  // and fills a missing goal weight (E23 + the profile copy), so a body-mode plan's number moves with them.
+  const [storedFoodPlan] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, localId), NUTRITION_DEFAULT_PLAN);
+  const keptGoalKg = storedFoodPlan.goalWeightKg ?? goalWeightKg ?? null;
+  const keptTargets = useMemo(
+    () => dayTargets({ ...storedFoodPlan, goalWeightKg: keptGoalKg }, bodyDemo ?? demographics, nutritionGoals),
+    [storedFoodPlan, keptGoalKg, bodyDemo, demographics, nutritionGoals],
+  );
+  const shownTargets = planTargets && keepsOwn ? keptTargets : planTargets;
+  // A kept plan's own goal weight is never overwritten, so a different one typed here isn't promised.
+  const keptGoalDiffers = keepsOwn && storedFoodPlan.goalWeightKg != null && goalWeightKg != null && Math.abs(storedFoodPlan.goalWeightKg - goalWeightKg) > 0.25;
   // E6, the same rule for the other rows (each mirrors its line in save). Lift: a Gym Mode plan they
   // shaped is kept, so its day count is what they'll get. Dose: an existing Stack 1 is kept, not
   // replaced, so its compounds are the stack. Water: a goal they set by hand is kept over the auto one.
@@ -725,7 +734,7 @@ export default function Onboarding() {
     // Their food targets, from the plan (replaces the 9-screen builder in onboarding, 12-05). Written
     // as the builder's savePlan does (plan + the synced goals), minus the "builder done" flag, so
     // Food still offers "Fine-tune your meals". Targets they already have are left alone.
-    setKeptAtSave(!fresh && hadTargets);
+    setKeptAtSave(!!(foodPlan && planTargets) && !fresh && hadTargets);
     if (foodPlan && planTargets && (fresh || !hadTargets)) {
       updatePersistentValue<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, localId), () => foodPlan, NUTRITION_DEFAULT_PLAN);
       setNutritionGoals((g) => ({ ...g, cal: planTargets.cal, p: planTargets.p, c: planTargets.c, f: planTargets.f }));
@@ -1559,7 +1568,7 @@ export default function Onboarding() {
     const promise: PlanPromise | null = !direction || !bodyDemo || !+weightV
       ? null
       : direction === 'fat' || direction === 'muscle'
-        ? goalWeightKg && (until || keepsOwn) ? { lead: '', bold: `${+weightV} → ${+goalWeight} ${unit}`, tail: until ? ` by ${until}` : '' } : null
+        ? goalWeightKg && !keptGoalDiffers && (until || keepsOwn) ? { lead: '', bold: `${+weightV} → ${+goalWeight} ${unit}`, tail: until ? ` by ${until}` : '' } : null
         : bandW !== null
           ? { lead: 'Stay within ', bold: `${Math.round(+weightV - bandW)} to ${Math.round(+weightV + bandW)} ${unit}`, tail: ', stronger each week' }
           : {
