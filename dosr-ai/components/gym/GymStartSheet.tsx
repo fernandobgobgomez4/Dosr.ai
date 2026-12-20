@@ -82,7 +82,7 @@ function GymStartSheetInner({ above, onClose, onLogOne, focus, forDay }: { above
   return (
     <LiteSheet
       title={adding ? 'Add a lift' : `${dayName(gymPlan, day)} day`}
-      sub={adding ? `Adds to your ${dayName(gymPlan, day)} day` : `${lead ? `Starts with ${nameOf(lead)}` : `Next in your ${splitName(gymPlan)} plan`} · ${sets} sets · about ${Math.max(10, Math.round(sets * 3.5))} min${steps ? ` · ${steps.toLocaleString()} steps today` : ''}`}
+      sub={adding ? `Adds to your ${dayName(gymPlan, day)} day` : `${lead ? `${nameOf(lead)} first` : `Next in your ${splitName(gymPlan)} plan`} · ${sets} sets · ~${Math.max(10, Math.round(sets * 3.5 / 5) * 5)} min${steps ? ` · ${steps.toLocaleString()} steps today` : ''}`}
       above={adding ? undefined : above}
       onClose={adding ? () => setAdding(false) : onClose}
       footer={
@@ -125,9 +125,6 @@ function GymStartSheetInner({ above, onClose, onLogOne, focus, forDay }: { above
             </Pressable>
           )}
           <PlanEditor day={day} onAdd={() => setAdding(true)} onSplit={() => setSplit(true)} />
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, textAlign: 'center' }}>
-            Weights start from your last time · saved to your account
-          </Text>
         </>
       )}
       <View />

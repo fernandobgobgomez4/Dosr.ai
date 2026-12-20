@@ -263,7 +263,7 @@ function CardFace({ P, c, w }: { P: Prog; c: CardData; w: number }) {
   const foot =
     c.id === 'strength' ? (c.prs ? `${c.prs} ${c.prs === 1 ? 'PR' : 'PRs'} in the last 30 days · one plate = 8 sets` : 'Sets per week · one plate = 8 sets') :
     c.id === 'body' ? (photo ? `Latest photo ${shortDate(photo.date)}` : 'Weight trend, last 5 weeks') :
-    c.id === 'fuel' ? `Protein, 7 days · line = ${P.input.targets.protein} g · drops = water goal` :
+    c.id === 'fuel' ? 'Protein, 7 days' :
     draw ? `Blood work ${shortDate(draw.date)}${c.extra?.score != null ? ` · ${statusWord(c.extra.score)}` : ''}` : 'Dose days, last 2 weeks';
   return (
     <View style={{ flex: 1 }}>
@@ -506,7 +506,7 @@ function ProgressLocked({ onUnlock }: { onUnlock: () => void }) {
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1.1, color: kit.accent }}>PRO</Text>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, ...BOLD, color: kit.white, letterSpacing: -0.3, textAlign: 'center', marginTop: SPACE.xs }}>Progress is part of Pro</Text>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: kit.text, fontFamily: fonts.regular, lineHeight: 19, textAlign: 'center', marginTop: SPACE.sm, maxWidth: 300 }}>
-        Each area opened up with what moved this week. Compare your photos then and now.
+        See what moved this week.
       </Text>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: A.muted, fontFamily: fonts.regular, textAlign: 'center', marginTop: SPACE.sm }}>
         Everything you log stays free in History.

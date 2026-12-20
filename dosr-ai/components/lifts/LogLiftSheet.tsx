@@ -20,7 +20,7 @@ import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { KeyboardRoom, SheetKeyboard } from '../SheetKeyboard';
 import { LiteSheet } from '../home/LiteSheet';
 import { useTheme } from '../../lib/ThemeContext';
-import { useOnAccent } from '../nutrition/kit';
+import { Btn, useOnAccent } from '../nutrition/kit';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
@@ -1950,21 +1950,21 @@ export function LogLiftSheet({
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="More: date, machine setup, notes"
-                style={{ height: 52, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}
+                style={{ height: 54, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}
               >
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.text }}>More</Text>
                 <Icon name="chevU" size={12} color={colors.mutedHi} strokeWidth={2.4} />
               </Pressable>
-              <Pressable
+              {/* The kit button, like Log Dose and Food (L2: one primary button across the loggers). */}
+              <Btn
+                kind={saveLive ? 'primary' : 'secondary'}
+                size="xl"
+                lines={1}
+                flex={1}
                 onPress={save}
                 disabled={!saveLive}
-                accessibilityRole="button"
-                style={{ flex: 1, height: 52, borderRadius: RADIUS.lg, backgroundColor: saveLive ? colors.em : colors.card, borderWidth: saveLive ? 0 : 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.black, color: saveLive ? onAccent : colors.mutedHi }}>
-                  {sets.length ? doneLabel : saveLive ? `Save lift · ${builderSet.weight > 0 ? builderSet.weight : 'bw'} × ${reps}` : 'Add at least one set'}
-                </Text>
-              </Pressable>
+                label={sets.length ? doneLabel : saveLive ? `Save lift · ${builderSet.weight > 0 ? builderSet.weight : 'bw'} × ${reps}` : 'Add at least one set'}
+              />
             </View>
           ) : undefined
         }

@@ -93,7 +93,7 @@ import { LIFT_EXERCISES } from '../../lib/lifts';
 import { routeFor } from '../../lib/liftLoaders';
 import { HowOftenSheet, firstUnscheduled, freqId, withFreq } from '../../components/stacks/HowOften';
 import { track } from '../../lib/analytics';
-import { inkOn } from '../../components/nutrition/kit';
+import { Btn, inkOn } from '../../components/nutrition/kit';
 import { usualFor, usualMissing } from '../../lib/usuals';
 import { undoable } from '../../lib/dialogs';
 import { roundWeight } from '../../lib/plates';
@@ -1111,7 +1111,7 @@ export default function HomeScreen() {
         // strip), and ends with Kuma's lane of room, so the last control (Log water) always scrolls clear
         // of him; while it scrolls he tucks away (lib/kumaTuck). Same rule as every tab.
         style={{ marginBottom: SPACE.xl }}
-        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: KUMA_LANE, gap: SPACE.lg }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: KUMA_LANE, gap: SPACE.md /* sections 12 apart (C184, L2) */ }}
         showsVerticalScrollIndicator={false}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
@@ -1161,24 +1161,18 @@ export default function HomeScreen() {
 
         {/* Not for someone who didn't come for compounds, even in week 1 (audit 11-18 #4). */}
         {!profileReady ? null : !inFirstWeek && !cameWithoutCompounds && noStack ? (
-          <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: `${handColor.dose}55`, borderRadius: RADIUS.lg, padding: SPACE.lg }}>
+          <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.emLine /* the dose colour is the accent (handColors) */, borderRadius: RADIUS.lg, padding: SPACE.lg }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: handColor.dose }}>Start here</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -1, marginTop: SPACE.sm }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.5, marginTop: SPACE.sm }}>
               Add your first stack
             </Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 19, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: SPACE.sm }}>
-              A stack is the set of compounds you&apos;re running and when. Add one and your Ace joins the hand, with the site to use next.
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.mutedHi, marginTop: SPACE.sm }}>
+              The compounds you run, and when. Add one and your Ace joins the hand.
             </Text>
-            <View style={{ marginTop: SPACE.lg }}>
-              <Pressable
-                onPress={goStacks}
-                style={{ height: 50, borderRadius: RADIUS.lg, backgroundColor: handColor.dose, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.black, color: inkOn(handColor.dose) }}>Add a stack</Text>
-              </Pressable>
-            </View>
-            <View style={{ marginTop: SPACE.sm }}>
-              <Pressable onPress={() => openLog(null)} style={{ height: 40, alignItems: 'center', justifyContent: 'center' }}>
+            {/* The kit button and a quiet 44 pt link, like TodayPlan's (L2 H2). */}
+            <Btn kind="color" color={handColor.dose} textColor={inkOn(handColor.dose)} size="xl" lines={1} style={{ marginTop: SPACE.lg }} onPress={goStacks} label="Add a stack" />
+            <View style={{ marginTop: SPACE.xs }}>
+              <Pressable onPress={() => openLog(null)} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: handColor.dose }}>Log a dose</Text>
               </Pressable>
             </View>

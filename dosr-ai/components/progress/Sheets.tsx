@@ -313,10 +313,10 @@ export function ExplainSheet({ onClose }: { onClose: () => void }) {
         ))}
       </View>
       {[
-        ['The big number', 'The average of the parts you track. Parts you don’t track are left out, so you are never marked down for them.'],
+        ['The big number', 'The average of what you track. Nothing else counts against you.'],
         ['The thin line', 'Where each blade was a week ago.'],
         ['The amber edge', 'Your focus: the lowest part this week.'],
-        ['Gaps', 'A gap never zeroes a part. Parts that count logging days dip until you’re back. After a while a blade says “Out of date” and keeps its last score.'],
+        ['Gaps', 'Missed days dip a part. They never zero it.'],
         ['Words', '85+ Strong · 70–84 Good · 55–69 Fair · under 55 Low'],
       ].map(([k, v]) => (
         <View key={k} style={[s.kv, { borderColor: colors.border }]}>

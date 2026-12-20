@@ -18,7 +18,7 @@ import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from './SheetDrag';
 import { KeyboardRoom, SheetKeyboard } from './SheetKeyboard';
 import { PartScope, useNeutralTheme, useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SHEET_FOOT, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
 import { useRouter } from 'expo-router';
 import { goTab } from '../lib/navigation';
@@ -257,15 +257,15 @@ function LogModalInner({
   // Opened from a vial (My vials → Log a dose): starts locked when that vial is.
   const [doseLocked, setDoseLocked] = useState(() => !!(prefill?.compound && nextVial(vials, prefill.compound)?.locked));
   const presetTiles = useMemo(() => {
-    const out: { key: string; compound: string; dose: string; unit: string; sub: string; locked: boolean }[] = [];
+    const out: { key: string; compound: string; dose: string; unit: string; sub: string; locked: boolean; preset: boolean }[] = [];
     for (const c of shelfCompounds(vials)) {
       const v = nextVial(vials, c);
       if (!v) continue;
-      out.push({ key: `v-${v.id}`, compound: c, dose: v.dose, unit: v.doseUnit, sub: `vial · ${left(v)} left`, locked: v.locked });
+      out.push({ key: `v-${v.id}`, compound: c, dose: v.dose, unit: v.doseUnit, sub: `vial · ${left(v)} left`, locked: v.locked, preset: false });
     }
     for (const p of calcPresets) {
       if (!p.compound || out.some((o) => sameCompound(o.compound, p.compound!))) continue;
-      out.push({ key: `p-${p.name}`, compound: p.compound, dose: p.dose, unit: p.doseUnit, sub: 'preset', locked: false });
+      out.push({ key: `p-${p.name}`, compound: p.compound, dose: p.dose, unit: p.doseUnit, sub: '', locked: false, preset: true }); // the tile says nothing more (L2 D6)
     }
     return out.slice(0, 4);
   }, [vials, calcPresets]);
@@ -371,7 +371,7 @@ function LogModalInner({
       if (out.length >= 5) break;
       if (!out.some((o) => o.name === it.compound)) out.push({ name: it.compound, sub: 'in your stack' });
     }
-    if (f.peptide && !out.some((o) => o.name === f.peptide)) out.unshift({ name: f.peptide, sub: 'picked' });
+    if (f.peptide && !out.some((o) => o.name === f.peptide)) out.unshift({ name: f.peptide, sub: '' }); // the outline already says it's picked (L2 D5)
     return out;
   }, [lastDoses, stackPicks, f.peptide]);
 
@@ -405,13 +405,13 @@ function LogModalInner({
     setSearch('');
   };
 
-  const fillPreset = (t: { compound: string; dose: string; unit: string; locked: boolean; sub: string }) => {
+  const fillPreset = (t: { compound: string; dose: string; unit: string; locked: boolean; preset: boolean }) => {
     haptic('light');
     const route = routeOf(t.compound) || 'SubQ';
     setF((p) => ({ ...p, peptide: t.compound, amount: t.dose, unit: t.unit, route }));
     setSiteTouched(false);
     setDoseLocked(t.locked);
-    setDoseHint(t.sub === 'preset' ? 'from your preset' : 'from your vial');
+    setDoseHint(t.preset ? 'your preset' : 'from your vial');
   };
 
   const pickRoute = (r: string) => {
@@ -519,7 +519,8 @@ function LogModalInner({
   const whenDay = parseLocalDate(f.date);
   const whenLabel =
     f.date === today ? 'Now' : whenDay.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  const subtitle = `${f.date === today ? 'Now' : 'Back-dated'} · ${whenDay.toLocaleDateString(undefined, {
+  // Today needs no subtitle: the When chip already says "Now · 9:41 AM" (L2 D1). Only a back-dated dose says so.
+  const subtitle = f.date === today ? '' : `Back-dated · ${whenDay.toLocaleDateString(undefined, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -692,7 +693,7 @@ function LogModalInner({
                       {pick.name}
                     </Text>
                     <View style={[styles.pill, { backgroundColor: SITE_STATE_COLOR[pickStat.state] }]}>
-                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={styles.pillText}>{SITE_STATE_LABEL[pickStat.state]}</Text>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.pillText, { color: inkOn(SITE_STATE_COLOR[pickStat.state]) }]}>{SITE_STATE_LABEL[pickStat.state]}</Text>
                     </View>
                   </View>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.caption, { color: colors.mutedHi, marginTop: SPACE.xs }]}>
@@ -708,7 +709,7 @@ function LogModalInner({
                     ].map((x) => (
                       <View key={x.l} style={[styles.fact, { backgroundColor: colors.bg, borderColor: colors.border }]}>
                         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.factValue, { color: colors.white }]}>{x.v}</Text>
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi, fontSize: 9.5, fontFamily: fonts.regular }]}>{x.l}</Text>{/* own geometry: label in a 3-up fact tile */}
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi, fontFamily: fonts.regular }]}>{x.l}</Text>
                       </View>
                     ))}
                   </View>
@@ -719,25 +720,26 @@ function LogModalInner({
                 </Text>
               )}
               <View style={{ flex: 1 }} />
-              <Pressable
+              {/* The kit button, like the sheet's own Save (L2 D14): one sheet, one button. */}
+              <Btn
+                kind="primary"
+                size="xl"
+                lines={1}
+                style={{ marginTop: SPACE.lg }}
+                disabled={!mapPick}
                 onPress={() => {
                   if (!mapPick) return;
                   chooseSite(mapPick);
                   setScreen('form');
                 }}
-                disabled={!mapPick}
-                style={[styles.saveBtn, { backgroundColor: mapPick ? colors.em : colors.sub }]}
-              >
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.saveText, { color: mapPick ? onAccent : colors.muted }]}>
-                  {mapPick ? 'Use this site' : 'Pick a spot on the map'}
-                </Text>
-              </Pressable>
+                label={mapPick ? 'Use this site' : 'Pick a spot on the map'}
+              />
             </View>
           )}
           {done ? (
             <View style={styles.doneWrap}>
               <View style={styles.confetti} pointerEvents="none">
-                <Sparkles count={20} duration={1800} colors={[colors.em, colors.emHi, '#fbbf24', colors.cyan]} />
+                <Sparkles count={20} duration={1800} colors={[colors.em, colors.emHi, colors.amber, colors.cyan]} />
               </View>
               <View style={[styles.checkCircle, { backgroundColor: colors.em }]}>
                 <Icon name="check" size={28} color={onAccent} strokeWidth={3} />
@@ -785,7 +787,7 @@ function LogModalInner({
               <View style={styles.header}>
                 <View>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Log Dose</Text>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.subtitle, { color: colors.mutedHi }]}>{subtitle}</Text>
+                  {!!subtitle && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.subtitle, { color: colors.mutedHi }]}>{subtitle}</Text>}
                 </View>
                 <Pressable
                   onPress={requestClose}
@@ -815,9 +817,9 @@ function LogModalInner({
                         </View>
                         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.presetDose, { color: colors.white }]}>
                           {t.dose}
-                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12, color: colors.mutedHi, fontFamily: fonts.regular }}> {t.unit}</Text>{/* own geometry: unit in a 2-up preset tile, never shrinks */}
+                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi, fontFamily: fonts.regular }}> {t.unit}</Text>
                         </Text>
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipSub, { color: colors.mutedHi }]}>{t.sub}</Text>
+                        {!!t.sub && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipSub, { color: colors.mutedHi }]}>{t.sub}</Text>}
                       </Pressable>
                     );
                   })}
@@ -842,7 +844,7 @@ function LogModalInner({
                       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipName, { color: on ? colors.white : colors.text }]} numberOfLines={1}>
                         {q.name}
                       </Text>
-                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipSub, { color: colors.mutedHi }]}>{q.sub}</Text>
+                      {!!q.sub && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipSub, { color: colors.mutedHi }]}>{q.sub}</Text>}
                     </Pressable>
                   );
                 })}
@@ -893,7 +895,7 @@ function LogModalInner({
                     style={[styles.doseInput, { color: colors.white }]}
                   />
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doseHint, { color: colors.mutedHi }]}>
-                    {doseLocked ? 'Dose · from your vial · tap to change once' : `Dose${doseHint ? ` · ${doseHint}` : ''}`}
+                    {doseLocked ? 'Dose' /* the lock icon and the vial line say where it comes from */ : `Dose${doseHint ? ` · ${doseHint}` : ''}`}
                   </Text>
                 </View>
                 <View style={[styles.unitGroup, { backgroundColor: colors.bg, borderColor: colors.border }]}>
@@ -929,7 +931,7 @@ function LogModalInner({
                 >
                   <Icon name="calc" size={12} color={colors.em} />
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.link, { color: colors.em, flexShrink: 1 }]}>
-                    {fromVial ? `Units on the syringe? Open your ${f.peptide} vial` : 'Units on the syringe? Open vial math'}
+                    {fromVial ? `Open ${f.peptide} vial` : 'Open vial math'}
                   </Text>
                 </Pressable>
               )}
@@ -939,10 +941,13 @@ function LogModalInner({
                 <View style={[styles.fromVial, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   <VialGlyph vial={fromVial} height={44} />
                   <View style={{ flex: 1 }}>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipName, { color: colors.white }]}>Takes {drawCount === 1 ? '1 dose' : `${drawCount} doses`} from your {f.peptide} vial</Text>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipSub, { color: colors.mutedHi }]}>
-                      draw to {vialDrawText(fromVial.ml * amountRatio(fromVial, f.amount, f.unit), fromVial.syringeId)} ·{' '}
-                      {fromVial.opened ? 'in use' : 'opens a sealed spare'}
+                    {/* One line (C186): where it comes from and what to draw. "Opens a new vial" only when it's sealed. */}
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={[styles.chipName, { color: colors.ink }]}>
+                      From your vial ·{' '}
+                      <Text style={{ color: colors.mutedHi, fontFamily: fonts.regular }}>
+                        Draw to {vialDrawText(fromVial.ml * amountRatio(fromVial, f.amount, f.unit), fromVial.syringeId)}
+                        {fromVial.opened ? '' : ' · opens a new vial'}
+                      </Text>
                     </Text>
                   </View>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.vialCount, { color: colors.white }]}>
@@ -1020,7 +1025,7 @@ function LogModalInner({
                               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.rowSub, { color: colors.mutedHi, marginTop: 1 }]}>
                                 {s.id === next?.id && (
                                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.nextTag, { color: allResting ? colors.amber : colors.em }]}>
-                                    {allResting ? 'ALL RESTING · LONGEST RESTED · ' : 'NEXT · '}
+                                    {allResting ? 'Longest rested · ' : 'Next · '}
                                   </Text>
                                 )}
                                 {siteLine(stat)}
@@ -1035,14 +1040,6 @@ function LogModalInner({
                         </Text>
                       </Pressable>
                     </View>
-                  </View>
-                  <View style={styles.legend}>
-                    {(['ready', 'resting', 'today', 'fresh', 'overused'] as const).map((st) => (
-                      <View key={st} style={styles.legendItem}>
-                        <View style={[styles.legendDot, { backgroundColor: SITE_STATE_COLOR[st] }]} />
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.legendText, { color: colors.mutedHi }]}>{SITE_STATE_LABEL[st].replace(' (30d)', '')}</Text>
-                      </View>
-                    ))}
                   </View>
                 </>
               )}
@@ -1086,7 +1083,7 @@ function LogModalInner({
                   value={f.notes}
                   onChangeText={set('notes')}
                   autoFocus
-                  placeholder="Pre-workout, post-injury, batch ref…"
+                  placeholder="Batch, how it felt…"
                   placeholderTextColor={colors.muted}
                   multiline
                   style={[
@@ -1131,7 +1128,7 @@ function LogModalInner({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end' }, // + colors.scrim where it renders (E9)
-  sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 28 /* own geometry: scroll-end clearance */ },
+  sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: SHEET_FOOT },
   // Picker and map: a tall sheet so search stays pinned at the top and a long
   // list of compounds is visible above the keyboard (SheetKeyboard lifts it
   // clear).
@@ -1161,19 +1158,19 @@ const styles = StyleSheet.create({
   chips: { gap: SPACE.sm, paddingRight: SPACE.xs },
   chip: { borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, minHeight: 44, justifyContent: 'center', maxWidth: 170 },
   chipSearch: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm },
-  chipName: { fontSize: 12.5 /* own geometry: names in 3-up chips and 2-up preset tiles */, fontWeight: '700', fontFamily: fonts.bold },
-  chipSub: { fontSize: 10, marginTop: 1, fontFamily: fonts.regular }, // own geometry: small label in 3-up chips and 2-up preset tiles
+  chipName: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
+  chipSub: { fontSize: SIZE.xs, marginTop: 1, fontFamily: fonts.regular },
   doseRow: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.md },
   doseField: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm },
   doseInput: { fontSize: SIZE.xl, fontWeight: '700', paddingVertical: 2, fontFamily: fonts.mono, letterSpacing: -0.5 },
-  doseHint: { fontSize: 10 /* own geometry: one line inside the dose field */, fontFamily: fonts.regular },
+  doseHint: { fontSize: SIZE.xs, fontFamily: fonts.regular },
   unitGroup: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.xs },
-  unitPill: { borderRadius: RADIUS.sm, paddingHorizontal: 8, justifyContent: 'center', minWidth: 30, alignItems: 'center' },
+  unitPill: { borderRadius: RADIUS.sm, paddingHorizontal: SPACE.sm, justifyContent: 'center', minWidth: 30, alignItems: 'center' },
   unitText: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold },
-  presetGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: SPACE.md },
+  presetGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginBottom: SPACE.md },
   // flexGrow: a lone tile (or the odd last one) fills the row, no dead half.
   presetTile: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, gap: 2 },
-  presetDose: { fontSize: 20, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.5 }, // own geometry: dose in a 2-up tile, never shrinks
+  presetDose: { fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.5 }, // a dose never shrinks
   // A View, not the old sideways ScrollView: it needs the row itself, or the
   // picks stack down the left edge (11-09). Tiles grow to fill each row.
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
@@ -1184,33 +1181,29 @@ const styles = StyleSheet.create({
   calcLink: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, alignSelf: 'flex-start', marginTop: SPACE.md },
   kRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: SPACE.lg, marginBottom: SPACE.sm },
   link: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold },
-  routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 /* own geometry: four 23.5% pills */, marginBottom: SPACE.sm },
-  routePill: { width: '23.5%', borderWidth: 1, borderRadius: RADIUS.sm, paddingVertical: SPACE.md, alignItems: 'center' },
+  routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginBottom: SPACE.sm },
+  routePill: { width: '23%', borderWidth: 1, borderRadius: RADIUS.sm, paddingVertical: SPACE.md, alignItems: 'center' },
   routeText: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold },
   where: { flexDirection: 'row', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.md },
-  mapBox: { width: 108, borderWidth: 1, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', paddingTop: SPACE.sm, paddingBottom: SPACE.sm, gap: 4 },
+  mapBox: { width: 108, borderWidth: 1, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', paddingTop: SPACE.sm, paddingBottom: SPACE.sm, gap: SPACE.xs },
   expand: { position: 'absolute', right: 5, top: 5, width: 22, height: 22, borderRadius: RADIUS.sm, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   flip: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: RADIUS.sm, padding: 2 },
   flipItem: { borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm },
-  flipText: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold }, // own geometry: Front/Back switch inside the 108-wide mini map
+  flipText: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold },
   seg: { flexDirection: 'row', gap: SPACE.xs, borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.xs },
   segItem: { flex: 1, borderRadius: RADIUS.sm, paddingVertical: SPACE.md, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
   segText: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
   siteList: { flex: 1, minWidth: 0, gap: SPACE.xs },
   siteRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.sm, minHeight: 44 },
   siteDot: { width: 9, height: 9, borderRadius: 4.5 },
-  nextTag: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 1 }, // own geometry: inline tag in the site list, the tightest row in the app
+  nextTag: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold },
   fullRow: { borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS.md, paddingVertical: SPACE.sm, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
-  fullText: { fontSize: 12, fontWeight: '700', fontFamily: fonts.bold }, // own geometry: last row of the site list, which keeps its sizes
-  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACE.md, rowGap: 4, marginTop: SPACE.sm },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs },
-  legendDot: { width: 7, height: 7, borderRadius: 3.5 },
-  legendText: { fontSize: SIZE.xs, fontFamily: fonts.regular },
+  fullText: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
   bigMap: { borderWidth: 1, borderRadius: RADIUS.lg, marginTop: SPACE.md, paddingVertical: SPACE.sm, alignItems: 'center' },
   mapHint: { textAlign: 'center', marginTop: SPACE.md },
   pickCard: { borderWidth: 1, borderRadius: RADIUS.lg, padding: SPACE.md, marginTop: SPACE.md },
   pill: { borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm },
-  pillText: { fontSize: 10, fontWeight: '700', fontFamily: fonts.bold, color: '#000' }, // own geometry: status pill
+  pillText: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold },
   facts: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.md },
   fact: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.sm },
   factValue: { fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.mono },
@@ -1220,8 +1213,6 @@ const styles = StyleSheet.create({
   label: { ...TYPE.kicker, marginBottom: SPACE.sm, marginTop: SPACE.md },
   dtRow: { flexDirection: 'row', gap: SPACE.sm },
   notes: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.md, fontSize: SIZE.sm, minHeight: 56, textAlignVertical: 'top', fontFamily: fonts.regular, marginTop: SPACE.sm },
-  saveBtn: { alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.lg, paddingVertical: SPACE.md, minHeight: 54, marginTop: SPACE.lg },
-  saveText: { fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: -0.2 },
   skip: { alignItems: 'center', paddingTop: SPACE.md, paddingBottom: 2 },
   skipText: { fontSize: SIZE.sm, fontFamily: fonts.regular },
   doneWrap: { alignItems: 'center', paddingVertical: 32 /* own geometry: above the scale */, gap: SPACE.lg },

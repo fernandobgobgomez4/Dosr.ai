@@ -492,7 +492,7 @@ export function QuickLogSheet({
         <LiteSheet
           look="kit"
           title="Quick log"
-          sub={target ? (n.hasTargets ? `${target.label} · ${round(target.target.cal).toLocaleString()} kcal planned` : target.label) : 'Say it, type it, snap it. We sort it out.'}
+          sub={target ? (n.hasTargets ? `${target.label} · ${round(target.target.cal).toLocaleString()} kcal planned` : target.label) : 'Type, say or snap it.'}
           onClose={onClose}
           above={above}
           footer={
@@ -553,10 +553,10 @@ export function QuickLogSheet({
               moves), dimmed with Log it off: Log it logs the usual alone, never what's on the list. */}
           {usual && planned.length === 0 && <UsualCard usual={usual.u} rest={usual.rest.length} quiet={items.length > 0} mealLabel={target?.label} onLog={logUsual} />}
 
-          {/* Recent · tap to add (the Home sheet's row, 11-11) */}
+          {/* Recent (the Home sheet's row, 11-11) */}
           {recentRow.length > 0 && (
             <View style={{ gap: SPACE.sm }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Recent · tap to add</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Recent</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginRight: -SPACE.lg }} contentContainerStyle={{ gap: SPACE.sm, paddingRight: SPACE.lg }}>
                 {recentRow.map(({ food, servings, fav }) => {
                   const on = onList.has(food.id);

@@ -297,8 +297,7 @@ function RepMaxCalc({ weightUnit }: { weightUnit: string }) {
               </View>
 
               <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.medium, lineHeight: 14.25, fontWeight: '500' }}>
-                Estimates are most accurate at 2–10 reps. Above 10 reps the formulas diverge
-                significantly.
+                Most accurate at 2–10 reps.
               </Text>
             </>
           ) : (

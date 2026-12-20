@@ -204,7 +204,7 @@ function basisOf(ctx: CoachContext): string {
   if (lifts) parts.push(`${lifts} lift${lifts === 1 ? '' : 's'}`);
   const w = recent(ctx.weights as { date: string }[]).length;
   if (w) parts.push(`${w} weigh-in${w === 1 ? '' : 's'}`);
-  return parts.length ? `Based on your last 14 days: ${parts.join(' · ')}` : 'General guidance · log a few days and answers get specific to you';
+  return parts.length ? `Based on your last 14 days: ${parts.join(' · ')}` : 'Log a few days and answers get personal.';
 }
 
 // 3-dot pulsing "thinking" indicator. Each dot opacity-cycles 0.3 → 1 → 0.3

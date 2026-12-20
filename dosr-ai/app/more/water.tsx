@@ -450,7 +450,7 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
       handle={sheetH}
       footer={<Btn label={oz > 0 ? `Log ${value} ${units}` : 'Type an amount'} onPress={log} kind="water" size="xl" disabled={!(oz > 0)} />}
     >
-      <SheetTitle title="Custom amount" sub={`logs to today · last custom: ${fmt(last, plan.units)}`} onClose={onClose} />
+      <SheetTitle title="Custom amount" sub={`Last: ${fmt(last, plan.units)}`} onClose={onClose} />
 
       <View style={{ alignItems: 'center', gap: SPACE.md, paddingTop: SPACE.xl, paddingBottom: SPACE.lg, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>

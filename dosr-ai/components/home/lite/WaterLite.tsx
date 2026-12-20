@@ -4,25 +4,22 @@
 // line that rises under them for the last drink logged here. Each tap logs straight away.
 // Water wears its part colour (Cyan; Violet for a Cyan-accent user).
 import React, { useCallback } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Pressable } from '../../Pressable';
-import { BOLD, useKit } from '../../nutrition/kit';
+import { Btn } from '../../nutrition/kit';
 import { useDrinkPress, type Pour } from '../../water/pour';
 import { OneTapKeys, PourTotal, UndoLine, useDrinksHere } from '../../water/WaterJack';
 import { LiteSheet } from '../LiteSheet';
 import { FamilyLessonRow } from '../../learn/FamilyLessonRow';
 import { haptic } from '../../../lib/haptics';
-import { RADIUS, SIZE, SPACE } from '../../../lib/theme';
-import { DEFAULT_BED, DEFAULT_WAKE, fmt, shapeFor, shortClock, useWater } from '../../../lib/water';
+import { SPACE } from '../../../lib/theme';
+import { fmt, useWater } from '../../../lib/water';
 
 /** `pour` is Home's (the played J card above the sheet fills from the same level). */
 export function WaterLite({ onClose, above, pour }: { onClose: () => void; above?: React.ReactNode; pour: Pour }) {
-  const k = useKit();
   const router = useRouter();
   const w = useWater();
   const u = w.plan.units;
-  const shape = shapeFor(w.plan, new Date());
   const here = useDrinksHere(w.log, w.remove, w.entries);
   const { add } = here;
   const drink = useCallback(
@@ -39,19 +36,18 @@ export function WaterLite({ onClose, above, pour }: { onClose: () => void; above
     <LiteSheet
       look="kit"
       title="Water"
-      sub={`Awake ${shortClock(shape.wake, DEFAULT_WAKE)} → ${shortClock(shape.bed, DEFAULT_BED)} · tap what you drank`}
+      sub="Tap what you drank"
       onClose={onClose}
       above={above}
       footer={
-        <Pressable
+        // The kit button, like Log Dose and Food (L2: one primary button across the loggers).
+        <Btn
+          kind="primary"
+          size="xl"
+          lines={1}
           onPress={onClose}
-          accessibilityRole="button"
-          style={{ height: 54, borderRadius: RADIUS.lg, backgroundColor: k.accent, borderBottomWidth: 5, borderBottomColor: k.accentEdge, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.onAccent }}>
-            {here.added.length ? `Done · +${fmt(here.added.reduce((s, e) => s + e.oz, 0), u)}` : 'Done'}
-          </Text>
-        </Pressable>
+          label={here.added.length ? `Done · +${fmt(here.added.reduce((s, e) => s + e.oz, 0), u)}` : 'Done'}
+        />
       }
     >
       <View style={{ gap: SPACE.lg }}>
@@ -59,7 +55,7 @@ export function WaterLite({ onClose, above, pour }: { onClose: () => void; above
         <OneTapKeys
           plan={w.plan}
           press={pressFor}
-          otherLabel="Another amount, coffee or an earlier drink: open Water"
+          otherLabel="Other amount ›"
           onOther={() => {
             onClose();
             setTimeout(() => router.push('/more/water' as never), 300);
