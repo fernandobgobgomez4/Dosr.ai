@@ -245,9 +245,9 @@ const DIRECTIONS: { id: GoalDirection; l: string; sub: string }[] = [
   { id: 'maintain', l: 'Maintain', sub: 'Hold and perform' },
 ];
 const GOAL_NAME: Record<GoalDirection, string> = { fat: 'Lose fat', muscle: 'Build muscle', both: 'Recomp', maintain: 'Maintain' };
-// The food plan's phase for each goal (lib/nutritionPlan PHASES): the same math the food builder runs.
 /** E7: the Stack 1 onboarding keeps: one that still holds a compound. */
 const hasStack1Items = (p: { name: string; items?: unknown[] }) => p.name === 'Stack 1' && Array.isArray(p.items) && p.items.length > 0;
+// The food plan's phase for each goal (lib/nutritionPlan PHASES): the same math the food builder runs.
 const PHASE_OF: Record<GoalDirection, Phase> = { fat: 'cut', muscle: 'leanbulk', both: 'recomp', maintain: 'maintain' };
 const WEEKDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -784,7 +784,8 @@ export default function Onboarding() {
       // The one exception: the dose they logged on Your plan is theirs, so it fills its blank.
       const items = stack.map((compound) => ({ compound, dose: firstDose.current?.compound === compound ? firstDose.current.dose : '', freq: freqs[compound] ?? '' }));
       const empty = fresh ? undefined : protocols.find((p) => p.name === 'Stack 1');
-      if (empty) updateProtocol(empty.id, { items, startDate: new Date().toISOString() });
+      // Refilled, it starts as a new one would ("Ongoing", no length, cycle or goal left from before).
+      if (empty) updateProtocol(empty.id, { items, startDate: new Date().toISOString(), weeks: undefined, cycleOnWeeks: undefined, cycleOffWeeks: undefined, goal: undefined });
       else addProtocol({ name: 'Stack 1', items, startDate: new Date().toISOString() });
       stack.forEach((c) => {
         if (freqs[c]) track('schedule_set', { source: 'onboarding', freq: freqId(freqs[c]) });
