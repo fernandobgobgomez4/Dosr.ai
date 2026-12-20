@@ -854,7 +854,8 @@ export default function HomeScreen() {
   // footnote under Today's plan). holdHowOften covers the guide, so the two never both ask.
   if (!guideAlt && !gymToday.live && howOftenAsk && !holdHowOften && unschedFirst) {
     const c = unschedFirst.compound;
-    guideAlt = { label: `Set how often for ${c}`, onPress: () => setHowOftenOpen(true) };
+    // A long name keeps the link to one line.
+    guideAlt = { label: c.length <= 16 ? `Set how often for ${c}` : 'Set how often', onPress: () => setHowOftenOpen(true) };
   }
   // ── Due words on the cards (D2, his C158 = L, 12-19) ──────────────────────────
   // What's due right now takes the card's label line and stands out there (TodayHand DueWord). Two words

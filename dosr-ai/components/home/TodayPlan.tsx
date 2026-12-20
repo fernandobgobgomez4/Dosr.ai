@@ -12,7 +12,8 @@ import type { HandPart } from './TodayHand';
 export function TodayPlan({ parts }: { parts: Pick<HandPart, 'n' | 'goal' | 'done'>[] }) {
   const { colors } = useTheme();
   const live = parts.filter((p) => p.goal > 0);
-  if (!live.length) return null;
+  // One card is its own answer ("all 1 done" reads oddly; the banner also needs two): no line.
+  if (live.length < 2) return null;
   const done = live.filter((p) => p.done ?? p.n >= p.goal).length;
   const all = done === live.length;
   const count = all ? `all ${live.length} done` : `${done} of ${live.length} done`;
