@@ -600,7 +600,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   mascotBtn: {
-    minWidth: 84,
+    minWidth: PEEK_W,
     alignItems: 'flex-end',
     justifyContent: 'flex-end',
   },
