@@ -26,7 +26,7 @@ import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { Pressable, type PressFeel } from '../Pressable';
 import { Icon } from '../Icon';
 import { useNeutralTheme, useTheme } from '../../lib/ThemeContext';
-import { KIT_DARK, RADIUS, SHEET_FOOT, SIZE, SPACE, THEMES, fonts, isPaperLook, livePalette, waterColor, waterEdge } from '../../lib/theme';
+import { KIT_DARK, RADIUS, SHEET_FOOT, SIZE, SPACE, TEXT_SCALE_CAP, THEMES, fonts, isPaperLook, livePalette, waterColor, waterEdge } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { MACROS, type Macro } from '../../lib/nutritionPlan';
 
@@ -309,7 +309,7 @@ export function Btn({
       ]}
     >
       {left}
-      {label ? <Text numberOfLines={lines} style={[{ fontSize: fs, ...BOLD, color: text }, lines ? { flexShrink: 1 } : null]}>{label}</Text> : null}
+      {label ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={lines} style={[{ fontSize: fs, ...BOLD, color: text }, lines ? { flexShrink: 1 } : null]}>{label}</Text> : null}
       {right}
     </Pressable>
   );

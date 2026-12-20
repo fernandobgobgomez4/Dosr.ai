@@ -895,7 +895,7 @@ function LogModalInner({
                     style={[styles.doseInput, { color: colors.white }]}
                   />
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doseHint, { color: colors.mutedHi }]}>
-                    {doseLocked ? 'From your vial' : `Dose${doseHint ? ` · ${doseHint}` : ''}`}
+                    {doseLocked ? 'Dose' /* the lock icon and the vial line say where it comes from */ : `Dose${doseHint ? ` · ${doseHint}` : ''}`}
                   </Text>
                 </View>
                 <View style={[styles.unitGroup, { backgroundColor: colors.bg, borderColor: colors.border }]}>

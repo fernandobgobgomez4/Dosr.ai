@@ -252,8 +252,8 @@ function PartWindow({ p, s, h, onClose }: { p: HistoryPart; s: Stat; h: H; onClo
   const [shown, setShown] = useState(PAGE);
   return (
     <Sheet onClose={onClose} top="full" handle={sheetH}>
-      {/* The opened card: its spine runs the whole height, bleeding through the sheet's 20 px gutter. */}
-      <View style={{ flexDirection: 'row', marginHorizontal: -20 /* own geometry: the kit Sheet's gutter */, marginTop: -SPACE.sm, borderTopWidth: 1, borderTopColor: `${color}33` }}>
+      {/* The opened card: its spine runs the whole height, bleeding through the sheet's gutter (SPACE.lg since D6). */}
+      <View style={{ flexDirection: 'row', marginHorizontal: -SPACE.lg /* the kit Sheet's gutter */, marginTop: -SPACE.sm, borderTopWidth: 1, borderTopColor: `${color}33` }}>
         <Spine p={p} color={color} />
         <View style={{ flex: 1, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, gap: SPACE.lg }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md }}>

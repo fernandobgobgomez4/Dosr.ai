@@ -413,7 +413,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
   const k = useKit();
   const calm = useCalmMotion();
   const { width, height } = useWindowDimensions();
-  const W = Math.min(width, 520) - 40; // the sheet's 20 px gutters
+  const W = Math.min(width, 520) - 2 * SPACE.lg; // the kit Sheet's gutters (SPACE.lg since D6)
   const { closet, stats, wear, allOutfits } = useKumaCloset();
   const { presentPaywall, isPro, customerInfo } = useRevenueCat();
   // On the 7-day trial or the store's free trial: Pro outfits open when the subscription starts

@@ -5,4 +5,4 @@
 // surfaced on the Coach (app/more/assistant.tsx) and on Learn
 // (components/LearnGuides.tsx) — both render THIS string, never a copy.
 export const EDUCATIONAL_DISCLAIMER =
-  'Educational only, not medical advice.';
+  'Educational only — not medical advice. Verify anything important with a licensed clinician.';
