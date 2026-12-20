@@ -20,7 +20,8 @@ const FB = {
   border: '#22222a',
   text: DARK_PALETTE.text,
   muted: DARK_PALETTE.mutedHi,
-  em: DARK_PALETTE.em,
+  // Neutral on purpose (C217): this screen sits outside the theme, so it can't know the accent.
+  button: DARK_PALETTE.ink,
 };
 
 export class ErrorBoundary extends React.Component<Props, State> {
@@ -109,7 +110,7 @@ const styles = StyleSheet.create({
   title: { color: FB.text, fontSize: SIZE.lg, fontWeight: '800', fontFamily: fonts.extrabold },
   body: { color: FB.muted, fontSize: SIZE.sm, lineHeight: 19, fontFamily: fonts.regular },
   detail: { color: FB.muted, fontSize: SIZE.xs, fontStyle: 'italic', marginTop: 2, fontFamily: fonts.regular },
-  button: { backgroundColor: FB.em, borderRadius: RADIUS.md, paddingVertical: SPACE.md, alignItems: 'center', marginTop: SPACE.sm },
+  button: { backgroundColor: FB.button, borderRadius: RADIUS.md, paddingVertical: SPACE.md, alignItems: 'center', marginTop: SPACE.sm },
   buttonText: { color: '#000', fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold },
   quiet: { paddingVertical: SPACE.md, alignItems: 'center' },
   quietText: { color: FB.muted, fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
