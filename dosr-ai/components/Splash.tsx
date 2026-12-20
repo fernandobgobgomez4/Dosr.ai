@@ -24,6 +24,8 @@ export function Splash({ onDone }: { onDone: () => void }) {
   const opacity = useSharedValue(0);
 
   useEffect(() => {
+    // Starts once the accent has loaded, so the mark gets its full 850 ms in the right colour.
+    if (!accentHydrated) return;
     opacity.value = withTiming(1, { duration: 420 });
     scale.value = withSequence(
       withTiming(1.08, { duration: 520, easing: Easing.out(Easing.cubic) }),
@@ -33,7 +35,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
     // every cold open; Apple says launch screens are not for branding (research 08 P1).
     const timer = setTimeout(onDone, 850);
     return () => clearTimeout(timer);
-  }, [onDone, opacity, scale]);
+  }, [accentHydrated, onDone, opacity, scale]);
 
   const markStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
