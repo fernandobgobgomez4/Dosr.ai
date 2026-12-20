@@ -96,7 +96,7 @@ export const RestPill = memo(function RestPill({ floating = false }: { floating?
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
-          minimumFontScale={0.7}
+          minimumFontScale={0.55} // 10:00 at the largest text size still fits on a 375 pt phone
           maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{
             fontFamily: fonts.mono,
