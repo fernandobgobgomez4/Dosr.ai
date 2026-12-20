@@ -1232,7 +1232,7 @@ export default function ProfileScreen() {
 
         {/* Brand footer */}
         <View style={{ alignItems: 'center', paddingBottom: SPACE.xs, gap: SPACE.sm }}>
-          <DosrLogo size={28} />
+          <DosrLogo size={28} accent={colors.em} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
             <DosrWordmark size={11} color={colors.muted} accent={colors.em} />
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
