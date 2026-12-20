@@ -95,15 +95,18 @@ export function useOnboardingPaywall() {
         setSheetComing('onboarding', true);
         setTimeout(() => {
           setSheetComing('onboarding', false);
-          // Not on a lesson opened from the log's moment card: it waits until that closes (D2).
-          if (!gymState().workout) afterLesson(present);
-          else if (waits) {
-            // A workout started inside the beat (rule 12: wait, don't drop): un-spend it, and Home
-            // opens it once the workout is over.
-            offeredThisRun.delete(runKey);
-            setShown(false);
-            setAfterLogAt(since);
-          } else trackPaywallSkip(placement, 'workout_live'); // the flag is spent: this one is gone
+          // Not on a lesson opened from the log's moment card: it waits until that closes (D2), and the
+          // workout check runs when it would open, so one started meanwhile still wins.
+          afterLesson(() => {
+            if (!gymState().workout) present();
+            else if (waits) {
+              // A workout started inside the beat (rule 12: wait, don't drop): un-spend it, and Home
+              // opens it once the workout is over.
+              offeredThisRun.delete(runKey);
+              setShown(false);
+              setAfterLogAt(since);
+            } else trackPaywallSkip(placement, 'workout_live'); // the flag is spent: this one is gone
+          });
         }, delayMs);
       } else present();
       return true;

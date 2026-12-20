@@ -268,14 +268,16 @@ export default function HomeScreen() {
     const later = () => {
       // Held (Next up's one-tap): the Undo toast was the log's notice, so Day complete waits for the
       // window to close and an undone dose never leaves it showing (D2, 1.1.2).
-      if (hold && willCompleteDay) celebrate({ level: 'ring', title: 'Day complete', body: 'All scheduled doses logged' });
+      // Never over a live workout (rule 12): it can come up to 5 s after the tap.
+      const ringNow = hold && willCompleteDay && !gymState().workout;
+      if (ringNow) celebrate({ level: 'ring', title: 'Day complete', body: 'All scheduled doses logged' });
       // Their first dose ever: the Pro sheet, once, after the toast has run.
       const paywallComing = showFirstDosePaywall();
       // GLP-1 mode: a one-tap check-in for the first 4 weeks, after Log Dose has closed. Never stacked on
       // the first-dose paywall (the next dose asks) and never over a live workout (audit 11-18).
       // Held (one-tap), it runs when Undo's window closes: not over a sheet opened meanwhile ("Other").
       if (!paywallComing && glp1Ask) {
-        setTimeout(() => !gymState().workout && !(hold && homeSheetOpen.current) && setFeelFor({ compound: dose.peptide, doseId: dose.id }), hold ? 0 : 2400);
+        setTimeout(() => !gymState().workout && !(hold && homeSheetOpen.current) && setFeelFor({ compound: dose.peptide, doseId: dose.id }), hold && !ringNow ? 0 : 2400);
       }
       // Modal — streak milestones only, with the Pro unlock's 5-tick rhythm. Never over a workout.
       if (isMilestone && !(hold && gymState().workout)) {

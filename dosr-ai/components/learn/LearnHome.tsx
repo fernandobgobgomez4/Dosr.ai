@@ -30,7 +30,6 @@ import { foundYou } from '../../lib/learn/triggers';
 import { useProfile, type Pillar } from '../../lib/profile';
 import type { Lesson } from '../../lib/learn/types';
 import { FirstOpenAsk } from '../FirstOpenAsk';
-import { KUMA_LANE } from '../Panda';
 
 const OPEN_PATHS = PATHS.filter((p) => !p.held);
 
@@ -127,10 +126,7 @@ export function LearnHome() {
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView
-        // D2 (1.1.2): the list ends above Kuma's lane, as Home's does (E3 #96), so he never sits on Surprise me
-        // or a deck's chevron. The lane is the scroll-end clearance the old 130 pt padding gave.
-        style={{ marginBottom: KUMA_LANE }}
-        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: SPACE.xl, gap: SPACE.md }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 130 /* own geometry: scroll-end clearance */, gap: SPACE.md }}
         showsVerticalScrollIndicator={false}
       >
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md }}>
@@ -179,7 +175,9 @@ export function LearnHome() {
             (Today's minute folded in here, D9). Surprise me deals the next three. Moment cards (D6). */}
         {picks.length ? (
           <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(150)} style={{ gap: SPACE.sm }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginVertical: -SPACE.sm }}>
+            {/* D2 (1.1.2): Surprise me sits beside the kicker, on the left, clear of Kuma's bottom-right peek
+                (it sat under him on a 390 x 844 phone). Kuma's lane on other tabs is still his call (C2). */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 44, marginVertical: -SPACE.sm }}>
               <Kicker>Picked for you</Kicker>
               {canSurprise ? (
               <Pressable
