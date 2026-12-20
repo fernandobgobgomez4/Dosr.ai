@@ -17,6 +17,7 @@ import { useGymLive } from '../../lib/gymSession';
 import { useBottomChromeHidden } from '../Mascot';
 
 import { TuckAway } from '../TuckAway';
+import { KUMA_CLEAR } from '../../lib/kumaCorner';
 const R = 13;
 const CIRC = 2 * Math.PI * R;
 
@@ -145,8 +146,8 @@ export const RestPill = memo(function RestPill({ floating = false }: { floating?
 
   if (!floating) return pill;
   return (
-    // right: 100 leaves the panda's corner (components/Mascot.tsx, 84 wide, bottom-right) free to tap.
-    <TuckAway style={{ position: 'absolute', left: 12, right: 100, bottom: 10 }}>
+    // right: KUMA_CLEAR leaves the panda's corner (components/Mascot.tsx, 84 wide, bottom-right) free to tap.
+    <TuckAway style={{ position: 'absolute', left: 12, right: KUMA_CLEAR, bottom: 10 }}>
       {pill}
     </TuckAway>
   );
