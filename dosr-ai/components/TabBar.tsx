@@ -5,8 +5,9 @@
 //
 // The radial wheel is driven entirely from the More button as ONE gesture:
 // touching it opens the wheel (onPressIn, no tap), the user drags straight from
-// the button to a wedge, and wherever they release is where it navigates —
-// releasing on the button itself (no real drag) just closes. The visuals live
+// the button to a wedge, and wherever they release is where it navigates.
+// A plain tap (no real drag) leaves it open (C170): a tap on a wedge then opens
+// that tool, a tap anywhere else or on More again closes it. The visuals live
 // in the overlay (MoreWheel.tsx), which is non-interactive.
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Text, useWindowDimensions, View, type AccessibilityActionEvent } from 'react-native';
@@ -24,6 +25,7 @@ import {
   DRAG_THRESHOLD,
   sectorAt,
   useMoreWheel,
+  useWheelGo,
   WHEEL_ITEMS,
   type WheelLayout,
 } from './MoreWheel';
@@ -69,6 +71,7 @@ export function TabBar() {
   const router = useRouter();
   const pathname = usePathname();
   const wheel = useMoreWheel();
+  const go = useWheelGo();
 
   // Map pathname → which bottom tab to highlight. Anything inside /more/* (or
   // any other off-tab route) leaves no tab highlighted; the More button is
@@ -98,6 +101,8 @@ export function TabBar() {
   // what makes endWheel idempotent: the reset is fired from several termination
   // paths, and only the first one that arrives does any work.
   const gestureLiveRef = useRef(false);
+  // C170: the wheel was already open (left open by a tap) when this touch began, so a plain tap closes it.
+  const wasOpenRef = useRef(false);
 
   const sectorFor = useCallback(
     (x: number, y: number) => {
@@ -131,6 +136,7 @@ export function TabBar() {
 
   const beginWheel = useCallback(
     (x: number, y: number) => {
+      wasOpenRef.current = wheel.active;
       startRef.current = { x, y };
       lastHotRef.current = -1;
       gestureLiveRef.current = true;
@@ -162,10 +168,22 @@ export function TabBar() {
   const endWheel = useCallback(
     (x: number, y: number) => {
       const wasLive = gestureLiveRef.current;
-      const s = wasLive ? sectorFor(x, y) : -1;
+      // Only the first termination path does anything: a second one must not close a wheel a tap just left
+      // open (C170). Every gesture starts live (beginWheel), so a non-live call has nothing to reset.
+      if (!wasLive) return;
+      const s = sectorFor(x, y);
+      const start = startRef.current;
+      const tapped = wasLive && !!start && Math.hypot(x - start.x, y - start.y) < DRAG_THRESHOLD;
       startRef.current = null;
       lastHotRef.current = -1;
       gestureLiveRef.current = false;
+      // C170 (12-20): a plain tap on More opens the wheel and leaves it open, so the tools are seen and
+      // tapped (it used to open and close at once). A second tap closes it; a drag still picks on release.
+      // The tour keeps tap = close (its steps teach hold-drag-release).
+      if (tapped && !wasOpenRef.current && !isTourEventsActive()) {
+        wheel.setHot(-1);
+        return;
+      }
       wheel.close();
       if (wasLive) emitTourEvent('wheel:closed');
       if (s >= 0) {
@@ -178,16 +196,7 @@ export function TabBar() {
           return;
         }
         const route = WHEEL_ITEMS[s].route;
-        const target = `/more/${route}`;
-        // From a tab, push: back returns to it. From a tool screen, replace:
-        // pushing stacked every hop (Sites → Calc → Labs → …) with no limit,
-        // and every stacked screen stayed mounted and re-rendered on each log.
-        // Replacing keeps it to the tab + one tool (+ one drill-in such as
-        // lifts → lift). Re-picking the open tool doesn't navigate.
-        if (pathname !== target) {
-          if (pathname.startsWith('/more/')) router.replace(target as never);
-          else router.push(target as never);
-        }
+        go(s); // push from a tab, replace from a tool (useWheelGo)
         // Gated tour steps advance on this. The bus hard-no-ops while the
         // tour is inactive, so this is zero-cost for normal users.
         emitTourEvent('wheel:released', { route });
@@ -198,7 +207,7 @@ export function TabBar() {
         emitTourEvent('target:tapped', { id: 'tab:more' });
       }
     },
-    [sectorFor, wheel, router, pathname],
+    [sectorFor, wheel, go],
   );
 
   // The three handlers above are rebuilt whenever the wheel's state changes

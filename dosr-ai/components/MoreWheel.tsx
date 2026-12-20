@@ -26,7 +26,8 @@ import React, {
   useState,
 } from 'react';
 import { MOTION } from '../lib/motion';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { BackHandler, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { usePathname, useRouter } from 'expo-router';
 import { Pressable } from './Pressable';
 import Animated, {
   Easing,
@@ -43,6 +44,8 @@ import { ACCENTS, SIZE, SPACE, fonts, livePalette } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
 import { warmReferralStatus } from './InviteCard';
 import { INVITES_ENABLED } from '../lib/featureFlags';
+import { haptic } from '../lib/haptics';
+import { isTourEventsActive } from '../lib/tourEvents';
 
 export type WheelItem = { route: string; l: string; c: string; ic: IconName };
 
@@ -180,6 +183,23 @@ export const SECTORS = WHEEL_ITEMS.map((it, i) => {
   };
 });
 
+/** Open wedge i's tool. From a tab, push: back returns to it. From a tool screen, replace: pushing stacked
+ *  every hop (Sites → Calc → Labs → …) with no limit, and every stacked screen stayed mounted and re-rendered
+ *  on each log. Re-picking the open tool doesn't navigate. Shared by the drag (TabBar) and a tap (overlay). */
+export function useWheelGo() {
+  const router = useRouter();
+  const pathname = usePathname();
+  return useCallback(
+    (i: number) => {
+      const target = `/more/${WHEEL_ITEMS[i].route}`;
+      if (pathname === target) return;
+      if (pathname.startsWith('/more/')) router.replace(target as never);
+      else router.push(target as never);
+    },
+    [router, pathname],
+  );
+}
+
 // ── Context ──────────────────────────────────────────────────────────────────
 type MoreWheelValue = {
   active: boolean;
@@ -252,7 +272,8 @@ export function MoreWheelProvider({ children }: { children: React.ReactNode }) {
 // ── Overlay (purely visual — the gesture lives on the More button) ───────────
 export function MoreWheelOverlay() {
   const { colors } = useTheme();
-  const { active, hot, close } = useMoreWheel();
+  const { active, hot, close, setHot } = useMoreWheel();
+  const go = useWheelGo();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
@@ -321,6 +342,15 @@ export function MoreWheelOverlay() {
     () => computeWheelLayout(width, height, insets.bottom),
     [width, height, insets.bottom],
   );
+  // Now that a tap leaves it open (C170), Android's back closes it rather than leaving the screen.
+  useEffect(() => {
+    if (!active) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      close();
+      return true;
+    });
+    return () => sub.remove();
+  }, [active, close]);
 
   // Scale radiates from the dial centre (the group is centred on cx,cy); the
   // dial also lifts through PEEK_LIFT as it opens, so a press that never drags
@@ -358,9 +388,25 @@ export function MoreWheelOverlay() {
           strand the app even if a gesture fails to deliver its end. Everything
           drawn above it is pointerEvents="none" so taps fall through to here.
           It does NOT open the wheel — that stays hold·drag·release only. */}
+      {/* C170 (12-20): a plain tap on More leaves the wheel open, so a tap on a wedge opens its tool (it
+          lights as the finger lands); a tap anywhere else closes. The tour keeps tap = close. */}
       <Pressable
         style={StyleSheet.absoluteFill}
-        onPress={close}
+        feel="none"
+        onPressIn={(e) => {
+          if (isTourEventsActive()) return;
+          const s = sectorAt(e.nativeEvent.pageX, e.nativeEvent.pageY, layout);
+          if (s >= 0) haptic('tick');
+          setHot(s);
+        }}
+        onPress={(e) => {
+          const s = isTourEventsActive() ? -1 : sectorAt(e.nativeEvent.pageX, e.nativeEvent.pageY, layout);
+          close();
+          if (s >= 0) {
+            haptic('medium');
+            go(s);
+          }
+        }}
         accessibilityRole="button"
         accessibilityLabel="Close menu"
       >
