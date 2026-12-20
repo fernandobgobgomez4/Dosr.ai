@@ -680,10 +680,17 @@ export default function Onboarding() {
   const shownTargets = planTargets && keepsOwn ? keptTargets : planTargets;
   // A kept plan's own goal weight is never overwritten, so a different one typed here isn't promised.
   const keptGoalDiffers = keepsOwn && storedFoodPlan.goalWeightKg != null && goalWeightKg != null && Math.abs(storedFoodPlan.goalWeightKg - goalWeightKg) > 0.25;
+  // The kept plan's goal weight in their unit, for Building's Goal row when it isn't the one typed here.
+  const keptGoalShown = keptGoalDiffers && storedFoodPlan.goalWeightKg != null ? Math.round(metric ? storedFoodPlan.goalWeightKg : storedFoodPlan.goalWeightKg * 2.20462) : null;
+  // A kept body plan on another phase (say a bulk while they now say lose fat) runs its own phase, so the
+  // goal line isn't promised over it.
+  const keptPhaseOff = keepsOwn && storedFoodPlan.mode === 'body' && !!direction && storedFoodPlan.phase !== PHASE_OF[direction];
   // E6, the same rule for the other rows (each mirrors its line in save). Lift: a Gym Mode plan they
   // shaped is kept, so its day count is what they'll get. Dose: an existing Stack 1 is kept, not
   // replaced, so its compounds are the stack. Water: a goal they set by hand is kept over the auto one.
-  const liftKept = !!localId && trainingDays.length > 0 && !isUntouched(gymPlan);
+  // A plan they shaped (signed in) is kept even when this walk picks no days; an untouched one is
+  // replaced by their days, or with none picked stays the app's default, which isn't theirs: 0 days.
+  const liftKept = !!localId && !isUntouched(gymPlan);
   const shownLiftDays = liftKept ? gymPlan.days.filter(Boolean).length : trainingDays.length;
   const stack1 = localId ? protocols.find((p) => p.name === 'Stack 1') : undefined;
   const shownStack = stack1 ? stack1.items.map((i) => i.compound) : stack;
@@ -1113,9 +1120,9 @@ export default function Onboarding() {
     });
     const parts: HandPart[] = [
       card('dose', 'Dose', doseAnswer === 'no' ? null : doses ? (shownStack.length ? (shownStack.length > 1 ? `${shownStack.length} picked` : shownStack[0]) : 'Yes') : null, doseAnswer === 'no'),
-      card('lift', 'Lift', daysPick && (daysPick !== 'pick' || days.length > 0 || has('week')) ? (days.length ? `${liftKept ? shownLiftDays : days.length} days` : 'None yet') : null),
+      card('lift', 'Lift', daysPick && (daysPick !== 'pick' || days.length > 0 || has('week')) ? ((liftKept ? shownLiftDays : days.length) ? `${liftKept ? shownLiftDays : days.length} days` : 'None yet') : null),
       card('food', 'Food', shownTargets && order(step) > order('sex') ? `${shownTargets.cal.toLocaleString()} kcal` : direction ? GOAL_NAME[direction] : null),
-      card('water', 'Water', weight && weightKg ? fmtWater(waterManual ? (water.plan.restOz ?? water.plan.manualOz) : autoGoal(weightKg, false).base, waterUnits) : null),
+      card('water', 'Water', waterManual || (weight && weightKg) ? fmtWater(waterManual ? (water.plan.restOz ?? water.plan.manualOz) : autoGoal(weightKg, false).base, waterUnits) : null),
     ];
     return (
       <View style={s.soFar} accessible accessibilityLabel={`Your plan so far: ${parts.map((p) => `${p.label} ${p.face ?? (p.key === 'dose' && doseAnswer === 'no' ? 'off' : 'not set')}`).join(', ')}`}>
@@ -1525,8 +1532,8 @@ export default function Onboarding() {
         const ty = DAY_TYPES.find((d) => d.id === dayType)?.l.toLowerCase();
         const inches = inchesOf(heightV) ?? avg.in;
         const lines: [string, string][] = [
-          ['Goal', `${direction ? GOAL_NAME[direction] : 'Maintain'}${goalWeightKg ? ` · ${+weightV} to ${+goalWeight} ${unit}` : ` · ${+weightV} ${unit}`}`],
-          ['Week', `${trainingDays.length ? `${shownLiftDays} lift days` : 'No lift days yet'}${ty ? ` · ${ty}` : ''}`],
+          ['Goal', `${direction ? GOAL_NAME[direction] : 'Maintain'}${goalWeightKg ? ` · ${+weightV} to ${keptGoalShown ?? +goalWeight} ${unit}` : ` · ${+weightV} ${unit}`}`],
+          ['Week', `${shownLiftDays ? `${shownLiftDays} lift days` : 'No lift days yet'}${ty ? ` · ${ty}` : ''}`],
           ['Body', `${sex === 'female' ? 'Female' : 'Male'} · ${ageV} · ${metric ? `${heightV} cm` : `${feet(inches)}"`}`],
           ...(doses && shownStack.length ? ([['Stack', shownStack.length > 1 ? `${shownStack[0]} + ${shownStack.length - 1} more` : shownStack[0]]] as [string, string][]) : []),
           ...(shownTargets ? ([['Day', `${shownTargets.cal.toLocaleString()} cal · ${shownTargets.p} g protein`]] as [string, string][]) : []),
@@ -1568,7 +1575,7 @@ export default function Onboarding() {
     const promise: PlanPromise | null = !direction || !bodyDemo || !+weightV
       ? null
       : direction === 'fat' || direction === 'muscle'
-        ? goalWeightKg && !keptGoalDiffers && (until || keepsOwn) ? { lead: '', bold: `${+weightV} → ${+goalWeight} ${unit}`, tail: until ? ` by ${until}` : '' } : null
+        ? goalWeightKg && !keptGoalDiffers && !keptPhaseOff && (until || keepsOwn) ? { lead: '', bold: `${+weightV} → ${+goalWeight} ${unit}`, tail: until ? ` by ${until}` : '' } : null
         : bandW !== null
           ? { lead: 'Stay within ', bold: `${Math.round(+weightV - bandW)} to ${Math.round(+weightV + bandW)} ${unit}`, tail: ', stronger each week' }
           : {
@@ -1582,7 +1589,7 @@ export default function Onboarding() {
           {title(name.trim() ? <>{name.trim()}, here&apos;s {em('your plan')}</> : <>Here&apos;s {em('your plan')}</>)}
         </Reveal>
         <TheDeal
-          base={base} focus={focus} stack={doses ? shownStack : stack} firstKey={firstKey} weightKg={bodyDemo ? weightKg : null} avgWeight={!weight}
+          base={base} focus={focus} stack={shownStack} liftDays={shownLiftDays} firstKey={firstKey} weightKg={bodyDemo ? weightKg : null} avgWeight={!weight}
           direction={direction} planTargets={planTargets} metric={metric} promise={promise} avgBody={!!bodyDemo && avgBody}
           defaulted={defaulted} logged={firstLog === 'done' ? firstKey : null}
         />
@@ -1932,12 +1939,14 @@ function perMuscle(plan: GymPlan, days: number): number | null {
   return plan.split === 'custom' ? null : timesPerWeek(plan.split, days);
 }
 
-function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction, planTargets, metric, promise, avgBody, defaulted, logged }: {
+function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, direction, planTargets, metric, promise, avgBody, defaulted, logged }: {
   /** The card they just logged on Your plan (E3): it fills, and NEXT UP moves on. */
   logged?: HandKey | null;
   base: number;
   focus: Pillar[];
   stack: string[];
+  /** E6: the lift days the save really leaves (a default plan they never chose counts as none). */
+  liftDays: number;
   firstKey: HandKey;
   weightKg: number | null;
   /** The weight is the ruler's average, not dragged. */
@@ -1961,15 +1970,15 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
   const liftDayLifts = liftDay ? liftsFor(gymPlan, liftDay) : [];
   const liftFirst = liftDayLifts.length ? LIFT_EXERCISES.find((e) => e.id === firstPlanLift(gymPlan)) : undefined;
   const lifts = focus.includes('lift');
-  // The plan's own weekdays, so the row always matches the plan they'll get (a saved one included).
-  const days = gymPlan.days.filter(Boolean).length;
+  // The lift days the save leaves (onboarding works them out once, for Building and the K card too).
+  const days = liftDays;
   // Their food targets: the ones they already had, else the plan's (the numbers onboarding just saved).
   const food: DayTargets | null = nutrition.hasTargets ? nutrition.targets : planTargets;
   const units = water.plan.units;
   const parts: HandPart[] = [
     { key: 'dose', label: 'Dose', n: 0, goal: 0, pips: 1, filled: 0, onTap: noop, onHold: noop },
     {
-      key: 'lift', label: 'Lift', n: 0, goal: lifts ? liftDayLifts.length : 0,
+      key: 'lift', label: 'Lift', n: 0, goal: lifts && days ? liftDayLifts.length : 0,
       pips: Math.max(1, Math.min(lifts ? liftDayLifts.length : 1, 8)), filled: 0, onTap: noop, onHold: noop,
     },
     nutrition.meals.length
