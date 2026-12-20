@@ -41,6 +41,7 @@ import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { SerumLevelsView } from '../../components/SerumLevelsView';
 import { SplitHeader } from '../../components/SplitHeader';
 import { BloodworkUploadSheet, type BloodworkDraw } from '../../components/BloodworkUploadSheet';
+import { BloodworkNewHere } from '../../components/NewHere';
 import { useWinFeedback } from '../../components/winFeedback';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
@@ -1753,6 +1754,7 @@ export default function LabsScreen() {
           value={tab}
           onChange={setTab}
         />
+        {tab === 'bloodwork' && <BloodworkNewHere />}
 
         {tab === 'bloodwork' ? <BloodworkView /> : <SerumLevelsView />}
       </ScrollView>

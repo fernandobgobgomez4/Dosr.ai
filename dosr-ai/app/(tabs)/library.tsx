@@ -74,6 +74,7 @@ import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 import { HowOftenRow, freqId } from '../../components/stacks/HowOften';
 import { track } from '../../lib/analytics';
 import { goTab } from '../../lib/navigation';
+import { kumaScrolled } from '../../lib/kumaTuck';
 // Free-tier cap: max custom compounds a free user can create (paid = unlimited).
 // (Locked product spec.) Enforced at the single add call site below — if a CSV/import
 // add-path is ever added (V1.1), the same cap must be applied there too.
@@ -2530,6 +2531,9 @@ export default function LibraryScreen() {
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 120 /* own geometry: scroll-end clearance */, gap: SPACE.md }}
         keyboardShouldPersistTaps="handled"
+        // Kuma tucks away while this scrolls (C175 A, lib/kumaTuck).
+        onScroll={kumaScrolled}
+        scrollEventThrottle={48}
         showsVerticalScrollIndicator={false}
         // Smooth reflow when rows are added/removed (e.g. a custom compound is
         // created or a filter narrows the list). FlatList recycling makes

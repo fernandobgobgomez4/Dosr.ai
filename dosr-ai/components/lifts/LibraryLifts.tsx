@@ -38,6 +38,7 @@ import { AppTextInput } from '../Input';
 import { FilterKey, LiftFilterSheet, labelOf, matches, MOVES } from './LiftFilters';
 import { Backdrop } from '../Backdrop';
 
+import { kumaScrolled } from '../../lib/kumaTuck';
 export function LibraryLifts({ switcher, hidden = false }: { switcher: React.ReactNode; hidden?: boolean }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
@@ -172,6 +173,9 @@ export function LibraryLifts({ switcher, hidden = false }: { switcher: React.Rea
         keyExtractor={(e) => e.id}
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 120 /* own geometry: scroll-end clearance */, gap: SPACE.sm }}
+        // Kuma tucks away while this scrolls (C175 A, lib/kumaTuck).
+        onScroll={kumaScrolled}
+        scrollEventThrottle={48}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         initialNumToRender={14}

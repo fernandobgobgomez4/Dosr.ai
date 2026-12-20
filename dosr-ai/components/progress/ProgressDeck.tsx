@@ -42,6 +42,7 @@ import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useSession } from '../../lib/SessionContext';
 import { useProgressGrace } from '../../lib/progressGrace';
 
+import { kumaScrolled } from '../../lib/kumaTuck';
 const LB = 2.20462;
 type Prog = ReturnType<typeof useProgress>;
 export type Area = 'strength' | 'body' | 'fuel' | 'stack';
@@ -556,7 +557,11 @@ export function ProgressHome() {
   ];
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: SPACE.md, paddingBottom: 172 /* own geometry: clears the tab bar */, gap: SPACE.lg }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: SPACE.md, paddingBottom: 172 /* own geometry: clears the tab bar */, gap: SPACE.lg }} showsVerticalScrollIndicator={false}
+        // Kuma tucks away while this scrolls (C175 A, lib/kumaTuck).
+        onScroll={kumaScrolled}
+        scrollEventThrottle={48}
+      >
         <View>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 1.1, color: A.muted }}>{"HOW YOU'RE IMPROVING"}</Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, ...BOLD, color: kit.white, letterSpacing: -0.8 }}>Progress</Text>
