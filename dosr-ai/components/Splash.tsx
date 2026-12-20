@@ -12,9 +12,14 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { DosrLogo, DosrWordmark } from './Brand';
-import { DARK_PALETTE } from '../lib/theme';
+import { ACCENTS, DARK_PALETTE, DEFAULT_ACCENT, pickableAccent, type AccentKey } from '../lib/theme';
+import { usePersistentState } from '../lib/storage';
 
 export function Splash({ onDone }: { onDone: () => void }) {
+  // The mark wears the user's accent (D13): it opens over the root, outside ThemeProvider, so it reads the same
+  // stored 'accent' key itself (read only) and shows the mark once that key has loaded, never green first.
+  const [accentKey, , accentHydrated] = usePersistentState<AccentKey>('accent', DEFAULT_ACCENT);
+  const accent = (ACCENTS[pickableAccent(accentKey)] ?? ACCENTS[DEFAULT_ACCENT]).base;
   const scale = useSharedValue(0.6);
   const opacity = useSharedValue(0);
 
@@ -38,9 +43,13 @@ export function Splash({ onDone }: { onDone: () => void }) {
   return (
     <Animated.View style={styles.root} exiting={FadeOut.duration(MOTION.duration.base)}>
       <Animated.View style={[styles.center, markStyle]}>
-        <DosrLogo size={88} />
-        <View style={{ height: 14 }} />
-        <DosrWordmark size={22} />
+        {accentHydrated && (
+          <>
+            <DosrLogo size={88} accent={accent} />
+            <View style={{ height: 14 }} />
+            <DosrWordmark size={22} accent={accent} />
+          </>
+        )}
       </Animated.View>
     </Animated.View>
   );
