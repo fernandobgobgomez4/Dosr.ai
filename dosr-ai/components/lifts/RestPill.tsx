@@ -16,6 +16,7 @@ import { endRest, fmtClock, nudgeRest, secondsLeft, useRest } from '../../lib/re
 import { useGymLive } from '../../lib/gymSession';
 import { useBottomChromeHidden } from '../Mascot';
 
+import { TuckAway } from '../TuckAway';
 const R = 13;
 const CIRC = 2 * Math.PI * R;
 
@@ -145,8 +146,8 @@ export const RestPill = memo(function RestPill({ floating = false }: { floating?
   if (!floating) return pill;
   return (
     // right: 100 leaves the panda's corner (components/Mascot.tsx, 84 wide, bottom-right) free to tap.
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 100, bottom: 10 }}>
+    <TuckAway style={{ position: 'absolute', left: 12, right: 100, bottom: 10 }}>
       {pill}
-    </View>
+    </TuckAway>
   );
 });

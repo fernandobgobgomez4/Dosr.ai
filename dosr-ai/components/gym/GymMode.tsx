@@ -61,6 +61,7 @@ import { canUndoSet, UNDO_SET_MS, useGymActions } from './useGymActions';
 import { SplitSetupSheet } from './SplitSetup';
 import { useSheetView } from '../../lib/analytics';
 
+import { TuckAway } from '../TuckAway';
 /** Search words that keep the Cardio row in Add a lift (cardio isn't in the lift list itself). */
 const CARDIO_WORDS = ['cardio', 'walk', 'walking', 'run', 'running', 'bike', 'cycling', 'incline', 'treadmill', 'row', 'rowing', 'stairs', 'stairmaster', 'elliptical', 'jog'];
 
@@ -1236,7 +1237,7 @@ function GymPillLive({ w }: { w: GymWorkout }) {
   const name = (BUILTIN_BY_ID.get(id) ?? customExercises.find((e) => e.id === id))?.l ?? 'Lift';
   const left = rest ? secondsLeft(rest) : null;
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 100, bottom: 10 }}>
+    <TuckAway style={{ position: 'absolute', left: 12, right: 100, bottom: 10 }}>
       <Pressable
         onPress={() => { haptic('light'); openGym(); }}
         accessibilityRole="button"
@@ -1256,7 +1257,7 @@ function GymPillLive({ w }: { w: GymWorkout }) {
           <Icon name="chevU" size={18} color="#fff" strokeWidth={2.6} />
         </View>
       </Pressable>
-    </View>
+    </TuckAway>
   );
 }
 

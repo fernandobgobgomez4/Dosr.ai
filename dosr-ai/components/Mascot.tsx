@@ -24,6 +24,7 @@ import { useCalmMotion, stopLoop } from '../lib/useCalmMotion';
 import { useRouter, usePathname } from 'expo-router';
 import { PandaFigure, usePanda } from './Panda';
 import { KUMA_CORNER_RIGHT, PEEK_W } from '../lib/kumaCorner';
+import { useKumaTuckStyle } from '../lib/kumaTuck';
 import { announceOutfit, hasAnnouncedOutfit, KumaCloset, NEW_OUTFITS, NEWS_LINE, takeAnnouncedOutfit, useKumaCloset, useKumaNews, useKumaWearing } from './KumaCloset';
 import { outfitArt } from '../lib/kumaArt';
 import { useRevenueCat } from '../lib/RevenueCatContext';
@@ -448,6 +449,9 @@ export function MascotCorner() {
     if (landing) land.value = withDelay(MOTION.arrive.drainMs - 60, withSpring(1, MOTION.character.peek));
   }, [landing, land]);
   const landStyle = useAnimatedStyle(() => ({ transform: [{ scale: land.value }] }));
+  // C175 A (12-20): while a tab's list scrolls he slides down out of the way (bubble with him) and settles
+  // back when it stops, so he never sits on a control. Reduce Motion: a fade in place, no slide.
+  const tuckStyle = useKumaTuckStyle();
   if (hidden) return null;
 
   const onTap = () => {
@@ -474,7 +478,7 @@ export function MascotCorner() {
 
   return (
     <View style={styles.cornerWrap} pointerEvents="box-none">
-      <View style={styles.cornerInner}>
+      <Animated.View style={[styles.cornerInner, tuckStyle]}>
         {/* E1 (12-19): the bubble sits beside him, in the strip he already stands in, and never takes a
             tap: it covered the Water / Recover chevron and Surprise me on Learn and ate the tap. Taps
             pass through it to the screen; it times out on its own, and a tap on him still dismisses it
@@ -513,7 +517,7 @@ export function MascotCorner() {
           )}
         </Pressable>
         </Animated.View>
-      </View>
+      </Animated.View>
       {sheet && (
         <KumaCloset
           focus={focus}

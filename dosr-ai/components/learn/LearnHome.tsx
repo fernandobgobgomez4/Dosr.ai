@@ -31,6 +31,7 @@ import { useProfile, type Pillar } from '../../lib/profile';
 import type { Lesson } from '../../lib/learn/types';
 import { FirstOpenAsk } from '../FirstOpenAsk';
 
+import { kumaScrolled } from '../../lib/kumaTuck';
 const OPEN_PATHS = PATHS.filter((p) => !p.held);
 
 // The paths each onboarding pick opens on ("which Learn path opens first", onboarding's promise).
@@ -127,6 +128,9 @@ export function LearnHome() {
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 130 /* own geometry: scroll-end clearance */, gap: SPACE.md }}
+        // Kuma tucks away while this scrolls (C175 A, lib/kumaTuck).
+        onScroll={kumaScrolled}
+        scrollEventThrottle={48}
         showsVerticalScrollIndicator={false}
       >
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md }}>

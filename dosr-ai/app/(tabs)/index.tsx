@@ -25,6 +25,7 @@ import { haptic, hapticRhythm } from '../../lib/haptics';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import { KUMA_LANE } from '../../components/Panda';
+import { kumaScrolled } from '../../lib/kumaTuck';
 import { isTourEventsActive } from '../../lib/tourEvents';
 import {
   getTourTarget,
@@ -1103,12 +1104,14 @@ export default function HomeScreen() {
           // Window-space rects go stale as the list scrolls; keep them fresh
           // while the tour runs. Zero work for normal users.
           if (tutorialActive) measureTargets();
+          kumaScrolled(); // he tucks away while it scrolls (C175 A)
         }}
         scrollEventThrottle={48}
-        // E3 (#96): the list ends above Kuma's lane, so he never covers a control (he sat on Today's
-        // lesson's Open, Log water, the plan's chips). The lane also holds the Gym Mode and rest pills.
-        style={{ marginBottom: KUMA_LANE }}
-        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: SPACE.xl, gap: SPACE.lg }}
+        // C166 B + C175 A (12-20): the list runs to 24 px above the tab bar (E3's 80 px lane left a dead
+        // strip), and ends with Kuma's lane of room, so the last control (Log water) always scrolls clear
+        // of him; while it scrolls he tucks away (lib/kumaTuck). Same rule as every tab.
+        style={{ marginBottom: SPACE.xl }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: KUMA_LANE, gap: SPACE.lg }}
         showsVerticalScrollIndicator={false}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
