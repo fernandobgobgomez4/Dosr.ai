@@ -14,7 +14,7 @@
 // level + Gym / Home (Lifts, Gym Mode), how far in (Learn's compounds shelf). Your split is cut: Gym
 // Mode starts on DOSR's pick for their days (lib/splitRec), changed in its planner. Recomp's length is cut.
 // Sex is asked, never assumed (C105): the calorie math needs it. Skip (C95) says what it uses, and the
-// defaults it fills are marked "default" on Building your plan and on Your plan; it never skips sex.
+// defaults it fills are said once, quietly, on Building your plan and on Your plan; it never skips sex.
 // The creator code moved to the Pro sheet (C96). No small mono or uppercase labels on these screens.
 //
 // Kept from v8: the draft on disk (a kill brings them back to their last question), the rulers
@@ -319,7 +319,7 @@ function imperialToCm(v: string): number | null {
   return Math.round((ft * 12 + inch) * 2.54);
 }
 
-/** What Skip filled in for them (C95): marked "default" on Building your plan and Your plan, never hidden. */
+/** What Skip filled in for them (C95): one quiet line on Building your plan and Your plan says so, never hidden. */
 type Defaulted = { goal?: boolean; day?: boolean; days?: boolean };
 
 // Your plan's button is the first log itself (E3, C133, lab S5CcXSrVF4hkmkgSv8G2hS option A), worded
@@ -1518,7 +1518,7 @@ export default function Onboarding() {
                 </Reveal>
               ))}
             </View>
-            {(defaulted.goal || defaulted.day || defaulted.days) && note('Some answers use defaults. Change them in Goals.')}
+            {(defaulted.goal || defaulted.day || defaulted.days) && note('Some answers use defaults. Change them in Goals and Gym Mode.')}
             {/* D8 (L1-A): the mark fills one pour per row, on the rows' own timing, and its dot lights at full. */}
             <View style={s.fillMark}>
               <ShutterFill size={150} rows={lines.length} start={210} every={220} />
@@ -2144,7 +2144,7 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
       {/* C95 + L2 O2/O3: what Skip filled in is said once, quietly, not in brackets on each card. */}
       {(defaulted.goal || defaulted.day || defaulted.days || avgBody) && (
         <Reveal delay={base && base + 1500}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.planNote, { color: colors.mutedHi }]}>Some answers use defaults. Change them in Goals.</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.planNote, { color: colors.mutedHi }]}>Some answers use defaults. Change them in Goals and Gym Mode.</Text>
         </Reveal>
       )}
       {sheet && open && (
