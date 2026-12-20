@@ -10,7 +10,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { endRest, fmtClock, nudgeRest, secondsLeft, useRest } from '../../lib/restTimer';
 import { useGymLive } from '../../lib/gymSession';
@@ -91,7 +91,13 @@ export const RestPill = memo(function RestPill({ floating = false }: { floating?
         />
       </Svg>
       <View style={{ flex: 1, paddingLeft: SPACE.xs, gap: 1 }}>
+        {/* One line that shrinks to fit (D9): the pill clears Kuma with KUMA_CLEAR, and on a 375 pt phone that leaves
+            a column just under "1:30" at 20 pt; a 10:00 rest or a large text size never fitted. */}
         <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{
             fontFamily: fonts.mono,
             fontSize: 20, // own geometry: fixed-height pill
