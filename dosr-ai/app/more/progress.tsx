@@ -47,6 +47,7 @@ import { parseNum } from '../../lib/numericField';
 import { roundWeight } from '../../lib/plates';
 
 import { AppTextInput } from '../../components/Input';
+import { NewHere } from '../../components/NewHere';
 const kgToLb = (kg: number) => kg * 2.20462;
 
 // ── Rep-max calculator — inline collapsible card ─────────────────────────────
@@ -423,6 +424,7 @@ export function ProgressScreen() {
           >
             Lifts
           </Text>
+          <NewHere page="lifts" logged={liftSessions.length > 0} />
         </View>
 
         <Animated.View entering={FadeIn.duration(MOTION.duration.nav)} style={{ gap: SPACE.md }}>
