@@ -1,6 +1,7 @@
 // Root layout — error boundary, launch splash, providers, the top-level
 // stack, and a first-launch gate (disclaimer → onboarding).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { FloodHost } from '../components/Flood';
 import { Stack, useNavigationContainerRef, useRouter, usePathname } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -522,6 +523,8 @@ function RootLayout() {
                           </View>
                           <TabBar />
                           <MoreWheelOverlay />
+                          {/* Kuma's chat draining back into the corner panda (E5 Fill, lib/flood). */}
+                          <FloodHost />
                           {/* Gym Mode (components/gym): a layer over the running app, never a new screen. */}
                           <GymHost />
                           <TourOverlay />

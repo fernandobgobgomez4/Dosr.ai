@@ -9,7 +9,7 @@ import { Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
-import { A, BOLD, Btn, Sheet, SheetTitle, useKit } from '../nutrition/kit';
+import { A, BOLD, Btn, Sheet, SheetTitle, useKit, useSheetHandle } from '../nutrition/kit';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
@@ -41,11 +41,12 @@ function ago(since: number) {
 
 function SyncSheet({ reason, tags, since, onClose }: { reason: FailKind; tags: string[]; since: number; onClose: () => void }) {
   const k = useKit();
+  const sheetH = useSheetHandle(); // Try again falls the sheet away (E5 confirm moments)
   const { colors } = useTheme();
   const router = useRouter();
   const w = WHY[reason];
   return (
-    <Sheet onClose={onClose} top="half">
+    <Sheet onClose={onClose} top="half" handle={sheetH}>
       <SheetTitle title="Not synced yet" sub={w.title} onClose={onClose} />
       <View style={{ borderRadius: RADIUS.lg, borderWidth: 1, borderColor: k.line, backgroundColor: k.bg, padding: SPACE.md, gap: SPACE.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
@@ -64,7 +65,7 @@ function SyncSheet({ reason, tags, since, onClose }: { reason: FailKind; tags: s
       {reason === 'auth' ? (
         <Btn kind="primary" size="lg" label="Sign in again" onPress={() => { haptic('light'); onClose(); router.push('/sign-in' as Href); }} />
       ) : (
-        <Btn kind="primary" size="lg" label="Try again now" left={<Icon name="rotate" size={16} color={k.onAccent} strokeWidth={2.4} />} onPress={() => { haptic('light'); retryNow(true); onClose(); }} />
+        <Btn kind="primary" size="lg" label="Try again now" left={<Icon name="rotate" size={16} color={k.onAccent} strokeWidth={2.4} />} onPress={() => { if (sheetH.closing) return; haptic('light'); retryNow(true); sheetH.drop(onClose); }} />
       )}
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.muted, textAlign: 'center' }}>{reason === 'auth' ? `WAITING ${ago(since)} · SENDS ONCE YOU SIGN IN` : `WAITING ${ago(since)} · RETRIES ON ITS OWN`}</Text>
     </Sheet>

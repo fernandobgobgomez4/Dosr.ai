@@ -14,8 +14,11 @@
 // aren't the app's, so {{accent}} maps to colors.em everywhere. Water is always
 // #22d3ee. Macros: lib/theme.ts MACRO, all accents (protein Crimson, carbs
 // Amber, fat Violet; Fernando 11-04).
-import React from 'react';
-import { Modal, Text, View, type DimensionValue, type TextStyle, type ViewStyle } from 'react-native';
+import React, { createContext, useContext, useEffect, useRef } from 'react';
+import { Modal, StyleSheet, Text, View, type DimensionValue, type TextStyle, type ViewStyle } from 'react-native';
+import Animated, { Extrapolation, interpolate, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
+import { SheetSurface } from '../SheetSurface';
+import { MOTION } from '../../lib/motion';
 import { KeyboardRoom, SheetKeyboard } from '../SheetKeyboard';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -765,6 +768,8 @@ export function Sheet({
   footer,
   surface,
   backdrop,
+  overlay,
+  handle,
 }: {
   children: React.ReactNode;
   onClose: () => void;
@@ -773,19 +778,39 @@ export function Sheet({
   footer?: React.ReactNode;
   surface?: string;
   backdrop?: React.ReactNode;
+  /** A full-cover layer drawn over everything inside the same Modal (iOS won't stack a second Modal). */
+  overlay?: React.ReactNode;
+  /** From useSheetHandle(): lets the component that renders this sheet drop it from its own buttons. */
+  handle?: SheetHandle;
 }) {
   const k = useKit();
-  const drag = useSheetDrag(onClose);
+  // E5 Fill (C135): the sheet rises on its own spring with its liquid surface settling, and the scrim
+  // fades in (the Modal's slide used to carry the scrim up with the sheet). Closing from the sheet (X,
+  // scrim, swipe) drops it and fades the scrim; a sheet's own Done/Save can do the same with
+  // useSheetDrop(). The Modal itself stays 'none': its 'fade' made the rising sheet see-through over the
+  // screen behind (his "glitchy" complaint), and switching it to 'slide' once risen remounted the sheet.
+  const reduced = useReducedMotion();
+  const drag = useSheetDrag(onClose, { enter: true, enterSpring: MOTION.arrive.sheet, reduced });
+  useEffect(() => {
+    if (!handle) return;
+    handle.bind(drag.drop);
+    return () => handle.bind(null);
+  }, [handle, drag.drop]);
+  const scrim = useAnimatedStyle(() => ({ opacity: interpolate(drag.y.value, [0, SCRIM_FADE_PX], [1, 0], Extrapolation.CLAMP) }));
   const maxH = top === 'full' ? '92%' : top === 'half' ? '58%' : `${top}%`;
+  const fill = surface ?? k.card;
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible transparent animationType="none" onRequestClose={() => drag.drop()}>
       <SheetRoot>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: k.colors.scrim }, scrim]} />
+      <SheetCloseCtx.Provider value={drag.drop}>
       {/* The keyboard lifts the sheet on iOS and Android, and lets it grow to full height (SheetKeyboard, 12-08). */}
-      <SheetKeyboard style={{ backgroundColor: k.colors.scrim }}>
+      <SheetKeyboard>
         <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-          <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
-          <KeyboardRoom closedMax={maxH as DimensionValue} style={[{ backgroundColor: surface ?? k.card, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderBottomWidth: 0, borderColor: k.line, overflow: backdrop ? 'hidden' : undefined }, drag.style]}>
-            {backdrop ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>{backdrop}</View> : null}
+          <Pressable style={{ flex: 1 }} onPress={() => drag.drop()} accessibilityLabel="Close" feel="none" />
+          <KeyboardRoom closedMax={maxH as DimensionValue} style={[{ backgroundColor: fill, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, borderBottomWidth: 0, borderColor: k.line }, drag.style]}>
+            <SheetSurface fill={fill} line={k.line} />
+            {backdrop ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, overflow: 'hidden' }}>{backdrop}</View> : null}
             <SheetGrip drag={drag} color={k.line} />
             {scroll ? (
               <SheetScroll drag={drag} contentContainerStyle={{ paddingTop: SPACE.sm, paddingHorizontal: 20 /* own geometry: screen gutter 20 */, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
@@ -800,21 +825,82 @@ export function Sheet({
           </KeyboardRoom>
         </View>
       </SheetKeyboard>
+      </SheetCloseCtx.Provider>
+      {overlay}
       </SheetRoot>
     </Modal>
   );
 }
 
+// A kit Sheet's drop (SheetDrag): its title X falls the sheet away first, then runs the X's own handler.
+const SheetCloseCtx = createContext<((cancelled?: () => void, then?: () => void) => void) | null>(null);
+
+export type SheetHandle = {
+  drop: (then: () => void) => void;
+  /** True from a drop until its close has run: a Save/Log checks it so a second tap can't write twice. */
+  readonly closing: boolean;
+  bind: (d: ((cancelled?: () => void, then?: () => void) => void) | null) => void;
+};
+
+/**
+ * For the component that renders a kit Sheet: pass it as `handle`, then `handle.drop(then)` from a
+ * Done/Save/Add falls the sheet away (180 ms, the scrim fading) before `then` closes it, instead of a
+ * cut. Not bound (no sheet up): runs `then` at once. Under Reduce Motion the drop is Reanimated's
+ * instant timing. Check `closing` before a write: the sheet is still tappable while it falls.
+ */
+export function useSheetHandle(): SheetHandle {
+  const ref = useRef<((cancelled?: () => void, then?: () => void) => void) | null>(null);
+  const busy = useRef(false);
+  const h = useRef<SheetHandle | null>(null);
+  if (!h.current) {
+    h.current = {
+      drop: (then) => {
+        if (busy.current) return;
+        const run = () => {
+          busy.current = false;
+          then();
+        };
+        if (!ref.current) return then();
+        busy.current = true;
+        // A finger catching the sheet mid-drop keeps it open: let the next tap act again.
+        ref.current(() => {
+          busy.current = false;
+        }, run);
+      },
+      get closing() {
+        return busy.current;
+      },
+      bind: (d) => {
+        ref.current = d;
+        busy.current = false;
+      },
+    };
+  }
+  return h.current;
+}
+
+/**
+ * Inside a kit Sheet: `drop(then)` falls the sheet away (180 ms, the scrim fading), then runs `then`
+ * (say, the parent closing it after a save). Outside one: runs `then` at once.
+ */
+export function useSheetDrop(): (then: () => void) => void {
+  const drop = useContext(SheetCloseCtx);
+  return (then) => (drop ? drop(undefined, then) : then());
+}
+// The scrim is gone by the time the sheet has fallen this far.
+const SCRIM_FADE_PX = 520;
+
 /** The sheet's title row: 24 px title + 12 px sub at left, a 38 px close square at right. */
 export function SheetTitle({ title, sub, onClose }: { title: string; sub?: string; onClose: () => void }) {
   const k = useKit();
+  const drop = useContext(SheetCloseCtx);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
       <View style={{ gap: 2, flex: 1 }}>
         <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.7 }}>{title}</Text>
         {sub ? <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{sub}</Text> : null}
       </View>
-      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={{ width: 38, height: 38, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 1, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPress={() => (drop ? drop(undefined, onClose) : onClose())} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={{ width: 38, height: 38, borderRadius: RADIUS.md, backgroundColor: k.tile, borderWidth: 1, borderColor: k.line, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="x" size={14} color={k.white} strokeWidth={3} />
       </Pressable>
     </View>

@@ -22,11 +22,13 @@ import {
   ScrollView,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { drainBack, KUMA_ENTRANCE } from '../../lib/flood';
 import { PandaTakeoff } from '../../components/PandaTakeoff';
 import Animated, {
   Easing,
@@ -240,8 +242,10 @@ export default function AssistantScreen() {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const router = useRouter();
-  // Opened by tapping the panda: he takes off and pulls this screen up behind him.
   const { from } = useLocalSearchParams<{ from?: string }>();
+  const reducedMotion = useReducedMotion();
+  const { width: winW, height: winH } = useWindowDimensions();
+  // Opened by tapping the panda: he takes off and pulls this screen up behind him.
   // ── User context — what the coach knows about you ────────────────────────
   const { userName } = useAppData();
   const { doses } = useDoses();
@@ -565,7 +569,7 @@ export default function AssistantScreen() {
   }, []);
 
   return (
-    <PandaTakeoff active={from === 'panda'}>
+    <PandaTakeoff active={KUMA_ENTRANCE === 'takeoff' && from === 'panda'}>
     {/* colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the thread. The input bar stays opaque (colors.bg). */}
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
@@ -586,7 +590,8 @@ export default function AssistantScreen() {
           }}
         >
           <Pressable
-            onPress={() => router.back()}
+            // Back drains the chat into the corner panda (E5 Fill, C135); swipe and Android back stay instant.
+            onPress={() => drainBack(() => router.back(), reducedMotion || KUMA_ENTRANCE !== 'fill', { x: winW - 50, y: winH - 70 })}
             hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel="Go back"

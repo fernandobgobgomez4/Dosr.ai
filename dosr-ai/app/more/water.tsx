@@ -14,7 +14,7 @@ import { Backdrop } from '../../components/Backdrop';
 import { useDrinkPress, usePour } from '../../components/water/pour';
 import { JackTop, OneTapKeys, UndoLine, useDrinksHere } from '../../components/water/WaterJack';
 import { WaterSettingsBody } from '../../components/water/WaterSettings';
-import { A, BOLD, Btn, Card, IconBtn, MONO, Seg, Sheet, SheetTitle, useKit } from '../../components/nutrition/kit';
+import { A, BOLD, Btn, Card, IconBtn, MONO, Seg, Sheet, SheetTitle, useKit, useSheetHandle } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
 import { notice, undoable } from '../../lib/dialogs';
 import { NOTIFICATIONS_OFF } from '../../lib/reminderSettings';
@@ -47,6 +47,7 @@ import { DropFace } from '../../components/home/HandFaces';
 const timeOf = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
 export default function WaterScreen() {
+  const settingsSheet = useSheetHandle(); // its Done falls the sheet away (E5 confirm moments)
   const router = useRouter();
   const k = useKit();
   const w = useWater();
@@ -297,9 +298,9 @@ export default function WaterScreen() {
 
       {sheet === 'custom' && <CustomSheet onClose={() => setSheet(null)} />}
       {sheet === 'settings' && (
-        <Sheet onClose={() => setSheet(null)} top="full">
+        <Sheet onClose={() => setSheet(null)} top="full" handle={settingsSheet}>
           <SheetTitle title="Water settings" sub="goal · units · buttons · reminders" onClose={() => setSheet(null)} />
-          <WaterSettingsBody onDone={() => setSheet(null)} />
+          <WaterSettingsBody onDone={() => settingsSheet.drop(() => setSheet(null))} />
         </Sheet>
       )}
     </SafeAreaView>
@@ -385,6 +386,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
 /** Log any amount (canvas "Custom amount"). */
 function CustomSheet({ onClose }: { onClose: () => void }) {
   const k = useKit();
+  const sheetH = useSheetHandle(); // logging falls the sheet away (E5 confirm moments)
   const w = useWater();
   const { plan, setPlan, totalOz, goalOz, expected } = w;
   const [units, setUnits] = useState(plan.units);
@@ -420,6 +422,7 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
     });
   };
   const log = () => {
+    if (sheetH.closing) return; // still falling after a Log: a second tap must not log twice
     if (!(oz > 0)) return;
     haptic('success');
     let t: number | undefined;
@@ -437,13 +440,14 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
       lastCustomOz: oz1,
       buttons: save && p.buttons.length < MAX_BUTTONS && !p.buttons.some((b) => Math.round(b.oz) === Math.round(oz)) ? [...p.buttons, { id: `c${Date.now()}`, label: 'Custom', kind: 'custom', oz: oz1 }] : p.buttons,
     }));
-    onClose();
+    sheetH.drop(onClose);
   };
 
   return (
     <Sheet
       onClose={onClose}
       top="full"
+      handle={sheetH}
       footer={<Btn label={oz > 0 ? `Log ${value} ${units}` : 'Type an amount'} onPress={log} kind="water" size="xl" disabled={!(oz > 0)} />}
     >
       <SheetTitle title="Custom amount" sub={`logs to today · last custom: ${fmt(last, plan.units)}`} onClose={onClose} />

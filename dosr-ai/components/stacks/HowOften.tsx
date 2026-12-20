@@ -5,7 +5,7 @@
 // Nothing is pre-selected: the user picks, or leaves it for later ('' = "No schedule set").
 import React from 'react';
 import { ScrollView } from 'react-native';
-import { Btn, Chip, Chips, Sheet, SheetTitle } from '../nutrition/kit';
+import { Btn, Chip, Chips, Sheet, SheetTitle, useSheetHandle } from '../nutrition/kit';
 import type { Protocol } from '../../lib/AppDataContext';
 import { SPACE } from '../../lib/theme';
 
@@ -70,8 +70,9 @@ export function HowOftenSheet({
   onCustom: () => void;
   onClose: () => void;
 }) {
+  const sheetH = useSheetHandle(); // Later falls the sheet away (E5 confirm moments)
   return (
-    <Sheet onClose={onClose} footer={<Btn label="Later" onPress={onClose} size="lg" />}>
+    <Sheet onClose={onClose} handle={sheetH} footer={<Btn label="Later" onPress={() => sheetH.drop(onClose)} size="lg" />}>
       <SheetTitle title={compound} sub="How often do you take it?" onClose={onClose} />
       <HowOftenRow value="" onPick={(f) => f && onPick(f)} onCustom={onCustom} height={40} />
     </Sheet>

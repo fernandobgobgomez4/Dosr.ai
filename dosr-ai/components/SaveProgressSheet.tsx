@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { SocialSignIn, socialShown } from './SocialSignIn';
 import { AppTextInput, fieldLabel, fieldStyle } from './Input';
-import { Btn, Sheet, SheetTitle } from './nutrition/kit';
+import { Btn, Sheet, SheetTitle, useSheetHandle } from './nutrition/kit';
 import { useTheme } from '../lib/ThemeContext';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
@@ -21,6 +21,7 @@ export function usePendingSaveEmail() {
 }
 
 export function SaveProgressSheet({ onClose }: { onClose: () => void }) {
+  const sheetH = useSheetHandle(); // Done falls the sheet away (E5 confirm moments)
   const { colors } = useTheme();
   const anon = useIsAnonymous();
   const [sentTo, setSentTo] = usePendingSaveEmail();
@@ -66,7 +67,7 @@ export function SaveProgressSheet({ onClose }: { onClose: () => void }) {
   const needsPassword = !anon && !!sentTo;
 
   return (
-    <Sheet onClose={onClose}>
+    <Sheet onClose={onClose} handle={sheetH}>
       <SheetTitle
         title={done || (!anon && !sentTo) ? 'Saved' : needsPassword ? 'Set a password' : 'Save your progress'}
         sub={
@@ -79,7 +80,7 @@ export function SaveProgressSheet({ onClose }: { onClose: () => void }) {
         onClose={onClose}
       />
       {done || (!anon && !sentTo) ? (
-        <Btn label="Done" onPress={onClose} kind="primary" size="xl" />
+        <Btn label="Done" onPress={() => sheetH.drop(onClose)} kind="primary" size="xl" />
       ) : needsPassword ? (
         <View style={{ gap: SPACE.md }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={lab}>Password</Text>

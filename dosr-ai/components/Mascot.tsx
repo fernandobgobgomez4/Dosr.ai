@@ -19,7 +19,7 @@ import React, {
 import { MOTION } from '../lib/motion';
 import { Image, Keyboard, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
-import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useCalmMotion, stopLoop } from '../lib/useCalmMotion';
 import { useRouter, usePathname } from 'expo-router';
 import { PandaFigure, usePanda } from './Panda';
@@ -37,6 +37,7 @@ import { useAppData } from '../lib/AppDataContext';
 import { haptic } from '../lib/haptics';
 import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
 import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
+import { KUMA_ENTRANCE, setKumaCorner, takeKumaLanding } from '../lib/flood';
 import { useTourFlags } from '../lib/tourFlags';
 import { SOCIAL_ENABLED } from '../lib/featureFlags';
 import { fonts, SPACE } from '../lib/theme';
@@ -341,9 +342,10 @@ export function MascotCorner() {
   // the hidden-route early return (rules of hooks).
   const btnRef = useRef<View>(null);
   const measureCorner = useCallback(() => {
-    btnRef.current?.measureInWindow((x, y, width, height) =>
-      registerTourTarget('mascot:corner', { x, y, width, height }),
-    );
+    btnRef.current?.measureInWindow((x, y, width, height) => {
+      registerTourTarget('mascot:corner', { x, y, width, height });
+      setKumaCorner({ x, y, width, height }); // where his chat drains back to (lib/flood)
+    });
   }, []);
   useEffect(() => {
     if (hidden) registerTourTarget('mascot:corner', null);
@@ -430,6 +432,14 @@ export function MascotCorner() {
 
   // After "New in my vault…", the next tap opens the vault centred on that outfit (E35).
   const [focus, setFocus] = useState<OutfitId | null>(null);
+  // Back from his chat (E5 Fill): the chat drained into him, so he lands with a peek as it ends.
+  const reducedMotion = useReducedMotion();
+  const [landing] = useState(() => takeKumaLanding() && !reducedMotion); // read once, at mount
+  const land = useSharedValue(landing ? 0.86 : 1);
+  useEffect(() => {
+    if (landing) land.value = withDelay(MOTION.arrive.drainMs - 60, withSpring(1, MOTION.character.peek));
+  }, [landing, land]);
+  const landStyle = useAnimatedStyle(() => ({ transform: [{ scale: land.value }] }));
   if (hidden) return null;
 
   const onTap = () => {
@@ -470,6 +480,7 @@ export function MascotCorner() {
             </Pressable>
           </Animated.View>
         )}
+        <Animated.View style={[{ transformOrigin: 'bottom right' }, landStyle]}>
         <Pressable
           ref={btnRef}
           onLayout={measureCorner}
@@ -488,6 +499,7 @@ export function MascotCorner() {
             </View>
           )}
         </Pressable>
+        </Animated.View>
       </View>
       {sheet && (
         <KumaCloset
@@ -496,7 +508,8 @@ export function MascotCorner() {
           onAsk={() => {
             setSheet(false);
             if (!coachFound) setCoachFound(true);
-            router.push({ pathname: '/more/assistant', params: { from: 'panda' } });
+            if (KUMA_ENTRANCE === 'takeoff') router.push({ pathname: '/more/assistant', params: { from: 'panda' } });
+            else router.push('/more/assistant');
           }}
         />
       )}

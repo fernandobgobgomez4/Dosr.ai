@@ -10,7 +10,7 @@
 // frost clears at once.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Text, View, useWindowDimensions } from 'react-native';
-import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Defs, Ellipse, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Pressable } from './Pressable';
@@ -33,6 +33,8 @@ import { outfitArt } from '../lib/kumaArt';
 import { useMascot } from './Mascot';
 import { useGymLive } from '../lib/gymSession';
 import { useSheetView } from '../lib/analytics';
+import { FloodCircle } from './Flood';
+import { fillThen, KUMA_ENTRANCE } from '../lib/flood';
 
 const PROUD = require('../assets/mascot/proud.png');
 const CLOSET_KEY = 'kumaCloset';
@@ -618,8 +620,29 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
   const desc = selOpen ? sel.line : selPro ? `${sel.line} Pro also opens all six earned outfits.` : `Earned by ${UNLOCKS[sel.rule as keyof typeof UNLOCKS].how}. ${sel.line}`;
   const tab = (on: boolean) => ({ height: 36, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: on ? k.accent : 'transparent' });
 
+  // "Ask Kuma" (E5 Fill, C135): the chat fills the screen out from the button, inside this sheet's own Modal,
+  // then the chat screen takes over under it. Reduce Motion: straight there.
+  const reduced = useReducedMotion();
+  const askRef = useRef<View>(null);
+  const flood = { p: useSharedValue(0), x: useSharedValue(0), y: useSharedValue(0) };
+  const asking = useRef(false);
+  const ask = () => {
+    haptic('light');
+    if (asking.current) return;
+    asking.current = true;
+    if (reduced || KUMA_ENTRANCE !== 'fill' || !askRef.current) {
+      onAsk();
+      return;
+    }
+    askRef.current.measureInWindow((x, y, w, h) => {
+      flood.x.value = x + w / 2;
+      flood.y.value = y + h / 2;
+      fillThen(flood.p, onAsk);
+    });
+  };
+
   return (
-    <Sheet onClose={onClose} top="full" surface={VAULT_ROOM.wall} backdrop={<RoomWall w={width} h={height} />}>
+    <Sheet onClose={onClose} top="full" surface={VAULT_ROOM.wall} backdrop={<RoomWall w={width} h={height} />} overlay={<FloodCircle p={flood.p} x={flood.x} y={flood.y} />}>
       <SheetTitle title="Kuma" sub={`Your coach · ${earned} of ${OUTFITS.length} outfits`} onClose={onClose} />
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignSelf: 'flex-start', padding: 3 /* own geometry: segmented inset */, gap: 2, borderWidth: 1, borderColor: k.line, borderRadius: RADIUS.lg }}>
         {(['Platform', 'Suits'] as const).map((l, i) => (
@@ -638,7 +661,9 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontFamily: fonts.extrabold, color: k.white, letterSpacing: -0.6 }}>{wearing?.name ?? 'Just Kuma'}</Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: A.muted, fontFamily: fonts.regular }}>{wearing ? 'Wearing it · swipe left to change' : 'No outfit on · swipe left for his vault'}</Text>
               </View>
-              <Btn kind="primary" size="lg" label="Ask Kuma" left={<Icon name="msg" size={16} color={k.onAccent} strokeWidth={2.4} />} onPress={() => { haptic('light'); onAsk(); }} />
+              <View ref={askRef} collapsable={false}>
+                <Btn kind="primary" size="lg" label="Ask Kuma" left={<Icon name="msg" size={16} color={k.onAccent} strokeWidth={2.4} />} onPress={ask} />
+              </View>
               <Btn kind="secondary" size="lg" label="Open his suit vault" onPress={goVault} />
             </View>
 

@@ -1,11 +1,12 @@
 // "More" route group — a themed stack hosting every tool screen that the
 // web build reached through the radial More menu.
 //
-// Entering a tool is INSTANT (11-08). Native push animation stays off
+// Entering a tool ARRIVES (E5, his pick C135). Native push animation stays off
 // (animation:'none' — the SDK 54 / RN 0.81 react-native-screens freeze,
 // expo/expo #39587). The JS slide that replaced it started the screen at 50%
 // opacity, so the tabs underneath (and their corner panda) showed through for
-// ~230 ms — the "glitchy" look. No motion now, so nothing shows through.
+// ~230 ms — the "glitchy" look. Now each screen's opaque background is there at
+// once and only its content fades + rises in (components/ScreenArrival).
 //
 // The tabs group stays mounted under this one, so each layout only draws its
 // corner panda while it is the focused group — one panda on screen, ever.
@@ -15,6 +16,7 @@ import { Stack } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';
 import { useTheme } from '../../lib/ThemeContext';
 import { MascotCorner } from '../../components/Mascot';
+import { ScreenArrival } from '../../components/ScreenArrival';
 import { RouteErrorFallback } from '../../components/ErrorBoundary';
 import { fonts } from '../../lib/theme';
 
@@ -35,6 +37,11 @@ export default function MoreLayout() {
           // Screens under the top one pause instead of re-rendering on every change (perf, 11-14).
           freezeOnBlur: true,
         }}
+        screenLayout={({ children, navigation, route }) => (
+          <ScreenArrival kind="stack" navigation={navigation} routeKey={route.key}>
+            {children}
+          </ScreenArrival>
+        )}
       >
         <Stack.Screen name="calc" options={{ headerShown: false }} />
         <Stack.Screen name="stacks" options={{ headerShown: false }} />

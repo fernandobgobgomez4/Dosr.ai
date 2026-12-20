@@ -5,9 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MOTION } from '../../lib/motion';
 import { listLayout } from '../../lib/motionAnims';
 import {
-  Animated as RNAnimated,
   BackHandler,
-  Easing,
   Keyboard,
   KeyboardAvoidingView,
   Linking,
@@ -17,15 +15,24 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
+  Easing as REasing,
   FadeIn,
   FadeInDown,
+  interpolate,
+  interpolateColor,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  cancelAnimation,
+  withDelay,
+  withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { Chip as KitChip, useOnAccent } from '../../components/nutrition/kit';
@@ -354,7 +361,16 @@ function StackPickerSheet({
 }
 
 // Also opened from a compound row in Stacks (app/more/compound.tsx), with Back returning there.
-export function DetailView({ compound, onBack }: { compound: Compound; onBack: () => void }) {
+export function DetailView({
+  compound,
+  onBack,
+  titleRef,
+}: {
+  compound: Compound;
+  onBack: () => void;
+  /** The title card, for the Library's row → title morph (E5 Fill). */
+  titleRef?: React.RefObject<View | null>;
+}) {
   // One learn-progress copy for every underlined term here (Got it on one clears the rest).
   const learn = useLearnProgress();
   const { colors } = useTheme();
@@ -537,6 +553,7 @@ export function DetailView({ compound, onBack }: { compound: Compound; onBack: (
 
         {/* Title card */}
         <View
+          ref={titleRef}
           style={{
             backgroundColor: colors.cardHi,
             borderWidth: 1,
@@ -1899,21 +1916,29 @@ function RequestCompoundSheet({ onClose }: { onClose: () => void }) {
 
 // One Library row. Memoised with a stable onOpen, so a keystroke re-renders only
 // the rows whose data changed (C7 #21).
+export type RowRect = { x: number; y: number; w: number; h: number };
+
 const CompoundRow = React.memo(function CompoundRow({
   item,
   onOpen,
 }: {
   item: Compound;
-  onOpen: (c: Compound) => void;
+  onOpen: (c: Compound, at: RowRect | null) => void;
 }) {
   const { colors } = useTheme();
+  const box = useRef<View>(null);
   const meta = categoryMeta(item.cat);
   const barColor = item.custom ? colors.violet : meta.c;
   const rated = riskOf(item); // null = unrated: no badge (E16)
   const risk = riskColors(rated ?? '', colors);
   return (
     <Pressable
-      onPress={() => onOpen(item)}
+      ref={box}
+      onPress={() => {
+        // Its window rect: the compound page grows out of this row (E5 Fill).
+        if (!box.current) return onOpen(item, null);
+        box.current.measureInWindow((x, y, w, h) => onOpen(item, w > 0 ? { x, y, w, h } : null));
+      }}
       style={{
         backgroundColor: colors.card,
         ...CARD_DEPTH,
@@ -2079,34 +2104,134 @@ export default function LibraryScreen() {
   // keeps the scroll and the header never replays (C7 #1, the LibraryLifts
   // pattern). openId: the page on screen now. shown: the page being drawn,
   // kept until the slide-out ends.
-  const { width } = useWindowDimensions();
+  // E5 Fill: the tapped row lifts out of the list and flies into the page's title card (a card panel
+  // from the row's rect to the title's, its colour and edge turning into the title's) while the page
+  // fades up around it; back runs it in reverse into the same row. No row rect (deep link, Add's "open
+  // existing") or no title on screen: the page only arrives. Reduce Motion: a short fade, nothing moves.
+  const reduced = useReducedMotion();
+  const pane = useRef<View>(null);
+  const titleRef = useRef<View>(null);
   const [shown, setShown] = useState<Compound | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
-  const slide = useRef(new RNAnimated.Value(0)).current;
+  const grow = useSharedValue(0); // 0 = at the row, 1 = at the title card
+  const page = useSharedValue(0); // the page: 0 hidden, 1 arrived (the panel hides as it lands)
+  const from = useSharedValue<RowRect>({ x: 0, y: 0, w: 0, h: 0 });
+  const to = useSharedValue<RowRect>({ x: 0, y: 0, w: 0, h: 0 });
+  const tint = useSharedValue(colors.em);
+  // Every open and close bumps gen: a measure or timing that lands after the next one began does nothing
+  // (verifier r3: a back pressed mid-measure must not have a stale open fade the page in, untouchable).
+  const gen = useRef(0);
+  const unmount = useCallback((id: number, g: number) => {
+    if (g === gen.current) setShown((c) => (c && c.id === id ? null : c));
+  }, []);
+  // A view's rect in the pane's own space (the panel is drawn there), or null.
+  const measureIn = useCallback((v: View | null, done: (r: RowRect | null) => void) => {
+    if (!v || !pane.current) return done(null);
+    pane.current.measureInWindow((px, py) =>
+      v.measureInWindow((x, y, w, h) => done(w > 0 ? { x: x - px, y: y - py, w, h } : null)),
+    );
+  }, []);
+  const arriveOnly = useCallback(() => {
+    grow.value = 0;
+    from.value = { x: 0, y: 0, w: 0, h: 0 };
+    const A = MOTION.arrive;
+    page.value = 0;
+    page.value = withTiming(1, { duration: reduced ? A.reducedMs : A.pushFadeMs, easing: REasing.out(REasing.cubic) });
+  }, [reduced, from, page, grow]);
   const openCompound = useCallback(
-    (c: Compound) => {
+    (c: Compound, at?: RowRect | null) => {
+      const g = ++gen.current;
+      cancelAnimation(grow);
+      cancelAnimation(page);
       setShown(c);
       setOpenId(c.id);
-      RNAnimated.timing(slide, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      tint.value = c.custom ? colors.violet : categoryMeta(c.cat).c;
+      if (reduced || !at || !pane.current) return arriveOnly();
+      page.value = 0;
+      const rowAt = at;
+      pane.current.measureInWindow((px, py) => {
+        if (g !== gen.current) return;
+        from.value = { x: rowAt.x - px, y: rowAt.y - py, w: rowAt.w, h: rowAt.h };
+        grow.value = 0;
+        // The page mounts this frame: its title card has a rect a frame or two later.
+        let tries = 0;
+        const find = () =>
+          measureIn(titleRef.current, (r) => {
+            if (g !== gen.current) return;
+            if (!r && tries++ < 6) return requestAnimationFrame(find);
+            if (!r) return arriveOnly();
+            to.value = r;
+            const A = MOTION.arrive;
+            grow.value = withTiming(1, { duration: A.morphMs, easing: REasing.bezier(0.2, 0.9, 0.25, 1) });
+            page.value = withDelay(A.morphMs * 0.5, withTiming(1, { duration: A.pushFadeMs, easing: REasing.out(REasing.cubic) }));
+          });
+        requestAnimationFrame(find);
+      });
     },
-    [slide],
+    [reduced, colors, grow, page, from, to, tint, measureIn, arriveOnly],
   );
   const closeCompound = useCallback(() => {
+    const id = openId;
     setOpenId(null);
-    RNAnimated.timing(slide, { toValue: 0, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(
-      ({ finished }) => {
-        // Unmount once off screen; a re-open mid-slide cancels this.
-        if (finished) setShown(null);
-      },
-    );
-  }, [slide]);
+    if (id == null) return;
+    const g = ++gen.current;
+    const A = MOTION.arrive;
+    const fadeAway = () => {
+      from.value = { x: 0, y: 0, w: 0, h: 0 };
+      cancelAnimation(grow);
+      grow.value = 0;
+      page.value = withTiming(0, { duration: A.reducedMs }, (done) => {
+        if (done) runOnJS(unmount)(id, g);
+      });
+    };
+    if (reduced || from.value.w === 0) return fadeAway();
+    // Back to the row only while the title card is on screen (scrolled away: the page just fades).
+    measureIn(titleRef.current, (r) => {
+      if (g !== gen.current) return;
+      if (!r || r.y + r.h < 0) return fadeAway();
+      to.value = r;
+      grow.value = 1;
+      page.value = withTiming(0, { duration: A.morphOutMs * 0.5, easing: REasing.in(REasing.quad) });
+      grow.value = withDelay(
+        A.morphOutMs * 0.2,
+        withTiming(0, { duration: A.morphOutMs, easing: REasing.bezier(0.4, 0, 0.2, 1) }, (done) => {
+          // Unmount once it is the row again; a re-open meanwhile cancels this.
+          if (done) runOnJS(unmount)(id, g);
+        }),
+      );
+    });
+  }, [openId, reduced, from, to, grow, page, measureIn, unmount]);
   const onOpenRow = useCallback(
-    (item: Compound) => {
+    (item: Compound, at: RowRect | null) => {
       haptic('light');
-      openCompound(item);
+      openCompound(item, at);
     },
     [openCompound],
   );
+  const panelStyle = useAnimatedStyle(() => {
+    const g = grow.value;
+    const f = from.value;
+    const t = to.value;
+    if (f.w === 0) return { opacity: 0, left: 0, top: 0, width: 0, height: 0 };
+    return {
+      // Seen while the page is hidden; it hands over to the real title card as the page arrives.
+      opacity: 1 - page.value,
+      left: interpolate(g, [0, 1], [f.x, t.x]),
+      top: interpolate(g, [0, 1], [f.y, t.y]),
+      width: interpolate(g, [0, 1], [f.w, t.w]),
+      height: interpolate(g, [0, 1], [f.h, t.h]),
+      backgroundColor: interpolateColor(g, [0, 1], [colors.card, colors.cardHi]),
+      borderColor: interpolateColor(g, [0, 1], [colors.border, `${tint.value}66`]),
+      transform: [{ scale: interpolate(g, [0, 0.5, 1], [1, 1.02, 1]) }],
+    };
+  });
+  // The page's ground: it covers the list as the card flies (in step with it), so the page's content
+  // never fades over the list's text.
+  const groundStyle = useAnimatedStyle(() => ({ opacity: from.value.w > 0 ? Math.min(1, grow.value * 1.4) : page.value }));
+  const pageStyle = useAnimatedStyle(() => ({
+    opacity: page.value,
+    transform: [{ translateY: interpolate(page.value, [0, 1], [reduced || from.value.w > 0 ? 0 : MOTION.arrive.pushRise, 0]) }],
+  }));
   const rowLayout = useMemo(() => listLayout(), []);
   const focused = useIsFocused();
   useEffect(() => {
@@ -2389,7 +2514,12 @@ export default function LibraryScreen() {
     // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
     // Obsidian backdrop sits over it, outside the scroller, so it never scrolls or re-renders with it.
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-    <View style={halfStyle(section === 'compounds')} {...halfProps(section === 'compounds')}>
+    <View
+      ref={pane}
+      collapsable={false}
+      style={halfStyle(section === 'compounds')}
+      {...halfProps(section === 'compounds')}
+    >
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <Animated.FlatList
@@ -2469,17 +2599,23 @@ export default function LibraryScreen() {
       />
     </SafeAreaView>
       {shown && (
-        <RNAnimated.View
+        <View
+          style={StyleSheet.absoluteFill}
           pointerEvents={openId != null ? 'auto' : 'none'}
           accessibilityElementsHidden={openId == null}
           importantForAccessibility={openId != null ? 'auto' : 'no-hide-descendants'}
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: colors.bg, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) }] },
-          ]}
         >
-          <DetailView key={shown.id} compound={shown} onBack={closeCompound} />
-        </RNAnimated.View>
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, groundStyle]} />
+          <Animated.View style={[StyleSheet.absoluteFill, pageStyle]}>
+            <DetailView key={shown.id} compound={shown} onBack={closeCompound} titleRef={titleRef} />
+          </Animated.View>
+          <Animated.View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={[{ position: 'absolute', borderWidth: 1, borderRadius: RADIUS.lg, ...CARD_DEPTH }, panelStyle]}
+          />
+        </View>
       )}
     </View>
       {liftsMounted && (

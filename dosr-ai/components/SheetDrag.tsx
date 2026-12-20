@@ -23,6 +23,7 @@ const CLOSE_VELOCITY = 900;
 /** Off the bottom of any phone: where a dropped (or not yet risen) sheet sits. */
 export const DROP_PX = 900;
 const DROP_MS = 180;
+const STAY_CHECK_MS = 150;
 
 export type SheetDrag = {
   /** Put on the sheet's Animated.View: it follows the finger. */
@@ -32,8 +33,9 @@ export type SheetDrag = {
   /**
    * Drop the sheet the way a swipe does (180 ms), then call onClose. For buttons and scrim taps.
    * If a finger grabs the sheet mid-drop, `cancelled` runs instead (the sheet is staying).
+   * `then` runs in place of onClose (a title X with its own handler).
    */
-  drop: (cancelled?: () => void) => void;
+  drop: (cancelled?: () => void, then?: () => void) => void;
   /** The grip's gesture (header zone). */
   grip: GestureType;
   /** The body's gesture, run alongside its scroll view. */
@@ -46,10 +48,16 @@ export type SheetDrag = {
 
 /**
  * `enter: true` = the sheet starts below the screen and rises on MOTION.spring.soft (the confirm
- * sheet, lab TFTeMJiRds2yS4eDcwo3Lk pick 2-B); leave it off when the Modal slides the sheet in.
+ * sheet, lab TFTeMJiRds2yS4eDcwo3Lk pick 2-B), or on `enterSpring` (the kit Sheet and LiteSheet:
+ * MOTION.arrive.sheet, E5); leave it off when the Modal slides the sheet in. `reduced` (Reduce
+ * Motion): it is simply there.
  */
-export function useSheetDrag(onClose: () => void, opts?: { enter?: boolean }): SheetDrag {
-  const enter = !!opts?.enter;
+export function useSheetDrag(
+  onClose: () => void,
+  opts?: { enter?: boolean; enterSpring?: { damping: number; stiffness: number; mass?: number }; reduced?: boolean },
+): SheetDrag {
+  const enter = !!opts?.enter && !opts?.reduced;
+  const enterSpring = opts?.enterSpring ?? MOTION.spring.soft;
   const y = useSharedValue(enter ? DROP_PX : 0);
   const scrollY = useSharedValue(0);
   // Where the finger was when the body's scroll reached the top: the sheet moves from there,
@@ -57,18 +65,52 @@ export function useSheetDrag(onClose: () => void, opts?: { enter?: boolean }): S
   const base = useSharedValue(0);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  const fire = useCallback(() => closeRef.current(), []);
+  // A close that doesn't unmount the sheet (a sub-view's back, a busy no-op, a parent that only swaps the
+  // content) must not leave it dropped off screen with its Modal still taking every touch: if it is still
+  // mounted 150 ms after its close ran (a normal close has unmounted it long before), it springs back up
+  // (E5 verifier r1/r2).
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  // The pending stay-check: a new drop or a grab cancels it, so it can't spring back over a second close.
+  const stay = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearStay = useCallback(() => {
+    if (stay.current) clearTimeout(stay.current);
+    stay.current = null;
+  }, []);
+  useEffect(() => clearStay, [clearStay]);
+  const settle = useCallback(
+    (close: () => void) => {
+      close();
+      clearStay();
+      stay.current = setTimeout(() => {
+        stay.current = null;
+        if (mounted.current) y.value = withSpring(0, MOTION.character.sheetSnap);
+      }, STAY_CHECK_MS);
+    },
+    [y, clearStay],
+  );
+  const fire = useCallback(() => settle(closeRef.current), [settle]);
 
   useEffect(() => {
-    if (enter) y.value = withSpring(0, MOTION.spring.soft);
+    if (enter) y.value = withSpring(0, enterSpring);
+    // the spring is read once, at the rise
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enter, y]);
 
-  const drop = useCallback((cancelled?: () => void) => {
+  const drop = useCallback((cancelled?: () => void, then?: () => void) => {
+    clearStay();
     y.value = withTiming(DROP_PX, { duration: DROP_MS }, (done) => {
-      if (done) runOnJS(fire)();
-      else if (cancelled) runOnJS(cancelled)();
+      if (done) {
+        if (then) runOnJS(settle)(then);
+        else runOnJS(fire)();
+      } else if (cancelled) runOnJS(cancelled)();
     });
-  }, [y, fire]);
+  }, [y, fire, settle, clearStay]);
 
   const gestures = useMemo(() => {
     const finish = (dy: number, vy: number) => {
@@ -84,10 +126,15 @@ export function useSheetDrag(onClose: () => void, opts?: { enter?: boolean }): S
     const grip = Gesture.Pan()
       .activeOffsetY(6)
       .failOffsetX([-24, 24])
-      .onUpdate((e) => {
-        y.value = Math.max(0, e.translationY);
+      .onStart(() => {
+        base.value = y.value; // caught mid-rise: move from where it is, not jump to the finger
+        runOnJS(clearStay)();
       })
-      .onEnd((e) => finish(y.value, e.velocityY));
+      .onUpdate((e) => {
+        y.value = Math.max(0, base.value + e.translationY);
+      })
+      // How far the finger pulled down decides, not where the sheet is (caught mid-rise it sits low).
+      .onEnd((e) => finish(e.translationY, e.velocityY));
     const native = Gesture.Native();
     const body = Gesture.Pan()
       .activeOffsetY(10)
@@ -105,7 +152,7 @@ export function useSheetDrag(onClose: () => void, opts?: { enter?: boolean }): S
       })
       .onEnd((e) => finish(y.value, e.velocityY));
     return { grip, body, native };
-  }, [y, scrollY, base, fire]);
+  }, [y, scrollY, base, fire, clearStay]);
 
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.value = e.contentOffset.y;

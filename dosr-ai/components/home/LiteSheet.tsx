@@ -5,8 +5,10 @@
 // from: 'kit' is Alex's nutrition/water sheet (2 px line), 'modal' is Log Dose /
 // Log a lift (1 px border). Both take RADIUS.sheet corners and the one SCRIM (A3, 11-26).
 import React, { useEffect } from 'react';
+import { MOTION } from '../../lib/motion';
+import { SheetSurface } from '../SheetSurface';
 import { Modal, Text, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Extrapolation, interpolate, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
@@ -40,21 +42,20 @@ export function LiteSheet({
 }) {
   const { colors } = useTheme();
   const k = useKit();
-  const t = useSharedValue(0);
-  useEffect(() => {
-    t.value = withTiming(1, { duration: 300, easing: Easing.out(Easing.cubic) });
-  }, [t]);
+  // E5 Fill (C135): the sheet rises on MOTION.arrive.sheet (was a 300 ms tween) with its liquid surface
+  // settling; the shade follows the sheet, so a drop or a swipe fades it too. Its own X and shade drop it.
+  const reduced = useReducedMotion();
   // ReminderAsk and other automatic sheets wait while this one is up (iOS shows one Modal at a time).
   useEffect(() => liteSheetMounted(), []);
-  const shade = useAnimatedStyle(() => ({ opacity: t.value }));
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - t.value) * 500 }] }));
   const kit = look === 'kit';
-  const drag = useSheetDrag(onClose);
+  const drag = useSheetDrag(onClose, { enter: true, enterSpring: MOTION.arrive.sheet, reduced });
+  const shade = useAnimatedStyle(() => ({ opacity: interpolate(drag.y.value, [0, 520], [1, 0], Extrapolation.CLAMP) }));
+  const close = () => drag.drop();
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible transparent animationType="none" onRequestClose={close} statusBarTranslucent>
       <SheetRoot>
       <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: colors.scrim }, shade]}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" feel="none" />
+        <Pressable style={{ flex: 1 }} onPress={close} accessibilityLabel="Close" feel="none" />
       </Animated.View>
       {above}
       {/* The keyboard lifts the sheet on iOS and Android and lets it grow to full height (SheetKeyboard, 12-08). */}
@@ -71,9 +72,9 @@ export function LiteSheet({
               borderBottomWidth: 0,
               borderColor: kit ? k.line : colors.border,
             },
-            slide,
           ]}
         >
+          <SheetSurface fill={kit ? k.card : colors.surface} line={kit ? k.line : colors.border} lineWidth={kit ? 2 : 1} />
           <SheetGrip drag={drag} color={kit ? k.line : colors.border}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: SPACE.xs }}>
               <View style={{ flex: 1 }}>
@@ -81,7 +82,7 @@ export function LiteSheet({
                 {sub ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: kit ? fonts.bold : fonts.regular, color: colors.mutedHi, marginTop: 1 }}>{sub}</Text> : null}
               </View>
               <Pressable
-                onPress={onClose}
+                onPress={close}
                 accessibilityRole="button"
                 accessibilityLabel="Close"
                 hitSlop={6}
