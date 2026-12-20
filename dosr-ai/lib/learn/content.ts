@@ -38,6 +38,7 @@ import tooMuchWater from '../../content/learn/lessons/too-much-water.json';
 import creatine from '../../content/learn/lessons/creatine.json';
 import preWorkoutFuel from '../../content/learn/lessons/pre-workout-fuel.json';
 import seedOils from '../../content/learn/lessons/seed-oils.json';
+import eatingOnAGlp1 from '../../content/learn/lessons/eating-on-a-glp1.json';
 import heartRateZones from '../../content/learn/lessons/heart-rate-zones.json';
 import benchSetup from '../../content/learn/lessons/bench-setup.json';
 import howToReconstitute from '../../content/learn/lessons/how-to-reconstitute.json';
@@ -94,6 +95,7 @@ const BUNDLED_RAW: unknown[] = [
   anaComingOff,
   anaFertility,
   anaMind,
+  eatingOnAGlp1,
 ];
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;

@@ -1,0 +1,34 @@
+{
+  "id": "eating-on-a-glp1",
+  "path": "nutrition",
+  "family": "food",
+  "order": 8,
+  "title": "Eating on a GLP-1",
+  "summary": "Less hunger, same needs: keep your muscle and settle your stomach.",
+  "minutes": 1,
+  "evidence": "Mixed",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Less hunger, same needs",
+      "body": "A GLP-1 turns hunger down. Your body still needs the same protein, vitamins and minerals, so each meal has more to carry."
+    },
+    {
+      "type": "text",
+      "title": "About 1 in 5 pounds lost can be muscle",
+      "body": "Fast weight loss takes some muscle with it. Enough protein and strength training at least 3 times a week help you keep it."
+    },
+    {
+      "type": "scale",
+      "title": "Feeling sick after meals?",
+      "intro": "Nausea is the most common stomach side effect. Which helps most?",
+      "options": [
+        { "label": "One big meal", "title": "Usually worse", "body": "Large or greasy meals are the ones most likely to make it worse." },
+        { "label": "Smaller meals", "title": "Yes, this one", "body": "Smaller, more frequent meals and stopping when you feel full help many people.", "sweet": true },
+        { "label": "Skip meals", "title": "Not quite", "body": "Nausea often shows up after long gaps without food, so skipping can backfire." }
+      ]
+    }
+  ],
+  "action": { "kind": "open", "label": "See my protein target", "route": "/more/nutrition-goals", "done": "Opened your goals" },
+  "source": "Mozaffarian et al., 2025, Am J Clin Nutr (joint advisory: ACLM, ASN, OMA, The Obesity Society on nutrition with GLP-1 therapy)"
+}

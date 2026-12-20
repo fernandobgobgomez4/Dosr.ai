@@ -47,6 +47,11 @@ import { Icon } from './Icon';
 import { Sparkles } from './Sparkles';
 import { DatePickerField } from './DatePickerField';
 import { FamilyLessonRow } from './learn/FamilyLessonRow';
+import { MomentCard } from './learn/MomentCard';
+import { doseMoments, useMoments, type Moment } from '../lib/learn/moments';
+import { useLessons } from '../lib/learn/content';
+import { useLearnProgress } from '../lib/learn/progress';
+import { useGymBusy } from '../lib/gymSession';
 import { TimePickerField, nowHHMM } from './TimePickerField';
 import { BodyMap, useSitePositions } from './BodyMap';
 import { rotationPlan, rotationSites, useSiteRotation } from '../lib/siteRotation';
@@ -58,6 +63,8 @@ import { useSheetView } from '../lib/analytics';
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 // iOS won't present a Modal while another is still dismissing (Home uses the same beat).
 const MODAL_HANDOFF_MS = 450;
+// How long the save screen stays when it offers a lesson (D6): long enough to read one line and tap.
+const MOMENT_MS = 5000;
 const SITE_ROUTES = ['SubQ', 'IM'];
 
 /** The calculator's saved presets (app/more/calc.tsx Preset); only ones with a compound show here. */
@@ -207,6 +214,16 @@ function LogModalInner({
   const [siteTouched, setSiteTouched] = useState(!!prefillSite);
   const [doseHint, setDoseHint] = useState('');
   const [done, setDone] = useState(false);
+  // D6 Moment card: the lesson this dose earned (a shot, a GLP-1, an anabolic), offered on the save
+  // screen. One a day, once per lesson (lib/learn/moments.ts). Never in onboarding's first log or
+  // mid-workout. With one showing, the sheet stays a little longer (MOMENT_MS) so it can be tapped,
+  // then closes itself as before; Done closes it sooner. The save itself still runs on close, so
+  // Home's follow-ups (toast, first-dose Pro sheet, GLP-1 check-in) come after the sheet is gone.
+  const lessons = useLessons();
+  const { progress: learnProgress, hydrated: learnHydrated } = useLearnProgress();
+  const moments = useMoments();
+  const gymBusy = useGymBusy();
+  const [moment, setMoment] = useState<Moment | null>(null);
   // "streak extended" only when this dose really moves the streak (E14): a back-dated dose, or a second log today, doesn't.
   const { streak, streakWith } = useStreak();
   const [extended, setExtended] = useState(false);
@@ -459,6 +476,11 @@ function LogModalInner({
     haptic('double');
     setDone(true);
     const dose = { id: Date.now(), ...f, ...(whenTouched ? {} : { date: localDateStr(), time: nowHHMM() }), siteId };
+    const m = learnHydrated && !inFlow && !gymBusy ? moments.pick(doseMoments(lessons, f, customCompounds, learnProgress.read)) : null;
+    if (m) {
+      setMoment(m);
+      moments.markShown(m.lesson.id);
+    }
     setExtended(streakWith(dose as Parameters<typeof streakWith>[0]) > streak);
     if (fromVial) setVialCount(left(fromVial));
     // The vial gives its dose in the same step the dose is saved (audit 11-18): before, it was
@@ -475,7 +497,7 @@ function LogModalInner({
     saveTimer.current = setTimeout(() => {
       flushSave();
       onClose();
-    }, 2000);
+    }, m ? MOMENT_MS : 2000);
   };
 
   // A real amount only (C8 #52): "0", "." and "00" used to save.
@@ -730,6 +752,22 @@ function LogModalInner({
                   {vialCount - drawCount <= 0 ? ' · moved to Used' : ''}
                 </Text>
               )}
+              {moment ? (
+                <View style={styles.momentWrap}>
+                  <MomentCard
+                    lesson={moment.lesson}
+                    why={moment.why}
+                    cover={56}
+                    onPress={() => {
+                      haptic('light');
+                      const id = moment.lesson.id;
+                      closeNow();
+                      setTimeout(() => router.push({ pathname: '/learn/[id]', params: { id } }), MODAL_HANDOFF_MS);
+                    }}
+                  />
+                  <Btn kind="secondary" size="lg" lines={1} onPress={closeNow} label="Done" />
+                </View>
+              ) : null}
             </View>
           ) : (
             // The form stays mounted while the compound search or the full body map shows (remount
@@ -1190,6 +1228,7 @@ const styles = StyleSheet.create({
   confetti: { position: 'absolute', top: 60, left: '50%', width: 0, height: 0 },
   checkCircle: { width: 64, height: 64, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   doneTitle: { fontSize: SIZE.lg, fontWeight: '800', letterSpacing: -0.4, fontFamily: fonts.extrabold },
+  momentWrap: { alignSelf: 'stretch', gap: SPACE.md, marginTop: SPACE.sm },
   doneSub: { fontSize: SIZE.sm, fontWeight: '600', fontFamily: fonts.semibold },
 });
 

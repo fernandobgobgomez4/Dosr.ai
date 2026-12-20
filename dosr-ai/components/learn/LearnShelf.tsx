@@ -3,11 +3,9 @@
 // with the app's own run-through (INTRO_LESSON), the one book that wears the Shutter, followed by
 // the older app guides as books (they used to be a list under the homes).
 //
-// The art slot: every cover is a 2:3 frame (art delivered at 600×900). Until his art lands, the
-// placeholder is drawn here in the home's Hand-card colour: a flat field, a hairline frame inset
-// like a book's printed border, the card's rank letter, the home's pip as a centred emblem in a
-// thin ring, and the lesson's number in mono. The app's own minutes badge sits top-left, so real
-// art keeps that corner quiet.
+// The art slot: every cover is a 2:3 frame (LessonCover: his art from lib/learn/covers.ts, else the
+// drawn placeholder in the home's Hand-card colour). The app's own minutes badge sits top-left, so
+// real art keeps that corner quiet.
 //
 // Sharp on purpose (his 12-10 call): covers use RADIUS.sm, the badge is square-cut, no pills.
 import React from 'react';
@@ -17,6 +15,7 @@ import { Icon, type IconName } from '../Icon';
 import { Pip } from '../home/TodayHand';
 import { Pressable } from '../Pressable';
 import { DosrLogo } from '../Brand';
+import { LessonCover } from './LessonCover';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP, DARK_PALETTE } from '../../lib/theme';
 import { FAMILIES, familyLessons } from '../../lib/learn/families';
@@ -24,7 +23,7 @@ import { INTRO_LESSON } from '../../lib/learn/content';
 import { LEARN_GUIDES, type LearnGuide } from '../../lib/learnGuides';
 import type { Family, LearnFamily, Lesson } from '../../lib/learn/types';
 
-/** The cover frame in points (2:3, the art's 600×900). */
+/** The cover frame in points (2:3, the art's 1024×1536). */
 export const COVER_W = 112;
 export const COVER_H = 168;
 
@@ -48,46 +47,6 @@ function Corner({ ink, done, text }: { ink: string; done: boolean; text: string 
       {done ? <Icon name="check" size={10} color={ink} strokeWidth={2.8} /> : null}
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.4, color: done ? ink : DARK_PALETTE.ink }}>
         {done ? 'READ' : text}
-      </Text>
-    </View>
-  );
-}
-
-/** Placeholder art for a home's lesson: deliberate, flat, in the home's card colour. */
-function HomeArt({ tint, f, no }: { tint: string; f: LearnFamily; no: number }) {
-  const { colors } = useTheme();
-  const ring = 58;
-  return (
-    <View style={{ width: COVER_W, height: COVER_H, backgroundColor: colors.card, overflow: 'hidden' }}>
-      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: tint, opacity: 0.16 }} />
-      {/* the home's pip as an emblem, centred a little above the middle in a thin ring */}
-      <View
-        style={{
-          position: 'absolute',
-          left: (COVER_W - ring) / 2,
-          top: COVER_H * 0.42 - ring / 2,
-          width: ring,
-          height: ring,
-          borderRadius: RADIUS.pill,
-          borderWidth: 1,
-          borderColor: tint,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Pip k={f.id as Family} size={26} filled color={tint} />
-      </View>
-      {/* a printed border, inset like a book's */}
-      <Svg width={COVER_W} height={COVER_H} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
-        <Rect x={5.5} y={5.5} width={COVER_W - 11} height={COVER_H - 11} fill="none" stroke={tint} strokeOpacity={0.45} strokeWidth={1} />
-      </Svg>
-      {/* the card's rank, top-right like a playing card's corner */}
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ position: 'absolute', right: SPACE.md, top: SPACE.sm, fontFamily: fonts.extrabold, fontSize: SIZE.lg, lineHeight: 22, color: tint }}>{f.rank}</Text>
-      <Text
-        maxFontSizeMultiplier={TEXT_SCALE_CAP}
-        style={{ position: 'absolute', left: SPACE.md, bottom: SPACE.md, fontFamily: fonts.mono, fontSize: SIZE.xs, letterSpacing: 0.6, color: colors.white }}
-      >
-        No. {String(no).padStart(2, '0')}
       </Text>
     </View>
   );
@@ -212,7 +171,7 @@ export function LearnShelf({
                 const done = isDone(l);
                 return (
                   <Book key={l.id} title={l.title} badge={`${l.minutes} MIN`} done={done} ink={tint} onPress={() => onOpen(l)} label={`${l.title}, ${l.minutes} min${done ? ', read' : ''}`}>
-                    <HomeArt tint={tint} f={f} no={k + 1} />
+                    <LessonCover id={l.id} f={f} no={k + 1} width={COVER_W} />
                   </Book>
                 );
               })}
