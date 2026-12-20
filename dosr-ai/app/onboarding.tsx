@@ -685,13 +685,17 @@ export default function Onboarding() {
   // A kept body plan on another phase (say a bulk while they now say lose fat) runs its own phase, so the
   // goal line isn't promised over it.
   const keptPhaseOff = keepsOwn && storedFoodPlan.mode === 'body' && !!direction && storedFoodPlan.phase !== PHASE_OF[direction];
+  // ...and Building names the goal that plan really runs, so its calories read right.
+  const keptGoalName = keptPhaseOff ? (Object.keys(PHASE_OF) as GoalDirection[]).find((d) => PHASE_OF[d] === storedFoodPlan.phase) : undefined;
   // E6, the same rule for the other rows (each mirrors its line in save). Lift: a Gym Mode plan they
   // shaped is kept, so its day count is what they'll get. Dose: an existing Stack 1 is kept, not
   // replaced, so its compounds are the stack. Water: a goal they set by hand is kept over the auto one.
-  // A plan they shaped (signed in) is kept even when this walk picks no days; an untouched one is
-  // replaced by their days, or with none picked stays the app's default, which isn't theirs: 0 days.
-  const liftKept = !!localId && !isUntouched(gymPlan);
-  const shownLiftDays = liftKept ? gymPlan.days.filter(Boolean).length : trainingDays.length;
+  // The save replaces the plan only when days are picked and the plan isn't one they shaped; every
+  // other plan stays. A kept plan counts its days only when its days were chosen (daysChosen, the rule
+  // PlanStrip, hasRestDays and the closet use): the app's own default plan is none.
+  const replacesPlan = trainingDays.length > 0 && (!localId || isUntouched(gymPlan));
+  const liftKept = !replacesPlan;
+  const shownLiftDays = replacesPlan ? trainingDays.length : gymPlan.daysChosen ? gymPlan.days.filter(Boolean).length : 0;
   const stack1 = localId ? protocols.find((p) => p.name === 'Stack 1') : undefined;
   const shownStack = stack1 ? stack1.items.map((i) => i.compound) : stack;
   const waterManual = water.plan.goalMode === 'manual';
@@ -1017,7 +1021,8 @@ export default function Onboarding() {
   // The lead card (and the button's colour), START HERE: compounds → Dose, lose fat → Food, else
   // Lift (focusOf orders them that way). <TheDeal> below holds the data hooks, so the questions never run them.
   const partColor = handColors(accentKey);
-  const firstKey: HandKey = firstKeyOf(lead);
+  // E6: no lift days after the save → the lead moves on (to Food) instead of a Lift card that says none.
+  const firstKey: HandKey = firstKeyOf(shownLiftDays ? lead : lead.filter((p) => p !== 'lift').length ? lead.filter((p) => p !== 'lift') : ['food']);
 
   // ── Shared bits ────────────────────────────────────────────────────────────
   // Regular Geist on the type ladder, sentence case, no small mono labels (his 12-17 call: they read "ancient").
@@ -1119,13 +1124,13 @@ export default function Onboarding() {
       key, label, n: face ? 1 : 0, goal: off ? 0 : 1, done: !!face, pips: 1, filled: face ? 1 : 0, onTap: noop, onHold: noop, ...(face ? { face } : {}),
     });
     const parts: HandPart[] = [
-      card('dose', 'Dose', doseAnswer === 'no' ? null : doses ? (shownStack.length ? (shownStack.length > 1 ? `${shownStack.length} picked` : shownStack[0]) : 'Yes') : null, doseAnswer === 'no'),
+      card('dose', 'Dose', doseAnswer === 'no' && !stack1 ? null : doses || (doseAnswer === 'no' && stack1) ? (shownStack.length ? (shownStack.length > 1 ? `${shownStack.length} picked` : shownStack[0]) : 'Yes') : null, doseAnswer === 'no' && !stack1),
       card('lift', 'Lift', daysPick && (daysPick !== 'pick' || days.length > 0 || has('week')) ? ((liftKept ? shownLiftDays : days.length) ? `${liftKept ? shownLiftDays : days.length} days` : 'None yet') : null),
       card('food', 'Food', shownTargets && order(step) > order('sex') ? `${shownTargets.cal.toLocaleString()} kcal` : direction ? GOAL_NAME[direction] : null),
       card('water', 'Water', waterManual || (weight && weightKg) ? fmtWater(waterManual ? (water.plan.restOz ?? water.plan.manualOz) : autoGoal(weightKg, false).base, waterUnits) : null),
     ];
     return (
-      <View style={s.soFar} accessible accessibilityLabel={`Your plan so far: ${parts.map((p) => `${p.label} ${p.face ?? (p.key === 'dose' && doseAnswer === 'no' ? 'off' : 'not set')}`).join(', ')}`}>
+      <View style={s.soFar} accessible accessibilityLabel={`Your plan so far: ${parts.map((p) => `${p.label} ${p.face ?? (p.key === 'dose' && doseAnswer === 'no' && !stack1 ? 'off' : 'not set')}`).join(', ')}`}>
         <TodayHand parts={parts} day={0} intro />
       </View>
     );
@@ -1532,10 +1537,10 @@ export default function Onboarding() {
         const ty = DAY_TYPES.find((d) => d.id === dayType)?.l.toLowerCase();
         const inches = inchesOf(heightV) ?? avg.in;
         const lines: [string, string][] = [
-          ['Goal', `${direction ? GOAL_NAME[direction] : 'Maintain'}${goalWeightKg ? ` · ${+weightV} to ${keptGoalShown ?? +goalWeight} ${unit}` : ` · ${+weightV} ${unit}`}`],
+          ['Goal', `${keptGoalName ? GOAL_NAME[keptGoalName] : direction ? GOAL_NAME[direction] : 'Maintain'}${goalWeightKg ? ` · ${+weightV} to ${keptGoalShown ?? +goalWeight} ${unit}` : ` · ${+weightV} ${unit}`}`],
           ['Week', `${shownLiftDays ? `${shownLiftDays} lift days` : 'No lift days yet'}${ty ? ` · ${ty}` : ''}`],
           ['Body', `${sex === 'female' ? 'Female' : 'Male'} · ${ageV} · ${metric ? `${heightV} cm` : `${feet(inches)}"`}`],
-          ...(doses && shownStack.length ? ([['Stack', shownStack.length > 1 ? `${shownStack[0]} + ${shownStack.length - 1} more` : shownStack[0]]] as [string, string][]) : []),
+          ...((doses || stack1) && shownStack.length ? ([['Stack', shownStack.length > 1 ? `${shownStack[0]} + ${shownStack.length - 1} more` : shownStack[0]]] as [string, string][]) : []),
           ...(shownTargets ? ([['Day', `${shownTargets.cal.toLocaleString()} cal · ${shownTargets.p} g protein`]] as [string, string][]) : []),
         ];
         return (
@@ -1979,7 +1984,7 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
     { key: 'dose', label: 'Dose', n: 0, goal: 0, pips: 1, filled: 0, onTap: noop, onHold: noop },
     {
       key: 'lift', label: 'Lift', n: 0, goal: lifts && days ? liftDayLifts.length : 0,
-      pips: Math.max(1, Math.min(lifts ? liftDayLifts.length : 1, 8)), filled: 0, onTap: noop, onHold: noop,
+      pips: Math.max(1, Math.min(lifts && days ? liftDayLifts.length : 1, 8)), filled: 0, onTap: noop, onHold: noop,
     },
     nutrition.meals.length
       ? {
