@@ -40,14 +40,14 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../lib/ThemeContext';
-import { ACCENTS, SIZE, SPACE, fonts, livePalette } from '../lib/theme';
+import { ACCENTS, DARK_PALETTE, DEFAULT_ACCENT, SIZE, SPACE, fonts } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
 import { warmReferralStatus } from './InviteCard';
 import { INVITES_ENABLED } from '../lib/featureFlags';
 import { haptic } from '../lib/haptics';
 import { isTourEventsActive } from '../lib/tourEvents';
 
-export type WheelItem = { route: string; l: string; c: string; ic: IconName };
+export type WheelItem = { route: string; l: string; c: string; ic: IconName; accent?: true };
 
 // 7 tools, clockwise from top. Vibrant palette lifted from the web build so the
 // neon outline + glow read brightly against the dark wedge bodies.
@@ -59,12 +59,15 @@ export type WheelItem = { route: string; l: string; c: string; ic: IconName };
 // 12-09 (D13): Stacks is now Compounds; History and Sites are one Pins wedge (Sites' full map
 // sits one tap inside Pins), so the dial has 7 wedges.
 export const WHEEL_ITEMS: WheelItem[] = [
-  { route: 'profile',  l: 'You',      get c() { return livePalette().violet; }, ic: 'user' },
-  { route: 'calc',     l: 'Vials',    get c() { return livePalette().green; }, ic: 'calc' },
-  { route: 'history',  l: 'History',  c: ACCENTS.violet.hi, ic: 'body' },
-  { route: 'training', l: 'Lifts',    get c() { return livePalette().cyan; }, ic: 'activity' },
-  { route: 'stacks',   l: 'Compounds', get c() { return livePalette().greenHi; }, ic: 'rotate' },
-  { route: 'labs',     l: 'Labs',     c: ACCENTS.rose.hi, ic: 'droplet' },
+  // C190 (12-20): the look stays; only the colours move. Each domain owns its colour (C47): Lifts wears
+  // Lift red, Labs Violet (blue/cyan is Water's), You the user's own accent, History a neutral. The wheel is
+  // dark in every look (dark scrim, #13131a wedges), so its colours come from the Dark palette, never the live look.
+  { route: 'profile',  l: 'You',      c: DARK_PALETTE.em, accent: true, ic: 'user' },
+  { route: 'calc',     l: 'Vials',    c: DARK_PALETTE.green, ic: 'calc' },
+  { route: 'history',  l: 'History',  c: DARK_PALETTE.ink, ic: 'body' },
+  { route: 'training', l: 'Lifts',    c: DARK_PALETTE.red, ic: 'activity' },
+  { route: 'stacks',   l: 'Compounds', c: DARK_PALETTE.greenHi, ic: 'rotate' },
+  { route: 'labs',     l: 'Labs',     c: DARK_PALETTE.violet, ic: 'droplet' },
   { route: 'food',     l: 'Nutrition', c: ACCENTS.amber.hi, ic: 'flame' },
 ];
 
@@ -271,7 +274,10 @@ export function MoreWheelProvider({ children }: { children: React.ReactNode }) {
 
 // ── Overlay (the drag lives on the More button; once a tap has left it open, its scrim takes taps) ──
 export function MoreWheelOverlay() {
-  const { colors } = useTheme();
+  const { colors, accentKey } = useTheme();
+  // You wears the user's accent in its Dark shade (the wheel is dark in every look), which only the theme
+  // context knows (C190). A Violet accent would match Labs, so You goes neutral then.
+  const tintOf = (it: WheelItem) => (it.accent ? (accentKey === 'violet' ? DARK_PALETTE.mutedHi : (ACCENTS[accentKey] ?? ACCENTS[DEFAULT_ACCENT]).hi) : it.c);
   const { active, hot, close, setHot } = useMoreWheel();
   const go = useWheelGo();
   const { width, height } = useWindowDimensions();
@@ -375,7 +381,7 @@ export function MoreWheelOverlay() {
   if (!mounted) return null;
 
   const hotItem = hot >= 0 ? WHEEL_ITEMS[hot] : null;
-  const hubAccent = hotItem ? hotItem.c : colors.em;
+  const hubAccent = hotItem ? tintOf(hotItem) : colors.em;
   // Pupil offset — the mascot's eyes look toward the wedge under the finger.
   const eyePx = hot >= 0 ? SECTORS[hot].dirX * 2.6 : 0;
   const eyePy = hot >= 0 ? SECTORS[hot].dirY * 2.6 : 0;
@@ -432,10 +438,10 @@ export function MoreWheelOverlay() {
             style={{
               fontSize: SIZE.xl,
               fontWeight: '800',
-              color: hotItem.c,
+              color: tintOf(hotItem),
               fontFamily: fonts.extrabold,
               letterSpacing: -0.55,
-              textShadowColor: hotItem.c + '88',
+              textShadowColor: tintOf(hotItem) + '88',
               textShadowOffset: { width: 0, height: 0 },
               textShadowRadius: 14,
             }}
@@ -463,7 +469,7 @@ export function MoreWheelOverlay() {
               key={s.item.route}
               d={s.path}
               fill="#13131a"
-              stroke={s.item.c}
+              stroke={tintOf(s.item)}
               strokeWidth={0.8}
               strokeOpacity={0.42}
             />
@@ -513,7 +519,7 @@ export function MoreWheelOverlay() {
                 gap: SPACE.xs,
               }}
             >
-              <Icon name={s.item.ic} size={26} color={s.item.c} strokeWidth={1.9} />
+              <Icon name={s.item.ic} size={26} color={tintOf(s.item)} strokeWidth={1.9} />
               <Text
                 numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.15}
                 style={{
@@ -521,7 +527,7 @@ export function MoreWheelOverlay() {
                   fontWeight: '800',
                   fontFamily: fonts.extrabold,
                   letterSpacing: -0.1,
-                  color: s.item.c,
+                  color: tintOf(s.item),
                   opacity: 0.85,
                 }}
               >
@@ -536,13 +542,13 @@ export function MoreWheelOverlay() {
         {hotItem && (
           <Animated.View style={[StyleSheet.absoluteFill, popStyle]}>
             <Svg width={SVG} height={SVG}>
-              <Path d={SECTORS[hot].glow2} fill={hotItem.c} opacity={0.18} />
-              <Path d={SECTORS[hot].glow1} fill={hotItem.c} opacity={0.3} />
-              <Path d={SECTORS[hot].path} fill={hotItem.c} fillOpacity={0.16} />
+              <Path d={SECTORS[hot].glow2} fill={tintOf(hotItem)} opacity={0.18} />
+              <Path d={SECTORS[hot].glow1} fill={tintOf(hotItem)} opacity={0.3} />
+              <Path d={SECTORS[hot].path} fill={tintOf(hotItem)} fillOpacity={0.16} />
               <Path
                 d={SECTORS[hot].path}
                 fill="none"
-                stroke={hotItem.c}
+                stroke={tintOf(hotItem)}
                 strokeWidth={1.8}
                 strokeOpacity={1}
               />
@@ -559,7 +565,7 @@ export function MoreWheelOverlay() {
                 gap: SPACE.xs,
               }}
             >
-              <Icon name={hotItem.ic} size={28} color={hotItem.c} strokeWidth={2.4} filled />
+              <Icon name={hotItem.ic} size={28} color={tintOf(hotItem)} strokeWidth={2.4} filled />
               <Text
                 numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.15}
                 style={{
@@ -567,7 +573,7 @@ export function MoreWheelOverlay() {
                   fontWeight: '800',
                   fontFamily: fonts.extrabold,
                   letterSpacing: -0.1,
-                  color: hotItem.c,
+                  color: tintOf(hotItem),
                 }}
               >
                 {hotItem.l}

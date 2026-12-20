@@ -60,13 +60,13 @@ export const TOUR_STEPS: TourStep[] = [
     label: 'YOUR HAND',
     dockOverride: 'bottom',
   },
-  // 2 — More: where every tool lives (taught, not used: no gate, touches stay blocked).
+  // 2 — Dial (C189, was More): where every tool lives (taught, not used: no gate, touches stay blocked).
   {
-    body: 'Every tool lives on **More**. Hold it, drag to a tool, let go.',
+    body: 'Every tool lives on the **Dial**. Hold it, drag to a tool, let go.',
     pose: 'explaining',
     route: '/',
     target: 'tab:more',
-    label: 'MORE',
+    label: 'DIAL',
     holeRadius: 18,
     dockOverride: 'top',
   },
