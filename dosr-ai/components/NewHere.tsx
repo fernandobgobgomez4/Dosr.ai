@@ -16,7 +16,6 @@ import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { useLearnProgress } from '../lib/learn/progress';
 import { BUNDLED_LESSONS, PAGE_GUIDES } from '../lib/learn/content';
 import { useStack } from '../lib/AppDataContext';
-import { aasCompounds } from '../lib/aasMode';
 
 /** Page → its lesson. */
 export const NEW_HERE = {
@@ -57,11 +56,9 @@ export function NewHere({ page, logged }: { page: NewHerePage; logged: boolean }
   );
 }
 
-/** Bloodwork's line: still only with an anabolic in the stack (who sees it is his call, C192), and gone once a
- *  draw is saved. Reads the stack here,
+/** Bloodwork's line: every user (C192, his call 12-20), gone once a draw is saved. Reads the draws here,
  *  not in LabsScreen, so the Labs page doesn't re-render on every stack change. */
 export function BloodworkNewHere() {
-  const { protocols, customCompounds, bloodworkDraws } = useStack();
-  if (aasCompounds(protocols, [], customCompounds).length === 0) return null;
+  const { bloodworkDraws } = useStack();
   return <NewHere page="bloodwork" logged={(bloodworkDraws?.length ?? 0) > 0} />;
 }
