@@ -466,7 +466,8 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
             <Pip k={part.key} size={Math.round(w * 0.19)} filled color={color} />
           </View>
           <View style={[styles.readout, { bottom: Math.round(h * 0.09) }]}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, letterSpacing: -0.4 }}>
+            {/* C188 (his yes 12-20): the done face counts in the waiting face's type, so the number doesn't change font on the flip. */}
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ ...waitingNum(numSize), color: colors.ink }}>
               {num(part.goal)}
               <Text style={{ color: colors.text, fontWeight: '500' }}>/{num(part.goal)}</Text>
             </Text>
@@ -767,12 +768,11 @@ export function PlayedCard({ part, rect, pour }: { part: HandPart; rect: CardRec
       <Pip k={part.key} size={Math.round(w * 0.11)} filled color={color} />
     </View>
   );
-  const numStyle = { fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800' as const, color: colors.white };
-  // Face down it wears the waiting card's look (C183), as it sits in the hand; face up is unchanged.
-  const waitNumStyle = { ...waitingNum(numSize), color: colors.ink };
+  // One count type on both faces (C183 face down, C188 face up), so the flip doesn't change the font.
+  const numStyle = { ...waitingNum(numSize), color: colors.ink };
   const readout = (n: React.ReactNode, waiting?: boolean) => (
     <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={waiting ? waitNumStyle : numStyle}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={numStyle}>
         {part.goal > 0 ? n : '—'}
         {part.goal > 0 && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
       </Text>
@@ -804,7 +804,7 @@ export function PlayedCard({ part, rect, pour }: { part: HandPart; rect: CardRec
           )}
         </View>
         {/* With a pour the count climbs with the level, like the sheet's big number. */}
-        {readout(pour ? <PourCount level={pour.level} initialOz={pour.goalOz > 0 ? (part.drop ?? 0) * pour.goalOz : 0} units={pour.units} card format={num} style={waitNumStyle} /> : num(part.n), true)}
+        {readout(pour ? <PourCount level={pour.level} initialOz={pour.goalOz > 0 ? (part.drop ?? 0) * pour.goalOz : 0} units={pour.units} card format={num} style={numStyle} /> : num(part.n), true)}
       </Animated.View>
       {/* Face up: its royal face, tinted in its colour. */}
       <Animated.View style={[faceStyle, back]}>
