@@ -686,7 +686,8 @@ export default function Onboarding() {
   // goal line isn't promised over it.
   const keptPhaseOff = keepsOwn && storedFoodPlan.mode === 'body' && !!direction && storedFoodPlan.phase !== PHASE_OF[direction];
   // ...and Building names the goal that plan really runs, so its calories read right.
-  const keptGoalName = keptPhaseOff ? (Object.keys(PHASE_OF) as GoalDirection[]).find((d) => PHASE_OF[d] === storedFoodPlan.phase) : undefined;
+  const keptGoalName: GoalDirection | undefined = !keptPhaseOff ? undefined
+    : storedFoodPlan.phase === 'bulk' ? 'muscle' : (Object.keys(PHASE_OF) as GoalDirection[]).find((d) => PHASE_OF[d] === storedFoodPlan.phase);
   // E6, the same rule for the other rows (each mirrors its line in save). Lift: a Gym Mode plan they
   // shaped is kept, so its day count is what they'll get. Dose: an existing Stack 1 is kept, not
   // replaced, so its compounds are the stack. Water: a goal they set by hand is kept over the auto one.
@@ -695,9 +696,11 @@ export default function Onboarding() {
   // PlanStrip, hasRestDays and the closet use): the app's own default plan is none.
   const replacesPlan = trainingDays.length > 0 && (!localId || isUntouched(gymPlan));
   const liftKept = !replacesPlan;
-  const shownLiftDays = replacesPlan ? trainingDays.length : gymPlan.daysChosen ? gymPlan.days.filter(Boolean).length : 0;
+  // Signed out, a plan left by an earlier killed run is never carried to the account, so it isn't shown.
+  const shownLiftDays = replacesPlan ? trainingDays.length : localId && gymPlan.daysChosen ? gymPlan.days.filter(Boolean).length : 0;
   const stack1 = localId ? protocols.find((p) => p.name === 'Stack 1') : undefined;
   const shownStack = stack1 ? stack1.items.map((i) => i.compound) : stack;
+  const keptStackShows = !!stack1 && stack1.items.length > 0;
   const waterManual = water.plan.goalMode === 'manual';
 
   // ── Save (entering the last screen) and leave ──────────────────────────────
@@ -1124,13 +1127,13 @@ export default function Onboarding() {
       key, label, n: face ? 1 : 0, goal: off ? 0 : 1, done: !!face, pips: 1, filled: face ? 1 : 0, onTap: noop, onHold: noop, ...(face ? { face } : {}),
     });
     const parts: HandPart[] = [
-      card('dose', 'Dose', doseAnswer === 'no' && !stack1 ? null : doses || (doseAnswer === 'no' && stack1) ? (shownStack.length ? (shownStack.length > 1 ? `${shownStack.length} picked` : shownStack[0]) : 'Yes') : null, doseAnswer === 'no' && !stack1),
+      card('dose', 'Dose', doseAnswer === 'no' && !keptStackShows ? null : doses || (doseAnswer === 'no' && keptStackShows) ? (shownStack.length ? (shownStack.length > 1 ? `${shownStack.length} picked` : shownStack[0]) : 'Yes') : null, doseAnswer === 'no' && !keptStackShows),
       card('lift', 'Lift', daysPick && (daysPick !== 'pick' || days.length > 0 || has('week')) ? ((liftKept ? shownLiftDays : days.length) ? `${liftKept ? shownLiftDays : days.length} days` : 'None yet') : null),
       card('food', 'Food', shownTargets && order(step) > order('sex') ? `${shownTargets.cal.toLocaleString()} kcal` : direction ? GOAL_NAME[direction] : null),
       card('water', 'Water', waterManual || (weight && weightKg) ? fmtWater(waterManual ? (water.plan.restOz ?? water.plan.manualOz) : autoGoal(weightKg, false).base, waterUnits) : null),
     ];
     return (
-      <View style={s.soFar} accessible accessibilityLabel={`Your plan so far: ${parts.map((p) => `${p.label} ${p.face ?? (p.key === 'dose' && doseAnswer === 'no' && !stack1 ? 'off' : 'not set')}`).join(', ')}`}>
+      <View style={s.soFar} accessible accessibilityLabel={`Your plan so far: ${parts.map((p) => `${p.label} ${p.face ?? (p.key === 'dose' && doseAnswer === 'no' && !keptStackShows ? 'off' : 'not set')}`).join(', ')}`}>
         <TodayHand parts={parts} day={0} intro />
       </View>
     );
