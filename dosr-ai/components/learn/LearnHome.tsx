@@ -135,8 +135,8 @@ export function LearnHome() {
       >
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md }}>
           <View style={{ flex: 1 }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Educational</Text>
-            <Text style={{ fontSize: SIZE.xxl, fontFamily: fonts.bold, color: colors.white, lineHeight: 31, marginTop: SPACE.xs, letterSpacing: -0.84 }}>
+            {/* No "Educational" kicker (L2 N1): the line at the bottom already says it. */}
+            <Text style={{ fontSize: SIZE.xxl, fontFamily: fonts.bold, color: colors.ink, lineHeight: 31, letterSpacing: -0.84 }}>
               Learn
             </Text>
           </View>

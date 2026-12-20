@@ -17,7 +17,7 @@ import { retryNow, useSyncNotice, type FailKind } from '../../lib/syncHealth';
 
 const WHY: Record<FailKind, { title: string; line: string }> = {
   auth: { title: 'Your sign-in expired', line: 'Sign in again and everything waiting sends on its own.' },
-  server: { title: 'Our server hit a problem', line: 'It’s on our side. The app keeps retrying; nothing you need to do.' },
+  server: { title: 'Our side, not yours', line: 'Your logs are safe here. It keeps retrying.' },
   network: { title: 'No connection for a while', line: 'It sends the moment you’re back online.' },
 };
 
@@ -57,7 +57,7 @@ function SyncSheet({ reason, tags, since, onClose }: { reason: FailKind; tags: s
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.xs }}>
           {waitingOf(tags).map((x) => (
             <View key={x} style={{ borderRadius: RADIUS.sm, borderWidth: 1, borderColor: k.line, paddingHorizontal: SPACE.sm, paddingVertical: 2 /* own geometry: chip */ }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: k.text }}>{x.toUpperCase()} WAITING</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: k.text }}>{x.charAt(0).toUpperCase() + x.slice(1)} waiting</Text>
             </View>
           ))}
         </View>
@@ -67,7 +67,7 @@ function SyncSheet({ reason, tags, since, onClose }: { reason: FailKind; tags: s
       ) : (
         <Btn kind="primary" size="lg" label="Try again now" left={<Icon name="rotate" size={16} color={k.onAccent} strokeWidth={2.4} />} onPress={() => { if (sheetH.closing) return; haptic('light'); retryNow(true); sheetH.drop(onClose); }} />
       )}
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.muted, textAlign: 'center' }}>{reason === 'auth' ? `WAITING ${ago(since)} · SENDS ONCE YOU SIGN IN` : `WAITING ${ago(since)} · RETRIES ON ITS OWN`}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.muted, textAlign: 'center' }}>{reason === 'auth' ? `Waiting ${ago(since)} · sends once you sign in` : `Waiting ${ago(since)} · retries on its own`}</Text>
     </Sheet>
   );
 }

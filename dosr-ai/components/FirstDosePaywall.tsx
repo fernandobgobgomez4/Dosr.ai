@@ -1401,7 +1401,7 @@ function TrialPlansStep({
           </Animated.View>
         )}
         {creator}
-        {!!pw.error && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.red ?? '#ef4444', textAlign: 'center' }}>{pw.error}</Text>}
+        {!!pw.error && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.red, textAlign: 'center' }}>{pw.error}</Text>}
       </ScrollView>
       <CtaFoot
         colors={colors}

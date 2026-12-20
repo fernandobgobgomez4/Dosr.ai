@@ -179,9 +179,9 @@ export default function LessonScreen() {
                   {`Try it while it's fresh. It counts toward your ${path?.title ?? ''} path once you do.`}
                 </Text>
               </View>
-            ) : (
+            ) : intro ? null /* "Read it again" is right below (L2 N3) */ : (
               <Text style={{ ...TYPE.body, color: colors.text, textAlign: 'center' }}>
-                {intro ? 'You can run through it again any time from Learn.' : `Checked off on your ${path?.title ?? ''} path.`}
+                {`Checked off on your ${path?.title ?? ''} path.`}
               </Text>
             )}
             {/* Opened straight on the end ("Finish it"): the cards are still one tap away. */}

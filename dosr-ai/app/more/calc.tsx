@@ -427,7 +427,7 @@ function CostCard({
             </View>
           ) : (
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.regular, lineHeight: 16 }}>
-              Enter what you paid for the vial to see cost per dose, per month and per cycle.
+              Add the vial price to see cost per dose.
             </Text>
           )}
         </View>
@@ -923,7 +923,7 @@ function BlendCalc() {
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{ ...TYPE.kicker, color: colors.violet, marginBottom: SPACE.sm }}
           >
-            Single Injection Delivers
+            One injection gives
           </Text>
           <View style={{ gap: SPACE.sm }}>
             {filled.map((c, i) => { // index key: items have no identity (filled slots, names can repeat)
@@ -1086,7 +1086,7 @@ function ConvertCalc() {
         )}
         {mode === 'hgh' && (
           <>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={heroLabel}>HGH Equivalent</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={heroLabel}>HGH equivalent</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={bigNum(38) /* own geometry: hero result, never shrinks */}>
               {/* "—" until a value is typed (C8 #48): parseNum('') is 0, so this read "0.00 mg". */}
               {hgh.val.trim() && isFinite(hghMg) ? (
@@ -1124,7 +1124,7 @@ function ConvertCalc() {
         )}
         {mode === 'insulin' && (
           <>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={heroLabel}>Syringe Reading</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={heroLabel}>Syringe reading</Text>
             {ins.ml.trim() && isFinite(insUnits) ? (
               <AnimatedNumber
                 value={insUnits}
@@ -1266,7 +1266,7 @@ function ConvertCalc() {
             />
           </View>
           <View>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Syringe Type</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Syringe</Text>
             <Seg
               value={ins.syr}
               onChange={(v) => setIns({ ...ins, syr: v })}
@@ -1294,7 +1294,7 @@ function ConvertCalc() {
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
               style={{ flex: 1, fontSize: SIZE.xs, color: colors.amber, fontFamily: fonts.medium, fontWeight: '500', lineHeight: 15.4 }}
             >
-              U-40 has different calibration. Always match syringe type to your protocol.
+              U-40 marks are a different scale. Match the syringe in your hand.
             </Text>
           </View>
         </>
