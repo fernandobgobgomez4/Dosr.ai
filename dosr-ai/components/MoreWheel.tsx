@@ -577,34 +577,8 @@ export function MoreWheelOverlay() {
         )}
       </Animated.View>
 
-      {/* Instruction text below the wheel. Gated on `active` so it vanishes
-          the instant the wheel starts closing — it used to sit at full
-          opacity through the whole close spring, leaving stray gray text on
-          screen for up to half a second after release. */}
-      {active && !hotItem && (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            bottom: insets.bottom + TAB_BAR_VISIBLE + 16,
-            left: 0,
-            right: 0,
-            alignItems: 'center',
-          }}
-        >
-          <Text
-            style={{
-              fontSize: SIZE.xs,
-              color: 'rgba(255,255,255,0.92)',
-              fontWeight: '800',
-              fontFamily: fonts.extrabold,
-              letterSpacing: 2.2,
-            }}
-          >
-            HOLD · DRAG · RELEASE
-          </Text>
-        </View>
-      )}
+      {/* No instruction line (D5, 12-20): a plain tap opens the wheel now (C170), so "HOLD · DRAG · RELEASE"
+          was wrong, and it sat across the Compounds and Lifts wedges. */}
     </View>
   );
 }
