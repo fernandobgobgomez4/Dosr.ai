@@ -40,7 +40,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../lib/ThemeContext';
-import { ACCENTS, DARK_PALETTE, SIZE, SPACE, fonts } from '../lib/theme';
+import { ACCENTS, DARK_PALETTE, DEFAULT_ACCENT, SIZE, SPACE, fonts } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
 import { warmReferralStatus } from './InviteCard';
 import { INVITES_ENABLED } from '../lib/featureFlags';
@@ -277,7 +277,7 @@ export function MoreWheelOverlay() {
   const { colors, accentKey } = useTheme();
   // You wears the user's accent in its Dark shade (the wheel is dark in every look), which only the theme
   // context knows (C190). A Violet accent would match Labs, so You goes neutral then.
-  const tintOf = (it: WheelItem) => (it.accent ? (accentKey === 'violet' ? DARK_PALETTE.mutedHi : ACCENTS[accentKey].hi) : it.c);
+  const tintOf = (it: WheelItem) => (it.accent ? (accentKey === 'violet' ? DARK_PALETTE.mutedHi : (ACCENTS[accentKey] ?? ACCENTS[DEFAULT_ACCENT]).hi) : it.c);
   const { active, hot, close, setHot } = useMoreWheel();
   const go = useWheelGo();
   const { width, height } = useWindowDimensions();
