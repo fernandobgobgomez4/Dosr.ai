@@ -3,16 +3,20 @@
 // a deleted one just goes. Keyed by position + letter, so fixing a typo pops only that letter.
 // The row keeps its height when empty, so the field under it never jumps.
 import React from 'react';
-import { View } from 'react-native';
-import Animated, { Easing, Keyframe } from 'react-native-reanimated';
+import { Platform, View } from 'react-native';
+import Animated, { Easing, FadeIn, Keyframe } from 'react-native-reanimated';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { MOTION } from '../../lib/motion';
 
-const POP = new Keyframe({
-  0: { opacity: 0, transform: [{ translateY: 14 }, { scale: 0.5 }] },
-  100: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }], easing: Easing.out(Easing.back(2.2)) },
-}).duration(MOTION.duration.base);
+// Web gets a plain fade: a custom Keyframe there can throw on unmount (queue #90, see onboarding riseAt).
+const POP =
+  Platform.OS === 'web'
+    ? FadeIn.duration(MOTION.duration.base)
+    : new Keyframe({
+        0: { opacity: 0, transform: [{ translateY: 14 }, { scale: 0.5 }] },
+        100: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }], easing: Easing.out(Easing.back(2.2)) },
+      }).duration(MOTION.duration.base);
 
 const LINE = 36;
 

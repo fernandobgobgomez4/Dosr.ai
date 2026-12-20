@@ -1,7 +1,7 @@
 // Mascot — the DOSR-AI character:
 //   - <Mascot> the red panda, one image per pose
 //   - <MascotProvider> / useMascot() the global pose + speech-bubble channel
-//   - <MascotCorner> the pinned bottom-left fixture
+//   - <MascotCorner> the pinned bottom-right fixture
 //
 // The old SVG jar (faces, the tour's pointing arm and sparkle burst) was deleted in sweep 11-29 #8:
 // nothing had drawn it since the panda took over. `accent`, `lookAt`, `pointAt` and `sparkle` stay
@@ -17,7 +17,7 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { MOTION } from '../lib/motion';
-import { Image, Keyboard, StyleSheet, Text, View } from 'react-native';
+import { Image, Keyboard, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Pressable } from './Pressable';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useCalmMotion, stopLoop } from '../lib/useCalmMotion';
@@ -40,7 +40,7 @@ import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTar
 import { KUMA_ENTRANCE, setKumaCorner, takeKumaLanding } from '../lib/flood';
 import { useTourFlags } from '../lib/tourFlags';
 import { SOCIAL_ENABLED } from '../lib/featureFlags';
-import { fonts, SPACE } from '../lib/theme';
+import { fonts, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { Icon } from './Icon';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
@@ -313,6 +313,9 @@ export function MascotCorner() {
   const pathname = usePathname();
   const tour = useTourFlags();
   const panda = usePanda();
+  // The bubble fills the strip left of him, never wider than its old 240.
+  const { width: windowW } = useWindowDimensions();
+  const bubbleMax = Math.min(240, windowW - CORNER_RIGHT - PANDA_SLOT - SPACE.sm - SPACE.lg);
   // Hidden while the keyboard is up, so he never sits on an input.
   const [keyboard, setKeyboard] = useState(false);
   useEffect(() => {
@@ -467,17 +470,22 @@ export function MascotCorner() {
   return (
     <View style={styles.cornerWrap} pointerEvents="box-none">
       <View style={styles.cornerInner}>
+        {/* E1 (12-19): the bubble sits beside him, in the strip he already stands in, and never takes a
+            tap: it covered the Water / Recover chevron and Surprise me on Learn and ate the tap. Taps
+            pass through it to the screen; it times out on its own, and a tap on him still dismisses it
+            or opens the vault on "Tap me" news. */}
         {bubble && (
-          <Animated.View entering={FadeIn.duration(MOTION.duration.nav)} exiting={FadeOut.duration(MOTION.duration.fast)}>
-            <Pressable
-              onPress={() => (bubble.text === NEWS_LINE ? onTap() : dismissBubble())}
-              style={[styles.bubble, { backgroundColor: colors.card, borderColor: colors.emLine }]}
-            >
-              <Text style={[styles.bubbleText, { color: colors.text }]}>{bubble.text}</Text>
-              <View
-                style={[styles.bubbleTail, { backgroundColor: colors.card, borderColor: colors.emLine }]}
-              />
-            </Pressable>
+          <Animated.View
+            pointerEvents="none"
+            entering={FadeIn.duration(MOTION.duration.nav)}
+            exiting={FadeOut.duration(MOTION.duration.fast)}
+            accessibilityLiveRegion="polite"
+            style={[styles.bubble, { maxWidth: bubbleMax, backgroundColor: colors.card, borderColor: colors.emLine }]}
+          >
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={BUBBLE_LINES} style={[styles.bubbleText, { color: colors.text }]}>
+              {bubble.text}
+            </Text>
+            <View style={[styles.bubbleTail, { backgroundColor: colors.card, borderColor: colors.emLine }]} />
           </Animated.View>
         )}
         <Animated.View style={[{ transformOrigin: 'bottom right' }, landStyle]}>
@@ -517,6 +525,12 @@ export function MascotCorner() {
   );
 }
 
+// The corner's right inset and the room his peek takes (Panda PEEK_W 84), for the bubble's width.
+const CORNER_RIGHT = 10;
+const PANDA_SLOT = 84;
+// Room for the longest line (the PR and first-session lines) at the text-size cap, like KumaGuide's bubble.
+const BUBBLE_LINES = 4;
+
 const styles = StyleSheet.create({
   // Outer wrapper spans the full screen; pointerEvents=box-none lets the empty
   // area pass touches through to the screen underneath — only the mascot button
@@ -529,13 +543,16 @@ const styles = StyleSheet.create({
     bottom: 0,
     zIndex: 20,
   },
-  // Bottom-right, peeking over the tab bar: the screen area ends at its top edge.
+  // Bottom-right, peeking over the tab bar: the screen area ends at its top edge. A row (E1): the
+  // bubble sits to his left, level with his head, instead of stacked above him over the screen. Both
+  // sit on the bottom edge, so a tall bubble grows upward and he never lifts off the tab bar.
   cornerInner: {
     position: 'absolute',
-    right: 10,
+    right: CORNER_RIGHT,
     bottom: 0,
+    flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 8,
+    gap: SPACE.sm,
   },
   // Bubble + tail colors come from the theme at render time (colors.card), so
   // the chat bubble follows accent/theme changes instead of a baked-in hex.
@@ -544,8 +561,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 13,
     paddingHorizontal: 12,
-    paddingTop: SPACE.sm,
-    paddingBottom: SPACE.md,
+    paddingVertical: SPACE.sm,
+    // Lifts a one- or two-line bubble to his face (his peek is 80 tall); taller ones grow upward.
+    marginBottom: SPACE.lg,
   },
   bubbleText: {
     fontSize: 11.5,
@@ -553,14 +571,15 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     fontFamily: fonts.medium,
   },
+  // Points right, at him.
   bubbleTail: {
     position: 'absolute',
-    bottom: -5,
-    right: 34,
+    right: -6,
+    bottom: SPACE.md,
     width: 10,
     height: 10,
     borderRightWidth: 1,
-    borderBottomWidth: 1,
+    borderTopWidth: 1,
     transform: [{ rotate: '45deg' }],
   },
   // "Tap to talk": top-right of the panda, like a message badge on an app icon.
