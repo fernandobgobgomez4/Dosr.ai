@@ -73,13 +73,13 @@ import { HandNudges } from '../../components/home/HandNudges';
 import { HandTeach } from '../../components/home/HandTeach';
 import { plateOf } from '../../components/home/HandFaces';
 import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
-import { TodayPlan, todayPlan } from '../../components/home/TodayPlan';
+import { TodayPlan } from '../../components/home/TodayPlan';
 import { LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
 import { GymStartSheet } from '../../components/gym/GymStartSheet';
 import { cardioMinutesOn } from '../../lib/cardio';
 import { useGymToday } from '../../components/gym/GymMode';
 import { closeSummary, gymState, minimizeGym, openGym, useGymBusy } from '../../lib/gymSession';
-import { DAY_SHORT, dayName as planDayName, daysToNextLift, lastTop, liftsFor, repeatSession } from '../../lib/gymPlan';
+import { dayName as planDayName, lastTop, repeatSession } from '../../lib/gymPlan';
 import { firstPlanLift } from '../../lib/liftAnim';
 import { WaterLite } from '../../components/home/lite/WaterLite';
 import { usePour } from '../../components/water/pour';
@@ -358,8 +358,8 @@ export default function HomeScreen() {
   // Home's "Set how often" ask (a compound on the stack with no schedule, nothing due).
   const howOftenAsk = !next && scheduled.length === 0 && !noStack && !cameWithoutCompounds && !!unschedFirst;
   // Day-1 Home, option B (first-run inspection #3): in week 1 the question never sits in the headline.
-  // Before the first log it waits; after it, Next up asks it as step 2. If the guide is hidden,
-  // the headline asks again, so the question is never lost.
+  // Before the first log it waits; after it, Next up asks it as step 2. Past the guide (or hidden),
+  // Next up carries a "Set how often" link (E8), so the question is never lost.
   // The week-1 guide's Hide (his 11-29 call): gentle, never stuck on screen. Hide = gone until
   // tomorrow; it comes back at most once a day; the second Hide keeps it off for the rest of
   // week 1. Per account. Hidden, Next up is its plain self (the Hand's lit card stays).
@@ -640,7 +640,7 @@ export default function HomeScreen() {
   const firstLogMoment = firstDay === 1 && !firstLogDone;
   const handParts: HandPart[] = [];
   // Today is an off weekday in their gym plan (one rule in useGymToday, shared by the K card and
-  // Today's plan). Not while the first-week guide is asking a lifter for their first lift.
+  // the Today line). Not while the first-week guide is asking a lifter for their first lift.
   const liftRest = gymToday.rest && !(showGuide && !firstLogDone && firstKey === 'lift');
   // The Ace stays in the hand whenever there's a stack (Alex 1.0.5: it vanished the day after a
   // shot, so a weekly user lost the one-tap way in). Nothing due today = a "Rest" card, goal 0,
@@ -661,7 +661,7 @@ export default function HomeScreen() {
   const waterStep = water.plan.buttons?.length ? Math.min(...water.plan.buttons.map((b) => b.oz).filter((x) => x > 0)) || 8 : 8;
   // Day 8 on, the food and water cards follow "here for" the way the dose and lift cards do
   // (Fernando 12-03): someone who didn't pick Nutrition and doesn't use it (no targets, no food
-  // or water history) isn't dealt Q and J. One rule, shared with the Today's plan strip.
+  // or water history) isn't dealt Q and J.
   const usesNutrition = profile.focus.includes('food') || hasTargets || (allFood?.length ?? 0) > 0 || (water.history?.length ?? 0) > 0;
   const skipsNutrition = !inFirstWeek && profile.focus.length > 0 && !usesNutrition
     && water.totalOz === 0 && !(allFood || []).some((l) => l.date === todayStr);
@@ -850,6 +850,12 @@ export default function HomeScreen() {
   } else if (showGuide && !gymToday.live) {
     nextUp = { ...nextUp, kicker: `Day ${firstDay} of 7 · ${nextUp.key ? 'next up' : 'all in'}` };
   }
+  // E8: outside the guide, the how-often ask rides on Next up as its quiet link (it used to be a
+  // footnote under Today's plan). holdHowOften covers the guide, so the two never both ask.
+  if (!guideAlt && !gymToday.live && howOftenAsk && !holdHowOften && unschedFirst) {
+    const c = unschedFirst.compound;
+    guideAlt = { label: `Set how often for ${c}`, onPress: () => setHowOftenOpen(true) };
+  }
   // ── Due words on the cards (D2, his C158 = L, 12-19) ──────────────────────────
   // What's due right now takes the card's label line and stands out there (TodayHand DueWord). Two words
   // fit a card ("Lunch now", "Push day"); a long name goes alone ("Breakfast").
@@ -979,67 +985,6 @@ export default function HomeScreen() {
   }
   const guideLessonId = showGuide && firstDay ? lessonFor(firstDay, profile.focus, stackPin) : null;
 
-  // ── Today's plan, the scoreline (lab G6E2evRHENbqe6hJxn4nLL, his T2 pick 12-03) ─────────────
-  // Only the pillars they run: what they came for, or what they already track (an account from
-  // before onboarding asked). Water rides with Nutrition ("Macros, water" is one pick).
-  const runsFood = usesNutrition;
-  // Day 1 before the first log keeps one next step (option B): the strip's links wait, except
-  // "Set how often", which replaces the greeting's old button (his call 12-03: the ask once).
-  const planLinks = !firstLogMoment;
-  // The "Start here" card below asks for the stack itself.
-  const startHereCard = !inFirstWeek && !cameWithoutCompounds && noStack;
-  const planDay = gymToday.day;
-  // "Legs Mon": the day type served next and the weekday it falls on.
-  const restIn = liftRest ? daysToNextLift(gymPlan) : null;
-  const liftRestNext = (() => {
-    if (restIn == null || !planDay) return null;
-    const t = new Date();
-    const on = new Date(t.getFullYear(), t.getMonth(), t.getDate() + restIn).toLocaleDateString(undefined, { weekday: 'short' });
-    return `${DAY_SHORT[planDay] ?? planDayName(gymPlan, planDay)} ${on}`;
-  })();
-  const todaysPlan = todayPlan({
-    dose: {
-      runs: !noStack || profile.focus.includes('cmpd'),
-      noStack,
-      due: scheduled,
-      pending: pendingScheduled,
-      loggedOf: (c) => loggedTodayCount.get(normName(c)) ?? 0,
-      unscheduled: unschedFirst?.compound ?? null,
-      stackLink: planLinks && !startHereCard ? { label: 'Add your stack', onPress: goStacks } : null,
-      howOftenLink: howOftenAsk && !holdHowOften ? { label: 'Set how often', onPress: () => setHowOftenOpen(true) } : null,
-    },
-    lift: {
-      runs: liftSessions.length > 0 || profile.focus.includes('lift') || gymToday.live,
-      rest: liftRest,
-      restNext: liftRestNext,
-      day: planDay ? DAY_SHORT[planDay] ?? planDayName(gymPlan, planDay) : null,
-      lifts: gymToday.lifts.length,
-      done: gymToday.doneIds.length,
-      sets: planDay ? liftsFor(gymPlan, planDay).filter((p) => gymToday.lifts.includes(p.exerciseId)).reduce((t, p) => t + p.sets, 0) : 0,
-      ended: gymToday.endedToday,
-      planLink: planLinks ? { label: 'Set your split', onPress: () => router.push('/more/lifts' as never) } : null,
-    },
-    food: {
-      runs: runsFood,
-      hasTargets,
-      cal: targets.cal,
-      p: targets.p,
-      eatenCal: eaten.cal,
-      eatenP: eaten.p,
-      link: planLinks ? { label: 'Set targets', onPress: () => router.push('/more/nutrition-onboarding' as never) } : null,
-    },
-    water: {
-      runs: runsFood,
-      // The 64 oz starter (no weight) is the app's number, not theirs: a link, like food (his call 12-03).
-      set: water.plan.goalMode === 'manual' || water.auto.fromWeight,
-      goalOz: water.goalOz,
-      totalOz: water.totalOz,
-      units: water.plan.units,
-      why: water.plan.goalMode === 'manual' ? 'your goal' : water.trainingToday ? 'training day' : 'from weight',
-      link: planLinks ? { label: 'Set your water goal', onPress: () => router.push('/more/water-settings' as never) } : null,
-    },
-  });
-
   // The lit card: their first pillar's until the first log, then whatever Next up points at.
   const litKey: HandKey | null = !inFirstWeek ? null : !firstLogDone ? firstKey : (nextUp.key ?? null);
   const lit: HandLit | null =
@@ -1143,7 +1088,7 @@ export default function HomeScreen() {
           >
             {line}
           </Text>
-          {/* "Set how often" lives in Today's plan below now (his call 12-03): asked once, never twice. */}
+          {/* "Set how often" rides on Next up's link (E8; the guide's step 2 in week 1): asked once, never twice. */}
         </Animated.View>
 
         {profileReady && <HandNudges parts={handParts} gymLive={gymToday.live} sealed={sealed.includes(todayStr)} />}
@@ -1158,7 +1103,7 @@ export default function HomeScreen() {
           litMeasure={litMeasureRef}
         />}
         {/* C196 (12-20): Today asks, one quiet line under the Hand. */}
-        {profileReady && <TodayPlan cols={todaysPlan.cols} />}
+        {profileReady && <TodayPlan parts={handParts} />}
         {profileReady && handParts.length > 0 && <HandTeach keys={handParts.map((p) => p.key)} />}
 
         {/* Not for someone who didn't come for compounds, even in week 1 (audit 11-18 #4). */}
@@ -1171,7 +1116,7 @@ export default function HomeScreen() {
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.mutedHi, marginTop: SPACE.sm }}>
               The compounds you run, and when. Add one and your Ace joins the hand.
             </Text>
-            {/* The kit button and a quiet 44 pt link, like TodayPlan's (L2 H2). */}
+            {/* The kit button and a quiet 44 pt link (L2 H2). */}
             <Btn kind="color" color={handColor.dose} textColor={inkOn(handColor.dose)} size="xl" lines={1} style={{ marginTop: SPACE.lg }} onPress={goStacks} label="Add a stack" />
             <View style={{ marginTop: SPACE.xs }}>
               <Pressable onPress={() => openLog(null)} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
