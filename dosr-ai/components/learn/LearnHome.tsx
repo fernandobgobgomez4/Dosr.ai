@@ -30,6 +30,7 @@ import { foundYou } from '../../lib/learn/triggers';
 import { useProfile, type Pillar } from '../../lib/profile';
 import type { Lesson } from '../../lib/learn/types';
 import { FirstOpenAsk } from '../FirstOpenAsk';
+import { KUMA_LANE } from '../Panda';
 
 const OPEN_PATHS = PATHS.filter((p) => !p.held);
 
@@ -126,7 +127,10 @@ export function LearnHome() {
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: 130 /* own geometry: scroll-end clearance */, gap: SPACE.md }}
+        // D2 (1.1.2): the list ends above Kuma's lane, as Home's does (E3 #96), so he never sits on Surprise me
+        // or a deck's chevron. The lane is the scroll-end clearance the old 130 pt padding gave.
+        style={{ marginBottom: KUMA_LANE }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: SPACE.xl, gap: SPACE.md }}
         showsVerticalScrollIndicator={false}
       >
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md }}>

@@ -266,6 +266,9 @@ export default function HomeScreen() {
     const custom = (customCompounds || []) as { name: string; cat?: string }[];
     const glp1Ask = isGlp1Name(dose.peptide, custom) && inGlp1CheckinWindow(doses || [], custom);
     const later = () => {
+      // Held (Next up's one-tap): the Undo toast was the log's notice, so Day complete waits for the
+      // window to close and an undone dose never leaves it showing (D2, 1.1.2).
+      if (hold && willCompleteDay) celebrate({ level: 'ring', title: 'Day complete', body: 'All scheduled doses logged' });
       // Their first dose ever: the Pro sheet, once, after the toast has run.
       const paywallComing = showFirstDosePaywall();
       // GLP-1 mode: a one-tap check-in for the first 4 weeks, after Log Dose has closed. Never stacked on
@@ -292,11 +295,14 @@ export default function HomeScreen() {
 
     // Log confirmation. Milestones (day complete, then first dose of the day)
     // get Ring → Shutter; every other dose gets the Shutter. Either fires the
-    // success haptic as the logo completes.
+    // success haptic as the logo completes. Held (one-tap): none at the tap, one notice per tap (D2).
     const doseLine = [`${dose.amount ?? ''}${dose.unit ?? ''}`.trim(), dose.peptide]
       .filter(Boolean)
       .join(' · ');
-    if (willCompleteDay) {
+    if (hold) {
+      // The Undo toast says it and the haptic marks the tap (the shutter used to); Day complete runs from later().
+      haptic('success');
+    } else if (willCompleteDay) {
       celebrate({ level: 'ring', title: 'Day complete', body: 'All scheduled doses logged' });
     } else if (willBeFirstToday) {
       celebrate({ level: 'ring', title: 'First dose logged', body: doseLine || 'Streak alive for today' });

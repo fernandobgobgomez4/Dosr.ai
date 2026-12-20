@@ -15,7 +15,7 @@ import { MOTION } from '../lib/motion';
 import { AccessibilityInfo, Modal, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Extrapolation, FadeInDown, FadeOutDown, interpolate, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { usePathname } from 'expo-router';
+import { useBottomChromeHidden } from './Mascot';
 import Svg, { Circle } from 'react-native-svg';
 import { Pressable } from './Pressable';
 import { Icon } from './Icon';
@@ -191,7 +191,7 @@ export function UndoHost() {
   return <UndoToast key={u.id} label={u.label} />;
 }
 
-// D4 (12-19): on Home, Kuma peeks in the bottom-right corner at the toast's height, so the toast keeps
+// D4 (12-19; every screen he shows on since D2): Kuma peeks in the bottom-right corner at the toast's height, so the toast keeps
 // left of his whole footprint: his peek (Panda.tsx PEEK_W, 84) plus the corner's inset from the edge
 // (Mascot.tsx cornerInner right: 10), plus a gap. A width, so not E3's KUMA_LANE (that's his strip's
 // height above the tab bar). His ~2 s pop reactions are wider than the peek and can still meet it.
@@ -205,7 +205,9 @@ function UndoToast({ label }: { label: string }) {
   const rest = useRest();
   const gymLive = useGymLive();
   const lift = rest || gymLive ? 64 : 0;
-  const onHome = usePathname() === '/';
+  // Kuma's corner shows on every screen but the ones that hide him (pinned bottom bars, full-screen flows,
+  // the keyboard): wherever he is, the toast keeps left of him, not only on Home (D2, 1.1.2).
+  const kumaHere = !useBottomChromeHidden();
   const left = useSharedValue(1);
   useEffect(() => {
     left.value = withTiming(0, { duration: UNDO_MS, easing: Easing.linear });
@@ -213,7 +215,7 @@ function UndoToast({ label }: { label: string }) {
   }, [left, label]);
   const ring = useAnimatedProps(() => ({ strokeDashoffset: LEN * (1 - left.value) }));
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: SPACE.md, right: onHome ? KUMA_CLEAR : SPACE.md, bottom: insets.bottom + 84 + lift, alignItems: 'center' }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: SPACE.md, right: kumaHere ? KUMA_CLEAR : SPACE.md, bottom: insets.bottom + 84 + lift, alignItems: 'center' }}>
       <Animated.View
         entering={FadeInDown.duration(MOTION.duration.nav).easing(EASE)}
         exiting={FadeOutDown.duration(MOTION.duration.fast)}
