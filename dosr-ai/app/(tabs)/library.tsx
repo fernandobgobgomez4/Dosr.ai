@@ -105,8 +105,8 @@ function riskColors(risk: string, colors: any) {
   return { bg: colors.greenDim, fg: colors.green, line: colors.greenLine };
 }
 
-// Merges COMPOUND_DETAILS with fallbacks so every compound renders the full
-// template. Mirrors the web build's getCompoundDetail (App.jsx.txt:13038);
+// Merges COMPOUND_DETAILS with the compound's own fields. No filler (C185, his yes 12-20): a section with
+// nothing real behind it returns empty and DetailView hides it, rather than bullets like "see Mechanism". Mirrors the web build's getCompoundDetail (App.jsx.txt:13038);
 // CLASS_MECHANISMS isn't in the project, so the chain is det → compound.mech →
 // generic.
 function resolveDetail(c: Compound) {
@@ -120,23 +120,13 @@ function resolveDetail(c: Compound) {
       ? typeof c.mech === 'string'
         ? c.mech.trim()
         : ''
-      : det?.mechanism ||
-        c.mech ||
-        `${c.cls} — detailed mechanism not yet catalogued. Class indicates general action.`,
+      : det?.mechanism || c.mech || '',
     benefits: c.custom
       ? ([] as string[])
-      : det?.benefits || [
-          'Effects depend on individual response, dose, and stack context',
-          'See description above for primary research uses',
-          'Class-specific behavior: see Mechanism section',
-        ],
+      : det?.benefits || [],
     sideEffects: c.custom
       ? ([] as string[])
-      : det?.sideEffects || [
-          'Side-effect profile varies by dose and duration',
-          'Refer to primary literature for compound-specific adverse events',
-          'Discontinue and consult a clinician if unexpected symptoms appear',
-        ],
+      : det?.sideEffects || [],
     studies: det?.studies || [],
   };
 }
@@ -680,13 +670,12 @@ export function DetailView({
           </View>
         </View>
 
-        {/* Description. A custom with no notes shows nothing (C7 #34): the custom
-            note below already says only what they entered is shown. */}
-        {(!compound.custom || !!compound.desc) && (
+        {/* Description, only when there is one: no "not yet catalogued" line (C185 / L2 B3). */}
+        {!!compound.desc && (
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             style={{ fontSize: SIZE.sm, color: colors.text, lineHeight: 20.6, fontFamily: fonts.regular }}
           >
-            {compound.desc || 'Description not yet catalogued for this compound.'}
+            {compound.desc}
           </Text>
         )}
 
@@ -1043,9 +1032,7 @@ export function DetailView({
                   letterSpacing: -0.05,
                 }}
               >
-                This is your custom compound. Only the details you entered are shown — DOSR-AI has no
-                catalogue data for it, so mechanism, dosing and effects stay blank unless you add
-                them.
+                Your own compound. Only what you entered shows.
               </Text>
             </View>
             <Pressable
