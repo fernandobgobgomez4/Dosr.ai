@@ -8,7 +8,7 @@ import { Pressable } from '../Pressable';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeContext';
 import { heroGlow } from '../../lib/depth';
-import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { Icon } from '../Icon';
 import { Sparkline } from './Sparkline';
 import { roundWeight } from '../../lib/plates';
@@ -59,11 +59,13 @@ export function ThisWeekHero({
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: SPACE.md }}>
         <View style={{ flexShrink: 1 }}>
           <Text style={kicker}>This week</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs, marginTop: SPACE.sm }}>
-            <Text style={{ fontSize: 34 /* own geometry: shares the row with the fixed 12-week grid */, lineHeight: 38, color: colors.white, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -1.2 }}>
+          {/* D10: at 375 pt the 12-week grid leaves ~147 pt here, so "lb moved" wraps under a big total instead of
+              running into the grid; the total itself stays one line and shrinks if it still can't fit. */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: SPACE.xs, marginTop: SPACE.sm }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 34 /* own geometry: shares the row with the fixed 12-week grid */, lineHeight: 38, color: colors.ink, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -1.2 }}>
               {num(toDisplay(week.volume))}
             </Text>
-            <Text style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>{unit} moved</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.mono }}>{unit} moved</Text>
           </View>
           <Text style={{ fontSize: SIZE.xs, color: colors.text, marginTop: SPACE.xs, fontFamily: fonts.regular }}>
             {week.days === 0
