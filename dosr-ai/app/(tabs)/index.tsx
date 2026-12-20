@@ -1111,7 +1111,7 @@ export default function HomeScreen() {
         // strip), and ends with Kuma's lane of room, so the last control (Log water) always scrolls clear
         // of him; while it scrolls he tucks away (lib/kumaTuck). Same rule as every tab.
         style={{ marginBottom: SPACE.xl }}
-        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: KUMA_LANE, gap: SPACE.lg }}
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: KUMA_LANE, gap: SPACE.md /* sections 12 apart (C184, L2) */ }}
         showsVerticalScrollIndicator={false}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>

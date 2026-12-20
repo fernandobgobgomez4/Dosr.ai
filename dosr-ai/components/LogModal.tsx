@@ -18,7 +18,7 @@ import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from './SheetDrag';
 import { KeyboardRoom, SheetKeyboard } from './SheetKeyboard';
 import { PartScope, useNeutralTheme, useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SHEET_FOOT, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
 import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
 import { useRouter } from 'expo-router';
 import { goTab } from '../lib/navigation';
@@ -1128,7 +1128,7 @@ function LogModalInner({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end' }, // + colors.scrim where it renders (E9)
-  sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 28 /* own geometry: scroll-end clearance */ },
+  sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: SHEET_FOOT },
   // Picker and map: a tall sheet so search stays pinned at the top and a long
   // list of compounds is visible above the keyboard (SheetKeyboard lifts it
   // clear).

@@ -12,7 +12,7 @@ import Animated, { Extrapolation, interpolate, useAnimatedStyle, useReducedMotio
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SHEET_FOOT, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useKit, BOLD } from '../nutrition/kit';
 import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { KeyboardRoom, SheetKeyboard } from '../SheetKeyboard';
@@ -94,10 +94,10 @@ export function LiteSheet({
               </Pressable>
             </View>
           </SheetGrip>
-          <SheetScroll drag={drag} scrollRef={scrollRef} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }}>
+          <SheetScroll drag={drag} scrollRef={scrollRef} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: footer ? SPACE.md : SHEET_FOOT, gap: SPACE.md }}>
             {children}
           </SheetScroll>
-          {footer ? <View style={{ paddingHorizontal: SPACE.lg, paddingBottom: 30 /* own geometry: scroll-end clearance */, paddingTop: SPACE.sm, gap: SPACE.sm }}>{footer}</View> : <View style={{ height: 0 }} />}
+          {footer ? <View style={{ paddingHorizontal: SPACE.lg, paddingBottom: SHEET_FOOT, paddingTop: SPACE.sm, gap: SPACE.sm }}>{footer}</View> : <View style={{ height: 0 }} />}
         </Animated.View>
         </KeyboardRoom>
       </SheetKeyboard>

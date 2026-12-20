@@ -26,7 +26,7 @@ import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { Pressable, type PressFeel } from '../Pressable';
 import { Icon } from '../Icon';
 import { useNeutralTheme, useTheme } from '../../lib/ThemeContext';
-import { KIT_DARK, RADIUS, SIZE, SPACE, THEMES, fonts, isPaperLook, livePalette, waterColor, waterEdge } from '../../lib/theme';
+import { KIT_DARK, RADIUS, SHEET_FOOT, SIZE, SPACE, THEMES, fonts, isPaperLook, livePalette, waterColor, waterEdge } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { MACROS, type Macro } from '../../lib/nutritionPlan';
 
@@ -813,15 +813,15 @@ export function Sheet({
             {backdrop ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, overflow: 'hidden' }}>{backdrop}</View> : null}
             <SheetGrip drag={drag} color={k.line} />
             {scroll ? (
-              <SheetScroll drag={drag} contentContainerStyle={{ paddingTop: SPACE.sm, paddingHorizontal: 20 /* own geometry: screen gutter 20 */, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
+              <SheetScroll drag={drag} contentContainerStyle={{ paddingTop: SPACE.sm, paddingHorizontal: SPACE.lg, paddingBottom: footer ? SPACE.md : SHEET_FOOT, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
                 {children}
               </SheetScroll>
             ) : (
               <GestureDetector gesture={drag.grip}>
-                <View collapsable={false} style={{ paddingTop: SPACE.sm, paddingHorizontal: 20 /* own geometry: screen gutter 20 */, paddingBottom: footer ? SPACE.md : 34, gap: SPACE.md }}>{children}</View>
+                <View collapsable={false} style={{ paddingTop: SPACE.sm, paddingHorizontal: SPACE.lg, paddingBottom: footer ? SPACE.md : SHEET_FOOT, gap: SPACE.md }}>{children}</View>
               </GestureDetector>
             )}
-            {footer ? <View style={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 34 /* own geometry: scroll-end clearance */, paddingTop: SPACE.xs, gap: SPACE.sm }}>{footer}</View> : null}
+            {footer ? <View style={{ paddingHorizontal: SPACE.lg, paddingBottom: SHEET_FOOT, paddingTop: SPACE.xs, gap: SPACE.sm }}>{footer}</View> : null}
           </KeyboardRoom>
         </View>
       </SheetKeyboard>

@@ -128,6 +128,8 @@ export const TYPE = {
 
 // Spacing scale — pick from these instead of inventing one-off gaps.
 export const SPACE = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;
+/** Every bottom sheet's last gap, above the home indicator (D6, L2: it was 28, 30 or 34 by sheet). xl + sm. */
+export const SHEET_FOOT = SPACE.xl + SPACE.sm;
 
 // Corner shapes (Fernando 11-18): four shapes plus one for sheet tops. Bars and dots under 6 px
 // keep their own geometry. The existing ~1,500 radii move onto these in the 1.0.7 sweep;
