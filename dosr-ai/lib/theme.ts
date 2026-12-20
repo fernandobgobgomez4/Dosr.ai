@@ -389,6 +389,11 @@ const PAPER_PART_OF: Partial<Record<AccentKey, string>> = {
 /** A part colour used as a FILL under ink (D5 batch 0). Lift's text red can't carry white (3.8:1), so its
  *  fills stay Crimson's hi #dc2626: white on it is 4.8:1, and onPartColor keeps white-on-red (C1 #15). */
 export const partFill = (color: string) => (color === C.red ? ACCENTS.rose.hi : color);
+/** `a` with `t` (0..1) of `b` mixed in, both #rrggbb: a surface tinted by its part's colour (C183). */
+export function mixColor(a: string, b: string, t: number): string {
+  const ch = (x: string, i: number) => parseInt(x.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2].map((i) => Math.round(ch(a, i) * (1 - t) + ch(b, i) * t).toString(16).padStart(2, '0')).join('')}`;
+}
 
 /** Text on a part-colour fill, by contrast (E9): Dark's ink on every look but Paper (dark ink on each part,
  *  white on Crimson's fill, as before), white on Paper's dark part colours. */
