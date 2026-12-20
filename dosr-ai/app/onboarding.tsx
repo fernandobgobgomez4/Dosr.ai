@@ -661,6 +661,47 @@ export default function Onboarding() {
     [direction, eats, bodyDemo, goalWeightKg],
   );
   const planTargets = useMemo(() => (foodPlan ? dayTargets(foodPlan, bodyDemo, nutritionGoals) : null), [foodPlan, bodyDemo, nutritionGoals]);
+  // E6 (12-20): what the save will really leave them with. Signed in with targets of their own, those
+  // are kept (never overwritten, see save), so the Food card and Building show them, not the new plan's:
+  // no screen says one number while the app saves another. Signed out (or no targets yet), the plan's.
+  // The save freezes its choice (keptAtSave): once a new user's plan is written they "have targets" too,
+  // and the done screen must not flip to reading it as kept.
+  const [keptAtSave, setKeptAtSave] = useState<boolean | null>(null);
+  const keepsOwn = keptAtSave ?? !!(planTargets && localId && hadTargets);
+  // The plan they keep, read lightly (not useNutrition: the questions never run the data hooks), and
+  // its targets as they'll stand AFTER the save: the save still writes this run's body (and activity)
+  // and fills a missing goal weight (E23 + the profile copy), so a body-mode plan's number moves with them.
+  const [storedFoodPlan] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, localId), NUTRITION_DEFAULT_PLAN);
+  const keptGoalKg = storedFoodPlan.goalWeightKg ?? goalWeightKg ?? null;
+  const keptTargets = useMemo(
+    () => dayTargets({ ...storedFoodPlan, goalWeightKg: keptGoalKg }, bodyDemo ?? demographics, nutritionGoals),
+    [storedFoodPlan, keptGoalKg, bodyDemo, demographics, nutritionGoals],
+  );
+  const shownTargets = planTargets && keepsOwn ? keptTargets : planTargets;
+  // A kept plan's own goal weight is never overwritten, so a different one typed here isn't promised.
+  const keptGoalDiffers = keepsOwn && storedFoodPlan.goalWeightKg != null && goalWeightKg != null && Math.abs(storedFoodPlan.goalWeightKg - goalWeightKg) > 0.25;
+  // The kept plan's goal weight in their unit, for Building's Goal row when it isn't the one typed here.
+  const keptGoalShown = keptGoalDiffers && storedFoodPlan.goalWeightKg != null ? Math.round(metric ? storedFoodPlan.goalWeightKg : storedFoodPlan.goalWeightKg * 2.20462) : null;
+  // A kept body plan on another phase (say a bulk while they now say lose fat) runs its own phase, so the
+  // goal line isn't promised over it.
+  const keptPhaseOff = keepsOwn && storedFoodPlan.mode === 'body' && !!direction && storedFoodPlan.phase !== PHASE_OF[direction];
+  // ...and Building names the goal that plan really runs, so its calories read right.
+  const keptGoalName: GoalDirection | undefined = !keptPhaseOff ? undefined
+    : storedFoodPlan.phase === 'bulk' ? 'muscle' : (Object.keys(PHASE_OF) as GoalDirection[]).find((d) => PHASE_OF[d] === storedFoodPlan.phase);
+  // E6, the same rule for the other rows (each mirrors its line in save). Lift: a Gym Mode plan they
+  // shaped is kept, so its day count is what they'll get. Dose: an existing Stack 1 is kept, not
+  // replaced, so its compounds are the stack. Water: a goal they set by hand is kept over the auto one.
+  // The save replaces the plan only when days are picked and the plan isn't one they shaped; every
+  // other plan stays. A kept plan counts its days only when its days were chosen (daysChosen, the rule
+  // PlanStrip, hasRestDays and the closet use): the app's own default plan is none.
+  const replacesPlan = trainingDays.length > 0 && (!localId || isUntouched(gymPlan));
+  const liftKept = !replacesPlan;
+  // Signed out, a plan left by an earlier killed run is never carried to the account, so it isn't shown.
+  const shownLiftDays = replacesPlan ? trainingDays.length : localId && gymPlan.daysChosen ? gymPlan.days.filter(Boolean).length : 0;
+  const stack1 = localId ? protocols.find((p) => p.name === 'Stack 1') : undefined;
+  const shownStack = stack1 ? stack1.items.map((i) => i.compound) : stack;
+  const keptStackShows = !!stack1 && stack1.items.length > 0;
+  const waterManual = water.plan.goalMode === 'manual';
 
   // ── Save (entering the last screen) and leave ──────────────────────────────
   // Which bucket the plan was saved into: '' = signed out (lib/signedOutPlan.ts), else the account.
@@ -707,6 +748,7 @@ export default function Onboarding() {
     // Their food targets, from the plan (replaces the 9-screen builder in onboarding, 12-05). Written
     // as the builder's savePlan does (plan + the synced goals), minus the "builder done" flag, so
     // Food still offers "Fine-tune your meals". Targets they already have are left alone.
+    setKeptAtSave(!!(foodPlan && planTargets) && !fresh && hadTargets);
     if (foodPlan && planTargets && (fresh || !hadTargets)) {
       updatePersistentValue<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, localId), () => foodPlan, NUTRITION_DEFAULT_PLAN);
       setNutritionGoals((g) => ({ ...g, cal: planTargets.cal, p: planTargets.p, c: planTargets.c, f: planTargets.f }));
@@ -982,7 +1024,8 @@ export default function Onboarding() {
   // The lead card (and the button's colour), START HERE: compounds → Dose, lose fat → Food, else
   // Lift (focusOf orders them that way). <TheDeal> below holds the data hooks, so the questions never run them.
   const partColor = handColors(accentKey);
-  const firstKey: HandKey = firstKeyOf(lead);
+  // E6: no lift days after the save → the lead moves on (to Food) instead of a Lift card that says none.
+  const firstKey: HandKey = firstKeyOf(shownLiftDays ? lead : lead.filter((p) => p !== 'lift').length ? lead.filter((p) => p !== 'lift') : ['food']);
 
   // ── Shared bits ────────────────────────────────────────────────────────────
   // Regular Geist on the type ladder, sentence case, no small mono labels (his 12-17 call: they read "ancient").
@@ -1084,13 +1127,13 @@ export default function Onboarding() {
       key, label, n: face ? 1 : 0, goal: off ? 0 : 1, done: !!face, pips: 1, filled: face ? 1 : 0, onTap: noop, onHold: noop, ...(face ? { face } : {}),
     });
     const parts: HandPart[] = [
-      card('dose', 'Dose', doseAnswer === 'no' ? null : doses ? (stack.length ? (stack.length > 1 ? `${stack.length} picked` : stack[0]) : 'Yes') : null, doseAnswer === 'no'),
-      card('lift', 'Lift', daysPick && (daysPick !== 'pick' || days.length > 0 || has('week')) ? (days.length ? `${days.length} days` : 'None yet') : null),
-      card('food', 'Food', planTargets && order(step) > order('sex') ? `${planTargets.cal.toLocaleString()} kcal` : direction ? GOAL_NAME[direction] : null),
-      card('water', 'Water', weight && weightKg ? fmtWater(autoGoal(weightKg, false).base, waterUnits) : null),
+      card('dose', 'Dose', doseAnswer === 'no' && !keptStackShows ? null : doses || (doseAnswer === 'no' && keptStackShows) ? (shownStack.length ? (shownStack.length > 1 ? `${shownStack.length} picked` : shownStack[0]) : 'Yes') : null, doseAnswer === 'no' && !keptStackShows),
+      card('lift', 'Lift', daysPick && (daysPick !== 'pick' || days.length > 0 || has('week')) ? ((liftKept ? shownLiftDays : days.length) ? `${liftKept ? shownLiftDays : days.length} days` : 'None yet') : null),
+      card('food', 'Food', shownTargets && order(step) > order('sex') ? `${shownTargets.cal.toLocaleString()} kcal` : direction ? GOAL_NAME[direction] : null),
+      card('water', 'Water', waterManual || (weight && weightKg) ? fmtWater(waterManual ? (water.plan.restOz ?? water.plan.manualOz) : autoGoal(weightKg, false).base, waterUnits) : null),
     ];
     return (
-      <View style={s.soFar} accessible accessibilityLabel={`Your plan so far: ${parts.map((p) => `${p.label} ${p.face ?? (p.key === 'dose' && doseAnswer === 'no' ? 'off' : 'not set')}`).join(', ')}`}>
+      <View style={s.soFar} accessible accessibilityLabel={`Your plan so far: ${parts.map((p) => `${p.label} ${p.face ?? (p.key === 'dose' && doseAnswer === 'no' && !keptStackShows ? 'off' : 'not set')}`).join(', ')}`}>
         <TodayHand parts={parts} day={0} intro />
       </View>
     );
@@ -1497,11 +1540,11 @@ export default function Onboarding() {
         const ty = DAY_TYPES.find((d) => d.id === dayType)?.l.toLowerCase();
         const inches = inchesOf(heightV) ?? avg.in;
         const lines: [string, string][] = [
-          ['Goal', `${direction ? GOAL_NAME[direction] : 'Maintain'}${goalWeightKg ? ` · ${+weightV} to ${+goalWeight} ${unit}` : ` · ${+weightV} ${unit}`}`],
-          ['Week', `${trainingDays.length ? `${trainingDays.length} lift days` : 'No lift days yet'}${ty ? ` · ${ty}` : ''}`],
+          ['Goal', `${keptGoalName ? GOAL_NAME[keptGoalName] : direction ? GOAL_NAME[direction] : 'Maintain'}${goalWeightKg ? ` · ${+weightV} to ${keptGoalShown ?? +goalWeight} ${unit}` : ` · ${+weightV} ${unit}`}`],
+          ['Week', `${shownLiftDays ? `${shownLiftDays} lift days` : 'No lift days yet'}${ty ? ` · ${ty}` : ''}`],
           ['Body', `${sex === 'female' ? 'Female' : 'Male'} · ${ageV} · ${metric ? `${heightV} cm` : `${feet(inches)}"`}`],
-          ...(doses && stack.length ? ([['Stack', stack.length > 1 ? `${stack[0]} + ${stack.length - 1} more` : stack[0]]] as [string, string][]) : []),
-          ...(planTargets ? ([['Day', `${planTargets.cal.toLocaleString()} cal · ${planTargets.p} g protein`]] as [string, string][]) : []),
+          ...((doses || stack1) && shownStack.length ? ([['Stack', shownStack.length > 1 ? `${shownStack[0]} + ${shownStack.length - 1} more` : shownStack[0]]] as [string, string][]) : []),
+          ...(shownTargets ? ([['Day', `${shownTargets.cal.toLocaleString()} cal · ${shownTargets.p} g protein`]] as [string, string][]) : []),
         ];
         return (
           <>
@@ -1534,12 +1577,13 @@ export default function Onboarding() {
   function doneScreen() {
     const base = reduced ? 0 : 1150; // the hand is dealt as the shutter opens
     // The goal in one line, from their own numbers: where the weight goes, and by when at this pace.
-    const until = planTargets?.projected ? shortDate(parseLocalDate(planTargets.projected)) : null;
+    // Only the new plan's pace has a date: targets they kept run at their own pace, so no date is promised.
+    const until = !keepsOwn && planTargets?.projected ? shortDate(parseLocalDate(planTargets.projected)) : null;
     const bandW = direction === 'maintain' && band !== null ? (metric ? BAND_KG[band] : BAND_LB[band]) : null;
     const promise: PlanPromise | null = !direction || !bodyDemo || !+weightV
       ? null
       : direction === 'fat' || direction === 'muscle'
-        ? until && goalWeightKg ? { lead: '', bold: `${+weightV} → ${+goalWeight} ${unit}`, tail: ` by ${until}` } : null
+        ? goalWeightKg && !keptGoalDiffers && !keptPhaseOff && (until || keepsOwn) ? { lead: '', bold: `${+weightV} → ${+goalWeight} ${unit}`, tail: until ? ` by ${until}` : '' } : null
         : bandW !== null
           ? { lead: 'Stay within ', bold: `${Math.round(+weightV - bandW)} to ${Math.round(+weightV + bandW)} ${unit}`, tail: ', stronger each week' }
           : {
@@ -1553,7 +1597,7 @@ export default function Onboarding() {
           {title(name.trim() ? <>{name.trim()}, here&apos;s {em('your plan')}</> : <>Here&apos;s {em('your plan')}</>)}
         </Reveal>
         <TheDeal
-          base={base} focus={focus} stack={stack} firstKey={firstKey} weightKg={bodyDemo ? weightKg : null} avgWeight={!weight}
+          base={base} focus={focus} stack={shownStack} liftDays={shownLiftDays} firstKey={firstKey} weightKg={bodyDemo ? weightKg : null} avgWeight={!weight}
           direction={direction} planTargets={planTargets} metric={metric} promise={promise} avgBody={!!bodyDemo && avgBody}
           defaulted={defaulted} logged={firstLog === 'done' ? firstKey : null}
         />
@@ -1903,12 +1947,14 @@ function perMuscle(plan: GymPlan, days: number): number | null {
   return plan.split === 'custom' ? null : timesPerWeek(plan.split, days);
 }
 
-function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction, planTargets, metric, promise, avgBody, defaulted, logged }: {
+function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, direction, planTargets, metric, promise, avgBody, defaulted, logged }: {
   /** The card they just logged on Your plan (E3): it fills, and NEXT UP moves on. */
   logged?: HandKey | null;
   base: number;
   focus: Pillar[];
   stack: string[];
+  /** E6: the lift days the save really leaves (a default plan they never chose counts as none). */
+  liftDays: number;
   firstKey: HandKey;
   weightKg: number | null;
   /** The weight is the ruler's average, not dragged. */
@@ -1932,16 +1978,16 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
   const liftDayLifts = liftDay ? liftsFor(gymPlan, liftDay) : [];
   const liftFirst = liftDayLifts.length ? LIFT_EXERCISES.find((e) => e.id === firstPlanLift(gymPlan)) : undefined;
   const lifts = focus.includes('lift');
-  // The plan's own weekdays, so the row always matches the plan they'll get (a saved one included).
-  const days = gymPlan.days.filter(Boolean).length;
+  // The lift days the save leaves (onboarding works them out once, for Building and the K card too).
+  const days = liftDays;
   // Their food targets: the ones they already had, else the plan's (the numbers onboarding just saved).
   const food: DayTargets | null = nutrition.hasTargets ? nutrition.targets : planTargets;
   const units = water.plan.units;
   const parts: HandPart[] = [
     { key: 'dose', label: 'Dose', n: 0, goal: 0, pips: 1, filled: 0, onTap: noop, onHold: noop },
     {
-      key: 'lift', label: 'Lift', n: 0, goal: lifts ? liftDayLifts.length : 0,
-      pips: Math.max(1, Math.min(lifts ? liftDayLifts.length : 1, 8)), filled: 0, onTap: noop, onHold: noop,
+      key: 'lift', label: 'Lift', n: 0, goal: lifts && days ? liftDayLifts.length : 0,
+      pips: Math.max(1, Math.min(lifts && days ? liftDayLifts.length : 1, 8)), filled: 0, onTap: noop, onHold: noop,
     },
     nutrition.meals.length
       ? {
