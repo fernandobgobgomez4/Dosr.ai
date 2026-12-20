@@ -337,6 +337,8 @@ export default function Onboarding() {
   const { demographics, nutritionGoals, setNutritionGoals } = useFoodSetup();
   // Food targets they already have (a plan built, or their own goals) are never overwritten.
   const hadTargets = useHasTargets();
+  // E6 (12-20): the targets they already have, so every screen can show what the save will really keep.
+  const { targets: ownTargets } = useNutrition();
   const { setOnboarded } = useOnboarded();
   const { session, profileReady } = useSession();
   const [pendingEmail] = usePendingEmail();
@@ -661,6 +663,14 @@ export default function Onboarding() {
     [direction, eats, bodyDemo, goalWeightKg],
   );
   const planTargets = useMemo(() => (foodPlan ? dayTargets(foodPlan, bodyDemo, nutritionGoals) : null), [foodPlan, bodyDemo, nutritionGoals]);
+  // E6 (12-20): what the save will really leave them with. Signed in with targets of their own, those
+  // are kept (never overwritten, see save), so the Food card and Building show them, not the new plan's:
+  // no screen says one number while the app saves another. Signed out (or no targets yet), the plan's.
+  // The save freezes its choice (keptAtSave): once a new user's plan is written they "have targets" too,
+  // and the done screen must not flip to reading it as kept.
+  const [keptAtSave, setKeptAtSave] = useState<boolean | null>(null);
+  const keepsOwn = keptAtSave ?? !!(localId && hadTargets);
+  const shownTargets = planTargets && keepsOwn ? ownTargets : planTargets;
 
   // ── Save (entering the last screen) and leave ──────────────────────────────
   // Which bucket the plan was saved into: '' = signed out (lib/signedOutPlan.ts), else the account.
@@ -707,6 +717,7 @@ export default function Onboarding() {
     // Their food targets, from the plan (replaces the 9-screen builder in onboarding, 12-05). Written
     // as the builder's savePlan does (plan + the synced goals), minus the "builder done" flag, so
     // Food still offers "Fine-tune your meals". Targets they already have are left alone.
+    setKeptAtSave(!fresh && hadTargets);
     if (foodPlan && planTargets && (fresh || !hadTargets)) {
       updatePersistentValue<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, localId), () => foodPlan, NUTRITION_DEFAULT_PLAN);
       setNutritionGoals((g) => ({ ...g, cal: planTargets.cal, p: planTargets.p, c: planTargets.c, f: planTargets.f }));
@@ -1086,7 +1097,7 @@ export default function Onboarding() {
     const parts: HandPart[] = [
       card('dose', 'Dose', doseAnswer === 'no' ? null : doses ? (stack.length ? (stack.length > 1 ? `${stack.length} picked` : stack[0]) : 'Yes') : null, doseAnswer === 'no'),
       card('lift', 'Lift', daysPick && (daysPick !== 'pick' || days.length > 0 || has('week')) ? (days.length ? `${days.length} days` : 'None yet') : null),
-      card('food', 'Food', planTargets && order(step) > order('sex') ? `${planTargets.cal.toLocaleString()} kcal` : direction ? GOAL_NAME[direction] : null),
+      card('food', 'Food', shownTargets && order(step) > order('sex') ? `${shownTargets.cal.toLocaleString()} kcal` : direction ? GOAL_NAME[direction] : null),
       card('water', 'Water', weight && weightKg ? fmtWater(autoGoal(weightKg, false).base, waterUnits) : null),
     ];
     return (
@@ -1501,7 +1512,7 @@ export default function Onboarding() {
           ['Week', `${trainingDays.length ? `${trainingDays.length} lift days` : 'No lift days yet'}${ty ? ` · ${ty}` : ''}`],
           ['Body', `${sex === 'female' ? 'Female' : 'Male'} · ${ageV} · ${metric ? `${heightV} cm` : `${feet(inches)}"`}`],
           ...(doses && stack.length ? ([['Stack', stack.length > 1 ? `${stack[0]} + ${stack.length - 1} more` : stack[0]]] as [string, string][]) : []),
-          ...(planTargets ? ([['Day', `${planTargets.cal.toLocaleString()} cal · ${planTargets.p} g protein`]] as [string, string][]) : []),
+          ...(shownTargets ? ([['Day', `${shownTargets.cal.toLocaleString()} cal · ${shownTargets.p} g protein`]] as [string, string][]) : []),
         ];
         return (
           <>
@@ -1534,12 +1545,13 @@ export default function Onboarding() {
   function doneScreen() {
     const base = reduced ? 0 : 1150; // the hand is dealt as the shutter opens
     // The goal in one line, from their own numbers: where the weight goes, and by when at this pace.
-    const until = planTargets?.projected ? shortDate(parseLocalDate(planTargets.projected)) : null;
+    // Only the new plan's pace has a date: targets they kept run at their own pace, so no date is promised.
+    const until = !keepsOwn && planTargets?.projected ? shortDate(parseLocalDate(planTargets.projected)) : null;
     const bandW = direction === 'maintain' && band !== null ? (metric ? BAND_KG[band] : BAND_LB[band]) : null;
     const promise: PlanPromise | null = !direction || !bodyDemo || !+weightV
       ? null
       : direction === 'fat' || direction === 'muscle'
-        ? until && goalWeightKg ? { lead: '', bold: `${+weightV} → ${+goalWeight} ${unit}`, tail: ` by ${until}` } : null
+        ? goalWeightKg && (until || keepsOwn) ? { lead: '', bold: `${+weightV} → ${+goalWeight} ${unit}`, tail: until ? ` by ${until}` : '' } : null
         : bandW !== null
           ? { lead: 'Stay within ', bold: `${Math.round(+weightV - bandW)} to ${Math.round(+weightV + bandW)} ${unit}`, tail: ', stronger each week' }
           : {
