@@ -39,7 +39,7 @@ import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
 import { DropFace, DropFaceLive, PlateFace, type Behind, type Plate } from './HandFaces';
 import { PourCount } from '../water/pour';
-import { fonts, partColors, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, type AccentKey, onPartInk } from '../../lib/theme';
+import { fonts, mixColor, partColors, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, type AccentKey, onPartInk } from '../../lib/theme';
 import { registerTourTarget, type TargetRect } from '../../lib/tourTargets';
 import { haptic } from '../../lib/haptics';
 import { useCalmMotion } from '../../lib/useCalmMotion';
@@ -77,6 +77,11 @@ export type DueLook = 'chip' | 'dot' | 'bar';
 export const DUE_LOOK: DueLook = 'chip';
 
 const RANK: Record<HandKey, string> = { dose: 'A', lift: 'K', food: 'Q', water: 'J' };
+/** A card before it's done (C183, his pick 12-20): one step lighter than a card, 6% of its colour mixed
+ *  in, a SemiBold count and a label that says what to do ("Log food"). The done face doesn't change. */
+const waitingFace = (cardHi: string, color: string) => mixColor(cardHi, color, 0.06);
+const waitingNum = (size: number) => ({ fontSize: Math.round(size * 1.12), fontFamily: fonts.semibold, letterSpacing: -0.02 * Math.round(size * 1.12), fontVariant: ['tabular-nums' as const] });
+const logLabel = (label: string) => `Log ${label.toLowerCase()}`;
 const ORDER: HandKey[] = ['dose', 'lift', 'food', 'water'];
 const ICON: Record<HandKey, { d: string; evenOdd?: boolean }> = {
   dose: { d: 'M9 2h6v3H9zM7.5 6.5h9v12a3.5 3.5 0 0 1-3.5 3.5h-2a3.5 3.5 0 0 1-3.5-3.5z' },
@@ -141,12 +146,15 @@ export function handColors(accentKey: AccentKey): Record<HandKey, string> {
 }
 
 /** The card's suit pip (Learn's home tiles wear it too). */
-export function Pip({ k, size, filled, color }: { k: HandKey; size: number; filled: boolean; color: string }) {
+export function Pip({ k, size, filled, color, soft }: { k: HandKey; size: number; filled: boolean; color: string; soft?: boolean }) {
   const ic = ICON[k];
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       {filled ? (
         <Path d={ic.d} fill={color} fillRule={ic.evenOdd ? 'evenodd' : 'nonzero'} />
+      ) : soft ? (
+        // A card waiting to be logged (C183): the empty slot is a soft solid shape, not a hairline.
+        <Path d={ic.d} fill={color} fillOpacity={0.2} fillRule={ic.evenOdd ? 'evenodd' : 'nonzero'} />
       ) : (
         <Path d={ic.d} fill="none" stroke={color} strokeOpacity={0.38} strokeWidth={1.6} fillRule={ic.evenOdd ? 'evenodd' : 'nonzero'} />
       )}
@@ -398,7 +406,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
             front,
             {
               borderRadius: radius,
-              backgroundColor: colors.card,
+              backgroundColor: waitingFace(colors.cardHi, color),
               borderColor: part.live || near || lit ? color : shownFilled > 0 ? `${color}73` : colors.borderHi,
             },
             // The lit card wears the live card's ring (Gym Mode), in its own colour.
@@ -420,7 +428,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
                 const pop = on && popFrom != null && i >= popFrom;
                 return (
                   <Animated.View key={`${i}${on ? 'f' : 'e'}`} entering={pop && !calm ? sprung(ZoomIn.springify(), MOTION.character.handDeal) : undefined}>
-                    <Pip k={part.key} size={pipSize} filled={on} color={color} />
+                    <Pip k={part.key} size={pipSize} filled={on} color={color} soft />
                   </Animated.View>
                 );
               })}
@@ -428,14 +436,16 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
             )}
           </View>
           <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800', color: colors.white, letterSpacing: -0.4 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...waitingNum(numSize), color: colors.ink }}>
               {part.goal > 0 ? num(part.n) : '—'}
               {part.goal > 0 && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
             </Text>
             {part.due && !part.live && !near ? (
               <DueWord word={part.due} color={color} size={labelSize} />
             ) : (
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{part.live ? 'Gym Mode' : near ? '1 to flip' : part.label}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={part.live || near ? [styles.label, { fontSize: labelSize, color }] : [styles.waitLabel, { fontSize: Math.round(labelSize * 1.15), color }]}>
+                {part.live ? 'Gym Mode' : near ? '1 to flip' : logLabel(part.label)}
+              </Text>
             )}
           </View>
         </Animated.View>
@@ -655,6 +665,7 @@ const styles = StyleSheet.create({
   pips: { position: 'absolute', left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   readout: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   label: { fontFamily: fonts.bold, letterSpacing: 1.3, textTransform: 'uppercase', marginTop: 2 },
+  waitLabel: { fontFamily: fonts.semibold, marginTop: 2 },
   bigRank: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontFamily: fonts.black, letterSpacing: -2 },
   backIcon: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   foil: { position: 'absolute', transform: [{ rotate: '20deg' }] },
@@ -755,20 +766,26 @@ export function PlayedCard({ part, rect, pour }: { part: HandPart; rect: CardRec
     </View>
   );
   const numStyle = { fontSize: numSize, fontFamily: fonts.mono, fontWeight: '800' as const, color: colors.white };
-  const readout = (n: React.ReactNode) => (
+  // Face down it wears the waiting card's look (C183), as it sits in the hand; face up is unchanged.
+  const waitNumStyle = { ...waitingNum(numSize), color: colors.ink };
+  const readout = (n: React.ReactNode, waiting?: boolean) => (
     <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={numStyle}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={waiting ? waitNumStyle : numStyle}>
         {part.goal > 0 ? n : '—'}
         {part.goal > 0 && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
       </Text>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{part.label}</Text>
+      {waiting ? (
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.waitLabel, { fontSize: Math.round(labelSize * 1.15), color }]}>{logLabel(part.label)}</Text>
+      ) : (
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{part.label}</Text>
+      )}
     </View>
   );
   const faceStyle = [styles.face, { borderRadius: radius, backgroundColor: colors.card, borderColor: color }];
   return (
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: rect.x, top: rect.y, width: w, height: h }, style]}>
       {/* Face down: the drop (live with a pour) or the pips, and the count. */}
-      <Animated.View style={[faceStyle, front]}>
+      <Animated.View style={[faceStyle, { backgroundColor: waitingFace(colors.cardHi, color) }, front]}>
         <View style={[styles.frame, { borderRadius: radius - 4, borderColor: `${color}73` }]} />
         {corner}
         <View style={[styles.pips, { top: Math.round(h * 0.17), height: Math.round(h * 0.54) }]}>
@@ -780,12 +797,12 @@ export function PlayedCard({ part, rect, pour }: { part: HandPart; rect: CardRec
             <DropFace width={Math.round(w * 0.69)} height={Math.round(h * 0.5)} frac={part.drop} color={color} />
           ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: cols * pipSize + (cols - 1) * Math.round(pipSize * 0.45), columnGap: Math.round(pipSize * 0.45), rowGap: Math.max(2, Math.round(pipSize * 0.22)), justifyContent: 'center' }}>
-              {/* index key: static list (pips) */ Array.from({ length: part.pips }, (_, i) => <Pip key={i} k={part.key} size={pipSize} filled={i < part.filled} color={color} />)}
+              {/* index key: static list (pips) */ Array.from({ length: part.pips }, (_, i) => <Pip key={i} k={part.key} size={pipSize} filled={i < part.filled} color={color} soft />)}
             </View>
           )}
         </View>
         {/* With a pour the count climbs with the level, like the sheet's big number. */}
-        {readout(pour ? <PourCount level={pour.level} initialOz={pour.goalOz > 0 ? (part.drop ?? 0) * pour.goalOz : 0} units={pour.units} card format={num} style={numStyle} /> : num(part.n))}
+        {readout(pour ? <PourCount level={pour.level} initialOz={pour.goalOz > 0 ? (part.drop ?? 0) * pour.goalOz : 0} units={pour.units} card format={num} style={waitNumStyle} /> : num(part.n), true)}
       </Animated.View>
       {/* Face up: its royal face, tinted in its colour. */}
       <Animated.View style={[faceStyle, back]}>
