@@ -48,7 +48,8 @@ function Tile({ t, tint }: { t: FillTile; tint: string }) {
         </Animated.View>
       </View>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rank, { color: tint }]}>{RANK[t.k]}</Text>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.value, { color: filled ? colors.ink : colors.mutedHi }]}>{t.v}</Text>
+      {/* Two lines (D4): a goal like 'Build muscle' read 'Build mu…' on one. */}
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={[styles.value, { color: filled ? colors.ink : colors.mutedHi }]}>{t.v}</Text>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.sub, { color: colors.mutedHi }]}>{t.sub}</Text>
       <View style={[styles.pip, { opacity: filled ? 1 : 0.5 }]} pointerEvents="none">
         <Pip k={t.k} size={18} filled={filled} color={tint} />

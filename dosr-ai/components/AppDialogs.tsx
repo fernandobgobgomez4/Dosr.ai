@@ -16,6 +16,7 @@ import { AccessibilityInfo, Modal, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Extrapolation, FadeInDown, FadeOutDown, interpolate, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomChromeHidden } from './Mascot';
+import { KUMA_CLEAR } from '../lib/kumaCorner';
 import Svg, { Circle } from 'react-native-svg';
 import { Pressable } from './Pressable';
 import { Icon } from './Icon';
@@ -191,11 +192,9 @@ export function UndoHost() {
   return <UndoToast key={u.id} label={u.label} />;
 }
 
-// D4 (12-19; every screen he shows on since D2): Kuma peeks in the bottom-right corner at the toast's height, so the toast keeps
-// left of his whole footprint: his peek (Panda.tsx PEEK_W, 84) plus the corner's inset from the edge
-// (Mascot.tsx cornerInner right: 10), plus a gap. A width, so not E3's KUMA_LANE (that's his strip's
-// height above the tab bar). His ~2 s pop reactions are wider than the peek and can still meet it.
-const KUMA_CLEAR = 84 + 10 + SPACE.sm;
+// D4 (12-19; every screen he shows on since D2): Kuma peeks in the bottom-right corner at the toast's height, so
+// the toast keeps left of his whole footprint (lib/kumaCorner KUMA_CLEAR). His ~2 s pop reactions are wider than the peek
+// and can still meet it.
 
 function UndoToast({ label }: { label: string }) {
   const { colors } = useTheme();
