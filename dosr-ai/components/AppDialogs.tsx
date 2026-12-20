@@ -15,6 +15,7 @@ import { MOTION } from '../lib/motion';
 import { AccessibilityInfo, Modal, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Extrapolation, FadeInDown, FadeOutDown, interpolate, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePathname } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
 import { Pressable } from './Pressable';
 import { Icon } from './Icon';
@@ -190,6 +191,12 @@ export function UndoHost() {
   return <UndoToast key={u.id} label={u.label} />;
 }
 
+// D4 (12-19): on Home, Kuma peeks in the bottom-right corner at the toast's height, so the toast keeps
+// left of his whole footprint: his peek (Panda.tsx PEEK_W, 84) plus the corner's inset from the edge
+// (Mascot.tsx cornerInner right: 10), plus a gap. A width, so not E3's KUMA_LANE (that's his strip's
+// height above the tab bar). His ~2 s pop reactions are wider than the peek and can still meet it.
+const KUMA_CLEAR = 84 + 10 + SPACE.sm;
+
 function UndoToast({ label }: { label: string }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -198,6 +205,7 @@ function UndoToast({ label }: { label: string }) {
   const rest = useRest();
   const gymLive = useGymLive();
   const lift = rest || gymLive ? 64 : 0;
+  const onHome = usePathname() === '/';
   const left = useSharedValue(1);
   useEffect(() => {
     left.value = withTiming(0, { duration: UNDO_MS, easing: Easing.linear });
@@ -205,12 +213,12 @@ function UndoToast({ label }: { label: string }) {
   }, [left, label]);
   const ring = useAnimatedProps(() => ({ strokeDashoffset: LEN * (1 - left.value) }));
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 84 + lift, alignItems: 'center' }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: SPACE.md, right: onHome ? KUMA_CLEAR : SPACE.md, bottom: insets.bottom + 84 + lift, alignItems: 'center' }}>
       <Animated.View
         entering={FadeInDown.duration(MOTION.duration.nav).easing(EASE)}
         exiting={FadeOutDown.duration(MOTION.duration.fast)}
         accessibilityLiveRegion="polite"
-        style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.sm, paddingLeft: SPACE.md, paddingRight: SPACE.sm, borderRadius: RADIUS.pill, backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi }}
+        style={{ maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.sm, paddingLeft: SPACE.md, paddingRight: SPACE.sm, borderRadius: RADIUS.pill, backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi }}
       >
         <View style={{ width: 22, height: 22, alignItems: 'center', justifyContent: 'center' }}>
           <Svg width={22} height={22} viewBox="0 0 22 22" style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
@@ -219,7 +227,7 @@ function UndoToast({ label }: { label: string }) {
           </Svg>
           <Icon name="rotate" size={11} color={colors.mutedHi} strokeWidth={2.4} />
         </View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.ink }}>{label}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} ellipsizeMode="middle" style={{ flexShrink: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, fontWeight: '600', color: colors.ink }}>{label}</Text>
         <Pressable
           onPress={() => {
             haptic('light');

@@ -59,19 +59,23 @@ export function PlateFace({ size, plate, behind }: { size: number; plate: Plate;
   // E20: macros are labelled, not coloured; the one you're behind on wears food, the rest step back.
   const food = partColors().food;
   const tint = behind ? food : colors.text;
-  if (behind) {
+  // Nothing eaten yet (#92, 12-19): the empty plate still reads as food, like the other cards' empty
+  // pips read as theirs (Pip's 0.38 outline), never a gray disc next to three coloured cards.
+  const empty = plate.p + plate.c + plate.f < 0.01;
+  if (empty) arcs.forEach((a) => { a.c = food; });
+  else if (behind) {
     const ix = { P: 0, C: 1, F: 2 }[behind.k];
     arcs.forEach((a, i) => { a.c = i === ix ? food : colors.muted; });
   }
   return (
     <Svg width={size} height={size} viewBox="0 0 64 64">
-      <Circle cx={32} cy={32} r={29.5} fill={colors.surface} stroke={colors.borderHi} strokeWidth={1} />
+      <Circle cx={32} cy={32} r={29.5} fill={colors.surface} stroke={empty ? food : colors.borderHi} strokeOpacity={empty ? 0.38 : 1} strokeWidth={1} />
       <Circle cx={32} cy={32} r={19} fill={colors.bg} stroke={colors.border} strokeWidth={1} />
       {arcs.map((a, i) => { // index key: static list (arcs)
         const a0 = i * (SEG + GAP) + GAP / 2;
         return (
           <G key={i}>
-            <Path d={arc(R, a0, a0 + SEG)} fill="none" stroke={a.c} strokeOpacity={0.18} strokeWidth={W} strokeLinecap="round" />
+            <Path d={arc(R, a0, a0 + SEG)} fill="none" stroke={a.c} strokeOpacity={empty ? 0.38 : 0.18} strokeWidth={W} strokeLinecap="round" />
             {a.v > 0.01 && <Path d={arc(R, a0, a0 + SEG * a.v)} fill="none" stroke={a.c} strokeWidth={W} strokeLinecap="round" />}
           </G>
         );
