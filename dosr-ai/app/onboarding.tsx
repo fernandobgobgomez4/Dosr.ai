@@ -671,6 +671,14 @@ export default function Onboarding() {
   const [keptAtSave, setKeptAtSave] = useState<boolean | null>(null);
   const keepsOwn = keptAtSave ?? !!(localId && hadTargets);
   const shownTargets = planTargets && keepsOwn ? ownTargets : planTargets;
+  // E6, the same rule for the other rows (each mirrors its line in save). Lift: a Gym Mode plan they
+  // shaped is kept, so its day count is what they'll get. Dose: an existing Stack 1 is kept, not
+  // replaced, so its compounds are the stack. Water: a goal they set by hand is kept over the auto one.
+  const liftKept = !!localId && trainingDays.length > 0 && !isUntouched(gymPlan);
+  const shownLiftDays = liftKept ? gymPlan.days.filter(Boolean).length : trainingDays.length;
+  const stack1 = localId ? protocols.find((p) => p.name === 'Stack 1') : undefined;
+  const shownStack = stack1 ? stack1.items.map((i) => i.compound) : stack;
+  const waterManual = water.plan.goalMode === 'manual';
 
   // ── Save (entering the last screen) and leave ──────────────────────────────
   // Which bucket the plan was saved into: '' = signed out (lib/signedOutPlan.ts), else the account.
@@ -1095,10 +1103,10 @@ export default function Onboarding() {
       key, label, n: face ? 1 : 0, goal: off ? 0 : 1, done: !!face, pips: 1, filled: face ? 1 : 0, onTap: noop, onHold: noop, ...(face ? { face } : {}),
     });
     const parts: HandPart[] = [
-      card('dose', 'Dose', doseAnswer === 'no' ? null : doses ? (stack.length ? (stack.length > 1 ? `${stack.length} picked` : stack[0]) : 'Yes') : null, doseAnswer === 'no'),
-      card('lift', 'Lift', daysPick && (daysPick !== 'pick' || days.length > 0 || has('week')) ? (days.length ? `${days.length} days` : 'None yet') : null),
+      card('dose', 'Dose', doseAnswer === 'no' ? null : doses ? (shownStack.length ? (shownStack.length > 1 ? `${shownStack.length} picked` : shownStack[0]) : 'Yes') : null, doseAnswer === 'no'),
+      card('lift', 'Lift', daysPick && (daysPick !== 'pick' || days.length > 0 || has('week')) ? (days.length ? `${liftKept ? shownLiftDays : days.length} days` : 'None yet') : null),
       card('food', 'Food', shownTargets && order(step) > order('sex') ? `${shownTargets.cal.toLocaleString()} kcal` : direction ? GOAL_NAME[direction] : null),
-      card('water', 'Water', weight && weightKg ? fmtWater(autoGoal(weightKg, false).base, waterUnits) : null),
+      card('water', 'Water', weight && weightKg ? fmtWater(waterManual ? (water.plan.restOz ?? water.plan.manualOz) : autoGoal(weightKg, false).base, waterUnits) : null),
     ];
     return (
       <View style={s.soFar} accessible accessibilityLabel={`Your plan so far: ${parts.map((p) => `${p.label} ${p.face ?? (p.key === 'dose' && doseAnswer === 'no' ? 'off' : 'not set')}`).join(', ')}`}>
@@ -1509,9 +1517,9 @@ export default function Onboarding() {
         const inches = inchesOf(heightV) ?? avg.in;
         const lines: [string, string][] = [
           ['Goal', `${direction ? GOAL_NAME[direction] : 'Maintain'}${goalWeightKg ? ` · ${+weightV} to ${+goalWeight} ${unit}` : ` · ${+weightV} ${unit}`}`],
-          ['Week', `${trainingDays.length ? `${trainingDays.length} lift days` : 'No lift days yet'}${ty ? ` · ${ty}` : ''}`],
+          ['Week', `${trainingDays.length ? `${shownLiftDays} lift days` : 'No lift days yet'}${ty ? ` · ${ty}` : ''}`],
           ['Body', `${sex === 'female' ? 'Female' : 'Male'} · ${ageV} · ${metric ? `${heightV} cm` : `${feet(inches)}"`}`],
-          ...(doses && stack.length ? ([['Stack', stack.length > 1 ? `${stack[0]} + ${stack.length - 1} more` : stack[0]]] as [string, string][]) : []),
+          ...(doses && shownStack.length ? ([['Stack', shownStack.length > 1 ? `${shownStack[0]} + ${shownStack.length - 1} more` : shownStack[0]]] as [string, string][]) : []),
           ...(shownTargets ? ([['Day', `${shownTargets.cal.toLocaleString()} cal · ${shownTargets.p} g protein`]] as [string, string][]) : []),
         ];
         return (
@@ -1565,7 +1573,7 @@ export default function Onboarding() {
           {title(name.trim() ? <>{name.trim()}, here&apos;s {em('your plan')}</> : <>Here&apos;s {em('your plan')}</>)}
         </Reveal>
         <TheDeal
-          base={base} focus={focus} stack={stack} firstKey={firstKey} weightKg={bodyDemo ? weightKg : null} avgWeight={!weight}
+          base={base} focus={focus} stack={doses ? shownStack : stack} firstKey={firstKey} weightKg={bodyDemo ? weightKg : null} avgWeight={!weight}
           direction={direction} planTargets={planTargets} metric={metric} promise={promise} avgBody={!!bodyDemo && avgBody}
           defaulted={defaulted} logged={firstLog === 'done' ? firstKey : null}
         />
