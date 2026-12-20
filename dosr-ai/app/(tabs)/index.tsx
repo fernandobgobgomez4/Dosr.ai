@@ -1157,6 +1157,8 @@ export default function HomeScreen() {
           lit={lit}
           litMeasure={litMeasureRef}
         />}
+        {/* C196 (12-20): Today asks, one quiet line under the Hand. */}
+        {profileReady && <TodayPlan cols={todaysPlan.cols} />}
         {profileReady && handParts.length > 0 && <HandTeach keys={handParts.map((p) => p.key)} />}
 
         {/* Not for someone who didn't come for compounds, even in week 1 (audit 11-18 #4). */}
@@ -1190,8 +1192,6 @@ export default function HomeScreen() {
             {guideLessonId ? <GuideLesson id={guideLessonId} /> : showGuide && firstDay === 7 ? <GuideRecap start={fwStart} /> : null}
           </NextUpCard>
         )}
-
-        {profileReady && <TodayPlan cols={todaysPlan.cols} notes={todaysPlan.notes} />}
 
         {/* Only when they have something to say (each hides itself otherwise). */}
         {/* Log it = whatever is next for THEM, not always a dose (food- or lift-only users have no stack). */}

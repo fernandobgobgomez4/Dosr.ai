@@ -1,3 +1,6 @@
+// C196 (12-20): drawn now as ONE quiet line under the Hand (TodayPlan below); todayPlan() still
+// works out the asks the way the notes here describe, and the line counts them per pillar.
+//
 // Today's plan, "the scoreline" (Home lab G6E2evRHENbqe6hJxn4nLL round 3, his T2 pick 12-03).
 // One row of mono figures between two hairlines, under Next up: what today asks, read back from
 // what's already set across the app (the doses due, the gym day, calories and protein, the water
@@ -13,13 +16,10 @@
 //   water goal) drops out of the row and becomes a footnote with a link. Never a made-up number.
 // - A link that would repeat an ask already on screen is shown as text only (Home decides).
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { Pressable } from '../Pressable';
-import { Icon } from '../Icon';
+import { StyleSheet, Text } from 'react-native';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
-import { haptic } from '../../lib/haptics';
-import { handColors, type HandKey } from './TodayHand';
+import { fonts, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import type { HandKey } from './TodayHand';
 import type { ScheduledItem } from '../../lib/streak';
 import { freqLabel } from '../../lib/stackStats';
 
@@ -198,126 +198,30 @@ export function todayPlan({ dose, lift, food, water: wt }: TodayPlanInput): { co
   return { cols, notes };
 }
 
-export function TodayPlan({ cols, notes }: { cols: PlanCol[]; notes: PlanNote[] }) {
-  const { colors, accentKey } = useTheme();
-  const part = handColors(accentKey);
-  if (!cols.length && !notes.length) return null;
-  const asks = cols.filter((c) => c.state !== 'rest');
-  const hit = asks.filter((c) => c.state === 'hit').length;
-  const allMet = asks.length > 0 && hit === asks.length && !notes.length;
-  return (
-    <View>
-      <View style={styles.head}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>Today asks</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.rowSub, { color: colors.mutedHi }]}>
-          {hit > 0 ? `${hit} of ${asks.length} in` : 'from your setup'}
-        </Text>
-      </View>
-      {cols.length === 1 ? (
-        <SingleLine c={cols[0]} color={part[cols[0].key]} />
-      ) : cols.length > 1 && (
-        <View style={[styles.row, { borderColor: colors.borderHi }]}>
-          {cols.map((c, i) => {
-            const lit = c.state === 'hit' || c.state === 'part';
-            return (
-              <View
-                key={c.id}
-                accessible
-                accessibilityLabel={`${c.label}: ${c.figure === '—' ? '' : `${c.figure} ${c.unit}, `}${c.sub}${c.state === 'hit' ? ', done' : ''}`}
-                style={[styles.col, i > 0 ? { borderLeftWidth: 1, borderLeftColor: colors.border, paddingLeft: SPACE.sm } : null]}
-              >
-                <View style={styles.kick}>
-                  {c.state === 'hit' ? <Icon name="check" size={11} color={part[c.key]} strokeWidth={3.2} /> : null}
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.kicker, { color: lit ? part[c.key] : colors.mutedHi, flexShrink: 1 }]}>
-                    {c.label}
-                  </Text>
-                </View>
-                <Text
-                  maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.7}
-                  style={[styles.figure, { color: c.state === 'hit' ? colors.mutedHi : c.state === 'rest' ? colors.muted : colors.ink }]}
-                >
-                  {c.figure}
-                </Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.rowSub, { color: colors.text }]}>{c.unit || ' '}</Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={[TYPE.rowSub, { color: colors.mutedHi }]}>{c.sub}</Text>
-              </View>
-            );
-          })}
-        </View>
-      )}
-      {notes.map((nt) => (
-        <View key={nt.key} style={styles.note}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.rowSub, { color: colors.mutedHi, flexShrink: 1 }]}>{nt.text}</Text>
-          {nt.link ? (
-            <Pressable
-              onPress={() => {
-                haptic('light');
-                nt.link?.onPress();
-              }}
-              accessibilityRole="link"
-              style={styles.link}
-            >
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.linkText, { color: part[nt.key] }]}>{nt.link.label}</Text>
-              <Icon name="chevR" size={12} color={part[nt.key]} strokeWidth={2.6} />
-            </Pressable>
-          ) : null}
-        </View>
-      ))}
-      {allMet ? (
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.met, { color: colors.ink }]}>Every ask met.</Text>
-      ) : null}
-    </View>
-  );
-}
-
-/** One ask in the row: a single ruled line between the same hairlines, name left, figure right. */
-function SingleLine({ c, color }: { c: PlanCol; color: string }) {
+/**
+ * C196 (his call, 12-20): Today asks is ONE quiet line under the Hand, "Today · 2 of 4 done".
+ * Counted per pillar, like the Hand's cards (a stack split into compound columns is still one ask);
+ * a rest day isn't an ask. No columns, no subs, no footnotes: the Hand and Next up carry the rest.
+ */
+export function TodayPlan({ cols }: { cols: PlanCol[]; notes?: PlanNote[] }) {
   const { colors } = useTheme();
-  const lit = c.state === 'hit' || c.state === 'part';
-  const sub = c.lineSub ?? c.sub;
+  const asks = cols.filter((c) => c.state !== 'rest');
+  const keys = [...new Set(asks.map((c) => c.key))];
+  if (!keys.length) return null;
+  const done = keys.filter((k) => asks.every((c) => c.key !== k || c.state === 'hit')).length;
+  const all = done === keys.length;
+  const count = all ? `all ${keys.length} done` : `${done} of ${keys.length} done`;
   return (
-    <View
-      accessible
-      accessibilityLabel={`${c.name ?? c.label}: ${c.figure === '—' ? '' : `${c.figure} ${c.unit}, `}${sub}${c.state === 'hit' ? ', done' : ''}`}
-      style={[styles.row, styles.line, { borderColor: colors.borderHi }]}
+    <Text
+      maxFontSizeMultiplier={TEXT_SCALE_CAP}
+      accessibilityLabel={`Today: ${all ? `all ${keys.length} asks done` : `${done} of ${keys.length} asks done`}`}
+      style={[styles.line, { color: colors.mutedHi }]}
     >
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={styles.kick}>
-          {c.state === 'hit' ? <Icon name="check" size={11} color={color} strokeWidth={3.2} /> : null}
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.kicker, { color: lit ? color : colors.mutedHi, flexShrink: 1 }]}>{c.label}</Text>
-        </View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.rowTitle, { color: c.state === 'hit' ? colors.mutedHi : colors.ink, marginTop: SPACE.xs }]}>
-          {c.name ?? c.label}
-        </Text>
-      </View>
-      <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
-        <View style={styles.lineFig}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.figure, { marginTop: 0, color: c.state === 'hit' ? colors.mutedHi : c.state === 'rest' ? colors.muted : colors.ink }]}>{c.figure}</Text>
-          {c.unit ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.rowSub, { color: colors.text }]}>{c.unit}</Text> : null}
-        </View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.rowSub, { color: colors.mutedHi }]}>{sub}</Text>
-      </View>
-    </View>
+      Today · <Text style={{ color: all ? colors.ink : colors.text, fontFamily: fonts.semibold }}>{count}</Text>
+    </Text>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: SPACE.sm },
-  // Two hairlines, no box: the rules group the row without enclosing it.
-  row: { flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, marginTop: SPACE.sm },
-  col: { flex: 1, minWidth: 0, paddingVertical: SPACE.md, paddingRight: SPACE.sm, gap: 2 /* own geometry: the box-score stack */ },
-  kick: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs },
-  // Own geometry: the box-score figure, tabular mono, tightened like the Hand's numbers.
-  figure: { fontSize: SIZE.xl, lineHeight: 28, fontFamily: fonts.mono, letterSpacing: -0.8, marginTop: SPACE.xs },
-  // The one-ask line: about 64 pt between the hairlines.
-  line: { alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md },
-  lineFig: { flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs },
-  note: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.sm, minHeight: 32 },
-  // A quiet text link, 44 pt tall so it's an honest tap target, pulled in so the rows stay close.
-  link: { flexDirection: 'row', alignItems: 'center', gap: 2 /* own geometry: chevron hugs its word */, minHeight: 44, marginVertical: -SPACE.sm, paddingLeft: SPACE.sm },
-  linkText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
-  met: { fontSize: SIZE.sm, fontFamily: fonts.bold, paddingTop: SPACE.sm },
+  line: { ...TYPE.rowSub, textAlign: 'center', fontVariant: ['tabular-nums'] },
 });
