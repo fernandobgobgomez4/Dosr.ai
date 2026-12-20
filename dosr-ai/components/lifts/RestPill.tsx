@@ -10,13 +10,14 @@ import Svg, { Circle } from 'react-native-svg';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { endRest, fmtClock, nudgeRest, secondsLeft, useRest } from '../../lib/restTimer';
 import { useGymLive } from '../../lib/gymSession';
 import { useBottomChromeHidden } from '../Mascot';
 
 import { TuckAway } from '../TuckAway';
+import { KUMA_CLEAR } from '../../lib/kumaCorner';
 const R = 13;
 const CIRC = 2 * Math.PI * R;
 
@@ -90,7 +91,13 @@ export const RestPill = memo(function RestPill({ floating = false }: { floating?
         />
       </Svg>
       <View style={{ flex: 1, paddingLeft: SPACE.xs, gap: 1 }}>
+        {/* One line that shrinks to fit (D9): the pill clears Kuma with KUMA_CLEAR, and on a 375 pt phone that leaves
+            a column just under "1:30" at 20 pt; a 10:00 rest or a large text size never fitted. */}
         <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.55} // 10:00 at the largest text size still fits on a 375 pt phone
+          maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{
             fontFamily: fonts.mono,
             fontSize: 20, // own geometry: fixed-height pill
@@ -145,8 +152,8 @@ export const RestPill = memo(function RestPill({ floating = false }: { floating?
 
   if (!floating) return pill;
   return (
-    // right: 100 leaves the panda's corner (components/Mascot.tsx, 84 wide, bottom-right) free to tap.
-    <TuckAway style={{ position: 'absolute', left: 12, right: 100, bottom: 10 }}>
+    // right: KUMA_CLEAR leaves the panda's corner (components/Mascot.tsx, 84 wide, bottom-right) free to tap.
+    <TuckAway style={{ position: 'absolute', left: 12, right: KUMA_CLEAR, bottom: 10 }}>
       {pill}
     </TuckAway>
   );

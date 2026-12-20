@@ -62,6 +62,7 @@ import { SplitSetupSheet } from './SplitSetup';
 import { useSheetView } from '../../lib/analytics';
 
 import { TuckAway } from '../TuckAway';
+import { KUMA_CLEAR } from '../../lib/kumaCorner';
 /** Search words that keep the Cardio row in Add a lift (cardio isn't in the lift list itself). */
 const CARDIO_WORDS = ['cardio', 'walk', 'walking', 'run', 'running', 'bike', 'cycling', 'incline', 'treadmill', 'row', 'rowing', 'stairs', 'stairmaster', 'elliptical', 'jog'];
 
@@ -1237,7 +1238,7 @@ function GymPillLive({ w }: { w: GymWorkout }) {
   const name = (BUILTIN_BY_ID.get(id) ?? customExercises.find((e) => e.id === id))?.l ?? 'Lift';
   const left = rest ? secondsLeft(rest) : null;
   return (
-    <TuckAway style={{ position: 'absolute', left: 12, right: 100, bottom: 10 }}>
+    <TuckAway style={{ position: 'absolute', left: 12, right: KUMA_CLEAR, bottom: 10 }}>
       <Pressable
         onPress={() => { haptic('light'); openGym(); }}
         accessibilityRole="button"
