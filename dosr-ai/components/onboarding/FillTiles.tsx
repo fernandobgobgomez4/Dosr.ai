@@ -29,6 +29,8 @@ function Tile({ t, tint }: { t: FillTile; tint: string }) {
   const reduced = useReducedMotion();
   // Fill means something is planned (Command's call from the lab, 12-18): an "Off" card stays empty.
   const filled = t.v !== '–' && !t.off;
+  // Two words take two lines (D4); only then does the sub line reach the pip's corner.
+  const twoLines = /\s/.test(t.v.trim());
   // A card already full when the tiles mount (coming back a step) starts full; one that fills now pours.
   const lvl = useSharedValue(filled ? 1 : 0);
   useEffect(() => {
@@ -48,10 +50,10 @@ function Tile({ t, tint }: { t: FillTile; tint: string }) {
         </Animated.View>
       </View>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rank, { color: tint }]}>{RANK[t.k]}</Text>
-      {/* D4: 'Build muscle' read 'Build mu…'. Two words get two lines; one word stays on one line and shrinks
-          to fit ('Maintain' on a 375 phone), so no word ever breaks in the middle. */}
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={/\s/.test(t.v.trim()) ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.65} style={[styles.value, { color: filled ? colors.ink : colors.mutedHi }]}>{t.v}</Text>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.sub, { color: colors.mutedHi }]}>{t.sub}</Text>
+      {/* D4: 'Build muscle' read 'Build mu…'. Two words get two lines; one word stays on one line; either shrinks
+          to fit rather than cut or break a word ('Maintain' on a 375 phone). */}
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={twoLines ? 2 : 1} adjustsFontSizeToFit style={[styles.value, { color: filled ? colors.ink : colors.mutedHi }]}>{t.v}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.sub, twoLines && styles.subClear, { color: colors.mutedHi }]}>{t.sub}</Text>
       <View style={[styles.pip, { opacity: filled ? 1 : 0.5 }]} pointerEvents="none">
         <Pip k={t.k} size={18} filled={filled} color={tint} />
       </View>
@@ -82,8 +84,9 @@ const styles = StyleSheet.create({
   wave: { position: 'absolute', left: 0, right: 0, top: -6 },
   rank: { fontSize: SIZE.sm, fontFamily: fonts.black },
   value: { fontSize: SIZE.md, fontFamily: fonts.bold },
-  // The sub line ends before the pip's corner (18 + its 6 inset, less the tile's 8 padding, + 2), so a wrapped value
-  // above it never pushes a compound name under the pip (D4).
-  sub: { fontSize: SIZE.xs, lineHeight: 14, fontFamily: fonts.regular, paddingRight: 18 /* own geometry: the pip's corner */ },
+  sub: { fontSize: SIZE.xs, lineHeight: 14, fontFamily: fonts.regular },
+  // A two-line value pushes the sub line down to the pip: then it ends before the pip's corner (18 + its 6 inset, less
+  // the tile's 8 padding, + 2), so a compound name never runs under it. One-line values keep the full width (D4).
+  subClear: { paddingRight: 18 /* own geometry: the pip's corner */ },
   pip: { position: 'absolute', right: 6, bottom: 6 },
 });
