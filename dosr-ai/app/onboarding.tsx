@@ -1777,7 +1777,8 @@ export default function Onboarding() {
               ))}
             </View>
           ) : (
-            <View style={s.prog}>{step !== 'intro' && <DosrLogo size={30} accent={colors.em} />}</View>
+            // C215 (his pick A, 12-20): Your plan's mark at 2x, the same as store shot 2.
+            <View style={s.prog}>{step !== 'intro' && <DosrLogo size={step === 'done' ? 60 : 30} accent={colors.em} />}</View>
           )}
           <View style={{ minWidth: 56 }} />
         </View>
