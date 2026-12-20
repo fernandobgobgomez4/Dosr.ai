@@ -3,8 +3,8 @@
 // SCOPE RULE: nothing here is dosing guidance, a protocol, or a recommendation
 // about what to take. These guides explain how to use the app well and how to
 // think about your own records. Anything clinical defers to a licensed
-// provider (see EDUCATIONAL_DISCLAIMER in lib/disclaimers.ts, which the Learn
-// screen surfaces alongside this content).
+// provider (the clinician lines below; the Learn screen also shows
+// EDUCATIONAL_DISCLAIMER from lib/disclaimers.ts alongside this content).
 //
 // Rendering contract (components/LearnGuides.tsx): each `body` entry is one
 // block — a line starting with "•" renders as a bullet, anything else renders
