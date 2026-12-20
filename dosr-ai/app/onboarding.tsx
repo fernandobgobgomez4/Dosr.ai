@@ -245,6 +245,8 @@ const DIRECTIONS: { id: GoalDirection; l: string; sub: string }[] = [
   { id: 'maintain', l: 'Maintain', sub: 'Hold and perform' },
 ];
 const GOAL_NAME: Record<GoalDirection, string> = { fat: 'Lose fat', muscle: 'Build muscle', both: 'Recomp', maintain: 'Maintain' };
+/** E7: the Stack 1 onboarding keeps: one that still holds a compound. */
+const hasStack1Items = (p: { name: string; items?: unknown[] }) => p.name === 'Stack 1' && Array.isArray(p.items) && p.items.length > 0;
 // The food plan's phase for each goal (lib/nutritionPlan PHASES): the same math the food builder runs.
 const PHASE_OF: Record<GoalDirection, Phase> = { fat: 'cut', muscle: 'leanbulk', both: 'recomp', maintain: 'maintain' };
 const WEEKDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -698,9 +700,10 @@ export default function Onboarding() {
   const liftKept = !replacesPlan;
   // Signed out, a plan left by an earlier killed run is never carried to the account, so it isn't shown.
   const shownLiftDays = replacesPlan ? trainingDays.length : localId && gymPlan.daysChosen ? gymPlan.days.filter(Boolean).length : 0;
-  const stack1 = localId ? protocols.find((p) => p.name === 'Stack 1') : undefined;
+  // E7: only a Stack 1 with compounds is kept; an empty one (its last compound removed) takes this run's picks.
+  const stack1 = localId ? protocols.find(hasStack1Items) : undefined;
   const shownStack = stack1 ? stack1.items.map((i) => i.compound) : stack;
-  const keptStackShows = !!stack1 && stack1.items.length > 0;
+  const keptStackShows = !!stack1;
   const waterManual = water.plan.goalMode === 'manual';
 
   // ── Save (entering the last screen) and leave ──────────────────────────────
@@ -775,20 +778,22 @@ export default function Onboarding() {
       );
     // Stack 1 with no doses: we never invent one (C8 verifier). The frequency is only the one they
     // picked; none = "No schedule set" until Home's button or Stacks sets it.
-    if (stack.length && (fresh || !protocols.some((p) => p.name === 'Stack 1'))) {
-      addProtocol({
-        name: 'Stack 1',
-        // The one exception: the dose they logged on Your plan is theirs, so it fills its blank.
-        items: stack.map((compound) => ({ compound, dose: firstDose.current?.compound === compound ? firstDose.current.dose : '', freq: freqs[compound] ?? '' })),
-        startDate: new Date().toISOString(),
-      });
+    // E7 (12-20): a Stack 1 left empty (its last compound removed) isn't theirs to keep: it takes the
+    // picks, so they're never dropped without a word. One with compounds is still never touched.
+    if (stack.length && (fresh || !protocols.some(hasStack1Items))) {
+      // The one exception: the dose they logged on Your plan is theirs, so it fills its blank.
+      const items = stack.map((compound) => ({ compound, dose: firstDose.current?.compound === compound ? firstDose.current.dose : '', freq: freqs[compound] ?? '' }));
+      const empty = fresh ? undefined : protocols.find((p) => p.name === 'Stack 1');
+      // Refilled, it starts as a new one would ("Ongoing", no length, cycle or goal left from before).
+      if (empty) updateProtocol(empty.id, { items, startDate: new Date().toISOString(), weeks: undefined, cycleOnWeeks: undefined, cycleOffWeeks: undefined, goal: undefined });
+      else addProtocol({ name: 'Stack 1', items, startDate: new Date().toISOString() });
       stack.forEach((c) => {
         if (freqs[c]) track('schedule_set', { source: 'onboarding', freq: freqId(freqs[c]) });
       });
     }
   }, [name, bodyDemo, trainingDays, direction, goalWeightKg, bandKg, focus, chosenSplit, profile.level?.lift,
     stack, freqs, protocols, customCompounds, nickname, foodPlan, planTargets, hadTargets, localId, unitSystem, setNickname, setUserName,
-    setDemographics, setProfile, addCustomCompound, addProtocol, setProtocols, setCustomCompounds, setGymPlan, setNutritionGoals, setWaterPlan]);
+    setDemographics, setProfile, addCustomCompound, addProtocol, updateProtocol, setProtocols, setCustomCompounds, setGymPlan, setNutritionGoals, setWaterPlan]);
 
   // ── Moving on ──────────────────────────────────────────────────────────────
   // A tap in the first moment after a step change is the second half of a double tap (C4 #11).
