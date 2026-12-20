@@ -40,7 +40,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../lib/ThemeContext';
-import { ACCENTS, SIZE, SPACE, fonts, livePalette, partColors } from '../lib/theme';
+import { ACCENTS, DARK_PALETTE, SIZE, SPACE, fonts } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
 import { warmReferralStatus } from './InviteCard';
 import { INVITES_ENABLED } from '../lib/featureFlags';
@@ -60,13 +60,14 @@ export type WheelItem = { route: string; l: string; c: string; ic: IconName; acc
 // sits one tap inside Pins), so the dial has 7 wedges.
 export const WHEEL_ITEMS: WheelItem[] = [
   // C190 (12-20): the look stays; only the colours move. Each domain owns its colour (C47): Lifts wears
-  // Lift red, Labs Violet (blue/cyan is Water's), You the user's own accent, History a neutral.
-  { route: 'profile',  l: 'You',      get c() { return livePalette().em; }, accent: true, ic: 'user' },
-  { route: 'calc',     l: 'Vials',    get c() { return livePalette().green; }, ic: 'calc' },
-  { route: 'history',  l: 'History',  get c() { return livePalette().ink; }, ic: 'body' },
-  { route: 'training', l: 'Lifts',    get c() { return partColors().lift; }, ic: 'activity' },
-  { route: 'stacks',   l: 'Compounds', get c() { return livePalette().greenHi; }, ic: 'rotate' },
-  { route: 'labs',     l: 'Labs',     get c() { return livePalette().violet; }, ic: 'droplet' },
+  // Lift red, Labs Violet (blue/cyan is Water's), You the user's own accent, History a neutral. The wheel is
+  // dark in every look (dark scrim, #13131a wedges), so its colours come from the Dark palette, never the live look.
+  { route: 'profile',  l: 'You',      c: DARK_PALETTE.em, accent: true, ic: 'user' },
+  { route: 'calc',     l: 'Vials',    c: DARK_PALETTE.green, ic: 'calc' },
+  { route: 'history',  l: 'History',  c: DARK_PALETTE.ink, ic: 'body' },
+  { route: 'training', l: 'Lifts',    c: DARK_PALETTE.red, ic: 'activity' },
+  { route: 'stacks',   l: 'Compounds', c: DARK_PALETTE.greenHi, ic: 'rotate' },
+  { route: 'labs',     l: 'Labs',     c: DARK_PALETTE.violet, ic: 'droplet' },
   { route: 'food',     l: 'Nutrition', c: ACCENTS.amber.hi, ic: 'flame' },
 ];
 
@@ -273,9 +274,10 @@ export function MoreWheelProvider({ children }: { children: React.ReactNode }) {
 
 // ── Overlay (the drag lives on the More button; once a tap has left it open, its scrim takes taps) ──
 export function MoreWheelOverlay() {
-  const { colors } = useTheme();
-  // You wears the user's accent, which only the theme context knows (C190).
-  const tintOf = (it: WheelItem) => (it.accent ? colors.em : it.c);
+  const { colors, accentKey } = useTheme();
+  // You wears the user's accent in its Dark shade (the wheel is dark in every look), which only the theme
+  // context knows (C190). A Violet accent would match Labs, so You goes neutral then.
+  const tintOf = (it: WheelItem) => (it.accent ? (accentKey === 'violet' ? DARK_PALETTE.mutedHi : ACCENTS[accentKey].hi) : it.c);
   const { active, hot, close, setHot } = useMoreWheel();
   const go = useWheelGo();
   const { width, height } = useWindowDimensions();
