@@ -2,7 +2,8 @@
 // Learn lesson made for that page. Lessons find you where you are; the tour lives in the app. It goes
 // for good once they open it, once they have read that lesson anywhere, or once they log on the page.
 //
-// Only pages with a matching lesson carry it (NEW_HERE below); the rest wait for their lesson.
+// Only pages with a matching lesson carry it (NEW_HERE below). Compounds, History and Bloodwork open their own
+// how-to (C191: lib/learn/content PAGE_GUIDES, off Learn's shelves); Lifts opens the Lift path's first lesson.
 import React from 'react';
 import { Text } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -13,15 +14,15 @@ import { haptic } from '../lib/haptics';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { useLearnProgress } from '../lib/learn/progress';
-import { BUNDLED_LESSONS } from '../lib/learn/content';
+import { BUNDLED_LESSONS, PAGE_GUIDES } from '../lib/learn/content';
 import { useStack } from '../lib/AppDataContext';
 import { aasCompounds } from '../lib/aasMode';
 
-/** Page → its lesson. Compounds and History have none yet (C172: listed for later). */
+/** Page → its lesson. */
 export const NEW_HERE = {
-  // Blood work 101 opens the anabolics path, so it only finds people with an anabolic in their stack
-  // (the same rule as its moment, lib/learn/moments). Others wait for a Bloodwork how-to.
-  bloodwork: 'anabolics-blood-work',
+  compounds: 'guide-compounds',
+  history: 'guide-history',
+  bloodwork: 'guide-bloodwork',
   lifts: 'sets-reps-rest', // the first lesson of the Lift path
 } as const;
 export type NewHerePage = keyof typeof NEW_HERE;
@@ -33,7 +34,7 @@ export function NewHere({ page, logged }: { page: NewHerePage; logged: boolean }
   const { userId } = useLocalUserId();
   const [opened, setOpened, hydrated] = usePersistentState<boolean>(scopedKey(`newHere:${page}`, userId), false);
   const { progress, hydrated: learnHydrated } = useLearnProgress();
-  const lesson = BUNDLED_LESSONS.find((l) => l.id === NEW_HERE[page]);
+  const lesson = PAGE_GUIDES[NEW_HERE[page]] ?? BUNDLED_LESSONS.find((l) => l.id === NEW_HERE[page]);
   // Wait for both saved states, so a returning user never sees it flash in and out.
   if (!lesson || !hydrated || !learnHydrated || opened || logged || progress.read[lesson.id]) return null;
   return (
@@ -56,7 +57,8 @@ export function NewHere({ page, logged }: { page: NewHerePage; logged: boolean }
   );
 }
 
-/** Bloodwork's line: only with an anabolic in the stack, and gone once a draw is saved. Reads the stack here,
+/** Bloodwork's line: still only with an anabolic in the stack (who sees it is his call, C192), and gone once a
+ *  draw is saved. Reads the stack here,
  *  not in LabsScreen, so the Labs page doesn't re-render on every stack change. */
 export function BloodworkNewHere() {
   const { protocols, customCompounds, bloodworkDraws } = useStack();

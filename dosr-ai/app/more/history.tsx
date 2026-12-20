@@ -39,6 +39,7 @@ import type { Dose } from '../../lib/streak';
 import { Backdrop } from '../../components/Backdrop';
 import { HistorySwitch } from '../../components/HistorySwitch';
 import { HistoryHome } from '../../components/history/HistoryHome';
+import { NewHere } from '../../components/NewHere';
 import { Icon } from '../../components/Icon';
 import { Mascot } from '../../components/Mascot';
 import { CalendarView } from '../../components/CalendarView';
@@ -895,6 +896,7 @@ export default function HistoryScreen() {
 
 function AllHistory() {
   const { colors } = useTheme();
+  const doseCount = useDoses().doses?.length ?? 0;
   const router = useRouter();
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -908,6 +910,7 @@ function AllHistory() {
             <View style={{ alignItems: 'center', marginTop: 2 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontWeight: '600', fontFamily: fonts.semibold, letterSpacing: 1.1, textTransform: 'uppercase' }}>{"Everything you've logged"}</Text>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontWeight: '800', color: colors.ink, fontFamily: fonts.extrabold, lineHeight: 30.8, marginTop: SPACE.xs, letterSpacing: -0.84 }}>History</Text>
+              <NewHere page="history" logged={doseCount > 0} />
             </View>
           </View>
           <HistorySwitch active="all" />

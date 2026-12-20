@@ -1,0 +1,38 @@
+{
+  "id": "guide-compounds",
+  "path": "app",
+  "order": 1,
+  "title": "How Compounds works",
+  "summary": "Your doses in one place: what's due, what you track, where each shot went.",
+  "minutes": 2,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Your dose home",
+      "body": "Compounds holds everything you dose: what's due today, what you track, and where each shot went.",
+      "panda": "One compound is plenty to start."
+    },
+    {
+      "type": "text",
+      "title": "The card on top",
+      "body": "It counts today's doses, done over due. Under it: your next compound, the spot it goes in, and how many doses are left in its vial."
+    },
+    {
+      "type": "text",
+      "title": "Your compounds",
+      "body": "Every compound you track, one row each, with when you last logged it. Tap a row to open its Library page."
+    },
+    {
+      "type": "text",
+      "title": "Add one",
+      "body": "Tap + Add a compound to pick one in the Library. The + at the top starts a new stack: compounds you run together, on a schedule. Build your own or start from a template."
+    },
+    {
+      "type": "text",
+      "title": "Below the list",
+      "body": "Recent pins shows your last five shots and the spot each went in. All pins opens every dose on a body map. Stacks and templates opens to show your stacks.\n\nTo log a dose, tap the Ace on Home."
+    }
+  ],
+  "source": "DOSR-AI"
+}

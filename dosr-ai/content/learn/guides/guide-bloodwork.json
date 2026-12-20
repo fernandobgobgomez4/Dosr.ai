@@ -1,0 +1,38 @@
+{
+  "id": "guide-bloodwork",
+  "path": "app",
+  "order": 3,
+  "title": "How Bloodwork works",
+  "summary": "Add a lab report, then see each number against its range over time.",
+  "minutes": 2,
+  "evidence": "Strong",
+  "cards": [
+    {
+      "type": "text",
+      "title": "Your labs, over time",
+      "body": "Bloodwork keeps your lab results in one place. It shows each number against its range, so you can see what changes between draws.",
+      "panda": "One draw is a snapshot. Two start a story."
+    },
+    {
+      "type": "text",
+      "title": "Add a draw",
+      "body": "Tap Upload. Take a photo or choose one of your lab report, upload a TXT or CSV file, or enter values manually. A photo is only read after you tap I Agree."
+    },
+    {
+      "type": "text",
+      "title": "Check it, then save",
+      "body": "Look over the numbers it read and fix any it got wrong. Set the draw date, then tap Save to history."
+    },
+    {
+      "type": "text",
+      "title": "Read the page",
+      "body": "Overview counts what's In range, Borderline and Heads up. Panels groups your markers, like Lipids, Liver and Thyroid. Tap a marker: a bar shows where your number sits in its range."
+    },
+    {
+      "type": "text",
+      "title": "Two draws or more",
+      "body": "Compare puts two draws side by side, with the change on each marker. Insights lists only the markers outside or near the edge of their range.\n\nA number outside its range isn't a diagnosis. If it stays there, it's worth a talk with your provider."
+    }
+  ],
+  "source": "DOSR-AI"
+}

@@ -52,12 +52,25 @@ import anaComingOff from '../../content/learn/lessons/anabolics-coming-off.json'
 import anaFertility from '../../content/learn/lessons/anabolics-fertility.json';
 import anaMind from '../../content/learn/lessons/anabolics-mind.json';
 import introJson from '../../content/learn/intro/how-to-use-dosr-ai.json';
+import guideCompoundsJson from '../../content/learn/guides/guide-compounds.json';
+import guideHistoryJson from '../../content/learn/guides/guide-history.json';
+import guideBloodworkJson from '../../content/learn/guides/guide-bloodwork.json';
 
 // The app's own run-through (D38): the first book on Learn's shelf, wearing the Shutter. It sits
 // outside every home and path (so it never counts toward one) and outside the remote list, so a
 // lessons-table row can't replace it. New users get it as Today's minute until they've read it.
 export const INTRO_ID = 'how-to-use-dosr-ai';
 export const INTRO_LESSON = introJson as Lesson;
+
+/** A page's own how-to (C191, 12-20): "New here?" under the page's title opens it. Like the run-through it sits
+ *  outside every home, path and shelf, never counts toward one, and no remote row can replace it. */
+export const PAGE_GUIDES: Record<string, Lesson> = Object.fromEntries(
+  [guideCompoundsJson, guideHistoryJson, guideBloodworkJson].map((j) => [j.id, j as Lesson]),
+);
+
+/** The lessons that live outside Learn's shelves: the run-through and the page guides. */
+export const OFF_SHELF: Record<string, Lesson> = { [INTRO_ID]: INTRO_LESSON, ...PAGE_GUIDES };
+export const isOffShelf = (id: string): boolean => id in OFF_SHELF;
 
 // A new bundled lesson is one import above and one entry here.
 const BUNDLED_RAW: unknown[] = [
