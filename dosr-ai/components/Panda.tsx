@@ -42,6 +42,7 @@ import { useGymLive } from '../lib/gymSession';
 import { useMascot } from './Mascot';
 import { useKumaWearing } from './KumaCloset';
 import { REACTION_LINES } from '../lib/kuma';
+import { undoLive } from '../lib/dialogs';
 import { outfitArt } from '../lib/kumaArt';
 
 const IMG = {
@@ -217,7 +218,9 @@ export function PandaProvider({ children }: { children: React.ReactNode }) {
       if (r.kind === 'none') return;
       haptic(event === 'pr' ? 'medium' : 'light');
       if (queue.current.length >= 2) return; // max two waiting; extras drop
-      if (r.kind !== 'peek' || event === 'meal') {
+      // One notice per tap (D2): while an Undo toast is up it says what was logged, so Kuma reacts
+      // without a line. His bubble now sits in the same bottom strip as the toast (E1 + D2 merge).
+      if ((r.kind !== 'peek' || event === 'meal') && !undoLive()) {
         const lines = REACTION_LINES[key];
         let j = Math.floor(Math.random() * lines.length);
         if (lines.length > 1 && j === lastLine.current[key]) j = (j + 1) % lines.length;

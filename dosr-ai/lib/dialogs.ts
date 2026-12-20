@@ -120,3 +120,5 @@ export function finishUndo(restore: boolean) {
 
 export const useDialog = () => useSyncExternalStore(subscribe, () => dialog);
 export const useUndo = () => useSyncExternalStore(subscribe, () => undo);
+/** An Undo toast is up right now (read once, outside render). */
+export const undoLive = () => undo !== null;
