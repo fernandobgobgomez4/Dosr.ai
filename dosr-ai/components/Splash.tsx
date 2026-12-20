@@ -52,11 +52,15 @@ export function Splash({ onDone }: { onDone: () => void }) {
 
   const markStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const litStyle = useAnimatedStyle(() => ({ opacity: lit.value }));
+  const greyStyle = useAnimatedStyle(() => ({ opacity: 1 - lit.value }));
 
   return (
     <Animated.View style={styles.root} exiting={FadeOut.duration(MOTION.duration.base)}>
       <Animated.View style={markStyle}>
-        <DosrLogo size={MARK} accent={MARK_NEUTRAL} />
+        {/* The grey mark hands over to the lit one (crossfade, so no grey edge shows round the lit blade). */}
+        <Animated.View style={greyStyle}>
+          <DosrLogo size={MARK} accent={MARK_NEUTRAL} />
+        </Animated.View>
         <Animated.View style={[StyleSheet.absoluteFill, litStyle]}>
           {ready && <DosrLogo size={MARK} accent={accent} />}
         </Animated.View>
