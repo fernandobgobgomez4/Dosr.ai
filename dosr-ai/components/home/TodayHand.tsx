@@ -69,6 +69,8 @@ export type HandPart = {
   /** D2 (his C158 = L): what's due right now ("Due now", "Push day", "Lunch now"). It takes the
    *  label's place and stands out (DUE_LOOK), on the card itself: no raised card, no tag. */
   due?: string;
+  /** Onboarding's cards (C197): the answer, in place of the count ("Lose fat", "104 oz"). */
+  face?: string;
 };
 
 /** How a due word stands out on its card (D2 lab, three options): a filled chip in the card's colour,
@@ -221,12 +223,14 @@ type CardProps = {
   quiet: boolean;
   /** A picture of the hand (onboarding's reveal): nothing to tap. */
   still: boolean;
+  /** Onboarding's questions (C197): already dealt, plain labels, the answer on the card. */
+  intro: boolean;
   onTagWidth?: (w: number) => void;
 };
 
 export type CardRect = { x: number; y: number; w: number; h: number };
 
-function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, onTagWidth }: CardProps) {
+function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, intro, onTagWidth }: CardProps) {
   const lit = litTag != null;
   const selfRef = useRef<View | null>(null);
   const { colors } = useTheme();
@@ -244,7 +248,8 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   const lift = useSharedValue(0);
   const scale = useSharedValue(1);
   const shine = useSharedValue(-1);
-  const deal = useSharedValue(calm ? 1 : 0);
+  // Onboarding's cards are on screen on every question (each one remounts them): no deal each time.
+  const deal = useSharedValue(calm || intro ? 1 : 0);
   const play = useSharedValue(0);
   const dim = useSharedValue(0);
   const litV = useSharedValue(lit && calm ? 1 : 0);
@@ -285,7 +290,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
 
   // Deal in, one card after another, with a tick as each lands.
   useEffect(() => {
-    if (calm) return;
+    if (calm || intro) return;
     const delay = 120 + index * 110;
     deal.value = withDelay(delay, withTiming(1, { duration: 520, easing: Easing.bezier(0.2, 0.9, 0.25, 1.12) }));
     const t = setTimeout(() => haptic('tick'), delay + 420);
@@ -396,7 +401,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         accessibilityRole="button"
         accessibilityLabel={
           still
-            ? `${part.label} card${litTag ? `, ${litTag.toLowerCase()}` : ''}`
+            ? `${part.label} card${intro && part.face ? `, ${part.face}` : ''}${litTag ? `, ${litTag.toLowerCase()}` : ''}`
             : `${part.label}${part.due ? `, ${part.due.toLowerCase()}` : ''}: ${part.n} of ${part.goal}${done ? ', done' : ''}${part.plate?.behind ? `, ${{ P: 'protein', C: 'carbs', F: 'fat' }[part.plate.behind.k]} ${part.plate.behind.g} grams left` : part.plate ? ', macros hit' : ''}${litTag ? `, ${litTag.toLowerCase()}` : ''}. Tap to log, hold to open.`
         }
         style={{ width: w, height: h }}
@@ -439,14 +444,14 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
           </View>
           <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ ...waitingNum(numSize), color: colors.ink }}>
-              {part.goal > 0 ? num(part.n) : '—'}
-              {part.goal > 0 && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
+              {intro ? '—' : part.goal > 0 ? num(part.n) : '—'}
+              {part.goal > 0 && !intro && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
             </Text>
             {part.due && !part.live && !near ? (
               <DueWord word={part.due} color={color} size={labelSize} />
             ) : (
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={part.live || near || !logLabel(part.label) ? [styles.label, { fontSize: labelSize, color }] : [styles.waitLabel, { fontSize: Math.round(labelSize * 1.15), color }]}>
-                {part.live ? 'Gym Mode' : near ? '1 to flip' : (logLabel(part.label) ?? part.label)}
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={part.live || near || intro || !logLabel(part.label) ? [styles.label, { fontSize: labelSize, color }] : [styles.waitLabel, { fontSize: Math.round(labelSize * 1.15), color }]}>
+                {part.live ? 'Gym Mode' : near ? '1 to flip' : intro ? part.label : (logLabel(part.label) ?? part.label)}
               </Text>
             )}
           </View>
@@ -468,8 +473,8 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
           <View style={[styles.readout, { bottom: Math.round(h * 0.09) }]}>
             {/* C188 (his yes 12-20): the done face counts in the waiting face's type, so the number doesn't change font on the flip. */}
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ ...waitingNum(numSize), color: colors.ink }}>
-              {num(part.goal)}
-              <Text style={{ color: colors.text, fontWeight: '500' }}>/{num(part.goal)}</Text>
+              {intro && part.face ? part.face : num(part.goal)}
+              {!(intro && part.face) && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color: colors.white }]}>{part.label} ✓</Text>
           </View>
@@ -519,13 +524,16 @@ type TodayHandProps = {
   lit?: HandLit | null;
   /** A picture of the hand (onboarding's reveal): no taps, no tour target. */
   still?: boolean;
+  /** Onboarding's questions (C197): each card turns face up the moment its answer is in, with Home's
+   *  flip and shine, and all four shine when the last one lands. No deal and no "Royal hand" banner. */
+  intro?: boolean;
   /** Home hands this in to re-measure the tour's 'home:lit' hole on scroll and per step. */
   litMeasure?: React.MutableRefObject<(() => void) | null>;
 };
 
 export type HandLit = { key: HandKey; tag: string; quietOthers: boolean };
 
-export function TodayHand({ parts, day, active = null, pulse = null, sealed = [], onPlayRect, lit = null, still = false, litMeasure }: TodayHandProps) {
+export function TodayHand({ parts, day, active = null, pulse = null, sealed = [], onPlayRect, lit = null, still = false, intro = false, litMeasure }: TodayHandProps) {
   const { colors, accentKey } = useTheme();
   const focused = useIsFocused();
   const calm = useCalmMotion();
@@ -644,13 +652,14 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
               onPlayRect={onPlayRect}
               litTag={i === litIndex && lit ? lit.tag : null}
               quiet={!!lit?.quietOthers && litIndex >= 0 && i !== litIndex}
-              still={still}
+              still={still || intro}
+              intro={intro}
               onTagWidth={i === litIndex ? onTagWidth : undefined}
             />
           ))}
       </View>
-      <Animated.View pointerEvents="none" style={[{ alignItems: 'center', height: royal ? 44 : 0, justifyContent: 'center' }, bannerStyle]}>
-        {royal && (
+      <Animated.View pointerEvents="none" style={[{ alignItems: 'center', height: royal && !intro ? 44 : 0, justifyContent: 'center' }, bannerStyle]}>
+        {royal && !intro && (
           <>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, fontFamily: fonts.black, color: colors.white, letterSpacing: -0.2 }}>Royal hand</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{[day > 0 ? `Day ${day} sealed` : 'Day sealed', `${Math.max(1, weekCount(sealed))} of 7 this week`].join(' · ')}</Text>

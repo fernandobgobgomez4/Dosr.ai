@@ -57,19 +57,18 @@ import { Icon } from '../components/Icon';
 import { PillarArt } from '../components/onboarding/PillarArt';
 import { ShutterFinale, ShutterOpen, ShutterWatermark } from '../components/onboarding/Shutter';
 import { ShutterFill } from '../components/onboarding/ShutterFill';
-import { FillTiles, type FillTile } from '../components/onboarding/FillTiles';
 import { DosrLogo } from '../components/Brand';
-import { TodayHand, handColors, onPartColor, type HandKey, type HandPart } from '../components/home/TodayHand';
+import { Pip, TodayHand, handColors, onPartColor, type HandKey, type HandPart } from '../components/home/TodayHand';
 import { plateOf } from '../components/home/HandFaces';
 import { useTheme } from '../lib/ThemeContext';
-import { A, Btn, Card, Chev, Sheet, SheetTitle, Tile, useOnAccent } from '../components/nutrition/kit';
+import { A, Btn, Chev, Sheet, SheetTitle, Tile, useOnAccent } from '../components/nutrition/kit';
 import {
   DEFAULT_PLAN as NUTRITION_DEFAULT_PLAN, NUTRITION_PLAN_KEY, PHASES, dayTargets, floorLine, useHasTargets, useNutrition,
   type DayTargets, type NutritionPlan, type Phase,
 } from '../lib/nutritionPlan';
 import { TRAINING_BONUS_OZ, autoGoal, fmt as fmtWater, toUnit, useWater } from '../lib/water';
 import {
-  dayName as planDayName, isUntouched, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
+  isUntouched, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
   type GymPlan,
 } from '../lib/gymPlan';
 import { localDateStr, parseLocalDate } from '../lib/dates';
@@ -85,7 +84,7 @@ import { LIBRARY } from '../lib/compounds';
 import { LIFT_EXERCISES } from '../lib/lifts';
 import { firstPlanLift, liftAnim } from '../lib/liftAnim';
 import type { ActivityId, Demographics, GoalId } from '../lib/demographics';
-import { fonts, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
+import { fonts, mixColor, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { providerFirstName } from '../lib/socialAuth';
 import { setLogSource, track } from '../lib/analytics';
@@ -123,7 +122,8 @@ type Step =
   | 'week' | 'sex' | 'agehgt' | 'name' | 'building' | 'done';
 const ALL_STEPS: Step[] = ['intro', 'goal', 'weight', 'fact', 'dose', 'dose-pick', 'dose-often', 'week', 'sex', 'agehgt', 'name', 'building', 'done'];
 // Four named chapters instead of a step count (D4). intro and done have no chapter (no chrome).
-const CHAPTERS = ['Your goal', 'Your stack', 'You', 'Your plan'] as const;
+// One word each (#98): at 375 pt and the largest text size a chapter gets about 46 pt, and "Your stack" was cut.
+const CHAPTERS = ['Goal', 'Stack', 'You', 'Plan'] as const;
 const CHAPTER_OF: Partial<Record<Step, number>> = {
   goal: 0, weight: 0, fact: 0, dose: 1, 'dose-pick': 1, 'dose-often': 1, week: 2, sex: 2, agehgt: 2, name: 2, building: 3,
 };
@@ -267,6 +267,8 @@ const POPULAR = ['BPC-157', 'TB-500', 'Retatrutide', 'Tirzepatide'];
 const DIRECTION_GOAL: Record<GoalDirection, GoalId> = { fat: 'cut', muscle: 'bulk', both: 'maintain', maintain: 'maintain' };
 const RANK: Record<HandKey, string> = { dose: 'A', lift: 'K', food: 'Q', water: 'J' };
 const DEAL_ORDER: HandKey[] = ['lift', 'food', 'dose', 'water'];
+/** The Hand's own order, A K Q J: Your plan's cards (C195). */
+const HAND_ORDER: HandKey[] = ['dose', 'lift', 'food', 'water'];
 const noop = () => undefined;
 
 /** Day type + training days → the app's activity level, so nobody picks "Moderate" off a list. */
@@ -386,7 +388,7 @@ export default function Onboarding() {
   // "Not sure? Build it for me": open, what they want most, and the want a picked suggestion came from.
   const [helpMode, setHelpMode] = useState(false);
   const [want, setWant] = useState<Want | null>(null);
-  const [helped, setHelped] = useState<Want | null>(null);
+  const [, setHelped] = useState<Want | null>(null);
   const [stack, setStack] = useState<string[]>([]);
   // How often each picked compound is taken (the Stacks strings); missing = later ("No schedule set").
   const [freqs, setFreqs] = useState<Record<string, string>>({});
@@ -1074,40 +1076,28 @@ export default function Onboarding() {
     </Pressable>
   );
 
-  // ── Your plan so far (D4): the Hand's four cards fill in above each question as they answer ──
-  // Shown on every question screen, so each answer visibly lands somewhere. Since D8 (L1-E) they're
-  // the Hand's cards, each filling with its colour as its answer lands, with no heading.
+  // ── Your plan so far (D4): the Hand's four cards above each question ──
+  // C197 (his pick 12-20): Home's own cards, at Home's size. Each turns face up with Home's flip the
+  // moment its answer is in, and lands on the finished look with the answer on it; when the last one
+  // lands, all four shine. "Not right now" on dosing leaves the Ace face down.
   function soFar() {
     const has = (q: Step) => order(step) > order(q) || (q === step && ready);
     const waterUnits = metric ? 'ml' : 'oz';
-    const tiles: FillTile[] = [
-      {
-        k: 'dose',
-        v: doseAnswer === 'no' ? 'Off' : doses ? (stack.length ? `${stack.length} picked` : 'Yes') : '–',
-        sub: doses && stack[0] ? (stack.length > 1 ? `${stack[0]} +${stack.length - 1}` : stack[0]) : 'Dose',
-        fresh: step === 'dose' || step === 'dose-pick' || step === 'dose-often',
-        off: doseAnswer === 'no',
-      },
-      {
-        k: 'lift',
-        v: daysPick && (has('week') || daysPick !== 'pick') ? (days.length ? `${days.length} days` : 'None yet') : '–',
-        sub: 'Lifts',
-        fresh: step === 'week',
-      },
-      {
-        k: 'food',
-        v: planTargets && order(step) > order('sex') ? planTargets.cal.toLocaleString() : direction ? GOAL_NAME[direction] : '–',
-        sub: planTargets && order(step) > order('sex') ? 'cal a day' : 'Food',
-        fresh: step === 'goal' || step === 'agehgt',
-      },
-      {
-        k: 'water',
-        v: weight && weightKg ? fmtWater(autoGoal(weightKg, false).base, waterUnits) : '–',
-        sub: 'Water',
-        fresh: step === 'weight',
-      },
+    // An Off card (no dosing) has nothing to finish, so it doesn't hold back the four-card shine.
+    const card = (key: HandKey, label: string, face: string | null, off = false): HandPart => ({
+      key, label, n: face ? 1 : 0, goal: off ? 0 : 1, done: !!face, pips: 1, filled: face ? 1 : 0, onTap: noop, onHold: noop, ...(face ? { face } : {}),
+    });
+    const parts: HandPart[] = [
+      card('dose', 'Dose', doseAnswer === 'no' ? null : doses ? (stack.length ? (stack.length > 1 ? `${stack.length} picked` : stack[0]) : 'Yes') : null, doseAnswer === 'no'),
+      card('lift', 'Lift', daysPick && (has('week') || daysPick !== 'pick') ? (days.length ? `${days.length} days` : 'None yet') : null),
+      card('food', 'Food', planTargets && order(step) > order('sex') ? `${planTargets.cal.toLocaleString()} cal` : direction ? GOAL_NAME[direction] : null),
+      card('water', 'Water', weight && weightKg ? fmtWater(autoGoal(weightKg, false).base, waterUnits) : null),
     ];
-    return <FillTiles tiles={tiles} colors={partColor} />;
+    return (
+      <View style={s.soFar} accessible accessibilityLabel={`Your plan so far: ${parts.map((p) => `${p.label} ${p.face ?? 'not set'}`).join(', ')}`}>
+        <TodayHand parts={parts} day={0} intro />
+      </View>
+    );
   }
 
   // ── Screens ────────────────────────────────────────────────────────────────
@@ -1217,7 +1207,6 @@ export default function Onboarding() {
                 )}
               </View>
             )}
-            {!!direction && helped && note(`Built for you from “${WANTS.find((w) => w.id === helped)?.l}”.`)}
           </>
         );
       }
@@ -1321,7 +1310,7 @@ export default function Onboarding() {
             {/* The privacy promise where people decide whether to trust us with it (research #6). */}
             <View style={s.privacy}>
               <Icon name="shield" size={16} color={colors.em} />
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.privacyText, { color: colors.mutedHi }]}>Private to you. Never sold. Name them however you like.</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.privacyText, { color: colors.mutedHi }]}>Private to you. Never sold.</Text>
             </View>
             <FocusBox style={[s.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Icon name="search" size={16} color={colors.mutedHi} />
@@ -1442,20 +1431,20 @@ export default function Onboarding() {
           <>
             {title('Male or female?')}
             {/* C105: required, and says why in one line. Never set for them. */}
-            {sub('Your calorie math needs it: men and women burn at different rates. It also sets the 3D body.')}
+            {sub('Sets your calorie math and your 3D body. Private to you.')}
             <View style={{ gap: SPACE.md }}>
-              {option('Male', 'Asked once, private to you', sex === 'male', () => {
+              {option('Male', '', sex === 'male', () => {
                 if (busy()) return;
                 haptic('tick');
                 setSex('male');
               })}
-              {option('Female', 'Asked once, private to you', sex === 'female', () => {
+              {option('Female', '', sex === 'female', () => {
                 if (busy()) return;
                 haptic('tick');
                 setSex('female');
               })}
             </View>
-            {skipping && note('The one answer we can’t guess. Everything else you skipped uses a default, marked on your plan.')}
+            {skipping && note('The one answer we can’t guess.')}
           </>
         );
       case 'agehgt': {
@@ -1511,11 +1500,10 @@ export default function Onboarding() {
       case 'building': {
         const ty = DAY_TYPES.find((d) => d.id === dayType)?.l.toLowerCase();
         const inches = inchesOf(heightV) ?? avg.in;
-        const dflt = (on: boolean | undefined) => (on ? ' (default)' : '');
         const lines: [string, string][] = [
-          ['Goal', `${direction ? GOAL_NAME[direction] : 'Maintain'}${dflt(defaulted.goal)}${goalWeightKg ? ` · ${+weightV} to ${+goalWeight} ${unit}` : ` · ${+weightV} ${unit}${weight ? '' : ' (average)'}`}`],
-          ['Week', `${trainingDays.length ? `${trainingDays.length} lift days` : `No lift days yet${dflt(defaulted.days)}`}${ty ? ` · ${ty}${dflt(defaulted.day)}` : ''}`],
-          ['Body', `${sex === 'female' ? 'Female' : 'Male'} · ${ageV} · ${metric ? `${heightV} cm` : `${feet(inches)}"`}${!age || !height ? ' (average)' : ''}`],
+          ['Goal', `${direction ? GOAL_NAME[direction] : 'Maintain'}${goalWeightKg ? ` · ${+weightV} to ${+goalWeight} ${unit}` : ` · ${+weightV} ${unit}`}`],
+          ['Week', `${trainingDays.length ? `${trainingDays.length} lift days` : 'No lift days yet'}${ty ? ` · ${ty}` : ''}`],
+          ['Body', `${sex === 'female' ? 'Female' : 'Male'} · ${ageV} · ${metric ? `${heightV} cm` : `${feet(inches)}"`}`],
           ...(doses && stack.length ? ([['Stack', stack.length > 1 ? `${stack[0]} + ${stack.length - 1} more` : stack[0]]] as [string, string][]) : []),
           ...(planTargets ? ([['Day', `${planTargets.cal.toLocaleString()} cal · ${planTargets.p} g protein`]] as [string, string][]) : []),
         ];
@@ -1534,7 +1522,7 @@ export default function Onboarding() {
                 </Reveal>
               ))}
             </View>
-            {(defaulted.goal || defaulted.day || defaulted.days) && note('Anything marked default can be changed later in Goals and Gym Mode.')}
+            {(defaulted.goal || defaulted.day || defaulted.days) && note('Some answers use defaults. Change them in Goals.')}
             {/* D8 (L1-A): the mark fills one pour per row, on the rows' own timing, and its dot lights at full. */}
             <View style={s.fillMark}>
               <ShutterFill size={150} rows={lines.length} start={210} every={220} />
@@ -1566,7 +1554,6 @@ export default function Onboarding() {
     return (
       <>
         <Reveal delay={base && base - 150}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.kick, { color: colors.em }]}>Built from your answers</Text>
           {title(name.trim() ? <>{name.trim()}, here&apos;s {em('your plan')}</> : <>Here&apos;s {em('your plan')}</>)}
         </Reveal>
         <TheDeal
@@ -1683,7 +1670,7 @@ export default function Onboarding() {
   const footSkip: { l: string; go: () => void } | null =
     step === 'agehgt'
       ? {
-          l: 'Skip, use averages (marked on your plan)',
+          l: 'Skip, use averages',
           go: () => {
             if (busy()) return;
             haptic('soft');
@@ -1740,7 +1727,7 @@ export default function Onboarding() {
               {CHAPTERS.map((c, i) => (
                 <View key={c} style={s.chapter}>
                   <View style={[s.chapterBar, { backgroundColor: i <= chapter ? colors.em : colors.borderHi }]} />
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[s.chapterText, { color: i === chapter ? colors.ink : colors.mutedHi, fontFamily: i === chapter ? fonts.semibold : fonts.regular }]}>{c}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.chapterText, { color: i === chapter ? colors.ink : colors.mutedHi, fontFamily: i === chapter ? fonts.semibold : fonts.regular }]}>{c}</Text>
                 </View>
               ))}
             </View>
@@ -1981,35 +1968,17 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
       ? { ...p, n: units === 'ml' ? Math.round(toUnit(water.totalOz, 'ml') / 100) / 10 : Math.round(water.totalOz), drop: water.goalRest ? water.totalOz / water.goalRest : 0 }
       : { ...p, n: 1, goal: Math.max(1, p.goal), filled: 1, ...(logged === 'dose' ? { done: true } : {}) };
   }
-  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const n0 = (n: number) => Math.round(n).toLocaleString();
   const autoWater = water.plan.goalMode !== 'manual' && weightKg !== null;
   const firstSet = liftFirst ? liftDayLifts.find((l) => l.exerciseId === liftFirst.id) : undefined;
-  const rows: Record<HandKey, [string, string]> = {
-    lift: lifts
-      ? [
-          days ? `${splitName(gymPlan)} · ${plural(days, 'day')} a week` : `${splitName(gymPlan)}${defaulted.days ? " · days not set (default)" : ""}`,
-          liftDay && liftFirst ? `Starts with ${planDayName(gymPlan, liftDay)} · ${liftFirst.l} first` : 'Ready when you log a lift',
-        ]
-      : ['Your lift plan', defaulted.days ? 'No lift days yet (default) · set them in Gym Mode' : 'Ready when you log a lift'],
-    food: food
-      ? [
-          `${n0(food.cal)} kcal · ${n0(food.p)} g protein`,
-          // C95: every default is marked here, not only on Building (goal, and activity from the day type).
-          !food.fromBody
-            ? `Your own numbers${defaulted.goal ? ' · goal Maintain (default)' : ''}`
-            : `${phaseName()}${defaulted.goal ? ' (default)' : ''} · ${food.delta === 0 ? 'at maintenance' : `${n0(Math.abs(food.delta))} ${food.delta < 0 ? 'under' : 'over'} maintenance`}${defaulted.day ? ' · light activity (default)' : ''}${avgBody ? ' · average body' : ''}`,
-        ]
-      : ['Your food plan', 'Set it on Food whenever you want'],
-    dose: stack.length
-      ? [stack.length > 1 ? `${stack[0]} + ${stack.length - 1} more` : stack[0], 'Stack 1 · your first log sets the dose']
-      : ['Your stack', 'Add one anytime from Library'],
-    water: [
-      `${fmtWater(water.goalRest, units)} a day`,
-      autoWater
-        ? `+${fmtWater(TRAINING_BONUS_OZ, units)} on lift days · ${avgBody ? 'average body' : 'from your weight'}`
-        : 'A starting goal · one tap per glass',
-    ],
+  // C195 (his pick N, 12-20): one big number per card and the fewest words around it ("glance and done").
+  // The why sheets hold the rest. Order is the Hand's, A K Q J.
+  const [waterNum, ...waterUnit] = fmtWater(water.goalRest, units).split(' ');
+  const tiles: Record<HandKey, [string, string]> = {
+    dose: stack.length ? [String(stack.length), stack.length === 1 ? stack[0] : 'in your stack'] : ['—', 'No stack yet'],
+    lift: lifts && days ? [String(days), 'lift days a week'] : ['—', 'No lift days yet'],
+    food: food ? [n0(food.cal), `kcal · ${n0(food.p)} g protein`] : ['—', 'Set on Food'],
+    water: [waterNum, `${waterUnit.join(' ')} a day`],
   };
 
   // The goal's name while the plan runs the goal's phase (also once it's saved, so the row doesn't
@@ -2121,23 +2090,23 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
   };
 
   const deal: HandKey[] = [firstKey, ...DEAL_ORDER.filter((k) => k !== firstKey)];
-  const rowBody = (k: HandKey) => (
-    <>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealRank, { color: partColor[k] }]}>{RANK[k]}</Text>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        {/* E18 (his words): the card's wording in its suit colour, as the Hand above wears it. */}
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealTitle, { color: partColor[k] }]} numberOfLines={2}>
-          {rows[k][0]}
-        </Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.dealSub, { color: colors.mutedHi }]}>{rows[k][1]}</Text>
+  const tileBody = (k: HandKey) => (
+    <View style={[s.planTile, { backgroundColor: mixColor(colors.cardHi, partColor[k], 0.06) }]}>
+      <View style={s.planHead}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.planRank, { color: partColor[k] }]}>{RANK[k]}</Text>
+        <Pip k={k} size={12} filled color={partColor[k]} />
+        <View style={{ flex: 1 }} />
+        {why[k] && (
+          <View style={s.why}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.whyText, { color: colors.mutedHi }]}>why</Text>
+            <Chev color={colors.mutedHi} size={10} />
+          </View>
+        )}
       </View>
-      {why[k] && (
-        <View style={s.why}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.whyText, { color: colors.mutedHi }]}>why</Text>
-          <Chev color={colors.mutedHi} size={10} />
-        </View>
-      )}
-    </>
+      {/* E18 (his words): the card's answer in its suit colour, as the Hand above wears it. */}
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[s.planBig, { color: partColor[k] }]}>{tiles[k][0]}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={[s.planUnit, { color: colors.ink }]}>{tiles[k][1]}</Text>
+    </View>
   );
   return (
     <>
@@ -2160,19 +2129,22 @@ function TheDeal({ base, focus, stack, firstKey, weightKg, avgWeight, direction,
       <Later ms={base}>
         <TodayHand parts={parts} day={0} lit={logged ? { key: deal[1], tag: 'NEXT UP', quietOthers: false } : { key: firstKey, tag: 'START HERE', quietOthers: false }} still />
       </Later>
-      <Card pad={SPACE.lg} style={{ gap: SPACE.xs, marginTop: SPACE.sm }}>
-        {deal.map((k, i) => (
-          <Reveal key={k} delay={base && base + 900 + i * 120}>
-            {why[k] ? (
-              <Pressable onPress={() => show(k)} accessibilityRole="button" accessibilityLabel={`${rows[k][0]}. Why this`} style={s.dealRow}>
-                {rowBody(k)}
-              </Pressable>
-            ) : (
-              <View style={s.dealRow}>{rowBody(k)}</View>
-            )}
-          </Reveal>
-        ))}
-      </Card>
+      <View style={s.planGrid}>
+        {HAND_ORDER.map((k, i) => {
+          const label = `${tiles[k][0] === '—' ? '' : `${tiles[k][0]} `}${tiles[k][1]}`;
+          return (
+            <Reveal key={k} delay={base && base + 900 + i * 120} style={s.planCell}>
+              {why[k] ? (
+                <Pressable onPress={() => show(k)} accessibilityRole="button" accessibilityLabel={`${label}. Why this`}>
+                  {tileBody(k)}
+                </Pressable>
+              ) : (
+                <View accessible accessibilityLabel={label}>{tileBody(k)}</View>
+              )}
+            </Reveal>
+          );
+        })}
+      </View>
       {sheet && open && (
         <Sheet onClose={close} scroll={false} footer={<Btn label="Got it" size="lg" onPress={close} />}>
           <SheetTitle title={sheet.title} onClose={close} />
@@ -2217,7 +2189,7 @@ function Later({ ms, children }: { ms: number; children: React.ReactNode }) {
 }
 
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 /* own geometry: screen gutter 20 */, minHeight: 56, gap: SPACE.sm },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACE.xl, minHeight: 56, gap: SPACE.sm },
   headText: { fontSize: SIZE.md, fontFamily: fonts.medium },
   prog: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm },
   // The four chapters (D4): a bar each, the name under it. Regular Geist, no mono step count (his 12-17 call).
@@ -2279,17 +2251,23 @@ const s = StyleSheet.create({
   resMeta: { fontSize: SIZE.sm, fontFamily: fonts.semibold },
   stack: { borderWidth: 1, borderRadius: RADIUS.lg, overflow: 'hidden' },
   stackRow: { gap: SPACE.sm, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md },
+  // The Hand above each question (C197): pulled up under the header, with room before the question.
+  soFar: { marginTop: -SPACE.lg, marginBottom: SPACE.md },
   // Building your plan: a ticked line per answer.
   fillMark: { alignItems: 'center', marginTop: SPACE.xl },
   buildRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg },
   buildKey: { width: 52, fontSize: SIZE.sm, fontFamily: fonts.semibold },
   buildVal: { flex: 1, fontSize: SIZE.md, lineHeight: 20, fontFamily: fonts.medium },
-  // 44pt tall: every row with a number is a tap target (its "why").
-  dealRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 44, paddingVertical: SPACE.xs },
-  // Own geometry: the rank sits in a fixed column so the rows line up, like a card's corner.
-  dealRank: { width: 22, fontSize: SIZE.lg, fontFamily: fonts.black, textAlign: 'center' },
-  dealTitle: { fontSize: SIZE.md, fontFamily: fonts.bold },
-  dealSub: { fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, marginTop: 2 /* own geometry */ },
+  // Your plan's four cards (C195): 2 by 2, tinted like the Hand's waiting cards (C183), tall enough to
+  // fill the screen down to Kuma. Every card with a "why" is a tap target well past 44 pt.
+  planGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginTop: SPACE.sm },
+  planCell: { width: '48.6%' /* own geometry: two columns either side of the 8 gap */ },
+  planTile: { minHeight: 148 /* own geometry: fills to Kuma on a 390 phone */, borderRadius: RADIUS.md, padding: SPACE.md, gap: SPACE.xs },
+  planHead: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs },
+  planRank: { fontSize: SIZE.md, fontFamily: fonts.black },
+  // Own geometry: the plan's one big number, Geist SemiBold tabular like the Hand's counts.
+  planBig: { fontSize: SIZE.display, lineHeight: 46, letterSpacing: -0.8, fontFamily: fonts.semibold, fontVariant: ['tabular-nums'], marginTop: SPACE.sm },
+  planUnit: { fontSize: SIZE.md, lineHeight: 20, fontFamily: fonts.semibold },
   why: { flexDirection: 'row', alignItems: 'center', gap: 2 /* own geometry */ },
   whyText: { fontSize: SIZE.sm, fontFamily: fonts.medium },
   promise: { minHeight: 44, justifyContent: 'center', marginBottom: SPACE.xs },
