@@ -396,7 +396,7 @@ export function TabBar() {
           <View
             accessible
             accessibilityRole="button"
-            accessibilityLabel="More tools"
+            accessibilityLabel="Dial"
             accessibilityHint="Opens You. Swipe up or down for the other tools."
             accessibilityActions={moreA11yActions}
             onAccessibilityAction={onMoreA11yAction}
@@ -445,7 +445,7 @@ export function TabBar() {
                 letterSpacing: -0.05,
               }}
             >
-              More
+              Dial
             </Text>
           </View>
         </GestureDetector>

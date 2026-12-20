@@ -1344,7 +1344,7 @@ export default function SymptomsScreen() {
                 textTransform: 'uppercase',
               }}
             >
-              Pins
+              History
             </Text>
             <Text
               style={{
