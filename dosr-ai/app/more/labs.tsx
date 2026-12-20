@@ -41,7 +41,7 @@ import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { SerumLevelsView } from '../../components/SerumLevelsView';
 import { SplitHeader } from '../../components/SplitHeader';
 import { BloodworkUploadSheet, type BloodworkDraw } from '../../components/BloodworkUploadSheet';
-import { NewHere } from '../../components/NewHere';
+import { BloodworkNewHere } from '../../components/NewHere';
 import { useWinFeedback } from '../../components/winFeedback';
 import { useSelectPop } from '../../components/SelectPop';
 import { MOTION } from '../../lib/motion';
@@ -1726,7 +1726,6 @@ export default function LabsScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const [tab, setTab] = useState<'bloodwork' | 'serum'>('bloodwork');
-  const { bloodworkDraws } = useStack();
 
   return (
     // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
@@ -1755,7 +1754,7 @@ export default function LabsScreen() {
           value={tab}
           onChange={setTab}
         />
-        {tab === 'bloodwork' && <NewHere page="bloodwork" logged={(bloodworkDraws?.length ?? 0) > 0} />}
+        {tab === 'bloodwork' && <BloodworkNewHere />}
 
         {tab === 'bloodwork' ? <BloodworkView /> : <SerumLevelsView />}
       </ScrollView>

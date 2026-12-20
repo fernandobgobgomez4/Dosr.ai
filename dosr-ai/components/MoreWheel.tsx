@@ -269,7 +269,7 @@ export function MoreWheelProvider({ children }: { children: React.ReactNode }) {
   return <MoreWheelContext.Provider value={value}>{children}</MoreWheelContext.Provider>;
 }
 
-// ── Overlay (purely visual — the gesture lives on the More button) ───────────
+// ── Overlay (the drag lives on the More button; once a tap has left it open, its scrim takes taps) ──
 export function MoreWheelOverlay() {
   const { colors } = useTheme();
   const { active, hot, close, setHot } = useMoreWheel();
@@ -383,11 +383,11 @@ export function MoreWheelOverlay() {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={active ? 'auto' : 'none'}>
       {/* Backdrop scrim — kept dark so the wheel reads vibrant against it.
-          It is also the guaranteed escape: while the wheel is open, a tap
-          anywhere (backdrop, hub, or dial) closes it, so the overlay can never
-          strand the app even if a gesture fails to deliver its end. Everything
-          drawn above it is pointerEvents="none" so taps fall through to here.
-          It does NOT open the wheel — that stays hold·drag·release only. */}
+          It is also the guaranteed escape: while the wheel is open, a tap on
+          a wedge opens that tool and a tap anywhere else (backdrop, hub, the
+          More button below) closes it, so the overlay can never strand the
+          app. Everything drawn above it is pointerEvents="none" so taps fall
+          through to here. It never opens the wheel: More does that. */}
       {/* C170 (12-20): a plain tap on More leaves the wheel open, so a tap on a wedge opens its tool (it
           lights as the finger lands); a tap anywhere else closes. The tour keeps tap = close. */}
       <Pressable

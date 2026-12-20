@@ -7,8 +7,8 @@
 // touching it opens the wheel (onPressIn, no tap), the user drags straight from
 // the button to a wedge, and wherever they release is where it navigates.
 // A plain tap (no real drag) leaves it open (C170): a tap on a wedge then opens
-// that tool, a tap anywhere else or on More again closes it. The visuals live
-// in the overlay (MoreWheel.tsx), which is non-interactive.
+// that tool, a tap anywhere else closes it (More included: while open, the
+// overlay's scrim in MoreWheel.tsx sits above the bar and takes those taps).
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Text, useWindowDimensions, View, type AccessibilityActionEvent } from 'react-native';
 import { Pressable } from './Pressable';
@@ -101,8 +101,6 @@ export function TabBar() {
   // what makes endWheel idempotent: the reset is fired from several termination
   // paths, and only the first one that arrives does any work.
   const gestureLiveRef = useRef(false);
-  // C170: the wheel was already open (left open by a tap) when this touch began, so a plain tap closes it.
-  const wasOpenRef = useRef(false);
 
   const sectorFor = useCallback(
     (x: number, y: number) => {
@@ -136,7 +134,6 @@ export function TabBar() {
 
   const beginWheel = useCallback(
     (x: number, y: number) => {
-      wasOpenRef.current = wheel.active;
       startRef.current = { x, y };
       lastHotRef.current = -1;
       gestureLiveRef.current = true;
@@ -162,9 +159,10 @@ export function TabBar() {
 
   // The one and only reset. Every termination path funnels here — a clean
   // release, a failed or cancelled gesture, and a plain tap that never dragged.
-  // Close + full reset happen unconditionally, before the selection branch, so
-  // no outcome can leave the wheel stuck open. Safe to call more than once per
-  // gesture: after the first call `wasLive` is false and it does nothing.
+  // A drag or cancel closes; a plain tap leaves the wheel open (C170), and the
+  // overlay's full-screen scrim then takes every tap (a wedge opens it, anything
+  // else, More included, closes), so it can't be left stuck open. Safe to call
+  // more than once per gesture: after the first call it does nothing.
   const endWheel = useCallback(
     (x: number, y: number) => {
       const wasLive = gestureLiveRef.current;
@@ -180,7 +178,7 @@ export function TabBar() {
       // C170 (12-20): a plain tap on More opens the wheel and leaves it open, so the tools are seen and
       // tapped (it used to open and close at once). A second tap closes it; a drag still picks on release.
       // The tour keeps tap = close (its steps teach hold-drag-release).
-      if (tapped && !wasOpenRef.current && !isTourEventsActive()) {
+      if (tapped && !isTourEventsActive()) {
         wheel.setHot(-1);
         return;
       }

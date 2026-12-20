@@ -3,12 +3,13 @@
 import React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useKumaTuckStyle } from '../lib/kumaTuck';
+import { useKumaTuckStyle, useKumaTucked } from '../lib/kumaTuck';
 
 export function TuckAway({ style, children }: { style: StyleProp<ViewStyle>; children: React.ReactNode }) {
   const tuck = useKumaTuckStyle();
+  const tucked = useKumaTucked();
   return (
-    <Animated.View pointerEvents="box-none" style={[style, tuck]}>
+    <Animated.View pointerEvents={tucked ? 'none' : 'box-none'} style={[style, tuck]}>
       {children}
     </Animated.View>
   );
