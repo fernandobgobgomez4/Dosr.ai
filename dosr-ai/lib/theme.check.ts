@@ -1,7 +1,7 @@
 // Theme palette checks (D5 batch 1, 12-17): run by scripts/gate.mjs, or `npx sucrase-node lib/theme.check.ts`.
 // Dark must render exactly as before the per-theme palettes; every text token must reach 4.5:1 (WCAG AA)
 // on the surfaces it sits on, in Dark and in Paper.
-import { ACCENTS, ACCENTS_PAPER, C, CAT_COLOR, MACRO, MUTED_ACCENT, PART_COLORS_PAPER, PAPER_PALETTE, PICKABLE_ACCENTS, PICKABLE_THEMES, THEMES, contrastRatio, faintInk, livePalette, onAccentFor, onPartInk, partAccent, partColors, partFill, readableAccent, setLiveTheme, waterEdge, waterTint, type Palette } from './theme';
+import { ACCENTS, ACCENTS_PAPER, C, CAT_COLOR, MACRO, MUTED_ACCENT, PART_COLORS_PAPER, PAPER_PALETTE, PICKABLE_ACCENTS, PICKABLE_THEMES, THEMES, contrastRatio, faintInk, livePalette, mixColor, onAccentFor, onPartInk, partAccent, partColors, partFill, readableAccent, setLiveTheme, waterEdge, waterTint, type Palette } from './theme';
 
 let failed = 0;
 const ok = (name: string, cond: boolean, why = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${cond || !why ? '' : ` (${why})`}`); if (!cond) failed++; };
@@ -94,6 +94,13 @@ setLiveTheme('dark');
 // D5: part colours feed `${tint}1a` hex-alpha strings, and white ink on a part fill must not fade (white on #dc2626 fades under 3:1).
 for (const [k, v] of Object.entries(partColors())) ok(`Dark Hand ${k} ${v} is #rrggbb (hex-alpha safe)`, /^#[0-9a-f]{6}$/i.test(v), v);
 for (const [k, v] of Object.entries(partColors())) { const ink = onPartInk(partFill(v)); ok(`Dark Hand ${k}: faint white ink stays full strength`, ink.toLowerCase() !== '#ffffff' || faintInk(ink, 0.62) === ink); }
+// C183: a waiting Hand card is cardHi with 6% of its part colour; a non-#rrggbb input would make '#NaNNaNNaN'.
+for (const t of ['dark', 'paper'] as const) {
+  setLiveTheme(t);
+  const hi = livePalette().cardHi;
+  for (const [k, v] of Object.entries(partColors())) ok(`${t} waiting ${k}: mixColor(cardHi, part) is #rrggbb`, /^#[0-9a-f]{6}$/i.test(mixColor(hi, v, 0.06)), mixColor(hi, v, 0.06));
+}
+setLiveTheme('dark');
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 if (failed) process.exit(1);

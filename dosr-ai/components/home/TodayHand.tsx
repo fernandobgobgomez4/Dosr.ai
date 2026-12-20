@@ -81,7 +81,9 @@ const RANK: Record<HandKey, string> = { dose: 'A', lift: 'K', food: 'Q', water: 
  *  in, a SemiBold count and a label that says what to do ("Log food"). The done face doesn't change. */
 const waitingFace = (cardHi: string, color: string) => mixColor(cardHi, color, 0.06);
 const waitingNum = (size: number) => ({ fontSize: Math.round(size * 1.12), fontFamily: fonts.semibold, letterSpacing: -0.02 * Math.round(size * 1.12), fontVariant: ['tabular-nums' as const] });
-const logLabel = (label: string) => `Log ${label.toLowerCase()}`;
+// Only the four real asks get the action word: a Rest card (goal 0, never flips) keeps "REST" (E3 verifier r1).
+const LOGGABLE = ['Dose', 'Lift', 'Food', 'Water'];
+const logLabel = (label: string) => (LOGGABLE.includes(label) ? `Log ${label.toLowerCase()}` : null);
 const ORDER: HandKey[] = ['dose', 'lift', 'food', 'water'];
 const ICON: Record<HandKey, { d: string; evenOdd?: boolean }> = {
   dose: { d: 'M9 2h6v3H9zM7.5 6.5h9v12a3.5 3.5 0 0 1-3.5 3.5h-2a3.5 3.5 0 0 1-3.5-3.5z' },
@@ -436,15 +438,15 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
             )}
           </View>
           <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...waitingNum(numSize), color: colors.ink }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ ...waitingNum(numSize), color: colors.ink }}>
               {part.goal > 0 ? num(part.n) : '—'}
               {part.goal > 0 && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
             </Text>
             {part.due && !part.live && !near ? (
               <DueWord word={part.due} color={color} size={labelSize} />
             ) : (
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={part.live || near ? [styles.label, { fontSize: labelSize, color }] : [styles.waitLabel, { fontSize: Math.round(labelSize * 1.15), color }]}>
-                {part.live ? 'Gym Mode' : near ? '1 to flip' : logLabel(part.label)}
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={part.live || near || !logLabel(part.label) ? [styles.label, { fontSize: labelSize, color }] : [styles.waitLabel, { fontSize: Math.round(labelSize * 1.15), color }]}>
+                {part.live ? 'Gym Mode' : near ? '1 to flip' : (logLabel(part.label) ?? part.label)}
               </Text>
             )}
           </View>
@@ -770,11 +772,11 @@ export function PlayedCard({ part, rect, pour }: { part: HandPart; rect: CardRec
   const waitNumStyle = { ...waitingNum(numSize), color: colors.ink };
   const readout = (n: React.ReactNode, waiting?: boolean) => (
     <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={waiting ? waitNumStyle : numStyle}>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={waiting ? waitNumStyle : numStyle}>
         {part.goal > 0 ? n : '—'}
         {part.goal > 0 && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
       </Text>
-      {waiting ? (
+      {waiting && logLabel(part.label) ? (
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.waitLabel, { fontSize: Math.round(labelSize * 1.15), color }]}>{logLabel(part.label)}</Text>
       ) : (
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color }]}>{part.label}</Text>
