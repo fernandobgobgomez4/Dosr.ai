@@ -51,7 +51,7 @@ export const INKS: Record<number, { dark: Ink; light: Ink }> = {
   7: { dark: { line: '#ef4444', heart: '#fde047', num: '#fef2f2' }, light: { line: '#dc2626', heart: '#dc2626', num: '#991b1b' } },
   14: { dark: { line: '#dc2626', heart: '#fde68a', num: '#fef2f2' }, light: { line: '#b91c1c', heart: '#b91c1c', num: '#7f1d1d' } },
   30: { dark: { line: '#60a5fa', heart: '#eff6ff', num: '#eff6ff' }, light: { line: '#2563eb', heart: '#2563eb', num: '#1e3a8a' } },
-  // A two-month streak earns the brand's own mint.
+  // A two-month streak earns a special reward mint, on purpose (C218): it stays mint whatever accent you pick.
   60: { dark: { line: '#5be49b', heart: '#e8f0ea', num: '#ecfdf5' }, light: { line: '#059669', heart: '#059669', num: '#065f46' } },
 };
 

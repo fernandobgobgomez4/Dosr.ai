@@ -2,7 +2,7 @@
 // fading out once the root layout is ready. Pure on-device animation.
 import React, { useEffect, useState } from 'react';
 import { MOTION } from '../lib/motion';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Animated, {
   Easing,
   FadeOut,
@@ -11,9 +11,12 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { DosrLogo, DosrWordmark } from './Brand';
+import { DosrLogo, DosrWordmark, MARK_NEUTRAL } from './Brand';
 import { ACCENTS, DARK_PALETTE, DEFAULT_ACCENT, pickableAccent, type AccentKey } from '../lib/theme';
 import { usePersistentState } from '../lib/storage';
+
+/** The mark's size, in pt; app.json's expo-splash-screen imageWidth must match it (D14). */
+const MARK = 88;
 
 export function Splash({ onDone }: { onDone: () => void }) {
   // The mark wears the user's accent (D13): it opens over the root, outside ThemeProvider, so it reads the same
@@ -27,38 +30,40 @@ export function Splash({ onDone }: { onDone: () => void }) {
     return () => clearTimeout(t);
   }, []);
   const ready = accentHydrated || waited;
-  const scale = useSharedValue(0.6);
-  const opacity = useSharedValue(0);
+  // Handoff (D14, C219): the native splash picture is this same mark, all grey, at the same 88 pt in the
+  // same spot (app.json imageWidth 88, same background). So the grey mark is on screen from the first frame,
+  // then the blade and dot light up in the accent with a small pulse, and the wordmark fades in below.
+  const lit = useSharedValue(0);
+  const scale = useSharedValue(1);
 
   useEffect(() => {
     // Starts once the accent has loaded, so the mark gets its full 850 ms in the right colour.
     if (!ready) return;
-    opacity.value = withTiming(1, { duration: 420 });
+    lit.value = withTiming(1, { duration: 420 });
     scale.value = withSequence(
-      withTiming(1.08, { duration: 520, easing: Easing.out(Easing.cubic) }),
+      withTiming(1.08, { duration: 420, easing: Easing.out(Easing.cubic) }),
       withTiming(1, { duration: 260, easing: Easing.inOut(Easing.ease) }),
     );
-    // Leave right after the mark settles (780 ms). It used to hold to 1.8 s on
+    // Leave right after the mark settles. It used to hold to 1.8 s on
     // every cold open; Apple says launch screens are not for branding (research 08 P1).
     const timer = setTimeout(onDone, 850);
     return () => clearTimeout(timer);
-  }, [ready, onDone, opacity, scale]);
+  }, [ready, onDone, lit, scale]);
 
-  const markStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ scale: scale.value }],
-  }));
+  const markStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const litStyle = useAnimatedStyle(() => ({ opacity: lit.value }));
 
   return (
     <Animated.View style={styles.root} exiting={FadeOut.duration(MOTION.duration.base)}>
-      <Animated.View style={[styles.center, markStyle]}>
-        {ready && (
-          <>
-            <DosrLogo size={88} accent={accent} />
-            <View style={{ height: 14 }} />
-            <DosrWordmark size={22} accent={accent} />
-          </>
-        )}
+      <Animated.View style={markStyle}>
+        <DosrLogo size={MARK} accent={MARK_NEUTRAL} />
+        <Animated.View style={[StyleSheet.absoluteFill, litStyle]}>
+          {ready && <DosrLogo size={MARK} accent={accent} />}
+        </Animated.View>
+      </Animated.View>
+      {/* Below the mark, out of the layout, so the mark sits dead centre like the native picture. */}
+      <Animated.View style={[styles.word, litStyle]}>
+        {ready && <DosrWordmark size={22} accent={accent} />}
       </Animated.View>
     </Animated.View>
   );
@@ -66,5 +71,6 @@ export function Splash({ onDone }: { onDone: () => void }) {
 
 const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFillObject, backgroundColor: DARK_PALETTE.bg, alignItems: 'center', justifyContent: 'center', zIndex: 999 },
-  center: { alignItems: 'center' },
+  // Mark centre + half the mark + 14 pt gap.
+  word: { position: 'absolute', top: '50%', marginTop: MARK / 2 + 14 /* own geometry */ },
 });

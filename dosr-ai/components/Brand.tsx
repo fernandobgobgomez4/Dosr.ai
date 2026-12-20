@@ -5,11 +5,13 @@ import Svg, { Circle, G, Path } from 'react-native-svg';
 import { fonts } from '../lib/theme';
 
 const BLADE = 'M 0 -36 L 22 -14 L 12 -2 Z';
+/** The mark's light-grey blades; also the all-grey mark of the native splash picture (assets/images/splash-icon.png). */
+export const MARK_NEUTRAL = '#E8F0EA';
 
 export function DosrLogo({
   size = 96,
   accent = '#5BE49B',
-  neutral = '#E8F0EA',
+  neutral = MARK_NEUTRAL,
   pupil = '#0B0F0C',
 }: {
   size?: number;
