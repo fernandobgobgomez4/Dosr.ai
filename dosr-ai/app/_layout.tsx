@@ -465,7 +465,7 @@ const SPLASH_MAX_MS = 2000;
 function RootLayout() {
   // The splash leaves once its mark has settled AND StartupGate has routed (C4 #25), never
   // later than SPLASH_MAX_MS, so a stuck gate can't trap anyone behind it. On a quick open (C222,
-  // returning users) the mark has nothing to settle and the cap is QUICK_OPEN_MAX_MS instead.
+  // returning users) the mark has nothing to settle: the cover waits only on the gate.
   const [splashMin, setSplashMin] = useState(false);
   const [gateDecided, setGateDecided] = useState(false);
   const splashDone = splashMin && gateDecided;
@@ -564,7 +564,7 @@ function RootLayout() {
         </SafeAreaProvider>
         </KeyboardProvider>
       </GestureHandlerRootView>
-      {!splashDone && <Splash onDone={endSplash} onQuickCap={decide} />}
+      {!splashDone && <Splash onDone={endSplash} />}
     </ErrorBoundary>
   );
 }

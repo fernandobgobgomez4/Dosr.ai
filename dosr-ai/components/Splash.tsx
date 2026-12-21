@@ -18,12 +18,12 @@ import { currentAppVersion } from '../lib/appRelease';
 
 /** The mark's size, in pt; app.json's expo-splash-screen imageWidth must match it (D14). */
 const MARK = 88;
-/** Quick opens (C222): the mark stays only while the app is really still loading, and never past this. */
+/** Quick opens (C222): the mark shows only while the app is really still loading, and fades away at this point
+ *  (the plain background then still covers until the start gate has routed, so no empty Home flashes). */
 export const QUICK_OPEN_MAX_MS = 800;
 
-/** onDone: the animation part is over (the layout still waits for the start gate). onQuickCap: on a quick
- *  open, fires after QUICK_OPEN_MAX_MS so the layout stops waiting for the gate too. */
-export function Splash({ onDone, onQuickCap }: { onDone: () => void; onQuickCap: () => void }) {
+/** onDone: the animation part is over (the layout still waits for the start gate, at most SPLASH_MAX_MS). */
+export function Splash({ onDone }: { onDone: () => void }) {
   // The mark wears the user's accent (D13): it opens over the root, outside ThemeProvider, so it reads the same
   // stored 'accent' key itself (read only) and shows the mark once that key has loaded, never green first.
   const [accentKey, , accentHydrated] = usePersistentState<AccentKey>('accent', DEFAULT_ACCENT);
@@ -37,16 +37,21 @@ export function Splash({ onDone, onQuickCap }: { onDone: () => void; onQuickCap:
   const ready = accentHydrated || waited;
   // C222: the full animation plays on the first launch and on the first launch after an app update (the
   // version this phone last opened with is stored). Every other open is quick: no animation, the mark only
-  // while the app really loads, at most QUICK_OPEN_MAX_MS. If the stored version can't be read in time,
-  // the open is quick: no wait added.
+  // while the app really loads, at most QUICK_OPEN_MAX_MS. If the stored version still can't be read by
+  // then, the open counts as quick (no wait added) and the version isn't written, so the full one comes next.
   const version = currentAppVersion() ?? 'unknown';
   const [openedVersion, setOpenedVersion, openedHydrated] = usePersistentState<string | null>('openedVersion', null);
   const [full, setFull] = useState<boolean | null>(null);
+  const [capped, setCapped] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setCapped(true), QUICK_OPEN_MAX_MS);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => {
     if (full !== null) return;
     if (openedHydrated) setFull(openedVersion !== version);
-    else if (waited) setFull(false);
-  }, [full, openedHydrated, openedVersion, version, waited]);
+    else if (capped) setFull(false);
+  }, [full, openedHydrated, openedVersion, version, capped]);
   useEffect(() => {
     if (full) setOpenedVersion(version);
   }, [full, version, setOpenedVersion]);
@@ -56,17 +61,19 @@ export function Splash({ onDone, onQuickCap }: { onDone: () => void; onQuickCap:
   const lit = useSharedValue(0);
   const scale = useSharedValue(1);
 
-  // Quick open: the animation part is done at once; the cap stops the layout waiting on a slow gate.
+  // Quick open: the animation part is done at once, so the cover lifts as soon as the start gate routes.
   useEffect(() => {
-    if (full !== false) return;
-    onDone();
-    const cap = setTimeout(onQuickCap, QUICK_OPEN_MAX_MS);
-    return () => clearTimeout(cap);
-  }, [full, onDone, onQuickCap]);
-  // Quick open: the mark just lights up (no pulse, no wordmark) for as long as it is on screen.
+    if (full === false) onDone();
+  }, [full, onDone]);
+  // Quick open: the mark just lights up (no pulse, no wordmark) while it is on screen, and fades away at
+  // the cap, leaving the plain background if the app is still starting.
+  const shown = useSharedValue(1);
   useEffect(() => {
     if (full === false && ready) lit.value = withTiming(1, { duration: 200 });
   }, [full, ready, lit]);
+  useEffect(() => {
+    if (full === false && capped) shown.value = withTiming(0, { duration: 200 });
+  }, [full, capped, shown]);
 
   useEffect(() => {
     // Full open only. Starts once the accent has loaded, so the mark gets its full 850 ms in the right colour.
@@ -82,7 +89,7 @@ export function Splash({ onDone, onQuickCap }: { onDone: () => void; onQuickCap:
     return () => clearTimeout(timer);
   }, [ready, full, onDone, lit, scale]);
 
-  const markStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const markStyle = useAnimatedStyle(() => ({ opacity: shown.value, transform: [{ scale: scale.value }] }));
   const litStyle = useAnimatedStyle(() => ({ opacity: lit.value }));
   const greyStyle = useAnimatedStyle(() => ({ opacity: 1 - lit.value }));
 
