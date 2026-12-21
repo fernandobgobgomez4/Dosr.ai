@@ -464,7 +464,8 @@ const SPLASH_MAX_MS = 2000;
 
 function RootLayout() {
   // The splash leaves once its mark has settled AND StartupGate has routed (C4 #25), never
-  // later than SPLASH_MAX_MS, so a stuck gate can't trap anyone behind it.
+  // later than SPLASH_MAX_MS, so a stuck gate can't trap anyone behind it. On a quick open (C222,
+  // returning users) the mark has nothing to settle: the cover waits only on the gate.
   const [splashMin, setSplashMin] = useState(false);
   const [gateDecided, setGateDecided] = useState(false);
   const splashDone = splashMin && gateDecided;
