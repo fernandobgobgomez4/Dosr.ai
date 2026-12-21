@@ -14,11 +14,16 @@ import Animated, {
 import { DosrLogo, DosrWordmark, MARK_NEUTRAL } from './Brand';
 import { ACCENTS, DARK_PALETTE, DEFAULT_ACCENT, pickableAccent, type AccentKey } from '../lib/theme';
 import { usePersistentState } from '../lib/storage';
+import { currentAppVersion } from '../lib/appRelease';
 
 /** The mark's size, in pt; app.json's expo-splash-screen imageWidth must match it (D14). */
 const MARK = 88;
+/** Quick opens (C222): the mark stays only while the app is really still loading, and never past this. */
+export const QUICK_OPEN_MAX_MS = 800;
 
-export function Splash({ onDone }: { onDone: () => void }) {
+/** onDone: the animation part is over (the layout still waits for the start gate). onQuickCap: on a quick
+ *  open, fires after QUICK_OPEN_MAX_MS so the layout stops waiting for the gate too. */
+export function Splash({ onDone, onQuickCap }: { onDone: () => void; onQuickCap: () => void }) {
   // The mark wears the user's accent (D13): it opens over the root, outside ThemeProvider, so it reads the same
   // stored 'accent' key itself (read only) and shows the mark once that key has loaded, never green first.
   const [accentKey, , accentHydrated] = usePersistentState<AccentKey>('accent', DEFAULT_ACCENT);
@@ -30,15 +35,42 @@ export function Splash({ onDone }: { onDone: () => void }) {
     return () => clearTimeout(t);
   }, []);
   const ready = accentHydrated || waited;
+  // C222: the full animation plays on the first launch and on the first launch after an app update (the
+  // version this phone last opened with is stored). Every other open is quick: no animation, the mark only
+  // while the app really loads, at most QUICK_OPEN_MAX_MS. If the stored version can't be read in time,
+  // the open is quick: no wait added.
+  const version = currentAppVersion() ?? 'unknown';
+  const [openedVersion, setOpenedVersion, openedHydrated] = usePersistentState<string | null>('openedVersion', null);
+  const [full, setFull] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (full !== null) return;
+    if (openedHydrated) setFull(openedVersion !== version);
+    else if (waited) setFull(false);
+  }, [full, openedHydrated, openedVersion, version, waited]);
+  useEffect(() => {
+    if (full) setOpenedVersion(version);
+  }, [full, version, setOpenedVersion]);
   // Handoff (D14, C219): the native splash picture is this same mark, all grey, at the same 88 pt in the
   // same spot (app.json imageWidth 88, same background). So the grey mark is on screen from the first frame,
   // then the blade and dot light up in the accent with a small pulse, and the wordmark fades in below.
   const lit = useSharedValue(0);
   const scale = useSharedValue(1);
 
+  // Quick open: the animation part is done at once; the cap stops the layout waiting on a slow gate.
   useEffect(() => {
-    // Starts once the accent has loaded, so the mark gets its full 850 ms in the right colour.
-    if (!ready) return;
+    if (full !== false) return;
+    onDone();
+    const cap = setTimeout(onQuickCap, QUICK_OPEN_MAX_MS);
+    return () => clearTimeout(cap);
+  }, [full, onDone, onQuickCap]);
+  // Quick open: the mark just lights up (no pulse, no wordmark) for as long as it is on screen.
+  useEffect(() => {
+    if (full === false && ready) lit.value = withTiming(1, { duration: 200 });
+  }, [full, ready, lit]);
+
+  useEffect(() => {
+    // Full open only. Starts once the accent has loaded, so the mark gets its full 850 ms in the right colour.
+    if (!ready || !full) return;
     lit.value = withTiming(1, { duration: 420 });
     scale.value = withSequence(
       withTiming(1.08, { duration: 420, easing: Easing.out(Easing.cubic) }),
@@ -48,7 +80,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
     // every cold open; Apple says launch screens are not for branding (research 08 P1).
     const timer = setTimeout(onDone, 850);
     return () => clearTimeout(timer);
-  }, [ready, onDone, lit, scale]);
+  }, [ready, full, onDone, lit, scale]);
 
   const markStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const litStyle = useAnimatedStyle(() => ({ opacity: lit.value }));
@@ -67,7 +99,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
       </Animated.View>
       {/* Below the mark, out of the layout, so the mark sits dead centre like the native picture. */}
       <Animated.View style={[styles.word, litStyle]}>
-        {ready && <DosrWordmark size={22} accent={accent} />}
+        {ready && full && <DosrWordmark size={22} accent={accent} />}
       </Animated.View>
     </Animated.View>
   );
