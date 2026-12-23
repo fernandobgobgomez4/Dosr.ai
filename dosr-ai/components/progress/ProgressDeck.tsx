@@ -190,7 +190,7 @@ function ProteinBars({ P, color, w }: { P: Prog; color: string; w: number }) {
   const target = P.input.targets.protein;
   const days = Array.from({ length: 7 }, (_, k) => dayMinus(today, 6 - k));
   const byDay = new Map(P.input.fuel.map((f) => [f.date, f.protein]));
-  const H = 70, col = (w - 6 * 6) / 7;
+  const H = 70, col = (w - 6 * SPACE.sm) / 7; // same gap as the drop row under it (D13)
   const top = Math.max(target * 1.25, ...days.map((d) => byDay.get(d) || 0));
   const Y = (g: number) => H - (g / top) * H;
   return (
@@ -198,7 +198,7 @@ function ProteinBars({ P, color, w }: { P: Prog; color: string; w: number }) {
       <Svg width={w} height={H}>
         {days.map((d, k) => {
           const g = byDay.get(d) || 0;
-          return <Rect key={d} x={k * (col + 6)} y={Y(g)} width={col} height={Math.max(2, H - Y(g))} rx={4} fill={color} opacity={g >= target ? 1 : 0.45} />;
+          return <Rect key={d} x={k * (col + SPACE.sm)} y={Y(g)} width={col} height={Math.max(2, H - Y(g))} rx={4} fill={color} opacity={g >= target ? 1 : 0.45} />;
         })}
         <Line x1={0} x2={w} y1={Y(target)} y2={Y(target)} stroke={kit.white} strokeOpacity={0.55} strokeDasharray="4 4" />
       </Svg>
@@ -223,7 +223,7 @@ function PillOrganiser({ P, color, w }: { P: Prog; color: string; w: number }) {
   const today = P.input.today || localDateStr();
   const dosed = useMemo(() => new Set(P.input.doses.map((d) => (d.date || '').slice(0, 10))), [P.input.doses]);
   const days = Array.from({ length: 14 }, (_, k) => dayMinus(today, 13 - k));
-  const col = (w - 6 * 6) / 7;
+  const col = (w - 6 * SPACE.sm) / 7; // the rows' gap is SPACE.sm; sizing for 6 ran the 7th day 12pt past the edge (D13)
   const compounds = [...new Set((P.input.protocols || []).flatMap((p) => (p.items || []).map((it) => it.compound)).filter(Boolean))].slice(0, 4);
   return (
     <View style={{ gap: SPACE.sm }}>
