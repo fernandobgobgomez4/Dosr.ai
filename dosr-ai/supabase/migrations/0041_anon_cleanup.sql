@@ -18,10 +18,12 @@
 --      social, referrals, creator codes, entitlements) and no RevenueCat event and no storage
 --      object owned by it.
 --   5. The setup rows that onboarding writes for everyone may exist, but only while they hold
---      nothing logged: profiles (made by the signup trigger), demographics (About you),
---      user_settings (theme, accent, Home layout, the generated gym plan), nutrition_prefs only
---      with no water ever counted, no water history, no pantry/recipe/grocery items and no
---      favourite foods; learn_progress only with no lesson read/done/known; progress_checkins
+--      nothing logged: profiles (made by the signup trigger; may hold the nickname/name typed in
+--      onboarding, which is setup, not a log), demographics (About you), user_settings (theme,
+--      accent, Home layout, the gym plan: generated at onboarding, user-editable in SplitSetup,
+--      still setup, not a log), nutrition_prefs only with no water ever counted, no water history,
+--      no pantry/recipe/grocery items and no favourite foods (water_date alone is NOT a log: the
+--      app stamps it on every open); learn_progress only with no lesson read/done/known; progress_checkins
 --      only with no check-in and no body measure; push_tokens (a device token, nothing typed).
 --
 -- Safety rails in public.anon_cleanup_run:
@@ -123,7 +125,6 @@ as $$
       select 1 from public.nutrition_prefs n
       where n.user_id = u.id
         and (coalesce(n.water, 0) <> 0
-          or n.water_date is not null
           or (jsonb_typeof(n.water_v2 -> 'history') = 'object' and n.water_v2 -> 'history' <> '{}'::jsonb)
           or (jsonb_typeof(n.water_v2 -> 'history') = 'array' and n.water_v2 -> 'history' <> '[]'::jsonb)
           or (jsonb_typeof(n.water_v2 -> 'day' -> 'entries') = 'array' and n.water_v2 -> 'day' -> 'entries' <> '[]'::jsonb)
@@ -170,7 +171,8 @@ declare
   actual text[];
   n integer;
 begin
-  select coalesce(array_agg(t order by t), '{}') into actual
+  -- collate "C" on both sides: catalog names sort in C, the literals in the database collation.
+  select coalesce(array_agg(t collate "C" order by t collate "C"), '{}') into actual
   from (
     select ns.nspname || '.' || cl.relname || '.' || a.attname as t
     from pg_constraint c
@@ -182,7 +184,7 @@ begin
       and c.connamespace <> 'auth'::regnamespace
   ) fk;
 
-  if actual is distinct from (select array_agg(k order by k) from unnest(known) k) then
+  if actual is distinct from (select array_agg(k collate "C" order by k collate "C") from unnest(known) k) then
     insert into public.anon_cleanup_runs (dry_run, deleted, status) values (p_dry_run, 0, 'schema_changed');
     return 0;
   end if;
