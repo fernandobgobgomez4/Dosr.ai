@@ -1397,7 +1397,7 @@ function ProFaces({ colors }: { colors: Colors }) {
 }
 
 // One plan: radio, name, price line, and annual's savings as its only accent.
-function PlanCard({ colors, tone, title, line, save, selected, onPress }: { colors: Colors; tone: Tone; title: string; line: string; save?: string; selected: boolean; onPress: () => void }) {
+function PlanCard({ colors, tone, title, line, save, tag, selected, onPress }: { colors: Colors; tone: Tone; title: string; line: string; save?: string; tag?: string; selected: boolean; onPress: () => void }) {
   const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
   return (
     <Bounce
@@ -1432,7 +1432,15 @@ function PlanCard({ colors, tone, title, line, save, selected, onPress }: { colo
       </View>
       <View style={{ flex: 1 }}>
         {/* Plan name: up the ladder (16 to 18), never down. */}
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.semibold, color: tone.title, letterSpacing: -0.2 }}>{title}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flexWrap: 'wrap' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.semibold, color: tone.title, letterSpacing: -0.2 }}>{title}</Text>
+          {/* D12 (his yes): which plan carries the free days, said on the plan itself */}
+          {!!tag && (
+            <View style={{ borderRadius: RADIUS.pill, borderWidth: 1, borderColor: colors.em, paddingVertical: 2, paddingHorizontal: SPACE.sm }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.semibold, color: colors.em }}>{tag}</Text>
+            </View>
+          )}
+        </View>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: tone.body, marginTop: SPACE.xs, fontVariant: ['tabular-nums'] }}>{line}</Text>
       </View>
       {!!save && (
@@ -1499,6 +1507,7 @@ function TrialPlansStep({
               title="Annual"
               line={pw.annualPerMonth ? `${pw.annualPriceStr} a year · ${pw.annualPerMonth} a month` : `${pw.annualPriceStr} a year`}
               save={pw.savePct >= 10 ? `Save ${pw.savePct}%` : undefined}
+              tag={pw.trialOn.annual && days > 0 ? `${days} days free` : undefined}
               selected={pw.plan === 'annual'}
               onPress={() => {
                 haptic('light');
@@ -1512,6 +1521,7 @@ function TrialPlansStep({
               tone={tone}
               title="Monthly"
               line={`${pw.monthlyPriceStr} a month`}
+              tag={pw.trialOn.monthly && days > 0 ? `${days} days free` : undefined}
               selected={pw.plan === 'monthly'}
               onPress={() => {
                 haptic('light');

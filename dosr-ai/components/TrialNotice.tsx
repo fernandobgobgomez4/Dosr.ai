@@ -69,6 +69,7 @@ export function TrialNotice() {
   return (
     <LiteSheet
       title={`Pro ends ${trialEndDay(trial)}`}
+      sub="Nothing charges."
       onClose={close}
       footer={
         <>
