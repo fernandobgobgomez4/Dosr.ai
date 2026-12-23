@@ -188,8 +188,10 @@ const LAUNCHED_KEY = 'analytics:launched_v1';
 const firstOpenP: Promise<boolean> = client
   ? (async () => {
       try {
-        if (await AsyncStorage.getItem(LAUNCHED_KEY)) return false;
-        const updated = (await AsyncStorage.getAllKeys()).some((k) => k.startsWith('dosr_'));
+        // One read decides both: the marker, and whether an older build left keys behind.
+        const keys = await AsyncStorage.getAllKeys();
+        if (keys.includes(LAUNCHED_KEY)) return false;
+        const updated = keys.some((k) => k.startsWith('dosr_'));
         await AsyncStorage.setItem(LAUNCHED_KEY, '1');
         return !updated;
       } catch {

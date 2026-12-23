@@ -440,10 +440,13 @@ export default function Onboarding() {
     setStack(draft.stack ?? []); setFreqs(draft.freqs ?? {});
     setDefaulted(draft.defaulted ?? {}); setSkipping(!!draft.skipping);
     const s = draft.v === 4 && draft.step && ALL_STEPS.includes(draft.step) ? draft.step : (draft.index ?? 0) > 0 ? 'goal' : 'intro';
+    if (s !== 'intro') restoredJump.current = true; // not a real visit to the intro (E13 step_left)
     setStep(s === 'building' || s === 'done' ? 'name' : s);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on hydrate
   }, [draftHydrated]);
   const finished = useRef(false);
+  // The jump from the intro to a restored draft's screen: the intro's step_left is skipped (E13).
+  const restoredJump = useRef(false);
   useEffect(() => {
     if (!restored.current || finished.current || step === 'done') return;
     setDraft({
@@ -468,7 +471,8 @@ export default function Onboarding() {
   }, []);
   useEffect(() => {
     const prev = shown.current;
-    if (prev) leaveStep(order(step) > order(prev.step) ? 'next' : 'back');
+    if (prev && !restoredJump.current) leaveStep(order(step) > order(prev.step) ? 'next' : 'back');
+    restoredJump.current = false;
     shown.current = { step, index: at, t: Date.now() };
     const chapter = CHAPTER_OF[step] ?? null;
     const index = at;
