@@ -67,11 +67,12 @@ export function useKumaNews() {
   return usePersistentState<KumaNews>(scopedKey('kumaNews', userId), {});
 }
 
-/** C33: the free trial borrows the six Pro outfits. `loan` = Pro now but not paid past the trial
- *  (the app's own trial or the store's free trial); `known` = entitlements have loaded. */
+/** C33: the free trial borrows the six Pro outfits. `loan` = Pro now (the app's own trial, the store's
+ *  free trial, or paid: a subscriber's are stored too, but this covers the moment before the unlock
+ *  lands, e.g. mid-workout); `known` = entitlements have loaded. */
 function useOutfitLoan(): { loan: boolean; known: boolean } {
-  const { isPro, customerInfo, entitlementsKnown } = useRevenueCat();
-  return { loan: isPro && !isPaidBeyondTrial(customerInfo), known: entitlementsKnown };
+  const { isPro, entitlementsKnown } = useRevenueCat();
+  return { loan: isPro, known: entitlementsKnown };
 }
 
 /** What he's wearing, read-only (a borrowed Pro outfit comes off when the trial ends: closetNow). */
@@ -150,9 +151,11 @@ export function useKumaCloset(owner = false) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owner, stats, hydrated, gymLive, allOutfits, entitlementsKnown]);
 
+  // Toggles against what he's shown wearing (a borrowed outfit that came off reads as Rookie).
   const wear = (id: OutfitId) => setCloset((prev) => {
     const cur = closetOf(prev);
-    return { ...cur, wearing: cur.wearing === id ? null : id };
+    const shown = closetNow(cur, loan, entitlementsKnown).wearing;
+    return { ...cur, wearing: shown === id ? null : id };
   });
   /** The welcome gift (C20): one time, the fit is his and he puts it on (`quiet`: older accounts). */
   const welcome = (quiet = false) => setCloset((prev) => openWelcome(closetOf(prev), quiet));
@@ -629,9 +632,9 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
     haptic('tick'); setIdx(i);
   };
   const onPick = useCallback((i: number) => pickRef.current(i), []);
-  // Borrowed for the free week (C33): open now, back to Rookie when the trial ends unless he subscribes.
+  // Borrowed for the free trial (C33): open now, back to Rookie when the trial ends unless he subscribes.
   const selBorrowed = selOpen && selPro && loan && !allOutfits;
-  const stateLabel = selOpen ? (selWorn ? 'WEARING' : selBorrowed ? 'FREE WEEK' : 'EARNED') : selPro ? 'PRO' : 'LOCKED';
+  const stateLabel = selOpen ? (selWorn ? 'WEARING' : selBorrowed ? 'FREE TRIAL' : 'EARNED') : selPro ? 'PRO' : 'LOCKED';
   const stateColor = selOpen ? (selWorn ? k.accent : A.muted) : selPro ? A.amber : A.muted;
   const desc = selOpen ? sel.line : selPro ? `${sel.line} Pro also opens all six earned outfits.` : `Earned by ${UNLOCKS[sel.rule as keyof typeof UNLOCKS].how}. ${sel.line}`;
   const tab = (on: boolean) => ({ height: 36, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: on ? k.accent : 'transparent' });
@@ -728,7 +731,6 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
                   </View>
                 )}
                 {selOpen && <Btn kind={selWorn ? 'secondary' : 'primary'} size="md" label={selWorn ? 'Take it off' : `Wear ${sel.name}`} onPress={act} />}
-                {selBorrowed && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.amber }}>YOURS FOR YOUR FREE WEEK</Text>}
                 {!selOpen && selPro && !allOutfits && !onTrial && !proQuiet && <Btn kind="primary" size="md" label="Unlock with Pro" onPress={act} />}
                 {!selOpen && selPro && !allOutfits && !onTrial && proQuiet && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>

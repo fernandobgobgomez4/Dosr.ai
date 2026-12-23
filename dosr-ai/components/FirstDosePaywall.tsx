@@ -42,17 +42,20 @@ import { CARD_DEPTH } from '../lib/depth';
 import { ACCENTS, PICKABLE_ACCENTS, fonts, MACRO, mixColor, OUTFIT_COLOR, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { outfitArt } from '../lib/kumaArt';
 import { PRO_FITS } from '../lib/kuma';
-import { PlateArt } from './nutrition/plate';
+import { Pip, TodayHand, handColors, type HandKey, type HandPart } from './home/TodayHand';
+import { getScheduledOn } from '../lib/streak';
+import { sameCompound } from '../lib/vials';
+import { freqLabel } from '../lib/stackStats';
+import { useWater } from '../lib/water';
 import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
 import { hasNotificationPermission, notePaywallGrant, requestNotificationPermission } from '../lib/notifications';
-import { useAppData, useDoses, usePrefs } from '../lib/AppDataContext';
+import { useAppData, useDoses, useGymSetup, usePrefs, useStack } from '../lib/AppDataContext';
 import { trialPlansLine, useFreeTrial, usePaywallPurchase } from '../lib/usePaywallPurchase';
 import { ALL_MARKERS, markerStatus, statusColor, statusLabel } from '../lib/bloodworkPanels';
 import { INJECTION_SITES } from '../lib/sites';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
-import type { HandKey } from './home/TodayHand';
 import { goalWeightOf, isFarPlanDate, planDateLabel, useNutrition, type Phase } from '../lib/nutritionPlan';
 import { useNutritionOnboarded } from './nutrition/onboarding/state';
 import { DosrLogo } from './Brand';
@@ -324,10 +327,10 @@ function FirstDosePaywallSheet({
         )}
 
         {stepped && step === 0 && !onboarding && (
-          <TrialSafetyStep key="s0" colors={colors} tone={tone} enter={enter} days={days} zero={zero} onNext={next} />
+          <PitchStep key="s0" colors={colors} tone={tone} enter={enter} days={days} onNext={next} />
         )}
         {stepped && step === 0 && onboarding && (
-          <OnboardingStep key="o0" colors={colors} tone={tone} enter={enter} days={days} onNext={next} onFree={onClose} />
+          <PitchStep key="o0" colors={colors} tone={tone} enter={enter} days={days} onNext={next} onFree={onClose} />
         )}
         {stepped && step === 1 && (
           <TrialReminderStep key="s1" colors={colors} tone={tone} enter={enter} days={days} onNext={next} />
@@ -812,15 +815,6 @@ function TrialHeader({ colors, tone, step, onBack, onClose }: { colors: Colors; 
   );
 }
 
-function StepTitle({ tone, colors, eyebrow, title, lead, enter }: { tone: Tone; colors: Colors; eyebrow: string; title: string; lead: string; enter: StepKit['enter'] }) {
-  return (
-    <Animated.View entering={enter(0)}>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.em, letterSpacing: 0.1 }}>{eyebrow}</Text>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, lineHeight: 32, fontFamily: fonts.bold, letterSpacing: -1, color: tone.title, marginTop: SPACE.sm }}>{title}</Text>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, lineHeight: 22, fontFamily: fonts.regular, color: tone.body, marginTop: SPACE.md, maxWidth: 320 }}>{lead}</Text>
-    </Animated.View>
-  );
-}
 
 function CtaFoot({ colors, tone, label, note, onPress, disabled, busy, children }: { colors: Colors; tone: Tone; label: string; note?: string; onPress: () => void; disabled?: boolean; busy?: boolean; children?: React.ReactNode }) {
   const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
@@ -1099,16 +1093,16 @@ function StartOnFree({ tone, onPress }: { tone: Tone; onPress: () => void }) {
   );
 }
 
-// Step 1 of the onboarding flow (D12, round 4 of the 1.1.2 paywall labs): pictures carry it, words
-// only label. The free week in the headline, three of Kuma's Pro outfits (his real art), two chips,
-// then their own plan. No price here: it first appears on step 3.
-// Every number is a shipped gate: Kuma 3 → 100 a day (assistant.tsx); 6 Pro outfits (lib/kuma.ts).
-const S1_MIDDLE: 'plate' | 'chats' = 'plate';
-function OnboardingStep({ colors, tone, enter, days, onNext, onFree }: { colors: Colors; tone: Tone; enter: StepKit['enter']; days: number; onNext: () => void; onFree: () => void }) {
-  const p = useOnboardingPlan();
+// Step 1 (D12, round 5 of the 1.1.2 paywall labs; C40: onboarding AND a lock tap both open here).
+// Pictures carry it, words only label: the free week in the headline, three of Kuma's Pro outfits
+// (his real art), two chips, then their own compound tying the day together (S1_MIDDLE). No price
+// here: it first appears on step 3. No dose amounts, ever: only the compound's name and rhythm.
+// Every number is a shipped gate or their own plan: Kuma 3 → 100 a day (assistant.tsx); 6 Pro outfits.
+const S1_MIDDLE: 'threads' | 'week' = 'threads';
+function PitchStep({ colors, tone, enter, days, onNext, onFree }: { colors: Colors; tone: Tone; enter: StepKit['enter']; days: number; onNext: () => void; onFree?: () => void }) {
+  const pitch = usePitch();
   const { height } = useWindowDimensions();
   const small = height < 760;
-  const chats = S1_MIDDLE === 'chats';
   return (
     <>
       <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.lg, paddingBottom: SPACE.md, gap: SPACE.xl }} showsVerticalScrollIndicator={false}>
@@ -1116,17 +1110,15 @@ function OnboardingStep({ colors, tone, enter, days, onNext, onFree }: { colors:
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityRole="header" style={{ fontSize: SIZE.xxl, lineHeight: 32, fontFamily: fonts.bold, letterSpacing: -1, color: tone.title }}>{`${days} days of Pro, free.`}</Text>
         </Animated.View>
         <Animated.View entering={enter(90)} style={{ gap: SPACE.lg }}>
-          <OutfitFan colors={colors} size={small ? 112 : p.food || chats ? 150 : 190} />
-          {!chats && <ProChips colors={colors} items={['100 chats/day', '6 outfits']} />}
+          <OutfitFan colors={colors} size={small ? 104 : 140} />
+          <ProChips colors={colors} items={['100 chats/day', '6 outfits']} />
         </Animated.View>
-        {chats ? (
-          <Animated.View entering={enter(180)}><ChatsGap colors={colors} tone={tone} /></Animated.View>
-        ) : (
-          p.food && <Animated.View entering={enter(180)}><PlanPlate colors={colors} p={p} /></Animated.View>
-        )}
+        <Animated.View entering={enter(180)}>
+          {!pitch.compound ? <HandPitch pitch={pitch} /> : S1_MIDDLE === 'week' ? <CompoundWeek colors={colors} pitch={pitch} /> : <CompoundThreads colors={colors} pitch={pitch} />}
+        </Animated.View>
       </ScrollView>
       <CtaFoot colors={colors} tone={tone} label="Try it free" note="No payment due now." onPress={onNext}>
-        <StartOnFree tone={tone} onPress={onFree} />
+        {onFree && <StartOnFree tone={tone} onPress={onFree} />}
       </CtaFoot>
     </>
   );
@@ -1157,64 +1149,173 @@ function ProChips({ colors, items }: { colors: Colors; items: string[] }) {
   );
 }
 
-// Their food plan on the app's own plate (components/nutrition/plate.tsx) with its food stickers.
-// Food's amber owns the card (the domain owns its colour); the macro wedges stay grey (12-15 rule).
-const PLATE_STICKERS = [
-  { id: 'chicken', macro: 'p', weight: 1 },
-  { id: 'rice', macro: 'c', weight: 1 },
-  { id: 'broccoli', macro: 'c', weight: 0.6 },
-  { id: 'avocado', macro: 'f', weight: 0.8 },
-] as const;
-function PlanPlate({ colors, p }: { colors: Colors; p: ReturnType<typeof useOnboardingPlan> }) {
-  const t = p.targets;
-  const amber = ACCENTS.amber.base;
-  const tot = { cal: t.cal, p: t.p, c: t.c, f: t.f };
-  const rows: [string, number][] = [['protein', t.p], ['carbs', t.c], ['fat', t.f]];
+// Their compound and the day around it, from what onboarding saved (Stack 1, the food plan, the
+// gym days, the water goal). Read-only. The week starts today.
+const DAY_LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+type PitchDay = { letter: string; dose: boolean; lift: boolean; today: boolean };
+type Pitch = { compound: string | null; more: number; freq: string; week: PitchDay[]; protein: number | null; cal: number | null; water: string; liftDays: number };
+function usePitch(): Pitch {
+  const { protocols } = useStack();
+  const { doses } = useDoses();
+  const { gymPlan } = useGymSetup();
+  const { goalOz } = useWater();
+  const { unitSystem } = usePrefs();
+  const { targets } = useNutrition();
+  const [foodDone] = useNutritionOnboarded();
+  return useMemo(() => {
+    const items = (protocols ?? []).flatMap((st) => (st.items ?? []).filter((it) => it.compound?.trim()));
+    const first = items[0] ?? null;
+    const chosen = !!gymPlan?.daysChosen;
+    const now = new Date();
+    const week = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+      const dose = !!first && getScheduledOn(protocols ?? [], d, doses ?? []).some((x) => sameCompound(x.compound, first.compound));
+      return { letter: DAY_LETTER[d.getDay()], dose, lift: chosen && !!gymPlan?.days[(d.getDay() + 6) % 7], today: i === 0 };
+    });
+    const water = unitSystem === 'metric' ? `${((goalOz * 29.5735) / 1000).toFixed(1)} L` : `${Math.round(goalOz)} oz`;
+    return {
+      compound: first ? first.compound.trim() : null,
+      more: Math.max(0, items.length - 1),
+      freq: first ? freqLabel(first.freq) : '',
+      week,
+      protein: foodDone ? Math.round(targets.p) : null,
+      cal: foodDone ? Math.round(targets.cal) : null,
+      water,
+      liftDays: chosen ? gymPlan!.days.filter(Boolean).length : 0,
+    };
+  }, [protocols, doses, gymPlan, goalOz, unitSystem, targets.p, targets.cal, foodDone]);
+}
+
+/** The day's other parts, each in its own colour (the domain owns its colour, 12-15). */
+function pitchLinks(pitch: Pitch, hand: Record<HandKey, string>): { k: HandKey; big: string; small: string; color: string }[] {
+  return [
+    pitch.protein != null && { k: 'food' as const, big: `${pitch.protein} g`, small: 'protein', color: hand.food },
+    { k: 'water' as const, big: pitch.water, small: 'water', color: hand.water },
+    pitch.liftDays > 0 && { k: 'lift' as const, big: `${pitch.liftDays} days`, small: 'lifting', color: hand.lift },
+  ].filter(Boolean) as { k: HandKey; big: string; small: string; color: string }[];
+}
+
+// Version "threads": the compound as the Hand's Ace (rank, suit pip, its week rhythm), with thin
+// threads out to the day's other parts, each in its own colour: "your compound runs your day".
+function CompoundThreads({ colors, pitch }: { colors: Colors; pitch: Pitch }) {
+  const { accentKey } = useTheme();
+  const hand = handColors(accentKey);
+  const dose = hand.dose;
+  const links = pitchLinks(pitch, hand);
+  const H = 196;
+  const ys = links.map((_, i) => (H * (2 * i + 1)) / (2 * links.length));
   return (
     <View
+      style={{ flexDirection: 'row', height: H }}
       accessible
-      accessibilityLabel={`Your food plan: ${p.phase}, ${Math.round(t.cal)} calories a day, ${rows.map(([n, g]) => `${Math.round(g)} grams ${n}`).join(', ')}`}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, backgroundColor: mixColor(colors.card, amber, 0.07), borderWidth: 1, borderColor: mixColor(colors.border, amber, 0.45), borderRadius: RADIUS.lg, padding: SPACE.md }}
+      accessibilityLabel={`${pitch.compound}, ${pitch.freq}, ties into ${links.map((l) => `${l.big} ${l.small}`).join(', ')}`}
     >
-      <PlateArt target={tot} eaten={tot} width={150} stickers={[...PLATE_STICKERS]} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <View style={{ alignSelf: 'flex-start', backgroundColor: mixColor(colors.card, amber, 0.22), borderRadius: RADIUS.pill, paddingVertical: 2, paddingHorizontal: SPACE.sm, marginBottom: 2 }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.semibold, color: amber }}>{p.phase}</Text>
+      <View style={{ width: 146, borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: dose, backgroundColor: mixColor(colors.card, dose, 0.08), padding: SPACE.md, justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.bold, color: dose }}>A</Text>
+          <Pip k="dose" size={14} filled color={dose} />
         </View>
-        {/* own geometry: the day's calories are the card's one big number */}
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, lineHeight: 32, fontFamily: fonts.bold, letterSpacing: -1, color: colors.text, fontVariant: ['tabular-nums'] }}>
-          {Math.round(t.cal).toLocaleString()}
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi, letterSpacing: 0 }}> cal</Text>
-        </Text>
-        {rows.map(([n, g]) => (
-          <Text key={n} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi, fontVariant: ['tabular-nums'] }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.text, fontFamily: fonts.semibold }}>{Math.round(g)} g</Text> {n}
-          </Text>
+        <View>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ fontSize: SIZE.xl, lineHeight: 26, fontFamily: fonts.bold, letterSpacing: -0.5, color: colors.text }}>{pitch.compound}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi, marginTop: 2 }}>{pitch.more ? `${pitch.freq} · +${pitch.more}` : pitch.freq}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          {pitch.week.map((d, i) => (
+            <View key={i} style={{ alignItems: 'center', gap: SPACE.xs }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: d.today ? fonts.bold : fonts.medium, color: d.today ? colors.text : colors.mutedHi }}>{d.letter}</Text>
+              <View style={{ width: 8, height: 8, borderRadius: RADIUS.pill, backgroundColor: d.dose ? dose : 'transparent', borderWidth: d.dose ? 0 : 1, borderColor: colors.border }} />
+            </View>
+          ))}
+        </View>
+      </View>
+      <Svg width={36} height={H}>
+        {ys.map((y, i) => (
+          <Path key={links[i].k} d={`M0 ${H / 2} C18 ${H / 2} 18 ${y} 36 ${y}`} stroke={links[i].color} strokeWidth={1.5} strokeOpacity={0.85} fill="none" />
+        ))}
+        <Circle cx={2} cy={H / 2} r={3} fill={dose} />
+      </Svg>
+      <View style={{ flex: 1, justifyContent: 'space-around' }}>
+        {links.map((l) => (
+          <View key={l.k} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderRadius: RADIUS.md, borderWidth: 1, borderColor: mixColor(colors.border, l.color, 0.5), backgroundColor: mixColor(colors.card, l.color, 0.08), paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}>
+            <Pip k={l.k} size={16} filled color={l.color} />
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flex: 1, fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] }}>
+              {l.big} <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi }}>{l.small}</Text>
+            </Text>
+          </View>
         ))}
       </View>
     </View>
   );
 }
 
-// The other middle (S1_MIDDLE 'chats'): the reason people pay, as two numbers.
-function ChatsGap({ colors, tone }: { colors: Colors; tone: Tone }) {
-  const col = (label: string, n: string, hi: boolean) => (
-    <View style={{ flex: 1, alignItems: 'center', paddingVertical: SPACE.lg, borderRadius: RADIUS.lg, borderWidth: hi ? 1.5 : 1, borderColor: hi ? colors.em : colors.border, backgroundColor: hi ? colors.emDim : colors.card }}>
-      {/* own geometry: the two counts are the picture */}
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: hi ? 56 : 40, lineHeight: 60, fontFamily: fonts.bold, letterSpacing: -2, color: hi ? colors.em : tone.body, fontVariant: ['tabular-nums'] }}>{n}</Text>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, color: hi ? colors.text : tone.body }}>{label}</Text>
-    </View>
-  );
+// Version "week": their next seven days as one strip. Each part keeps its row and colour; on every
+// day the compound is due, a thin thread in its colour drops through the whole day, knotting each
+// part it meets. Familiar (a week), with the twist that the compound ties the columns together.
+function CompoundWeek({ colors, pitch }: { colors: Colors; pitch: Pitch }) {
+  const { accentKey } = useTheme();
+  const hand = handColors(accentKey);
+  const rows: { k: HandKey; on: (d: PitchDay) => boolean }[] = [
+    { k: 'dose', on: (d) => d.dose },
+    ...(pitch.liftDays > 0 ? [{ k: 'lift' as const, on: (d: PitchDay) => d.lift }] : []),
+    ...(pitch.protein != null ? [{ k: 'food' as const, on: () => true }] : []),
+    { k: 'water', on: () => true },
+  ];
+  const ROW = 28;
   return (
-    <View style={{ gap: SPACE.sm }} accessible accessibilityLabel="Kuma chats a day: 3 on free, 100 on Pro">
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: tone.body, textAlign: 'center' }}>Kuma chats a day</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md }}>
-        {col('Free', '3', false)}
-        {col('Pro', '100', true)}
+    <View style={{ gap: SPACE.md }} accessible accessibilityLabel={`${pitch.compound}, ${pitch.freq}, across your week with your lifting, food and water`}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+        <Pip k="dose" size={16} filled color={hand.dose} />
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flexShrink: 1, fontSize: SIZE.lg, fontFamily: fonts.bold, color: colors.text }}>{pitch.compound}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi }}>{pitch.more ? `${pitch.freq} · +${pitch.more}` : pitch.freq}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', borderRadius: RADIUS.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingVertical: SPACE.md, paddingHorizontal: SPACE.sm }}>
+        <View style={{ width: 24, paddingTop: 18 /* own geometry: the day-letter row's height, so icons line up with their rows */ }}>
+          {rows.map((r) => (
+            <View key={r.k} style={{ height: ROW, justifyContent: 'center' }}><Pip k={r.k} size={14} filled color={hand[r.k]} /></View>
+          ))}
+        </View>
+        {pitch.week.map((d, i) => (
+          <View key={i} style={{ flex: 1, alignItems: 'center', borderRadius: RADIUS.sm, backgroundColor: d.today ? mixColor(colors.card, hand.dose, 0.1) : 'transparent' }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ height: 18, fontSize: SIZE.xs, fontFamily: d.today ? fonts.bold : fonts.medium, color: d.today ? colors.text : colors.mutedHi }}>{d.letter}</Text>
+            {d.dose && <View style={{ position: 'absolute', top: 18 + ROW / 2, height: ROW * (rows.length - 1), width: 1.5, backgroundColor: hand.dose, opacity: 0.7 }} />}
+            {rows.map((r) => {
+              const on = r.on(d);
+              const knot = d.dose && r.k !== 'dose';
+              return (
+                <View key={r.k} style={{ height: ROW, width: '100%', alignItems: 'center', justifyContent: 'center' }}>
+                  {(r.k === 'food' || r.k === 'water') && <View style={{ position: 'absolute', left: 0, right: 0, height: 2, backgroundColor: hand[r.k], opacity: 0.55 }} />}
+                  {r.k === 'dose' && on && <View style={{ width: 12, height: 12, borderRadius: RADIUS.pill, backgroundColor: hand.dose }} />}
+                  {r.k === 'lift' && on && <View style={{ width: 16, height: 8, borderRadius: RADIUS.pill, backgroundColor: hand.lift }} />}
+                  {knot && on && <View style={{ position: 'absolute', width: 8, height: 8, borderRadius: RADIUS.pill, backgroundColor: hand[r.k], borderWidth: 1.5, borderColor: hand.dose }} />}
+                </View>
+              );
+            })}
+          </View>
+        ))}
       </View>
     </View>
   );
 }
+
+// No compound (they said no to dosing): the same idea on the Hand itself, Home's own cards with
+// their answers on them (as onboarding's "Your plan" shows), the Ace face down.
+function HandPitch({ pitch }: { pitch: Pitch }) {
+  const card = (key: HandKey, label: string, face: string | null, off = false): HandPart => ({
+    key, label, n: face ? 1 : 0, goal: off ? 0 : 1, done: !!face, pips: 1, filled: face ? 1 : 0, onTap: noopPitch, onHold: noopPitch, ...(face ? { face } : {}),
+  });
+  const parts: HandPart[] = [
+    card('dose', 'Dose', null, true),
+    card('lift', 'Lift', pitch.liftDays ? `${pitch.liftDays} days` : null),
+    card('food', 'Food', pitch.cal != null ? `${pitch.cal.toLocaleString()} kcal` : null),
+    card('water', 'Water', pitch.water),
+  ];
+  return (
+    <View accessible accessibilityLabel={`Your plan: ${parts.filter((x) => x.face).map((x) => `${x.label} ${x.face}`).join(', ')}`}>
+      <TodayHand parts={parts} day={0} intro still />
+    </View>
+  );
+}
+const noopPitch = () => {};
 
 // The sheet for someone whose trial is used up: same plan + rows, no trial words.
 function OnboardingTop({ colors, tone }: { colors: Colors; tone: Tone }) {
@@ -1225,54 +1326,6 @@ function OnboardingTop({ colors, tone }: { colors: Colors; tone: Tone }) {
       <View>
         <ProRows colors={colors} tone={tone} heading="What Pro adds to your plan" rows={p.rows} also={p.also} />
       </View>
-    </>
-  );
-}
-
-// Step 1, safety. "$0.00 due today" set as a statement, then the three things
-// Pro is bought for in one grouped list (coach first, the only lit icon).
-function TrialSafetyStep({ colors, tone, enter, days, zero, onNext }: { colors: Colors; tone: Tone; enter: StepKit['enter']; days: number; zero: string; onNext: () => void }) {
-  const cut = zero.lastIndexOf('.');
-  const whole = cut > 0 ? zero.slice(0, cut) : zero;
-  const cents = cut > 0 ? zero.slice(cut) : '';
-  const rows: ProRow[] = [
-    { icon: 'msg', title: 'Kuma, all day', line: 'Your stack, meals and training. Up to 100 messages a day.', lit: true },
-    { icon: 'spark', title: 'Photo logs, 10 a day', line: 'Snap a meal, get the foods. Free has 1 a day.' },
-    { icon: 'droplet', title: 'Bloodwork', line: 'Log your draws and scan lab sheets in seconds.' },
-  ];
-  return (
-    <>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.xl, paddingBottom: SPACE.md, gap: SPACE.lg }} showsVerticalScrollIndicator={false}>
-        <StepTitle
-          tone={tone}
-          colors={colors}
-          enter={enter}
-          eyebrow={`${days}-day free trial`}
-          title="Try all of it, free."
-          lead={`${days === 7 ? 'Seven' : days} days of everything Pro opens. Keep it only if it earns its place.`}
-        />
-        <Animated.View entering={enter(120)}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md }}>
-            {/* own geometry: the hero price ($0.00 due today) sits above the ladder and never shrinks */}
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 56, lineHeight: 60, fontFamily: fonts.bold, letterSpacing: -2.5, color: tone.title, fontVariant: ['tabular-nums'] }}>
-              {whole}
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, letterSpacing: -1, color: tone.quiet }}>{cents}</Text>
-            </Text>
-            <View style={{ paddingBottom: SPACE.sm, flexShrink: 1 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, color: colors.em }}>due today</Text>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.regular, color: tone.body }}>nothing to pay now</Text>
-            </View>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginTop: SPACE.md }}>
-            <Icon name="bell" size={14} color={colors.em} strokeWidth={2.4} />
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: tone.body }}>We&apos;ll remind you two days before it ends.</Text>
-          </View>
-        </Animated.View>
-        <Animated.View entering={enter(240)}>
-          <ProRows colors={colors} tone={tone} heading="What you get" rows={rows} also="Also included: Progress, AI meal plans, unlimited stacks, accent colors and CSV export." />
-        </Animated.View>
-      </ScrollView>
-      <CtaFoot colors={colors} tone={tone} label="Try it free" note="No payment due now. Cancel anytime." onPress={onNext} />
     </>
   );
 }
@@ -1486,7 +1539,7 @@ function TrialPlansStep({
         disabled={pw.purchaseDisabled}
         note={
           trial && pw.selectedPriceStr
-            ? `${days} days free, then ${pw.selectedPriceStr} ${per}. Auto-renews. Cancel anytime.`
+            ? `${days} days free, then ${pw.selectedPriceStr} ${per}. Auto-renews. Cancel anytime in Settings.`
             : 'Cancel anytime in Settings. Auto-renews until canceled.'
         }
         onPress={() => {

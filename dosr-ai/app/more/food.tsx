@@ -220,7 +220,8 @@ function NutritionTodayInner() {
   const fineTuneLine = n.hasTargets && !onboarded && !cardHidden && !past && (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.xs }}>
       <Pressable onPress={() => router.push('/more/nutrition-onboarding')} accessibilityRole="link" accessibilityLabel="Fine-tune meal times and sizes, about 2 minutes" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-        <Icon name="spark" size={14} color={foodColor} strokeWidth={2.4} />
+        {/* D12: a brighter star (his ask): the filled spark, a size up, in the food colour. */}
+        <Icon name="spark" filled size={18} color={foodColor} />
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Fine-tune meal times and sizes · <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: foodColor }}>2 min</Text></Text>
       </Pressable>
       <IconBtn name="x" label="Hide this. You can fine-tune your meals from Plan, Goals, any time" size={44} iconSize={11} onPress={() => setCardHidden(true)} />
