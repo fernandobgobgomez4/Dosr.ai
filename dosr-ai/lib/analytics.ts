@@ -11,6 +11,7 @@ import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { useSegments } from 'expo-router';
 import PostHog from 'posthog-react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLiftSessions, useFoodLogs, useDoses, usePrefs } from './AppDataContext';
 
 const KEY = process.env.EXPO_PUBLIC_POSTHOG_KEY;
@@ -79,7 +80,15 @@ type Events = {
   onboarding_step: { step: string; index: number };
   // Onboarding v2 (E6, C99): each screen as it comes on (its id, its place in their flow, its chapter
   // 0-3 or null), and each one answered (skipped = Skip took it, with defaults). Never an answer.
-  onboarding_step_viewed: { step: string; index: number; chapter: number | null };
+  // first_open (E13, C26): true only on this install's first launch (firstOpen() below), so a returning
+  // person seeing the intro again isn't read as a new person who dropped.
+  onboarding_step_viewed: { step: string; index: number; chapter: number | null; first_open: boolean };
+  // Each onboarding screen as it's left (E13): how long it was up, and how it was left. next/back = another
+  // screen; away = onboarding itself was left (Sign in, into the app); background = the app went to the
+  // background (a bounce shows as this with no later step). The clock restarts when they come back.
+  onboarding_step_left: { step: string; index: number; ms_on_screen: number; to: 'next' | 'back' | 'away' | 'background' };
+  // The intro's "I already have an account · Sign in" tapped (E13): a returning person, not a drop-off.
+  intro_sign_in_tapped: { first_open: boolean };
   onboarding_step_answered: { step: string; skipped: boolean };
   // Save your plan's "Not now" (C92): into the app with the plan kept on this phone.
   save_plan_skipped: undefined;
@@ -166,6 +175,30 @@ type Events = {
 
 export function track<E extends keyof Events>(event: E, ...props: Events[E] extends undefined ? [] : [Events[E]]) {
   client?.capture(event, props[0]);
+}
+
+// ── First open (E13, C26) ───────────────────────────────────────────────────
+// True for the whole of this install's first launch, false on every launch after. A device-level
+// marker outside the dosr_ prefix, so signing out or deleting the account (which wipes dosr_ keys)
+// doesn't make the next launch look like a new install. A phone already holding dosr_ keys when the
+// marker is missing is an update from a build before this one: not a first open. Started at import,
+// before any screen has written a key. Known limit: Android's auto backup can restore the marker on a
+// reinstall, so that reinstall reads as a returning launch.
+const LAUNCHED_KEY = 'analytics:launched_v1';
+const firstOpenP: Promise<boolean> = client
+  ? (async () => {
+      try {
+        if (await AsyncStorage.getItem(LAUNCHED_KEY)) return false;
+        const updated = (await AsyncStorage.getAllKeys()).some((k) => k.startsWith('dosr_'));
+        await AsyncStorage.setItem(LAUNCHED_KEY, '1');
+        return !updated;
+      } catch {
+        return false;
+      }
+    })()
+  : Promise.resolve(false);
+export function firstOpen(): Promise<boolean> {
+  return firstOpenP;
 }
 
 // ── The open paywall ────────────────────────────────────────────────────────

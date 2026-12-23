@@ -31,6 +31,7 @@ import { updatePersistentValue, usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { MOTION } from '../lib/motion';
 import {
+  AppState,
   BackHandler,
   Keyboard,
   KeyboardAvoidingView,
@@ -87,7 +88,7 @@ import type { ActivityId, Demographics, GoalId } from '../lib/demographics';
 import { fonts, mixColor, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { providerFirstName } from '../lib/socialAuth';
-import { setLogSource, track } from '../lib/analytics';
+import { firstOpen, setLogSource, track } from '../lib/analytics';
 import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { enterApp, goTab } from '../lib/navigation';
@@ -450,12 +451,54 @@ export default function Onboarding() {
       direction, goalWeight, band, stack, freqs, step, defaulted, skipping,
     });
   }, [name, doseAnswer, days, daysPick, sex, age, height, weight, dayType, direction, goalWeight, band, stack, freqs, step, defaulted, skipping, setDraft]);
-  // Funnel (C99): every screen that comes on, by its id and place (never an answer).
+  // Funnel (C99): every screen that comes on, by its id and place (never an answer), with first_open
+  // (E13). And each screen as it's left, with its time on screen (E13): t = when its clock started,
+  // null while it's paused (app in the background, or another screen over onboarding). Leaving twice
+  // sends once.
+  const shown = useRef<{ step: Step; index: number; t: number | null } | null>(null);
+  const onTop = useRef(true); // false while another screen (Sign in) covers onboarding
+  const leaveStep = useCallback((to: 'next' | 'back' | 'away' | 'background') => {
+    const cur = shown.current;
+    if (!cur || cur.t == null) return;
+    track('onboarding_step_left', { step: cur.step, index: cur.index, ms_on_screen: Math.max(0, Math.round(Date.now() - cur.t)), to });
+    cur.t = null;
+  }, []);
+  const resumeStep = useCallback(() => {
+    if (shown.current && shown.current.t == null) shown.current.t = Date.now();
+  }, []);
   useEffect(() => {
-    track('onboarding_step_viewed', { step, index: at, chapter: CHAPTER_OF[step] ?? null });
-    if (step === 'done') track('onboarding_done');
+    const prev = shown.current;
+    if (prev) leaveStep(order(step) > order(prev.step) ? 'next' : 'back');
+    shown.current = { step, index: at, t: Date.now() };
+    const chapter = CHAPTER_OF[step] ?? null;
+    const index = at;
+    void firstOpen().then((first_open) => {
+      track('onboarding_step_viewed', { step, index, chapter, first_open });
+      if (step === 'done') track('onboarding_done');
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per screen
   }, [step]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'background') leaveStep('background');
+      else if (st === 'active' && onTop.current) resumeStep();
+    });
+    return () => {
+      sub.remove();
+      leaveStep('away');
+    };
+  }, [leaveStep, resumeStep]);
+  // Sign in (or any screen) pushed over onboarding pauses the clock; coming back restarts it.
+  useFocusEffect(
+    useCallback(() => {
+      onTop.current = true;
+      resumeStep();
+      return () => {
+        onTop.current = false;
+        leaveStep('away');
+      };
+    }, [leaveStep, resumeStep]),
+  );
   // The shutter watermark fills a blade per chapter step.
   const lit = step === 'done' ? 6 : Math.round((Math.max(0, at - 1) / Math.max(1, list.length - 3)) * 6);
 
@@ -1859,6 +1902,7 @@ export default function Onboarding() {
             <Pressable
               onPress={() => {
                 haptic('light');
+                void firstOpen().then((first_open) => track('intro_sign_in_tapped', { first_open }));
                 // A half-answered draft never waits for the next person on this phone, and never follows
                 // them into the account they sign in to (the draft key moves with the account).
                 finished.current = true;
