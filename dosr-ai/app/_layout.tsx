@@ -65,6 +65,7 @@ import { RestPill } from '../components/lifts/RestPill';
 import { GymHost, GymPill } from '../components/gym/GymMode';
 import { useClaimFlatReminderKeys, useReminderSetting } from '../lib/reminderSettings';
 import { useLocalUserId } from '../lib/localUserId';
+import { isEmailSignUpInFlight } from '../lib/emailSignUp';
 
 // Crash + performance reporting. DSN is safe to embed in the client (it is sent
 // with every event); the secret SENTRY_AUTH_TOKEN used for source-map uploads
@@ -231,6 +232,9 @@ function StartupGate({ onDecided }: { onDecided: () => void }) {
       if (!PUBLIC_AUTH_ROUTES.has(pathname) && pathname !== '/disclaimer' && pathname !== '/onboarding') {
         go(deviceOnboarded ? '/sign-in' : '/onboarding');
       }
+    } else if (isEmailSignUpInFlight()) {
+      // An email sign-up's account just landed and its email step is still running (lib/emailSignUp):
+      // stay put. It ends signed out (refused: the screen shows why) or moves on itself.
     } else if (!disclaimerAccepted) {
       go('/disclaimer');
     } else if (!onboarded) {

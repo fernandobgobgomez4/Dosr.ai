@@ -86,7 +86,13 @@ export function SavePlanSheet({ onClose, onAccount, onNotNow }: { onClose: () =>
       if (!hadAccepted) setDisclaimerAccepted(false);
       haptic('error');
       track('auth', { screen: 'save_plan', method: 'email', result: 'failed' });
-      setError(/not confirmed/i.test(authError.message) ? 'Confirm your email first: tap the link we sent you.' : authMessage(authError));
+      if (/not confirmed/i.test(authError.message)) {
+        // An older sign-up that never confirmed (its link has likely expired): send a fresh one.
+        const { error: resendError } = await supabase.auth.resend({ type: 'signup', email: email.trim() });
+        setError(resendError ? 'Confirm your email first: tap the link we sent you.' : 'Confirm your email first. We sent you a new link.');
+        return;
+      }
+      setError(authMessage(authError));
       return;
     }
     track('auth', { screen: 'save_plan', method: 'email', result: 'ok' });

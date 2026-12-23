@@ -74,6 +74,17 @@ export async function keepUncheckedCreatorCode(code: string): Promise<void> {
   } catch {}
 }
 
+/**
+ * Put a kept code back as it was, silently (no analytics, no RevenueCat): an email sign-up's account
+ * that was dropped again (lib/emailSignUp) may have filed and cleared it meanwhile (settleCreatorCode).
+ */
+export async function restorePendingCreatorCode(code: string, handle: string | null): Promise<void> {
+  try {
+    await AsyncStorage.setItem(PENDING_KEY, code);
+    if (handle) await AsyncStorage.setItem(HANDLE_KEY, handle);
+  } catch {}
+}
+
 /** The kept code's handle, when it was checked on this phone. */
 export async function getPendingCreatorHandle(): Promise<string | null> {
   try {
