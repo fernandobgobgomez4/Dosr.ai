@@ -11,13 +11,14 @@ import { useTheme } from '../lib/ThemeContext';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { addEmailToAnonymous, setAccountPassword, useIsAnonymous } from '../lib/anonAuth';
+import { SAVE_EMAIL_KEY } from '../lib/emailSignUp';
 import { haptic } from '../lib/haptics';
 import { fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 
 /** The email a link went to, kept until a password is set on it. Per account. */
 export function usePendingSaveEmail() {
   const { userId } = useLocalUserId();
-  return usePersistentState<string>(scopedKey('saveProgressEmail', userId), '');
+  return usePersistentState<string>(scopedKey(SAVE_EMAIL_KEY, userId), '');
 }
 
 export function SaveProgressSheet({ onClose }: { onClose: () => void }) {

@@ -1,6 +1,8 @@
 // Sign Up — account creation backed by Supabase auth.
-// One step (walkthrough #02, 11-05): email + password → supabase.auth.signUp(),
-// then straight into onboarding. The @username and nickname step is gone:
+// One step (walkthrough #02, 11-05): an email, then straight into onboarding. E5 (C19): the
+// account exists and syncs at once (lib/emailSignUp: an anonymous account with the email on it);
+// the link finishes it, and the password is set after that (Save your progress).
+// The @username and nickname step is gone:
 // onboarding's first screen already asks their name (it fills the nickname
 // too), and the username is only used by Social, which is off; they can set
 // one on Profile any time (profiles.username is nullable). The disclaimer is
@@ -8,8 +10,7 @@
 // away) instead of its own screen before it.
 //
 // Apple / Google (11-10) sit above the email form: components/SocialSignIn.tsx.
-// They return a session at once (no confirmation email), so none of the
-// pending-signup bookkeeping below applies to them; the gate routes the new
+// They return a session at once (no confirmation email); the gate routes the new
 // account to onboarding. Their invite code can't ride in sign-up metadata
 // (signInWithIdToken takes none), so it is redeemed in-app right after.
 import React, { useEffect, useState } from 'react';
@@ -43,7 +44,6 @@ export default function SignUp() {
   const emailSignUp = useEmailSignUp('sign_up');
 
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Optional friend's invite code (referrals, 11-08). Opened and filled when
@@ -64,8 +64,7 @@ export default function SignUp() {
   const inviteBad = invite.trim().length > 0 && !inviteCode;
 
   const emailOk = /\S+@\S+\.\S+/.test(email.trim());
-  const passwordOk = password.length >= 6;
-  const accountReady = emailOk && passwordOk && !busy;
+  const accountReady = emailOk && !busy;
 
 
   // Create the Supabase account, then straight into onboarding.
@@ -78,7 +77,7 @@ export default function SignUp() {
     }
     setError('');
     setBusy(true);
-    const res = await emailSignUp(email, password, inviteCode);
+    const res = await emailSignUp(email, inviteCode);
     setBusy(false);
     if (!res.ok) {
       setError(res.error);
@@ -160,7 +159,7 @@ export default function SignUp() {
           <View
             style={{ flex: 1, paddingHorizontal: SPACE.xl, paddingTop: SPACE.xl, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}
           >
-            {/* Email + password */}
+            {/* Email (the password is set after the link) */}
             <>
                 <View style={{ marginBottom: SPACE.xl, alignItems: 'center' }}>
                   <View style={{ marginBottom: SPACE.lg }}>
@@ -212,33 +211,6 @@ export default function SignUp() {
                   placeholderTextColor={colors.muted}
                   style={IS}
                 />
-
-                <View style={{ marginTop: SPACE.lg }}>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Password</Text>
-                  <AppTextInput
-                    maxLength={128}
-                    secureTextEntry
-                    textContentType="newPassword"
-                    autoComplete="new-password"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    value={password}
-                    onChangeText={setPassword}
-                    placeholder="••••••••"
-                    placeholderTextColor={colors.muted}
-                    style={IS}
-                  />
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                    style={{
-                      fontSize: SIZE.xs,
-                      color: password.length > 0 && !passwordOk ? ACCENTS.amber.hi : colors.mutedHi,
-                      fontFamily: fonts.regular,
-                      marginTop: SPACE.sm,
-                    }}
-                  >
-                    At least 6 characters.
-                  </Text>
-                </View>
 
                 {/* Friend's invite code — optional, hidden behind a link so the screen stays one step. */}
                 {inviteOpen ? (

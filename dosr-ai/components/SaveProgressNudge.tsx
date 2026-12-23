@@ -1,10 +1,12 @@
 // Home's one gentle "Save your progress" card (E6 / C110): an anonymous account, a week after
 // onboarding, once. "Not now" hides it for good; Settings keeps the row. Never a wall.
+// E5 (C19): once an email link lands (an email sign-up, or Save your progress), the same card asks
+// for the password at once, since that account has none yet.
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { Btn, Card } from './nutrition/kit';
-import { SaveProgressSheet } from './SaveProgressSheet';
+import { SaveProgressSheet, usePendingSaveEmail } from './SaveProgressSheet';
 import { useTheme } from '../lib/ThemeContext';
 import { useIsAnonymous } from '../lib/anonAuth';
 import { useProfile } from '../lib/profile';
@@ -23,21 +25,26 @@ export function SaveProgressNudge() {
   const { userId } = useLocalUserId();
   const [hidden, setHidden, hiddenHydrated] = usePersistentState<boolean>(scopedKey('saveProgressNudgeHidden', userId), false);
   const [open, setOpen] = useState(false);
+  const [saveEmail] = usePendingSaveEmail();
+  // Confirmed by the link, no password yet: asked now, not a week in.
+  const needsPassword = !anon && !!saveEmail;
   const opened = profile.openedAt ? Date.parse(profile.openedAt) : NaN;
-  const due = anon && hiddenHydrated && !hidden && Number.isFinite(opened) && Date.now() - opened >= WEEK_MS;
+  const due = hiddenHydrated && !hidden && (needsPassword || (anon && Number.isFinite(opened) && Date.now() - opened >= WEEK_MS));
   if (!due && !open) return null;
   return (
     <>
       {due && (
         <Card pad={SPACE.lg} style={{ gap: SPACE.md }}>
           <View style={{ gap: SPACE.xs }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.bold, color: colors.ink }}>A week in. Save your progress?</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.bold, color: colors.ink }}>
+              {needsPassword ? 'Email confirmed' : 'A week in. Save your progress?'}
+            </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 19, fontFamily: fonts.regular, color: colors.mutedHi }}>
-              It lives on this phone for now. Save it so a new phone or a reinstall doesn’t lose it.
+              {needsPassword ? 'Add a password to sign in on another phone.' : 'It lives on this phone for now. Save it so a new phone or a reinstall doesn’t lose it.'}
             </Text>
           </View>
           <Btn
-            label="Save it"
+            label={needsPassword ? 'Add password' : 'Save it'}
             onPress={() => {
               track('save_progress_nudge', { action: 'save' });
               setOpen(true);
