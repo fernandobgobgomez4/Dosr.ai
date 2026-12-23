@@ -1177,7 +1177,7 @@ function usePitch(): Pitch {
     return {
       compound: first ? first.compound.trim() : null,
       more: Math.max(0, items.length - 1),
-      freq: first?.freq?.trim() ? freqLabel(first.freq) : '', // an unfinished row has no schedule to show
+      freq: first && first.freq !== '' ? freqLabel(first.freq) : '', // an unfinished row has no schedule to show; objects and null go through freqLabel
       week,
       protein: foodDone ? Math.round(targets.p) : null,
       cal: foodDone ? Math.round(targets.cal) : null,
@@ -1207,10 +1207,13 @@ function CompoundThreads({ colors, pitch, height }: { colors: Colors; pitch: Pit
   const ys = links.map((_, i) => (H * (2 * i + 1)) / (2 * links.length));
   return (
     <View
-      style={{ flexDirection: 'row', height: H }}
       accessible
       accessibilityLabel={`${[pitch.compound, pitch.freq].filter(Boolean).join(', ')}, ties into your plan: ${links.map((l) => `${l.big} ${l.small}`).join(', ')}`}
     >
+      {/* His guard (D12): the numbers are the user's own plan, never set by the compound; say so. Above the
+          row, so the chips keep the slots the threads end in. */}
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ marginLeft: 146 + 36 /* own geometry: the chips column (Ace + threads) */, marginBottom: SPACE.xs, fontSize: SIZE.xs, fontFamily: fonts.semibold, letterSpacing: 1, color: colors.mutedHi }}>YOUR PLAN</Text>
+      <View style={{ flexDirection: 'row', height: H }}>
       <View style={{ width: 146, borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: dose, backgroundColor: mixColor(colors.card, dose, 0.08), padding: SPACE.md, justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.bold, color: dose }}>A</Text>
@@ -1236,8 +1239,6 @@ function CompoundThreads({ colors, pitch, height }: { colors: Colors; pitch: Pit
         <Circle cx={2} cy={H / 2} r={3} fill={dose} />
       </Svg>
       <View style={{ flex: 1, justifyContent: 'space-around' }}>
-        {/* His guard (D12): the numbers are the user's own plan, never set by the compound; say so. */}
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.semibold, letterSpacing: 1, color: colors.mutedHi }}>YOUR PLAN</Text>
         {links.map((l) => (
           <View key={l.k} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderRadius: RADIUS.md, borderWidth: 1, borderColor: mixColor(colors.border, l.color, 0.5), backgroundColor: mixColor(colors.card, l.color, 0.08), paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}>
             <Pip k={l.k} size={16} filled color={l.color} />
@@ -1246,6 +1247,7 @@ function CompoundThreads({ colors, pitch, height }: { colors: Colors; pitch: Pit
             </Text>
           </View>
         ))}
+      </View>
       </View>
     </View>
   );
