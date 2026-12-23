@@ -18,7 +18,8 @@ import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '..
 import { FAMILIES, familyLessons } from '../../lib/learn/families';
 import type { Family, LearnFamily, Lesson } from '../../lib/learn/types';
 
-const ART: Record<Family, number> = {
+/** Each home's deck art; lesson covers wear it too until a lesson has its own (LessonCover). */
+export const DECK_ART: Record<Family, number> = {
   dose: require('../../assets/learn/deck-dose.png'),
   lift: require('../../assets/learn/deck-lift.png'),
   food: require('../../assets/learn/deck-food.png'),
@@ -49,8 +50,11 @@ export function StartCard({ lesson, read, onPress }: { lesson: Lesson; read: boo
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: wide ? SPACE.xl : SPACE.lg }}>
         <View style={{ flex: 1, gap: SPACE.sm }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Start here</Text>
-          <Text style={{ fontFamily: fonts.bold, fontSize: wide ? SIZE.xxl : SIZE.xl, lineHeight: wide ? 34 : 26, letterSpacing: -0.5, color: colors.ink }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={TEXT_SCALE_CAP}>
-            {lesson.title /* one line, shrinking if it must, so DOSR-AI never breaks at its hyphen */}
+          {/* E1 1.1.2: no shrink-to-fit (on a 375 phone it shrank the title to tiny, TestFlight 51). The
+              title wraps at full size instead; a word joiner (U+2060, zero-width, drawn by no font) after
+              each hyphen keeps DOSR-AI whole. The non-breaking hyphen (U+2011) isn't in Geist. */}
+          <Text style={{ fontFamily: fonts.bold, fontSize: wide ? SIZE.xxl : SIZE.xl, lineHeight: wide ? 34 : 26, letterSpacing: -0.5, color: colors.ink }} maxFontSizeMultiplier={TEXT_SCALE_CAP}>
+            {lesson.title.replace(/-/g, '-\u2060')}
           </Text>
           <Text style={{ ...TYPE.caption, fontSize: SIZE.sm, lineHeight: 18, color: colors.mutedHi }}>{lesson.summary}</Text>
           <View
@@ -100,7 +104,7 @@ function Deck({ f, lessons, isDone, width, onPress }: { f: LearnFamily; lessons:
     >
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: tint, opacity: 0.18 }} />
       <Image
-        source={ART[f.id]}
+        source={DECK_ART[f.id]}
         style={{ position: 'absolute', width: artW, height: artH, left: (width - artW) / 2, top: Math.round(height * 0.38 - artH / 2) }}
         resizeMode="contain"
         accessibilityIgnoresInvertColors
