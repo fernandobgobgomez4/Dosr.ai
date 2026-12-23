@@ -1095,10 +1095,9 @@ function StartOnFree({ tone, onPress }: { tone: Tone; onPress: () => void }) {
 
 // Step 1 (D12, round 5 of the 1.1.2 paywall labs; C40: onboarding AND a lock tap both open here).
 // Pictures carry it, words only label: the free week in the headline, three of Kuma's Pro outfits
-// (his real art), two chips, then their own compound tying the day together (S1_MIDDLE). No price
+// (his real art), two chips, then their own compound tying the day together (threads). No price
 // here: it first appears on step 3. No dose amounts, ever: only the compound's name and rhythm.
 // Every number is a shipped gate or their own plan: Kuma 3 → 100 a day (assistant.tsx); 6 Pro outfits.
-const S1_MIDDLE: 'threads' | 'week' = 'threads';
 function PitchStep({ colors, tone, enter, days, onNext, onFree }: { colors: Colors; tone: Tone; enter: StepKit['enter']; days: number; onNext: () => void; onFree?: () => void }) {
   const pitch = usePitch();
   const { height } = useWindowDimensions();
@@ -1114,7 +1113,7 @@ function PitchStep({ colors, tone, enter, days, onNext, onFree }: { colors: Colo
           <ProChips colors={colors} items={['100 chats/day', '6 outfits']} />
         </Animated.View>
         <Animated.View entering={enter(180)}>
-          {!pitch.compound ? <HandPitch pitch={pitch} /> : S1_MIDDLE === 'week' ? <CompoundWeek colors={colors} pitch={pitch} /> : <CompoundThreads colors={colors} pitch={pitch} height={small ? 176 : 196} />}
+          {!pitch.compound ? <HandPitch pitch={pitch} /> : <CompoundThreads colors={colors} pitch={pitch} height={small ? 176 : 196} />}
         </Animated.View>
       </ScrollView>
       <CtaFoot colors={colors} tone={tone} label="Try it free" note="No payment due now." onPress={onNext}>
@@ -1210,7 +1209,7 @@ function CompoundThreads({ colors, pitch, height }: { colors: Colors; pitch: Pit
     <View
       style={{ flexDirection: 'row', height: H }}
       accessible
-      accessibilityLabel={`${[pitch.compound, pitch.freq].filter(Boolean).join(', ')}, ties into ${links.map((l) => `${l.big} ${l.small}`).join(', ')}`}
+      accessibilityLabel={`${[pitch.compound, pitch.freq].filter(Boolean).join(', ')}, ties into your plan: ${links.map((l) => `${l.big} ${l.small}`).join(', ')}`}
     >
       <View style={{ width: 146, borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: dose, backgroundColor: mixColor(colors.card, dose, 0.08), padding: SPACE.md, justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
@@ -1237,61 +1236,14 @@ function CompoundThreads({ colors, pitch, height }: { colors: Colors; pitch: Pit
         <Circle cx={2} cy={H / 2} r={3} fill={dose} />
       </Svg>
       <View style={{ flex: 1, justifyContent: 'space-around' }}>
+        {/* His guard (D12): the numbers are the user's own plan, never set by the compound; say so. */}
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.semibold, letterSpacing: 1, color: colors.mutedHi }}>YOUR PLAN</Text>
         {links.map((l) => (
           <View key={l.k} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderRadius: RADIUS.md, borderWidth: 1, borderColor: mixColor(colors.border, l.color, 0.5), backgroundColor: mixColor(colors.card, l.color, 0.08), paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}>
             <Pip k={l.k} size={16} filled color={l.color} />
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flex: 1, fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.text, fontVariant: ['tabular-nums'] }}>
               {l.big} <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi }}>{l.small}</Text>
             </Text>
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-// Version "week": their next seven days as one strip. Each part keeps its row and colour; on every
-// day the compound is due, a thin thread in its colour drops through the whole day, knotting each
-// part it meets. Familiar (a week), with the twist that the compound ties the columns together.
-function CompoundWeek({ colors, pitch }: { colors: Colors; pitch: Pitch }) {
-  const { accentKey } = useTheme();
-  const hand = handColors(accentKey);
-  const rows: { k: HandKey; on: (d: PitchDay) => boolean }[] = [
-    { k: 'dose', on: (d) => d.dose },
-    ...(pitch.liftDays > 0 ? [{ k: 'lift' as const, on: (d: PitchDay) => d.lift }] : []),
-    ...(pitch.protein != null ? [{ k: 'food' as const, on: () => true }] : []),
-    { k: 'water', on: () => true },
-  ];
-  const ROW = 28;
-  return (
-    <View style={{ gap: SPACE.md }} accessible accessibilityLabel={`${[pitch.compound, pitch.freq].filter(Boolean).join(', ')}, across your week with your lifting, food and water`}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-        <Pip k="dose" size={16} filled color={hand.dose} />
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flexShrink: 1, fontSize: SIZE.lg, fontFamily: fonts.bold, color: colors.text }}>{pitch.compound}</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi }}>{[pitch.freq, pitch.more ? `+${pitch.more}` : ''].filter(Boolean).join(' · ')}</Text>
-      </View>
-      <View style={{ flexDirection: 'row', borderRadius: RADIUS.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingVertical: SPACE.md, paddingHorizontal: SPACE.sm }}>
-        <View style={{ width: 24, paddingTop: 18 /* own geometry: the day-letter row's height, so icons line up with their rows */ }}>
-          {rows.map((r) => (
-            <View key={r.k} style={{ height: ROW, justifyContent: 'center' }}><Pip k={r.k} size={14} filled color={hand[r.k]} /></View>
-          ))}
-        </View>
-        {pitch.week.map((d, i) => (
-          <View key={i} style={{ flex: 1, alignItems: 'center', borderRadius: RADIUS.sm, backgroundColor: d.today ? mixColor(colors.card, hand.dose, 0.1) : 'transparent' }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ height: 18, fontSize: SIZE.xs, fontFamily: d.today ? fonts.bold : fonts.medium, color: d.today ? colors.text : colors.mutedHi }}>{d.letter}</Text>
-            {d.dose && <View style={{ position: 'absolute', top: 18 + ROW / 2, height: ROW * (rows.length - 1), width: 1.5, backgroundColor: hand.dose, opacity: 0.7 }} />}
-            {rows.map((r) => {
-              const on = r.on(d);
-              const knot = d.dose && (r.k === 'food' || r.k === 'water'); // the lift bar already sits on the thread
-              return (
-                <View key={r.k} style={{ height: ROW, width: '100%', alignItems: 'center', justifyContent: 'center' }}>
-                  {(r.k === 'food' || r.k === 'water') && <View style={{ position: 'absolute', left: 0, right: 0, height: 2, backgroundColor: hand[r.k], opacity: 0.55 }} />}
-                  {r.k === 'dose' && on && <View style={{ width: 12, height: 12, borderRadius: RADIUS.pill, backgroundColor: hand.dose }} />}
-                  {r.k === 'lift' && on && <View style={{ width: 16, height: 8, borderRadius: RADIUS.pill, backgroundColor: hand.lift }} />}
-                  {knot && on && <View style={{ position: 'absolute', width: 8, height: 8, borderRadius: RADIUS.pill, backgroundColor: hand[r.k], borderWidth: 1.5, borderColor: hand.dose }} />}
-                </View>
-              );
-            })}
           </View>
         ))}
       </View>
