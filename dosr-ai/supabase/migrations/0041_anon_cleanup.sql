@@ -1,16 +1,16 @@
--- Empty anonymous accounts are deleted after 7 days (D4, his call C18, 12-22).
+-- Empty anonymous accounts are deleted after 30 days (D4, his calls C18 + C20 = 30 days, 12-22).
 --
 -- "Not now" on Save your plan makes an anonymous account (lib/anonAuth.ts, 12-17). Most people who
 -- skip and leave never come back, and the server keeps their account forever. This removes only the
 -- ones that are provably EMPTY and ABANDONED. "Not now" itself is unchanged.
 --
 -- An anonymous account goes only if ALL of these hold (public.anon_cleanup_candidates):
---   1. auth.users.is_anonymous, created more than 7 days ago, last sign-in more than 7 days ago.
+--   1. auth.users.is_anonymous, created more than 30 days ago, last sign-in more than 30 days ago.
 --   2. No way back in and no save in progress: no email, no phone, no pending email/phone change
 --      (someone who asked to save it with an email keeps it), no auth.identities row at all
 --      (Apple / Google linked), not SSO.
---   3. Not in use: no auth session created, updated or refreshed in the last 7 days and no refresh
---      token used in the last 7 days. last_sign_in_at alone is NOT enough: an anonymous session is
+--   3. Not in use: no auth session created, updated or refreshed in the last 30 days and no refresh
+--      token used in the last 30 days. last_sign_in_at alone is NOT enough: an anonymous session is
 --      kept alive by token refresh and never "signs in" again, so an active user's last_sign_in_at
 --      stays at their first day.
 --   4. Nothing logged or made: zero rows in every content table (doses, sites, stacks, cycles,
@@ -25,6 +25,14 @@
 --      no pantry/recipe/grocery items and no favourite foods (water_date alone is NOT a log: the
 --      app stamps it on every open); learn_progress only with no lesson read/done/known; progress_checkins
 --      only with no check-in and no body measure; push_tokens (a device token, nothing typed).
+--
+-- KNOWN RISK, accepted by Fernando (C20, 12-22: 30 days, not 7): some data lives ONLY on the phone
+-- and never syncs, so the server can't see it: blood pressure entries (lib/bloodPressure.ts), vials
+-- (lib/useVials.ts), AAS phase history (lib/aasMode.ts), calc presets, site rotation, Kuma's closet,
+-- sealed royal days, and any log whose sync kept failing. An anonymous user with only that looks empty
+-- here. If they come back after the account is deleted, the token refresh fails, the app signs them
+-- out, and the phone data (still stored under the old id) can't be reached. The 30-day window keeps
+-- this to people gone a month. Once those sync, add their tables to rule 4.
 --
 -- Safety rails in public.anon_cleanup_run:
 --   • The list of tables that reference auth.users is pinned below. If a migration adds a new one
@@ -68,8 +76,8 @@ as $$
     and u.deleted_at is null
     and coalesce(u.is_sso_user, false) = false
     -- 1. old and not signed in lately
-    and u.created_at < now() - interval '7 days'
-    and coalesce(u.last_sign_in_at, u.created_at) < now() - interval '7 days'
+    and u.created_at < now() - interval '30 days'
+    and coalesce(u.last_sign_in_at, u.created_at) < now() - interval '30 days'
     -- 2. no way back in, no save in progress
     and coalesce(u.email, '') = ''
     and coalesce(u.phone, '') = ''
@@ -80,12 +88,12 @@ as $$
     and not exists (
       select 1 from auth.sessions s
       where s.user_id = u.id
-        and (s.created_at > now() - interval '7 days'
-          or s.updated_at > now() - interval '7 days'
-          or s.refreshed_at > (now() at time zone 'utc') - interval '7 days'))
+        and (s.created_at > now() - interval '30 days'
+          or s.updated_at > now() - interval '30 days'
+          or s.refreshed_at > (now() at time zone 'utc') - interval '30 days'))
     and not exists (
       select 1 from auth.refresh_tokens r
-      where r.user_id = u.id::text and r.updated_at > now() - interval '7 days')
+      where r.user_id = u.id::text and r.updated_at > now() - interval '30 days')
     -- 4. nothing logged or made
     and not exists (select 1 from public.dose_logs x where x.user_id = u.id)
     and not exists (select 1 from public.injection_logs x where x.user_id = u.id)

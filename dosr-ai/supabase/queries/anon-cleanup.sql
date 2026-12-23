@@ -1,4 +1,4 @@
--- Empty anonymous account cleanup (migration 0041, D4). Fernando's steps, in the Supabase SQL editor,
+-- Empty anonymous account cleanup (migration 0041, D4): anonymous accounts empty and unused for 30 days. Fernando's steps, in the Supabase SQL editor,
 -- one block at a time, AFTER 0041 has been run.
 
 -- 1. Dry run: counts who would go today and logs it. Deletes nothing.
