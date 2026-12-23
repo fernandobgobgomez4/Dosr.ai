@@ -440,8 +440,9 @@ export default function Onboarding() {
     setStack(draft.stack ?? []); setFreqs(draft.freqs ?? {});
     setDefaulted(draft.defaulted ?? {}); setSkipping(!!draft.skipping);
     const s = draft.v === 4 && draft.step && ALL_STEPS.includes(draft.step) ? draft.step : (draft.index ?? 0) > 0 ? 'goal' : 'intro';
-    if (s !== 'intro') restoredJump.current = true; // not a real visit to the intro (E13 step_left)
-    setStep(s === 'building' || s === 'done' ? 'name' : s);
+    const to = s === 'building' || s === 'done' ? 'name' : s;
+    if (to !== step) restoredJump.current = true; // a jump, not a visit: no step_left for the screen it leaves (E13)
+    setStep(to);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on hydrate
   }, [draftHydrated]);
   const finished = useRef(false);
@@ -471,8 +472,10 @@ export default function Onboarding() {
   }, []);
   useEffect(() => {
     const prev = shown.current;
-    if (prev && !restoredJump.current) leaveStep(order(step) > order(prev.step) ? 'next' : 'back');
-    restoredJump.current = false;
+    if (prev) {
+      if (!restoredJump.current) leaveStep(order(step) > order(prev.step) ? 'next' : 'back');
+      restoredJump.current = false;
+    }
     shown.current = { step, index: at, t: Date.now() };
     const chapter = CHAPTER_OF[step] ?? null;
     const index = at;
