@@ -1164,19 +1164,21 @@ function usePitch(): Pitch {
   const [foodDone] = useNutritionOnboarded();
   return useMemo(() => {
     const items = (protocols ?? []).flatMap((st) => (st.items ?? []).filter((it) => it.compound?.trim()));
-    const first = items[0] ?? null;
     const chosen = !!gymPlan?.daysChosen;
     const now = new Date();
-    const week = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-      const dose = !!first && getScheduledOn(protocols ?? [], d, doses ?? []).some((x) => sameCompound(x.compound, first.compound));
+    const dates = Array.from({ length: 7 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
+    const due = dates.map((d) => getScheduledOn(protocols ?? [], d, doses ?? []));
+    // Prefer a compound that is due this week (an ended stack would draw 7 empty days), else the first named one.
+    const first = items.find((it) => due.some((day) => day.some((x) => sameCompound(x.compound, it.compound)))) ?? items[0] ?? null;
+    const week = dates.map((d, i) => {
+      const dose = !!first && due[i].some((x) => sameCompound(x.compound, first.compound));
       return { letter: DAY_LETTER[d.getDay()], dose, lift: chosen && !!gymPlan?.days[(d.getDay() + 6) % 7], today: i === 0 };
     });
     const water = unitSystem === 'metric' ? `${((goalOz * 29.5735) / 1000).toFixed(1)} L` : `${Math.round(goalOz)} oz`;
     return {
       compound: first ? first.compound.trim() : null,
       more: Math.max(0, items.length - 1),
-      freq: first ? freqLabel(first.freq) : '',
+      freq: first?.freq?.trim() ? freqLabel(first.freq) : '', // an unfinished row has no schedule to show
       week,
       protein: foodDone ? Math.round(targets.p) : null,
       cal: foodDone ? Math.round(targets.cal) : null,
@@ -1208,7 +1210,7 @@ function CompoundThreads({ colors, pitch, height }: { colors: Colors; pitch: Pit
     <View
       style={{ flexDirection: 'row', height: H }}
       accessible
-      accessibilityLabel={`${pitch.compound}, ${pitch.freq}, ties into ${links.map((l) => `${l.big} ${l.small}`).join(', ')}`}
+      accessibilityLabel={`${[pitch.compound, pitch.freq].filter(Boolean).join(', ')}, ties into ${links.map((l) => `${l.big} ${l.small}`).join(', ')}`}
     >
       <View style={{ width: 146, borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: dose, backgroundColor: mixColor(colors.card, dose, 0.08), padding: SPACE.md, justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
@@ -1217,7 +1219,7 @@ function CompoundThreads({ colors, pitch, height }: { colors: Colors; pitch: Pit
         </View>
         <View>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ fontSize: SIZE.xl, lineHeight: 26, fontFamily: fonts.bold, letterSpacing: -0.5, color: colors.text }}>{pitch.compound}</Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi, marginTop: 2 }}>{pitch.more ? `${pitch.freq} · +${pitch.more}` : pitch.freq}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi, marginTop: 2 }}>{[pitch.freq, pitch.more ? `+${pitch.more}` : ''].filter(Boolean).join(' · ')}</Text>
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           {pitch.week.map((d, i) => (
@@ -1262,11 +1264,11 @@ function CompoundWeek({ colors, pitch }: { colors: Colors; pitch: Pitch }) {
   ];
   const ROW = 28;
   return (
-    <View style={{ gap: SPACE.md }} accessible accessibilityLabel={`${pitch.compound}, ${pitch.freq}, across your week with your lifting, food and water`}>
+    <View style={{ gap: SPACE.md }} accessible accessibilityLabel={`${[pitch.compound, pitch.freq].filter(Boolean).join(', ')}, across your week with your lifting, food and water`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
         <Pip k="dose" size={16} filled color={hand.dose} />
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flexShrink: 1, fontSize: SIZE.lg, fontFamily: fonts.bold, color: colors.text }}>{pitch.compound}</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi }}>{pitch.more ? `${pitch.freq} · +${pitch.more}` : pitch.freq}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi }}>{[pitch.freq, pitch.more ? `+${pitch.more}` : ''].filter(Boolean).join(' · ')}</Text>
       </View>
       <View style={{ flexDirection: 'row', borderRadius: RADIUS.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingVertical: SPACE.md, paddingHorizontal: SPACE.sm }}>
         <View style={{ width: 24, paddingTop: 18 /* own geometry: the day-letter row's height, so icons line up with their rows */ }}>
