@@ -369,7 +369,7 @@ export function MascotCorner() {
   }, [measureCorner]);
 
   // E28/E30: the closet (its unlocks land while he's on screen) and the welcome gift.
-  const { closet, hydrated: closetHydrated, welcome, allOutfits } = useKumaCloset(true);
+  const { closet, hydrated: closetHydrated, welcome, proOpen } = useKumaCloset(true);
   // The gift is for new accounts (their first week): it waits for Home and a quiet moment (2.5 s in), so
   // it never lands on top of a launch sheet. Older accounts get the fit quietly, no wiggle, no line.
   // "New" = openedAt in the last 7 days. Onboarding writes openedAt before Home, so a new account always
@@ -421,11 +421,11 @@ export function MascotCorner() {
   const graceNoteThisRun = graceActive(graceMark) && graceSeenAtLaunch.current?.seen === false;
   const newsDue =
     onHome && !hidden && newsHydrated && !news.told && closetHydrated && closet.welcomed && !giftThisRun.current.gift &&
-    identified && allOutfits && graceSeenHydrated && !graceNoteThisRun && !paywallVisible && !welcomeVisible && !gymBusy && !tour.active &&
+    identified && proOpen && graceSeenHydrated && !graceNoteThisRun && !paywallVisible && !welcomeVisible && !gymBusy && !tour.active &&
     // Every other launch notice waits for these too; and he never talks over his own line (an unlock).
     !liteOpen && !sheetComing && !updateUp && !sheet && !bubble && !hasAnnouncedOutfit();
-  // allOutfits = the vault's own Pro-outfit check (isPaidBeyondTrial, E2): trial and free accounts would
-  // find both pods locked, so they get only the NEW tags.
+  // proOpen = the vault's own Pro-outfit check: paid (kept, E2) or the free trial (borrowed, C33). Free
+  // accounts would find both pods locked, so they get only the NEW tags.
   useEffect(() => {
     if (!newsDue) return;
     const t = setTimeout(() => {

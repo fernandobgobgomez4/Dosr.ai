@@ -28,7 +28,7 @@ import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { useStreak } from '../lib/useStreak';
 import { useWater } from '../lib/water';
 import { prsWithin, summarise } from '../lib/liftStats';
-import { ALL_OUTFITS_FOR, closetOf, EMPTY_CLOSET, openWelcome, OUTFITS, UNLOCKS, WELCOME_FIT, withUnlocks, type Closet, type KumaStats, type Outfit, type OutfitId } from '../lib/kuma';
+import { ALL_OUTFITS_FOR, closetNow, closetOf, EMPTY_CLOSET, openWelcome, OUTFITS, UNLOCKS, WELCOME_FIT, withUnlocks, type Closet, type KumaStats, type Outfit, type OutfitId } from '../lib/kuma';
 import { outfitArt } from '../lib/kumaArt';
 import { useMascot } from './Mascot';
 import { useGymLive } from '../lib/gymSession';
@@ -67,11 +67,19 @@ export function useKumaNews() {
   return usePersistentState<KumaNews>(scopedKey('kumaNews', userId), {});
 }
 
-/** The stored closet, read-only: what he's wearing (Panda's full-body poses swap to it once art exists). */
+/** C33: the free trial borrows the six Pro outfits. `loan` = Pro now but not paid past the trial
+ *  (the app's own trial or the store's free trial); `known` = entitlements have loaded. */
+function useOutfitLoan(): { loan: boolean; known: boolean } {
+  const { isPro, customerInfo, entitlementsKnown } = useRevenueCat();
+  return { loan: isPro && !isPaidBeyondTrial(customerInfo), known: entitlementsKnown };
+}
+
+/** What he's wearing, read-only (a borrowed Pro outfit comes off when the trial ends: closetNow). */
 export function useKumaWearing(): OutfitId | null {
   const { userId } = useLocalUserId();
   const [closet] = usePersistentState<Closet>(scopedKey(CLOSET_KEY, userId), EMPTY_CLOSET);
-  return closetOf(closet).wearing;
+  const { loan, known } = useOutfitLoan();
+  return closetNow(closetOf(closet), loan, known).wearing;
 }
 
 /** The closet plus today's numbers. `owner`: the one instance (the corner) that lands unlocks and
@@ -91,12 +99,16 @@ export function useKumaCloset(owner = false) {
   const { isPro, customerInfo, entitlementsKnown } = useRevenueCat();
   // 'paid' = a subscription past the store's free trial: a trial unlock would be kept for good (E2).
   const allOutfits = ALL_OUTFITS_FOR === 'paid' ? isPaidBeyondTrial(customerInfo) : isPro;
+  // C33: on the free trial the Pro outfits are borrowed (shown and wearable, never stored).
+  const { loan } = useOutfitLoan();
   const { say } = useMascot();
   // Mid-workout every saved set changes liftSessions: the numbers (the full-history PR walk included)
   // hold still until the workout ends, and so does any announcement (as PandaWatcher holds reactions).
   const gymLive = useGymLive();
   const held = useRef<KumaStats | null>(null);
-  const c = closetOf(stored);
+  // `sc` = what's stored (unlocks land here); `c` = what he can use now, borrowed Pro outfits included.
+  const sc = closetOf(stored);
+  const c = closetNow(sc, loan, entitlementsKnown);
   // Another account's announcement never centres this one's vault.
   const lastUser = useRef(userId);
   useEffect(() => {
@@ -121,7 +133,7 @@ export function useKumaCloset(owner = false) {
   useEffect(() => {
     // Wait for the entitlement: a subscriber's first pass must not run as free (and announce).
     if (!owner || !hydrated || gymLive || !entitlementsKnown) return;
-    const { fresh } = withUnlocks(c, stats, allOutfits);
+    const { fresh } = withUnlocks(sc, stats, allOutfits);
     if (!fresh.length) return;
     // Built from the latest stored closet, so a wear tap or the gift in the same tick isn't lost.
     setCloset((prev) => withUnlocks(closetOf(prev), stats, allOutfits).closet);
@@ -144,7 +156,9 @@ export function useKumaCloset(owner = false) {
   });
   /** The welcome gift (C20): one time, the fit is his and he puts it on (`quiet`: older accounts). */
   const welcome = (quiet = false) => setCloset((prev) => openWelcome(closetOf(prev), quiet));
-  return { closet: c, stats, wear, welcome, hydrated, allOutfits };
+  /** The six Pro outfits are his to wear now: kept (paid) or borrowed (the free trial, C33). */
+  const proOpen = allOutfits || (loan && entitlementsKnown);
+  return { closet: c, stats, wear, welcome, hydrated, allOutfits, proOpen, loan };
 }
 
 // ── Motion ──────────────────────────────────────────────────────────────────
@@ -414,10 +428,10 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
   const calm = useCalmMotion();
   const { width, height } = useWindowDimensions();
   const W = Math.min(width, 520) - 2 * SPACE.lg; // the kit Sheet's gutters (SPACE.lg since D6)
-  const { closet, stats, wear, allOutfits } = useKumaCloset();
+  const { closet, stats, wear, allOutfits, loan } = useKumaCloset();
   const { presentPaywall, isPro, customerInfo } = useRevenueCat();
-  // On the 7-day trial or the store's free trial: Pro outfits open when the subscription starts
-  // (ALL_OUTFITS_FOR 'paid'), and the paywall doesn't show to either, so no button that would do nothing.
+  // On the 7-day trial or the store's free trial the Pro outfits are borrowed (C33), so their pods are open.
+  // The paywall doesn't show to either, so no button that would do nothing while entitlements load.
   const onTrial = isPro && !isPaidBeyondTrial(customerInfo);
   // C50: the first tap on a locked Pro pod opens the paywall; for 24 h after that, taps show a quiet
   // "Opens with Pro · See Pro" line instead of opening it again. Stamped when the paywall opens.
@@ -615,7 +629,9 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
     haptic('tick'); setIdx(i);
   };
   const onPick = useCallback((i: number) => pickRef.current(i), []);
-  const stateLabel = selOpen ? (selWorn ? 'WEARING' : 'EARNED') : selPro ? 'PRO' : 'LOCKED';
+  // Borrowed for the free week (C33): open now, back to Rookie when the trial ends unless he subscribes.
+  const selBorrowed = selOpen && selPro && loan && !allOutfits;
+  const stateLabel = selOpen ? (selWorn ? 'WEARING' : selBorrowed ? 'FREE WEEK' : 'EARNED') : selPro ? 'PRO' : 'LOCKED';
   const stateColor = selOpen ? (selWorn ? k.accent : A.muted) : selPro ? A.amber : A.muted;
   const desc = selOpen ? sel.line : selPro ? `${sel.line} Pro also opens all six earned outfits.` : `Earned by ${UNLOCKS[sel.rule as keyof typeof UNLOCKS].how}. ${sel.line}`;
   const tab = (on: boolean) => ({ height: 36, paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: on ? k.accent : 'transparent' });
@@ -712,6 +728,7 @@ export function KumaCloset({ onClose, onAsk, focus }: { onClose: () => void; onA
                   </View>
                 )}
                 {selOpen && <Btn kind={selWorn ? 'secondary' : 'primary'} size="md" label={selWorn ? 'Take it off' : `Wear ${sel.name}`} onPress={act} />}
+                {selBorrowed && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: A.amber }}>YOURS FOR YOUR FREE WEEK</Text>}
                 {!selOpen && selPro && !allOutfits && !onTrial && !proQuiet && <Btn kind="primary" size="md" label="Unlock with Pro" onPress={act} />}
                 {!selOpen && selPro && !allOutfits && !onTrial && proQuiet && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>

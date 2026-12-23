@@ -16,7 +16,7 @@
 //   Bloodwork (labs.tsx) · accent picker (settings.tsx) · CSV + JSON.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../lib/motion';
-import { Image, Linking, Modal, ScrollView, Text, View, type TextStyle } from 'react-native';
+import { Image, Linking, Modal, ScrollView, Text, useWindowDimensions, View, type TextStyle } from 'react-native';
 import { ShutterLoader } from './ShutterLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -39,10 +39,12 @@ import { CreatorCodeField } from './onboarding/CreatorCodeField';
 import { useOpenMount } from '../lib/useOpenMount';
 import { getOpenPaywall, setOpenPaywallStep, track } from '../lib/analytics';
 import { CARD_DEPTH } from '../lib/depth';
-import { ACCENTS, PICKABLE_ACCENTS, fonts, MACRO, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
+import { ACCENTS, PICKABLE_ACCENTS, fonts, MACRO, mixColor, OUTFIT_COLOR, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
+import { outfitArt } from '../lib/kumaArt';
+import { PRO_FITS } from '../lib/kuma';
+import { PlateArt } from './nutrition/plate';
 import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
-import { TRIAL_REMINDER_TITLE, trialReminderBody } from '../lib/trialReminder';
 import { hasNotificationPermission, notePaywallGrant, requestNotificationPermission } from '../lib/notifications';
 import { useAppData, useDoses, usePrefs } from '../lib/AppDataContext';
 import { trialPlansLine, useFreeTrial, usePaywallPurchase } from '../lib/usePaywallPurchase';
@@ -325,10 +327,10 @@ function FirstDosePaywallSheet({
           <TrialSafetyStep key="s0" colors={colors} tone={tone} enter={enter} days={days} zero={zero} onNext={next} />
         )}
         {stepped && step === 0 && onboarding && (
-          <OnboardingStep key="o0" colors={colors} tone={tone} enter={enter} days={days} zero={zero} onNext={next} onFree={onClose} afterLog={afterLog} />
+          <OnboardingStep key="o0" colors={colors} tone={tone} enter={enter} days={days} onNext={next} onFree={onClose} />
         )}
         {stepped && step === 1 && (
-          <TrialReminderStep key="s1" colors={colors} tone={tone} light={light} enter={enter} days={days} onNext={next} />
+          <TrialReminderStep key="s1" colors={colors} tone={tone} enter={enter} days={days} onNext={next} />
         )}
         {stepped && step === 2 && (
           <TrialPlansStep key="s2" colors={colors} tone={tone} enter={enter} pw={pw} days={days} zero={zero} notifOk={notifOk} onLegal={openLegal} creator={creator} />
@@ -1097,36 +1099,120 @@ function StartOnFree({ tone, onPress }: { tone: Tone; onPress: () => void }) {
   );
 }
 
-// Step 1 of the onboarding flow. "$0.00 today" sits in the lead so the safety
-// answer is above the fold; steps 2 and 3 are the shipped ones.
-function OnboardingStep({ colors, tone, enter, days, zero, onNext, onFree, afterLog }: { colors: Colors; tone: Tone; enter: StepKit['enter']; days: number; zero: string; onNext: () => void; onFree: () => void; afterLog?: boolean }) {
+// Step 1 of the onboarding flow (D12, round 4 of the 1.1.2 paywall labs): pictures carry it, words
+// only label. The free week in the headline, three of Kuma's Pro outfits (his real art), two chips,
+// then their own plan. No price here: it first appears on step 3.
+// Every number is a shipped gate: Kuma 3 → 100 a day (assistant.tsx); 6 Pro outfits (lib/kuma.ts).
+const S1_MIDDLE: 'plate' | 'chats' = 'plate';
+function OnboardingStep({ colors, tone, enter, days, onNext, onFree }: { colors: Colors; tone: Tone; enter: StepKit['enter']; days: number; onNext: () => void; onFree: () => void }) {
   const p = useOnboardingPlan();
+  const { height } = useWindowDimensions();
+  const small = height < 760;
+  const chats = S1_MIDDLE === 'chats';
   return (
     <>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.xl, paddingBottom: SPACE.md, gap: SPACE.lg }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.lg, paddingBottom: SPACE.md, gap: SPACE.xl }} showsVerticalScrollIndicator={false}>
         <Animated.View entering={enter(0)}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.em, letterSpacing: 0.1 }}>
-            {afterLog ? 'Your first log is in' : p.food ? 'Your food plan is set' : 'Your plan is ready'}
-          </Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, lineHeight: 32, fontFamily: fonts.bold, letterSpacing: -1, color: tone.title, marginTop: SPACE.sm }}>
-            {afterLog ? 'Keep all of it.' : 'Now run it with Pro.'}
-          </Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, lineHeight: 22, fontFamily: fonts.regular, color: tone.body, marginTop: SPACE.md, maxWidth: 320 }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.semibold, color: colors.em }}>{zero} today.</Text>
-            {` ${days} days free, and we remind you before it ends.`}
-          </Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityRole="header" style={{ fontSize: SIZE.xxl, lineHeight: 32, fontFamily: fonts.bold, letterSpacing: -1, color: tone.title }}>{`${days} days of Pro, free.`}</Text>
         </Animated.View>
-        <Animated.View entering={enter(110)}>
-          <OnboardingHero colors={colors} p={p} />
+        <Animated.View entering={enter(90)} style={{ gap: SPACE.lg }}>
+          <OutfitFan colors={colors} size={small ? 112 : p.food || chats ? 150 : 190} />
+          {!chats && <ProChips colors={colors} items={['100 chats/day', '6 outfits']} />}
         </Animated.View>
-        <Animated.View entering={enter(200)}>
-          <ProRows colors={colors} tone={tone} heading="What Pro adds to your plan" rows={p.rows} also={p.also} />
-        </Animated.View>
+        {chats ? (
+          <Animated.View entering={enter(180)}><ChatsGap colors={colors} tone={tone} /></Animated.View>
+        ) : (
+          p.food && <Animated.View entering={enter(180)}><PlanPlate colors={colors} p={p} /></Animated.View>
+        )}
       </ScrollView>
-      <CtaFoot colors={colors} tone={tone} label="Try it free" note="No payment due now. Cancel anytime." onPress={onNext}>
+      <CtaFoot colors={colors} tone={tone} label="Try it free" note="No payment due now." onPress={onNext}>
         <StartOnFree tone={tone} onPress={onFree} />
       </CtaFoot>
     </>
+  );
+}
+
+// Three of the six Pro outfits, his real art, fanned on a dark oval (the caped suit's navy).
+function OutfitFan({ colors, size }: { colors: Colors; size: number }) {
+  const fits = [['lab', -14, 0.82], ['caped', 0, 1], ['dojo', 14, 0.82]] as const;
+  return (
+    <View style={{ height: size * 1.05, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end' }} accessible accessibilityLabel="Kuma in three Pro outfits: Lab Coat, Caped Kuma and Dojo">
+      <View style={{ position: 'absolute', bottom: 0, width: size * 2.1, height: size * 0.9, borderRadius: size, backgroundColor: mixColor(colors.bg, OUTFIT_COLOR.caped, 0.22) }} />
+      {fits.map(([id, rot, k], i) => (
+        <Image key={id} source={outfitArt(id, 'proud')!} resizeMode="contain" style={{ width: size * k, height: size * k * 1.05, marginHorizontal: -size * 0.16, zIndex: i === 1 ? 2 : 1, transform: [{ rotate: `${rot}deg` }] }} />
+      ))}
+    </View>
+  );
+}
+
+function ProChips({ colors, items }: { colors: Colors; items: string[] }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, justifyContent: 'center' }}>
+      {items.map((x) => (
+        <View key={x} style={{ borderRadius: RADIUS.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.text }}>{x}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// Their food plan on the app's own plate (components/nutrition/plate.tsx) with its food stickers.
+// Food's amber owns the card (the domain owns its colour); the macro wedges stay grey (12-15 rule).
+const PLATE_STICKERS = [
+  { id: 'chicken', macro: 'p', weight: 1 },
+  { id: 'rice', macro: 'c', weight: 1 },
+  { id: 'broccoli', macro: 'c', weight: 0.6 },
+  { id: 'avocado', macro: 'f', weight: 0.8 },
+] as const;
+function PlanPlate({ colors, p }: { colors: Colors; p: ReturnType<typeof useOnboardingPlan> }) {
+  const t = p.targets;
+  const amber = ACCENTS.amber.base;
+  const tot = { cal: t.cal, p: t.p, c: t.c, f: t.f };
+  const rows: [string, number][] = [['protein', t.p], ['carbs', t.c], ['fat', t.f]];
+  return (
+    <View
+      accessible
+      accessibilityLabel={`Your food plan: ${p.phase}, ${Math.round(t.cal)} calories a day, ${rows.map(([n, g]) => `${Math.round(g)} grams ${n}`).join(', ')}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, backgroundColor: mixColor(colors.card, amber, 0.07), borderWidth: 1, borderColor: mixColor(colors.border, amber, 0.45), borderRadius: RADIUS.lg, padding: SPACE.md }}
+    >
+      <PlateArt target={tot} eaten={tot} width={150} stickers={[...PLATE_STICKERS]} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ alignSelf: 'flex-start', backgroundColor: mixColor(colors.card, amber, 0.22), borderRadius: RADIUS.pill, paddingVertical: 2, paddingHorizontal: SPACE.sm, marginBottom: 2 }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.semibold, color: amber }}>{p.phase}</Text>
+        </View>
+        {/* own geometry: the day's calories are the card's one big number */}
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, lineHeight: 32, fontFamily: fonts.bold, letterSpacing: -1, color: colors.text, fontVariant: ['tabular-nums'] }}>
+          {Math.round(t.cal).toLocaleString()}
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi, letterSpacing: 0 }}> cal</Text>
+        </Text>
+        {rows.map(([n, g]) => (
+          <Text key={n} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi, fontVariant: ['tabular-nums'] }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.text, fontFamily: fonts.semibold }}>{Math.round(g)} g</Text> {n}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+// The other middle (S1_MIDDLE 'chats'): the reason people pay, as two numbers.
+function ChatsGap({ colors, tone }: { colors: Colors; tone: Tone }) {
+  const col = (label: string, n: string, hi: boolean) => (
+    <View style={{ flex: 1, alignItems: 'center', paddingVertical: SPACE.lg, borderRadius: RADIUS.lg, borderWidth: hi ? 1.5 : 1, borderColor: hi ? colors.em : colors.border, backgroundColor: hi ? colors.emDim : colors.card }}>
+      {/* own geometry: the two counts are the picture */}
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: hi ? 56 : 40, lineHeight: 60, fontFamily: fonts.bold, letterSpacing: -2, color: hi ? colors.em : tone.body, fontVariant: ['tabular-nums'] }}>{n}</Text>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, color: hi ? colors.text : tone.body }}>{label}</Text>
+    </View>
+  );
+  return (
+    <View style={{ gap: SPACE.sm }} accessible accessibilityLabel="Kuma chats a day: 3 on free, 100 on Pro">
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: tone.body, textAlign: 'center' }}>Kuma chats a day</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md }}>
+        {col('Free', '3', false)}
+        {col('Pro', '100', true)}
+      </View>
+    </View>
   );
 }
 
@@ -1191,77 +1277,69 @@ function TrialSafetyStep({ colors, tone, enter, days, zero, onNext }: { colors: 
   );
 }
 
-// Step 2, the reminder. The notification drawn the way the phone shows it, so
-// it reads as real; then three dates on a thin line. Sells nothing.
-function TrialReminderStep({ colors, tone, light, enter, days, onNext }: { colors: Colors; tone: Tone; light: boolean; enter: StepKit['enter']; days: number; onNext: () => void }) {
-  const remindAt = Math.max(1, days - 2);
-  const remindDay = plusDaysLabel(undefined, remindAt);
+// Step 2, the reminder (D12): the reminder date is the picture, huge, beside Kuma in his Head Coach
+// kit; one line; then the three dates on a thin line. Sells nothing. (The drawn notification is gone:
+// it took longer than a second to read.)
+function TrialReminderStep({ colors, tone, enter, days, onNext }: { colors: Colors; tone: Tone; enter: StepKit['enter']; days: number; onNext: () => void }) {
+  const remindDay = plusDaysLabel(undefined, Math.max(1, days - 2));
   const chargeDay = plusDaysLabel(undefined, days);
-  const line: { when: string; title: string; sub: string; open?: boolean }[] = [
-    { when: 'Today', title: 'Full access starts', sub: 'Every Pro feature, unlocked.' },
-    { when: remindDay, title: 'We send the reminder', sub: 'Plenty of time to decide.' },
-    { when: chargeDay, title: 'Billing starts', sub: 'Cancel anytime before and you pay nothing.', open: true },
+  const [month, day] = remindDay.split(' ');
+  const dates: { when: string; what: string; done: boolean }[] = [
+    { when: 'Today', what: 'Free', done: true },
+    { when: remindDay, what: 'Reminder', done: true },
+    { when: chargeDay, what: 'First charge', done: false },
   ];
   return (
     <>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.xl, paddingBottom: SPACE.md, gap: SPACE.xl }} showsVerticalScrollIndicator={false}>
-        <StepTitle
-          tone={tone}
-          colors={colors}
-          enter={enter}
-          eyebrow="How your trial works"
-          title="We'll remind you first."
-          lead="No surprise charges. Two days before billing, you'll get this:"
-        />
-        <Animated.View
-          entering={enter(140)}
-          // own geometry: this is iOS's own notification banner, drawn (its corner, padding,
-          // type sizes and greys), so it reads as the real thing. Not on the app's scale on purpose.
-          style={{
-            backgroundColor: light ? 'rgba(242,242,247,0.97)' : 'rgba(44,44,50,0.94)',
-            borderRadius: 22,
-            paddingTop: 12,
-            paddingBottom: SPACE.md,
-            paddingHorizontal: SPACE.lg,
-            boxShadow: '0px 10px 30px rgba(0,0,0,0.45)',
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.xs }}>
-            <Image source={require('../assets/images/icon.png')} style={{ width: 20, height: 20, borderRadius: 5 }} />
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: 12.5, fontFamily: fonts.medium, fontWeight: '500', color: light ? '#6b6b72' : '#b4b4bc', letterSpacing: 0.2 }}>DOSR-AI</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 12.5, fontFamily: fonts.regular, color: light ? '#8a8a90' : '#8e8e98' }}>{remindDay}, 9:00 AM</Text>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: SPACE.xl, paddingVertical: SPACE.lg, gap: SPACE.xl }} showsVerticalScrollIndicator={false}>
+        <Animated.View entering={enter(0)} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.sm }} accessible accessibilityLabel={`Reminder on ${remindDay}`}>
+          <View style={{ flex: 1 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, color: colors.em }}>Reminder</Text>
+            {/* own geometry: the date is the screen's picture; month over a huge day so it never truncates */}
+            <Text maxFontSizeMultiplier={1} style={{ fontSize: SIZE.display, lineHeight: 44, fontFamily: fonts.bold, letterSpacing: -1.5, color: tone.title, marginTop: SPACE.xs }}>{month}</Text>
+            <Text maxFontSizeMultiplier={1} style={{ fontSize: 112 /* own geometry: the huge day is the screen's picture */, lineHeight: 112, fontFamily: fonts.bold, letterSpacing: -6, color: tone.title, fontVariant: ['tabular-nums'] }}>{day}</Text>
           </View>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 15, fontFamily: fonts.semibold, fontWeight: '600', color: light ? '#111' : '#fff', letterSpacing: -0.2 }}>{TRIAL_REMINDER_TITLE}</Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 14, lineHeight: 19, fontFamily: fonts.regular, color: light ? '#333' : '#e4e4e7', marginTop: 2 }}>{trialReminderBody(chargeDay)}</Text>
+          <Image source={outfitArt('coach', 'proud')!} resizeMode="contain" style={{ width: 150, height: 160 }} />
         </Animated.View>
-        <Animated.View entering={enter(260)}>
-          {line.map((r, i) => (
-            <View key={r.title} style={{ flexDirection: 'row', gap: SPACE.md, paddingBottom: i < line.length - 1 ? 20 : 0 /* own geometry: the rail line runs to bottom -18 */ }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ width: 58, fontSize: SIZE.sm, fontFamily: fonts.medium, color: tone.body, paddingTop: 1, fontVariant: ['tabular-nums'] }}>{r.when}</Text>
-              <View style={{ width: 16, alignItems: 'center' }}>
-                {i < line.length - 1 && <View style={{ position: 'absolute', top: 14, bottom: -18, width: 1, backgroundColor: tone.hair }} />}
-                <View
-                  style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: 5,
-                    marginTop: SPACE.xs,
-                    backgroundColor: r.open ? colors.bg : colors.em,
-                    borderWidth: r.open ? 1.5 : 0,
-                    borderColor: tone.quiet,
-                  }}
-                />
+        <Animated.View entering={enter(120)}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, lineHeight: 28, fontFamily: fonts.semibold, letterSpacing: -0.4, color: tone.title }}>We&apos;ll remind you before you pay.</Text>
+        </Animated.View>
+        <Animated.View entering={enter(220)} style={{ flexDirection: 'row' }}>
+          {dates.map((r, i) => (
+            <View key={r.what} style={{ flex: 1, gap: SPACE.sm }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: r.done ? colors.em : colors.bg, borderWidth: r.done ? 0 : 1.5, borderColor: tone.quiet }} />
+                {i < dates.length - 1 && <View style={{ flex: 1, height: 1.5, backgroundColor: r.done ? colors.em : tone.hair, marginHorizontal: SPACE.xs }} />}
               </View>
-              <View style={{ flex: 1 }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, color: tone.title, letterSpacing: -0.2 }}>{r.title}</Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: tone.body, marginTop: 2 }}>{r.sub}</Text>
-              </View>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, color: tone.title, fontVariant: ['tabular-nums'] }}>{r.when}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: tone.body, marginTop: -SPACE.xs }}>{r.what}</Text>
             </View>
           ))}
         </Animated.View>
       </ScrollView>
-      <CtaFoot colors={colors} tone={tone} label="Sounds good" note="One notification. Nothing else." onPress={onNext} />
+      <CtaFoot colors={colors} tone={tone} label="Sounds good" onPress={onNext} />
     </>
+  );
+}
+
+// Step 3's picture (D12): the six Pro outfits as round faces on their own bright colour, and one line.
+// The free trial borrows them (C33, lib/kuma.ts closetNow), so "yours today" is true from the first tap.
+// A light tint of each outfit's own colour behind his art, so the faces read on any background.
+const faceFill = (id: (typeof PRO_FITS)[number]) => mixColor('#ffffff', OUTFIT_COLOR[id], 0.72); // on-fill
+function ProFaces({ colors }: { colors: Colors }) {
+  return (
+    <View style={{ gap: SPACE.md }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }} accessible accessibilityLabel="Kuma's six Pro outfits">
+        {PRO_FITS.map((id) => (
+          <View key={id} style={{ width: 52, height: 52, borderRadius: RADIUS.pill, padding: 2, backgroundColor: OUTFIT_COLOR[id] }}>
+            <View style={{ flex: 1, borderRadius: RADIUS.pill, overflow: 'hidden', backgroundColor: faceFill(id) }}>
+              <Image source={outfitArt(id, 'peek')!} resizeMode="cover" style={{ position: 'absolute', width: 60, height: 46, left: -6, bottom: 0 }} />
+            </View>
+          </View>
+        ))}
+      </View>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, color: colors.text, textAlign: 'center' }}>All 6 outfits, yours today.</Text>
+    </View>
   );
 }
 
@@ -1338,9 +1416,7 @@ function TrialPlansStep({
   creator?: React.ReactNode;
 }) {
   const chargeDay = plusDaysLabel(undefined, days);
-  const remindDay = plusDaysLabel(undefined, Math.max(1, days - 2));
   const trial = !!pw.trialDays;
-  const offer = trialPlansLine(pw.trialOn, days, chargeDay);
   const per = pw.plan === 'annual' ? 'a year' : 'a month';
   const sumRow = (label: string, value: string, hi?: boolean, first?: boolean) => (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: SPACE.md, paddingHorizontal: 2, borderTopWidth: first ? 0 : 1, borderTopColor: tone.hair }}>
@@ -1356,14 +1432,12 @@ function TrialPlansStep({
   return (
     <>
       <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.xl, paddingBottom: SPACE.md, gap: SPACE.lg }} showsVerticalScrollIndicator={false}>
-        <StepTitle
-          tone={tone}
-          colors={colors}
-          enter={enter}
-          eyebrow={offer?.eyebrow ?? 'Pro'}
-          title="Pick your plan."
-          lead={offer?.lead ?? 'Cancel anytime in your store settings.'}
-        />
+        <Animated.View entering={enter(0)}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityRole="header" style={{ fontSize: SIZE.xxl, lineHeight: 32, fontFamily: fonts.bold, letterSpacing: -1, color: tone.title }}>Pick your plan.</Text>
+        </Animated.View>
+        <Animated.View entering={enter(60)}>
+          <ProFaces colors={colors} />
+        </Animated.View>
         <Animated.View entering={enter(120)} style={{ gap: SPACE.sm }}>
           {pw.hasAnnual && (
             <PlanCard
@@ -1397,7 +1471,8 @@ function TrialPlansStep({
           <Animated.View entering={enter(220)}>
             {sumRow('Due today', zero, true, true)}
             {sumRow(`On ${chargeDay}`, pw.selectedPriceStr ?? '')}
-            {sumRow('Reminder', notifOk === false ? 'Notifications are off' : remindDay)}
+            {/* Step 2 already shows the reminder date; only a warning stays here. */}
+            {notifOk === false && sumRow('Reminder', 'Notifications are off')}
           </Animated.View>
         )}
         {creator}
@@ -1411,7 +1486,7 @@ function TrialPlansStep({
         disabled={pw.purchaseDisabled}
         note={
           trial && pw.selectedPriceStr
-            ? `${days} days free, then ${pw.selectedPriceStr} ${per}. Cancel anytime in Settings. Auto-renews until canceled.`
+            ? `${days} days free, then ${pw.selectedPriceStr} ${per}. Auto-renews. Cancel anytime.`
             : 'Cancel anytime in Settings. Auto-renews until canceled.'
         }
         onPress={() => {

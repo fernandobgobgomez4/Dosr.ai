@@ -1,12 +1,11 @@
-// The reverse trial's one notice (D20, his C3): near the end of the free Pro week (day 6 or 7),
-// once per account, say plainly what goes back to free and that nothing they logged goes anywhere.
-// No countdown, no urgency, nothing renews: there is no payment behind the trial at all. "Keep Pro"
-// opens the normal plans; "Got it" just closes. Mounted once at the root (app/_layout.tsx).
-// Every line below is a shipped gate: coach 3/day (assistant.tsx), photo + recipe 1/day
-// (nutrition-ai LIMITS), Fill my day / Plan the week / bloodwork Pro only, stacks 2 (stacks.tsx),
-// export (profile.tsx). Keep them in step if a gate moves.
+// The reverse trial's one notice (D20, his C3): near the end of the free Pro week (day 6 or 7), once
+// per account. D12 (1.1.2): Kuma says it himself, in what he's wearing, in one line (the 100 vs 3 gap is
+// the point), then the price and two choices. The 8-row loss list is gone (too much to read). No
+// countdown, nothing renews: there is no payment behind this trial. "Keep Pro" opens the normal plans;
+// "Stay on free" just closes. Mounted once at the root (app/_layout.tsx).
+// The numbers are a shipped gate: coach 3/day, Pro 100 (assistant.tsx). Keep them in step if it moves.
 import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { LiteSheet } from './home/LiteSheet';
 import { Btn } from './nutrition/kit';
 import { useTheme } from '../lib/ThemeContext';
@@ -22,23 +21,16 @@ import { track } from '../lib/analytics';
 import { useUpdateCardUp } from './UpdateNudge';
 import { useLiteSheetOpen } from '../lib/liteSheetOpen';
 import { useSheetComing } from '../lib/sheetComing';
+import { outfitArt } from '../lib/kumaArt';
+import { useKumaWearing } from './KumaCloset';
 
 const AFTER_OPEN_MS = 2500;
-const ROWS: [string, string][] = [
-  // Progress is Pro from 1.1 (E27); the trial is when a new account first has it, so it's named here first (E14).
-  ['Progress', 'Pro only (your logs and History stay free)'],
-  ['Kuma', '3 messages a day (Pro: up to 100)'],
-  ['Photo logs and recipe drop-ins', '1 a day each (Pro: 10)'],
-  ['Fill my day, Plan the week', 'Pro only'],
-  ['Bloodwork', 'Pro only (draws you logged stay saved)'],
-  ['Stacks and custom compounds', '2 and 5 (Pro: no cap)'],
-  ['Export', 'Pro only'],
-  ['Accent colors and looks', 'Pro (the one you picked stays)'],
-];
-
 export function TrialNotice() {
   const { colors } = useTheme();
-  const { isPaid, trial, entitlementsKnown, paywallVisible, welcomeVisible, presentPaywall } = useRevenueCat();
+  const { isPaid, trial, entitlementsKnown, paywallVisible, welcomeVisible, presentPaywall, offerings } = useRevenueCat();
+  const wearing = useKumaWearing();
+  const year = offerings?.current?.annual?.product.priceString;
+  const month = offerings?.current?.monthly?.product.priceString;
   const { userId, hydrated: userHydrated } = useLocalUserId();
   const [seen, setSeen, seenHydrated] = usePersistentState<boolean>(scopedKey('trialNoticeSeen', userId), false);
   const { available: budgetOk, spend } = useAutoPaywallBudget();
@@ -76,30 +68,26 @@ export function TrialNotice() {
   };
   return (
     <LiteSheet
-      title={`Your free Pro week ends ${trialEndDay(trial)}`}
-      sub="No payment is set up, so nothing renews or charges."
+      title={`Pro ends ${trialEndDay(trial)}`}
       onClose={close}
       footer={
         <>
           <Btn kind="primary" size="xl" label="Keep Pro" style={{ height: 56 }} onPress={keep} />
-          <Btn label="Got it" size="md" onPress={close} />
+          <Btn label="Stay on free" size="md" onPress={close} />
         </>
       }
     >
-      <View style={{ borderRadius: RADIUS.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: 'hidden' }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.mutedHi, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md }}>
-          After that, on free
-        </Text>
-        {ROWS.map(([what, cap], i) => (
-          <View key={what} style={{ flexDirection: 'row', gap: SPACE.md, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.ink }}>{what}</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.mono, color: colors.mutedHi, textAlign: 'right' }}>{cap}</Text>
-          </View>
-        ))}
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.md }}>
+        <Image source={outfitArt(wearing, 'proud') ?? require('../assets/mascot/proud.png')} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: 130, height: 138 }} />
+        <View style={{ flex: 1, marginBottom: SPACE.xl, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, borderBottomLeftRadius: SPACE.xs, padding: SPACE.md }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, lineHeight: 24, fontFamily: fonts.semibold, color: colors.text }}>Want to keep me at 100 a day? Free gets 3.</Text>
+        </View>
       </View>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.text, textAlign: 'center', lineHeight: 20 }}>
-        Everything you logged stays, all of your history included.
-      </Text>
+      {!!(year || month) && (
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.semibold, color: colors.text, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
+          {[year && `${year}/yr`, month && `${month}/mo`].filter(Boolean).join(' or ')}
+        </Text>
+      )}
       <View />
     </LiteSheet>
   );

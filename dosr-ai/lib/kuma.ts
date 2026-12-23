@@ -144,9 +144,26 @@ export const OUTFITS: Outfit[] = [
   { id: 'nightshift', name: 'Night Shift', rule: 'pro', line: 'Armored plates, teal piping, a short cape. For the 5 a.m. crowd.', color: OUTFIT_COLOR.nightshift },
   { id: 'caped', name: 'Caped Kuma', rule: 'pro', line: 'Navy suit, cyan cape, hands on hips. Every rep counts.', color: OUTFIT_COLOR.caped },
 ];
-/** Who opens all twelve. 'paid' = a bought subscription only: the 7-day trial does NOT (Command's call
- *  12-10, option b), so free and trial users see the earning ladder. 'pro' = the trial counts too. */
+/** Who KEEPS all twelve (stored for good). 'paid' = a bought subscription only (12-10, option b). The
+ *  free trial now borrows the six Pro outfits instead (C33, 12-23): see closetNow. 'pro' = the trial keeps them too. */
 export const ALL_OUTFITS_FOR: 'paid' | 'pro' = 'paid';
+
+export const PRO_FITS: OutfitId[] = OUTFITS.filter((o) => o.rule === 'pro').map((o) => o.id);
+
+/** The closet as he can use it right now (C33, 12-23). `loan` (the free trial): the six Pro outfits show
+ *  open and wearable, but are never stored. No loan (the trial ended without a purchase): a borrowed
+ *  outfit he's still wearing comes off, back to Rookie (or no outfit before the welcome gift). The stored
+ *  closet keeps his pick, so it comes back if he subscribes. `known` false (entitlements still loading):
+ *  the stored closet as is, so nothing blinks off at launch. */
+export function closetNow(c: Closet, loan: boolean, known = true): Closet {
+  if (!known) return c;
+  if (loan) {
+    const add = PRO_FITS.filter((id) => !c.unlocked.includes(id));
+    return add.length ? { ...c, unlocked: [...c.unlocked, ...add] } : c;
+  }
+  if (c.wearing && !c.unlocked.includes(c.wearing)) return { ...c, wearing: c.unlocked.includes(WELCOME_FIT) ? WELCOME_FIT : null };
+  return c;
+}
 
 /** The welcome gift is the outfit earned by joining. */
 export const WELCOME_FIT: OutfitId = OUTFITS.find((o) => o.rule === 'join')!.id;
