@@ -102,15 +102,33 @@ export function useSheetDrag(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enter, y]);
 
+  // A drop's callbacks stay on the JS side, keyed by a number. Only that number crosses to the UI thread and
+  // back: a JS function handed back through runOnJS as an ARGUMENT arrives as a plain object on a device, so
+  // settle(then) threw "Object is not a function" and crashed the app on every title X / Save that drops a
+  // sheet (D1, TestFlight 51: History card X). Only RELEASE builds show it: web has no UI thread, and a
+  // debug build wraps the function in a callable stub, so testing in a dev client proves nothing.
+  const drops = useRef(new Map<number, { cancelled?: () => void; then?: () => void }>());
+  const dropSeq = useRef(0);
+  const dropEnded = useCallback(
+    (id: number, done: boolean) => {
+      const d = drops.current.get(id);
+      drops.current.delete(id);
+      if (!d) return;
+      if (done) {
+        if (d.then) settle(d.then);
+        else fire();
+      } else d.cancelled?.();
+    },
+    [fire, settle],
+  );
   const drop = useCallback((cancelled?: () => void, then?: () => void) => {
     clearStay();
+    const id = ++dropSeq.current;
+    drops.current.set(id, { cancelled, then });
     y.value = withTiming(DROP_PX, { duration: DROP_MS }, (done) => {
-      if (done) {
-        if (then) runOnJS(settle)(then);
-        else runOnJS(fire)();
-      } else if (cancelled) runOnJS(cancelled)();
+      runOnJS(dropEnded)(id, !!done);
     });
-  }, [y, fire, settle, clearStay]);
+  }, [y, dropEnded, clearStay]);
 
   const gestures = useMemo(() => {
     const finish = (dy: number, vy: number) => {
