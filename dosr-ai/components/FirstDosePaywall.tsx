@@ -1105,16 +1105,16 @@ function PitchStep({ colors, tone, enter, days, onNext, onFree }: { colors: Colo
   const small = height < 760;
   return (
     <>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.lg, paddingBottom: SPACE.md, gap: SPACE.xl }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.lg, paddingBottom: SPACE.md, gap: small ? SPACE.lg : SPACE.xl }} showsVerticalScrollIndicator={false}>
         <Animated.View entering={enter(0)}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityRole="header" style={{ fontSize: SIZE.xxl, lineHeight: 32, fontFamily: fonts.bold, letterSpacing: -1, color: tone.title }}>{`${days} days of Pro, free.`}</Text>
         </Animated.View>
         <Animated.View entering={enter(90)} style={{ gap: SPACE.lg }}>
-          <OutfitFan colors={colors} size={small ? 104 : 140} />
+          <OutfitFan colors={colors} size={small ? 80 : 140} />
           <ProChips colors={colors} items={['100 chats/day', '6 outfits']} />
         </Animated.View>
         <Animated.View entering={enter(180)}>
-          {!pitch.compound ? <HandPitch pitch={pitch} /> : S1_MIDDLE === 'week' ? <CompoundWeek colors={colors} pitch={pitch} /> : <CompoundThreads colors={colors} pitch={pitch} />}
+          {!pitch.compound ? <HandPitch pitch={pitch} /> : S1_MIDDLE === 'week' ? <CompoundWeek colors={colors} pitch={pitch} /> : <CompoundThreads colors={colors} pitch={pitch} height={small ? 176 : 196} />}
         </Animated.View>
       </ScrollView>
       <CtaFoot colors={colors} tone={tone} label="Try it free" note="No payment due now." onPress={onNext}>
@@ -1197,12 +1197,12 @@ function pitchLinks(pitch: Pitch, hand: Record<HandKey, string>): { k: HandKey; 
 
 // Version "threads": the compound as the Hand's Ace (rank, suit pip, its week rhythm), with thin
 // threads out to the day's other parts, each in its own colour: "your compound runs your day".
-function CompoundThreads({ colors, pitch }: { colors: Colors; pitch: Pitch }) {
+function CompoundThreads({ colors, pitch, height }: { colors: Colors; pitch: Pitch; height: number }) {
   const { accentKey } = useTheme();
   const hand = handColors(accentKey);
   const dose = hand.dose;
   const links = pitchLinks(pitch, hand);
-  const H = 196;
+  const H = height;
   const ys = links.map((_, i) => (H * (2 * i + 1)) / (2 * links.length));
   return (
     <View
@@ -1280,7 +1280,7 @@ function CompoundWeek({ colors, pitch }: { colors: Colors; pitch: Pitch }) {
             {d.dose && <View style={{ position: 'absolute', top: 18 + ROW / 2, height: ROW * (rows.length - 1), width: 1.5, backgroundColor: hand.dose, opacity: 0.7 }} />}
             {rows.map((r) => {
               const on = r.on(d);
-              const knot = d.dose && r.k !== 'dose';
+              const knot = d.dose && (r.k === 'food' || r.k === 'water'); // the lift bar already sits on the thread
               return (
                 <View key={r.k} style={{ height: ROW, width: '100%', alignItems: 'center', justifyContent: 'center' }}>
                   {(r.k === 'food' || r.k === 'water') && <View style={{ position: 'absolute', left: 0, right: 0, height: 2, backgroundColor: hand[r.k], opacity: 0.55 }} />}
