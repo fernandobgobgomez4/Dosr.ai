@@ -1,7 +1,7 @@
 // Learn tab home: "Start + Four Decks" (D9, his approved design DOSR-AI-Learn, 12-18). Top to
 // bottom: the title and lessons count; Start here ("How to use DOSR-AI"); Your hand, the four homes
 // as the Hand's illustrated cards (2 × 2, one row on a wide screen) with the DOSR-AI guides link;
-// Picked for you (D6 Moment cards, with Surprise me, which is where Today's minute went); then the
+// the compounds "how far in" ask (compound trackers only); Picked for you (D6 Moment cards, with Surprise me, which is where Today's minute went); then the
 // glossary switch and the disclaimer. Cards: components/learn/LearnDecks.tsx.
 //
 // Sharp on purpose (his 12-10 call): the kit's smaller radii (RADIUS.md cards, RADIUS.sm buttons).
@@ -175,6 +175,10 @@ export function LearnHome() {
           <DeckGrid lessons={lessons} isDone={(l) => stateOf(l) === 'done'} onOpenHome={(f) => go({ pathname: '/learn/path/[id]', params: { id: f.id } })} />
         </Animated.View>
 
+        {/* E6: "How far in" moved here from setup; asked only of someone tracking compounds. E1 1.1.2:
+            it sits between your Hand and Picked for you (his TestFlight 51 note). */}
+        {profile.focus.includes('cmpd') && <FirstOpenAsk ask="cmpd" />}
+
         {/* Picked for you: lessons your own logs found (saying why), then the next in your order
             (Today's minute folded in here, D9). Surprise me deals the next three. Moment cards (D6). */}
         {picks.length ? (
@@ -207,9 +211,6 @@ export function LearnHome() {
             </Animated.View>
           </Animated.View>
         ) : null}
-
-        {/* E6: "How far in" moved here from setup; asked only of someone tracking compounds. */}
-        {profile.focus.includes('cmpd') && <FirstOpenAsk ask="cmpd" />}
 
         {/* Glossary switch. Moves to Settings when Learn is wired in (decision 08). */}
         <View
