@@ -1,6 +1,6 @@
 // Email account creation, shared by the sign-up screen and onboarding's "Save your plan" sheet.
 //
-// E5 (C19, 1.1.3): an email sign-up gets a real, syncing account at once, the anonymous account
+// E5 (C19, 1.1.2): an email sign-up gets a real, syncing account at once, the anonymous account
 // "Not now" already makes (lib/anonAuth.ts), and the email goes onto that same account with
 // updateUser. The confirmation link only finishes it: same user id, every row and the RevenueCat id
 // stay put, and nothing waits on the inbox. Before this, signUp() returned no session, so nothing
@@ -15,8 +15,8 @@
 // nothing yet), so the screen is back to no session: the plan stays in the signed-out bucket for the
 // next try, sign-in and Apple / Google sign into a returning account as before, and "Not now" makes
 // its own. Invite and creator codes are filed only once the email step worked (never on a dropped
-// account). A refused email still leaves a short-lived anonymous user on the server (Supabase's
-// anonymous cleanup, his dashboard list). Sign-in for returning users, and the old no-session sign-ups still waiting on a link
+// account). A refused email still leaves a short-lived anonymous user on the server (migration
+// 0041's 30-day cleanup of empty anonymous accounts, once it's scheduled). Sign-in for returning users, and the old no-session sign-ups still waiting on a link
 // (/verify-email, lib/pendingEmail), are untouched.
 import { useCallback } from 'react';
 import { supabase } from './supabase';
