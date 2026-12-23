@@ -23,7 +23,10 @@ export function SaveProgressNudge() {
   const anon = useIsAnonymous();
   const [profile] = useProfile();
   const { userId } = useLocalUserId();
-  const [hidden, setHidden, hiddenHydrated] = usePersistentState<boolean>(scopedKey('saveProgressNudgeHidden', userId), false);
+  // One "Not now" per card: hiding "Check your email" mustn't hide the password card after it.
+  const [weekHidden, setWeekHidden, weekHydrated] = usePersistentState<boolean>(scopedKey('saveProgressNudgeHidden', userId), false);
+  const [linkHidden, setLinkHidden, linkHydrated] = usePersistentState<boolean>(scopedKey('saveProgressLinkHidden', userId), false);
+  const [pwHidden, setPwHidden, pwHydrated] = usePersistentState<boolean>(scopedKey('saveProgressPasswordHidden', userId), false);
   const [open, setOpen] = useState(false);
   const [saveEmail] = usePendingSaveEmail();
   // Confirmed by the link, no password yet: asked now, not a week in.
@@ -31,7 +34,12 @@ export function SaveProgressNudge() {
   // A link sent and not tapped yet (an email sign-up, E5): until it is, a reinstall loses the account.
   const linkWaiting = anon && !!saveEmail;
   const opened = profile.openedAt ? Date.parse(profile.openedAt) : NaN;
-  const due = hiddenHydrated && !hidden && (needsPassword || linkWaiting || (anon && Number.isFinite(opened) && Date.now() - opened >= WEEK_MS));
+  const due = needsPassword
+    ? pwHydrated && !pwHidden
+    : linkWaiting
+      ? linkHydrated && !linkHidden
+      : anon && weekHydrated && !weekHidden && Number.isFinite(opened) && Date.now() - opened >= WEEK_MS;
+  const setHidden = needsPassword ? setPwHidden : linkWaiting ? setLinkHidden : setWeekHidden;
   if (!due && !open) return null;
   return (
     <>
@@ -50,7 +58,7 @@ export function SaveProgressNudge() {
             </Text>
           </View>
           <Btn
-            label={needsPassword ? 'Add password' : linkWaiting ? 'Open' : 'Save it'}
+            label={needsPassword ? 'Add password' : linkWaiting ? 'Didn’t get it?' : 'Save it'}
             onPress={() => {
               track('save_progress_nudge', { action: 'save' });
               setOpen(true);

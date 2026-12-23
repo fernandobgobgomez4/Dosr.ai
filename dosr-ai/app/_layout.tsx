@@ -65,7 +65,7 @@ import { RestPill } from '../components/lifts/RestPill';
 import { GymHost, GymPill } from '../components/gym/GymMode';
 import { useClaimFlatReminderKeys, useReminderSetting } from '../lib/reminderSettings';
 import { useLocalUserId } from '../lib/localUserId';
-import { isEmailSignUpInFlight } from '../lib/emailSignUp';
+import { isEmailSignUpInFlight } from '../lib/authFlight';
 
 // Crash + performance reporting. DSN is safe to embed in the client (it is sent
 // with every event); the secret SENTRY_AUTH_TOKEN used for source-map uploads

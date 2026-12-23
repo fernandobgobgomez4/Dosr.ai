@@ -14,8 +14,9 @@
 // to. If the email step fails, an account this call made is signed out again (local only: it holds
 // nothing yet), so the screen is back to no session: the plan stays in the signed-out bucket for the
 // next try, sign-in and Apple / Google sign into a returning account as before, and "Not now" makes
-// its own. A creator code it may have filed meanwhile is put back on the phone. An invite code is
-// filed only once the email step worked. Sign-in for returning users, and the old no-session sign-ups still waiting on a link
+// its own. Invite and creator codes are filed only once the email step worked (never on a dropped
+// account). A refused email still leaves a short-lived anonymous user on the server (Supabase's
+// anonymous cleanup, his dashboard list). Sign-in for returning users, and the old no-session sign-ups still waiting on a link
 // (/verify-email, lib/pendingEmail), are untouched.
 import { useCallback } from 'react';
 import { supabase } from './supabase';
@@ -25,30 +26,35 @@ import { usePersistentState, updatePersistentValue } from './storage';
 import { scopedKey } from './localUserId';
 import { addEmailToAnonymous, isAnonymous, startAnonymous } from './anonAuth';
 import { clearPendingInviteCode, redeemInviteCode } from './referrals';
-import { getPendingCreatorCode, getPendingCreatorHandle, restorePendingCreatorCode } from './creatorCode';
+import { settleCreatorCode } from './creatorCode';
+import { isEmailSignUpInFlight, setEmailSignUpInFlight } from './authFlight';
+import { dropLocalSession } from './localSession';
 
 export type EmailSignUpResult = { ok: true } | { ok: false; error: string; exists?: boolean };
 
 /** The per-account key SaveProgressSheet reads (usePendingSaveEmail): the address a link went to. */
 export const SAVE_EMAIL_KEY = 'saveProgressEmail';
 
-// While an email sign-up runs, the launch gate holds still (app/_layout.tsx): the new session lands
-// before the email step answers, and the gate would otherwise move /sign-up on to /onboarding, so a
-// refusal ("already has an account") would never be seen.
-let inFlight = false;
-export const isEmailSignUpInFlight = () => inFlight;
-
 export function useEmailSignUp(screen: 'sign_up' | 'save_plan') {
   const [disclaimerAccepted, setDisclaimerAccepted] = usePersistentState<boolean>('disclaimerAccepted', false);
 
   return useCallback(
     async (email: string, inviteCode?: string | null): Promise<EmailSignUpResult> => {
-      inFlight = true;
+      // The launch gate holds and creator codes wait while this runs (lib/authFlight).
+      if (isEmailSignUpInFlight()) return { ok: false, error: 'One sec…' };
+      setEmailSignUpInFlight(true);
+      let res: EmailSignUpResult;
       try {
-        return await run(email, inviteCode);
+        res = await run(email, inviteCode);
       } finally {
-        inFlight = false;
+        setEmailSignUpInFlight(false);
       }
+      // The account stands: file a creator code typed before it (held back while it ran).
+      if (res.ok) {
+        const { data } = await supabase.auth.getSession();
+        void settleCreatorCode(data.session?.user?.id ?? null);
+      }
+      return res;
     },
     // run is recreated with these each render
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -69,13 +75,11 @@ export function useEmailSignUp(screen: 'sign_up' | 'save_plan') {
       // A saved account is already signed in: nothing to create (these screens don't show then).
       if (session && !isAnonymous(session)) return fail('You’re already signed in.');
       let made = false;
-      const creatorCode = await getPendingCreatorCode();
-      const creatorHandle = creatorCode ? await getPendingCreatorHandle() : null;
       if (!session) {
         const r = await startAnonymous(undefined, true);
         if (!r.ok) {
           if (!disclaimerAccepted) setDisclaimerAccepted(false); // no account: the agree tap didn't happen
-          return fail(r.error.startsWith('Saving without') ? 'Email sign-up isn’t available right now. Use Apple or Google.' : r.error);
+          return fail(r.code === 'anonymous_provider_disabled' ? 'Email sign-up isn’t available right now. Use Apple or Google.' : r.error);
         }
         made = true;
         session = (await supabase.auth.getSession()).data.session;
@@ -84,9 +88,13 @@ export function useEmailSignUp(screen: 'sign_up' | 'save_plan') {
       const r = userId ? await addEmailToAnonymous(email, true) : ({ ok: false, error: 'Couldn’t start your account. Try again in a moment.' } as const);
       if (!r.ok) {
         if (made) {
-          await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
-          if (creatorCode && !(await getPendingCreatorCode())) await restorePendingCreatorCode(creatorCode, creatorHandle);
-          if (!disclaimerAccepted) setDisclaimerAccepted(false);
+          // Off this phone without asking the server (offline, signOut removes nothing), then a
+          // best-effort server logout. The disclaimer goes back only once the session is gone.
+          const token = session?.access_token;
+          await dropLocalSession();
+          if (token) void supabase.auth.admin.signOut(token).catch(() => undefined);
+          const gone = !(await supabase.auth.getSession()).data.session;
+          if (gone && !disclaimerAccepted) setDisclaimerAccepted(false);
         }
         return 'exists' in r && r.exists ? fail('That email already has an account. Sign in instead.', true) : fail(r.error);
       }

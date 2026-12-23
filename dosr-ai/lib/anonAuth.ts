@@ -31,7 +31,7 @@ export function useIsAnonymous(): boolean {
  * invite or creator code, lib/emailSignUp). `quiet`: the email sign-up's first step, tracked there as
  * an email sign-up, not as a "Not now".
  */
-export async function startAnonymous(data?: Record<string, string>, quiet = false): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function startAnonymous(data?: Record<string, string>, quiet = false): Promise<{ ok: true } | { ok: false; error: string; code?: string }> {
   try {
     const { error } = await supabase.auth.signInAnonymously(data ? { options: { data } } : undefined);
     if (error) {
@@ -39,6 +39,7 @@ export async function startAnonymous(data?: Record<string, string>, quiet = fals
       // Switched off on the server (his dashboard step not done yet), or rate-limited.
       return {
         ok: false,
+        code: error.code,
         error:
           error.code === 'anonymous_provider_disabled'
             ? 'Saving without an account isn’t available yet. Use Apple, Google or email for now.'

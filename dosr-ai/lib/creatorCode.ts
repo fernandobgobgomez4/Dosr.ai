@@ -24,6 +24,7 @@ import { Platform } from 'react-native';
 import Purchases from 'react-native-purchases';
 import { supabase } from './supabase';
 import { setCreatorProperty, track } from './analytics';
+import { isEmailSignUpInFlight } from './authFlight';
 
 const CODE_RE = /^[A-Z0-9]{3,20}$/;
 const PENDING_KEY = 'pendingCreatorCode';
@@ -71,17 +72,6 @@ export async function keepUncheckedCreatorCode(code: string): Promise<void> {
     if ((await AsyncStorage.getItem(HANDLE_KEY)) && (await getPendingCreatorCode())) return;
     await AsyncStorage.setItem(PENDING_KEY, code);
     await AsyncStorage.removeItem(HANDLE_KEY);
-  } catch {}
-}
-
-/**
- * Put a kept code back as it was, silently (no analytics, no RevenueCat): an email sign-up's account
- * that was dropped again (lib/emailSignUp) may have filed and cleared it meanwhile (settleCreatorCode).
- */
-export async function restorePendingCreatorCode(code: string, handle: string | null): Promise<void> {
-  try {
-    await AsyncStorage.setItem(PENDING_KEY, code);
-    if (handle) await AsyncStorage.setItem(HANDLE_KEY, handle);
   } catch {}
 }
 
@@ -154,6 +144,8 @@ export async function settleCreatorCode(userId: string | null): Promise<void> {
     return;
   }
   if (settledFor === userId) return;
+  // An email sign-up's account may be dropped again: lib/emailSignUp files it once the email step works.
+  if (isEmailSignUpInFlight()) return;
   settledFor = userId;
   try {
     const pending = await getPendingCreatorCode();
