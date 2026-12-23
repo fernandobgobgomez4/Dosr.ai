@@ -50,6 +50,7 @@ import { haptic } from '../../lib/haptics';
 import { closeDialog, notice } from '../../lib/dialogs';
 import { DialogHost } from '../../components/AppDialogs';
 import { supabase } from '../../lib/supabase';
+import { dropLocalSession } from '../../lib/localSession';
 import { Icon, type IconName } from '../../components/Icon';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 import { useTour } from '../../components/TourOverlay';
@@ -667,20 +668,6 @@ async function signOutThisPhone(): Promise<void> {
   cleared = true;
   await dropLocalSession();
   if (token) void supabase.auth.admin.signOut(token).catch(() => undefined);
-}
-
-async function dropLocalSession(): Promise<void> {
-  const auth = supabase.auth as unknown as { _removeSession?: () => Promise<void>; storageKey?: string };
-  try {
-    if (typeof auth._removeSession === 'function') {
-      await auth._removeSession(); // clears storage and tells every listener SIGNED_OUT
-    } else if (auth.storageKey) {
-      const k = auth.storageKey;
-      await AsyncStorage.multiRemove([k, `${k}-code-verifier`, `${k}-user`]);
-    }
-  } catch {
-    // nothing more this phone can do; the sign-in screen still follows
-  }
 }
 
 export default function ProfileScreen() {

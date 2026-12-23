@@ -24,6 +24,7 @@ import { Platform } from 'react-native';
 import Purchases from 'react-native-purchases';
 import { supabase } from './supabase';
 import { setCreatorProperty, track } from './analytics';
+import { isEmailSignUpInFlight } from './authFlight';
 
 const CODE_RE = /^[A-Z0-9]{3,20}$/;
 const PENDING_KEY = 'pendingCreatorCode';
@@ -143,6 +144,8 @@ export async function settleCreatorCode(userId: string | null): Promise<void> {
     return;
   }
   if (settledFor === userId) return;
+  // An email sign-up's account may be dropped again: lib/emailSignUp files it once the email step works.
+  if (isEmailSignUpInFlight()) return;
   settledFor = userId;
   try {
     const pending = await getPendingCreatorCode();

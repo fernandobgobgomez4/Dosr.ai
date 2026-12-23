@@ -26,22 +26,27 @@ export function useIsAnonymous(): boolean {
   return isAnonymous(session);
 }
 
-/** "Not now": an account with no email. Never throws. */
-export async function startAnonymous(): Promise<{ ok: true } | { ok: false; error: string }> {
+/**
+ * "Not now": an account with no email. Never throws. `data` rides in the new account's metadata (an
+ * invite or creator code, lib/emailSignUp). `quiet`: the email sign-up's first step, tracked there as
+ * an email sign-up, not as a "Not now".
+ */
+export async function startAnonymous(data?: Record<string, string>, quiet = false): Promise<{ ok: true } | { ok: false; error: string; code?: string }> {
   try {
-    const { error } = await supabase.auth.signInAnonymously();
+    const { error } = await supabase.auth.signInAnonymously(data ? { options: { data } } : undefined);
     if (error) {
-      track('auth', { screen: 'save_plan', method: 'anonymous', result: 'failed' });
+      if (!quiet) track('auth', { screen: 'save_plan', method: 'anonymous', result: 'failed' });
       // Switched off on the server (his dashboard step not done yet), or rate-limited.
       return {
         ok: false,
+        code: error.code,
         error:
           error.code === 'anonymous_provider_disabled'
             ? 'Saving without an account isn’t available yet. Use Apple, Google or email for now.'
             : authMessage(error),
       };
     }
-    track('auth', { screen: 'save_plan', method: 'anonymous', result: 'ok' });
+    if (!quiet) track('auth', { screen: 'save_plan', method: 'anonymous', result: 'ok' });
     return { ok: true };
   } catch {
     return { ok: false, error: 'No connection. Try again in a moment.' };
@@ -53,13 +58,18 @@ export async function startAnonymous(): Promise<{ ok: true } | { ok: false; erro
  * account is no longer anonymous (same id). A password can only be set after that (Supabase's rule for
  * anonymous users), so the Save card asks for one then (`setAccountPassword`).
  */
-export async function addEmailToAnonymous(email: string): Promise<{ ok: true } | { ok: false; error: string; exists?: boolean }> {
-  const { error } = await supabase.auth.updateUser({ email: email.trim() }, { emailRedirectTo: getAuthRedirectUri() });
+export async function addEmailToAnonymous(email: string, quiet = false): Promise<{ ok: true } | { ok: false; error: string; exists?: boolean }> {
+  let error;
+  try {
+    ({ error } = await supabase.auth.updateUser({ email: email.trim() }, { emailRedirectTo: getAuthRedirectUri() }));
+  } catch {
+    return { ok: false, error: 'No connection. Try again in a moment.' };
+  }
   if (!error) {
-    track('auth', { screen: 'save_progress', method: 'email', result: 'ok' });
+    if (!quiet) track('auth', { screen: 'save_progress', method: 'email', result: 'ok' });
     return { ok: true };
   }
-  track('auth', { screen: 'save_progress', method: 'email', result: 'failed' });
+  if (!quiet) track('auth', { screen: 'save_progress', method: 'email', result: 'failed' });
   if (error.code === 'email_exists' || /already (been )?registered/i.test(error.message))
     return {
       ok: false,

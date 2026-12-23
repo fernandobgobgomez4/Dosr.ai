@@ -3,9 +3,9 @@
 // already built instead of being the price of getting in.
 //
 // Apple and Google are the one-tap way (components/SocialSignIn, staying on this screen). Email is
-// a link that opens the same two fields the sign-up screen has (lib/emailSignUp, same bookkeeping,
-// so the confirmation email and /verify-email work exactly as before). An email that already has
-// an account offers to sign in with it right here. Continuing under the agree line accepts the
+// one field (E5, C19): lib/emailSignUp makes the account at once and sends the link to finish it, so
+// the plan syncs while the email waits; the password comes after the link (Save your progress).
+// An email that already has an account opens a password field to sign in with it right here. Continuing under the agree line accepts the
 // disclaimer, as on the sign-in and sign-up screens.
 //
 // E18 (D14 lab HACNxsZJPe8NGKGgqJgora, his pick P1): "Keep your plan", with the plan's four numbers
@@ -16,7 +16,7 @@
 // `onNotNow` resolves to an error to show, or null once it's on its way. `onClose` (the ✕, the disclaimer link) only
 // closes the sheet over Your plan.
 //
-// `onAccount` runs once an account exists (a session, or an email sign-up waiting on its link);
+// `onAccount` runs once an account exists (a session; an email sign-up has one at once);
 // app/onboarding.tsx then saves the plan onto it and carries on to where they were headed.
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -51,7 +51,8 @@ export function SavePlanSheet({ onClose, onAccount, onNotNow }: { onClose: () =>
 
   const emailOk = /\S+@\S+\.\S+/.test(email.trim());
   const passwordOk = password.length >= 6;
-  const canSubmit = emailOk && passwordOk && !busy;
+  // A password only to sign in to an existing account; a new one sets it after the link.
+  const canSubmit = emailOk && (!exists || passwordOk) && !busy;
 
   const create = async () => {
     if (!canSubmit) return;
@@ -59,7 +60,7 @@ export function SavePlanSheet({ onClose, onAccount, onNotNow }: { onClose: () =>
     setBusy(true);
     // A friend's invite link (app/invite/[code].tsx) rides along, as on the sign-up screen.
     const invite = normalizeInviteCode(await getPendingInviteCode());
-    const res = await emailSignUp(email, password, invite);
+    const res = await emailSignUp(email, invite);
     setBusy(false);
     if (!res.ok) {
       setError(res.error);
@@ -85,7 +86,13 @@ export function SavePlanSheet({ onClose, onAccount, onNotNow }: { onClose: () =>
       if (!hadAccepted) setDisclaimerAccepted(false);
       haptic('error');
       track('auth', { screen: 'save_plan', method: 'email', result: 'failed' });
-      setError(/not confirmed/i.test(authError.message) ? 'Confirm your email first: tap the link we sent you.' : authMessage(authError));
+      if (/not confirmed/i.test(authError.message)) {
+        // An older sign-up that never confirmed (its link has likely expired): send a fresh one.
+        const { error: resendError } = await supabase.auth.resend({ type: 'signup', email: email.trim() });
+        setError(resendError ? 'Confirm your email first: tap the link we sent you.' : 'Confirm your email first. We sent you a new link.');
+        return;
+      }
+      setError(authMessage(authError));
       return;
     }
     track('auth', { screen: 'save_plan', method: 'email', result: 'ok' });
@@ -138,9 +145,12 @@ export function SavePlanSheet({ onClose, onAccount, onNotNow }: { onClose: () =>
               textContentType="username"
               autoCorrect={false}
               maxLength={254}
+              returnKeyType={exists ? 'next' : 'go'}
+              onSubmitEditing={() => void (exists ? undefined : create())}
               style={field}
             />
           </View>
+          {exists && (
           <View>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={lab}>Password</Text>
             <AppTextInput
@@ -151,13 +161,15 @@ export function SavePlanSheet({ onClose, onAccount, onNotNow }: { onClose: () =>
               secureTextEntry
               autoCapitalize="none"
               autoCorrect={false}
-              textContentType={exists ? 'password' : 'newPassword'}
+              textContentType="password"
               maxLength={72}
               returnKeyType="go"
-              onSubmitEditing={() => void (exists ? signIn() : create())}
+              autoFocus
+              onSubmitEditing={() => void signIn()}
               style={field}
             />
           </View>
+          )}
           {!!error && (
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.red, fontSize: SIZE.sm, lineHeight: 17, fontFamily: fonts.semibold, textAlign: 'center' }}>
               {error}
