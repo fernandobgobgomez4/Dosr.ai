@@ -16,15 +16,9 @@ import { useOnAccent } from '../nutrition/kit';
 import { CARD_DEPTH } from '../../lib/depth';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { FAMILIES, familyLessons } from '../../lib/learn/families';
-import type { Family, LearnFamily, Lesson } from '../../lib/learn/types';
+import { DECK_ART } from '../../lib/learn/covers';
+import type { LearnFamily, Lesson } from '../../lib/learn/types';
 
-/** Each home's deck art; lesson covers wear it too until a lesson has its own (LessonCover). */
-export const DECK_ART: Record<Family, number> = {
-  dose: require('../../assets/learn/deck-dose.png'),
-  lift: require('../../assets/learn/deck-lift.png'),
-  food: require('../../assets/learn/deck-food.png'),
-  water: require('../../assets/learn/deck-water.png'),
-};
 const INTRO_ART = require('../../assets/learn/deck-intro.png');
 
 /** Past this width the four decks sit in one row (the design's desktop layout). */

@@ -7,9 +7,8 @@ import React from 'react';
 import { Image, View } from 'react-native';
 import { useTheme } from '../../lib/ThemeContext';
 import { partColors } from '../../lib/theme';
-import { coverFor } from '../../lib/learn/covers';
+import { coverFor, DECK_ART } from '../../lib/learn/covers';
 import type { LearnFamily } from '../../lib/learn/types';
-import { DECK_ART } from './LearnDecks';
 
 /** The art's shape: width × 1.5. */
 export const coverHeight = (w: number) => Math.round(w * 1.5);
