@@ -429,11 +429,14 @@ export default function Onboarding() {
   })();
   // Underweight (D15): fat loss and recomp aren't offered. The goal comes before the height, so one picked
   // earlier is asked again on the height screen (safeGoal); a height corrected there brings theirs back.
-  // The average height counts only once the plan is built on it (past that screen, or Skip): then it's Maintain.
+  // The average height counts only once the plan is built on it (past that screen, or Skip). Until they
+  // answer, the plan runs on Maintain, so the cards and their lift days don't blink out.
   const pastHeight = skipping || order(step) > order('agehgt');
   const low = (!!height || pastHeight) && isUnderweight({ heightCm, weightKg });
   const noCut = low && isCut(picked);
-  const direction: GoalDirection | null = noCut ? safeGoal ?? (pastHeight ? 'maintain' : null) : picked;
+  const direction: GoalDirection | null = noCut ? safeGoal ?? 'maintain' : picked;
+  /** The goal they chose themselves: null while one is still to pick. */
+  const chosen = noCut ? safeGoal : picked;
 
   const focus = useMemo(() => focusOf(direction, doses), [direction, doses]);
   const list = useMemo(() => stepsFor(direction, doses, stack.length), [direction, doses, stack.length]);
@@ -580,12 +583,12 @@ export default function Onboarding() {
   }, [step, reduced]);
   const ready = (() => {
     switch (step) {
-      case 'goal': return !!direction;
+      case 'goal': return !!chosen;
       case 'weight': return !!weight && weightKg !== null;
       case 'dose': return doseAnswer !== null;
       case 'week': return !!daysPick && (daysPick !== 'pick' || days.length > 0) && !!dayType;
       case 'sex': return !!sex;
-      case 'agehgt': return !!age && !!height && +ageV >= 13 && +ageV <= 100 && heightCm !== null && !!direction;
+      case 'agehgt': return !!age && !!height && +ageV >= 13 && +ageV <= 100 && heightCm !== null && !!chosen;
       case 'name': return name.trim().length > 0;
       case 'building': return built;
       case 'done': return doneReady;
@@ -616,7 +619,7 @@ export default function Onboarding() {
   // A goal tapped again clears it.
   const pickDirection = (d: GoalDirection) => {
     if (busy()) return;
-    const on = direction === d;
+    const on = chosen === d;
     haptic(on ? 'soft' : 'medium');
     setGoal(on ? null : d);
     setHelpMode(false);
@@ -943,7 +946,7 @@ export default function Onboarding() {
     haptic('soft');
     track('onboarding_step_answered', { step, skipped: true });
     const dflt: Defaulted = { ...defaulted };
-    if (!direction) {
+    if (!picked) {
       setDirection('maintain');
       dflt.goal = true;
     }
@@ -1245,7 +1248,7 @@ export default function Onboarding() {
           </>
         );
       case 'goal': {
-        const helping = helpMode && !direction;
+        const helping = helpMode && !chosen;
         // 15+ lb over the average (men's row: sex comes later). Only on a weight they gave: never made up.
         const heavy = !!weight && (metric ? +weight * 2.20462 : +weight) >= AVG.male.lb + 15;
         return (
@@ -1254,7 +1257,7 @@ export default function Onboarding() {
             {gap()}
             <View style={s.dirs}>
               {DIRECTIONS.filter((d) => !low || !isCut(d.id)).map((d) => {
-                const on = direction === d.id;
+                const on = chosen === d.id;
                 return (
                   <Pressable
                     key={d.id}
@@ -1598,7 +1601,7 @@ export default function Onboarding() {
             {noCut && (
               <View style={{ gap: SPACE.md }}>
                 {note(NO_CUT_LINE)}
-                {DIRECTIONS.filter((d) => !isCut(d.id)).map((d) => option(d.l, d.sub, direction === d.id, () => {
+                {DIRECTIONS.filter((d) => !isCut(d.id)).map((d) => option(d.l, d.sub, safeGoal === d.id, () => {
                   if (busy()) return;
                   haptic('tick');
                   setSafeGoal(d.id);
@@ -1702,7 +1705,7 @@ export default function Onboarding() {
 
   // ── Frame ──────────────────────────────────────────────────────────────────
   const screenKey = step;
-  const kuma = onboardingLine({ step, name, direction, days: trainingDays.length, doses, sex });
+  const kuma = onboardingLine({ step, name, direction: step === 'goal' ? chosen : direction, days: trainingDays.length, doses, sex });
   // The new screen mounts under the lifted-away one's fade: bring it back before it's drawn.
   useLayoutEffect(() => {
     away.value = 0;
