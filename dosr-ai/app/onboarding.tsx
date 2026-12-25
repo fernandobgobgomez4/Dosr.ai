@@ -64,10 +64,11 @@ import { plateOf } from '../components/home/HandFaces';
 import { useTheme } from '../lib/ThemeContext';
 import { A, Btn, Chev, Sheet, SheetTitle, Tile, useOnAccent } from '../components/nutrition/kit';
 import {
-  DEFAULT_PLAN as NUTRITION_DEFAULT_PLAN, NUTRITION_PLAN_KEY, PHASES, dayTargets, floorLine, useHasTargets, useNutrition,
+  DEFAULT_PLAN as NUTRITION_DEFAULT_PLAN, NUTRITION_PLAN_KEY, PHASES, dayTargets, floorLine, safePhase, useHasTargets, useNutrition,
   type DayTargets, type NutritionPlan, type Phase,
 } from '../lib/nutritionPlan';
-import { TRAINING_BONUS_OZ, autoGoal, fmt as fmtWater, toUnit, useWater } from '../lib/water';
+import { AUTO_MAX_OZ } from '../lib/waterGoal';
+import { autoGoal, fmt as fmtWater, toUnit, useWater } from '../lib/water';
 import {
   isUntouched, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
   type GymPlan,
@@ -84,7 +85,7 @@ import { TEXT_RULES, applyRule, type TextRule } from '../lib/textRules';
 import { LIBRARY } from '../lib/compounds';
 import { LIFT_EXERCISES } from '../lib/lifts';
 import { firstPlanLift, liftAnim } from '../lib/liftAnim';
-import type { ActivityId, Demographics, GoalId } from '../lib/demographics';
+import { NO_CUT_LINE, isUnderweight, type ActivityId, type Demographics, type GoalId } from '../lib/demographics';
 import { fonts, mixColor, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { providerFirstName } from '../lib/socialAuth';
@@ -175,7 +176,12 @@ const WANTS: { id: Want; l: string; sub: string }[] = [
   { id: 'health', l: 'Feel healthier', sub: 'Energy and habits' },
 ];
 /** `heavy` = their weight is 15+ lb over the average for their sex: size comes with a recomp first. */
-function suggestGoals(want: Want, heavy: boolean): [GoalDirection, string][] {
+function suggestGoals(want: Want, heavy: boolean, low = false): [GoalDirection, string][] {
+  if (low) {
+    // Underweight (D15): only the goals that don't cut, and never an empty list.
+    const safe = suggestGoals(want, false).filter(([d]) => !isCut(d));
+    return safe.length ? safe : [...suggestGoals('health', false), ...suggestGoals('muscle', false)].filter(([d]) => !isCut(d));
+  }
   if (want === 'belly') {
     return [
       ['fat', 'A steady cut is what moves belly fat. High protein keeps your muscle.'],
@@ -267,6 +273,8 @@ const DAY_TYPES: { id: 'sedentary' | 'light' | 'active'; l: string }[] = [
   { id: 'active', l: 'Physical job' },
 ];
 const POPULAR = ['BPC-157', 'TB-500', 'Retatrutide', 'Tirzepatide'];
+/** The goals that eat under maintenance. */
+const isCut = (d: GoalDirection | null) => d === 'fat' || d === 'both';
 const DIRECTION_GOAL: Record<GoalDirection, GoalId> = { fat: 'cut', muscle: 'bulk', both: 'maintain', maintain: 'maintain' };
 const RANK: Record<HandKey, string> = { dose: 'A', lift: 'K', food: 'Q', water: 'J' };
 const DEAL_ORDER: HandKey[] = ['lift', 'food', 'dose', 'water'];
@@ -384,7 +392,9 @@ export default function Onboarding() {
   const [height, setHeight] = useState('');
   const [weight, setWeight] = useState('');
   const [dayType, setDayType] = useState<'sedentary' | 'light' | 'active' | null>(null);
-  const [direction, setDirection] = useState<GoalDirection | null>(null);
+  // The goal they tapped; `direction` (below) is the one the plan runs.
+  const [picked, setDirection] = useState<GoalDirection | null>(null);
+  const [safeGoal, setSafeGoal] = useState<GoalDirection | null>(null);
   const [goalWeight, setGoalWeight] = useState('');
   // Maintain's band (an index into BAND_LB / BAND_KG), optional.
   const [band, setBand] = useState<0 | 1 | 2 | null>(null);
@@ -401,9 +411,32 @@ export default function Onboarding() {
   const [defaulted, setDefaulted] = useState<Defaulted>({});
   const [skipping, setSkipping] = useState(false);
 
+  const [step, setStep] = useState<Step>('intro');
+  // The rulers: an empty answer means "not dragged yet", which reads as the average for the sex
+  // they picked: it's only where the needle starts. Age and height wait until both are set, unless
+  // they take the screen's own skip (averages; Your plan says once that some answers are defaults).
+  const avg = AVG[sex ?? 'male'];
+  const ageV = age || String(avg.age);
+  const heightV = height || (metric ? String(avg.cm) : feet(avg.in));
+  const weightV = weight || String(metric ? avg.kg : avg.lb);
+  const avgBody = !age || !height || !weight;
+  const heightCm = metric ? (+heightV >= 120 && +heightV <= 230 ? +heightV : null) : imperialToCm(heightV);
+  const weightKg = (() => {
+    const n = +weightV;
+    if (!n) return null;
+    const kg = metric ? n : n / 2.20462;
+    return kg >= 30 && kg <= 300 ? Math.round(kg * 10) / 10 : null;
+  })();
+  // Underweight (D15): fat loss and recomp aren't offered. The goal comes before the height, so one picked
+  // earlier is asked again on the height screen (safeGoal); a height corrected there brings theirs back.
+  // The average height counts only once the plan is built on it (past that screen, or Skip): then it's Maintain.
+  const pastHeight = skipping || order(step) > order('agehgt');
+  const low = (!!height || pastHeight) && isUnderweight({ heightCm, weightKg });
+  const noCut = low && isCut(picked);
+  const direction: GoalDirection | null = noCut ? safeGoal ?? (pastHeight ? 'maintain' : null) : picked;
+
   const focus = useMemo(() => focusOf(direction, doses), [direction, doses]);
   const list = useMemo(() => stepsFor(direction, doses, stack.length), [direction, doses, stack.length]);
-  const [step, setStep] = useState<Step>('intro');
   // Where this screen sits in their flow (a screen an answer removed counts from its old place).
   const at = Math.max(0, list.findIndex((s) => order(s) >= order(step)));
   const nextOf = (s: Step): Step => list.find((x) => order(x) > order(s)) ?? 'done';
@@ -418,7 +451,7 @@ export default function Onboarding() {
   type Draft = {
     v?: 2 | 3 | 4; name: string; doses?: boolean; dose?: 'yes' | 'no' | null; focus?: Pillar[]; days: number[];
     daysPick?: DaysPick | null; sex: typeof sex; age: string; height: string; weight: string; dayType: typeof dayType;
-    direction: GoalDirection | null; goalWeight: string; band?: 0 | 1 | 2 | null;
+    direction: GoalDirection | null; safeGoal?: GoalDirection | null; goalWeight: string; band?: 0 | 1 | 2 | null;
     stack: string[]; freqs?: Record<string, string>; index?: number; step?: Step; defaulted?: Defaulted; skipping?: boolean;
   };
   // Per local user (lib/localUserId: same id before and after an email confirm), so a
@@ -436,7 +469,7 @@ export default function Onboarding() {
     setDaysPick(draft.daysPick ?? (draft.days?.length ? presetOf(draft.days) : null));
     setSex(draft.sex ?? null);
     setAge(draft.age ?? ''); setHeight(draft.height ?? ''); setWeight(draft.weight ?? ''); setDayType(draft.dayType ?? null);
-    setDirection(draft.direction ?? null); setGoalWeight(draft.goalWeight ?? ''); setBand(draft.band ?? null);
+    setDirection(draft.direction ?? null); setSafeGoal(draft.safeGoal ?? null); setGoalWeight(draft.goalWeight ?? ''); setBand(draft.band ?? null);
     setStack(draft.stack ?? []); setFreqs(draft.freqs ?? {});
     setDefaulted(draft.defaulted ?? {}); setSkipping(!!draft.skipping);
     const s = draft.v === 4 && draft.step && ALL_STEPS.includes(draft.step) ? draft.step : (draft.index ?? 0) > 0 ? 'goal' : 'intro';
@@ -452,9 +485,9 @@ export default function Onboarding() {
     if (!restored.current || finished.current || step === 'done') return;
     setDraft({
       v: 4, name, dose: doseAnswer, days, daysPick, sex, age, height, weight, dayType,
-      direction, goalWeight, band, stack, freqs, step, defaulted, skipping,
+      direction: picked, safeGoal, goalWeight, band, stack, freqs, step, defaulted, skipping,
     });
-  }, [name, doseAnswer, days, daysPick, sex, age, height, weight, dayType, direction, goalWeight, band, stack, freqs, step, defaulted, skipping, setDraft]);
+  }, [name, doseAnswer, days, daysPick, sex, age, height, weight, dayType, picked, safeGoal, goalWeight, band, stack, freqs, step, defaulted, skipping, setDraft]);
   // Funnel (C99): every screen that comes on, by its id and place (never an answer), with first_open
   // (E13). And each screen as it's left, with its time on screen (E13): t = when its clock started,
   // null while it's paused (app in the background, or another screen over onboarding). Leaving twice
@@ -510,21 +543,6 @@ export default function Onboarding() {
   const lit = step === 'done' ? 6 : Math.round((Math.max(0, at - 1) / Math.max(1, list.length - 3)) * 6);
 
   // ── Validation ─────────────────────────────────────────────────────────────
-  // The rulers: an empty answer means "not dragged yet", which reads as the average for the sex
-  // they picked: it's only where the needle starts. Age and height wait until both are set, unless
-  // they take the screen's own skip (averages; Your plan says once that some answers are defaults).
-  const avg = AVG[sex ?? 'male'];
-  const ageV = age || String(avg.age);
-  const heightV = height || (metric ? String(avg.cm) : feet(avg.in));
-  const weightV = weight || String(metric ? avg.kg : avg.lb);
-  const avgBody = !age || !height || !weight;
-  const heightCm = metric ? (+heightV >= 120 && +heightV <= 230 ? +heightV : null) : imperialToCm(heightV);
-  const weightKg = (() => {
-    const n = +weightV;
-    if (!n) return null;
-    const kg = metric ? n : n / 2.20462;
-    return kg >= 30 && kg <= 300 ? Math.round(kg * 10) / 10 : null;
-  })();
   // Say which number is out of range instead of a Continue that just won't light (audit 11-18 #8).
   // Only once the field looks finished, so typing "1" on the way to "180" isn't scolded.
   const out = (v: string, min: number, max: number) => {
@@ -567,7 +585,7 @@ export default function Onboarding() {
       case 'dose': return doseAnswer !== null;
       case 'week': return !!daysPick && (daysPick !== 'pick' || days.length > 0) && !!dayType;
       case 'sex': return !!sex;
-      case 'agehgt': return !!age && !!height && +ageV >= 13 && +ageV <= 100 && heightCm !== null;
+      case 'agehgt': return !!age && !!height && +ageV >= 13 && +ageV <= 100 && heightCm !== null && !!direction;
       case 'name': return name.trim().length > 0;
       case 'building': return built;
       case 'done': return doneReady;
@@ -591,6 +609,7 @@ export default function Onboarding() {
   };
   const setGoal = (d: GoalDirection | null) => {
     setDirection(d);
+    setSafeGoal(null);
     keepTargetsOf(d);
     setDefaulted((x) => ({ ...x, goal: false }));
   };
@@ -688,7 +707,7 @@ export default function Onboarding() {
   );
   // A lose-fat goal above their weight, or a build-muscle one below it, isn't kept.
   const goalSideOk = direction === 'fat' ? +goalWeight < +weightV : direction === 'muscle' ? +goalWeight > +weightV : true;
-  const goalWeightKg = +goalWeight && goalSideOk ? Math.round((metric ? +goalWeight : +goalWeight / 2.20462) * 10) / 10 : null;
+  const goalWeightKg = +goalWeight && goalSideOk && !(noCut && direction === 'maintain') ? Math.round((metric ? +goalWeight : +goalWeight / 2.20462) * 10) / 10 : null;
   // Maintain's band, kept in kg (one decimal) like every weight the app stores.
   const bandKg = direction === 'maintain' && band !== null ? Math.round((metric ? BAND_KG[band] : BAND_LB[band] / 2.20462) * 10) / 10 : null;
   const ageN = +ageV;
@@ -723,7 +742,9 @@ export default function Onboarding() {
   // The plan they keep, read lightly (not useNutrition: the questions never run the data hooks), and
   // its targets as they'll stand AFTER the save: the save still writes this run's body (and activity)
   // and fills a missing goal weight (E23 + the profile copy), so a body-mode plan's number moves with them.
-  const [storedFoodPlan] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, localId), NUTRITION_DEFAULT_PLAN);
+  const [savedFoodPlan] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, localId), NUTRITION_DEFAULT_PLAN);
+  const keptPhase = safePhase(savedFoodPlan.phase, bodyDemo ?? demographics); // D15, as useNutrition reads it
+  const storedFoodPlan = useMemo(() => ({ ...savedFoodPlan, phase: keptPhase }), [savedFoodPlan, keptPhase]);
   const keptGoalKg = storedFoodPlan.goalWeightKg ?? goalWeightKg ?? null;
   const keptTargets = useMemo(
     () => dayTargets({ ...storedFoodPlan, goalWeightKg: keptGoalKg }, bodyDemo ?? demographics, nutritionGoals),
@@ -879,6 +900,13 @@ export default function Onboarding() {
       scrollRef.current?.scrollTo({ y: end, animated: !reduced });
     }
   };
+  // The height screen's new question lands under its rulers: bring it up once they stop dragging (D15).
+  const askGoal = step === 'agehgt' && noCut && !safeGoal;
+  useEffect(() => {
+    if (!askGoal) return;
+    const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: !reduced }), 600);
+    return () => clearTimeout(t);
+  }, [askGoal, height, reduced]);
   // The screen whose answers were measured to fit; '' = none. Keyed so a screen's old measurement
   // never lets the panda in on the next screen before that one is measured.
   const [peekFits, setPeekFits] = useState('');
@@ -1225,7 +1253,7 @@ export default function Onboarding() {
             {title('What are you going for?')}
             {gap()}
             <View style={s.dirs}>
-              {DIRECTIONS.map((d) => {
+              {DIRECTIONS.filter((d) => !low || !isCut(d.id)).map((d) => {
                 const on = direction === d.id;
                 return (
                   <Pressable
@@ -1255,6 +1283,7 @@ export default function Onboarding() {
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.optSub, { color: colors.mutedHi }]}>One quick pick and we suggest a goal</Text>
               </Pressable>
             </View>
+            {low && note(NO_CUT_LINE)}
             {helping && (
               <View>
                 {label('What do you want most?')}
@@ -1279,7 +1308,7 @@ export default function Onboarding() {
                   <Animated.View entering={reduced ? undefined : RISE}>
                     {label('Built for you. Tap one')}
                     <View style={s.sgs}>
-                      {suggestGoals(want, heavy).map(([id, why], i) => (
+                      {suggestGoals(want, heavy, low).map(([id, why], i) => (
                         <Pressable
                           key={id}
                           onPress={() => pickSuggestion(id)}
@@ -1566,6 +1595,16 @@ export default function Onboarding() {
               />
             </View>
             {hint || bodyRange || !age || !height ? note(hint || bodyRange || 'Drag each ruler to your number.', !!(hint || bodyRange)) : null}
+            {noCut && (
+              <View style={{ gap: SPACE.md }}>
+                {note(NO_CUT_LINE)}
+                {DIRECTIONS.filter((d) => !isCut(d.id)).map((d) => option(d.l, d.sub, direction === d.id, () => {
+                  if (busy()) return;
+                  haptic('tick');
+                  setSafeGoal(d.id);
+                }))}
+              </View>
+            )}
           </>
         );
       }
@@ -1617,6 +1656,7 @@ export default function Onboarding() {
               ))}
             </View>
             {(defaulted.goal || defaulted.day || defaulted.days) && note('Some answers use defaults. Change them in Goals and Gym Mode.')}
+            {noCut && !safeGoal && note(NO_CUT_LINE)}
             {/* D8 (L1-A): the mark fills one pour per row, on the rows' own timing, and its dot lights at full. */}
             <View style={s.fillMark}>
               <ShutterFill size={150} rows={lines.length} start={210} every={220} />
@@ -2150,10 +2190,10 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
       title: `Why ${fmtWater(water.goalRest, units)}`,
       rows: water.plan.goalMode === 'manual'
         ? [['Set by you', 'on Water']]
-        : [['Starting goal', fmtWater(water.goalRest, units)], ['Lift days', `+${fmtWater(TRAINING_BONUS_OZ, units)}`]],
+        : [['Starting goal', fmtWater(water.goalRest, units)], ['Lift days', `+${fmtWater(water.auto.bonus, units)}`]],
       total: water.plan.goalMode === 'manual'
         ? ['Your day', fmtWater(water.goalRest, units)]
-        : ['On a lift day', fmtWater(water.goalRest + TRAINING_BONUS_OZ, units)],
+        : ['On a lift day', fmtWater(water.goalTraining, units)],
       line: water.plan.goalMode === 'manual' ? 'The goal you set yourself.' : 'A starting goal. Add your weight and it scales to your size.',
       lesson: 'how-much-water',
     };
@@ -2163,11 +2203,11 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
       title: `Why ${fmtWater(water.goalRest, units)}`,
       rows: [
         [avgWeight ? 'Average weight' : 'Your weight', metric ? `${weightKg} kg` : `${Math.round(weightKg * LB_PER_KG)} lb`],
-        [metric ? '33 ml per kg' : '½ oz per lb', fmtWater(water.goalRest, units)],
-        ['Lift days', `+${fmtWater(TRAINING_BONUS_OZ, units)}`],
+        [water.auto.capped ? 'Daily max' : metric ? '33 ml per kg' : '½ oz per lb', fmtWater(water.goalRest, units)],
+        ...(water.auto.bonus ? [['Lift days', `+${fmtWater(water.auto.bonus, units)}`] as [string, string]] : []),
       ],
-      total: ['On a lift day', fmtWater(water.goalRest + TRAINING_BONUS_OZ, units)],
-      line: 'Scales with your size, plus what a session sweats out.',
+      total: ['On a lift day', fmtWater(water.goalTraining, units)],
+      line: water.goalTraining >= AUTO_MAX_OZ ? 'Scales with your size, up to a daily max.' : 'Scales with your size, plus what a session sweats out.',
       lesson: 'how-much-water',
     };
   }

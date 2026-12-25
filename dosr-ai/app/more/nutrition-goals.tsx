@@ -23,7 +23,8 @@ import { A, Bar, BOLD, Btn, Chev, Chip, Chips, MacroDot, MONO, Stepper, useKit }
 import { useNutritionOnboarded } from '../../components/nutrition/onboarding/state';
 import { useAppData, useLiftSessions, usePrefs, useFoodSetup } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
-import { MACROS, MEAL_TEMPLATES, PHASES, calorieFloor, dayTargets, floorLine, isTrainingDay, planDateLabel, mealTargets, toMinutes, useNutrition, type NutritionPlan, type PlanMeal } from '../../lib/nutritionPlan';
+import { NO_CUT_LINE, isUnderweight } from '../../lib/demographics';
+import { MACROS, MEAL_TEMPLATES, PHASES, calorieFloor, dayTargets, floorLine, isTrainingDay, planDateLabel, mealTargets, isDeficit, safePhase, toMinutes, useNutrition, type NutritionPlan, type PlanMeal } from '../../lib/nutritionPlan';
 import { RADIUS, fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import { parseNum } from '../../lib/numericField';
@@ -75,6 +76,9 @@ export default function NutritionGoalsScreen() {
 
   const demo = n.demographics;
   const hasBody = !!demo?.weightKg && !!demo?.heightCm && !!demo?.age && !!demo?.gender;
+  // Underweight: no cut or recomp to pick, and one already saved reads as maintain (D15).
+  const low = isUnderweight(demo);
+  const phase = safePhase(draft.phase, demo);
   const custom = draft.mode === 'own';
   const t = dayTargets(draft, demo, { ...nutritionGoals, ...own });
   const goals = custom ? { ...t, ...own } : t;
@@ -108,7 +112,7 @@ export default function NutritionGoalsScreen() {
     });
 
   const save = () => {
-    n.savePlan(draft, custom ? own : undefined);
+    n.savePlan({ ...draft, phase }, custom ? own : undefined);
     router.back();
   };
 
@@ -175,10 +179,11 @@ export default function NutritionGoalsScreen() {
           <View style={{ gap: SPACE.md }}>
             {section('Phase')}
             <Chips>
-              {PHASES.map((p) => (
-                <Chip key={p.id} label={p.l} on={draft.phase === p.id} onPress={() => set((d) => ({ ...d, phase: p.id }))} />
+              {PHASES.filter((p) => !low || !isDeficit(p.id)).map((p) => (
+                <Chip key={p.id} label={p.l} on={phase === p.id} onPress={() => set((d) => ({ ...d, phase: p.id }))} />
               ))}
             </Chips>
+            {low && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{NO_CUT_LINE}</Text>}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, backgroundColor: k.tile }}>
               <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
                 Started {new Date(draft.startDate + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · <Text style={{ color: k.white }}>week {weeks}</Text>

@@ -15,9 +15,10 @@ import { A, BOLD, Btn, Chip, Chips, CornerBtn, IconBtn, MONO, NoteBox, OptionCar
 import { RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../../lib/theme';
 import { STICKERS } from '../plate';
 import { haptic } from '../../../lib/haptics';
+import { NO_CUT_LINE } from '../../../lib/demographics';
 import { MACROS } from '../../../lib/nutritionPlan';
 import { Frame, Q, type StepProps } from './Frame';
-import { voiceReady, type Answers, type DayType, type Goal, type Steps } from './state';
+import { isCutGoal, lowWeight, voiceReady, type Answers, type DayType, type Goal, type Steps } from './state';
 import { parseNum } from '../../../lib/numericField';
 
 import { AppTextInput } from '../../Input';
@@ -216,6 +217,7 @@ const GOALS: { id: Goal; l: string; sub: string }[] = [
 
 export function GoalStep({ a, set, next, back }: StepProps) {
   const k = useKit();
+  const low = lowWeight(a);
   const [picking, setPicking] = useState(false);
   // "Say it" dictates into the goal note, after anything typed, like Anything else (C4 #16).
   const voice = useDictation((t) => set((x) => ({ ...x, goalText: t.slice(0, 1000) })));
@@ -231,9 +233,9 @@ export function GoalStep({ a, set, next, back }: StepProps) {
   );
   const dateLabel = a.targetDate ? `${new Date(a.targetDate + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ▾` : 'Pick a date ▾';
   return (
-    <Frame step={1} title="What are you after?" sub="Pick one, or tell us in your own words and we pull the plan from that." onBack={back} onNext={next} ctaDisabled={!a.goal}>
+    <Frame step={1} title="What are you after?" sub="Pick one, or tell us in your own words and we pull the plan from that." onBack={back} onNext={next} ctaDisabled={!a.goal || (low && isCutGoal(a.goal))}>
       <View style={{ gap: SPACE.md }}>
-        {GOALS.map((g) => (
+        {GOALS.filter((g) => !low || !isCutGoal(g.id)).map((g) => (
           <OptionCard key={g.id} title={g.l} sub={g.sub} on={a.goal === g.id} onPress={() => set((x) => ({ ...x, goal: g.id }))}>
             {g.id === 'other' && a.goal === 'other' && (
               <NoteBox minHeight={84} corner={voiceReady() ? <CornerBtn label={voice.listening ? 'Stop listening' : 'Say it'} onPress={() => (voice.listening ? voice.stop() : void voice.start(a.goalText))}><MicIcon color={voice.listening ? k.accent : k.white} size={16} /></CornerBtn> : undefined}>
@@ -251,6 +253,7 @@ export function GoalStep({ a, set, next, back }: StepProps) {
             {g.id === 'other' && a.goal === 'other' && <VoiceStatus listening={voice.listening} error={voice.error} />}
           </OptionCard>
         ))}
+        {low && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{NO_CUT_LINE}</Text>}
         <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.xs }}>
           {weightBox('Now', a.weightNow, (v) => set((x) => ({ ...x, weightNow: v })))}
           {weightBox('Goal', a.weightGoal, (v) => set((x) => ({ ...x, weightGoal: v })))}
@@ -301,6 +304,10 @@ export function BodyStep({ a, set, next, back }: StepProps) {
   const k = useKit();
   const metric = a.units === 'metric';
   const [typingBf, setTypingBf] = useState(false);
+  // The height typed here can put them under BMI 18.5 with fat loss already picked: ask again, here (D15).
+  const [swapped, setSwapped] = useState(false);
+  const low = lowWeight(a);
+  const askGoal = low && isCutGoal(a.goal);
   // Round the total inches first, then split: 182 cm is 6′0″, not 5′12″ (C3 #38).
   const totalIn = a.heightCm ? Math.round(a.heightCm / 2.54) : null;
   const ft = totalIn !== null ? Math.floor(totalIn / 12) : null;
@@ -327,7 +334,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
   );
 
   return (
-    <Frame step={2} title="Your body" sub="This sets your maintenance. Already in your profile? We pulled it in. Estimates are fine." onBack={back} onNext={next} ctaDisabled={!a.heightCm || !a.age || !a.weightNow || !a.gender}>
+    <Frame step={2} title="Your body" sub="This sets your maintenance. Already in your profile? We pulled it in. Estimates are fine." onBack={back} onNext={next} ctaDisabled={!a.heightCm || !a.age || !a.weightNow || !a.gender || askGoal}>
       <View style={{ gap: SPACE.lg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Q text="Units · also in Settings" />
@@ -385,6 +392,15 @@ export function BodyStep({ a, set, next, back }: StepProps) {
             </View>,
           )}
         </View>
+
+        {(askGoal || (low && swapped)) && (
+          <View style={{ gap: SPACE.md }}>
+            <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{NO_CUT_LINE}</Text>
+            {GOALS.filter((g) => g.id === 'maintain' || g.id === 'muscle').map((g) => (
+              <OptionCard key={g.id} title={g.l} sub={g.sub} on={a.goal === g.id} onPress={() => { setSwapped(true); set((x) => ({ ...x, goal: g.id })); }} />
+            ))}
+          </View>
+        )}
 
         <View style={{ gap: SPACE.sm }}>
           <Q text="Body fat, if you know it" />

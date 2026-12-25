@@ -9,8 +9,8 @@
 import { usePersistentState } from '../../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../../lib/localUserId';
 import { localDateStr } from '../../../lib/dates';
-import type { ActivityId, Demographics, Gender } from '../../../lib/demographics';
-import { DEFAULT_MEALS, NUTRITION_ONBOARDED_KEY, PACE_PCT, goalWeightOf, type MealKind, type NutritionPlan, type Phase, type PlanMeal, type Training } from '../../../lib/nutritionPlan';
+import { isUnderweight, type ActivityId, type Demographics, type Gender } from '../../../lib/demographics';
+import { DEFAULT_MEALS, NUTRITION_ONBOARDED_KEY, PACE_PCT, goalWeightOf, safePhase, type MealKind, type NutritionPlan, type Phase, type PlanMeal, type Training } from '../../../lib/nutritionPlan';
 import type { CoffeeCount, WaterButton } from '../../../lib/water';
 import type { Profile } from '../../../lib/profile';
 import { parseNum } from '../../../lib/numericField';
@@ -92,6 +92,9 @@ export const DEFAULT_OB_MEALS: ObMeal[] = [
   { id: 'snack', label: 'Snacks', kind: 'snack', on: true, time: null, share: 1 },
 ];
 
+/** "Small appetite" is no longer a chip (D15): dropped from earlier answers, since nothing could turn it off. */
+export const liveTags = (tags: string[] | undefined) => (tags ?? []).filter((t) => t !== 'Small appetite');
+
 /** Starting answers, pre-filled from whatever the app already knows. */
 // Onboarding's "Foods you skip" chips, in this walk's own words ('No dairy', 'Vegetarian').
 const AVOID_FROM_ONBOARDING: Record<string, string> = { Meat: 'Vegetarian', Dairy: 'No dairy' };
@@ -155,7 +158,14 @@ export const weightKgOf = (a: Answers, which: 'now' | 'goal') => {
   return v > 0 ? (a.units === 'metric' ? v : v / LB) : null;
 };
 
+/** Under BMI 18.5 on these answers (D15): no fat loss or recomp to pick. */
+export const lowWeight = (a: Answers) => isUnderweight({ heightCm: a.heightCm, weightKg: weightKgOf(a, 'now') });
+export const isCutGoal = (g: Goal | null) => g === 'fat' || g === 'both';
+
 export function phaseOf(a: Answers): Phase {
+  return safePhase(askedPhase(a), { heightCm: a.heightCm ?? 0, weightKg: weightKgOf(a, 'now') ?? 0 });
+}
+function askedPhase(a: Answers): Phase {
   if (a.goal === 'fat') return 'cut';
   if (a.goal === 'muscle') return 'leanbulk';
   if (a.goal === 'both') return 'recomp';
@@ -276,7 +286,7 @@ export function redoAnswers(saved: Answers, fresh: Answers, plan: NutritionPlan)
     pantry: saved.pantry,
     groceryRun: saved.groceryRun,
     notes: saved.notes,
-    tags: saved.tags,
+    tags: liveTags(saved.tags),
   };
 }
 

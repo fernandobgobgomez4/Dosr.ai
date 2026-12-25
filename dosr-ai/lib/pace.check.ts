@@ -1,5 +1,6 @@
 // Plan pace (D5, 12-17): run with `npx sucrase-node lib/pace.check.ts`. Default pace scales with body weight.
-import { phaseDelta } from './pace';
+import { isUnderweight } from './demographics';
+import { phaseDelta, safePhase } from './pace';
 let failed = 0;
 const ok = (name: string, cond: boolean, got: unknown = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${name} ${cond ? '' : `(got ${got})`}`); if (!cond) failed++; };
 const lbWk = (delta: number) => (delta * 7) / 3500;
@@ -16,4 +17,14 @@ ok('a cut never past 1000 kcal', phaseDelta('cut', 500) === -1000, phaseDelta('c
 ok('bulk capped at +500', phaseDelta('bulk', 300) === 500, phaseDelta('bulk', 300));
 ok('maintain 0, recomp -200', phaseDelta('maintain', 180) === 0 && phaseDelta('recomp', 180) === -200);
 console.log(failed ? `\n${failed} failed` : '\nall passed');
+// D15: under BMI 18.5 a cut or recomp runs as maintain; unknown or half-typed numbers change nothing.
+const low = { heightCm: 160, weightKg: 45 };
+ok('160 cm / 45 kg (BMI 17.6) is underweight', isUnderweight(low));
+ok('BMI exactly 18.5 is not', !isUnderweight({ heightCm: 160, weightKg: 47.36 }) && !isUnderweight({ heightCm: 200, weightKg: 74 }));
+ok('just under 18.5 is', isUnderweight({ heightCm: 200, weightKg: 73.9 }));
+ok('unknown or half-typed is not', ![null, { heightCm: 160 }, { weightKg: 45 }, { heightCm: 0, weightKg: 45 }, { heightCm: 183, weightKg: 8 }].some(isUnderweight));
+ok('underweight cut and recomp run as maintain', safePhase('cut', low) === 'maintain' && safePhase('recomp', low) === 'maintain');
+ok('underweight bulks stay', safePhase('leanbulk', low) === 'leanbulk' && safePhase('bulk', low) === 'bulk');
+ok('unknown body keeps the cut', safePhase('cut', null) === 'cut');
+
 if (failed) process.exit(1);

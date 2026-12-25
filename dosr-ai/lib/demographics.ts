@@ -39,6 +39,19 @@ export const ACTIVITY_FACTORS: Record<
   athlete: { v: 1.9, l: 'Athlete', sub: '2×/day or heavy physical job' },
 };
 
+/**
+ * BMI under 18.5, the WHO line for underweight (D15): no fat-loss goal is offered and no deficit is set.
+ * An unknown height or weight is false (nothing changes), and so is a half-typed one (under 25 kg or
+ * 100 cm), so the goals don't jump on the way to "182".
+ */
+export function isUnderweight(d: { heightCm?: number | null; weightKg?: number | null } | null | undefined): boolean {
+  if (!d?.heightCm || !d.weightKg || d.heightCm < 100 || d.weightKg < 25) return false;
+  const m = d.heightCm / 100;
+  return d.weightKg / (m * m) < 18.5 - 1e-6; // exactly 18.5 is not under
+}
+/** The one line every goal picker shows then. */
+export const NO_CUT_LINE = 'Fat loss is off: your weight is already low.';
+
 // Body-comp goal picked on the stats sheet. Labels only (E21, 12-10): the numbers come from ONE
 // engine, lib/nutritionPlan.ts dayTargets (phase deltas, protein preset, the calorie floor). The old
 // formula here (cut -20%, bulk +10%, 1 g/lb, water 35 mL/kg) was computed and thrown away by every

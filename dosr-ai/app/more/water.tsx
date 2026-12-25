@@ -24,7 +24,6 @@ import {
   DEFAULT_BED,
   DEFAULT_WAKE,
   MAX_BUTTONS,
-  TRAINING_BONUS_OZ,
   cupsLabel,
   dayFraction,
   entryOz,
@@ -198,8 +197,9 @@ export default function WaterScreen() {
                   ['—', 'from food · est.', A.muted],
                 ]
               : [
-                  [toUnit(w.auto.base, u), w.auto.weightLb ? `${w.auto.weightLb} lb × ½ oz` : 'starting point', k.white],
-                  [`+${toUnit(TRAINING_BONUS_OZ, u)}`, 'workout day', w.trainingToday ? k.accent : A.muted],
+                  [toUnit(w.auto.base, u), w.auto.capped ? 'daily max' : w.auto.weightLb ? `${w.auto.weightLb} lb × ½ oz` : 'starting point', k.white],
+                  // At the daily max a workout adds nothing, so it isn't shown (D15).
+                  ...(w.auto.bonus ? [[`+${toUnit(w.auto.bonus, u)}`, 'workout day', w.trainingToday ? k.accent : A.muted]] : []),
                   [`≈${toUnit(food, u)}`, 'from food · est.', A.muted],
                 ]
             ).map(([v, l, c]) => (

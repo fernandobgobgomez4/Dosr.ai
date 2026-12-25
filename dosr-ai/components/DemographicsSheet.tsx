@@ -21,6 +21,8 @@ import { useSelectPop } from './SelectPop';
 import {
   ACTIVITY_FACTORS,
   GOAL_FACTORS,
+  NO_CUT_LINE,
+  isUnderweight,
   type ActivityId,
   type Demographics,
   type Gender,
@@ -363,9 +365,8 @@ export function DemographicsSheet({
 
   const valid = age >= 18 && !!gender;
 
-  const save = () => {
-    if (!valid) return;
-    haptic('medium');
+  // The height and weight in the boxes, as they'd be saved.
+  const body = () => {
     const ftValue = readField(heightFt, 'ft');
     const inValue = readField(heightIn, 'in');
     const cm =
@@ -378,13 +379,21 @@ export function DemographicsSheet({
         // D5: 0.1 kg, so a whole-lb entry reads back the same (whole kg turned 180 lb into 181).
         ? Math.round(((lbValue ?? 180) / 2.20462) * 10) / 10
         : (readField(weightKg, 'kg') ?? 82);
+    return { heightCm: cm, weightKg: kg };
+  };
+  // Underweight: no Cut to pick, and one already saved reads as Maintain (D15).
+  const low = isUnderweight(body());
+  const goal: GoalId = low && goalSel === 'cut' ? 'maintain' : goalSel;
+
+  const save = () => {
+    if (!valid) return;
+    haptic('medium');
     const demo: Demographics = {
       age,
       gender,
-      heightCm: cm,
-      weightKg: kg,
+      ...body(),
       activity,
-      goal: goalSel,
+      goal,
     };
     onSave(demo);
   };
@@ -762,17 +771,18 @@ export function DemographicsSheet({
                 <Text style={LS}>Goal</Text>
                 {/* own geometry: gap 7 between the three-up goal tiles */}
                 <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-                  {(Object.entries(GOAL_FACTORS) as [GoalId, (typeof GOAL_FACTORS)[GoalId]][]).map(([id, g]) => (
+                  {(Object.entries(GOAL_FACTORS) as [GoalId, (typeof GOAL_FACTORS)[GoalId]][]).filter(([id]) => !low || id !== 'cut').map(([id, g]) => (
                     <GoalChip
                       key={id}
                       label={g.l}
                       sub={g.sub.split(' (')[0]}
-                      selected={goalSel === id}
+                      selected={goal === id}
                       onPress={() => setGoalSel(id)}
                       colors={colors}
                     />
                   ))}
                 </View>
+                {low && <Text style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: SPACE.sm }}>{NO_CUT_LINE}</Text>}
               </View>
 
               {/* Save */}

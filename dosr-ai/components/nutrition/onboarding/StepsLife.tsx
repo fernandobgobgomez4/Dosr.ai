@@ -500,7 +500,7 @@ export function WaterStep({ a, set, next, back }: StepProps) {
 }
 
 // ── 7 · Anything else (Ob7) ──────────────────────────────────────────────────
-const COMMON = ['Eat out some days', 'Hungry at night', 'Travel often', 'Shift work', 'Keep strength', 'Big appetite', 'Small appetite', 'Hate tracking'];
+const COMMON = ['Eat out some days', 'Hungry at night', 'Travel often', 'Shift work', 'Keep strength', 'Big appetite', 'Hate tracking'];
 
 export function AnythingStep({ a, set, next, back }: StepProps) {
   const k = useKit();

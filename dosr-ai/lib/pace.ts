@@ -1,4 +1,5 @@
 // Plan pace from body weight (D5, 12-17). Plain module (no React Native) so lib/pace.check.ts can run in node.
+import { isUnderweight, type Demographics } from './demographics';
 import type { Phase } from './nutritionPlan';
 
 const KCAL_PER_LB = 3500;
@@ -18,6 +19,11 @@ const LEGACY_DELTA: Record<Phase, number> = { cut: -500, maintain: 0, leanbulk: 
 export const legacyPhaseDelta = (phase: Phase): number => LEGACY_DELTA[phase];
 /** Recomp stays a small fixed deficit: near maintenance by design, the scale barely moves. */
 const RECOMP_DELTA = -200;
+/** The phases that eat under maintenance. */
+export const isDeficit = (phase: Phase) => phase === 'cut' || phase === 'recomp';
+/** The phase the plan may run for this body (D15): underweight, a cut or recomp runs as maintain. */
+export const safePhase = (phase: Phase, demo: Pick<Demographics, 'heightCm' | 'weightKg'> | null | undefined): Phase =>
+  isDeficit(phase) && isUnderweight(demo) ? 'maintain' : phase;
 /** The default daily kcal delta for a phase at this body weight (no goal date): cut 0.5%/wk,
  *  lean bulk 0.25%/wk, bulk 0.5%/wk, in the same bounds a dated plan gets. */
 export function phaseDelta(phase: Phase, weightLb: number): number {

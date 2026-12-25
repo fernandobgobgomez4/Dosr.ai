@@ -21,7 +21,7 @@ import { usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { confirm } from '../../lib/dialogs';
 import { LeaveSetup } from '../../components/nutrition/onboarding/Frame';
-import { initialAnswers, demographicsOf, planOf, redoAnswers, useNutritionOnboarded, useSavedAnswers, type Answers } from '../../components/nutrition/onboarding/state';
+import { initialAnswers, demographicsOf, liveTags, planOf, redoAnswers, useNutritionOnboarded, useSavedAnswers, type Answers } from '../../components/nutrition/onboarding/state';
 import { BodyStep, GoalStep, Start, Voice } from '../../components/nutrition/onboarding/StepsAbout';
 import { AnythingStep, MealsStep, PantryStep, TrainingStep, WaterStep, YourPlan } from '../../components/nutrition/onboarding/StepsLife';
 
@@ -84,7 +84,7 @@ export default function NutritionOnboarding() {
       return;
     }
     touched.current = true;
-    setA(draft.a);
+    setA({ ...draft.a, tags: liveTags(draft.a.tags) });
     setHistory(draft.history);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on hydrate
   }, [draftHydrated]);
