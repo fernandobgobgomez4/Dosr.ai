@@ -360,6 +360,8 @@ export function DemographicsSheet({
     initial?.weightKg ? String(Math.round(initial.weightKg * 2.20462)) : '180',
   );
   const [weightKg, setWeightKg] = useState<string>(String(initial?.weightKg ? Math.round(initial.weightKg * 10) / 10 : 82));
+  const [heightGuessed, setHeightGuessed] = useState(!!initial?.heightGuessed);
+  const [weightGuessed, setWeightGuessed] = useState(!!initial?.weightGuessed);
   const [activity, setActivity] = useState<ActivityId>(initial?.activity || 'moderate');
   const [goalSel, setGoalSel] = useState<GoalId>(initial?.goal || 'maintain');
 
@@ -381,13 +383,11 @@ export function DemographicsSheet({
         : (readField(weightKg, 'kg') ?? 82);
     return { heightCm: cm, weightKg: kg };
   };
-  // An average from onboarding stays one until its box is changed (a hair of slack for unit rounding).
-  const [first] = useState(body);
-  const now = body();
+  // An average from onboarding stays one until they type in its box.
   const stats = {
-    ...now,
-    ...(initial?.heightGuessed && Math.abs(now.heightCm - first.heightCm) <= 1 ? { heightGuessed: true as const } : {}),
-    ...(initial?.weightGuessed && Math.abs(now.weightKg - first.weightKg) <= 0.5 ? { weightGuessed: true as const } : {}),
+    ...body(),
+    ...(heightGuessed ? { heightGuessed: true as const } : {}),
+    ...(weightGuessed ? { weightGuessed: true as const } : {}),
   };
   // Underweight: no Cut to pick, and one already saved reads as Maintain (D15).
   const low = isUnderweight(stats);
@@ -657,7 +657,7 @@ export function DemographicsSheet({
                       <AppTextInput
                         maxLength={8}
                         value={heightFt}
-                        onChangeText={(v) => setHeightFt(digitsOnly(v))}
+                        onChangeText={(v) => { setHeightGuessed(false); setHeightFt(digitsOnly(v)); }}
                         onBlur={commitField(heightFt, 'ft', setHeightFt)}
                         keyboardType="number-pad"
                         style={numInput}
@@ -670,7 +670,7 @@ export function DemographicsSheet({
                       <AppTextInput
                         maxLength={8}
                         value={heightIn}
-                        onChangeText={(v) => setHeightIn(digitsOnly(v))}
+                        onChangeText={(v) => { setHeightGuessed(false); setHeightIn(digitsOnly(v)); }}
                         onBlur={commitField(heightIn, 'in', setHeightIn)}
                         keyboardType="number-pad"
                         style={numInput}
@@ -685,7 +685,7 @@ export function DemographicsSheet({
                     <AppTextInput
                       maxLength={8}
                       value={heightCm}
-                      onChangeText={(v) => setHeightCm(decimalInput(v))}
+                      onChangeText={(v) => { setHeightGuessed(false); setHeightCm(decimalInput(v)); }}
                       onBlur={commitField(heightCm, 'cm', setHeightCm)}
                       keyboardType="decimal-pad"
                       style={numInput}
@@ -736,6 +736,7 @@ export function DemographicsSheet({
                     maxLength={8}
                     value={weightUnit === 'lb' ? weightLb : weightKg}
                     onChangeText={(v) => {
+                      setWeightGuessed(false);
                       if (weightUnit === 'lb') setWeightLb(digitsOnly(v));
                       else setWeightKg(decimalInput(v));
                     }}
