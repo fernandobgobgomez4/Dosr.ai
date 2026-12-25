@@ -11,7 +11,7 @@
 // user-data context and returns a string. Swapping in an Anthropic API call
 // later is a one-spot change.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useHasTargets } from '../../lib/nutritionPlan';
+import { useHasTargets, useSafeGoals } from '../../lib/nutritionPlan';
 import { MOTION } from '../../lib/motion';
 import {
   Image,
@@ -253,7 +253,8 @@ export default function AssistantScreen() {
   const { weights } = useBodyLogs();
   const { customExercises } = useGymSetup();
   const { unitSystem } = usePrefs();
-  const { nutritionGoals, demographics } = useFoodSetup();
+  const { demographics } = useFoodSetup();
+  const nutritionGoals = useSafeGoals();
   const { nutritionLogs } = useFoodLogs();
   const { liftSessions } = useLiftSessions();
   // No goals sent until they're theirs: the coach must never coach to the app's defaults (11-18).

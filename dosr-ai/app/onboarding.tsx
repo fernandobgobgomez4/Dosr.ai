@@ -429,10 +429,9 @@ export default function Onboarding() {
   })();
   // Underweight (D15): fat loss and recomp aren't offered. The goal comes before the height, so one picked
   // earlier is asked again on the height screen (safeGoal); a height corrected there brings theirs back.
-  // The average height counts only once the plan is built on it (past that screen, or Skip). Until they
-  // answer, the plan runs on Maintain, so the cards and their lift days don't blink out.
-  const pastHeight = skipping || order(step) > order('agehgt');
-  const low = (!!height || pastHeight) && isUnderweight({ heightCm, weightKg });
+  // Only on a height and weight they gave: an average standing in for a skipped one changes nothing. Until
+  // they answer, the plan runs on Maintain, so the cards and their lift days don't blink out.
+  const low = !!height && !!weight && isUnderweight({ heightCm, weightKg });
   const noCut = low && isCut(picked);
   const direction: GoalDirection | null = noCut ? safeGoal ?? 'maintain' : picked;
   /** The goal they chose themselves: null while one is still to pick. */
@@ -721,9 +720,11 @@ export default function Onboarding() {
             age: ageN, gender: sex, heightCm, weightKg,
             activity: activityOf(dayType, trainingDays.length),
             ...(direction ? { goal: DIRECTION_GOAL[direction] } : {}),
+            ...(height ? {} : { heightGuessed: true as const }),
+            ...(weight ? {} : { weightGuessed: true as const }),
           }
         : null,
-    [sex, heightCm, weightKg, ageN, dayType, trainingDays.length, direction],
+    [sex, heightCm, weightKg, ageN, dayType, trainingDays.length, direction, height, weight],
   );
   // The food plan the builder would start from, run through the app's own target math: the goal's
   // phase, their body, their goal weight. Saved as theirs only if they have no targets yet.

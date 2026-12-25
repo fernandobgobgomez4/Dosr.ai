@@ -381,8 +381,16 @@ export function DemographicsSheet({
         : (readField(weightKg, 'kg') ?? 82);
     return { heightCm: cm, weightKg: kg };
   };
+  // An average from onboarding stays one until its box is changed (a hair of slack for unit rounding).
+  const [first] = useState(body);
+  const now = body();
+  const stats = {
+    ...now,
+    ...(initial?.heightGuessed && Math.abs(now.heightCm - first.heightCm) <= 1 ? { heightGuessed: true as const } : {}),
+    ...(initial?.weightGuessed && Math.abs(now.weightKg - first.weightKg) <= 0.5 ? { weightGuessed: true as const } : {}),
+  };
   // Underweight: no Cut to pick, and one already saved reads as Maintain (D15).
-  const low = isUnderweight(body());
+  const low = isUnderweight(stats);
   const goal: GoalId = low && goalSel === 'cut' ? 'maintain' : goalSel;
 
   const save = () => {
@@ -391,7 +399,7 @@ export function DemographicsSheet({
     const demo: Demographics = {
       age,
       gender,
-      ...body(),
+      ...stats,
       activity,
       goal,
     };

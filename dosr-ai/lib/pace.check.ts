@@ -16,7 +16,6 @@ ok('a cut never under 250 kcal', phaseDelta('cut', 80) === -250, phaseDelta('cut
 ok('a cut never past 1000 kcal', phaseDelta('cut', 500) === -1000, phaseDelta('cut', 500));
 ok('bulk capped at +500', phaseDelta('bulk', 300) === 500, phaseDelta('bulk', 300));
 ok('maintain 0, recomp -200', phaseDelta('maintain', 180) === 0 && phaseDelta('recomp', 180) === -200);
-console.log(failed ? `\n${failed} failed` : '\nall passed');
 // D15: under BMI 18.5 a cut or recomp runs as maintain; unknown or half-typed numbers change nothing.
 const low = { heightCm: 160, weightKg: 45 };
 ok('160 cm / 45 kg (BMI 17.6) is underweight', isUnderweight(low));
@@ -25,6 +24,8 @@ ok('just under 18.5 is', isUnderweight({ heightCm: 200, weightKg: 73.9 }));
 ok('unknown or half-typed is not', ![null, { heightCm: 160 }, { weightKg: 45 }, { heightCm: 0, weightKg: 45 }, { heightCm: 183, weightKg: 8 }].some(isUnderweight));
 ok('underweight cut and recomp run as maintain', safePhase('cut', low) === 'maintain' && safePhase('recomp', low) === 'maintain');
 ok('underweight bulks stay', safePhase('leanbulk', low) === 'leanbulk' && safePhase('bulk', low) === 'bulk');
+ok('an average height or weight never counts', safePhase('cut', { ...low, heightGuessed: true }) === 'cut' && safePhase('recomp', { ...low, weightGuessed: true }) === 'recomp');
 ok('unknown body keeps the cut', safePhase('cut', null) === 'cut');
 
+console.log(failed ? `\n${failed} failed` : '\nall passed');
 if (failed) process.exit(1);

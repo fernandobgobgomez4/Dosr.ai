@@ -255,7 +255,7 @@ export function GoalStep({ a, set, next, back }: StepProps) {
         ))}
         {low && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{NO_CUT_LINE}</Text>}
         <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.xs }}>
-          {weightBox('Now', a.weightNow, (v) => set((x) => ({ ...x, weightNow: v })))}
+          {weightBox('Now', a.weightNow, (v) => set((x) => ({ ...x, weightNow: v, weightGuessed: false })))}
           {weightBox('Goal', a.weightGoal, (v) => set((x) => ({ ...x, weightGoal: v })))}
         </View>
         <View style={{ gap: SPACE.sm }}>
@@ -312,7 +312,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
   const totalIn = a.heightCm ? Math.round(a.heightCm / 2.54) : null;
   const ft = totalIn !== null ? Math.floor(totalIn / 12) : null;
   const inch = totalIn !== null ? totalIn % 12 : null;
-  const setFtIn = (f: number | null, i: number | null) => set((x) => ({ ...x, heightCm: f ? Math.round(((f * 12 + (i ?? 0)) * 2.54) * 10) / 10 : null }));
+  const setFtIn = (f: number | null, i: number | null) => set((x) => ({ ...x, heightGuessed: false, heightCm: f ? Math.round(((f * 12 + (i ?? 0)) * 2.54) * 10) / 10 : null }));
 
   const field = (label: string, color: string, icon: React.ReactNode, input: React.ReactNode, unit?: string) => (
     <View style={{ flex: 1, gap: SPACE.sm }}>
@@ -361,7 +361,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
             FAT(),
             icon('M12 3v18M7 7l5-4 5 4M7 17l5 4 5-4'),
             metric ? (
-              num(a.heightCm ? String(Math.round(a.heightCm)) : '', (v) => set((x) => ({ ...x, heightCm: parseNum(v) > 0 ? parseNum(v) : null })), 'Height in centimetres')
+              num(a.heightCm ? String(Math.round(a.heightCm)) : '', (v) => set((x) => ({ ...x, heightGuessed: false, heightCm: parseNum(v) > 0 ? parseNum(v) : null })), 'Height in centimetres')
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 2 }}>
                 {num(ft ? String(ft) : '', (v) => setFtIn(parseInt(v, 10) || null, inch), 'Feet', 18)}
@@ -372,7 +372,7 @@ export function BodyStep({ a, set, next, back }: StepProps) {
             ),
             metric ? 'cm' : undefined,
           )}
-          {field('Weight', PROTEIN(), icon('M5 20h14l-1.5-13h-11zM9 7a3 3 0 016 0'), num(a.weightNow, (v) => set((x) => ({ ...x, weightNow: v })), 'Weight'), metric ? 'kg' : 'lb')}
+          {field('Weight', PROTEIN(), icon('M5 20h14l-1.5-13h-11zM9 7a3 3 0 016 0'), num(a.weightNow, (v) => set((x) => ({ ...x, weightNow: v, weightGuessed: false })), 'Weight'), metric ? 'kg' : 'lb')}
         </View>
         <View style={{ flexDirection: 'row', gap: SPACE.md }}>
           {field('Age', CARBS(), icon('M3 5h18v16H3zM3 10h18M8 3v4M16 3v4'), num(a.age ? String(a.age) : '', (v) => set((x) => ({ ...x, age: parseInt(v, 10) || null })), 'Age'))}

@@ -372,6 +372,19 @@ export function useHasTargets() {
   return built || ownGoals(nutritionGoals);
 }
 
+/** The synced goals, as the coach may quote them: a cut saved before D15 by someone underweight reads as the
+ *  maintain numbers every screen now shows, until they save Goals again. Light: no food data. */
+export function useSafeGoals(): Goals {
+  const { userId } = useLocalUserId();
+  const { nutritionGoals, demographics } = useFoodSetup();
+  const [plan] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, userId), DEFAULT_PLAN);
+  return useMemo(() => {
+    if (plan.mode === 'own' || safePhase(plan.phase, demographics) === plan.phase) return nutritionGoals;
+    const t = dayTargets(plan, demographics, nutritionGoals);
+    return { ...nutritionGoals, cal: t.cal, p: t.p, c: t.c, f: t.f };
+  }, [plan, demographics, nutritionGoals]);
+}
+
 export function useNutrition(dateArg?: string) {
   // Today changes at midnight and on coming back to the app, so Meals and the Plate left open
   // overnight move to the new day instead of showing yesterday's plate (C3 #19).

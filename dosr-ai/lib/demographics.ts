@@ -14,6 +14,9 @@ export type Demographics = {
   weightKg: number;
   activity?: ActivityId;
   goal?: GoalId;
+  /** Set when the number is the average, not theirs (onboarding skipped it). The calorie math still uses it; the underweight guard doesn't (D15). */
+  heightGuessed?: true;
+  weightGuessed?: true;
 };
 
 export type NutritionGoals = {
@@ -41,11 +44,11 @@ export const ACTIVITY_FACTORS: Record<
 
 /**
  * BMI under 18.5, the WHO line for underweight (D15): no fat-loss goal is offered and no deficit is set.
- * An unknown height or weight is false (nothing changes), and so is a half-typed one (under 25 kg or
+ * An unknown height or weight, or an average standing in for one, is false (nothing changes), and so is a half-typed one (under 25 kg or
  * 100 cm), so the goals don't jump on the way to "182".
  */
-export function isUnderweight(d: { heightCm?: number | null; weightKg?: number | null } | null | undefined): boolean {
-  if (!d?.heightCm || !d.weightKg || d.heightCm < 100 || d.weightKg < 25) return false;
+export function isUnderweight(d: { heightCm?: number | null; weightKg?: number | null; heightGuessed?: boolean; weightGuessed?: boolean } | null | undefined): boolean {
+  if (!d?.heightCm || !d.weightKg || d.heightGuessed || d.weightGuessed || d.heightCm < 100 || d.weightKg < 25) return false;
   const m = d.heightCm / 100;
   return d.weightKg / (m * m) < 18.5 - 1e-6; // exactly 18.5 is not under
 }
