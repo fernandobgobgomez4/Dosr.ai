@@ -264,7 +264,7 @@ export function withStarter(plan: GymPlan, where?: { trainsAt?: 'gym' | 'home' |
 export function withLevel(plan: GymPlan, level: 0 | 1 | 2, gear: HomeGear[]): GymPlan {
   const key = (rows: PlanLift[]) => rows.map((r) => `${r.exerciseId}/${r.sets}/${r.reps}`).join();
   const now = plan.lifts.home;
-  const sets: HomeGear[][] = [gear, [], ['weights'], ['bar'], ['weights', 'bar']];
+  const sets: HomeGear[][] = gear.length ? [gear] : [[], ['weights'], ['bar'], ['weights', 'bar']];
   const own = !now ? gear : sets.find((s) => ([undefined, 0, 1, 2] as const).some((l) => key(homeDay(s, l)) === key(now)));
   const ours = plan.split === 'home' && isStarter(plan) && own;
   return { ...plan, level, ...(ours ? { lifts: { ...plan.lifts, home: homeDay(ours, level) } } : {}) };
