@@ -16,7 +16,7 @@ import { scopedKey } from './localUserId';
 import { useHasTargets, useSafeGoals } from './nutritionPlan';
 import { useRevenueCat } from './RevenueCatContext';
 import { useSession } from './SessionContext';
-import { onPersistentWipe, usePersistentState } from './storage';
+import { onPersistentWipe, readPersistentValue, usePersistentState } from './storage';
 import { supabase } from './supabase';
 import { useStreak } from './useStreak';
 import { useToday } from './useToday';
@@ -136,7 +136,8 @@ export function useKumaChat(): KumaChat {
   const uid = session?.user?.id ?? '';
   const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
   // Stored per account under dosr_, so deleting the account wipes it and a re-created one is asked again.
-  const [granted, setGranted, consentLoaded] = usePersistentState<boolean>(scopedKey('aiCoachConsent', uid), false);
+  const consentKey = scopedKey('aiCoachConsent', uid);
+  const [granted, setGranted, consentLoaded] = usePersistentState<boolean>(consentKey, false);
   const today = useToday();
   const owner = useId();
 
@@ -191,8 +192,9 @@ export function useKumaChat(): KumaChat {
   return {
     messages,
     thinking: state.thinking,
-    send: (text) => chat.send(uid, text, consentLoaded && granted, how),
-    consentNeeded: state.waiting[owner] !== undefined,
+    // Not loaded yet: read it first, so someone who already agreed isn't asked again.
+    send: async (text) => chat.send(uid, text, consentLoaded ? granted : await readPersistentValue(consentKey, false), how),
+    consentNeeded: state.waiting[owner] !== undefined && !(consentLoaded && granted),
     acceptConsent: () => {
       haptic('success');
       setGranted(true);

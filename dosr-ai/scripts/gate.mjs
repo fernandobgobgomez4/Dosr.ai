@@ -71,7 +71,7 @@ if (code.length) {
 }
 
 // 2b. Logic checks: plain-node scripts on mocked data, same answer every run. A FAIL line blocks.
-// (navigation = goTab's branch choice, sweep 11-29 #1; interactions = the safety lines; sweep #2; kumaChat = consent, daily limit, account switch, E5.)
+// (navigation = goTab's branch choice, sweep 11-29 #1; interactions = the safety lines, sweep #2; kumaChat = consent, daily limit, account switch, E5.)
 const CHECKS = ['lib/navigation.check.ts', 'lib/interactions.check.ts', 'lib/theme.check.ts', 'lib/activation.check.ts', 'lib/readAll.check.ts', 'lib/gymPlan.check.ts', 'lib/kumaChat.check.ts'];
 for (const f of CHECKS) {
   if (!existsSync(f)) fail(`GATE ERROR: check script ${f} missing`);

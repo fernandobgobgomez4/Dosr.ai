@@ -30,7 +30,7 @@ export type KumaSend = {
 };
 
 type Store = { getItem: (k: string) => Promise<string | null>; setItem: (k: string, v: string) => Promise<unknown> };
-type Chat = { state: KumaState; load: Promise<void> | null; loaded: boolean; busy: boolean; gone: boolean };
+type Chat = { state: KumaState; load: Promise<void> | null; loaded: boolean; /** The message being sent and its reply, start to finish; null = free. */ turn: Promise<void> | null; gone: boolean };
 
 export function createKumaChat(store: Store, today: () => string) {
   // Per account: a reply still on its way when you switch lands in the account that asked, never in the new one.
@@ -40,7 +40,7 @@ export function createKumaChat(store: Store, today: () => string) {
   const chatOf = (uid: string): Chat => {
     let c = chats.get(uid);
     if (!c) {
-      c = { state: { messages: [], thinking: false, count: { date: today(), count: 0 }, waiting: {} }, load: null, loaded: !uid, busy: false, gone: false };
+      c = { state: { messages: [], thinking: false, count: { date: today(), count: 0 }, waiting: {} }, load: null, loaded: !uid, turn: null, gone: false };
       chats.set(uid, c);
     }
     return c;
@@ -79,15 +79,24 @@ export function createKumaChat(store: Store, today: () => string) {
   /** ASSUMES consent. Only send() (consent granted) and accept() ("I Agree") call it. */
   const deliver = async (uid: string, text: string, o: KumaSend): Promise<KumaSendResult> => {
     const c = chatOf(uid);
-    if (c.busy) return 'ignored';
-    c.busy = true;
+    if (c.turn) return 'ignored';
+    let free = () => {};
+    c.turn = new Promise<void>((done) => {
+      free = () => {
+        c.turn = null;
+        done();
+      };
+    });
     // Their history and today's count first, or this message would overwrite one and dodge the other.
     if (!c.loaded) await load(uid, c);
-    if (c.gone) return 'ignored';
+    if (c.gone) {
+      free();
+      return 'ignored';
+    }
     const day = today();
     const used = !o.isPro && c.state.count.date === day ? c.state.count.count : 0;
     if (!o.isPro && used >= FREE_DAILY_LIMIT) {
-      c.busy = false;
+      free();
       o.onLimit();
       return 'limit';
     }
@@ -103,13 +112,13 @@ export function createKumaChat(store: Store, today: () => string) {
     void o
       .reply(text, history)
       .then((r) => {
-        put(uid, c, { messages: [...c.state.messages, { id: `a${Date.now()}`, role: 'assistant', ts: Date.now(), ...r }] });
+        put(uid, c, { messages: [...c.state.messages, { id: `a${Date.now()}`, role: 'assistant', ts: Date.now(), ...r }], thinking: false });
         save(uid, c);
       })
       .catch(() => {}) // reply() answers on-device when the cloud fails, so this is only a guard
       .finally(() => {
-        c.busy = false;
-        put(uid, c, { thinking: false });
+        free();
+        if (c.state.thinking) put(uid, c, { thinking: false });
       });
     return 'sent';
   };
@@ -142,18 +151,22 @@ export function createKumaChat(store: Store, today: () => string) {
     /** `consented` = granted AND loaded. Without it the message waits and nothing leaves the phone. */
     send: async (uid: string, raw: string, consented: boolean, o: KumaSend): Promise<KumaSendResult> => {
       const text = raw.trim();
-      if (!text || chatOf(uid).busy) return 'ignored';
+      if (!text || chatOf(uid).turn) return 'ignored';
       if (!consented) {
         hold(uid, o.owner, text);
         return 'consent';
       }
+      hold(uid, o.owner, null); // asked again instead of answering the question
       return deliver(uid, text, o);
     },
-    /** "I Agree": sends the message that waited. */
+    /** "I Agree": sends the message that waited, after a reply still on its way. It answers for the account, so no
+     *  other screen keeps asking (what waited there is dropped, not sent behind their back). */
     accept: async (uid: string, o: KumaSend): Promise<KumaSendResult> => {
       const text = chatOf(uid).state.waiting[o.owner];
-      hold(uid, o.owner, null);
-      return text ? deliver(uid, text, o) : 'ignored';
+      put(uid, chatOf(uid), { waiting: {} });
+      if (!text) return 'ignored';
+      for (let turn = chatOf(uid).turn; turn; turn = chatOf(uid).turn) await turn;
+      return deliver(uid, text, o);
     },
     /** "Not now", or the screen went away: the message is dropped, nothing is sent. */
     dismiss: (uid: string, owner: string) => hold(uid, owner, null),
