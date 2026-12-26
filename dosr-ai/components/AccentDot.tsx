@@ -200,7 +200,10 @@ export const AccentDot = React.memo(function AccentDot({
         </Animated.View>
       </View>
       <Animated.Text
+        maxFontSizeMultiplier={1.1}
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
         style={[{ fontSize: 9.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 0.4 * k, color: sel ? colors.ink : colors.mutedHi }, nameStyle]}
       >
         {a.name.toUpperCase()}
@@ -209,7 +212,7 @@ export const AccentDot = React.memo(function AccentDot({
   );
 });
 
-/** The picker's rows: three accents a row, so each name fits on one line on a small phone (E24). */
+/** The picker's rows: four accents a row; the name shrinks a touch on the smallest phones instead of being cut. */
 export function accentRows<T>(keys: readonly T[], per = 4): T[][] {
   const rows: T[][] = [];
   for (let i = 0; i < keys.length; i += per) rows.push(keys.slice(i, i + per));
