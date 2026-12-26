@@ -49,6 +49,10 @@ export const MOTION = {
     handBanner: { damping: 10, stiffness: 140 }, // The Hand: day-done banner
     handRise: { damping: 13, stiffness: 160 }, // The Hand: rising in
     // The four-quadrant Hand: a card opening to its logger. ~2% past, then settles.
+    // Kuma leaning out from behind a card (12-26): a soft overshoot.
+    kumaLean: { damping: 13, stiffness: 130, mass: 0.9 },
+    // Kuma jumping up onto an open card, and landing in his own.
+    kumaJump: { damping: 11, stiffness: 190, mass: 0.8 },
     quadOpen: { damping: 21, stiffness: 240, mass: 0.9 },
     plate: { damping: 9, stiffness: 170, mass: 0.7 }, // dumbbell loader weight swap
     pin: { damping: 11, stiffness: 260, mass: 0.6 }, // machine stack pin lift

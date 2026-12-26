@@ -92,6 +92,7 @@ export const REACTION_LINES: Record<KumaReaction, string[]> = {
 //   - the rules are data: swap a rule here and nothing else changes.
 // The E30 ids (hoodie, bottle…) never shipped in a store build; `closetOf` still maps them, so a
 // test phone that had them keeps what it earned.
+export { KUMA_COLOR, KUMA_STAGE } from './theme';
 export type OutfitId = 'rookie' | 'field' | 'coach' | 'photo' | 'iron' | 'podium' | 'lab' | 'midnight' | 'dojo' | 'astro' | 'nightshift' | 'caped';
 /** What the vault counts. `joined` = the welcome gift was opened (1 once, for good). */
 export type KumaStats = { joined: number; logs: number; plan: number; photos: number; streak: number; prs: number };
@@ -118,7 +119,8 @@ export const UNLOCKS: Record<UnlockId, { how: string; need: (s: KumaStats) => [n
 // Originals (1024 PNG) in vault WIKI/Dosr-AI/labs/kuma/art/. The image imports live in lib/kumaArt.ts
 // (outfitArt), so this file stays plain data the node checks can load.
 // A missing file = null = the plain pose (proud.png stands in, lit in the outfit's colour).
-export type ArtSlot = 'proud' | 'peek' | 'avatar';
+//   lean     behind a card on Home (kuma-<id>-lean.webp: the full-body image cropped and mirrored)
+export type ArtSlot = 'proud' | 'peek' | 'avatar' | 'lean';
 export type Outfit = {
   id: OutfitId;
   name: string;

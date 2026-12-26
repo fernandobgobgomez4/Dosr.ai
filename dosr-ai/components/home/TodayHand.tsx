@@ -16,9 +16,10 @@
 // tagged ("LOG THIS", then "NEXT UP"); the others can step back to half strength. All four always
 // show. The tour's first step spotlights it (tour target 'home:lit': the card, its tag, the raise;
 // with nothing lit, the whole hand).
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { QuadAway } from './quadMotion';
+import { KumaHead, KumaTip, kumaRoom, useKumaLean } from './KumaLean';
 import { sprung } from '../../lib/motionAnims';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -542,7 +543,7 @@ type TodayHandProps = {
   parts: HandPart[];
   day: number;
   /** The card whose sheet is open. */
-  active?: HandKey | null;
+  active?: HandKey | 'kuma' | null;
   /** The first-week guide pointing at a card. */
   pulse?: { key: HandKey; n: number } | null;
   /** Days sealed with a Royal hand (YYYY-MM-DD), for the banner's weekly count. */
@@ -559,11 +560,13 @@ type TodayHandProps = {
   grid?: boolean;
   /** Home hands this in to re-measure the tour's 'home:lit' hole on scroll and per step. */
   litMeasure?: React.MutableRefObject<(() => void) | null>;
+  /** Kuma, leaning out from behind this card (12-26). `happy`: he just saw you log. */
+  kuma?: { key: HandKey; happy: boolean; happyN: number; /** A welcome gift waits: a small spark on him. */ gift: boolean; onPress: (rect: CardRect) => void } | null;
 };
 
 export type HandLit = { key: HandKey; tag: string; quietOthers: boolean };
 
-export function TodayHand({ parts, day, active = null, pulse = null, sealed = [], onPlayRect, lit = null, still = false, intro = false, litMeasure, grid = false }: TodayHandProps) {
+export function TodayHand({ parts, day, active = null, pulse = null, sealed = [], onPlayRect, lit = null, still = false, intro = false, litMeasure, grid = false, kuma = null }: TodayHandProps) {
   const { colors, accentKey } = useTheme();
   const focused = useIsFocused();
   const calm = useCalmMotion();
@@ -607,6 +610,16 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
   const w = !width ? 0 : grid ? Math.min(132, Math.floor((width - gap) / 2)) : Math.min(112, Math.floor((Math.min(width, 360) - (n - 1) * gap) / n));
   const h = Math.round(w * 1.5);
   const tilts = grid ? FLAT : TILT[n] ?? TILT[4];
+  const kumaAt = grid && kuma && kumaRoom(win.width, w, gap) && n > 1 ? cards.findIndex((p) => p.key === kuma.key) : -1;
+  // He ducks back when his card changes, then comes out from the new one.
+  const [kumaCell, setKumaCell] = useState(kumaAt);
+  const kumaOut = w > 0 && kumaAt >= 0 && kumaCell === kumaAt && focused && active == null;
+  const lean = useKumaLean(kumaOut, kuma?.happyN ?? 0);
+  useEffect(() => {
+    if (kumaCell === kumaAt) return;
+    const t = setTimeout(() => setKumaCell(kumaAt), 200);
+    return () => clearTimeout(t);
+  }, [kumaAt, kumaCell]);
   const litIndex = lit ? cards.findIndex((p) => p.key === lit.key) : -1;
   // Two by two, a lit card in the bottom row needs room for its tag, clear of the label on the card above.
   const rowGap = grid && litIndex >= 2 ? gap + SPACE.xl : gap;
@@ -712,7 +725,22 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
                 tagEdge={grid ? undefined : i === 0 ? 'left' : i === cards.length - 1 ? 'right' : undefined}
               />
             );
-            return grid ? <QuadAway key={p.key} k={p.key} c={i % 2} r={Math.floor(i / 2)}>{el}</QuadAway> : el;
+            if (!grid) return el;
+            const cell = <QuadAway k={p.key} c={i % 2} r={Math.floor(i / 2)}>{el}</QuadAway>;
+            const his = i === kumaCell && !!kuma;
+            const side = i % 2 ? 1 : -1;
+            const spot = { lean, side, w, h, room: (win.width - (2 * w + gap)) / 2, lit: i === litIndex } as const;
+            return (
+              // Same tree with and without him, so a card never remounts (and never deals in again) when he moves.
+              <View key={p.key} style={{ width: w, height: h, zIndex: his ? 1 : 2 }}>
+                {his && <KumaHead {...spot} on={kumaOut} gift={kuma.gift} happy={kuma.happy} onPress={() => rowRef.current?.measureInWindow((x, y, rw) => {
+                  const cx = x + (rw - (2 * w + gap)) / 2 + (i % 2) * (w + gap);
+                  const cy = y + padTop + Math.floor(i / 2) * (h + rowGap);
+                  kuma.onPress({ x: side > 0 ? cx + w - 8 : cx - 48, y: cy + h * 0.09, w: 56, h: h * 0.6, grid, c: i % 2, r: Math.floor(i / 2), top: y + padTop });
+                })} />}
+                <KumaTipOr on={his} lean={lean} side={side}>{cell}</KumaTipOr>
+              </View>
+            );
           })}
       </View>
       <Animated.View pointerEvents="none" style={[{ alignItems: 'center', height: royal && !intro ? 44 : 0, justifyContent: 'center' }, bannerStyle]}>
@@ -725,6 +753,13 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
       </Animated.View>
     </View>
   );
+}
+
+/** One wrapper either way, so moving Kuma to another card remounts nothing. */
+function KumaTipOr({ on, lean, side, children }: { on: boolean; lean: ReturnType<typeof useKumaLean>; side: 1 | -1; children: React.ReactNode }) {
+  const still = useSharedValue(0);
+  const flat = useMemo(() => ({ out: still, paw: still, hop: still }), [still]);
+  return <KumaTip lean={on ? lean : flat} side={side}>{children}</KumaTip>;
 }
 
 const styles = StyleSheet.create({

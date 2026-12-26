@@ -68,6 +68,8 @@ const IMG = {
   shrug: require('../assets/mascot/shrug.png'),
 } as const;
 type Pose = keyof typeof IMG;
+export const PANDA_IMG = IMG;
+export type PandaStep = { pose: Pose; ms: number };
 
 export type MascotEvent = 'meal' | 'workout' | 'pr' | 'goal' | 'water' | 'pro';
 
@@ -100,14 +102,18 @@ const POOLS: Record<MascotEvent | 'meal-first', Reaction[]> = {
   ],
   // Someone just bought Pro (queue #22): he hops up for it.
   pro: [{ kind: 'pop', steps: [{ pose: 'jump', ms: 1800 }, { pose: 'proud', ms: 1600 }] }],
-  water: [
-    { kind: 'pop', steps: [{ pose: 'sip', ms: 1600 }] },
-    { kind: 'peek', pose: 'peek-blink', ms: 900 },
-    { kind: 'none' },
-  ],
+  water: [{ kind: 'pop', steps: [{ pose: 'sip', ms: 1900 }] }],
 };
 
-const WATER_GAP_MS = 10 * 60 * 1000;
+/** A reaction as full-body steps, for the hop onto an open card (KumaHop): the peeking faces have a body there. */
+export function reactionSteps(r: Reaction): PandaStep[] | null {
+  if (r.kind === 'pop') return r.steps;
+  if (r.kind === 'run' || (r.kind === 'peek' && r.pose === 'peek-chew')) return [{ pose: 'eat', ms: 2200 }];
+  if (r.kind === 'peek') return [{ pose: 'sip', ms: 1700 }];
+  return null;
+}
+
+const WATER_GAP_MS = 45 * 1000;
 const SLEEP_AFTER_MS = 90 * 1000;
 const RUN_MS = 1300;
 const EAT_MS = 2000;

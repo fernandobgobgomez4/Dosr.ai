@@ -275,6 +275,34 @@ const HIDDEN_ROUTES = [
 // on the Goals steppers, which run down the right edge (E2).
 const CORNER_HIDDEN = ['/more/lifts', '/more/nutrition-goals'];
 
+/** Home sets this while he's leaning out of the Hand. */
+let kumaLeansNow = false;
+const leanSubs = new Set<() => void>();
+/** His card opened on Home: he's been found, and a waiting welcome gift is handed over there. */
+const cardSubs = new Set<() => void>();
+export function kumaCardOpened() {
+  cardSubs.forEach((f) => f());
+}
+/** His welcome gift is waiting: whoever draws him on Home shows a spark. */
+let giftNow = false;
+const giftSubs = new Set<() => void>();
+const subscribeGift = (f: () => void) => {
+  giftSubs.add(f);
+  return () => void giftSubs.delete(f);
+};
+export const useKumaGift = () => useSyncExternalStore(subscribeGift, () => giftNow, () => giftNow);
+export function setKumaLeans(on: boolean) {
+  if (kumaLeansNow === on) return;
+  kumaLeansNow = on;
+  leanSubs.forEach((f) => f());
+}
+const subscribeLeans = (f: () => void) => {
+  leanSubs.add(f);
+  return () => {
+    leanSubs.delete(f);
+  };
+};
+
 // Views that sit over a route without being one (the Library's kept lift page,
 // 11-02) hide the corner the same way: useHideMascotCorner(true) while shown.
 let viewHides = 0;
@@ -321,6 +349,7 @@ export function useBottomChromeHidden(): boolean {
 
 export function MascotCorner() {
   const hiddenByView = useSyncExternalStore(subscribeViewHides, () => viewHides > 0);
+  const kumaLeans = useSyncExternalStore(subscribeLeans, () => kumaLeansNow);
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const { bubble, dismissBubble, say } = useMascot();
@@ -355,7 +384,10 @@ export function MascotCorner() {
   // One mascot on screen, ever (TOUR_SPEC_V2 §2.1): while the tour runs the
   // card's jar is the mascot — the corner hides, EXCEPT on the corner-mascot
   // step, where the corner is the hole's subject and the card jar hides.
-  const hidden =
+  // On Home he leans out from behind the card to log next (components/home/KumaLean); the corner is his spot on
+  // the other pages, on a phone too narrow for the lean, and for the tour's step about him.
+  const leans = onHome && kumaLeans && !(tour.active && tour.cornerStep);
+  const hidden = leans ||
     HIDDEN_ROUTES.includes(pathname) || CORNER_HIDDEN.includes(pathname) || hiddenByView || keyboard || (tour.active && !tour.cornerStep);
 
   // Tour target (step 11). The corner is absolutely positioned and never
@@ -400,15 +432,34 @@ export function MascotCorner() {
     return () => clearTimeout(t);
   }, [giftWaiting]);
   const gift = giftWaiting && giftReady;
+  useEffect(() => {
+    giftNow = gift;
+    giftSubs.forEach((f) => f());
+  }, [gift]);
+  // The same jobs a corner tap does, when his card on Home is what opened.
+  const onCard = useRef(() => {});
+  onCard.current = () => {
+    if (isTourEventsActive()) return;
+    dismissBubble();
+    if (!coachFound) setCoachFound(true);
+    if (!giftWaiting) return;
+    welcome();
+    say(GIFT_LINE, { urgent: true, pose: 'proud', duration: 4500 });
+  };
+  useEffect(() => {
+    const f = () => onCard.current();
+    cardSubs.add(f);
+    return () => void cardSubs.delete(f);
+  }, []);
   const today = localDateStr();
   useEffect(() => {
-    if (!onHome || hidden || !coachFoundHydrated || !hintDayHydrated || coachFound || !firstWeek || giftWaiting || hintDay === today) return;
+    if (!onHome || (hidden && !leans) || !coachFoundHydrated || !hintDayHydrated || coachFound || !firstWeek || (giftWaiting && !leans) || hintDay === today) return;
     const t = setTimeout(() => {
       setHintDay(today);
-      say('Tap me anytime. Ask me anything.');
+      say(giftWaiting ? 'Tap me. I got you something.' : 'Tap me anytime. Ask me anything.');
     }, 6000);
     return () => clearTimeout(t);
-  }, [onHome, hidden, coachFoundHydrated, hintDayHydrated, coachFound, firstWeek, giftWaiting, hintDay, today, setHintDay, say]);
+  }, [onHome, hidden, leans, coachFoundHydrated, hintDayHydrated, coachFound, firstWeek, giftWaiting, hintDay, today, setHintDay, say]);
 
   // New in the vault (D11, 12-14; D11b: paid only): accounts that can wear them hear once, on Home, that Night Shift and Caped
   // Kuma are in; the next tap on him or the bubble opens the vault on them. Never on an open that has the
@@ -432,7 +483,7 @@ export function MascotCorner() {
   if (graceSeenHydrated && graceSeenAtLaunch.current?.user !== userId) graceSeenAtLaunch.current = { user: userId, seen: graceSeen };
   const graceNoteThisRun = graceActive(graceMark) && graceSeenAtLaunch.current?.seen === false;
   const newsDue =
-    onHome && !hidden && newsHydrated && !news.told && closetHydrated && closet.welcomed && !giftThisRun.current.gift &&
+    onHome && (!hidden || leans) && newsHydrated && !news.told && closetHydrated && closet.welcomed && !giftThisRun.current.gift &&
     identified && proOpen && graceSeenHydrated && !graceNoteThisRun && !paywallVisible && !welcomeVisible && !gymBusy && !tour.active &&
     // Every other launch notice waits for these too; and he never talks over his own line (an unlock).
     !liteOpen && !sheetComing && !updateUp && !sheet && !bubble && !hasAnnouncedOutfit();

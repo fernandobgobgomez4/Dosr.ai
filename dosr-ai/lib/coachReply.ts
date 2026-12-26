@@ -27,8 +27,7 @@
 //   • conversation history
 //
 // DO NOT wire the Anthropic call without the consent gate in place first.
-// (Consent gate belongs at the top of `send()` in app/more/assistant.tsx,
-// before any data leaves the device. See the v-next AI-consent task.)
+// (The consent gate is `send()` in lib/useKumaChat.ts, before any data leaves the device.)
 // -----------------------------------------------------------------------------
 
 import type { Dose } from './streak';
@@ -37,7 +36,7 @@ import type { FoodLog, Goals } from './foods';
 import { FOOD_DB } from './foods';
 import { LIFT_EXERCISES, type LiftExercise, type LiftSession } from './lifts';
 import type { Demographics } from './demographics';
-import { localDateStr, shiftDays } from './dates';
+import { daysBetween, localDateStr, shiftDays } from './dates';
 
 export type WeightEntry = { date: string; kg: number };
 
@@ -256,7 +255,7 @@ export function buildCoachReply(text: string, ctx: CoachContext): string {
     const ex = [...LIFT_EXERCISES, ...(ctx.customExercises || [])].find(
       (e) => e.id === lastLift.exerciseId,
     );
-    const daysAgo = Math.round((now - new Date(lastLift.date).getTime()) / 86400000);
+    const daysAgo = daysBetween(lastLift.date, new Date(now)); // local days: a UTC read made today's lift "yesterday"
     const when = daysAgo === 0 ? 'today' : daysAgo === 1 ? 'yesterday' : `${daysAgo} days ago`;
     return `Last session: ${ex?.l || lastLift.exerciseId}, ${when}. ${lastLift.sets.length} sets logged. For a deload week: drop intensity ~30% (work weight only, not warm-ups), hold volume similar, keep protein at 1g/lb. Come back at week 6 fresh.`;
   }
@@ -297,5 +296,5 @@ export function buildCoachReply(text: string, ctx: CoachContext): string {
   const weightPart = latestWeightKg
     ? `latest weight ${wDisp(latestWeightKg)} ${wUnit}`
     : 'no weights yet';
-  return `I can pull from your real data — doses, weights, stacks, lifts, nutrition logs — and give you specific answers. Try asking about your streak, weight trend, today's macros, or a specific compound's timing. Right now: ${totalDoses} dose${totalDoses === 1 ? '' : 's'} logged, ${myStacks.length} stack${myStacks.length === 1 ? '' : 's'} active, ${weightPart}.`;
+  return `Ask me about your streak, weight trend, today's macros or a compound's timing. Right now: ${totalDoses} dose${totalDoses === 1 ? '' : 's'} logged, ${myStacks.length} stack${myStacks.length === 1 ? '' : 's'} active, ${weightPart}.`;
 }
