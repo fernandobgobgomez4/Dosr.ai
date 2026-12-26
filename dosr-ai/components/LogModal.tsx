@@ -241,7 +241,7 @@ function LogModalInner({
   // The date and time open in place, low in the card: it scrolls them up into view.
   const moreScroll = useRef<Animated.ScrollView>(null);
   const whenAt = useRef({ row: 0, fields: 0, time: 0 });
-  const showWhen = (to: 'row' | 'time') => setTimeout(() => moreScroll.current?.scrollTo({ y: to === 'row' ? whenAt.current.row : whenAt.current.fields + whenAt.current.time, animated: true }), 80);
+  const showWhen = (to: 'row' | 'fields' | 'time') => setTimeout(() => moreScroll.current?.scrollTo({ y: to === 'time' ? whenAt.current.fields + whenAt.current.time : whenAt.current[to], animated: true }), 80);
   const [miniView, setMiniView] = useState<'front' | 'back'>(prefillSite?.view ?? 'front');
   const [fullView, setFullView] = useState<'front' | 'back'>('front');
   const [mapPick, setMapPick] = useState<string | null>(null);
@@ -827,7 +827,7 @@ function LogModalInner({
                 <View onLayout={(e) => { whenAt.current.fields = e.nativeEvent.layout.y; }}>
                   <View>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { color: colors.mutedHi }]}>DATE</Text>
-                    <DatePickerField value={f.date} onChange={setWhen('date')} inline onOpen={() => showWhen('row')} />
+                    <DatePickerField value={f.date} onChange={setWhen('date')} inline onOpen={() => showWhen('fields')} />
                   </View>
                   <View onLayout={(e) => { whenAt.current.time = e.nativeEvent.layout.y; }}>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { color: colors.mutedHi }]}>TIME</Text>
