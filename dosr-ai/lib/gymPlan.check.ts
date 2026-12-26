@@ -48,6 +48,7 @@ const most = ['squat', 'bench', 'row'];
 const homeStart = withStarter(defaultPlan(), { trainsAt: 'home', gear: [], level: 0 });
 const homeIds = (p: typeof homeStart) => liftsFor(p, 'home').map((l) => l.exerciseId);
 ok('a new level rebuilds the home starter', [homeStart.split, homeIds(homeStart).includes('incpushup'), homeIds(withLevel(homeStart, 2, [])).includes('pushup'), withLevel(homeStart, 2, []).level], ['home', true, true, 2]);
+ok('on a new phone, what they own is read from the day', homeIds(withLevel(withStarter(defaultPlan(), { trainsAt: 'home', gear: ['weights'], level: 0 }), 2, [])), ['gobletsq', 'pushup', 'dbrow', 'dbrdl', 'dbohp', 'revcrunch']);
 const homeEdited = { ...homeStart, lifts: { home: [{ exerciseId: 'airsq', sets: 5, reps: 5 }] } };
 ok('a home day they changed, and a split they picked, keep their lifts', [homeIds(withLevel(homeEdited, 2, [])), withLevel(plan({}), 2, []).lifts], [['airsq'], plan({}).lifts]);
 ok('trained yesterday: rest today, on again tomorrow', [starterRests(gym, did(most, '2026-12-21'), mon), starterRests(gym, did(most, '2026-12-21'), tue), starterRests(gym, did(most, '2026-12-21'), wed)], [false, true, false]);

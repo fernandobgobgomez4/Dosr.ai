@@ -259,12 +259,15 @@ export function withStarter(plan: GymPlan, where?: { trainsAt?: 'gym' | 'home' |
   return { ...plan, split: home ? 'home' : 'fb', lifts: home ? { home: homeDay(where?.gear ?? [], level) } : {}, starter: true };
 }
 
-/** A new lifting level. A home starter day is rebuilt for it, unless they changed its lifts. */
+/** A new lifting level. A home starter day is rebuilt for it, unless they changed its lifts. What they own
+ * is only on the phone, so on a new one it is read back from the day itself. */
 export function withLevel(plan: GymPlan, level: 0 | 1 | 2, gear: HomeGear[]): GymPlan {
   const key = (rows: PlanLift[]) => rows.map((r) => `${r.exerciseId}/${r.sets}/${r.reps}`).join();
   const now = plan.lifts.home;
-  const ours = plan.split === 'home' && isStarter(plan) && (!now || ([undefined, 0, 1, 2] as const).some((l) => key(homeDay(gear, l)) === key(now)));
-  return { ...plan, level, ...(ours ? { lifts: { ...plan.lifts, home: homeDay(gear, level) } } : {}) };
+  const sets: HomeGear[][] = [gear, [], ['weights'], ['bar'], ['weights', 'bar']];
+  const own = !now ? gear : sets.find((s) => ([undefined, 0, 1, 2] as const).some((l) => key(homeDay(s, l)) === key(now)));
+  const ours = plan.split === 'home' && isStarter(plan) && own;
+  return { ...plan, level, ...(ours ? { lifts: { ...plan.lifts, home: homeDay(ours, level) } } : {}) };
 }
 
 /** The starter has no weekdays, and it is the whole body every time: the day after most of it was trained is a rest day. */
