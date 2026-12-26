@@ -530,7 +530,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
               ))}
             </View>
           )}
-          {accountOpen && (
+          {accountOpen && (foodAi.available || foodAi.allowed) && (
             <SettingRow title="Food AI">
               <Toggle label="Food AI" on={foodAi.allowed} onToggle={() => (foodAi.allowed ? foodAi.turnOff() : foodAi.asking ? foodAi.dismiss() : foodAi.ask(() => {}))} />
             </SettingRow>

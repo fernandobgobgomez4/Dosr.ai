@@ -270,7 +270,9 @@ export function QuickLogSheet({
   const hasUsual = !!meal && ((setUsuals?.[meal] ?? []).some((x) => findFood(x.foodId)) || !!usualFor(meal, n.date, nutritionLogs, n.findFood));
 
   // What the card shows: the list, or one of its own views (a number = the row being swapped).
-  const [panel, setPanel] = useState<'scan' | 'snap' | 'label' | number | null>(null);
+  const foodAi = useFoodAiAsk();
+  const [at, setPanel] = useState<'scan' | 'snap' | 'label' | number | null>(null);
+  const panel = at === 'snap' && !foodAi.available ? null : at; // no photo view signed out, however it was opened (D8)
   const [missed, setMissed] = useState(''); // the barcode the label form is for
   const closePanel = () => setPanel(null);
   const listAt = useRef(0); // where the list was, for the way back
@@ -288,7 +290,6 @@ export function QuickLogSheet({
 
   // The picture being read stays in the camera's box until its foods are in the text.
   const [photo, setPhoto] = useState<string | null>(null);
-  const foodAi = useFoodAiAsk();
   const reading = useRef(false);
   const readPhoto = async (uri: string) => {
     if (reading.current) return; // one photo at a time, however it came in
@@ -512,9 +513,11 @@ export function QuickLogSheet({
   // input modes: snap · say · scan
   const modes = (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md }}>
-            <ModeSquare label="Snap it: take a photo of your food" onPress={snapIt}>
-              {snap === 'busy' ? <ShutterLoader size={16} /> : <SnapIcon color={k.white} />}
-            </ModeSquare>
+            {foodAi.available && (
+              <ModeSquare label="Snap it: take a photo of your food" onPress={snapIt}>
+                {snap === 'busy' ? <ShutterLoader size={16} /> : <SnapIcon color={k.white} />}
+              </ModeSquare>
+            )}
             {voice.available && <VoiceButton listening={voice.listening} onPress={() => (voice.listening ? voice.stop() : void voice.start(text))} />}
             <ModeSquare label="Scan a barcode" onPress={() => openPanel('scan')}>
               <ScanIcon color={k.white} />

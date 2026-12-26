@@ -8,6 +8,8 @@ const stubs: Record<string, unknown> = {
   './supabase': { supabase: { functions: { invoke: async (_: string, o: { body: { task: string } }) => { sent.push(o.body.task); return { data: { items: [], ingredients: [], steps: [], meals: [], days: [] }, error: null }; } } } },
   './storage': { readPersistentValue: async (k: string, initial: unknown) => (saved.has(k) ? saved.get(k) : initial), usePersistentState: () => [] },
   './haptics': {},
+  './SessionContext': {},
+  './dialogs': {},
   'react-native': {},
   './localUserId': { scopedKey: (b: string, u: string) => `${b}:${u || '_none'}` },
   './nutritionPlan': { MACROS: [{ k: 'p' }, { k: 'c' }, { k: 'f' }], ZERO: { cal: 0, p: 0, c: 0, f: 0 } },
@@ -53,6 +55,8 @@ const main = async () => {
   is('one yes opens all of them', [await reasons('A'), sent.sort()], [six('sent'), ['fill', 'photo', 'recipe', 'recipe', 'recipe', 'week']]);
   sent.length = 0;
   is("another account's yes isn't yours, nor is a signed-out phone", [await reasons('B'), await reasons(''), sent], [six('no_consent'), six('no_consent'), []]);
+  saved.set('foodAiConsent:_none', true);
+  is("a yes left behind signed out opens nothing", [await reasons(''), sent], [six('no_consent'), []]);
   saved.set('foodAiConsent:A', false);
   is('turned off: nothing sent again', [await reasons('A'), sent], [six('no_consent'), []]);
   for (const odd of ['true', 1, {}, null]) {

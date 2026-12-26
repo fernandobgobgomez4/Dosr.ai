@@ -7,14 +7,19 @@ import { Keyboard } from 'react-native';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { readPersistentValue, usePersistentState } from './storage';
 import { haptic } from './haptics';
+import { useSession } from './SessionContext';
+import { notice } from './dialogs';
 
 const keyOf = (uid: string) => scopedKey('foodAiConsent', uid);
 
-/** Has this account said yes? Read from storage, so it's right before any screen has loaded. */
-export const foodAiAllowed = async (uid: string) => (await readPersistentValue<boolean>(keyOf(uid), false)) === true;
+/** Has this account said yes? Read from storage, so it's right before any screen has loaded. No account, no yes. */
+export const foodAiAllowed = async (uid: string) => !!uid && (await readPersistentValue<boolean>(keyOf(uid), false)) === true;
 
 export type FoodAiAsk = {
   uid: string;
+  /** Signed in. Our server refuses the food AI without it (onboarding before the account, an email not
+   *  confirmed yet), so its buttons aren't shown then (D8). */
+  available: boolean;
   /** Said yes, and loaded. */
   allowed: boolean;
   /** False until the saved answer is read: show neither the question nor the camera yet. */
@@ -32,6 +37,7 @@ export type FoodAiAsk = {
 export function useFoodAiAsk(): FoodAiAsk {
   // The account on this phone, as the lab scan's yes: it holds offline and before an email is confirmed.
   const { userId: uid, hydrated } = useLocalUserId();
+  const available = !!useSession().session;
   const [granted, setGranted, saved] = usePersistentState<boolean>(keyOf(uid), false);
   const loaded = hydrated && saved;
   const [asking, setAsking] = useState(false);
@@ -44,10 +50,13 @@ export function useFoodAiAsk(): FoodAiAsk {
   useEffect(() => dismiss, [uid, dismiss]);
   return {
     uid,
-    allowed: loaded && granted === true,
+    available,
+    allowed: loaded && !!uid && granted === true,
     loaded,
     asking,
     ask: (go) => {
+      // Fill and Plan the week can still be opened: say what's missing instead of asking for nothing.
+      if (!available) return notice({ title: 'Food AI needs your account', body: 'Confirm your email or sign in, then try again.', icon: 'lock' });
       void foodAiAllowed(uid).then((yes) => {
         if (yes) return go();
         Keyboard.dismiss(); // the question is never behind it
@@ -57,7 +66,7 @@ export function useFoodAiAsk(): FoodAiAsk {
     },
     agree: () => {
       haptic('success');
-      setGranted(true);
+      if (uid) setGranted(true); // never on the signed-out bucket: the next person on this phone is asked themselves
       const go = held.current;
       dismiss();
       go?.();

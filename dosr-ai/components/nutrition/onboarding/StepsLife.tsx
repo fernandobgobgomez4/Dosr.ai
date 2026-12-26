@@ -330,7 +330,7 @@ export function PantryStep({ a, set, next, back }: StepProps) {
         <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.sm }}>
           {[
             // Only Snap kitchen is Pro (the server gates the photo read); dictation is free (C4 #16).
-            { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ShutterLoader size={16} /> : <Icon name="camera" size={16} color={k.white} strokeWidth={2.4} />, on: () => { if (voice.listening) voice.stop(); foodAi.ask(() => void snapKitchen()); }, pro: true },
+            ...(foodAi.available ? [{ l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ShutterLoader size={16} /> : <Icon name="camera" size={16} color={k.white} strokeWidth={2.4} />, on: () => { if (voice.listening) voice.stop(); foodAi.ask(() => void snapKitchen()); }, pro: true }] : []),
             ...(voiceReady() ? [{ l: voice.listening ? 'Stop' : 'Say it', icon: <MicIcon color={k.white} />, on: () => (voice.listening ? voice.stop() : void voice.start('')), pro: false }] : []),
           ].map((b) => (
             <View key={b.l} style={{ flex: 1 }}>
