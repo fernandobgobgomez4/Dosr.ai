@@ -154,10 +154,10 @@ export default function AssistantScreen() {
   useEffect(() => {
     const landed = wasThinking.current && !thinking;
     wasThinking.current = thinking;
-    if (thinking) setCoachPose('thinking');
-    if (!landed) return;
-    setCoachPose('proud');
+    if (!thinking && !landed) return;
     if (poseTimer.current) clearTimeout(poseTimer.current);
+    setCoachPose(thinking ? 'thinking' : 'proud');
+    if (thinking) return;
     poseTimer.current = setTimeout(() => setCoachPose('happy'), 1800);
   }, [thinking]);
 
