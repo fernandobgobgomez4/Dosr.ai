@@ -11,7 +11,7 @@ export function FoodAiConsent({ onAgree, onDismiss }: { onAgree: () => void; onD
       onAgree={onAgree}
       onDismiss={onDismiss}
       title="Food AI uses cloud AI"
-      body="To read your food, DOSR-AI sends your food and kitchen photos, and the recipe links, text or screenshots you add, to Anthropic, a third-party AI provider, through our secure server. To plan meals, it sends your targets, foods, recipes, pantry, training times and food notes."
+      body="To read your food, DOSR-AI sends your food and kitchen photos, and the recipe links, text or screenshots you add, to Anthropic, a third-party AI provider, through our secure server. To plan meals, it sends your targets, meal and training times, foods, recipes, pantry, what you don't eat, and your food notes and habits."
       fine="It's sent only to read your food and plan your meals. Typing, search and barcodes work without it. You can turn it off in Settings, under Account."
     />
   );

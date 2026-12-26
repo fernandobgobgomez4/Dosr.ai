@@ -8,6 +8,7 @@ const stubs: Record<string, unknown> = {
   './supabase': { supabase: { functions: { invoke: async (_: string, o: { body: { task: string } }) => { sent.push(o.body.task); return { data: { items: [], ingredients: [], steps: [], meals: [], days: [] }, error: null }; } } } },
   './storage': { readPersistentValue: async (k: string, initial: unknown) => (saved.has(k) ? saved.get(k) : initial), usePersistentState: () => [] },
   './haptics': {},
+  'react-native': {},
   './localUserId': { scopedKey: (b: string, u: string) => `${b}:${u || '_none'}` },
   './nutritionPlan': { MACROS: [{ k: 'p' }, { k: 'c' }, { k: 'f' }], ZERO: { cal: 0, p: 0, c: 0, f: 0 } },
   './kitchen': { SHELVES: [], starterFoods: () => [], recipeTotals: () => ({}) },

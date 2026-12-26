@@ -3,6 +3,7 @@
 // them. Kept like Kuma's and the lab scan's yes: per account under dosr_, so deleting the account wipes it.
 // The lock itself is call() in lib/nutritionAi.ts: without a yes here nothing is sent, whatever a screen does.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Keyboard } from 'react-native';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { readPersistentValue, usePersistentState } from './storage';
 import { haptic } from './haptics';
@@ -49,6 +50,7 @@ export function useFoodAiAsk(): FoodAiAsk {
     ask: (go) => {
       void foodAiAllowed(uid).then((yes) => {
         if (yes) return go();
+        Keyboard.dismiss(); // the question is never behind it
         held.current = go;
         setAsking(true);
       });
