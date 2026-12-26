@@ -271,6 +271,7 @@ export function QuickLogSheet({
   const [panel, setPanel] = useState<'scan' | 'snap' | 'label' | number | null>(null);
   const [missed, setMissed] = useState(''); // the barcode the label form is for
   const closePanel = () => setPanel(null);
+  const listAt = useRef(0); // where the list was, for the way back
   const openPanel = (p: 'scan' | 'snap' | number) => {
     Keyboard.dismiss();
     if (voice.listening) voice.stop();
@@ -566,6 +567,7 @@ export function QuickLogSheet({
     <QuadCard
       card="food"
       view={String(panel)}
+      keepScroll={panel === null ? listAt : undefined}
       title={title}
       onClose={back}
       onLeave={onClose}

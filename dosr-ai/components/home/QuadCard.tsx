@@ -69,21 +69,55 @@ export type QuadCardProps = {
   /** A full-cover layer over the card's contents. */
   overlay?: React.ReactNode;
   scrollRef?: React.Ref<Animated.ScrollView>;
-  /** Which sub-screen is inside: a new one starts at its own top, with the keyboard down and a scroll measured for it. */
+  /** Which sub-screen the card is on: each one starts at the top. */
   view?: string;
+  /** Holds where this inside was scrolled to, so it comes back to the same place. */
+  keepScroll?: React.MutableRefObject<number>;
   children: React.ReactNode;
 };
 
+type Face = { back: () => void; leave?: () => void };
+const Stay = React.createContext<React.MutableRefObject<Face | null> | null>(null);
+
 export function QuadCard(props: QuadCardProps) {
-  const { colors } = useTheme();
+  const stay = React.useContext(Stay);
   // Automatic sheets (ReminderAsk) wait while a card is open, as for every sheet.
   useEffect(() => liteSheetMounted(), []);
-  if (props.above) return <Host overlay={props.overlay}><Card {...props} inline /></Host>;
+  if (stay) return <Inside {...props} />;
+  const { card, above, onClose, onLeave, overlay } = props;
+  return <Stage above={above} overlay={overlay} onBack={onClose}><Card card={card} above={above} onClose={onClose} onLeave={onLeave} inline={!!above}><Inside {...props} /></Card></Stage>;
+}
+
+/** One card that stays on screen while its inside changes (E3): any QuadCard rendered in here draws only its
+ *  own header, body and footer. A second card would be measured first, and blank until it was.
+ *  X, a tap beside the card and Android back belong to the inside; `onClose` lets the whole card go. */
+export function QuadStay({ card, above, onClose, children }: Pick<QuadCardProps, 'card' | 'above' | 'onClose' | 'children'>) {
+  const face = useRef<Face | null>(null);
+  useEffect(() => liteSheetMounted(), []);
+  const back = () => (face.current ? face.current.back() : onClose());
+  // The Home tab, or another screen: the inside keeps what it has (sets already added), then the card goes.
+  const leave = () => {
+    face.current?.leave?.();
+    onClose();
+  };
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={props.onClose}>
+    <Stage above={above} onBack={back}>
+      <Card card={card} above={above} onClose={back} onLeave={leave} onHome={leave} inline={!!above}>
+        <Stay.Provider value={face}>{children}</Stay.Provider>
+      </Card>
+    </Stage>
+  );
+}
+
+/** Over the Hand it grew from, or in its own window. */
+function Stage({ above, overlay, onBack, children }: { above?: React.ReactNode; overlay?: React.ReactNode; onBack: () => void; children: React.ReactNode }) {
+  const { colors } = useTheme();
+  if (above) return <Host overlay={overlay}>{children}</Host>;
+  return (
+    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onBack}>
       <SheetRoot>
         <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
-        <Host overlay={props.overlay}><Card {...props} /></Host>
+        <Host overlay={overlay}>{children}</Host>
       </SheetRoot>
     </Modal>
   );
@@ -118,7 +152,8 @@ function Host({ children, overlay }: { children: React.ReactNode; overlay?: Reac
   );
 }
 
-function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, above, scrollRef, view, inline, children }: QuadCardProps & { inline?: boolean }) {
+type ShellProps = Pick<QuadCardProps, 'card' | 'above' | 'onClose' | 'onLeave' | 'children'> & { inline?: boolean; /** The Home tab, when it does more than X. */ onHome?: () => void };
+function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: ShellProps) {
   const { colors, accentKey } = useTheme();
   const reduced = useReducedMotion();
   const focused = useIsFocused();
@@ -133,7 +168,6 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
   // The room left once the keyboard has taken its share.
   const [room, setRoom] = useState(0);
   const [closing, setClosing] = useState(false);
-  const trail = useRef<Trail>([]);
   // Its own window never touches the Hand behind it.
   const own = useSharedValue(0);
   const p = inline ? quadP : own;
@@ -154,6 +188,8 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
   askRef.current = onClose;
   const leaveRef = useRef(onLeave ?? onClose);
   leaveRef.current = onLeave ?? onClose;
+  const homeRef = useRef(onHome ?? onClose);
+  homeRef.current = onHome ?? onClose;
   const st = useRef({ dead: false, then: null as null | (() => void), timer: null as null | ReturnType<typeof setTimeout> });
   const finish = useCallback(() => {
     const s = st.current;
@@ -184,7 +220,7 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
         s.timer = setTimeout(finish, CLOSE_MS + 160);
       },
       flush: finish,
-      ask: () => askRef.current(),
+      ask: () => homeRef.current(),
     };
     live = me;
     return () => {
@@ -276,22 +312,7 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
       <Pressable accessibilityLabel="Close" feel="none" onPress={onClose} style={StyleSheet.absoluteFill}><View /></Pressable>
       <Animated.View style={[{ position: 'absolute', left: T.x, top: T.y, width: T.w, height: T.h, backgroundColor: face, borderColor: color, overflow: 'hidden' }, shell]}>
         <Animated.View style={[{ flex: 1 }, inside]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingLeft: SPACE.lg, paddingRight: SPACE.md, paddingTop: SPACE.md, paddingBottom: SPACE.sm }}>
-            <View style={{ alignItems: 'center' }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, lineHeight: 30, fontFamily: fonts.extrabold, color }}>{RANK[key]}</Text>
-              <Pip k={key} size={14} filled color={color} />
-            </View>
-            <Pressable disabled={!onTitle} onPress={onTitle} accessibilityRole={onTitle ? 'button' : undefined} accessibilityState={onTitle ? { expanded: !!titleOpen } : undefined} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 44 }}>
-              {/* A 320 phone starts a size down, so "What did you take?" stays whole (E2). */}
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: Dimensions.get('window').width < 360 ? SIZE.lg : SIZE.xl, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.6, flexShrink: 1 }}>{title}</Text>
-              {onTitle ? <View style={{ transform: [{ rotate: titleOpen ? '180deg' : '0deg' }] }}><Icon name="chevD" size={16} color={colors.mutedHi} /></View> : null}
-            </Pressable>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close card" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="x" size={18} color={colors.mutedHi} strokeWidth={2.6} />
-            </Pressable>
-          </View>
-          <Body key={view} view={view} trail={trail} scrollRef={scrollRef}>{children}</Body>
-          {footer ? <View style={{ padding: SPACE.lg, paddingTop: SPACE.md, gap: SPACE.sm, borderTopWidth: 1, borderTopColor: `${color}2e` }}>{footer}</View> : null}
+          {children}
         </Animated.View>
         {part && r ? (
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }, faceStyle]}>
@@ -305,11 +326,51 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
   );
 }
 
-type Trail = { view?: string; y: number }[];
+const SETTLE_MS = 250;
+/** What a card holds: its header, its body and its footer. */
+function Inside({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, scrollRef, view, keepScroll, children }: QuadCardProps) {
+  const { colors, accentKey } = useTheme();
+  const color = handColors(accentKey)[key];
+  const stay = React.useContext(Stay);
+  useLayoutEffect(() => {
+    if (!stay) return;
+    const me: Face = { back: onClose, leave: onLeave };
+    stay.current = me;
+    return () => {
+      if (stay.current === me) stay.current = null;
+    };
+  });
+  // In a card that stays, the second tap of a double tap would land on whatever just came in: it waits a moment.
+  const [settling, setSettling] = useState(!!stay);
+  useEffect(() => {
+    if (!settling) return;
+    const t = setTimeout(() => setSettling(false), SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [settling]);
+  return (
+    <View pointerEvents={settling ? 'none' : undefined} style={{ flex: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingLeft: SPACE.lg, paddingRight: SPACE.md, paddingTop: SPACE.md, paddingBottom: SPACE.sm }}>
+        <View style={{ alignItems: 'center' }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, lineHeight: 30, fontFamily: fonts.extrabold, color }}>{RANK[key]}</Text>
+          <Pip k={key} size={14} filled color={color} />
+        </View>
+        <Pressable disabled={!onTitle} onPress={onTitle} accessibilityRole={onTitle ? 'button' : undefined} accessibilityState={onTitle ? { expanded: !!titleOpen } : undefined} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 44 }}>
+          {/* A 320 phone starts a size down, so "What did you take?" stays whole (E2). */}
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: Dimensions.get('window').width < 360 ? SIZE.lg : SIZE.xl, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.6, flexShrink: 1 }}>{title}</Text>
+          {onTitle ? <View style={{ transform: [{ rotate: titleOpen ? '180deg' : '0deg' }] }}><Icon name="chevD" size={16} color={colors.mutedHi} /></View> : null}
+        </Pressable>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close card" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="x" size={18} color={colors.mutedHi} strokeWidth={2.6} />
+        </Pressable>
+      </View>
+      <Body key={view} scrollRef={scrollRef} keep={keepScroll}>{children}</Body>
+      {footer ? <View style={{ padding: SPACE.lg, paddingTop: SPACE.md, gap: SPACE.sm, borderTopWidth: 1, borderTopColor: `${color}2e` }}>{footer}</View> : null}
+    </View>
+  );
+}
 
-/** The card's scroll. Stepping into a view starts at its top; stepping back lands where you were (`trail`:
- *  the views gone through, each with its scroll). A focused field (and the rows it makes) stays above the keyboard. */
-function Body({ view, trail, scrollRef, children }: { view?: string; trail: React.RefObject<Trail>; scrollRef?: React.Ref<Animated.ScrollView>; children: React.ReactNode }) {
+/** The card's scroll. A focused field (and the rows it makes) stays above the keyboard. */
+function Body({ scrollRef, keep, children }: { scrollRef?: React.Ref<Animated.ScrollView>; keep?: React.MutableRefObject<number>; children: React.ReactNode }) {
   const own = useRef<Animated.ScrollView | null>(null);
   const box = useRef<View | null>(null);
   const y = useSharedValue(0);
@@ -321,38 +382,22 @@ function Body({ view, trail, scrollRef, children }: { view?: string; trail: Reac
     else if (scrollRef) (scrollRef as React.MutableRefObject<Animated.ScrollView | null>).current = node;
   }, [scrollRef]);
   const offset = useCallback(() => y.value, [y]);
-  const backTo = useRef(0);
-  const at = useRef(0); // the last scroll seen here, for the way back
-  useLayoutEffect(() => {
-    const t = trail.current;
-    const i = t.findIndex((x) => x.view === view);
-    if (i >= 0) t.length = i + 1; // a step back: what was opened from here is forgotten
-    else t.push({ view, y: 0 });
-    const me = t[t.length - 1];
-    backTo.current = me.y;
-    at.current = me.y;
-    return () => {
-      me.y = at.current;
-    };
-  }, [view, trail]);
-  // Once, as the view comes up: a touch, or a moment after its first layout, ends it, so a list that came
-  // back shorter never jumps later when it grows.
-  const landed = !!viewH && !!contentH;
-  useEffect(() => {
-    if (!landed) return;
-    const id = setTimeout(() => { backTo.current = 0; }, MOTION.duration.nav);
-    return () => clearTimeout(id);
-  }, [landed]);
-  useEffect(() => {
-    if (!backTo.current || !viewH || contentH <= viewH) return;
-    own.current?.scrollTo({ y: Math.min(backTo.current, contentH - viewH), animated: false });
-    if (contentH - viewH >= backTo.current) backTo.current = 0;
-  }, [contentH, viewH]);
   useKeepFocusVisible(own as React.RefObject<Animated.ScrollView | null>, box, offset, contentH, viewH);
-  const keep = useCallback((v: number) => { at.current = v; }, []);
+  const back = useRef(keep?.current ?? 0);
+  useLayoutEffect(() => {
+    if (!keep) return;
+    return () => {
+      keep.current = y.value;
+    };
+  }, [keep, y]);
+  const onSize = (h: number) => {
+    setContentH(h);
+    if (!back.current) return;
+    own.current?.scrollTo({ y: back.current, animated: false });
+    back.current = 0;
+  };
   const onScroll = useAnimatedScrollHandler((e) => {
     y.value = e.contentOffset.y;
-    runOnJS(keep)(e.contentOffset.y);
   });
   return (
     <View ref={box} collapsable={false} style={{ flex: 1 }}>
@@ -360,8 +405,7 @@ function Body({ view, trail, scrollRef, children }: { view?: string; trail: Reac
         ref={ref}
         onScroll={onScroll}
         scrollEventThrottle={16}
-        onTouchStart={() => { backTo.current = 0; }}
-        onContentSizeChange={(_w, h) => setContentH(h)}
+        onContentSizeChange={(_w, h) => onSize(h)}
         onLayout={(e) => setViewH(e.nativeEvent.layout.height)}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"

@@ -240,6 +240,7 @@ function LogModalInner({
   const [noteOpen, setNoteOpen] = useState(false);
   // The date and time open in place, low in the card: it scrolls them up into view.
   const moreScroll = useRef<Animated.ScrollView>(null);
+  const moreAt = useRef(0); // where the extras were, for the way back from the body map
   const whenAt = useRef({ row: 0, fields: 0, time: 0 });
   const showWhen = (to: 'row' | 'fields' | 'time') => setTimeout(() => moreScroll.current?.scrollTo({ y: to === 'time' ? whenAt.current.fields + whenAt.current.time : whenAt.current[to], animated: true }), 80);
   const [miniView, setMiniView] = useState<'front' | 'back'>(prefillSite?.view ?? 'front');
@@ -827,11 +828,11 @@ function LogModalInner({
                 <View onLayout={(e) => { whenAt.current.fields = e.nativeEvent.layout.y; }}>
                   <View>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { color: colors.mutedHi }]}>DATE</Text>
-                    <DatePickerField value={f.date} onChange={setWhen('date')} inline onOpen={() => showWhen('fields')} />
+                    <DatePickerField value={f.date} onChange={setWhen('date')} inPlace onOpen={() => showWhen('fields')} />
                   </View>
                   <View onLayout={(e) => { whenAt.current.time = e.nativeEvent.layout.y; }}>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { color: colors.mutedHi }]}>TIME</Text>
-                    <TimePickerField value={f.time} onChange={setWhen('time')} inline onOpen={() => showWhen('time')} />
+                    <TimePickerField value={f.time} onChange={setWhen('time')} inPlace onOpen={() => showWhen('time')} />
                   </View>
                 </View>
               )}
@@ -907,7 +908,7 @@ function LogModalInner({
     // What, how much, where. Route, time, note and vial math wait behind the title.
     const face = mixColor(colors.cardHi, colors.em, 0.06);
     return (
-      <QuadCard card="dose" onLeave={closeNow} title={f.date === today ? 'Dose' : `Dose · ${whenLabel}`} view={more ? 'more' : 'form'} scrollRef={moreScroll} onTitle={() => { Keyboard.dismiss(); setUnitOpen(false); setMore((m) => !m); }} titleOpen={more} onClose={requestClose} above={above} footer={(
+      <QuadCard card="dose" onLeave={closeNow} title={f.date === today ? 'Dose' : `Dose · ${whenLabel}`} view={more ? 'more' : 'form'} scrollRef={moreScroll} keepScroll={more ? moreAt : undefined} onTitle={() => { moreAt.current = 0; Keyboard.dismiss(); setUnitOpen(false); setMore((m) => !m); }} titleOpen={more} onClose={requestClose} above={above} footer={(
         // The button always says the next step.
         <Btn kind="primary" size="xl" lines={1} onPress={save} disabled={!canSave} left={canSave ? <Icon name="check" size={15} color={onAccent} strokeWidth={3} /> : undefined} label={!f.peptide ? 'Pick a compound' : !amountOk ? 'Type how much' : 'Log dose'} />
       )}>

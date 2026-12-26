@@ -1,6 +1,7 @@
 // Set up your split (lab round 7): how many days a week → which days → your week → save.
 // Opens on the split you have. Saved mid-workout, it waits for the next workout (today's sets and
-// today's name stay). Used from the Lifts page (a LiteSheet) and from Gym Mode's Plan (inline).
+// today's name stay). Used inside the K card (card), from the Lifts page (a LiteSheet)
+// and from Gym Mode's Plan (inline).
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
@@ -29,7 +30,7 @@ function weekOf(plan: GymPlan, split: SplitKey, days: boolean[], live: DayKey | 
   return weekStrip(saved).map((d) => (d === 'rest' ? null : d));
 }
 
-export function SplitSetupSheet({ inline, enter, onClose }: { inline?: boolean; enter?: boolean; onClose: () => void }) {
+export function SplitSetupSheet({ card, inline, enter, onClose }: { /** Inside the open lift card (E3). */ card?: boolean; inline?: boolean; enter?: boolean; onClose: () => void }) {
   const { colors, accentKey } = useTheme();
   const lift = partColors(accentKey).lift; // the lift domain's colour, never the accent (C47 A)
   const { gymPlan, setGymPlan } = useGymSetup();
@@ -100,7 +101,7 @@ export function SplitSetupSheet({ inline, enter, onClose }: { inline?: boolean; 
   const title = 'Edit your split';
   const sub = 'Saves when you tap Save my split';
   if (inline) return <InSheet title={title} sub={sub} enter={enter} onClose={onClose} footer={footer}>{body}</InSheet>;
-  return <LiteSheet title={title} sub={sub} onClose={onClose} footer={footer}>{body}</LiteSheet>;
+  return <LiteSheet card={card ? 'lift' : undefined} title={title} sub={sub} onClose={onClose} footer={footer}>{body}</LiteSheet>;
 }
 
 function StepCount({ count, split, onCount, onSplit }: { count: number; split: Fixed; onCount: (n: number) => void; onSplit: (s: Fixed) => void }) {

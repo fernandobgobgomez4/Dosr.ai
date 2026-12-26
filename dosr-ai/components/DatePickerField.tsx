@@ -16,7 +16,6 @@ import { haptic } from '../lib/haptics';
 import { fonts, RADIUS, SIZE, SPACE } from '../lib/theme';
 import { localDateStr, shiftDays } from '../lib/dates';
 import { Icon } from './Icon';
-import { useOnAccent } from './nutrition/kit';
 
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -53,7 +52,7 @@ export function DatePickerField({
   maxDate = todayLocal(),
   placeholder,
   onClear,
-  inline,
+  inPlace,
   onOpen,
 }: {
   value: string;
@@ -61,14 +60,14 @@ export function DatePickerField({
   maxDate?: string;
   placeholder?: string;
   onClear?: () => void;
-  /** Opens in place, under its field, instead of over a dimmed screen (inside an open card). */
-  inline?: boolean;
+  /** Opens under the field instead of over the screen: inside an open Hand card nothing covers it (E3). */
+  inPlace?: boolean;
+  /** In place only: fires once it's laid out, so the card can scroll it into view. */
   onOpen?: () => void;
 }) {
   const { colors } = useTheme();
-  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const [open, setOpen] = useState(false);
-  const told = useRef(false); // onOpen fires once per open, when it's laid out
+  const told = useRef(false); // onOpen fires once per open
   const sel = parseYmd(value);
   const [shown, setShown] = useState<{ y: number; m: number }>({ y: sel.y, m: sel.m });
   const isEmpty = !value;
@@ -122,7 +121,7 @@ export function DatePickerField({
     { l: 'Yesterday', k: yesterday },
   ];
 
-  const body = (
+  const calendar = (
     <>
       {/* Quick chips */}
       <View style={{ flexDirection: 'row', gap: SPACE.sm, marginBottom: SPACE.lg }}>
@@ -213,7 +212,7 @@ export function DatePickerField({
                     fontSize: 12.5, // own geometry: day number in a fixed 1/7 cell
                     fontWeight: isSel || isToday ? '800' : '600',
                     fontFamily: isSel || isToday ? fonts.extrabold : fonts.semibold,
-                    color: isSel ? onAccent : isToday ? colors.em : colors.text,
+                    color: isSel ? '#000' : isToday ? colors.em : colors.text, // on-fill
                   }}
                 >
                   {d}
@@ -229,7 +228,7 @@ export function DatePickerField({
   return (
     <>
       <Pressable
-        onPress={inline && open ? () => setOpen(false) : openPicker}
+        onPress={inPlace && open ? () => setOpen(false) : openPicker}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -272,8 +271,8 @@ export function DatePickerField({
         )}
       </Pressable>
 
-      {open && inline ? <View onLayout={() => { if (told.current) return; told.current = true; onOpen?.(); }} style={{ paddingTop: SPACE.lg }}>{body}</View> : null}
-      {open && !inline && (
+      {open && inPlace && <View onLayout={() => { if (told.current) return; told.current = true; onOpen?.(); }} style={{ paddingTop: SPACE.md }}>{calendar}</View>}
+      {open && !inPlace && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable
             style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', paddingHorizontal: 28 /* own geometry: above the scale */ }}
@@ -289,7 +288,7 @@ export function DatePickerField({
                 padding: SPACE.lg,
               }}
             >
-              {body}
+              {calendar}
             </Pressable>
           </Pressable>
         </Modal>

@@ -37,7 +37,7 @@ export function TimePickerField({
   value,
   onChange,
   notAfterNow,
-  inline,
+  inPlace,
   onOpen,
 }: {
   value: string;
@@ -45,7 +45,7 @@ export function TimePickerField({
   /** Today-only logs (water "Earlier…"): a step past the current time stops at now. */
   notAfterNow?: boolean;
   /** Opens in place, under its field, instead of over a dimmed screen (inside an open card). */
-  inline?: boolean;
+  inPlace?: boolean;
   onOpen?: () => void;
 }) {
   const { colors } = useTheme();
@@ -164,7 +164,7 @@ export function TimePickerField({
       <Pressable
         onPress={() => {
           haptic('tick');
-          setOpen((o) => !(inline && o));
+          setOpen((o) => !(inPlace && o));
           told.current = false;
         }}
         style={{
@@ -187,8 +187,8 @@ export function TimePickerField({
         <Icon name="chevD" size={12} color={colors.mutedHi} />
       </Pressable>
 
-      {open && inline ? <View onLayout={() => { if (told.current) return; told.current = true; onOpen?.(); }} style={{ paddingTop: SPACE.lg }}>{body}</View> : null}
-      {open && !inline && (
+      {open && inPlace ? <View onLayout={() => { if (told.current) return; told.current = true; onOpen?.(); }} style={{ paddingTop: SPACE.lg }}>{body}</View> : null}
+      {open && !inPlace && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable
             style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', paddingHorizontal: 32 /* own geometry: above the scale */ }}

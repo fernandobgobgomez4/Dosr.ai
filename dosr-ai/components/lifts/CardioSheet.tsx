@@ -2,7 +2,7 @@
 // open → Log. "Repeat last" logs the last entry again in one tap (same line as the K card's Repeat
 // last lift, E11). Distance, speed, incline and effort sit behind "Add details". No calories: the app
 // only shows a burn figure from a cited MET table, and there isn't one wired yet.
-// Opens from the K card / Lifts page (GymStartSheet, a LiteSheet) and inside Gym Mode (inline).
+// Opens inside the K card (card), from the Lifts page (a LiteSheet) and inside Gym Mode (inline).
 import React, { useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Btn, Chev, Chip, Chips, Label, Stepper } from '../nutrition/kit';
@@ -32,8 +32,8 @@ const parse = (t: string) => {
   return t.trim() && Number.isFinite(n) && n > 0 ? n : undefined;
 };
 
-/** onDone: after a log (defaults to onClose); from the K card it closes the whole sheet, not just this one. */
-export function CardioSheet({ inline, enter, onClose, onBack, onDone }: { inline?: boolean; enter?: boolean; onClose: () => void; onBack?: () => void; onDone?: () => void }) {
+/** onDone: after a log (defaults to onClose). */
+export function CardioSheet({ card, inline, enter, onClose, onBack, onDone }: { /** Inside the open lift card (E3). */ card?: boolean; inline?: boolean; enter?: boolean; onClose: () => void; onBack?: () => void; onDone?: () => void }) {
   const { colors, accentKey } = useTheme();
   const { unitSystem } = usePrefs();
   const { setLiftSessions, liftSessions } = useLiftSessions();
@@ -83,7 +83,8 @@ export function CardioSheet({ inline, enter, onClose, onBack, onDone }: { inline
     const row = cardioSession(c, today);
     haptic('success');
     save(row);
-    setRepeated(row);
+    if (card) (onDone ?? onClose)(); // the lift card shows it, with its own Undo
+    else setRepeated(row);
   };
   const log = () => {
     const c: Cardio = { kind, min };
@@ -212,5 +213,5 @@ export function CardioSheet({ inline, enter, onClose, onBack, onDone }: { inline
   const sub = 'Saved to your history and streak';
   const footer = <Btn kind="primary" size="xl" label={`Log ${min} min ${kind === 'other' ? 'cardio' : cardioName(kind).toLowerCase()}`} style={{ height: 56 }} onPress={log} />;
   if (inline) return <InSheet title={title} sub={sub} enter={enter} onClose={onClose} onBack={onBack} footer={footer}>{body}</InSheet>;
-  return <LiteSheet title={title} sub={sub} onClose={onClose} footer={footer}>{body}</LiteSheet>;
+  return <LiteSheet card={card ? 'lift' : undefined} title={title} sub={sub} onClose={onClose} footer={footer}>{body}</LiteSheet>;
 }
