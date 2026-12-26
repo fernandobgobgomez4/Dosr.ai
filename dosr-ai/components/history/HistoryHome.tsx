@@ -59,6 +59,9 @@ function headline(p: HistoryPart, d: HistoryDay, h: H): { main: string; num: str
   return { main: goal ? `${Math.round((d.water!.oz / goal) * 100)}% of the day's goal` : 'Water', num: fmtWater(d.water!.oz, h.waterUnits) };
 }
 
+/** The opened Water card's day: "52 oz · 65% of goal". */
+const waterLine = (d: HistoryDay, h: H) => { const { main, num } = headline('water', d, h); return main === 'Water' ? num : `${num} · ${main.replace(" the day's", '')}`; };
+
 function partStats(h: H): Record<HistoryPart, Stat> {
   const from = shiftDays(-29);
   const out = {} as Record<HistoryPart, Stat>;
@@ -325,7 +328,7 @@ function PartWindow({ p, s, h, onClose }: { p: HistoryPart; s: Stat; h: H; onClo
         <View key={d.date} style={{ borderRadius: RADIUS.lg, borderWidth: 1, borderColor: `${color}30`, backgroundColor: kit.card, paddingHorizontal: SPACE.md, paddingBottom: SPACE.xs }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 38, borderBottomWidth: 1, borderBottomColor: `${color}26` }}>
             <Text {...cap1} style={{ flex: 1, fontSize: SIZE.sm, fontFamily: fonts.bold, color }}>{shortDay(d.date)}</Text>
-            <Text {...cap1} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.mutedHi, ...tnum }}>{p === 'water' ? headline(p, d, h).main.replace(' the day\'s', '') : headline(p, d, h).num}</Text>
+            <Text {...cap1} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.mutedHi, ...tnum }}>{p === 'water' ? waterLine(d, h) : headline(p, d, h).num}</Text>
           </View>
           <DayRows p={p} d={d} h={h} color={color} />
         </View>

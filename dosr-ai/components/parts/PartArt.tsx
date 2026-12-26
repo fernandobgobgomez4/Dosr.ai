@@ -181,6 +181,24 @@ function Reps({ n }: { n: number }) {
   ))}</>;
 }
 
+/** Cardio: a stopwatch, `f` of its face filled. */
+function Watch({ f }: { f: number }) {
+  const v = c01(f), a = v * 2 * Math.PI, R = 78;
+  return (
+    <>
+      <Rect x={94} y={8} width={24} height={30} rx={5} fill={METAL.bar} />
+      <Rect x={82} y={4} width={48} height={14} rx={6} fill={METAL.body} stroke={METAL.edge} strokeWidth={2} />
+      <Rect x={164} y={44} width={24} height={14} rx={5} transform="rotate(45 176 51)" fill={METAL.body} stroke={METAL.edge} strokeWidth={2} />
+      <Circle cx={106} cy={138} r={98} fill={METAL.body} stroke={METAL.edge} strokeWidth={2} />
+      <Circle cx={106} cy={138} r={R} fill={INK} />
+      {v >= 0.999 ? <Circle cx={106} cy={138} r={R} fill={PART_ART.lift} />
+        : v > 0 && <Path d={`M106 138V${138 - R}A${R} ${R} 0 ${a > Math.PI ? 1 : 0} 1 ${106 + R * Math.sin(a)} ${138 - R * Math.cos(a)}Z`} fill={PART_ART.lift} />}
+      <Path d={`M106 138L${106 + 60 * Math.sin(a)} ${138 - 60 * Math.cos(a)}`} stroke={CREAM} strokeWidth={6} strokeLinecap="round" />
+      <Circle cx={106} cy={138} r={8} fill={CREAM} />
+    </>
+  );
+}
+
 /** A lift, drawn as what it is really done with. `w` wide; the box is the bar's own 212 × 246 crop. */
 export const ArtLift = memo(function ArtLift({ w, art, v, plates, max, unit }: { w: number; art: LiftArt; v: number; plates: number[]; max: number; unit: PlateUnit }) {
   if (art.kind === 'bar') return <ArtBar w={w} plates={plates} unit={unit} view={[148, 124, 212, 246]} rack={false} />;
@@ -189,7 +207,7 @@ export const ArtLift = memo(function ArtLift({ w, art, v, plates, max, unit }: {
   const step = unit === 'lb' ? 10 : 5;
   return (
     <Svg width={w} height={(w * BOX.h) / BOX.w} viewBox={`0 0 ${BOX.w} ${BOX.h}`}>
-      {art.kind === 'pair' ? <Pair v={v} unit={unit} /> : art.kind === 'stack' ? <PinStack lit={Math.round(v / step)} of={Math.ceil((max * 1.25) / step)} /> : art.kind === 'pile' ? <Pile plates={plates} unit={unit} /> : <Reps n={v} />}
+      {art.kind === 'pair' ? <Pair v={v} unit={unit} /> : art.kind === 'stack' ? <PinStack lit={Math.round(v / step)} of={Math.ceil((max * 1.25) / step)} /> : art.kind === 'pile' ? <Pile plates={plates} unit={unit} /> : art.kind === 'cardio' ? <Watch f={max ? v / max : 0} /> : <Reps n={v} />}
     </Svg>
   );
 });
