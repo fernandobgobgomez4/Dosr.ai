@@ -271,6 +271,10 @@ const HIDDEN_ROUTES = [
   ...(SOCIAL_ENABLED ? ['/social'] : []),
 ];
 
+// Only Kuma steps aside here (the Gym Mode and rest pills stay): his corner sat on Start Gym Mode and
+// on the Goals steppers, which run down the right edge (E2).
+const CORNER_HIDDEN = ['/more/lifts', '/more/nutrition-goals'];
+
 // Views that sit over a route without being one (the Library's kept lift page,
 // 11-02) hide the corner the same way: useHideMascotCorner(true) while shown.
 let viewHides = 0;
@@ -352,7 +356,7 @@ export function MascotCorner() {
   // card's jar is the mascot — the corner hides, EXCEPT on the corner-mascot
   // step, where the corner is the hole's subject and the card jar hides.
   const hidden =
-    HIDDEN_ROUTES.includes(pathname) || hiddenByView || keyboard || (tour.active && !tour.cornerStep);
+    HIDDEN_ROUTES.includes(pathname) || CORNER_HIDDEN.includes(pathname) || hiddenByView || keyboard || (tour.active && !tour.cornerStep);
 
   // Tour target (step 11). The corner is absolutely positioned and never
   // scrolls, so one measurement per layout is enough. All hooks sit above

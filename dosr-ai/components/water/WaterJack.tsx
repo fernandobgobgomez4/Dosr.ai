@@ -31,7 +31,7 @@ const clockOf = (h: number) => {
 };
 
 /** What useWater gives that these pieces read. */
-type WaterDayView = { plan: WaterPlan; totalOz: number; goalOz: number; behindOz: number; expected: number; entries: WaterEntry[] };
+type WaterDayView = { plan: WaterPlan; totalOz: number; goalOz: number; behindOz: number; expected: number; paced: boolean; entries: WaterEntry[] };
 
 type Key = { oz: number; word: string };
 /** The log keys: the user's own buttons (Water settings / onboarding: order, sizes, names, "first =
@@ -52,6 +52,8 @@ export function paceOf(w: WaterDayView) {
     const cover = [...waterKeys(w.plan)].sort((a, b) => a.oz - b.oz).find((b) => b.oz >= w.behindOz);
     return { lead: `${fmt(w.behindOz, u)} behind`, sub: cover ? `${fmt(cover.oz, u)} now puts you back on pace` : 'Next glass: now', behind: true };
   }
+  // The first day of water has no pace to be behind (E2).
+  if (!w.paced && w.expected - w.totalOz >= BEHIND_OZ) return { lead: 'First day', sub: 'Next glass: now', behind: false };
   // On pace: the next glass is due when the even-sipping line reaches what you've had. Already
   // past (a few oz behind, under the behind line, or past bedtime short of the goal): it's now.
   // No wrap past midnight: like dayFraction, 00:30 belongs to a day whose wake is still ahead.
@@ -264,10 +266,12 @@ export function JackTop({ w, pastDay, pour, onLog, onOpen }: JackProps) {
           <View style={{ gap: SPACE.xs }}>
             <Text style={{ fontSize: SIZE.xxl, lineHeight: 32 /* own geometry: the pace word */, fontFamily: fonts.extrabold, color: p.behind ? A.amber : water }}>{p.lead}</Text>
             <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white, marginBottom: SPACE.sm }}>{p.sub}</Text>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: SPACE.sm }}>
-              <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Pace says by now</Text>
-              <Amt oz={w.expected} u={u} size={SIZE.sm} color={k.white} />
-            </View>
+            {w.paced && (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: SPACE.sm }}>
+                <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Pace says by now</Text>
+                <Amt oz={w.expected} u={u} size={SIZE.sm} color={k.white} />
+              </View>
+            )}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: SPACE.sm }}>
               <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Last drink</Text>
               {last ? (
