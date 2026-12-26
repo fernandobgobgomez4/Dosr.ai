@@ -1,29 +1,13 @@
 // Habit layer for weeks 2-9 (research 04 R1-R3, lab Hg8VFaSe64f14qiWiPhtkQ,
 // Fernando's go 11-06). The First Week guide ended on day 7, but habits take
 // about 66 days to form (Lally et al. 2010), so the app went quiet right where
-// most people drift off. Three pieces carry them through:
-//   1. A reminder anchor: "after breakfast", "before bed". If-then plans have a
-//      medium-large effect on follow-through (Gollwitzer & Sheeran 2006).
-//   2. The guide card keeps going on Home for days 8-66 with one idea a week
+// most people drift off. Two pieces carry them through (the "Tie it to" reminder anchor left 12-26):
+//   1. The guide card keeps going on Home for days 8-66 with one idea a week
 //      (components/home/FirstWeekCard.tsx). Sundays belong to the week recap.
-//   3. "Welcome back" after 4+ days away: a clean start, not a broken streak
+//   2. "Welcome back" after 4+ days away: a clean start, not a broken streak
 //      (fresh-start effect, Dai et al. 2014). components/WelcomeBack.tsx.
 // Pure: no React.
 import { localDateStr, parseLocalDate } from './dates';
-
-export type AnchorKey = 'wake' | 'breakfast' | 'training' | 'dinner' | 'bed';
-
-export const ANCHORS: { key: AnchorKey; label: string; lead: string }[] = [
-  { key: 'wake', label: 'Waking up', lead: 'after waking up' },
-  { key: 'breakfast', label: 'Breakfast', lead: 'after breakfast' },
-  { key: 'training', label: 'Training', lead: 'after training' },
-  { key: 'dinner', label: 'Dinner', lead: 'after dinner' },
-  { key: 'bed', label: 'Bed', lead: 'before bed' },
-];
-
-/** "after breakfast" / "before bed", or null for no anchor (or an unknown saved value). */
-export const anchorLead = (key: string | null | undefined): string | null =>
-  ANCHORS.find((a) => a.key === key)?.lead ?? null;
 
 /** The guide's length: days 1-7 are the First Week, 8-66 the habit weeks. */
 export const GUIDE_LAST_DAY = 66;

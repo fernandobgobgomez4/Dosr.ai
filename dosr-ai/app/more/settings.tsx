@@ -19,7 +19,7 @@ import { SaveProgressSheet, usePendingSaveEmail } from '../../components/SavePro
 import { useIsAnonymous } from '../../lib/anonAuth';
 import { INVITES_ENABLED } from '../../lib/featureFlags';
 import { Backdrop } from '../../components/Backdrop';
-import { useAppData, useGymSetup, usePrefs } from '../../lib/AppDataContext';
+import { useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { haptic, setHapticsEnabled, useHapticsEnabled } from '../../lib/haptics';
 import { notice } from '../../lib/dialogs';
 import { HEALTH_NAME, connectHealth, disconnectHealth, healthAvailable, useHealth } from '../../lib/health';
@@ -73,12 +73,10 @@ export default function SettingsScreen() {
   const anon = useIsAnonymous();
   const [saveEmail] = usePendingSaveEmail();
   const [saveOpen, setSaveOpen] = useState(false);
-  const { mascotChatter, setMascotChatter } = useAppData();
   const { gymPlan, setGymPlan } = useGymSetup();
   const { unitSystem, setUnitSystem } = usePrefs();
-  // Paywall access. `presentPaywall` opens the single app-wide <Paywall>
-  // rendered at the root; it drives both the production Upgrade row below
-  // (shown only to non-Pro users) and the __DEV__ QA preview row.
+  // `presentPaywall` opens the single app-wide <Paywall> at the root: the name card's Pro button, the
+  // Pro-only taps below and the __DEV__ preview rows.
   const { isPaid, isPro, trial, entitlementsKnown, customerInfo, presentPaywall, presentWelcome } = useRevenueCat();
   // Pro feature: accent colors. Free users get the upsell instead of the
   // swap (the palette itself stays on their current accent).
@@ -97,7 +95,6 @@ export default function SettingsScreen() {
   // "change either any time in Settings" (C9 #2). Light is held back (PICKABLE_THEMES).
   const pickTheme = useCallback(
     (k: ThemeKey) => {
-      haptic('tick');
       if (!isPro) {
         presentPaywall();
         return;
@@ -173,11 +170,10 @@ export default function SettingsScreen() {
 
   const metric = unitSystem === 'metric';
   const sounds = panda?.sounds ?? true;
-  // One switch for his two old ones (12-26): no tips, and he stays still. Either old one set shows as
-  // quiet; nothing saved changes until they tap, and then both go together.
-  const quiet = !mascotChatter || !!panda?.calm;
+  const quiet = !!panda?.calm; // one switch: no tips, and he stays still (components/Panda.tsx)
   const paidTrial = customerInfo?.entitlements.active[ENTITLEMENT_ID]?.periodType === 'TRIAL';
-  const planLine = isPaid ? (paidTrial ? 'Pro · free trial' : 'DOSR-AI Pro') : trial ? `Pro free until ${trialEndDay(trial)}` : isPro ? 'DOSR-AI Pro' : 'Free plan';
+  // Nothing until it's known, so a paying user never reads "Free plan" on a cold start.
+  const planLine = !entitlementsKnown ? '' : isPaid ? (paidTrial ? 'Pro · free trial' : 'DOSR-AI Pro') : trial ? `Pro free · ${trial.daysLeft} ${trial.daysLeft === 1 ? 'day' : 'days'} left` : isPro ? 'DOSR-AI Pro' : 'Free plan';
   const manageSubscription = () => {
     haptic('light');
     // RevenueCat's managementURL (the store that sold it), else this platform's subscriptions page.
@@ -244,7 +240,7 @@ export default function SettingsScreen() {
         {INVITES_ENABLED && <InviteCard delay={30} />}
 
         {/* Every accent, always in view (Fernando 12-26: "visually see the accents"). */}
-        <View accessibilityLabel="Accent colour" style={{ flexDirection: 'row', paddingHorizontal: SPACE.xs, backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg }}>
+        <View style={{ flexDirection: 'row', paddingHorizontal: SPACE.xs, backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg }}>
           {(PICKABLE_ACCENTS as readonly AccentKey[]).map((k) => (
             <AccentDot key={k} bare accentKey={k} sel={accentKey === k} onPick={pickAccent} />
           ))}
@@ -345,10 +341,7 @@ export default function SettingsScreen() {
               label="Quiet Kuma"
               value={quiet ? 'On' : 'Off'}
               on={quiet}
-              onPress={() => {
-                setMascotChatter(quiet);
-                panda?.setCalm(!quiet);
-              }}
+              onPress={() => panda?.setCalm(!quiet)}
             />
             <SettingTile icon="sound" label="Sounds" value={sounds ? 'On' : 'Off'} on={sounds} onPress={() => panda?.setSounds(!sounds)} />
             <SettingTile

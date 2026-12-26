@@ -177,7 +177,7 @@ export function ProfileCard({ plan, children }: { plan: string; children?: React
         <Pressable
           onPress={() => { haptic('light'); setShowEdit(true); }}
           accessibilityRole="button"
-          accessibilityLabel={`${displayName}, ${plan}. Edit photo and name`}
+          accessibilityLabel={`${displayName}${plan ? `, ${plan}` : ''}. Edit photo and name`}
           style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}
         >
           <View>
@@ -194,7 +194,7 @@ export function ProfileCard({ plan, children }: { plan: string; children?: React
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.3 }}>{displayName}</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.medium, color: colors.mutedHi, marginTop: 1 }}>{plan}</Text>
+            {plan ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.medium, color: colors.mutedHi, marginTop: 1 }}>{plan}</Text> : null}
           </View>
         </Pressable>
         {children}

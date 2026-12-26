@@ -46,7 +46,7 @@ export function SettingTile({ icon, art, label, value, on, open, wide, onPress }
       }}
       accessibilityRole={isSwitch ? 'switch' : 'button'}
       accessibilityLabel={isSwitch ? label : `${label}, ${value}`}
-      accessibilityHint={opens || isSwitch ? undefined : 'Swaps to the other one'}
+      accessibilityHint={opens || isSwitch ? undefined : 'Changes it'}
       accessibilityState={isSwitch ? { checked: on } : opens ? { expanded: open } : undefined}
       style={{
         flexGrow: wide ? 2 : 1,
@@ -68,7 +68,7 @@ export function SettingTile({ icon, art, label, value, on, open, wide, onPress }
         <View style={{ width: DISC, height: DISC, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.em : colors.sub }}>
           {art ? <Image source={art} style={{ width: 28, height: 28 }} resizeMode="contain" accessibilityIgnoresInvertColors /> : <Icon name={icon} size={16} color={on ? onAccent : colors.mutedHi} strokeWidth={2} />}
         </View>
-        {opens && <Icon name={open ? 'chevU' : 'chevD'} size={13} color={colors.muted} strokeWidth={2} />}
+        {opens && <Icon name={open ? 'chevD' : 'chevR'} size={13} color={colors.muted} strokeWidth={2} />}
       </View>
       <View>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.ink }}>{label}</Text>

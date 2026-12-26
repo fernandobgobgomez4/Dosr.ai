@@ -28,6 +28,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { haptic } from '../lib/haptics';
+import { useAppData } from '../lib/AppDataContext';
 import { usePersistentState } from '../lib/storage';
 import { useLiftSessions, useFoodLogs, useDoses } from '../lib/AppDataContext';
 import { useWater } from '../lib/water';
@@ -147,7 +148,15 @@ const Ctx = createContext<PandaCtx | null>(null);
 export const usePanda = () => useContext(Ctx);
 
 export function PandaProvider({ children }: { children: React.ReactNode }) {
-  const [calm, setCalm] = usePersistentState<boolean>('mascotCalm', false);
+  // Quiet Kuma (12-26): one switch over his two old ones. Either old one set = quiet, everywhere (his
+  // tips check the same pair, components/Mascot.tsx); setCalm writes both, so they never disagree again.
+  const { mascotChatter, setMascotChatter } = useAppData();
+  const [calmSaved, setCalmSaved] = usePersistentState<boolean>('mascotCalm', false);
+  const calm = calmSaved || !mascotChatter;
+  const setCalm = useCallback((v: boolean) => {
+    setCalmSaved(v);
+    setMascotChatter(!v);
+  }, [setCalmSaved, setMascotChatter]);
   const [sounds, setSounds] = usePersistentState<boolean>('soundsOn', true);
   useEffect(() => setSoundsEnabled(sounds), [sounds]);
   const [reduced, setReduced] = useState(false);
