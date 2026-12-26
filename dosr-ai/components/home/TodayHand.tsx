@@ -19,7 +19,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { QuadAway, quadKey } from './quadMotion';
-import { KUMA_TIP, KumaHead, KumaTip, kumaRoom, useKumaLean } from './KumaLean';
+import { KUMA_TIP, KumaHead, KumaTip, kumaRoom, useKumaLean, KumaShove } from './KumaLean';
 import { sprung } from '../../lib/motionAnims';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -737,6 +737,7 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
 
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <KumaShove lean={lean} side={kumaCell % 2 ? 1 : -1} on={kumaCell >= 0}>
       <View
         ref={rowRef}
         collapsable={false}
@@ -775,7 +776,7 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
             const cell = <QuadAway k={p.key} c={i % 2} r={Math.floor(i / 2)}>{el}</QuadAway>;
             const his = i === kumaCell && !!kuma;
             const side = i % 2 ? 1 : -1;
-            const spot = { lean, side, w, h, room: (win.width - (2 * w + gap)) / 2, lit: i === litIndex } as const;
+            const spot = { k: p.key, lean, side, w, h, room: (win.width - (2 * w + gap)) / 2, lit: i === litIndex } as const;
             return (
               // Same tree with and without him, so a card never remounts (and never deals in again) when he moves.
               <View key={p.key} style={{ width: w, height: h, zIndex: i === litIndex ? 3 : his ? 1 : 2 /* the lit card's tag reaches over its neighbour */ }}>
@@ -789,6 +790,7 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
             );
           })}
       </View>
+      </KumaShove>
       <Animated.View pointerEvents="none" style={[{ alignItems: 'center', height: royal && !intro ? 44 : 0, justifyContent: 'center' }, bannerStyle]}>
         {royal && !intro && (
           <>

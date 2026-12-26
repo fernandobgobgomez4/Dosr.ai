@@ -16,18 +16,26 @@ import { outfitArt } from '../../lib/kumaArt';
 import type { HandKey } from './TodayHand';
 
 type Pose = { art: number; /** Eyes shut. */ shut?: number; /** width / height */ ar: number; /** Height, in heads. */ tall: number; /** How far his middle sits past the card's edge, in heads. */ x: number; /** His middle, down the card. */ y: number; tilt: number };
-const WAVE: Pose = { art: require('../../assets/mascot/lean-wave.png'), ar: 246 / 257, tall: 1.55, x: 0.06, y: 0.3, tilt: 8 };
+const WAVE: Pose = { art: require('../../assets/mascot/lean-wave.png'), ar: 246 / 257, tall: 1.72, x: 0.34, y: 0.36, tilt: 6 };
 const LOOKS = {
   a: { art: require('../../assets/mascot/lean-body.png'), shut: require('../../assets/mascot/lean-body-blink.png'), ar: 330 / 415, tall: 1.69, x: 0.13, y: 0.305, tilt: 27 },
-  b: { art: require('../../assets/mascot/lean-flex.png'), ar: 274 / 287, tall: 1.56, x: 0.08, y: 0.31, tilt: 35 },
+  b: { art: require('../../assets/mascot/lean-flex.png'), ar: 274 / 287, tall: 1.76, x: 0.36, y: 0.36, tilt: 12 },
   c: WAVE,
+  // Whole body, doing what the card is for (build 55). They stand straighter, so less of him is behind the card.
+  sip: { art: require('../../assets/mascot/lean-sip.png'), ar: 257 / 295, tall: 1.8, x: 0.34, y: 0.4, tilt: 7 },
+  eat: { art: require('../../assets/mascot/lean-eat.png'), ar: 252 / 265, tall: 1.62, x: 0.4, y: 0.44, tilt: 7 },
+  proud: { art: require('../../assets/mascot/lean-proud.png'), ar: 248 / 295, tall: 1.86, x: 0.38, y: 0.4, tilt: 9 },
+  belly: { art: require('../../assets/mascot/lean-belly.png'), ar: 266 / 295, tall: 1.86, x: 0.38, y: 0.4, tilt: 9 },
+  shrug: { art: require('../../assets/mascot/lean-shrug.png'), ar: 263 / 295, tall: 1.86, x: 0.38, y: 0.4, tilt: 7 },
 } satisfies Record<string, Pose>;
 type Look = keyof typeof LOOKS;
-/** He takes them in turn, a new one at each card (his 12-26 ask): waves hello first, then sneaks a look, then flexes. */
-const TURNS: Look[] = ['c', 'a', 'b'];
+/** What he does at each card, in turn: something of that card's own first. */
+const AT: Record<HandKey, Look[]> = { dose: ['proud', 'c', 'shrug'], lift: ['b', 'proud', 'c'], food: ['eat', 'belly', 'c'], water: ['sip', 'c', 'belly'] };
+/** He pushes the Hand this far over as he comes out, so there's room for all of him. */
+export const KUMA_SHOVE = 32;
 /** In a suit he's one drawing per suit, so the turn shows in how he leans: rocking, sneaking, or standing taller. */
-const SUIT_TILT: Record<Look, number> = { a: 28, b: 21, c: 24 };
-const suitPose = (art: number, look: Look): Pose => ({ art, ar: 333 / 400, tall: 1.73, x: 0.13, y: 0.305, tilt: SUIT_TILT[look] });
+const SUIT_TILT: Partial<Record<Look, number>> = { a: 12, b: 7, c: 9 };
+const suitPose = (art: number, look: Look): Pose => ({ art, ar: 333 / 400, tall: 1.8, x: 0.38, y: 0.38, tilt: SUIT_TILT[look] ?? 9 });
 /** How wide his head is drawn. */
 const HEAD_MAX = 71;
 const headOf = (room: number) => Math.min(HEAD_MAX, Math.round(room * 1.29));
@@ -123,14 +131,23 @@ export function KumaTip({ lean, side, children }: { lean: Lean; side: 1 | -1; ch
   return <Animated.View style={[{ transformOrigin: '50% 100%' }, style]}>{children}</Animated.View>;
 }
 
-type Spot = { lean: Lean; side: 1 | -1; w: number; h: number; room: number; /** The lit card is bigger and raised. */ lit: boolean };
+/** The Hand steps aside for him. It stays there while a card is open, so that card lands where it left. */
+export function KumaShove({ lean, side, on, children }: { lean: Lean; side: 1 | -1; on: boolean; children: React.ReactNode }) {
+  const at = useSharedValue<number>(side);
+  useEffect(() => { if (on) at.value = side; }, [on, side, at]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: -KUMA_SHOVE * at.value * Math.max(0, lean.out.value - 0.2) / 0.8 }] }));
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
 
-let visits = 0;
+type Spot = { k: HandKey; lean: Lean; side: 1 | -1; w: number; h: number; room: number; /** The lit card is bigger and raised. */ lit: boolean };
+
+const visits: Record<HandKey, number> = { dose: 0, lift: 0, food: 0, water: 0 };
+const PICK = null as Look | null;
 /** He ducks behind the card to change pose, so it never snaps in view. */
 const DUCK_MS = 150;
 const SEEN_MS = 3200;
 
-export function KumaHead({ lean, side, w, h, room, lit, happy, gift, on, onPress }: Spot & { happy: boolean; gift: boolean; /** Leaning out, on screen: his small moves run. */ on: boolean; onPress: () => void }) {
+export function KumaHead({ k, lean, side, w, h, room, lit, happy, gift, on, onPress }: Spot & { happy: boolean; gift: boolean; /** Leaning out, on screen: his small moves run. */ on: boolean; onPress: () => void }) {
   const calm = useCalmMotion();
   const edge = lit ? Math.round(w * 0.06) : 0;
   const S = headOf(room - edge);
@@ -150,16 +167,16 @@ export function KumaHead({ lean, side, w, h, room, lit, happy, gift, on, onPress
   // His turn is taken when he really leans out (he's still hidden then), not when he's put behind a card.
   useEffect(() => {
     if (!on || turned.current) return;
-    const next = TURNS[visits % TURNS.length];
+    const next = PICK ?? AT[k][visits[k] % AT[k].length];
     setTurn(next);
     setShown(next);
     // It counts once he's been seen: the tour (or a tap) cutting him off early leaves the turn for next time.
     const t = setTimeout(() => {
       turned.current = true;
-      visits++;
+      visits[k]++;
     }, SEEN_MS);
     return () => clearTimeout(t);
-  }, [on]);
+  }, [on, k]);
   useEffect(() => {
     if (want === shown) return;
     if (!calm) duck.value = withSequence(withTiming(1, { duration: DUCK_MS, easing: Easing.in(Easing.quad) }), withDelay(40, withSpring(0, MOTION.character.kumaLean)));

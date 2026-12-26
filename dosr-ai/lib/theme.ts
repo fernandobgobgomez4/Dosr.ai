@@ -218,6 +218,9 @@ export const ACCENTS: Record<string, Accent> = {
   lime: { name: 'Lime', base: '#a3e635', hi: '#bfee72', rgb: '163,230,53', glow: 'rgba(163,230,53,0.35)', dim: 'rgba(163,230,53,0.12)', line: 'rgba(163,230,53,0.30)' },
   azure: { name: 'Azure', base: '#3b9eff', hi: '#76bbff', rgb: '59,158,255', glow: 'rgba(59,158,255,0.35)', dim: 'rgba(59,158,255,0.12)', line: 'rgba(59,158,255,0.30)' },
   coral: { name: 'Coral', base: '#ff6b5a', hi: '#ff978c', rgb: '255,107,90', glow: 'rgba(255,107,90,0.35)', dim: 'rgba(255,107,90,0.12)', line: 'rgba(255,107,90,0.30)' },
+  cobalt: { name: 'Cobalt', base: '#4f6bff', hi: '#8a9cff', rgb: '79,107,255', glow: 'rgba(79,107,255,0.35)', dim: 'rgba(79,107,255,0.12)', line: 'rgba(79,107,255,0.30)' },
+  copper: { name: 'Copper', base: '#c77d4a', hi: '#dba47f', rgb: '199,125,74', glow: 'rgba(199,125,74,0.35)', dim: 'rgba(199,125,74,0.12)', line: 'rgba(199,125,74,0.30)' },
+  moss: { name: 'Moss', base: '#7f9f4f', hi: '#a5bd80', rgb: '127,159,79', glow: 'rgba(127,159,79,0.35)', dim: 'rgba(127,159,79,0.12)', line: 'rgba(127,159,79,0.30)' },
   steel:    { name: 'Steel',    base: '#94a3b8', hi: '#cbd5e1', rgb: '148,163,184', glow: 'rgba(148,163,184,0.35)', dim: 'rgba(148,163,184,0.12)', line: 'rgba(148,163,184,0.30)' },
 };
 
