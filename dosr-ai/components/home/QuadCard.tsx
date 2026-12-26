@@ -335,6 +335,14 @@ function Body({ view, trail, scrollRef, children }: { view?: string; trail: Reac
       me.y = at.current;
     };
   }, [view, trail]);
+  // Once, as the view comes up: a touch, or a moment after its first layout, ends it, so a list that came
+  // back shorter never jumps later when it grows.
+  const landed = !!viewH && !!contentH;
+  useEffect(() => {
+    if (!landed) return;
+    const id = setTimeout(() => { backTo.current = 0; }, MOTION.duration.nav);
+    return () => clearTimeout(id);
+  }, [landed]);
   useEffect(() => {
     if (!backTo.current || !viewH || contentH <= viewH) return;
     own.current?.scrollTo({ y: Math.min(backTo.current, contentH - viewH), animated: false });
@@ -352,7 +360,7 @@ function Body({ view, trail, scrollRef, children }: { view?: string; trail: Reac
         ref={ref}
         onScroll={onScroll}
         scrollEventThrottle={16}
-        onScrollBeginDrag={() => { backTo.current = 0; }}
+        onTouchStart={() => { backTo.current = 0; }}
         onContentSizeChange={(_w, h) => setContentH(h)}
         onLayout={(e) => setViewH(e.nativeEvent.layout.height)}
         keyboardShouldPersistTaps="handled"
