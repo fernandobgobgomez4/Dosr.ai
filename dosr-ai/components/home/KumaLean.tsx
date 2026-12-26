@@ -11,7 +11,7 @@ import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
 import { useCalmMotion, stopLoop } from '../../lib/useCalmMotion';
 import { inkOn } from '../nutrition/kit';
-import { KUMA_COLOR, SPACE } from '../../lib/theme';
+import { KUMA_COLOR, RADIUS, SPACE } from '../../lib/theme';
 import { Icon } from '../Icon';
 import { quadP } from './quadMotion';
 import type { HandKey } from './TodayHand';
@@ -181,7 +181,7 @@ export function KumaHead({ lean, side, w, h, room, lit, happy, gift, on, onPress
         </Pressable>
       </Animated.View>
       {gift && (
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: w + edge + SPACE.sm, top: h * pose.y + S * 0.72 - rise, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: KUMA_COLOR }, seen]}>
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: w + edge + SPACE.sm, top: h * pose.y + S * 0.72 - rise, width: 20, height: 20, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: KUMA_COLOR }, seen]}>
           <Icon name="spark" size={12} color={inkOn(KUMA_COLOR)} strokeWidth={2.4} />
         </Animated.View>
       )}
