@@ -48,7 +48,7 @@ export function stackRows(userId: string, protocols: Protocol[], metaOf: (name: 
         cycle_on: typeof p.cycleOnWeeks === 'number' ? p.cycleOnWeeks : null,
         cycle_off: typeof p.cycleOffWeeks === 'number' ? p.cycleOffWeeks : null,
         item_order: idx,
-        // Both columns are NOT NULL in the live table. A compound they made themselves has no library id,
+        // The live table refused a null in either (compound_name still does, 0042). A compound they made themselves has no library id,
         // and sending null refused the whole push (23502): the stack never backed up. Nothing reads the id back.
         compound_name: item.compound || '',
         compound_id: meta.id ?? 'custom',
