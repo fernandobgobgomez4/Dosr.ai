@@ -273,6 +273,7 @@ export function QuickLogSheet({
   const foodAi = useFoodAiAsk();
   const [at, setPanel] = useState<'scan' | 'snap' | 'label' | number | null>(null);
   const panel = at === 'snap' && !foodAi.available ? null : at; // no photo view signed out, however it was opened (D8)
+  useEffect(() => { if (!foodAi.available) setPanel((p) => (p === 'snap' ? null : p)); }, [foodAi.available]); // the camera never reopens on its own
   const [missed, setMissed] = useState(''); // the barcode the label form is for
   const closePanel = () => setPanel(null);
   const listAt = useRef(0); // where the list was, for the way back

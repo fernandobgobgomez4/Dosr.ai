@@ -81,6 +81,7 @@ export default function FillScreen() {
       router.push({ pathname: '/more/nutrition-onboarding', params: { then: 'fill', back: '1' } });
       return;
     }
+    if (foodAi.needsAccount()) return; // before the paywall: Pro can't fix this one
     if (!isPro) return void presentPaywall();
     foodAi.ask(() => void build(only)); // the first food AI use asks (D7)
   };

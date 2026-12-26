@@ -4,7 +4,7 @@
 // The lock itself is call() in lib/nutritionAi.ts: without a yes here nothing is sent, whatever a screen does.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
-import { scopedKey, useLocalUserId } from './localUserId';
+import { scopedKey } from './localUserId';
 import { readPersistentValue, usePersistentState } from './storage';
 import { haptic } from './haptics';
 import { useSession } from './SessionContext';
@@ -26,6 +26,8 @@ export type FoodAiAsk = {
   loaded: boolean;
   /** The question is open: show <FoodAiConsent>. */
   asking: boolean;
+  /** Signed out: says what's missing and returns true. Fill and Plan the week check it before the paywall. */
+  needsAccount: () => boolean;
   /** Runs `go` if they've said yes, else asks first and runs it on "I Agree". */
   ask: (go: () => void) => void;
   agree: () => void;
@@ -35,11 +37,10 @@ export type FoodAiAsk = {
 };
 
 export function useFoodAiAsk(): FoodAiAsk {
-  // The account on this phone, as the lab scan's yes: it holds offline and before an email is confirmed.
-  const { userId: uid, hydrated } = useLocalUserId();
-  const available = !!useSession().session;
-  const [granted, setGranted, saved] = usePersistentState<boolean>(keyOf(uid), false);
-  const loaded = hydrated && saved;
+  // One source for both: signed in, and as whom, as Kuma's yes.
+  const uid = useSession().session?.user?.id ?? '';
+  const available = !!uid;
+  const [granted, setGranted, loaded] = usePersistentState<boolean>(keyOf(uid), false);
   const [asking, setAsking] = useState(false);
   const held = useRef<(() => void) | null>(null);
   const dismiss = useCallback(() => {
@@ -48,15 +49,19 @@ export function useFoodAiAsk(): FoodAiAsk {
   }, []);
   // Leaving the screen, or another account signing in, with the question open is a "Not now".
   useEffect(() => dismiss, [uid, dismiss]);
+  const needsAccount = () => {
+    if (!available) notice({ title: 'Food AI needs your account', body: 'Confirm your email or sign in, then try again.', icon: 'lock' });
+    return !available;
+  };
   return {
     uid,
     available,
-    allowed: loaded && !!uid && granted === true,
+    allowed: available && loaded && granted === true,
     loaded,
     asking,
+    needsAccount,
     ask: (go) => {
-      // Fill and Plan the week can still be opened: say what's missing instead of asking for nothing.
-      if (!available) return notice({ title: 'Food AI needs your account', body: 'Confirm your email or sign in, then try again.', icon: 'lock' });
+      if (needsAccount()) return;
       void foodAiAllowed(uid).then((yes) => {
         if (yes) return go();
         Keyboard.dismiss(); // the question is never behind it
@@ -66,7 +71,7 @@ export function useFoodAiAsk(): FoodAiAsk {
     },
     agree: () => {
       haptic('success');
-      if (uid) setGranted(true); // never on the signed-out bucket: the next person on this phone is asked themselves
+      if (available) setGranted(true); // never on the signed-out bucket: the next person on this phone is asked themselves
       const go = held.current;
       dismiss();
       go?.();
