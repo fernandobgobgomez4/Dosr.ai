@@ -11,7 +11,7 @@
 // truth on read; dose_amount/dose_unit are a parsed, queryable convenience.
 import { supabase } from './supabase';
 import { swapRows } from './syncRows';
-import { localDateStr } from './dates';
+import { stackRows } from './stackRows';
 import { LIBRARY } from './compounds';
 import type { Protocol, ProtocolItem } from './AppDataContext';
 
@@ -21,28 +21,11 @@ const optStr = (v: unknown): string | undefined =>
 const optNum = (v: unknown): number | undefined =>
   typeof v === 'number' ? v : undefined;
 
-// "250mcg" → { amount: 250, unit: "mcg" }. Best-effort; dose_raw keeps the
-// original so a non-numeric dose ("as directed") survives even when this can't
-// parse it.
-function parseDose(dose?: string): { amount: number | null; unit: string | null } {
-  if (!dose) return { amount: null, unit: null };
-  const m = dose.trim().match(/^([\d.]+)\s*(.*)$/);
-  if (!m) return { amount: null, unit: dose.trim() || null };
-  const amount = parseFloat(m[1]);
-  return { amount: Number.isNaN(amount) ? null : amount, unit: m[2]?.trim() || null };
-}
-
 function compoundMeta(name: string): { id: string | null; cat: string | null } {
   const found = LIBRARY.find((c) => c.name === name);
   return found ? { id: String(found.id), cat: found.cat } : { id: null, cat: null };
 }
 
-// freq is `string | { type, ... }` locally. Object freqs are JSON-encoded into
-// the text column and parsed back on read.
-export function freqToText(freq: ProtocolItem['freq']): string | null {
-  if (freq == null) return null;
-  return typeof freq === 'string' ? freq : JSON.stringify(freq);
-}
 // A null / missing cloud frequency comes back as undefined, which every reader treats as Daily
 // (the old behaviour), so stacks synced before C8 never silently stop being due. Only an
 // explicit '' (a row the user hasn't picked yet) stays '' = not scheduled.
@@ -57,20 +40,6 @@ export function freqFromText(v: unknown): ProtocolItem['freq'] {
     }
   }
   return s;
-}
-
-// A `date` column wants YYYY-MM-DD; the app stores an ISO timestamp. Slice the
-// date part; anything that isn't an ISO-ish date becomes null.
-function toDateOnly(s?: string): string | null {
-  if (typeof s !== 'string') return null;
-  // A date-only value is already a local day. A full timestamp (stacks are made with
-  // new Date().toISOString()) is read as the LOCAL day it was made, not its UTC date: a stack
-  // made at 8 pm EST would otherwise come back from the cloud starting tomorrow (audit 11-21).
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  const d = new Date(s);
-  if (!isNaN(d.getTime())) return localDateStr(d);
-  const m = s.match(/^\d{4}-\d{2}-\d{2}/);
-  return m ? m[0] : null;
 }
 
 // Read the user's stack rows and regroup them into local Protocols.
@@ -149,33 +118,5 @@ export async function pullStacks(userId: string): Promise<Protocol[] | null> {
 // part-way leaves a duplicate the pull ignores, never a wiped cloud. Returns true
 // only on a fully confirmed write.
 export async function pushStacks(userId: string, protocols: Protocol[]): Promise<boolean> {
-  const rows: Record<string, unknown>[] = [];
-  for (const p of protocols) {
-    const items = Array.isArray(p.items) ? p.items : [];
-    items.forEach((item, idx) => {
-      const parsed = parseDose(item.dose);
-      const meta = compoundMeta(item.compound);
-      rows.push({
-        user_id: userId,
-        stack_local_id: p.id,
-        stack_name: p.name || null,
-        weeks: typeof p.weeks === 'number' ? p.weeks : null,
-        cycle_on: typeof p.cycleOnWeeks === 'number' ? p.cycleOnWeeks : null,
-        cycle_off: typeof p.cycleOffWeeks === 'number' ? p.cycleOffWeeks : null,
-        item_order: idx,
-        compound_name: item.compound || null,
-        compound_id: meta.id,
-        category: meta.cat,
-        dose_raw: item.dose || null,
-        dose_amount: parsed.amount,
-        dose_unit: parsed.unit,
-        frequency: freqToText(item.freq),
-        is_active: true,
-        notes: null,
-        started_at: toDateOnly(p.startDate),
-      });
-    });
-  }
-
-  return swapRows('stacks', userId, rows, '[stacksSync]');
+  return swapRows('stacks', userId, stackRows(userId, protocols, compoundMeta), '[stacksSync]');
 }
