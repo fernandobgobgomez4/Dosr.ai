@@ -98,7 +98,7 @@ export const AccentDot = React.memo(function AccentDot({
   sel: boolean;
   /** Layout scale (the welcome passes its screen scale; Settings uses 1). */
   k?: number;
-  /** No name under it: a small dot marks the chosen one (Settings, all six in a row). */
+  /** No name under it: a small dot marks the chosen one (Settings, all in a row). */
   bare?: boolean;
   onPick: (key: AccentKey) => void;
 }) {

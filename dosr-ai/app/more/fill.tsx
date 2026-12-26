@@ -337,11 +337,11 @@ export default function FillScreen() {
           <BusyRow color={A.muted} lines={['Building your plates…', 'Matching your targets…', 'Using foods you keep…']} />
         ) : (
           <Btn
-            label={!isPro ? 'Unlock with Pro' : `Fill ${chosen.length} meal${chosen.length === 1 ? '' : 's'}`}
+            label={!isPro && foodAi.available ? 'Unlock with Pro' : `Fill ${chosen.length} meal${chosen.length === 1 ? '' : 's'}`}
             onPress={() => run()}
             kind="primary"
             size="xl"
-            disabled={isPro && !chosen.length}
+            disabled={(isPro || !foodAi.available) && !chosen.length}
             left={<SparkIcon color={k.onAccent} />}
           />
         )}

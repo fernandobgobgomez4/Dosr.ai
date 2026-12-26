@@ -1,5 +1,5 @@
 // The week strip agrees with Home (E1, 12-26): run with `npx sucrase-node lib/gymPlan.check.ts`.
-import { canReseed, dayName, defaultPlan, isStarter, liftCount, liftsFor, nextDay, planFromAnswers, revivePlan, splitName, starterRests, weekStrip, withSplit, withStarter, type GymPlan } from './gymPlan';
+import { canReseed, dayName, defaultPlan, isStarter, liftCount, liftsFor, nextDay, planFromAnswers, revivePlan, splitName, starterRests, weekStrip, withLevel, withSplit, withStarter, type GymPlan } from './gymPlan';
 import { LIFT_EXERCISES } from './lifts';
 let failed = 0;
 const ok = (name: string, got: unknown, want: unknown) => { const g = JSON.stringify(got), w = JSON.stringify(want); console.log(`${g === w ? 'ok  ' : 'FAIL'} ${name} ${g === w ? '' : `(got ${g}, want ${w})`}`); if (g !== w) failed++; };
@@ -45,6 +45,11 @@ ok('a split they save ends it', [isStarter(theirs), dayName(theirs, 'upper'), is
 ok('picking days in setup replaces it, never a split of theirs', [canReseed(trained), canReseed(plan({})), isStarter(planFromAnswers([0, 2, 4], null))], [true, false, false]);
 const did = (ids: string[], date: string) => ids.map((exerciseId, i) => ({ id: `x${i}`, date, exerciseId, sets: [{ weight: 40, reps: 8 }] })) as never;
 const most = ['squat', 'bench', 'row'];
+const homeStart = withStarter(defaultPlan(), { trainsAt: 'home', gear: [], level: 0 });
+const homeIds = (p: typeof homeStart) => liftsFor(p, 'home').map((l) => l.exerciseId);
+ok('a new level rebuilds the home starter', [homeStart.split, homeIds(homeStart).includes('incpushup'), homeIds(withLevel(homeStart, 2, [])).includes('pushup'), withLevel(homeStart, 2, []).level], ['home', true, true, 2]);
+const homeEdited = { ...homeStart, lifts: { home: [{ exerciseId: 'airsq', sets: 5, reps: 5 }] } };
+ok('a home day they changed, and a split they picked, keep their lifts', [homeIds(withLevel(homeEdited, 2, [])), withLevel(plan({}), 2, []).lifts], [['airsq'], plan({}).lifts]);
 ok('trained yesterday: rest today, on again tomorrow', [starterRests(gym, did(most, '2026-12-21'), mon), starterRests(gym, did(most, '2026-12-21'), tue), starterRests(gym, did(most, '2026-12-21'), wed)], [false, true, false]);
 ok('one lift yesterday is no reason to rest', starterRests(gym, did(['squat'], '2026-12-21'), tue), false);
 ok('their own split keeps its own rest days', starterRests(plan({}), did(['bench', 'row', 'ohp', 'latpull', 'hammer'], '2026-12-21'), tue), false);

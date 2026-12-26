@@ -8,6 +8,7 @@ import { usePathname } from 'expo-router';
 import { useMascot } from './Mascot';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
+import { useSession } from '../lib/SessionContext';
 import { useProfile } from '../lib/profile';
 import { weekDay } from '../lib/firstWeek';
 import { useTourFlags } from '../lib/tourFlags';
@@ -27,6 +28,9 @@ const TIPS: Record<string, string> = {
   '/more/calc': 'Pick a compound and a strength, and I turn it into units on your syringe.',
 };
 
+// Snap it needs an account (D8), so nobody without one reads about it.
+const FOOD_SIGNED_OUT = 'Scan it or type it like a text. I do the math.';
+
 // Lets the screen land (and its own first sheet open) before the bubble.
 const SAY_AFTER_MS = 900;
 
@@ -34,6 +38,7 @@ export function FirstOpenTips() {
   const pathname = usePathname();
   const { say } = useMascot();
   const { userId } = useLocalUserId();
+  const signedIn = !!useSession().session?.user?.id;
   const [seen, setSeen, seenHydrated] = usePersistentState<string[]>(scopedKey('firstOpenTips', userId), []);
   const [profile] = useProfile();
   const { active: touring } = useTourFlags();
@@ -44,7 +49,7 @@ export function FirstOpenTips() {
   const { pending: proPending } = useOnboardingPaywall();
   const sheetComing = useSheetComing();
   const firstWeek = weekDay(profile.openedAt) != null;
-  const line = TIPS[pathname];
+  const line = pathname === '/more/food' && !signedIn ? FOOD_SIGNED_OUT : TIPS[pathname];
   const due = !!line && seenHydrated && firstWeek && !seen.includes(pathname) && !touring && !paywallVisible && !gymBusy && !(proPending && pathname === '/more/food') && !sheetComing;
 
   useEffect(() => {

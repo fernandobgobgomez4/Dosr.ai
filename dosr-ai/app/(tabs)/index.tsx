@@ -91,6 +91,7 @@ import { usePour } from '../../components/water/pour';
 import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
 import { flushPersistentWrites, usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
+import { useSession } from '../../lib/SessionContext';
 import { fmt as fmtWater, useWater } from '../../lib/water';
 import { timeLabel, useNutrition, mealLogged } from '../../lib/nutritionPlan';
 import { planNext } from '../../lib/nextLift';
@@ -738,6 +739,7 @@ export default function HomeScreen() {
 
   // Royal hands, remembered per day for the week row under the Hand.
   const { userId, hydrated: idReady } = useLocalUserId();
+  const signedIn = !!useSession().session?.user?.id; // Snap it needs an account (D8)
   const [sealed, setSealed, sealedReady] = usePersistentState<string[]>(scopedKey('dosr_royal_days', userId), []);
   // Same rule as the Hand's banner (TodayHand): a goal-0 card (the Ace on a rest day) neither counts nor blocks.
   const liveParts = handParts.filter((p) => p.goal > 0);
@@ -849,7 +851,7 @@ export default function HomeScreen() {
         cta: 'Log a dose', onPress: () => playFrom('dose'),
       };
     } else {
-      nextUp = { kicker, color: handColor.food, key: 'food', title: 'Log something you ate', sub: "Type it like a text, or snap a photo. I'll do the math.", cta: 'Log food', onPress: () => playFrom('food') };
+      nextUp = { kicker, color: handColor.food, key: 'food', title: 'Log something you ate', sub: signedIn ? "Type it like a text, or snap a photo. I'll do the math." : "Type it like a text. I'll do the math.", cta: 'Log food', onPress: () => playFrom('food') };
     }
     // An into-the-muscle stack (oils come ready to use) learns to pin first, not to mix a vial.
     const lessonId = firstKey === 'dose' && stackPin === 'how-to-pin-im' ? stackPin : FIRST_LESSON[firstKey];

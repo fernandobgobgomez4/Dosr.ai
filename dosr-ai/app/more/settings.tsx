@@ -1,8 +1,8 @@
 // Settings: the one page for you and the app (build 55, Fernando 12-26: You + Settings in one, as little
-// to read as possible). The name card with the Pro button, all six accents, then a tile per setting and
+// to read as possible). The name card with the Pro button, all the accents, then a tile per setting and
 // one Account card (components/settings/). No headings, no paragraphs.
 import { track } from '../../lib/analytics';
-import { isUntouched } from '../../lib/gymPlan';
+import { isUntouched, withLevel } from '../../lib/gymPlan';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -20,6 +20,7 @@ import { useIsAnonymous } from '../../lib/anonAuth';
 import { INVITES_ENABLED } from '../../lib/featureFlags';
 import { Backdrop } from '../../components/Backdrop';
 import { useGymSetup, usePrefs } from '../../lib/AppDataContext';
+import { useProfile } from '../../lib/profile';
 import { haptic, setHapticsEnabled, useHapticsEnabled } from '../../lib/haptics';
 import { notice } from '../../lib/dialogs';
 import { HEALTH_NAME, connectHealth, disconnectHealth, healthAvailable, useHealth } from '../../lib/health';
@@ -73,6 +74,7 @@ export default function SettingsScreen() {
   const [saveEmail] = usePendingSaveEmail();
   const [saveOpen, setSaveOpen] = useState(false);
   const { gymPlan, setGymPlan } = useGymSetup();
+  const [profile] = useProfile();
   const { unitSystem, setUnitSystem } = usePrefs();
   // `presentPaywall` opens the single app-wide <Paywall> at the root: the name card's Pro button, the
   // Pro-only taps below and the __DEV__ preview rows.
@@ -274,7 +276,7 @@ export default function SettingsScreen() {
                     // An untouched (default or onboarding-seeded) plan keeps its stamp: a fresh one would beat the
                     // cloud copy and drop old plans' rest days (gymPlan isUntouched / hasRestDays). The push is
                     // content-based, so the level still syncs.
-                    setGymPlan((p) => ({ ...p, level: id, updatedAt: isUntouched(p) ? p.updatedAt : new Date().toISOString() }));
+                    setGymPlan((p) => ({ ...withLevel(p, id, profile.homeGear ?? []), updatedAt: isUntouched(p) ? p.updatedAt : new Date().toISOString() }));
                     track('gym_mode', { action: 'level_set', level: id });
                   }}
                 />

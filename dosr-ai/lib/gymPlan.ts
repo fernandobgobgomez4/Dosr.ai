@@ -259,6 +259,14 @@ export function withStarter(plan: GymPlan, where?: { trainsAt?: 'gym' | 'home' |
   return { ...plan, split: home ? 'home' : 'fb', lifts: home ? { home: homeDay(where?.gear ?? [], level) } : {}, starter: true };
 }
 
+/** A new lifting level. A home starter day is rebuilt for it, unless they changed its lifts. */
+export function withLevel(plan: GymPlan, level: 0 | 1 | 2, gear: HomeGear[]): GymPlan {
+  const key = (rows: PlanLift[]) => rows.map((r) => `${r.exerciseId}/${r.sets}/${r.reps}`).join();
+  const now = plan.lifts.home;
+  const ours = plan.split === 'home' && isStarter(plan) && (!now || ([undefined, 0, 1, 2] as const).some((l) => key(homeDay(gear, l)) === key(now)));
+  return { ...plan, level, ...(ours ? { lifts: { ...plan.lifts, home: homeDay(gear, level) } } : {}) };
+}
+
 /** The starter has no weekdays, and it is the whole body every time: the day after most of it was trained is a rest day. */
 export function starterRests(plan: GymPlan, sessions: LiftSession[], date: Date = new Date()): boolean {
   const day = isStarter(plan) ? nextDay(plan) : null;

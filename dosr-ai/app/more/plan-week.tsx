@@ -213,6 +213,7 @@ export default function PlanWeekScreen() {
   };
 
   const foodAi = useFoodAiAsk();
+  const sellPro = locked && (foodAi.available || how !== 'build'); // signed out, a build needs the account before Pro
   const run = (only?: string) => {
     // Plates are sized to THEIR targets: without them, the plan comes first (11-18). Repeat / copy only
     // paste days already logged, so they don't need targets.
@@ -752,7 +753,7 @@ export default function PlanWeekScreen() {
       </ScrollView>
 
       <Footer>
-        <Btn kind="primary" size="xl" left={locked ? undefined : star} label={locked ? 'Unlock with Pro' : `Plan ${count} day${count === 1 ? '' : 's'}`} onPress={() => run()} disabled={!count} />
+        <Btn kind="primary" size="xl" left={sellPro ? undefined : star} label={sellPro ? 'Unlock with Pro' : `Plan ${count} day${count === 1 ? '' : 's'}`} onPress={() => run()} disabled={!count} />
         <Hint text="Nothing is saved until you approve the week" />
       </Footer>
     </SafeAreaView>
