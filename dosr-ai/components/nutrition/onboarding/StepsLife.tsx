@@ -20,6 +20,8 @@ import { useFoodSetup } from '../../../lib/AppDataContext';
 import { MACROS, dayTargets, floorLine, mealTargets } from '../../../lib/nutritionPlan';
 import { autoGoal, fmt, rangeLabel, toUnit, type CoffeeCount, type WaterButton } from '../../../lib/water';
 import { photoToText } from '../../../lib/nutritionAi';
+import { useFoodAiAsk } from '../../../lib/foodAiConsent';
+import { FoodAiConsent } from '../FoodAiConsent';
 import { parseQuickLog } from '../../../lib/quickParse';
 import { useDictation } from '../../../lib/voice';
 import { VoiceStatus } from '../VoiceButton';
@@ -299,6 +301,7 @@ export function PantryStep({ a, set, next, back }: StepProps) {
   const toggle = (v: string) => set((x) => ({ ...x, pantry: x.pantry.includes(v) ? x.pantry.filter((y) => y !== v) : [...x.pantry, v] }));
   const known = PANTRY.flatMap((g) => g.items);
 
+  const foodAi = useFoodAiAsk(); // asked before the camera opens (D7)
   const snapKitchen = async () => {
     try {
       const cam = await ImagePicker.requestCameraPermissionsAsync();
@@ -306,7 +309,7 @@ export function PantryStep({ a, set, next, back }: StepProps) {
       if (!res || res.canceled || !res.assets?.[0]) return;
       setSnap('busy');
       const small = await ImageManipulator.manipulateAsync(res.assets[0].uri, [{ resize: { width: 1024 } }], { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG, base64: true });
-      const r = await photoToText(small.base64 ?? '', 'image/jpeg');
+      const r = await photoToText(foodAi.uid, small.base64 ?? '', 'image/jpeg');
       if (!r.ok) return setSnap(r.reason === 'free_limit' || r.reason === 'pro_required' ? 'Snap kitchen is a Pro feature.' : "Couldn't read that photo. Tap what you have instead.");
       const names = parseQuickLog(r.data).filter((p) => p.food).map((p) => p.food!.name.replace(/\s*\(.*?\)/g, ''));
       set((x) => ({ ...x, pantry: [...new Set([...x.pantry, ...names])] }));
@@ -319,10 +322,15 @@ export function PantryStep({ a, set, next, back }: StepProps) {
   return (
     <Frame step={5} title="What do you usually have at home?" sub="Tap what is true. Plans and fill-ins only use foods you actually keep." onBack={back} onNext={next}>
       <View style={{ gap: SPACE.lg }}>
+        {foodAi.asking ? (
+          <View style={{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: RADIUS.lg, padding: SPACE.lg, marginTop: SPACE.sm }}>
+            <FoodAiConsent onAgree={foodAi.agree} onDismiss={foodAi.dismiss} />
+          </View>
+        ) : (
         <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.sm }}>
           {[
             // Only Snap kitchen is Pro (the server gates the photo read); dictation is free (C4 #16).
-            { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ShutterLoader size={16} /> : <Icon name="camera" size={16} color={k.white} strokeWidth={2.4} />, on: snapKitchen, pro: true },
+            { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ShutterLoader size={16} /> : <Icon name="camera" size={16} color={k.white} strokeWidth={2.4} />, on: () => foodAi.ask(() => void snapKitchen()), pro: true },
             ...(voiceReady() ? [{ l: voice.listening ? 'Stop' : 'Say it', icon: <MicIcon color={k.white} />, on: () => (voice.listening ? voice.stop() : void voice.start('')), pro: false }] : []),
           ].map((b) => (
             <View key={b.l} style={{ flex: 1 }}>
@@ -331,6 +339,7 @@ export function PantryStep({ a, set, next, back }: StepProps) {
             </View>
           ))}
         </View>
+        )}
         <VoiceStatus listening={voice.listening} error={voice.error} />
         {voice.listening && !!heard && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.gray, textAlign: 'center' }}>&ldquo;{heard}&rdquo;</Text>}
         {typeof snap === 'string' && snap !== 'idle' && snap !== 'busy' && <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>{snap}</Text>}

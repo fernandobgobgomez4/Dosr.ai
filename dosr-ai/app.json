@@ -28,8 +28,8 @@
       "usesAppleSignIn": true,
       "icon": "./assets/images/icon-ios.png",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "DOSR-AI accesses your photos so you can add progress photos, avatars, and upload a lab report to scan.",
-        "NSCameraUsageDescription": "DOSR-AI uses the camera to scan food barcodes, take progress photos, and scan a bloodwork/lab report.",
+        "NSPhotoLibraryUsageDescription": "DOSR-AI accesses your photos so you can log a meal photo, read a recipe screenshot, add progress photos and avatars, and upload a lab report to scan.",
+        "NSCameraUsageDescription": "DOSR-AI uses the camera to scan food barcodes, take photos of your meals and kitchen to log food, take progress photos, and scan a bloodwork/lab report.",
         "ITSAppUsesNonExemptEncryption": false,
         "NSSupportsLiveActivities": true
       }
@@ -86,15 +86,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "DOSR-AI uses the camera to scan food barcodes, take progress photos, and scan a bloodwork/lab report.",
+          "cameraPermission": "DOSR-AI uses the camera to scan food barcodes, take photos of your meals and kitchen to log food, take progress photos, and scan a bloodwork/lab report.",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "DOSR-AI accesses your photos so you can add progress photos, avatars, and upload a lab report to scan.",
-          "cameraPermission": "DOSR-AI uses the camera to scan food barcodes, take progress photos, and scan a bloodwork/lab report.",
+          "photosPermission": "DOSR-AI accesses your photos so you can log a meal photo, read a recipe screenshot, add progress photos and avatars, and upload a lab report to scan.",
+          "cameraPermission": "DOSR-AI uses the camera to scan food barcodes, take photos of your meals and kitchen to log food, take progress photos, and scan a bloodwork/lab report.",
           "microphonePermission": "DOSR-AI uses the microphone only when you tap the mic in Quick log, to hear what you ate."
         }
       ],
