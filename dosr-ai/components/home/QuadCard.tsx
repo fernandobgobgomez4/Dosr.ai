@@ -14,7 +14,7 @@
 // motion), and comes up inside it. Closing runs the other way and lands on the same drawing.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Dimensions, Modal, Platform, StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, Extrapolation, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, Extrapolation, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '../Pressable';
@@ -203,7 +203,7 @@ function useShell({ rect, frame, H, typing, p, ready, taken }: { rect?: CardRect
 
 /** The tapped card's own drawing inside the growing one: its edges stretch with the card and give way to the
  *  open card's, what's printed on it only grows (never stretched). At 0 it is the card in the Hand, exactly. */
-function CardFace({ part, rect, T, sx, sy, p, color, held }: { part: HandPart; rect: CardRect; T: { w: number; h: number }; sx: number; sy: number; p: SharedValue<number>; color: string; /** 1 once the logger is up. */ held: boolean }) {
+function CardFace({ part, rect, T, sx, sy, p, color, held, shared }: { part: HandPart; rect: CardRect; T: { w: number; h: number }; sx: number; sy: number; p: SharedValue<number>; color: string; /** The logger is in this card too. */ held?: boolean; /** It runs on the shared values (over the Hand). */ shared?: boolean }) {
   const z = rect.k ?? 1;
   const w = rect.w / z;
   const h = rect.h / z;
@@ -213,9 +213,10 @@ function CardFace({ part, rect, T, sx, sy, p, color, held }: { part: HandPart; r
     return { opacity: interpolate(p.value, [0, 0.3], [0, 1], Extrapolation.CLAMP), borderWidth: 1.5 / k, borderRadius: interpolate(p.value, [0, 1], [Math.max(8, Math.round(rect.w * 0.12)), RADIUS.sheet], Extrapolation.CLAMP) / k };
   }, [sx, rect.w]);
   const print = useAnimatedStyle(() => ({
-    opacity: interpolate(p.value, held ? [0.15, 0.55] : [0.45, 0.95], [1, 0], Extrapolation.CLAMP),
+    // It stays until the logger is up, then one gives way to the other: never an empty card.
+    opacity: held ? Math.max(shared ? 1 - 2.2 * quadIn.value : 0, interpolate(p.value, [0.15, 0.55], [1, 0], Extrapolation.CLAMP)) : 1,
     transform: [{ scaleX: z / sx }, { scaleY: (z / sx) * (interpolate(p.value, [0, 1], [sx, 1]) / interpolate(p.value, [0, 1], [sy, 1])) }],
-  }), [sx, sy, z, held]);
+  }), [sx, sy, z, held, shared]);
   const mid = { position: 'absolute' as const, left: (T.w - w) / 2, top: (T.h - h) / 2, width: w, height: h };
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
@@ -235,8 +236,10 @@ let owner: GhostHost | null = null; // who draws the ghost now
 let ghostTimer: ReturnType<typeof setTimeout> | null = null;
 /** Nobody took over (a tap that opened nothing): the card goes back to its place. */
 const GHOST_MS = 1500;
+/** The glide is 97% there by now. */
+const BUILD_MS = 200;
 /** Both are drawn this long as one takes over. */
-const HANDOVER_MS = 60;
+const HANDOVER_MS = 32;
 const dropGhost = () => {
   if (ghostTimer) clearTimeout(ghostTimer);
   ghostTimer = null;
@@ -261,7 +264,7 @@ export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
     }
     homeFrame = f;
     host.set(g);
-    // Building the logger is the heavy part: it waits until the card has arrived.
+    // Building the logger is the heavy part: it waits until the card has all but arrived.
     setTimeout(() => {
       if (ghost !== g) return;
       ghostTimer = setTimeout(() => {
@@ -271,7 +274,7 @@ export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
         dropGhost();
       }, GHOST_MS);
       then();
-    }, OPEN.duration);
+    }, BUILD_MS);
   });
 }
 
@@ -313,7 +316,9 @@ function GhostCard({ part, rect, frame }: Ghost & { frame: Frame }) {
     quadIn.value = 0;
     quadP.value = 0;
     quadKey.value = part.key;
-    quadP.value = withTiming(1, OPEN);
+    // Two frames in: it is on screen by then, so the glide is seen from its first step.
+    let f = requestAnimationFrame(() => { f = requestAnimationFrame(() => { quadP.value = withTiming(1, OPEN); }); });
+    return () => cancelAnimationFrame(f);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the entrance: once per tap
   }, []);
   // Off Home nothing steps aside for it, so it brings the open card's own shade.
@@ -322,7 +327,7 @@ function GhostCard({ part, rect, frame }: Ghost & { frame: Frame }) {
     <>
     {rect.grid ? null : <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, shade]} />}
     <Animated.View testID="ghost" style={[{ position: 'absolute', left: T.x, top: T.y, width: T.w, height: T.h, backgroundColor: mixColor(colors.cardHi, color, 0.06), overflow: 'hidden' }, shell]}>
-      {r ? <CardFace part={part} rect={rect} T={T} sx={sx} sy={sy} p={quadP} color={color} held={false} /> : null}
+      {r ? <CardFace part={part} rect={rect} T={T} sx={sx} sy={sy} p={quadP} color={color} /> : null}
     </Animated.View>
     </>
   );
@@ -418,7 +423,8 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
     if (taken) {
       kumaHold(true);
       settledOpen = true;
-      quadIn.value = withTiming(1, { duration: MOTION.duration.fast });
+      // A hair above 0 puts this card on screen under the ghost; its logger comes up once the ghost is gone.
+      quadIn.value = withSequence(withTiming(0.001, { duration: 1 }), withDelay(HANDOVER_MS, withTiming(1, { duration: MOTION.duration.fast })));
       // The same shape is drawn on top by then, so it leaves unseen.
       // Only its own: another card may have been tapped by the time this one is gone.
       const mine = ghost;
@@ -469,7 +475,7 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
   // Its inside is never squashed with the card: it keeps its shape and the card closes over it.
   const inside = useAnimatedStyle(() => {
     const k = interpolate(p.value, [0, 1], [sx, 1]) / interpolate(p.value, [0, 1], [sy, 1]);
-    const up = inline ? quadIn.value : 1;
+    const up = inline ? Math.max(0, (quadIn.value - 0.3) / 0.7) : 1; // the face goes first, so the two never read as a double
     return { opacity: Math.min(up, interpolate(p.value, [0.5, 0.92], [0, 1], Extrapolation.CLAMP)), transform: [{ translateY: 10 * (1 - up) }, { scaleY: k }] };
   }, [inline, sx, sy]);
 
@@ -485,7 +491,7 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
         <Animated.View style={[{ flex: 1, transformOrigin: '50% 0%' }, inside]}>
           {children}
         </Animated.View>
-        {part && r && first ? <CardFace part={first.part} rect={first.rect} T={T} sx={sx} sy={sy} p={p} color={color} held /> : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 1.5, borderColor: color, borderRadius: RADIUS.sheet }]} />}
+        {part && r && first ? <CardFace part={first.part} rect={first.rect} T={T} sx={sx} sy={sy} p={p} color={color} held shared={inline} /> : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 1.5, borderColor: color, borderRadius: RADIUS.sheet }]} />}
       </Animated.View>
     </View>
   );
