@@ -712,6 +712,7 @@ function LogModalInner({
                   }}
                   hitSlop={8}
                   style={styles.calcLink}
+                  accessibilityRole="button"
                   accessibilityLabel={fromVial ? 'Open your vials' : 'Open vial math'}
                 >
                   <Icon name="calc" size={12} color={colors.em} />
