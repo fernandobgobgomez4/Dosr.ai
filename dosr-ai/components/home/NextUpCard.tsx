@@ -101,6 +101,14 @@ export function NextUpCard({
         button && <View style={styles.full}>{button}</View>
       ) : (item.cta || onStacks) && (
         <View style={styles.row}>
+          {/* The small button sits left: Kuma peeks up in the right corner and would cover it. */}
+          {onStacks ? (
+            <View>
+              <Pressable onPress={onStacks} accessibilityRole="button" accessibilityLabel={ghostLabel === 'Other' ? `Other: open the ${item.key ?? ''} sheet` : undefined} style={[styles.ghost, { borderColor: colors.borderHi }]}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.ghostText, { color: colors.mutedHi }]}>{ghostLabel ?? 'Compounds'}</Text>
+              </Pressable>
+            </View>
+          ) : null}
           {item.cta && item.onPress ? (
             <View style={{ flex: 1 }}>
               <Pressable onPress={item.onPress} accessibilityRole="button" style={[styles.cta, { backgroundColor: partFill(item.color) }]}>
@@ -110,13 +118,6 @@ export function NextUpCard({
           ) : (
             <View style={{ flex: 1 }} />
           )}
-          {onStacks ? (
-            <View>
-              <Pressable onPress={onStacks} accessibilityRole="button" accessibilityLabel={ghostLabel === 'Other' ? `Other: open the ${item.key ?? ''} sheet` : undefined} style={[styles.ghost, { borderColor: colors.borderHi }]}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.ghostText, { color: colors.mutedHi }]}>{ghostLabel ?? 'Compounds'}</Text>
-              </Pressable>
-            </View>
-          ) : null}
         </View>
       )}
       {alt ? (
