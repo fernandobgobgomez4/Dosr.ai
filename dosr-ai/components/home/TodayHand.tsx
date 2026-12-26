@@ -89,7 +89,7 @@ const waitingNum = (size: number) => ({ fontSize: Math.round(size * 1.12), fontF
 const LOGGABLE = ['Dose', 'Lift', 'Food', 'Water'];
 const logLabel = (label: string) => (LOGGABLE.includes(label) ? `Log ${label.toLowerCase()}` : null);
 const ORDER: HandKey[] = ['dose', 'lift', 'food', 'water'];
-const ICON: Record<HandKey, { d: string; evenOdd?: boolean }> = {
+export const ICON: Record<HandKey, { d: string; evenOdd?: boolean }> = {
   dose: { d: 'M9 2h6v3H9zM7.5 6.5h9v12a3.5 3.5 0 0 1-3.5 3.5h-2a3.5 3.5 0 0 1-3.5-3.5z' },
   water: { d: 'M12 2.5c3.6 4.4 6.6 8.1 6.6 11.6a6.6 6.6 0 0 1-13.2 0c0-3.5 3-7.2 6.6-11.6z' },
   food: { d: 'M12 2.8a9.2 9.2 0 1 1 0 18.4a9.2 9.2 0 0 1 0-18.4zm0 4a5.2 5.2 0 1 0 0 10.4a5.2 5.2 0 0 0 0-10.4z', evenOdd: true },

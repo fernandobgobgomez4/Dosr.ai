@@ -164,7 +164,7 @@ function PrimaryBtn({ label, on, onPress }: { label: string; on: boolean; onPres
   );
 }
 
-/** Free account, the deck's photo card (D10, his C21): take and save a progress photo (it keeps the
+/** Free account, Progress's photo row (D10, his C21): take and save a progress photo (it keeps the
  *  flame), without the time-lapse. "Compare then and now" is the Pro part: it opens the paywall. */
 export function PhotoSheet({ onCompare, onClose }: { onCompare: () => void; onClose: () => void }) {
   const { colors } = useTheme();
