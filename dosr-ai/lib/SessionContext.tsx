@@ -26,10 +26,11 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { useAppData, useFoodLogs, useLiftSessions, useWaterCount, type PostComment, useDoses, useStack, useBodyLogs, useGymSetup, usePrefs, useFoodSetup } from './AppDataContext';
 import { pullProfile, pushProfile } from './profileSync';
+import { mergeStacks } from './stackMerge';
 import { pullStacks, pushStacks } from './stacksSync';
 import { pullDoseLogs, pushDoseLogs } from './doseLogsSync';
 import { prevList } from './syncRows';
-import { bumpPush, noteSettled, noteSync, resetSyncHealth, retryNow, syncGen, useSyncRetry } from './syncHealth';
+import { bumpPush, noteSettled, syncPending, noteSync, resetSyncHealth, retryNow, syncGen, useSyncRetry } from './syncHealth';
 import { identifyUser } from './analytics';
 import { settleCreatorCode } from './creatorCode';
 import { usePushTokenSync } from './pushToken';
@@ -535,11 +536,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       if (!settled(protocolsSnapshotRef.current, protocols)) return;
       const cloud = await pullStacks(userId);
+      // An edit that never got through is newer than the cloud's copy, so it stays and is sent again.
+      const pending = await syncPending('stacks');
       if (!active || !cloud || !untouched('protocols', protocols)) return;
-      const merged = mergeById(protocols, cloud);
+      const { merged, toSend } = mergeStacks(protocols, cloud, pending);
       if (changed(protocols, merged)) setProtocols(merged);
-      const localOnly = protocols.some((p) => !cloud.some((c) => c.id === p.id));
-      protocolsSnapshotRef.current = localOnly ? '' : JSON.stringify(merged);
+      protocolsSnapshotRef.current = toSend ? '' : JSON.stringify(merged);
       noteSettled('stacks', protocolsSnapshotRef.current);
       setProtocolsSyncReady(true);
     })();
