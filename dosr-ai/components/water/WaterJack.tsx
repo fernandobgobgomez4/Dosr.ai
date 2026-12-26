@@ -7,7 +7,7 @@
 // far corner, the mono total/goal, the tracked WATER label; under a hairline the pace in words, when
 // the next glass is due, what pace says by now and the last drink.
 // Cyan is water (partColors), white is "now", amber only when behind. No pill repeats a sentence.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Pressable } from '../Pressable';
@@ -75,10 +75,15 @@ export function Amt({ oz, u, size, color }: { oz: number; u: 'oz' | 'ml'; size: 
 }
 
 /** Rises in on the app's snappy spring each time `k` changes (still under Reduce Motion). */
-function Rise({ children, k }: { children: React.ReactNode; k: string | number }) {
+function Rise({ children, k, still }: { children: React.ReactNode; k: string | number; still?: boolean }) {
   const calm = useCalmMotion();
-  const t = useSharedValue(calm ? 1 : 0);
+  const t = useSharedValue(calm || still ? 1 : 0);
+  const skip = useRef(!!still); // already seen: no second entrance
   useEffect(() => {
+    if (skip.current) {
+      skip.current = false;
+      return;
+    }
     if (calm) return;
     t.value = 0;
     t.value = withSpring(1, MOTION.spring.snappy);
@@ -103,12 +108,12 @@ export function useDrinksHere(log: (oz: number, at?: number) => number, remove: 
 }
 
 /** The Undo line: the last drink added here, one tap to take it back. Its room is kept, so nothing jumps. */
-export function UndoLine({ added, units, onUndo }: { added: WaterEntry[]; units: 'oz' | 'ml'; onUndo: (t: number) => void }) {
+export function UndoLine({ added, units, onUndo, still }: { /** Back to a line already on screen before. */ still?: boolean; added: WaterEntry[]; units: 'oz' | 'ml'; onUndo: (t: number) => void }) {
   const k = useKit();
   const last = added[added.length - 1];
   if (!last) return <View style={{ height: 44 /* own geometry: the line's kept room */ }} />;
   return (
-    <Rise k={last.t}>
+    <Rise k={last.t} still={still}>
       <View style={{ height: 44 /* own geometry: one 44 pt row */, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingLeft: SPACE.md, borderRadius: RADIUS.md, backgroundColor: k.tile }}>
         <Amt oz={last.oz} u={units} size={SIZE.sm} color={A.water} />
         <Text style={{ flex: 1, fontSize: SIZE.sm, ...BOLD, color: A.muted }} numberOfLines={1}>
