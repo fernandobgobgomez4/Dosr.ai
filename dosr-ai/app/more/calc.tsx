@@ -917,6 +917,7 @@ function SaveVialButton({ onPress }: { onPress: () => void }) {
         haptic('light');
         onPress();
       }}
+      accessibilityRole="button"
       accessibilityLabel="Save as my vial"
       style={{
         flexDirection: 'row',
@@ -955,7 +956,6 @@ export default function CalcScreen() {
 
 function Calc() {
   const { colors } = useTheme();
-  const { LS } = useCalcStyles();
   const router = useRouter();
   const scrollRef = useRef<ScrollView>(null);
   const params = useLocalSearchParams<{ tab?: string }>();

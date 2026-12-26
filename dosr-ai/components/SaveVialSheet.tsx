@@ -170,11 +170,11 @@ export function SaveVialSheet({
               <Text style={{ ...TYPE.rowSub, color: colors.mutedHi }}>Same vial, still in the box. Counted in your restock date.</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
-              <Pressable onPress={() => setSpares((n) => Math.max(0, n - 1))} hitSlop={6} style={{ ...chip(false), paddingHorizontal: SPACE.md }} accessibilityLabel="One fewer spare">
+              <Pressable onPress={() => setSpares((n) => Math.max(0, n - 1))} hitSlop={6} style={{ ...chip(false), paddingHorizontal: SPACE.md }} accessibilityRole="button" accessibilityLabel="One fewer spare">
                 <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, color: colors.ink }}>−</Text>
               </Pressable>
               <Text style={{ width: 30, textAlign: 'center', fontFamily: fonts.mono, fontSize: 17, /* own geometry: count in a 30-wide cell */ color: colors.ink }}>{spares}</Text>
-              <Pressable onPress={() => setSpares((n) => Math.min(20, n + 1))} hitSlop={6} style={{ ...chip(false), paddingHorizontal: SPACE.md }} accessibilityLabel="One more spare">
+              <Pressable onPress={() => setSpares((n) => Math.min(20, n + 1))} hitSlop={6} style={{ ...chip(false), paddingHorizontal: SPACE.md }} accessibilityRole="button" accessibilityLabel="One more spare">
                 <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.md, color: colors.ink }}>+</Text>
               </Pressable>
             </View>

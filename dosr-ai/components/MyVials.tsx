@@ -169,7 +169,7 @@ function MyVialsInner({ onAddVial }: { onAddVial: () => void }) {
               {vials.length} vial{vials.length === 1 ? '' : 's'}
             </Text>
           </View>
-          <Pressable onPress={onAddVial} hitSlop={8} accessibilityLabel="Add a vial">
+          <Pressable onPress={onAddVial} hitSlop={8} accessibilityRole="button" accessibilityLabel="Add a vial">
             <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.em }}>+ Add vial</Text>
           </Pressable>
         </View>
@@ -195,6 +195,7 @@ function MyVialsInner({ onAddVial }: { onAddVial: () => void }) {
                           haptic('light');
                           setOpenId(v.id);
                         }}
+                        accessibilityRole="button"
                         accessibilityLabel={`${c} vial, ${v.opened ? `${left(v)} of ${v.per} doses left` : 'sealed spare'}`}
                       >
                         <VialGlyph vial={v} height={88} short={shortName(c)} />
