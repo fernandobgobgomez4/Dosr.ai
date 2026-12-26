@@ -17,7 +17,7 @@ export default function QuickLogScreen() {
     // k.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop shows behind the sheet.
     <View style={{ flex: 1, backgroundColor: k.bg }}>
       <Backdrop />
-      <QuickLogSheet date={params.date || undefined} meal={params.meal || undefined} onClose={() => router.back()} />
+      <QuickLogSheet date={params.date || undefined} meal={params.meal || undefined} onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
     </View>
   );
 }

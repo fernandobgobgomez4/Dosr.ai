@@ -8,8 +8,9 @@ import { Sticker, stickerFor } from './plate';
 import { niceNumber } from './amount';
 import { totalsOf } from '../../lib/nutritionPlan';
 import { portionMult } from '../../lib/foods';
+import { Pressable } from '../Pressable';
 import type { Usual } from '../../lib/usuals';
-import { RADIUS, SPACE, SIZE } from '../../lib/theme';
+import { RADIUS, SPACE, SIZE, TEXT_SCALE_CAP } from '../../lib/theme';
 
 const STACK = 3; // stickers shown, overlapped; the names say the rest
 
@@ -23,17 +24,27 @@ export function usualLine(u: Usual) {
     .join(' · ');
 }
 
-/**
- * `rest` = how many of its foods aren't in the meal yet (fewer than all = "Log the rest").
- * `quiet` = the list below has items: the card stays put, dimmed, and Log it is off.
- */
-export function UsualCard({ usual, rest, quiet, mealLabel, onLog }: { usual: Usual; rest: number; quiet?: boolean; mealLabel?: string; onLog: () => void }) {
+/** Nothing set yet: the same card with empty plates. Log it opens the pick-your-usual step (his 12-25). */
+export function UsualEmpty({ onSet }: { onSet: () => void }) {
+  const k = useKit();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
+      <View style={{ flexDirection: 'row' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {[0, 1, 2].map((j) => <View key={j} style={{ marginLeft: j ? -SPACE.lg : 0, width: 36, height: 36, borderRadius: RADIUS.pill, borderWidth: 2, borderStyle: 'dashed', borderColor: A.dim, backgroundColor: k.tile }} />)}
+      </View>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>Your usual</Text>
+      <Btn label="Log it" kind="primary" size="md" onPress={onSet} accessibilityLabel="Log your usual: pick what it is first" />
+    </View>
+  );
+}
+
+/** `rest` = how many of its foods aren't in the meal yet (fewer than all = "Log the rest"). Tap the name to change it. */
+export function UsualCard({ usual, rest, onLog, onEdit }: { usual: Usual; rest: number; onLog: () => void; onEdit: () => void }) {
   const k = useKit();
   const cal = usual.items.reduce((s, x) => s + totalsOf(x.food, x.servings).cal, 0);
   const shown = usual.items.slice(0, STACK);
-  const line = usualLine(usual);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line, opacity: quiet ? 0.45 : 1 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 2, borderColor: k.line }}>
       <View style={{ flexDirection: 'row' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {shown.map((x, j) => (
           <View key={x.food.id} style={{ marginLeft: j ? -SPACE.lg : 0 }}>
@@ -41,26 +52,16 @@ export function UsualCard({ usual, rest, quiet, mealLabel, onLog }: { usual: Usu
           </View>
         ))}
       </View>
-      <View style={{ flex: 1, gap: SPACE.xs }}>
-        <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>
-          Your usual{mealLabel ? ` ${mealLabel.toLowerCase()}` : ''}
-        </Text>
-        <Text style={{ fontSize: SIZE.xs, lineHeight: 15 /* own geometry: two compact lines of names */, ...BOLD, color: A.muted }} numberOfLines={2}>
-          {line}
-        </Text>
-        <Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }} numberOfLines={1}>
-          {round(cal)} cal · {usual.days} of the last 14 days
-        </Text>
-      </View>
-      {/* Opacity 1 on the button: the card already dims it, disabled must not dim it twice. */}
+      <Pressable onPress={onEdit} feel="dim" accessibilityRole="button" accessibilityLabel="Change your usual" style={{ flex: 1, gap: SPACE.xs }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>Your usual</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }} numberOfLines={1}>{round(cal)} cal · change</Text>
+      </Pressable>
       <Btn
         label={rest < usual.items.length ? 'Log the rest' : 'Log it'}
         kind="primary"
         size="md"
         onPress={onLog}
-        disabled={quiet}
-        style={{ opacity: 1 }}
-        accessibilityLabel={quiet ? 'Your usual, off while the list below has items' : `${rest < usual.items.length ? 'Log the rest of your usual' : 'Log your usual'}: ${line}`}
+        accessibilityLabel={`${rest < usual.items.length ? 'Log the rest of your usual' : 'Log your usual'}: ${usualLine(usual)}`}
       />
     </View>
   );

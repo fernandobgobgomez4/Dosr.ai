@@ -320,7 +320,7 @@ export function MascotCorner() {
   const tour = useTourFlags();
   const panda = usePanda();
   // The bubble fills the strip left of him, never wider than its old 240.
-  const { width: windowW } = useWindowDimensions();
+  const { width: windowW, height: windowH } = useWindowDimensions();
   const bubbleMax = Math.min(240, windowW - CORNER_RIGHT - PANDA_SLOT - SPACE.sm - SPACE.lg);
   // Hidden while the keyboard is up, so he never sits on an input.
   const [keyboard, setKeyboard] = useState(false);
@@ -498,6 +498,8 @@ export function MascotCorner() {
             <View style={[styles.bubbleTail, { backgroundColor: colors.card, borderColor: colors.emLine }]} />
           </Animated.View>
         )}
+        {/* A short phone (SE) has no room under the Hand: he stands smaller there, clear of the water card's word. */}
+        <View style={windowH < 720 ? { transform: [{ scale: 0.62 }], transformOrigin: 'bottom right' } : null}>
         <Animated.View style={[{ transformOrigin: 'bottom right' }, landStyle]}>
         <Pressable
           ref={btnRef}
@@ -518,6 +520,7 @@ export function MascotCorner() {
           )}
         </Pressable>
         </Animated.View>
+        </View>
       </Animated.View>
       {sheet && (
         <KumaCloset

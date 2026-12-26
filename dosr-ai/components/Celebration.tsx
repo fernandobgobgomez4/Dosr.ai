@@ -342,7 +342,7 @@ function BigMoment({ item, onDone }: { item: QueuedEvent; onDone: () => void }) 
           </View>
         )}
         {item.body ? <Text style={[styles.bigBody, { color: colors.mutedHi }]}>{item.body}</Text> : null}
-        <Pressable onPress={onDone} style={[styles.bigButton, { backgroundColor: colors.em }]}>
+        <Pressable onPress={onDone} accessibilityRole="button" style={[styles.bigButton, { backgroundColor: colors.em }]}>
           <Text style={[styles.modalButtonText, { color: onAccent }]}>{item.dismissLabel || "Let's go"}</Text>
         </Pressable>
       </Animated.View>

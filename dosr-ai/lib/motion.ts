@@ -48,6 +48,8 @@ export const MOTION = {
     handDeal: { damping: 9 }, // The Hand: a card dealt / flipped
     handBanner: { damping: 10, stiffness: 140 }, // The Hand: day-done banner
     handRise: { damping: 13, stiffness: 160 }, // The Hand: rising in
+    // The four-quadrant Hand: a card opening to its logger. ~2% past, then settles.
+    quadOpen: { damping: 21, stiffness: 240, mass: 0.9 },
     plate: { damping: 9, stiffness: 170, mass: 0.7 }, // dumbbell loader weight swap
     pin: { damping: 11, stiffness: 260, mass: 0.6 }, // machine stack pin lift
     wheelPop: { damping: 12, stiffness: 260, mass: 0.5 }, // shutter More wheel: items popping out (lab 10-28)

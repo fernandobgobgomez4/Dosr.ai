@@ -138,10 +138,10 @@ export function MilestoneMoments() {
     // First ever = every meal on the account was made here, after launch.
     const allNew = nutritionLogs.length > 0 && nutritionLogs.every((l) => madeAt(l.id) >= readyAt.current);
     if (base.current.meals === 0 && allNew && nutritionLogs.length <= 6) {
-      const log = nutritionLogs[nutritionLogs.length - 1];
-      const food = log ? findFood(log.foodId) : undefined;
-      const p = food ? Math.round(food.p * (log.servings || 1)) : 0;
-      fire('meal', food ? `${food.name}${p ? ` · ${p} g protein` : ''}` : undefined);
+      // The whole meal, not just the last food on it: "Salmon + 1 more · 39 g protein".
+      const eaten = nutritionLogs.flatMap((l) => { const food = findFood(l.foodId); return food ? [{ name: food.name.replace(/ \(.*\)$/, ''), p: food.p * (l.servings || 1) }] : []; }).sort((x, y) => y.p - x.p);
+      const p = Math.round(eaten.reduce((n, x) => n + x.p, 0));
+      fire('meal', eaten.length ? `${eaten[0].name}${eaten.length > 1 ? ` + ${eaten.length - 1} more` : ''}${p ? ` · ${p} g protein` : ''}` : undefined);
     }
     base.current.meals = nutritionLogs.length;
     // fire reads the latest state; only the count change matters here.

@@ -15,23 +15,21 @@
 // present one over this sheet, so the sheet steps aside a beat first and comes back after.
 // Its state lives here, above the sheet, so nothing typed is lost on the way.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, ScrollView, Text, View } from 'react-native';
+import { Linking, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { useRouter } from 'expo-router';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { ShutterLoader } from '../ShutterLoader';
-import { A, BOLD, Btn, Chip, MONO, NoteBox, Tag, round, useKit } from './kit';
+import { A, BOLD, Btn, MONO, NoteBox, Tag, round, useKit } from './kit';
 import { Sticker, stickerFor } from './plate';
 import { FoodSheet } from './FoodSheet';
 import { amountLabel, stepOf } from './amount';
 import { VoiceButton, VoiceStatus } from './VoiceButton';
-import { LiteSheet } from '../home/LiteSheet';
+import { QuadCard } from '../home/QuadCard';
 import { currentMeal } from '../home/HandSheets';
-import { FamilyLessonRow } from '../learn/FamilyLessonRow';
-import { UsualCard } from './UsualCard';
+import { UsualCard, UsualEmpty } from './UsualCard';
 import { PlannedCard } from './PlannedCard';
 import { MealRail } from './MealRail';
 import { FoodLine, type LineFood } from './FoodLine';
@@ -41,6 +39,7 @@ import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { aiFail, fromPlanned, logSized, photoToText } from '../../lib/nutritionAi';
 import { foodCheck } from '../../lib/foodCheck';
 import { haptic } from '../../lib/haptics';
+import { parseLocalDate } from '../../lib/dates';
 import { useFoodSetup, useLiftSessions, useFoodLogs } from '../../lib/AppDataContext';
 import { useKitchen } from '../../lib/kitchen';
 import { FOOD_DB, portionMult, type Food } from '../../lib/foods';
@@ -138,6 +137,9 @@ function ModeSquare({ label, onPress, children }: { label: string; onPress: () =
  * `above` is Home's played card, drawn lifted over the shade.
  * No keyboard on open, from any entry point (Fernando 12-06): the Recent row stays in view.
  */
+/** Common foods by meal, for someone who hasn't logged any yet (FOOD_DB ids). */
+const STARTERS: Record<string, string[]> = { breakfast: ['f6', 'f147', 'f30', 'f8', 'f33', 'f10'], lunch: ['f1', 'f20', 'f13', 'f35', 'f34', 'f9'], dinner: ['f4', 'f20', 'f3', 'f35', 'f1', 'f21'], snack: ['f10', 'f30', 'f8', 'f9', 'f33', 'f34'] };
+
 export function QuickLogSheet({
   onClose,
   date,
@@ -152,7 +154,6 @@ export function QuickLogSheet({
   /** Opened inside a flow that must not be left (onboarding's first log, E3): no links to other screens. */
   inFlow?: boolean;
 }) {
-  const router = useRouter();
   const k = useKit();
   const win = useWinFeedback();
   const n = useNutrition(date || undefined);
@@ -255,11 +256,17 @@ export function QuickLogSheet({
 
   // Your usual for the meal being logged (1.0.9, part 3): same foods 3+ days in 14, one tap logs it.
   // Only the foods not already in this meal today get logged; all of them there = the card is gone.
+  // One you set yourself (per meal) wins over the one found in your logs.
+  const setUsuals = n.plan.usuals;
+  const [settingUsual, setSettingUsual] = useState(false);
+  const { findFood } = n;
   const usual = useMemo(() => {
-    const u = usualFor(meal, n.date, nutritionLogs, n.findFood);
+    const own = (meal ? setUsuals?.[meal] ?? [] : []).flatMap((x) => { const food = findFood(x.foodId); return food ? [{ food, servings: x.servings }] : []; });
+    const u = own.length ? { items: own, days: 0, last: n.date } : usualFor(meal, n.date, nutritionLogs, findFood);
     const rest = u && meal ? usualMissing(u, meal, n.date, nutritionLogs) : [];
     return u && rest.length ? { u, rest } : null;
-  }, [meal, n.date, nutritionLogs, n.findFood]);
+  }, [meal, n.date, nutritionLogs, findFood, setUsuals]);
+  const hasUsual = !!meal && (!!setUsuals?.[meal]?.length || !!usualFor(meal, n.date, nutritionLogs, n.findFood));
 
   // The sheet steps aside for the camera, the scanner and the swap panel, then comes back.
   const [shown, setShown] = useState(true);
@@ -433,11 +440,13 @@ export function QuickLogSheet({
   };
 
   const logged = useRef(false);
+  const { height: winH } = useWindowDimensions(); // a short phone shows two recent foods, not four
   const logAll = () => {
     if (!meal || !matched.length || logged.current) return;
     logged.current = true;
     for (const x of matched) n.addFood(x.food!, meal, x.servings);
-    win.small({ title: `${matched.length} logged`, body: target ? `on ${target.label.toLowerCase()}` : undefined, icon: 'flame' });
+    if (settingUsual) n.saveUsual(meal, matched.map((x) => ({ foodId: x.food!.id, servings: x.servings })));
+    win.small({ title: settingUsual ? 'Your usual, saved and logged' : `${matched.length} logged`, body: target ? `on ${target.label.toLowerCase()}` : undefined, icon: 'flame' });
     onClose();
   };
   // T1 (12-10): today's planned meal (Plan the week) for the meal being logged, until that meal has food.
@@ -476,59 +485,16 @@ export function QuickLogSheet({
     setOpenRow(null);
   };
 
-  // Leaving for another screen: the sheet closes first, then the screen opens.
-  const leave = (go: () => void) => {
-    onClose();
-    setTimeout(go, MODAL_HANDOFF_MS);
-  };
-
   const swapItem = typeof panel === 'number' ? items.find((x) => x.i === panel) : undefined;
   const itemCount = `${items.length} item${items.length === 1 ? '' : 's'}`;
-  const logLabel = `Log ${matched.length} item${matched.length === 1 ? '' : 's'}`;
+  // Someone with no foods yet still gets four to tap.
+  // Setting a usual shows six, so a whole plate can be tapped together.
+  const starters = (STARTERS[meal ?? ''] ?? STARTERS.breakfast).flatMap((id) => { const food = n.findFood(id); return food ? [{ food, servings: portionMult(food), fav: false }] : []; });
+  const quickFoods = (recentRow.length >= 4 ? recentRow : [...recentRow, ...starters.filter((x) => !recentRow.some((r) => r.food.id === x.food.id))]).slice(0, settingUsual && winH >= 720 ? 6 : 4);
+  const logLabel = settingUsual ? 'Save my usual and log it' : `Log ${matched.length} item${matched.length === 1 ? '' : 's'}`;
 
-  return (
-    <>
-      {shown && (
-        <LiteSheet
-          look="kit"
-          title="Quick log"
-          sub={target ? (n.hasTargets ? `${target.label} · ${round(target.target.cal).toLocaleString()} kcal planned` : target.label) : 'Type, say or snap it.'}
-          onClose={onClose}
-          above={above}
-          footer={
-            // No footer until there's something to log (no empty band at the bottom).
-            matched.length > 0 ? <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} /> : undefined
-          }
-        >
-          {/* which meal: the A1 tab rail (12-08) */}
-          <MealRail meals={n.meals} meal={meal} onPick={setMeal} onAdd={inFlow ? undefined : () => leave(() => router.push('/more/nutrition-goals' as never))} />
-
-          {/* Planned (T1): the meal Plan the week saved for this one, first thing under the meal tabs */}
-          {planned.length > 0 && <PlannedCard planned={planned} quiet={items.length > 0} mealLabel={target?.label} onLog={logPlanned} />}
-
-          {/* input */}
-          <NoteBox minHeight={92} style={{ borderRadius: RADIUS.lg, borderColor: focused || text ? k.white : k.line }}>
-            <AppTextInput
-              maxLength={1000}
-              value={text}
-              onChangeText={setTextKeep}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
-              multiline
-              placeholder="“two scoops of rice, a banana and a scoop of whey”"
-              placeholderTextColor={A.muted}
-              // The line takes the bottom of the box when it shows, so the box doesn't grow under the finger.
-              style={{ fontSize: SIZE.md, ...BOLD, color: k.white, lineHeight: 22, padding: 0, minHeight: line.length ? 40 : 66, textAlignVertical: 'top' }}
-            />
-            {/* the line (B5): what it's understood so far, right under what's typed, above the keyboard */}
-            {line.length > 0 && (
-              <View style={{ marginTop: SPACE.xs }}>
-                <FoodLine foods={line} />
-              </View>
-            )}
-          </NoteBox>
-
-          {/* input modes: snap · say · scan */}
+  // input modes: snap · say · scan
+  const modes = (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md }}>
             <ModeSquare label="Snap it: take a photo of your food" onPress={snapIt}>
               {snap === 'busy' ? <ShutterLoader size={16} /> : <SnapIcon color={k.white} />}
@@ -538,6 +504,50 @@ export function QuickLogSheet({
               <ScanIcon color={k.white} />
             </ModeSquare>
           </View>
+  );
+  return (
+    <>
+      {shown && (
+        <QuadCard
+          card="food"
+          title={settingUsual ? `Your usual ${target?.label.toLowerCase() ?? ''}`.trim() : n.isToday ? 'Quick log' : parseLocalDate(n.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+          onClose={settingUsual ? () => { setSettingUsual(false); setExtras([]); setTextKeep(''); } : onClose}
+          above={above}
+          footer={
+            // No footer until there's something to log (no empty band at the bottom).
+            matched.length > 0 ? <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} /> : undefined
+          }
+        >
+          {/* which meal: the A1 tab rail (12-08) */}
+          <MealRail meals={n.meals} meal={meal} onPick={setMeal} />
+
+          {/* Planned (T1): the meal Plan the week saved for this one, first thing under the meal tabs */}
+          {planned.length > 0 && <PlannedCard planned={planned} quiet={items.length > 0} mealLabel={target?.label} onLog={logPlanned} />}
+
+          {/* input */}
+          <NoteBox minHeight={settingUsual ? 200 : 68} style={{ borderRadius: RADIUS.lg, borderColor: focused || text ? k.white : k.line, ...(items.length === 0 && !settingUsual ? { flexGrow: 1 } : null) }}>
+            <AppTextInput
+              maxLength={1000}
+              value={text}
+              onChangeText={setTextKeep}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              multiline
+              placeholder={settingUsual ? 'What do you usually have?' : 'What did you eat?'}
+              placeholderTextColor={A.muted}
+              // The line takes the bottom of the box when it shows, so the box doesn't grow under the finger.
+              style={{ fontSize: SIZE.md, ...BOLD, color: k.white, lineHeight: 22, padding: 0, minHeight: 40, textAlignVertical: 'top' }}
+            />
+            {/* the line (B5): what it's understood so far, right under what's typed, above the keyboard */}
+            {line.length > 0 && (
+              <View style={{ marginTop: SPACE.xs }}>
+                <FoodLine foods={line} />
+              </View>
+            )}
+            {/* snap, say and scan live in the box, at its foot */}
+            <View style={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: SPACE.sm }}>{modes}</View>
+          </NoteBox>
+
           <VoiceStatus listening={voice.listening} error={voice.error} />
           {snap === 'busy' && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>Looking…</Text>}
           {snap === 'done' && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, textAlign: 'center' }}>From your photo. Sizes are estimates, so check them.</Text>}
@@ -549,35 +559,25 @@ export function QuickLogSheet({
             </View>
           )}
 
-          {/* Your usual: above Recent. It keeps its place once the list has items (nothing under your finger
-              moves), dimmed with Log it off: Log it logs the usual alone, never what's on the list. */}
-          {usual && planned.length === 0 && <UsualCard usual={usual.u} rest={usual.rest.length} quiet={items.length > 0} mealLabel={target?.label} onLog={logUsual} />}
-
-          {/* Recent (the Home sheet's row, 11-11) */}
-          {recentRow.length > 0 && (
+          {/* Your usual, in one tap. It steps out once the list has foods. */}
+          {!inFlow && !settingUsual && items.length === 0 && planned.length === 0 && !hasUsual && <UsualEmpty onSet={() => { haptic('light'); setSettingUsual(true); }} />}
+          {usual && !settingUsual && planned.length === 0 && items.length === 0 && <UsualCard onEdit={() => { haptic('light'); setSettingUsual(true); for (const x of usual.u.items) addExtra(x.food, x.servings); }} usual={usual.u} rest={usual.rest.length} onLog={logUsual} />}
+          {(items.length === 0 || settingUsual || extras.length > 0) && (
+            // They stay put once one is on the plate: tap more, or tap again to take one off.
+            // Four foods (recent ones, or common ones on day one) as tiles, two by two like the Hand: picture first, one tap adds it.
             <View style={{ gap: SPACE.sm }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Recent</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginRight: -SPACE.lg }} contentContainerStyle={{ gap: SPACE.sm, paddingRight: SPACE.lg }}>
-                {recentRow.map(({ food, servings, fav }) => {
-                  const on = onList.has(food.id);
-                  return (
-                    <Chip
-                      key={food.id}
-                      label={food.name.length > 24 ? `${food.name.slice(0, 23).trimEnd()}…` : food.name}
-                      on={on}
-                      color="white"
-                      height={38}
-                      accessibilityLabel={on ? `${food.name}, added` : `Add ${food.name}, ${amountLabel(food, servings)}`}
-                      left={<Sticker id={stickerFor(food)} size={22} />}
-                      right={fav ? <Icon name="star" size={10} color={on ? A.ink : A.amber} strokeWidth={2.6} /> : undefined}
-                      onPress={() => {
-                        if (on) setExtras((xs) => xs.filter((x) => x.food.id !== food.id));
-                        else addExtra(food, servings);
-                      }}
-                    />
-                  );
-                })}
-              </ScrollView>
+              {(winH < 720 && !settingUsual ? [0] : [0, 2, 4]).map((i) => quickFoods.length > i && (
+                <View key={i} style={{ flexDirection: 'row', gap: SPACE.sm }}>
+                  {quickFoods.slice(i, i + 2).map(({ food, servings }) => { const on = onList.has(food.id); return (
+                    <Pressable key={food.id} onPress={() => { haptic('tick'); if (on) setExtras((xs) => xs.filter((x) => x.food.id !== food.id)); else addExtra(food, servings); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={on ? `${food.name}, added. Tap to take it off` : `Add ${food.name}, ${amountLabel(food, servings)}`} style={{ flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.card, borderWidth: on ? 2 : 1, borderColor: on ? A.amber : k.line }}>
+                      <Sticker id={stickerFor(food)} size={32} />
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ flex: 1, fontSize: SIZE.sm, lineHeight: 16, ...BOLD, color: k.white }}>{food.name.replace(/ \(.*\)$/, '')}</Text>
+                      {on ? <Icon name="check" size={14} color={A.amber} strokeWidth={3} /> : null}
+                    </Pressable>
+                  ); })}
+                  {quickFoods.length === i + 1 ? <View style={{ flex: 1 }} /> : null}
+                </View>
+              ))}
             </View>
           )}
 
@@ -585,7 +585,7 @@ export function QuickLogSheet({
           {items.length > 0 && (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{text.trim() ? 'We heard' : 'Adding'} · tap anything to fix</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>Tap to fix</Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{itemCount}</Text>
               </View>
               {items.map((x) => {
@@ -724,9 +724,7 @@ export function QuickLogSheet({
               )}
             </>
           )}
-          {/* The Eat home's next lesson, last and quiet (Learn families B, 12-05) */}
-          <FamilyLessonRow family="food" onLeave={onClose} />
-        </LiteSheet>
+        </QuadCard>
       )}
 
       {typeof panel === 'number' && (

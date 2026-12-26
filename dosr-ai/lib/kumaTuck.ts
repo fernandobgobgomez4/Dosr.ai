@@ -48,7 +48,19 @@ export function useKumaTucked(): boolean {
 }
 
 /** Call from a tab list's onScroll (any throttle). Cheap: it only starts an animation on the first event. */
+/** Tucked for as long as a Hand card is open. */
+let held = false;
+export function kumaHold(on: boolean) {
+  if (held === on) return;
+  held = on;
+  if (back) clearTimeout(back);
+  back = null;
+  setTucked(on);
+  kumaTuck.value = on ? withTiming(1, { duration: MOTION.duration.fast }) : withSpring(0, MOTION.spring.soft);
+}
+
 export function kumaScrolled() {
+  if (held) return;
   // The tour points at him (step 11) and re-measures while Home scrolls: he stays put while it runs.
   if (isTourEventsActive()) return;
   if (!tucked) {

@@ -17,8 +17,19 @@ import { useKit, BOLD } from '../nutrition/kit';
 import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { KeyboardRoom, SheetKeyboard } from '../SheetKeyboard';
 import { liteSheetMounted } from '../../lib/liteSheetOpen';
+import { QuadCard } from './QuadCard';
+import type { HandKey } from './TodayHand';
 
-export function LiteSheet({
+/** `card`: this logger is one of the Hand's four, so it opens as that card (QuadCard), not as a sheet. */
+export function LiteSheet({ card, ...props }: SheetProps & { card?: HandKey }) {
+  if (!card) return <Sheet {...props} />;
+  const { title, onClose, footer, above, overlay, scrollRef, children } = props;
+  return <QuadCard card={card} title={title} onClose={onClose} footer={footer} above={above} overlay={overlay} scrollRef={scrollRef}>{children}</QuadCard>;
+}
+
+type SheetProps = React.ComponentProps<typeof Sheet>;
+
+function Sheet({
   onClose,
   title,
   sub,

@@ -59,7 +59,8 @@ import { PillarArt } from '../components/onboarding/PillarArt';
 import { ShutterFinale, ShutterOpen, ShutterWatermark } from '../components/onboarding/Shutter';
 import { ShutterFill } from '../components/onboarding/ShutterFill';
 import { DosrLogo } from '../components/Brand';
-import { Pip, TodayHand, handColors, onPartColor, type HandKey, type HandPart } from '../components/home/TodayHand';
+import { quadClose } from '../components/home/QuadCard';
+import { Pip, PlayedCard, TodayHand, fromCard, handColors, onPartColor, type CardRect, type HandKey, type HandPart } from '../components/home/TodayHand';
 import { plateOf } from '../components/home/HandFaces';
 import { useTheme } from '../lib/ThemeContext';
 import { A, Btn, Chev, Sheet, SheetTitle, Tile, useOnAccent } from '../components/nutrition/kit';
@@ -828,7 +829,7 @@ export default function Onboarding() {
     // Food still offers "Fine-tune your meals". Targets they already have are left alone.
     setKeptAtSave(!!(foodPlan && planTargets) && !fresh && hadTargets);
     if (foodPlan && planTargets && (fresh || !hadTargets)) {
-      updatePersistentValue<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, localId), () => foodPlan, NUTRITION_DEFAULT_PLAN);
+      updatePersistentValue<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, localId), (p) => (fresh || !p.usuals ? foodPlan : { ...foodPlan, usuals: p.usuals }), NUTRITION_DEFAULT_PLAN);
       setNutritionGoals((g) => ({ ...g, cal: planTargets.cal, p: planTargets.p, c: planTargets.c, f: planTargets.f }));
     } else if (goalWeightKg != null) {
       // E23: the food plan's goal weight is the one source (Goals edits it, targets read it). A plan they
@@ -1696,6 +1697,7 @@ export default function Onboarding() {
           {title(name.trim() ? <>{name.trim()}, here&apos;s {em('your plan')}</> : <>Here&apos;s {em('your plan')}</>)}
         </Reveal>
         <TheDeal
+          onPlayRect={(part, rect) => setPlayed({ part, rect })}
           base={base} focus={focus} stack={shownStack} liftDays={shownLiftDays} firstKey={firstKey} weightKg={bodyDemo ? weightKg : null} avgWeight={!weight}
           direction={direction} planTargets={planTargets} metric={metric} promise={promise} avgBody={!!bodyDemo && avgBody}
           defaulted={defaulted} logged={firstLog === 'done' ? firstKey : null}
@@ -1762,11 +1764,12 @@ export default function Onboarding() {
     setLogSource('onboarding');
     track('onboarding_first_log_opened', { card: firstKey });
     // Signed out: note what the bucket already holds, so the claim carries only this run's log (C134).
-    const show = () => { opening.current = false; setFirstLog('open'); };
+    // It grows out of the card they're told to start with, as every log on Home does.
+    const show = () => fromCard(firstKey, () => { opening.current = false; setFirstLog('open'); });
     if (localId) show();
     else void markSignedOutRun().then(show, show);
   };
-  const closeFirstLog = (logged?: boolean) => {
+  const closeFirstLog = (logged?: boolean) => quadClose(() => {
     setTimeout(() => {
       setLogSource(null);
       const did = logged || latestCount.current > logCount.current;
@@ -1777,7 +1780,10 @@ export default function Onboarding() {
       }
       setFirstLog((f) => (did ? 'done' : f === 'open' ? '' : f));
     }, 60);
-  };
+  });
+  // The card they start with, where it sits on Your plan.
+  const [played, setPlayed] = useState<{ part: HandPart; rect: CardRect } | null>(null);
+  const playedCard = played?.part.key === firstKey ? <PlayedCard part={played.part} rect={played.rect} still /> : undefined;
   // Log Dose's save, as Home's (app/(tabs)/index.tsx handleDoseSaved): the dose, Stack 1's blank filled
   // with what they logged, the first-dose ring, then the Pro sheet at its beat. The amount is theirs.
   const saveFirstDose = (dose: Dose & { siteId?: string }) => {
@@ -1984,12 +1990,13 @@ export default function Onboarding() {
           protocols={protocols}
           onClose={() => closeFirstLog()}
           onSave={saveFirstDose}
+          above={playedCard}
           inFlow
         />
       )}
-      {firstLog === 'open' && firstKey === 'food' && <QuickLogSheet inFlow onClose={() => closeFirstLog()} />}
-      {firstLog === 'open' && firstKey === 'lift' && <LiftLogSheet compact startExerciseId={firstPlanLift(gymPlan) ?? undefined} onClose={() => closeFirstLog()} />}
-      {firstLog === 'open' && firstKey === 'water' && <WaterLite onClose={() => closeFirstLog()} pour={pour} />}
+      {firstLog === 'open' && firstKey === 'food' && <QuickLogSheet inFlow above={playedCard} onClose={() => closeFirstLog()} />}
+      {firstLog === 'open' && firstKey === 'lift' && <LiftLogSheet compact above={playedCard} startExerciseId={firstPlanLift(gymPlan) ?? undefined} onClose={() => closeFirstLog()} />}
+      {firstLog === 'open' && firstKey === 'water' && <WaterLite above={playedCard} onClose={() => closeFirstLog()} pour={pour} />}
       {saveOpen && (
         <SavePlanSheet
           onClose={() => {
@@ -2048,7 +2055,9 @@ function perMuscle(plan: GymPlan, days: number): number | null {
   return plan.split === 'custom' ? null : timesPerWeek(plan.split, days);
 }
 
-function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, direction, planTargets, metric, promise, avgBody, defaulted, logged }: {
+function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, direction, planTargets, metric, promise, avgBody, defaulted, logged, onPlayRect }: {
+  /** Where the card being opened sits, so its logger grows out of it. */
+  onPlayRect: (part: HandPart, rect: CardRect) => void;
   /** The card they just logged on Your plan (E3): it fills, and NEXT UP moves on. */
   logged?: HandKey | null;
   base: number;
@@ -2100,7 +2109,7 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
     {
       key: 'water', label: 'Water', n: 0, done: false, drop: 0, pips: 1, filled: 0, onTap: noop, onHold: noop,
       // In the water page's unit: oz as is, ml as litres to one decimal (as Home does).
-      goal: units === 'ml' ? Math.round(toUnit(water.goalRest, 'ml') / 100) / 10 : Math.round(water.goalRest),
+      goal: units === 'ml' ? Math.round(toUnit(water.goalOz, 'ml') / 100) / 10 : Math.round(water.goalOz),
     },
   ];
   // The logged card counts its log, as Home's card does.
@@ -2108,7 +2117,7 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
     const i = parts.findIndex((p) => p.key === logged);
     const p = parts[i];
     parts[i] = logged === 'water'
-      ? { ...p, n: units === 'ml' ? Math.round(toUnit(water.totalOz, 'ml') / 100) / 10 : Math.round(water.totalOz), drop: water.goalRest ? water.totalOz / water.goalRest : 0 }
+      ? { ...p, n: units === 'ml' ? Math.round(toUnit(water.totalOz, 'ml') / 100) / 10 : Math.round(water.totalOz), drop: water.goalOz ? water.totalOz / water.goalOz : 0 }
       : { ...p, n: 1, goal: Math.max(1, p.goal), filled: 1, ...(logged === 'dose' ? { done: true } : {}) };
   }
   const n0 = (n: number) => Math.round(n).toLocaleString();
@@ -2116,12 +2125,12 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
   const firstSet = liftFirst ? liftDayLifts.find((l) => l.exerciseId === liftFirst.id) : undefined;
   // C195 (his pick N, 12-20): one big number per card and the fewest words around it ("glance and done").
   // The why sheets hold the rest. Order is the Hand's, A K Q J.
-  const [waterNum, ...waterUnit] = fmtWater(water.goalRest, units).split(' ');
+  const [waterNum, ...waterUnit] = fmtWater(water.goalOz, units).split(' ');
   const tiles: Record<HandKey, [string, string]> = {
     dose: stack.length ? [String(stack.length), stack.length === 1 ? stack[0] : 'in your stack'] : ['—', 'No stack yet'],
     lift: lifts && days ? [String(days), 'lift days a week'] : ['—', 'No lift days yet'],
     food: food ? [n0(food.cal), `kcal · ${n0(food.p)} g protein`] : ['—', 'Set on Food'],
-    water: [waterNum, `${waterUnit.join(' ')} a day`],
+    water: [waterNum, `${waterUnit.join(' ')} ${water.goalOz !== water.goalRest ? 'today, a lift day' : 'a day'}`],
   };
 
   // The goal's name while the plan runs the goal's phase (also once it's saved, so the row doesn't
@@ -2191,7 +2200,7 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
   if (!autoWater) {
     // No weight yet (About you skipped) or a goal they set themselves: still say where the number comes from.
     why.water = {
-      title: `Why ${fmtWater(water.goalRest, units)}`,
+      title: `Why ${fmtWater(water.goalOz, units)}`,
       rows: water.plan.goalMode === 'manual'
         ? [['Set by you', 'on Water']]
         : [['Starting goal', fmtWater(water.goalRest, units)], ['Lift days', `+${fmtWater(water.auto.bonus, units)}`]],
@@ -2204,7 +2213,7 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
   }
   if (autoWater && weightKg !== null) {
     why.water = {
-      title: `Why ${fmtWater(water.goalRest, units)}`,
+      title: `Why ${fmtWater(water.goalOz, units)}`,
       rows: [
         [avgWeight ? 'Average weight' : 'Your weight', metric ? `${weightKg} kg` : `${Math.round(weightKg * LB_PER_KG)} lb`],
         [water.auto.capped ? 'Daily max' : metric ? '33 ml per kg' : '½ oz per lb', fmtWater(water.goalRest, units)],
@@ -2270,7 +2279,7 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
         </Reveal>
       )}
       <Later ms={base}>
-        <TodayHand parts={parts} day={0} lit={logged ? { key: deal[1], tag: 'NEXT UP', quietOthers: false } : { key: firstKey, tag: 'START HERE', quietOthers: false }} still />
+        <TodayHand parts={parts} day={0} lit={logged ? { key: deal[1], tag: 'NEXT UP', quietOthers: false } : { key: firstKey, tag: 'START HERE', quietOthers: false }} still onPlayRect={(k, rect) => { const part = parts.find((p) => p.key === k); if (part) onPlayRect(part, rect); }} />
       </Later>
       <View style={s.planGrid}>
         {HAND_ORDER.map((k, i) => {
