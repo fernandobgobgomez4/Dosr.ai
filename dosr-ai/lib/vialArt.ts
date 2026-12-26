@@ -31,6 +31,8 @@ const tones = (a: string) => ({ a, light: mixColor(a, '#f6f7f0', 0.32), dark: mi
 
 // ── The vial ────────────────────────────────────────────────────────────────
 /** The part of the drawing a vial fills: x, y, width, height. */
+/** Cools a cap away from the liquid's own colour. */
+export const CAP_STEEL = '#647b9c';
 export const VIAL_BOX = { x: 18, y: 10, w: 164, h: 336 };
 const JAR = 'M56 60H144V78C144 90 177 89 177 112V317Q177 340 155 341Q99 344 45 341Q23 340 23 317V112C23 90 56 91 56 78Z';
 const CAVITY = 'M32 112H168V314Q168 330 151 330.5Q100 333 49 330.5Q32 330 32 314Z';

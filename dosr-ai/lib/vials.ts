@@ -19,6 +19,18 @@ import { LIBRARY } from './compounds';
 export const RESTOCK_DAYS = 7;
 /** The standard use-by for a punctured multi-dose vial (USP <797>, via CDC): 28 days unless its label says otherwise. */
 export const MIXED_DAYS = 28;
+
+/** Whole days between two local days ("YYYY-MM-DD"), whatever the time is now. */
+export function daysBetween(from: string, to: string): number {
+  const at = (d: string) => { const [y, m, day] = d.split('-').map(Number); return Date.UTC(y, m - 1, day); };
+  return Math.max(0, Math.round((at(to) - at(from)) / 86_400_000));
+}
+/** An open vial that still holds doses past its 28 days at the pace it's used. */
+export function outlivesMix(v: Vial, today: string): boolean {
+  if (!v.opened || v.emptied || !(v.everyDays > 0)) return false;
+  const age = daysBetween(v.opened, today);
+  return age < MIXED_DAYS && age + (left(v) - 1) * v.everyDays >= MIXED_DAYS;
+}
 const HORIZON_DAYS = 366;
 
 export type Vial = {

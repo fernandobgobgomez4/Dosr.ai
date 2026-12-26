@@ -6,7 +6,7 @@ import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { ArtLift, artGround } from '../parts/PartArt';
 import { useTheme } from '../../lib/ThemeContext';
-import { DARK_PALETTE, fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { DARK_PALETTE, fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, onPartInk } from '../../lib/theme';
 import { useGymSetup, useLiftSessions, usePrefs } from '../../lib/AppDataContext';
 import { latestPr, summarise, trainingGrid, weekStreak } from '../../lib/liftStats';
 import { liftGains } from '../../lib/progress/gainsMath';
@@ -27,12 +27,12 @@ export function TrainingWall() {
   return (
     <View style={{ gap: SPACE.md }}>
       {streak > 1 ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.ink }}>{streak} weeks in a row</Text> : null}
-      <View accessible accessibilityLabel={`Last 12 weeks: ${grid.flat().filter((c) => c.level > 0).length} days trained`} style={{ flexDirection: 'row', gap: 5 }}>
-        <View style={{ width: 12, gap: 5 }}>
+      <View accessible accessibilityLabel={`Last 12 weeks: ${grid.flat().filter((c) => c.level > 0).length} days trained`} style={{ flexDirection: 'row', gap: SPACE.xs }}>
+        <View style={{ width: 12, gap: SPACE.xs }}>
           {DAYS.map((d, i) => <View key={i} style={{ flex: 1, justifyContent: 'center' }}><Text maxFontSizeMultiplier={1} style={{ fontSize: 10 /* own geometry: beside the squares */, fontFamily: fonts.semibold, color: colors.mutedHi }}>{d}</Text></View>)}
         </View>
         {grid.map((col, w) => (
-          <View key={w} style={{ flex: 1, gap: 5 }}>
+          <View key={w} style={{ flex: 1, gap: SPACE.xs }}>
             {col.map((c) => <View key={c.date} style={{ aspectRatio: 1, borderRadius: 6, backgroundColor: c.level < 0 ? 'transparent' : shade(c.level), borderWidth: c.today ? 2 : 0, borderColor: colors.ink }} />)}
           </View>
         ))}
@@ -74,7 +74,7 @@ export function LiftShelf({ onOpen, onAll }: { onOpen: (id: string) => void; onA
                 <ArtLift w={Math.round(tile * 0.62)} art={l.art} v={r.v} plates={r.plates} max={l.max} unit={unit} />
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: DARK_PALETTE.ink, marginTop: SPACE.xs }}>{r.v}</Text>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: DARK_PALETTE.text }}>{l.name}</Text>
-                {l.id === pr ? <View style={{ position: 'absolute', top: SPACE.sm, left: SPACE.sm, backgroundColor: red, borderRadius: RADIUS.sm, paddingHorizontal: SPACE.sm, paddingVertical: 2 }}><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: '#fff' }}>New best</Text></View> : null}
+                {l.id === pr ? <View style={{ position: 'absolute', top: SPACE.sm, left: SPACE.sm, backgroundColor: red, borderRadius: RADIUS.sm, paddingHorizontal: SPACE.sm, paddingVertical: 2 }}><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.extrabold, color: onPartInk(red) }}>New best</Text></View> : null}
               </Pressable>
             );
           })}

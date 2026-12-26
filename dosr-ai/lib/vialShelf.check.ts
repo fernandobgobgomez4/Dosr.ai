@@ -1,6 +1,6 @@
 // Checks for lib/vialShelf.ts. Run: npx sucrase-node lib/vialShelf.check.ts. Not shipped.
 import { EMPTY_SHELF, mergeShelf, reviveShelf, shelfKey, stampVials, trimShelf, type Shelf } from './vialShelf';
-import type { Vial } from './vials';
+import { daysBetween, outlivesMix, type Vial } from './vials';
 
 let fails = 0;
 const ok = (cond: boolean, msg: string) => { if (!cond) { fails++; console.log('FAIL', msg); } else console.log('ok  ', msg); };
@@ -33,5 +33,9 @@ ok(shelfKey(s({ gone: { b: 1, a: 2 } })) === shelfKey(s({ gone: { a: 2, b: 1 } }
   const m = mergeShelf(s({ vials: [v('a', { mod: 7 })], mixes: [{ name: 'M', vialSize: '1', vialUnit: 'mg', bac: '1', dose: '1', doseUnit: 'mg' }] }), s({ vials: [v('b')] }));
   ok(shelfKey(mergeShelf(m, m)) === shelfKey(m), 'joining twice changes nothing');
 }
+ok(daysBetween('2026-12-26', '2026-12-26') === 0 && daysBetween('2026-12-26', '2026-12-27') === 1 && daysBetween('2026-10-31', '2026-11-02') === 2, 'a vial opened today is 0 days old, all day, and across a clock change');
+ok(outlivesMix(v('a', { opened: '2026-12-26', per: 25, everyDays: 7 }), '2026-12-26'), '25 weekly doses go past day 28');
+ok(!outlivesMix(v('a', { opened: '2026-12-26', per: 4, everyDays: 7 }), '2026-12-26') && outlivesMix(v('a', { opened: '2026-12-26', per: 5, everyDays: 7 }), '2026-12-26'), '4 weekly doses fit in 28 days, the 5th does not');
+ok(!outlivesMix(v('a', { opened: null, per: 25, everyDays: 7 }), '2026-12-26'), 'a sealed vial has no clock');
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);

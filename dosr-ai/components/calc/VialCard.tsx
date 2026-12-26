@@ -3,7 +3,7 @@
 // Everything else waits in two rows that open in place: water + the working, and the syringe in your hand.
 // Powder, Liquid, Blend and the Dose card all use this one card; the sums are lib/vialMath.ts.
 import React, { useId, useMemo, useRef, useState } from 'react';
-import { Text, View, type TextInput } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { Pressable } from '../Pressable';
@@ -20,7 +20,7 @@ import { usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { SYRINGES, fmtReading, markName, syringeOf, withMarks, type SyringeSpec } from '../../lib/syringes';
 import { doseUnitFor, plain, solveVial, vialSteps, waterChoices, type Field, type VialAnswer, type VialInputs } from '../../lib/vialMath';
-import { SYRINGE_ZERO, scaleLength, scaleNumbers, syringeBody, syringePlunger, vialArt } from '../../lib/vialArt';
+import { CAP_STEEL, SYRINGE_ZERO, scaleLength, scaleNumbers, syringeBody, syringePlunger, vialArt } from '../../lib/vialArt';
 
 /** The syringe the user holds, and its marks. Remembered per account; `key` keeps Powder's and Liquid's own picks. */
 export function useSyringe(key: 'reconSyringe' | 'premixSyringe') {
@@ -54,7 +54,7 @@ function Drawing({ q, spec, a }: { q: VialInputs; spec: SyringeSpec; a: VialAnsw
   const wet = q.form === 'liquid' || water > 0;
   const holds = [3, 5, 10, 20, 30].find((v) => water <= v) ?? water;
   const level = q.form === 'liquid' ? 0.85 : water > 0 ? Math.max(0.12, water / holds) : 0;
-  const vial = useMemo(() => vialArt({ tint, level, sealed: !wet, powder: !wet, cap: mixColor(tint, '#647b9c', 0.6) }), [tint, level, wet]);
+  const vial = useMemo(() => vialArt({ tint, level, sealed: !wet, powder: !wet, cap: mixColor(tint, CAP_STEEL, 0.6) }), [tint, level, wet]);
   const body = useMemo(() => syringeBody(spec, tint), [spec, tint]);
   const plunger = useMemo(() => syringePlunger(spec, tint, shown ? a.frac : 0, shown), [spec, tint, shown, a.frac]);
 
@@ -90,7 +90,8 @@ function Drawing({ q, spec, a }: { q: VialInputs; spec: SyringeSpec; a: VialAnsw
   );
 }
 
-type BoxProps = { label: string; value: string; unit: string; units?: string[]; onUnit?: (u: string) => void; onChange: (v: string) => void; optional?: boolean; flex: number; input: React.RefObject<TextInput | null> };
+type BoxRef = React.ComponentRef<typeof AppTextInput>;
+type BoxProps = { label: string; value: string; unit: string; units?: string[]; onUnit?: (u: string) => void; onChange: (v: string) => void; optional?: boolean; flex: number; input: React.RefObject<BoxRef | null> };
 function Box({ label, value, unit, units, onUnit, onChange, optional, flex, input }: BoxProps) {
   const { colors } = useTheme();
   const can = !!units && units.length > 1 && !!onUnit;
@@ -267,9 +268,9 @@ export function VialCard({ q, patch, syr, amountLabel, doseLabel = 'Dose', amoun
   const { colors } = useTheme();
   const { spec } = syr;
   const [open, setOpen] = useState<'mix' | 'syringe' | null>(null);
-  const amount = useRef<TextInput>(null);
-  const volume = useRef<TextInput>(null);
-  const dose = useRef<TextInput>(null);
+  const amount = useRef<BoxRef>(null);
+  const volume = useRef<BoxRef>(null);
+  const dose = useRef<BoxRef>(null);
   const powder = q.form === 'powder';
   const a = solveVial(q, spec);
   const waters = powder ? waterChoices(q, spec) : [];

@@ -25,12 +25,12 @@ import { undoable } from '../lib/dialogs';
 import { useDoses, useStack } from '../lib/AppDataContext';
 import { useRecordDose } from '../lib/useRecordDose';
 import { useVials } from '../lib/useVials';
-import { parseLocalDate } from '../lib/dates';
-import { MIXED_DAYS, drawOrder, left, routeOf, runway, shelfCompounds, storageOf, upcomingDoseDays, type Runway, type Vial } from '../lib/vials';
+import { localDateStr, parseLocalDate } from '../lib/dates';
+import { MIXED_DAYS, daysBetween, drawOrder, left, outlivesMix, routeOf, runway, shelfCompounds, storageOf, upcomingDoseDays, type Runway, type Vial } from '../lib/vials';
 import { useOnAccent } from './nutrition/kit';
 
 const fmtDay = (day: string) => parseLocalDate(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-const daysAgo = (day: string) => Math.max(0, Math.round((Date.now() - parseLocalDate(day).getTime()) / 86_400_000));
+const daysAgo = (day: string) => daysBetween(day, localDateStr());
 
 // The short forms people write on vials: "Testosterone Cypionate" -> TEST CYP.
 const ABBR: Record<string, string> = {
@@ -438,7 +438,7 @@ function VialSheet({
                 <Text style={{ ...TYPE.rowSub, color: colors.mutedHi, marginTop: 2 }}>
                   {vial.label}
                   {vial.bac ? ` · ${vial.bac} mL BAC` : ''} ·{' '}
-                  {sealed ? 'sealed spare' : `opened ${fmtDay(vial.opened!)} · ${daysAgo(vial.opened!)}d ago`}
+                  {sealed ? 'sealed spare' : `opened ${fmtDay(vial.opened!)} · ${daysAgo(vial.opened!) ? `${daysAgo(vial.opened!)}d ago` : 'today'}`}
                 </Text>
               </View>
               <View style={{ borderWidth: 1, borderColor: pill.c, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.sm, paddingVertical: SPACE.xs }}>
@@ -515,7 +515,7 @@ function VialSheet({
                 <Text style={{ ...TYPE.caption, color: daysAgo(vial.opened!) >= MIXED_DAYS ? colors.amber : colors.mutedHi, flex: 1 }}>
                   {daysAgo(vial.opened!) >= MIXED_DAYS
                     ? `${vial.form === 'powder' ? 'Mixed' : 'Opened'} ${daysAgo(vial.opened!)} days ago. The standard rule for a punctured vial is ${MIXED_DAYS} days unless its label says otherwise.`
-                    : `Day ${daysAgo(vial.opened!) + 1} of ${MIXED_DAYS} since ${vial.form === 'powder' ? 'mixing' : 'opening'}. Some compounds go bad sooner, so follow your label.`}
+                    : `Day ${daysAgo(vial.opened!) + 1} of ${MIXED_DAYS} since ${vial.form === 'powder' ? 'mixing' : 'opening'}. Some compounds go bad sooner, so follow your label.${outlivesMix(vial, localDateStr()) ? ` At your pace, ${left(vial) === 1 ? 'the last dose falls' : 'some doses fall'} after day ${MIXED_DAYS}.` : ''}`}
                 </Text>
               </View>
             )}
