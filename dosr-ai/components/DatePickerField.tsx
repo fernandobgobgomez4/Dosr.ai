@@ -16,6 +16,7 @@ import { haptic } from '../lib/haptics';
 import { fonts, RADIUS, SIZE, SPACE } from '../lib/theme';
 import { localDateStr, shiftDays } from '../lib/dates';
 import { Icon } from './Icon';
+import { useOnAccent } from './nutrition/kit';
 
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -65,6 +66,7 @@ export function DatePickerField({
   onOpen?: () => void;
 }) {
   const { colors } = useTheme();
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const [open, setOpen] = useState(false);
   const sel = parseYmd(value);
   const [shown, setShown] = useState<{ y: number; m: number }>({ y: sel.y, m: sel.m });
@@ -210,7 +212,7 @@ export function DatePickerField({
                     fontSize: 12.5, // own geometry: day number in a fixed 1/7 cell
                     fontWeight: isSel || isToday ? '800' : '600',
                     fontFamily: isSel || isToday ? fonts.extrabold : fonts.semibold,
-                    color: isSel ? '#000' : isToday ? colors.em : colors.text,
+                    color: isSel ? onAccent : isToday ? colors.em : colors.text,
                   }}
                 >
                   {d}
