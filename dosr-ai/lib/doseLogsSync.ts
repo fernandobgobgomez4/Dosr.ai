@@ -13,7 +13,6 @@
 //   id      → local_id        peptide → peptide    amount → amount
 //   unit    → unit            dose    → dose        date   → log_date
 //   time    → log_time        route   → route       notes  → notes
-import { supabase } from './supabase';
 import { pushChanged, readAll } from './syncRows';
 import type { Dose } from './streak';
 import { pingReferralsAfterDoseSync } from './referrals';

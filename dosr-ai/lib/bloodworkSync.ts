@@ -8,8 +8,7 @@
 // A draw's `values` (marker id → numeric result) rides along as jsonb. Numeric
 // local ids (Date.now()) → merge by id on pull. Replace-all on push; pull
 // returns null on a genuine error so the caller SKIPS pushing (never wipes).
-import { supabase } from './supabase';
-import { pushChanged } from './syncRows';
+import { pushChanged, readAll } from './syncRows';
 import type { BloodworkDraw } from '../components/BloodworkUploadSheet';
 import type { MarkerMeta } from './bloodworkPanels';
 
@@ -51,10 +50,7 @@ function reviveValues(v: unknown): Record<string, number> {
 }
 
 export async function pullBloodworkDraws(userId: string): Promise<BloodworkDraw[] | null> {
-  const { data, error } = await supabase
-    .from('bloodwork_draws')
-    .select('*')
-    .eq('user_id', userId);
+  const { data, error } = await readAll('bloodwork_draws', userId);
   if (error) {
     console.warn('[bloodworkSync] pull failed:', error.message);
     return null;

@@ -12,21 +12,23 @@ export type Page = (after: string | null) => PromiseLike<{ data: unknown; error:
 const oldestFirst = (rows: PageRow[]) => {
   const at = (r: PageRow) => String(r.created_at ?? '');
   const lid = (r: PageRow) => String(r.local_id ?? '');
-  return rows.sort((a, b) => at(a).localeCompare(at(b)) || lid(a).localeCompare(lid(b), undefined, { numeric: true }));
+  return rows.sort((a, b) => {
+    const x = at(a), y = at(b);
+    return x < y ? -1 : x > y ? 1 : lid(a).localeCompare(lid(b), undefined, { numeric: true });
+  });
 };
 
 export async function readPages(page: Page): Promise<{ data: PageRow[]; error: null } | { data: null; error: Err }> {
   const out: PageRow[] = [];
   let after: string | null = null;
-  let total: number | null = null;
   for (;;) {
     const { data, error, count } = await page(after);
     if (error) return { data: null, error };
     const rows = (data ?? []) as PageRow[];
-    if (after === null) total = count ?? null;
     out.push(...rows);
-    // No count: read until a page comes back empty.
-    if (!rows.length || (total !== null && out.length >= total)) return { data: oldestFirst(out), error: null };
+    // The count may only end it on page 1. Later it is stale (another phone can add rows meanwhile), so past
+    // page 1 the only proof of the end is an empty page.
+    if (!rows.length || (after === null && count != null && rows.length >= count)) return { data: oldestFirst(out), error: null };
     const last = rows[rows.length - 1].id;
     if (last == null || String(last) === after) return { data: null, error: { message: 'cannot page without an id' } };
     after = String(last);

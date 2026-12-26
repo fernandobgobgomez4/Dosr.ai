@@ -23,7 +23,7 @@ const server = (n: number, cap: number, opts: { count?: boolean; failAt?: number
   return { page, pages: () => pages };
 };
 const main = async () => {
-  for (const [n, want] of [[0, 1], [7, 1], [1000, 1], [1001, 2], [2500, 3]]) {
+  for (const [n, want] of [[0, 1], [7, 1], [1000, 1], [1001, 3], [2000, 3], [2500, 4]]) {
     const s = server(n, 1000);
     const r = await readPages(s.page);
     is(`${n} rows all come back`, new Set(r.data?.map((x) => x.id)).size, n);
@@ -35,6 +35,12 @@ const main = async () => {
   is('an error on page 2 gives nothing, not half', [bad.data, bad.error?.message], [null, 'offline']);
   const del = await readPages(server(2500, 1000, { between: (rows, p) => (p === 1 ? rows.slice(5) : rows) }).page);
   is('rows deleted meanwhile skip nothing', del.data?.length, 2500);
+  // Another phone adds rows (ids are random, so some land in pages still to come).
+  for (const n of [1995, 2000, 2995]) {
+    const add = await readPages(server(n, 1000, { between: (rows, p) => (p === 1 ? [...rows, ...Array.from({ length: 10 }, (_, i) => ({ id: `001500_${i}` }))].sort((a, b) => (a.id < b.id ? -1 : 1)) : rows) }).page);
+    const got = new Set(add.data?.map((x) => x.id));
+    is(`${n} rows + 10 added mid-read: none of the old ones missed`, Array.from({ length: n }, (_, i) => id(i)).filter((x) => !got.has(x)).length, 0);
+  }
   const mixed: Page = async () => ({ data: [{ id: 'a', created_at: '2', local_id: 'log_3' }, { id: 'b', created_at: '1', local_id: 'log_10' }, { id: 'c', created_at: '1', local_id: 'log_9' }], error: null, count: 3 });
   is('rows come back oldest first', (await readPages(mixed)).data?.map((r) => r.id), ['c', 'b', 'a']);
   console.log(failed ? `${failed} FAILED` : 'lib/readAll.check.ts: all passed');

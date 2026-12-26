@@ -129,7 +129,7 @@ export async function pushLiftSessions(userId: string, sessions: LiftSession[], 
 
 // ── Custom exercises ──────────────────────────────────────────────────────────
 export async function pullCustomExercises(userId: string): Promise<CustomExercise[] | null> {
-  const { data, error } = await supabase.from('custom_exercises').select('*').eq('user_id', userId);
+  const { data, error } = await readAll('custom_exercises', userId);
   if (error) {
     console.warn('[progressSync] exercises pull failed:', error.message);
     return null;
