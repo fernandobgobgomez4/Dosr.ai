@@ -1414,8 +1414,8 @@ export default function SymptomsScreen() {
         {tab === 'symptoms' && (
           <View style={{ gap: SPACE.md }}>
             {/* Action bar */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACE.md }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={kicker}>My symptoms</Text>
             <Text style={{ fontSize: SIZE.sm, color: colors.text, fontFamily: fonts.medium, marginTop: 2, fontWeight: '500' }}>
               {entries.length === 0 ? "Track how you're feeling" : `${last7.length} logged this week`}

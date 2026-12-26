@@ -72,7 +72,7 @@ if (code.length) {
 
 // 2b. Logic checks: plain-node scripts on mocked data, same answer every run. A FAIL line blocks.
 // (navigation = goTab's branch choice, sweep 11-29 #1; interactions = the safety lines, sweep #2.)
-const CHECKS = ['lib/navigation.check.ts', 'lib/interactions.check.ts', 'lib/theme.check.ts', 'lib/activation.check.ts', 'lib/readAll.check.ts'];
+const CHECKS = ['lib/navigation.check.ts', 'lib/interactions.check.ts', 'lib/theme.check.ts', 'lib/activation.check.ts', 'lib/readAll.check.ts', 'lib/gymPlan.check.ts'];
 for (const f of CHECKS) {
   if (!existsSync(f)) fail(`GATE ERROR: check script ${f} missing`);
   const r = spawnSync('npx', ['sucrase-node', f], { encoding: 'utf8', shell: true, maxBuffer: 64 << 20 });

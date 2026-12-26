@@ -142,7 +142,7 @@ function stepsFor(direction: GoalDirection | null, doses: boolean, stackLen: num
 const order = (s: Step) => ALL_STEPS.indexOf(s);
 
 // Counted from the catalog and the 3D export, so they never drift (C4 #36).
-const LIFT_COUNT = LIFT_EXERCISES.length;
+const LIFT_COUNT = LIFT_EXERCISES.filter((e) => e.id !== 'cardio_other').length; // the Library's own count
 const LIFT_3D_COUNT = LIFT_EXERCISES.filter((e) => liftAnim(e.id)).length;
 const DAYS_QUIP = [
   '', 'Once is a start.', "Twice a week works. There's a lesson on it.", 'Three days. Classic.',
@@ -159,7 +159,7 @@ const DAY_PRESETS: { id: DaysPick; l: string; days: number[] | null }[] = [
   { id: 'pick', l: 'Pick days', days: null },
   { id: 'none', l: 'None yet', days: [] },
 ];
-const PRESET_SUB: Partial<Record<DaysPick, string>> = { '3': 'Mon, Wed and Fri', '4': 'Mon, Tue, Thu and Fri', '5': 'Monday to Friday', none: 'No lift plan yet. Add days any time in Gym Mode.' };
+const PRESET_SUB: Partial<Record<DaysPick, string>> = { '3': 'Mon, Wed and Fri.', '4': 'Mon, Tue, Thu and Fri.', '5': 'Monday to Friday.', none: 'No lift plan yet. Add days any time in Gym Mode.' };
 const sameDays = (a: number[], b: number[]) => a.length === b.length && a.every((d, i) => d === b[i]);
 /** Which preset these days are, for a restored draft. */
 function presetOf(days: number[]): DaysPick {
@@ -2429,7 +2429,7 @@ const s = StyleSheet.create({
   // Your plan's four cards (C195): 2 by 2, tinted like the Hand's waiting cards (C183), tall enough to
   // fill the screen down to Kuma. Every card with a "why" is a tap target well past 44 pt.
   planGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginTop: SPACE.sm },
-  planCell: { width: '48.6%' /* own geometry: two columns either side of the 8 gap */ },
+  planCell: { width: '48.5%' /* own geometry: two columns either side of the 8 gap, down to a 320 phone */ },
   planTile: { minHeight: 148 /* own geometry: fills to Kuma on a 390 phone */, borderRadius: RADIUS.md, padding: SPACE.md, gap: SPACE.xs },
   planHead: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs },
   planRank: { fontSize: SIZE.md, fontFamily: fonts.black },

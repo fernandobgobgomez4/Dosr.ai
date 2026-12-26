@@ -414,21 +414,6 @@ export default function HomeScreen() {
     ((next && [...LIBRARY, ...(customCompounds || [])].find((c) => c.name === next.compound)) as { route?: string } | undefined)?.route || 'SubQ';
   const { site: nextSiteForLog } = useNextSite(next?.compound, nextRoute);
   const dayName = new Date().toLocaleDateString(undefined, { weekday: 'long' });
-  const line = cameWithoutCompounds
-    ? profile.focus[0] === 'lift'
-      ? liftSessions.some((x) => x.date === localDateStr() && !x.cardio) ? 'Lift logged. Nice.' : "Let's get a lift in."
-      : "Let's eat on pace today."
-    : noStack
-    ? "Let's set up your first stack."
-    : next
-      ? `${next.compound} is next.`
-      : scheduled.length > 0
-        ? 'All doses done. Nice.'
-        : unscheduled
-          ? unschedFirst ? `${unschedFirst.compound} is in your stack.` : 'Set how often in Compounds.'
-          : !inFirstWeek && profile.focus.length > 0 && !profile.focus.includes('food')
-            ? 'Rest day.'
-            : 'Rest day. Eat and drink to plan.';
   const kicker = { ...TYPE.kicker, color: colors.mutedHi };
 
   const goStacks = () => {
@@ -674,6 +659,28 @@ export default function HomeScreen() {
   // Today is an off weekday in their gym plan (one rule in useGymToday, shared by the K card and
   // the Today line). Not while the first-week guide is asking a lifter for their first lift.
   const liftRest = gymToday.rest && !(showGuide && !firstLogDone && firstKey === 'lift');
+  // The headline, by the K card's own rule (E1): a lift is asked for when the card or the first-week guide
+  // asks for one, not on a rest day nor with no lift days picked; food only if they came for food.
+  const liftedToday = liftSessions.some((x) => x.date === todayStr && !x.cardio);
+  const liftDue = (showGuide && !firstLogDone && firstKey === 'lift') || !(liftRest || noLiftPlan);
+  const liftLine = profile.focus.includes('lift') || liftSessions.length > 0 ? (liftedToday ? 'Lift logged. Nice.' : liftDue ? "Let's get a lift in." : null) : null;
+  const line = cameWithoutCompounds
+    ? profile.focus[0] !== 'lift' ? "Let's eat on pace today."
+      : liftLine ? liftLine
+      : profile.focus.includes('food') ? "Let's eat on pace today."
+      : liftRest ? 'Rest day.' : 'Log a lift any time.'
+    : noStack
+    ? "Let's set up your first stack."
+    : next
+      ? `${next.compound} is next.`
+      : scheduled.length > 0
+        ? 'All doses done. Nice.'
+        : unscheduled
+          ? unschedFirst ? `${unschedFirst.compound} is in your stack.` : 'Set how often in Compounds.'
+          : liftLine ? liftLine // no dose due, but it's a lift day
+          : !inFirstWeek && profile.focus.length > 0 && !profile.focus.includes('food')
+            ? 'Rest day.'
+            : 'Rest day. Eat and drink to plan.';
   // The Ace stays in the hand whenever there's a stack (Alex 1.0.5: it vanished the day after a
   // shot, so a weekly user lost the one-tap way in). Nothing due today = a "Rest" card, goal 0,
   // that still opens Log Dose and never blocks the Royal hand.

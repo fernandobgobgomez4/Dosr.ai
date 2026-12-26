@@ -859,7 +859,7 @@ function CtaFoot({ colors, tone, label, note, onPress, disabled, busy, children 
 type ProRow = { icon: IconName; title: string; line: string; lit?: boolean; suit?: HandKey };
 
 const PILLAR_LABEL: Record<Pillar, string> = { lift: 'Lifting', food: 'Nutrition', cmpd: 'Compounds' };
-const DIRECTION_LABEL: Record<GoalDirection, string> = { fat: 'Lose fat', muscle: 'Build muscle', both: 'Both', maintain: 'Maintain' };
+const DIRECTION_LABEL: Record<GoalDirection, string> = { fat: 'Lose fat', muscle: 'Build muscle', both: 'Recomp', maintain: 'Maintain' };
 const PHASE_LABEL: Record<Phase, string> = { cut: 'Cut', maintain: 'Maintain', leanbulk: 'Lean bulk', bulk: 'Bulk', recomp: 'Recomp' };
 const KG_TO_LB = 2.20462;
 

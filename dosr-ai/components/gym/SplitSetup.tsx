@@ -14,16 +14,19 @@ import { haptic } from '../../lib/haptics';
 import { track } from '../../lib/analytics';
 import { useGymSetup } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES } from '../../lib/lifts';
-import { BEST_FIT, DAY_NAME, DEFAULT_DAYS, SPLITS, liftsFor, splitWhy, type GymPlan, type SplitKey } from '../../lib/gymPlan';
+import { BEST_FIT, DAY_NAME, DEFAULT_DAYS, SPLITS, applyPending, liftsFor, splitWhy, weekStrip, withSplit, type DayKey, type GymPlan, type SplitKey } from '../../lib/gymPlan';
 import { gymState, useGymLive } from '../../lib/gymSession';
+import { localDateStr } from '../../lib/dates';
 
 const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 type Fixed = Exclude<SplitKey, 'custom'>;
 
-function weekOf(split: SplitKey, days: boolean[]) {
-  const seq = split === 'custom' ? [] : SPLITS[split].seq;
-  let n = 0;
-  return days.map((on) => (on && seq.length ? seq[n++ % seq.length] : null));
+/** The week as the Lifts card will show it once saved (E1): mid-workout the split waits, then starts fresh. */
+function weekOf(plan: GymPlan, split: SplitKey, days: boolean[], live: DayKey | null) {
+  const saved = live
+    ? { ...applyPending({ ...plan, pending: { split, days } }), lastWorkout: { date: localDateStr(), day: live, lifts: [], done: [] } }
+    : withSplit(plan, split, days);
+  return weekStrip(saved).map((d) => (d === 'rest' ? null : d));
 }
 
 export function SplitSetupSheet({ inline, enter, onClose }: { inline?: boolean; enter?: boolean; onClose: () => void }) {
@@ -50,7 +53,7 @@ export function SplitSetupSheet({ inline, enter, onClose }: { inline?: boolean; 
     setGymPlan((p: GymPlan) =>
       live
         ? { ...p, pending: { split, days }, updatedAt: new Date().toISOString() }
-        : { ...p, split, days, daysChosen: true, lastDone: p.split === split ? p.lastDone : null, pending: null, updatedAt: new Date().toISOString() },
+        : withSplit(p, split, days),
     );
     track('gym_mode', { action: 'split_saved' });
     onClose();
@@ -162,7 +165,7 @@ function StepDays({ count, days, onToggle }: { count: number; days: boolean[]; o
 function StepReview({ split, days, live }: { split: Fixed; days: boolean[]; live: boolean }) {
   const { colors } = useTheme();
   const { gymPlan } = useGymSetup();
-  const week = weekOf(split, days);
+  const week = weekOf(gymPlan, split, days, live ? gymState().workout?.day ?? null : null);
   const name = (id: string) => LIFT_EXERCISES.find((e) => e.id === id)?.l ?? id;
   return (
     <>
