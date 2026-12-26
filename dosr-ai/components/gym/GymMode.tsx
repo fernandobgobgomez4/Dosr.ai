@@ -1317,9 +1317,10 @@ export function useGymToday() {
     : ended
       ? ended.done
       : lifts.filter((id) => liftSessions.some((s) => s.date === ds && s.exerciseId === id));
-  // An off weekday is a rest day (Fernando 12-03), unless a workout runs or ran today or a plan lift is logged. The day stays
+  // An off weekday is a rest day (Fernando 12-03), unless a workout runs or ran today. One lift logged on it
+  // is a bonus and the day stays a rest day (Home's K card shows it 1 of 1, as Your plan does). `day` stays
   // the next one in order, so Gym Mode can still start it from the K card.
-  const rest = !w && !ended && doneIds.length === 0 && isRestDay(gymPlan, today);
+  const rest = !w && !ended && isRestDay(gymPlan, today);
   return { day, rest, live: !!w, endedToday: !!ended, lifts, doneIds, currentLift: w?.currentLift, currentSet: w ? w.currentSet : -1, setsOf: w?.setsOf ?? 0, doneSets: w?.doneSets ?? 0, totalSets: w?.totalSets ?? 0 };
 }
 
