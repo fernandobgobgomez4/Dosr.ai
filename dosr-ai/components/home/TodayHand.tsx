@@ -19,7 +19,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { QuadAway } from './quadMotion';
-import { KumaHead, KumaTip, kumaRoom, useKumaLean } from './KumaLean';
+import { KUMA_TIP, KumaHead, KumaTip, kumaRoom, useKumaLean } from './KumaLean';
 import { sprung } from '../../lib/motionAnims';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -234,7 +234,7 @@ type CardProps = {
 };
 
 /** c, r = its cell; top = the top of the Hand; grid = the Hand is two by two (Home). */
-export type CardRect = { x: number; y: number; w: number; h: number; c?: number; r?: number; top?: number; grid?: boolean };
+export type CardRect = { x: number; y: number; w: number; h: number; c?: number; r?: number; top?: number; grid?: boolean; /** Tipped by Kuma, degrees. */ rot?: number };
 
 /** The cards on screen that open a logger, by key: a button elsewhere ("Log food" on Next up) opens the same card. */
 const reach = new Map<HandKey, ((then: () => void) => void)[]>(); // newest last: Your plan can sit over Home
@@ -253,7 +253,13 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
     const node = selfRef.current;
     if (!node || !onPlayRect) return then();
     node.measureInWindow((x, y, mw, mh) => {
-      if (onPlayRect(part.key, { x, y, w: mw || w, h: mh || h }, then) !== true) then();
+      // Tipped (Kuma leans on it), what's measured is the box around the card: keep its middle, use its own size.
+      const k = lit ? LIT_SCALE : 1;
+      const bw = mw || w * k;
+      const bh = mh || h * k;
+      const cw = tilt ? bw : w * k;
+      const ch = tilt ? bh : h * k;
+      if (onPlayRect(part.key, { x: x + (bw - cw) / 2, y: y + (bh - ch) / 2, w: cw, h: ch }, then) !== true) then();
     });
   };
   const reachable = !!onPlayRect;
@@ -719,7 +725,7 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
                 playing={active === p.key}
                 dimmed={active != null && active !== p.key}
                 pulseN={pulse?.key === p.key ? pulse.n : 0}
-                onPlayRect={onPlayRect && ((key, rect, then) => onPlayRect(key, cellRect(rect, i), then))}
+                onPlayRect={onPlayRect && ((key, rect, then) => onPlayRect(key, { ...cellRect(rect, i), ...(grid && kumaOut && i === kumaCell ? { rot: KUMA_TIP * (i % 2 ? -1 : 1) } : null) }, then))}
                 litTag={i === litIndex && lit ? lit.tag : null}
                 quiet={!!lit?.quietOthers && litIndex >= 0 && i !== litIndex}
                 still={still || intro}

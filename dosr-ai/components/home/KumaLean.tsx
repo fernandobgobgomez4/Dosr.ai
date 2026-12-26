@@ -111,12 +111,14 @@ export function useKumaLean(on: boolean, happyN: number): Lean {
   return { out, hop };
 }
 
+/** How far, in degrees. */
+export const KUMA_TIP = 1.3;
 /** The card he's holding tips toward its other side as he pulls himself out. */
 export function KumaTip({ lean, side, children }: { lean: Lean; side: 1 | -1; children: React.ReactNode }) {
   const style = useAnimatedStyle(() => {
     const t = Math.max(0, lean.out.value - 0.4) / 0.6;
     const q = 1 - Math.min(1, quadP.value * 3);
-    return { transform: [{ translateX: -4 * side * t * q }, { rotate: `${-1.3 * side * t * q}deg` }] };
+    return { transform: [{ translateX: -4 * side * t * q }, { rotate: `${-KUMA_TIP * side * t * q}deg` }] };
   });
   return <Animated.View style={[{ transformOrigin: '50% 100%' }, style]}>{children}</Animated.View>;
 }

@@ -184,6 +184,7 @@ function useShell({ rect, frame, H, typing, p, ready }: { rect?: CardRect; frame
   const sy = T.h ? c.h / T.h : 1;
   const tx = c.x + c.w / 2 - (T.x + T.w / 2);
   const ty = c.y + c.h / 2 - (T.y + T.h / 2);
+  const rot = rect?.rot ?? 0; // the card Kuma leans on straightens as it grows, and tips back as it lands
   const cardR = r ? Math.max(8, Math.round(c.w * 0.12)) : RADIUS.sheet;
   const shell = useAnimatedStyle(() => {
     const v = p.value;
@@ -192,9 +193,9 @@ function useShell({ rect, frame, H, typing, p, ready }: { rect?: CardRect; frame
       opacity: ready ? 1 : 0,
       borderRadius: interpolate(v, [0, 1], [cardR, RADIUS.sheet], Extrapolation.CLAMP) / Math.min(1, k),
       borderWidth: 1.5 / Math.min(1, k),
-      transform: [{ translateX: interpolate(v, [0, 1], [tx, 0]) }, { translateY: interpolate(v, [0, 1], [ty, 0]) }, { scaleX: k }, { scaleY: interpolate(v, [0, 1], [sy, 1]) }],
+      transform: [{ translateX: interpolate(v, [0, 1], [tx, 0]) }, { translateY: interpolate(v, [0, 1], [ty, 0]) }, { rotate: `${interpolate(v, [0, 1], [rot, 0], Extrapolation.CLAMP)}deg` }, { scaleX: k }, { scaleY: interpolate(v, [0, 1], [sy, 1]) }],
     };
-  }, [ready, sx, sy, tx, ty, cardR]);
+  }, [ready, sx, sy, tx, ty, cardR, rot]);
   return { T, r, sx, sy, over, shell };
 }
 
