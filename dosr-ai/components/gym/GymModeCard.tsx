@@ -36,11 +36,11 @@ export function GymModeCard() {
   const { gymPlan, setGymPlan } = useGymSetup();
   const { all, start, addLift } = useGymActions();
   const liveDay = useGymSelector(selLiveDay);
-  const week = weekStrip(gymPlan);
   // Re-derived when the day turns (midnight, or back to the front on a new day), so an app left
   // open overnight doesn't keep highlighting yesterday (C2 #34).
   const today = useToday();
   const todayIdx = (parseLocalDate(today).getDay() + 6) % 7;
+  const week = weekStrip(gymPlan, parseLocalDate(today), liveDay);
   const [sel, setSel] = useState(todayIdx);
   const prevToday = useRef(todayIdx);
   useEffect(() => {

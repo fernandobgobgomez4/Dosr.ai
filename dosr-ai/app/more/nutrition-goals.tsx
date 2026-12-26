@@ -117,7 +117,7 @@ export default function NutritionGoalsScreen() {
   };
 
   const section = (title: string, right?: React.ReactNode) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.sm }}>
       {/* Glossary (E12): a section named after a term underlines it until learned */}
       <LearnText style={{ fontSize: SIZE.sm, ...BOLD, color: k.white }} terms={GOAL_TERMS}>{title}</LearnText>
       {typeof right === 'string' ? <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>{right}</Text> : right}

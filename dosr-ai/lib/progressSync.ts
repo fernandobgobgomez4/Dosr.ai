@@ -17,7 +17,7 @@
 // pull returns null on a genuine error (network / RLS / missing table) so the
 // caller SKIPS pushing and never wipes the cloud.
 import { supabase } from './supabase';
-import { pushChanged, swapRows } from './syncRows';
+import { pushChanged, swapRows, readAll } from './syncRows';
 import { uploadImage } from './storageUploads';
 import type { WeightEntry, LiftSession, CustomExercise, LiftSet, ProgressPhoto } from './lifts';
 import { reviveCardio } from './cardio';
@@ -42,10 +42,7 @@ async function hasSourceCol(): Promise<boolean> {
 }
 
 export async function pullWeights(userId: string): Promise<WeightEntry[] | null> {
-  const { data, error } = await supabase
-    .from('weight_entries')
-    .select('*')
-    .eq('user_id', userId);
+  const { data, error } = await readAll('weight_entries', userId);
   if (error) {
     console.warn('[progressSync] weights pull failed:', error.message);
     return null;
@@ -91,7 +88,7 @@ function reviveSets(v: unknown): LiftSet[] {
 }
 
 export async function pullLiftSessions(userId: string): Promise<LiftSession[] | null> {
-  const { data, error } = await supabase.from('lift_sessions').select('*').eq('user_id', userId);
+  const { data, error } = await readAll('lift_sessions', userId);
   if (error) {
     console.warn('[progressSync] lifts pull failed:', error.message);
     return null;
@@ -132,7 +129,7 @@ export async function pushLiftSessions(userId: string, sessions: LiftSession[], 
 
 // ── Custom exercises ──────────────────────────────────────────────────────────
 export async function pullCustomExercises(userId: string): Promise<CustomExercise[] | null> {
-  const { data, error } = await supabase.from('custom_exercises').select('*').eq('user_id', userId);
+  const { data, error } = await readAll('custom_exercises', userId);
   if (error) {
     console.warn('[progressSync] exercises pull failed:', error.message);
     return null;

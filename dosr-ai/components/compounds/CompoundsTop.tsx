@@ -72,8 +72,13 @@ export function CompoundsTop({ next, vials }: { next: { day: string; compound: s
     () => scheduled.filter((s) => doses.filter((d) => d.date === today && d.peptide.toLowerCase() === s.compound.toLowerCase()).length >= (s.perDay ?? 1)).length,
     [scheduled, doses, today],
   );
-  const allDone = scheduled.length > 0 && doneN >= scheduled.length;
-  const kicker = allDone ? 'All done today' : scheduled.length ? 'Due today' : 'Rest day';
+  // As Home's A card: nothing due but a dose logged today reads 1/1, and a stack with no schedule isn't resting unless another dose is coming (E1).
+  const loose = scheduled.length === 0 && doses.some((d) => d.date === today);
+  const allDone = loose || (scheduled.length > 0 && doneN >= scheduled.length);
+  const n = loose ? 1 : doneN;
+  const goal = loose ? 1 : scheduled.length;
+  const noSchedule = protocols.some((p) => p.items.some((it) => it.freq === ''));
+  const kicker = allDone ? 'All done today' : scheduled.length ? 'Due today' : noSchedule && !next ? 'No schedule set' : 'Rest day';
   const when = next ? (next.day === today ? 'today' : parseLocalDate(next.day).toLocaleDateString(undefined, { weekday: 'short' })) : '';
   // The next compound's own route (as Home reads it); only SubQ and IM take a spot on the body.
   const route =
@@ -98,7 +103,7 @@ export function CompoundsTop({ next, vials }: { next: { day: string; compound: s
     <>
       <View
         accessible
-        accessibilityLabel={`${kicker}. ${doneN} of ${scheduled.length} doses.${next ? ` Next ${next.compound} ${when}${site ? `, ${site.name}` : ''}.` : ''}${vial ? ` ${left} ${left === 1 ? 'dose' : 'doses'} left in the vial.` : ''}`}
+        accessibilityLabel={`${kicker}. ${n} of ${goal} doses.${next ? ` Next ${next.compound} ${when}${site ? `, ${site.name}` : ''}.` : ''}${vial ? ` ${left} ${left === 1 ? 'dose' : 'doses'} left in the vial.` : ''}`}
         style={{ borderRadius: RADIUS.lg, borderWidth: 1.5, borderColor: dose, backgroundColor: kit.card, paddingVertical: SPACE.xl, paddingHorizontal: 44 /* own geometry: clears the corner indices */ }}
       >
         <View pointerEvents="none" style={{ position: 'absolute', left: 7, top: 7, right: 7, bottom: 7, borderWidth: 1, borderColor: `${dose}4d`, borderRadius: RADIUS.md }} />
@@ -107,8 +112,8 @@ export function CompoundsTop({ next, vials }: { next: { day: string; compound: s
         <View style={{ alignItems: 'center', gap: SPACE.xs }}>
           <Text style={{ ...TYPE.kicker, color: dose }} numberOfLines={1}>{kicker}</Text>
           <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.mono, fontSize: 56 /* own geometry: the card's hero numeral */, lineHeight: 64, color: kit.white, letterSpacing: -2 }}>
-            {doneN}
-            <Text style={{ fontSize: SIZE.xl, letterSpacing: 0, color: A.muted }}>/{scheduled.length}</Text>
+            {n}
+            <Text style={{ fontSize: SIZE.xl, letterSpacing: 0, color: A.muted }}>/{goal}</Text>
           </Text>
           <Text style={{ ...TYPE.kicker, fontSize: SIZE.sm, letterSpacing: 1.6, color: dose }} numberOfLines={1}>
             {next ? `Dose · next ${next.compound} ${when}` : 'Dose'}

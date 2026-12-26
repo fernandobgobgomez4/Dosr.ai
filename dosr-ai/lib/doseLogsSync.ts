@@ -13,8 +13,7 @@
 //   id      → local_id        peptide → peptide    amount → amount
 //   unit    → unit            dose    → dose        date   → log_date
 //   time    → log_time        route   → route       notes  → notes
-import { supabase } from './supabase';
-import { pushChanged } from './syncRows';
+import { pushChanged, readAll } from './syncRows';
 import type { Dose } from './streak';
 import { pingReferralsAfterDoseSync } from './referrals';
 
@@ -28,10 +27,7 @@ const opt = (v: unknown): string | undefined => (typeof v === 'string' && v ? v 
 // array after a failed read would otherwise wipe the cloud. An empty array []
 // means the read succeeded and the user simply has no rows.
 export async function pullDoseLogs(userId: string): Promise<Dose[] | null> {
-  const { data, error } = await supabase
-    .from('dose_logs')
-    .select('*')
-    .eq('user_id', userId);
+  const { data, error } = await readAll('dose_logs', userId);
   if (error) {
     console.warn('[doseLogsSync] pull failed:', error.message);
     return null;

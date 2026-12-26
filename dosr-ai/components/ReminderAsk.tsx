@@ -13,6 +13,7 @@ import { useSheetComing } from '../lib/sheetComing';
 import { trackHabit } from '../lib/habitEvents';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Modal, Text, View } from 'react-native';
+import { usePathname } from 'expo-router';
 import { useKumaWearing } from './KumaCloset';
 import { outfitArt } from '../lib/kumaArt';
 import { Pressable } from './Pressable';
@@ -25,6 +26,7 @@ import { useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { isTourEventsActive } from '../lib/tourEvents';
+import { useTourFlags } from '../lib/tourFlags';
 import { requestNotificationPermission, takePaywallGrant } from '../lib/notifications';
 import { useCelebrate } from './Celebration';
 import { AnchorChips } from './AnchorChips';
@@ -91,6 +93,8 @@ const ASK: Record<AskKind, { title: string; after: (days: string | null, lessons
 // Long enough for the log toast and a first-dose paywall to have started.
 const AFTER_LOG_MS = 4200;
 
+const BEFORE_APP = ['/onboarding', '/disclaimer', '/sign-in', '/sign-up', '/verify-email', '/auth-callback', '/forgot-password', '/reset-password'];
+
 const hhmm = (d: Date) => {
   const m = Math.round((d.getHours() * 60 + d.getMinutes()) / 30) * 30;
   const h = Math.floor(m / 60) % 24;
@@ -136,7 +140,11 @@ export function ReminderAsk() {
   const liteOpen = useLiteSheetOpen();
   // A Pro sheet on its way (held first-dose / onboarding offer) wins too: iOS won't stack a second Modal.
   const sheetComing = useSheetComing();
-  const covered = paywallVisible || welcomeVisible || gymBusy || liteOpen || sheetComing;
+  // Before the app itself (a first log on Your plan, then Keep your plan, also a Modal) and during the
+  // tour it waits too, and asks a few seconds after they're through (E1).
+  const beforeApp = BEFORE_APP.includes(usePathname());
+  const { active: touring } = useTourFlags();
+  const covered = paywallVisible || welcomeVisible || gymBusy || liteOpen || sheetComing || beforeApp || touring;
   const coveredRef = useRef(covered);
   coveredRef.current = covered;
 

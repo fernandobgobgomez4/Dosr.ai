@@ -258,6 +258,14 @@ const HIDDEN_ROUTES = [
   '/more/assistant',
   // Action bars pinned at the bottom right, where he sits ("Fill the rest", the lift page's cues).
   '/more/lift-guide',
+  // Food's pinned action bars (Plan, Drop in a recipe, Fill today): he sat on the main button (E1).
+  '/more/fill',
+  '/more/grocery',
+  '/more/pantry',
+  '/more/plan-week',
+  '/more/recipe',
+  '/more/recipes',
+  '/more/week',
   // Never on the Social feed (mascot spec). While social is off that route renders Learn,
   // where he belongs, so it is only hidden when the feed is on.
   ...(SOCIAL_ENABLED ? ['/social'] : []),
