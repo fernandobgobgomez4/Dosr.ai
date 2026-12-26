@@ -1,4 +1,4 @@
-// Settings' account half: who you are (the first row) and the last group: data and privacy, tutorial,
+// Settings' account half: who you are (the name card) and the Account card: privacy, export, tutorial,
 // feedback, sign out, delete account, with their sheets. This was the You page until build 55
 // (Fernando 12-26: You and Settings are one page, called Settings).
 import React, { useEffect, useRef, useState } from 'react';
@@ -22,6 +22,7 @@ import { exitToSignIn } from '../../lib/navigation';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useTheme } from '../../lib/ThemeContext';
+import { CARD_DEPTH } from '../../lib/depth';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useAppData, useFoodLogs, useLiftSessions, useDoses, useStack, useBodyLogs, useGymSetup, useFoodSetup } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
@@ -34,13 +35,11 @@ import { dropLocalSession } from '../../lib/localSession';
 import { Icon } from '../Icon';
 import { EditProfileModal } from './EditProfileSheet';
 import { Group, SettingRow } from './Rows';
-import { DosrLogo, DosrWordmark } from '../Brand';
+import { DosrWordmark } from '../Brand';
 import { useTour } from '../TourOverlay';
-import { SOCIAL_ENABLED } from '../../lib/featureFlags';
 import { signOutSocial } from '../../lib/socialAuth';
 import { stopNotificationsForSignOut } from '../../lib/reminderSettings';
 import { forgetPushToken } from '../../lib/pushToken';
-import { useTakenHandle } from '../../lib/profileSync';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { EMPTY_WATER_DAY, WATER_KEYS, type WaterDay, type WaterHistory, type WaterPlan } from '../../lib/water';
 import type { BPEntry } from '../../lib/bloodPressure';
@@ -160,12 +159,10 @@ async function signOutThisPhone(): Promise<void> {
   if (token) void supabase.auth.admin.signOut(token).catch(() => undefined);
 }
 
-/** Who you are: photo, name, plan. Opens the edit sheet. */
-export function ProfileRow() {
+/** The name card: photo, name, plan. A tap edits; `children` is the one Pro button at its right. */
+export function ProfileCard({ plan, children }: { plan: string; children?: React.ReactNode }) {
   const { colors } = useTheme();
-  const { userName, nickname, bio, profilePic, username, usernameLastChanged, setUsername, setNickname, setBio, setProfilePic, setUsernameLastChanged } = useAppData();
-  const { userId } = useLocalUserId();
-  const { isPaid, isPro } = useRevenueCat();
+  const { userName, nickname, profilePic, setNickname, setProfilePic } = useAppData();
   const [showEdit, setShowEdit] = useState(false);
   const displayName = nickname || userName || 'Friend';
   const initials = displayName
@@ -174,48 +171,42 @@ export function ProfileRow() {
     .join('')
     .substring(0, 2)
     .toUpperCase();
-  // A handle the cloud refused isn't theirs: don't show it as if it were (C9 #7).
-  const refusedHandle = useTakenHandle(userId);
-  const handleAt = username && username !== refusedHandle ? `@${username}` : '@set_your_handle';
   return (
     <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md, backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg }}>
         <Pressable
           onPress={() => { haptic('light'); setShowEdit(true); }}
           accessibilityRole="button"
-          accessibilityLabel={`${displayName}. Edit photo and name`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.xs }}
+          accessibilityLabel={`${displayName}, ${plan}. Edit photo and name`}
+          style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}
         >
-          {profilePic ? (
-            <SignedImage path={profilePic} contentFit="cover" style={{ width: 48, height: 48, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: colors.emLine }} />
-          ) : (
-            <View style={{ width: 48, height: 48, borderRadius: RADIUS.pill, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, alignItems: 'center', justifyContent: 'center' }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.em }}>{initials}</Text>
+          <View>
+            {profilePic ? (
+              <SignedImage path={profilePic} contentFit="cover" style={{ width: 52, height: 52, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: colors.emLine }} />
+            ) : (
+              <View style={{ width: 52, height: 52, borderRadius: RADIUS.pill, backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, alignItems: 'center', justifyContent: 'center' }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.em }}>{initials}</Text>
+              </View>
+            )}
+            <View style={{ position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, borderRadius: RADIUS.pill, backgroundColor: colors.sub, borderWidth: 2, borderColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="edit" size={9} color={colors.ink} strokeWidth={2.4} />
             </View>
-          )}
+          </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.3 }}>{displayName}</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 1 }}>
-              {SOCIAL_ENABLED ? `${handleAt} · ` : ''}{isPaid ? 'DOSR-AI Pro' : isPro ? 'Pro free week' : 'Free plan'}
-            </Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.medium, color: colors.mutedHi, marginTop: 1 }}>{plan}</Text>
           </View>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.em }}>Edit</Text>
         </Pressable>
+        {children}
+      </View>
       <EditProfileModal
         visible={showEdit}
         onClose={() => setShowEdit(false)}
-        initialUsername={username}
+        fallbackName={displayName}
         initialNickname={nickname}
-        initialBio={bio}
         initialProfilePic={profilePic}
-        usernameLastChanged={usernameLastChanged}
-        userId={userId}
         onSave={(data) => {
-          if (data.usernameChanged) {
-            setUsername(data.username);
-            setUsernameLastChanged(Date.now());
-          }
           setNickname(data.nickname);
-          setBio(data.bio);
           setProfilePic(data.profilePic);
           setShowEdit(false);
         }}
@@ -224,7 +215,7 @@ export function ProfileRow() {
   );
 }
 
-/** Data and privacy, tutorial, feedback, sign out, delete account, and the version line. */
+/** One card: closed it's the word Account; a tap opens privacy, export, tutorial, feedback, sign out and delete in place. */
 export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, from an unsaved account's sign-out warning. */ onSaveFirst: () => void }) {
   const tutorial = useTour();
   const { colors } = useTheme();
@@ -251,19 +242,13 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   // E6 / C110: an anonymous account ("Not now" on Save your plan) is warned before it signs out.
   const anon = useIsAnonymous();
+  const [accountOpen, setAccountOpen] = useState(false);
   const [dataOpen, setDataOpen] = useState(false); // Y1: Your data opens in place
   // The sheet stays up while the sign-out runs, and a second tap does nothing (S1).
   const [signingOut, setSigningOut] = useState(false);
   const signingOutRef = useRef(false);
   const [authProvider, setAuthProvider] = useState<string | null>(null);
-  const [exportBusy, setExportBusy] = useState<'csv' | 'json' | null>(null);
-
-  // Quote a CSV field — wrap in quotes when it has commas, quotes, or newlines;
-  // double-up embedded quotes per RFC 4180.
-  const csvCell = (v: unknown): string => {
-    const s = v == null ? '' : String(v);
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
+  const [exportBusy, setExportBusy] = useState(false);
 
   // The export is the whole health log in plain text: write it to the cache (not backed up) and
   // remove it once the share sheet is done with it (C9 #11).
@@ -284,56 +269,13 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
     }
   };
 
-  const exportProtocolsCsv = async () => {
-    if (!isPro) {
-      promptUpgrade();
-      return;
-    }
-    if (exportBusy) return;
-    setExportBusy('csv');
-    try {
-      haptic('medium');
-      const header = [
-        'stack_name', 'stack_weeks', 'compound', 'dose', 'frequency', 'start_date', 'end_date', 'titration',
-      ];
-      const rows: string[] = [header.join(',')];
-      for (const p of protocols || []) {
-        const items = Array.isArray(p.items) ? p.items : [];
-        if (items.length === 0) {
-          rows.push([p.name, p.weeks ?? '', '', '', '', '', '', ''].map(csvCell).join(','));
-          continue;
-        }
-        for (const it of items) {
-          rows.push(
-            [
-              p.name,
-              p.weeks ?? '',
-              it.compound,
-              it.dose,
-              typeof it.freq === 'string' ? it.freq : JSON.stringify(it.freq),
-              it.startDate ?? '',
-              it.endDate ?? '',
-              it.titration ?? '',
-            ].map(csvCell).join(','),
-          );
-        }
-      }
-      const stamp = localDateStr();
-      await shareFile(`dosrai_protocols_${stamp}.csv`, rows.join('\n'), 'text/csv');
-    } catch {
-      notice({ title: "Export didn't finish", body: 'Nothing was lost: your data is still on this phone. Try again, and if it keeps failing, restart the app.', icon: 'upload', warn: true, action: { label: 'Try again', onPress: () => void exportProtocolsCsv() } });
-    } finally {
-      setExportBusy(null);
-    }
-  };
-
   const exportLogsJson = async () => {
     if (!isPro) {
       promptUpgrade();
       return;
     }
     if (exportBusy) return;
-    setExportBusy('json');
+    setExportBusy(true);
     try {
       haptic('medium');
       const [waterPlan, waterDay, waterHistory, aasPhase, nutritionPlan, onboardingProfile, kitchen, siteRotation, bpEntries, checkins, bodyMeasures, vials] = await Promise.all([
@@ -398,7 +340,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
     } catch {
       notice({ title: "Export didn't finish", body: 'Nothing was lost: your data is still on this phone. Try again, and if it keeps failing, restart the app.', icon: 'upload', warn: true, action: { label: 'Try again', onPress: () => void exportLogsJson() } });
     } finally {
-      setExportBusy(null);
+      setExportBusy(false);
     }
   };
 
@@ -570,9 +512,10 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
 
   return (
     <>
-        <Group title="Account">
-          <SettingRow title="Data and privacy" value={dataOpen ? undefined : 'Export'} open={dataOpen} onPress={() => { haptic('light'); setDataOpen((o) => !o); }} />
-          {dataOpen && (
+        <Group>
+          <SettingRow title="Account" open={accountOpen} onPress={() => { haptic('light'); setAccountOpen((o) => !o); }} />
+          {accountOpen && <SettingRow title="Privacy" open={dataOpen} onPress={() => { haptic('light'); setDataOpen((o) => !o); }} />}
+          {accountOpen && dataOpen && (
             <View style={{ paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, gap: SPACE.sm }}>
               {/* The privacy promise (competitor research #6, 11-03). Every line here must stay true: rows
                   are owner-only (RLS, audited 11-03), there are no ad/tracking SDKs, AI features go to
@@ -585,32 +528,18 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
               ))}
             </View>
           )}
-          {dataOpen && <SettingRow title="Privacy policy" onPress={() => { haptic('light'); void Linking.openURL(PRIVACY_URL); }} />}
-          {dataOpen && <SettingRow title="Export stacks" value={exportBusy === 'csv' ? 'Preparing…' : 'CSV'} onPress={() => void exportProtocolsCsv()} />}
-          {dataOpen && <SettingRow title="Export everything" value={exportBusy === 'json' ? 'Preparing…' : 'JSON'} onPress={() => void exportLogsJson()} />}
-          <SettingRow title="Retake tutorial" onPress={() => tutorial.start()} />
-          <SettingRow title="Send feedback" onPress={() => void sendFeedback()} />
-          <SettingRow title="Sign out" danger onPress={() => { haptic('light'); setShowSignOutConfirm(true); }} />
-          <SettingRow title="Delete account" danger onPress={() => { haptic('light'); setDeleteConfirmText(''); setDeleteAccountVisible(true); }} />
+          {accountOpen && dataOpen && <SettingRow title="Privacy policy" onPress={() => { haptic('light'); void Linking.openURL(PRIVACY_URL); }} />}
+          {accountOpen && <SettingRow title="Export my data" value={exportBusy ? 'Preparing…' : undefined} onPress={() => void exportLogsJson()} />}
+          {accountOpen && <SettingRow title="Retake tutorial" onPress={() => tutorial.start()} />}
+          {accountOpen && <SettingRow title="Send feedback" onPress={() => void sendFeedback()} />}
+          {accountOpen && <SettingRow title="Sign out" danger onPress={() => { haptic('light'); setShowSignOutConfirm(true); }} />}
+          {accountOpen && <SettingRow title="Delete account" danger onPress={() => { haptic('light'); setDeleteConfirmText(''); setDeleteAccountVisible(true); }} />}
         </Group>
 
-        {/* Brand footer */}
-        <View style={{ alignItems: 'center', paddingBottom: SPACE.xs, gap: SPACE.sm }}>
-          <DosrLogo size={28} accent={colors.em} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-            <DosrWordmark size={11} color={colors.muted} accent={colors.em} />
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-              style={{
-                fontSize: SIZE.xs,
-                fontFamily: fonts.bold,
-                color: colors.muted,
-                letterSpacing: 1.33,
-                fontWeight: '700',
-              }}
-            >
-              · {APP_VERSION_LABEL}
-            </Text>
-          </View>
+        {/* The version, for support. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm }}>
+          <DosrWordmark size={11} color={colors.muted} accent={colors.em} />
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.medium, color: colors.muted }}>· {APP_VERSION_LABEL}</Text>
         </View>
 
       {/* Delete account sheet — irreversible. Requires typing DELETE to enable

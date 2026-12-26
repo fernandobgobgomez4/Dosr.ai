@@ -1,19 +1,19 @@
-// Settings: the one page for you and the app (build 55, Fernando 12-26: You + Settings in one, far less
-// text). Who you are, Pro, then short rows in four groups. A row says its name and carries its control;
-// nothing explains itself in a paragraph. The account half lives in components/settings/Account.tsx.
-import { trackHabit } from '../../lib/habitEvents';
+// Settings: the one page for you and the app (build 55, Fernando 12-26: You + Settings in one, as little
+// to read as possible). The name card with the Pro button, all six accents, then a tile per setting and
+// one Account card (components/settings/). No headings, no paragraphs.
 import { track } from '../../lib/analytics';
 import { isUntouched } from '../../lib/gymPlan';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
-import { AccentDot, accentRows } from '../../components/AccentDot';
+import { AccentDot } from '../../components/AccentDot';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
-import { ACCENTS, PICKABLE_ACCENTS, PICKABLE_THEMES, THEMES, fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, type AccentKey, type ThemeKey } from '../../lib/theme';
-import { AccountGroup, ProfileRow } from '../../components/settings/Account';
+import { PICKABLE_ACCENTS, PICKABLE_THEMES, THEMES, fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, type AccentKey, type ThemeKey } from '../../lib/theme';
+import { AccountGroup, ProfileCard } from '../../components/settings/Account';
 import { Choice, Group, SettingRow } from '../../components/settings/Rows';
+import { SettingTile, TileRow } from '../../components/settings/Tiles';
 import { InviteCard } from '../../components/InviteCard';
 import { SaveProgressSheet, usePendingSaveEmail } from '../../components/SaveProgressSheet';
 import { useIsAnonymous } from '../../lib/anonAuth';
@@ -27,9 +27,11 @@ import { Icon } from '../../components/Icon';
 import { ENTITLEMENT_ID, useRevenueCat } from '../../lib/RevenueCatContext';
 import { trialEndDay } from '../../lib/proTrial';
 import { usePanda } from '../../components/Panda';
+import { useOnAccent } from '../../components/nutrition/kit';
+import { CARD_DEPTH } from '../../lib/depth';
 import { Toggle } from '../../components/Toggle';
+import { label12 } from '../../components/ReminderAsk';
 import { TimePickerField } from '../../components/TimePickerField';
-import { AnchorChips } from '../../components/AnchorChips';
 import { useWater } from '../../lib/water';
 import {
   requestNotificationPermission,
@@ -40,11 +42,6 @@ import {
 } from '../../lib/notifications';
 import { NOTIFICATIONS_OFF, useReminderSetting } from '../../lib/reminderSettings';
 import { useLocalUserId } from '../../lib/localUserId';
-
-const UNITS = [
-  { id: 'imperial', l: 'lb · in' },
-  { id: 'metric', l: 'kg · cm' },
-];
 
 // Lifting level (E22): the same three answers onboarding asks. Sets where NEW lifts start and which
 // template lifts an unedited day serves (lib/startLoad.ts, gymPlan.templateFor). Logged sets, history
@@ -69,7 +66,10 @@ export default function SettingsScreen() {
       live = false;
     };
   }, []);
-  const [accentOpen, setAccentOpen] = useState(false);
+  const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
+  // One tile's panel is open at a time, under its own row.
+  const [panel, setPanel] = useState<'level' | 'reminders' | 'health' | null>(null);
+  const toggle = (p: 'level' | 'reminders' | 'health') => setPanel((o) => (o === p ? null : p));
   const anon = useIsAnonymous();
   const [saveEmail] = usePendingSaveEmail();
   const [saveOpen, setSaveOpen] = useState(false);
@@ -112,8 +112,6 @@ export default function SettingsScreen() {
   const { userId: rid, hydrated: ridReady } = useLocalUserId();
   const [reminderEnabled, setReminderEnabled] = useReminderSetting('reminderEnabled', rid, ridReady);
   const [reminderTime, setReminderTime] = useReminderSetting('reminderTime', rid, ridReady);
-  // Habit layer: what the reminder is tied to ("after breakfast"); ReminderRearm re-plans on change.
-  const [reminderAnchor, setReminderAnchor] = useReminderSetting('reminderAnchor', rid, ridReady);
   const { setPlan: setWaterPlan } = useWater();
   // Weekly blood-pressure reminder: anyone can turn it on (his call 11-03); Sundays 9:00.
   const [bpReminder, setBpReminder] = useReminderSetting('bpReminder', rid, ridReady);
@@ -173,6 +171,25 @@ export default function SettingsScreen() {
 
   const handleTimeChange = (newTime: string) => setReminderTime(newTime);
 
+  const metric = unitSystem === 'metric';
+  const sounds = panda?.sounds ?? true;
+  // One switch for his two old ones (12-26): no tips, and he stays still. Either old one set shows as
+  // quiet; nothing saved changes until they tap, and then both go together.
+  const quiet = !mascotChatter || !!panda?.calm;
+  const paidTrial = customerInfo?.entitlements.active[ENTITLEMENT_ID]?.periodType === 'TRIAL';
+  const planLine = isPaid ? (paidTrial ? 'Pro · free trial' : 'DOSR-AI Pro') : trial ? `Pro free until ${trialEndDay(trial)}` : isPro ? 'DOSR-AI Pro' : 'Free plan';
+  const manageSubscription = () => {
+    haptic('light');
+    // RevenueCat's managementURL (the store that sold it), else this platform's subscriptions page.
+    const fallback = Platform.OS === 'ios'
+      ? 'https://apps.apple.com/account/subscriptions'
+      : 'https://play.google.com/store/account/subscriptions?package=com.dosrai.app';
+    const url = customerInfo?.managementURL || fallback;
+    Linking.openURL(url).catch(() => {
+      if (url !== fallback) Linking.openURL(fallback).catch(() => {});
+    });
+  };
+
   return (
     // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -197,7 +214,24 @@ export default function SettingsScreen() {
           <View style={{ width: 36 /* own geometry: balances the back button */ }} />
         </View>
 
-        <ProfileRow />
+        <ProfileCard plan={planLine}>
+          {/* Pro: the always-available way to the plans (and Restore, on the plans step), or to manage one.
+              Withheld until entitlementsKnown, so a paying user never sees an upsell flash on a cold start. */}
+          {entitlementsKnown && (
+            <Pressable
+              onPress={isPaid ? manageSubscription : () => {
+                haptic('light');
+                if (trial) presentPaywall('default', { placement: 'trial_row' });
+                else presentPaywall();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={isPaid ? 'Manage subscription' : trial ? `Keep Pro. Free until ${trialEndDay(trial)}, no payment set up. See plans` : 'Get Pro'}
+              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: SPACE.lg, borderRadius: RADIUS.md, backgroundColor: isPaid ? colors.sub : colors.em }}
+            >
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.extrabold, color: isPaid ? colors.ink : onAccent }}>{isPaid ? 'Manage' : trial ? 'Keep Pro' : 'Get Pro'}</Text>
+            </Pressable>
+          )}
+        </ProfileCard>
 
         {/* E6 / C110: an anonymous account's save, or the password still to set after the email link. */}
         {(anon || !!saveEmail) && (
@@ -209,169 +243,127 @@ export default function SettingsScreen() {
         {/* Invite friends (11-08). Hidden for now (C39). */}
         {INVITES_ENABLED && <InviteCard delay={30} />}
 
-        {/* Pro: the always-available way to the plans (and Restore, on the plans step), or to manage one.
-            Withheld until entitlementsKnown, so a paying user never sees an upsell flash on a cold start. */}
-        {entitlementsKnown && (
-          <Group>
-            {isPaid ? (
-              <SettingRow
-                title="Manage subscription"
-                value={customerInfo?.entitlements.active[ENTITLEMENT_ID]?.periodType === 'TRIAL' ? 'Free trial' : undefined}
-                onPress={() => {
-                  haptic('light');
-                  // RevenueCat's managementURL (the store that sold it), else this platform's subscriptions page.
-                  const fallback = Platform.OS === 'ios'
-                    ? 'https://apps.apple.com/account/subscriptions'
-                    : 'https://play.google.com/store/account/subscriptions?package=com.dosrai.app';
-                  const url = customerInfo?.managementURL || fallback;
-                  Linking.openURL(url).catch(() => {
-                    if (url !== fallback) Linking.openURL(fallback).catch(() => {});
-                  });
-                }}
-              />
-            ) : trial ? (
-              // The reverse trial (D20): nothing to cancel, so no Manage; a tap opens the plans.
-              <SettingRow
-                strong
-                title={`Pro free · ${trial.daysLeft} ${trial.daysLeft === 1 ? 'day' : 'days'} left`}
-                sub={`Ends ${trialEndDay(trial)}. No payment set up.`}
-                onPress={() => {
-                  haptic('light');
-                  presentPaywall('default', { placement: 'trial_row' });
-                }}
-              />
-            ) : (
-              <SettingRow strong title="Upgrade to Pro" onPress={() => { haptic('light'); presentPaywall(); }} />
-            )}
-          </Group>
-        )}
+        {/* Every accent, always in view (Fernando 12-26: "visually see the accents"). */}
+        <View accessibilityLabel="Accent colour" style={{ flexDirection: 'row', paddingHorizontal: SPACE.xs, backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg }}>
+          {(PICKABLE_ACCENTS as readonly AccentKey[]).map((k) => (
+            <AccentDot key={k} bare accentKey={k} sel={accentKey === k} onPick={pickAccent} />
+          ))}
+        </View>
 
-        <Group title="App">
-          <SettingRow wrap title="Units">
-            <Choice
+        <View style={{ gap: SPACE.sm }}>
+          <TileRow>
+            <SettingTile
+              icon="ruler"
               label="Units"
-              options={UNITS}
-              value={unitSystem}
-              onChange={(id) => {
-                haptic('light');
-                setUnitSystem(id);
+              value={metric ? 'kg · cm' : 'lb · in'}
+              onPress={() => {
+                setUnitSystem(metric ? 'imperial' : 'metric');
                 // Water keeps its own unit; the app-wide switch carries it along (queue #11).
                 // Water is stored in oz either way, so only the display unit changes.
-                setWaterPlan((p) => ({ ...p, units: id === 'metric' ? 'ml' : 'oz' }));
+                setWaterPlan((p) => ({ ...p, units: metric ? 'oz' : 'ml' }));
               }}
             />
-          </SettingRow>
-          <SettingRow wrap title="Lifting level">
-            <Choice
-              label="Lifting level"
-              options={LEVELS}
-              value={gymPlan.level}
-              onChange={(id) => {
-                if (gymPlan.level === id) return;
-                haptic('light');
-                // An untouched (default or onboarding-seeded) plan keeps its stamp: a fresh one would beat the
-                // cloud copy and drop old plans' rest days (gymPlan isUntouched / hasRestDays). The push is
-                // content-based, so the level still syncs.
-                setGymPlan((p) => ({ ...p, level: id, updatedAt: isUntouched(p) ? p.updatedAt : new Date().toISOString() }));
-                track('gym_mode', { action: 'level_set', level: id });
+            <SettingTile icon="contrast" label="Look" value={themeKey === 'dark' ? 'Dark' : THEMES[themeKey].name} onPress={() => pickTheme(PICKABLE_THEMES[(PICKABLE_THEMES.indexOf(themeKey) + 1) % PICKABLE_THEMES.length])} />
+            <SettingTile icon="activity" label="Level" value={LEVELS.find((l) => l.id === gymPlan.level)?.l ?? 'Pick one'} open={panel === 'level'} onPress={() => toggle('level')} />
+          </TileRow>
+          {panel === 'level' && (
+            <Group>
+              <SettingRow wrap title="Lifting level">
+                <Choice
+                  label="Lifting level"
+                  options={LEVELS}
+                  value={gymPlan.level}
+                  onChange={(id) => {
+                    if (gymPlan.level === id) return;
+                    haptic('light');
+                    // An untouched (default or onboarding-seeded) plan keeps its stamp: a fresh one would beat the
+                    // cloud copy and drop old plans' rest days (gymPlan isUntouched / hasRestDays). The push is
+                    // content-based, so the level still syncs.
+                    setGymPlan((p) => ({ ...p, level: id, updatedAt: isUntouched(p) ? p.updatedAt : new Date().toISOString() }));
+                    track('gym_mode', { action: 'level_set', level: id });
+                  }}
+                />
+              </SettingRow>
+            </Group>
+          )}
+
+          <TileRow>
+            <SettingTile wide icon="bell" label="Reminders" value={reminderEnabled ? label12(reminderTime) : bpReminder ? 'Sundays' : 'Off'} on={reminderEnabled || bpReminder} open={panel === 'reminders'} onPress={() => toggle('reminders')} />
+            {/* Apple Health / Health Connect (E24): only on a phone that has it. */}
+            {healthOk && <SettingTile icon="heart" label={HEALTH_NAME} value={health.connected ? 'On' : 'Off'} on={health.connected} open={panel === 'health'} onPress={() => toggle('health')} />}
+          </TileRow>
+          {panel === 'reminders' && (
+            <Group>
+              <SettingRow title="Daily reminder">
+                <Toggle on={reminderEnabled} onToggle={handleToggleReminder} label="Daily reminder" />
+              </SettingRow>
+              {reminderEnabled && (
+                <SettingRow wrap title="Time">
+                  <View style={{ flexGrow: 1 }}>
+                    <TimePickerField value={reminderTime} onChange={handleTimeChange} />
+                  </View>
+                </SettingRow>
+              )}
+              {reminderEnabled && (
+                <SettingRow title="Hide names on lock screen">
+                  <Toggle on={reminderDiscreet} onToggle={() => setReminderDiscreet(!reminderDiscreet)} label="Hide compound names on the lock screen" />
+                </SettingRow>
+              )}
+              <SettingRow title="Blood pressure, Sundays">
+                <Toggle on={bpReminder} onToggle={toggleBpReminder} label="Blood pressure check, Sundays" />
+              </SettingRow>
+            </Group>
+          )}
+          {healthOk && panel === 'health' && (
+            <Group>
+              <SettingRow title={HEALTH_NAME} sub={health.connected && Platform.OS === 'ios' ? 'Change access in Health › Sharing › Apps' : 'Sends workouts and water. Reads weight and steps.'}>
+                <Toggle
+                  on={health.connected}
+                  label={HEALTH_NAME}
+                  onToggle={() => {
+                    if (health.connected) {
+                      void disconnectHealth();
+                      return;
+                    }
+                    void connectHealth().then((ok) => {
+                      if (!ok)
+                        notice({
+                          title: `${HEALTH_NAME} isn't connected`,
+                          body: Platform.OS === 'android' ? 'Allow at least one item in Health Connect, then try again. If it asks, update Health Connect first.' : 'Try again, and allow the items you want in the sheet.',
+                        });
+                    });
+                  }}
+                />
+              </SettingRow>
+            </Group>
+          )}
+
+          <TileRow>
+            <SettingTile
+              icon="face"
+              art={quiet ? require('../../assets/mascot/peek-sleep.png') : require('../../assets/mascot/peek-neutral.png')}
+              label="Quiet Kuma"
+              value={quiet ? 'On' : 'Off'}
+              on={quiet}
+              onPress={() => {
+                setMascotChatter(quiet);
+                panda?.setCalm(!quiet);
               }}
             />
-          </SettingRow>
-          <SettingRow wrap title="Look">
-            <Choice label="Look" options={PICKABLE_THEMES.map((k) => ({ id: k, l: k === 'dark' ? 'Dark' : THEMES[k].name }))} value={themeKey} onChange={pickTheme} />
-          </SettingRow>
-          <SettingRow title="Accent" value={ACCENTS[accentKey]?.name} open={accentOpen} onPress={() => { haptic('light'); setAccentOpen((o) => !o); }} />
-          {accentOpen && (
-            // Two rows of three, so every name fits on one line (E24)
-            <View style={{ gap: SPACE.sm, padding: SPACE.lg }}>
-              {accentRows(PICKABLE_ACCENTS as readonly AccentKey[]).map((row, r) => ( // index key: static rows
-                <View key={r} style={{ flexDirection: 'row', gap: SPACE.sm }}>
-                  {row.map((k) => (
-                    <AccentDot key={k} accentKey={k} sel={accentKey === k} onPick={pickAccent} />
-                  ))}
-                </View>
-              ))}
-            </View>
-          )}
-          {/* Apple Health / Health Connect (E24): only on a phone that has it. */}
-          {healthOk && (
-            <SettingRow title={HEALTH_NAME} sub={health.connected && Platform.OS === 'ios' ? 'Change access in Health › Sharing › Apps' : 'Sends workouts and water. Reads weight and steps.'}>
-              <Toggle
-                on={health.connected}
-                label={HEALTH_NAME}
-                onToggle={() => {
-                  if (health.connected) {
-                    void disconnectHealth();
-                    return;
-                  }
-                  void connectHealth().then((ok) => {
-                    if (!ok)
-                      notice({
-                        title: `${HEALTH_NAME} isn't connected`,
-                        body: Platform.OS === 'android' ? 'Allow at least one item in Health Connect, then try again. If it asks, update Health Connect first.' : 'Try again, and allow the items you want in the sheet.',
-                      });
-                  });
-                }}
-              />
-            </SettingRow>
-          )}
-        </Group>
-
-        <Group title="Reminders">
-          <SettingRow title="Daily reminder">
-            <Toggle on={reminderEnabled} onToggle={handleToggleReminder} label="Daily reminder" />
-          </SettingRow>
-          {reminderEnabled && (
-            <SettingRow wrap title="Time">
-              <View style={{ flexGrow: 1 }}>
-                <TimePickerField value={reminderTime} onChange={handleTimeChange} />
-              </View>
-            </SettingRow>
-          )}
-          {reminderEnabled && (
-            <View style={{ paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, gap: SPACE.sm }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.text }}>Tie it to</Text>
-              <AnchorChips
-                value={reminderAnchor}
-                onChange={(v) => {
-                  setReminderAnchor(v);
-                  if (v) trackHabit('anchor_set', { anchor: v });
-                }}
-              />
-            </View>
-          )}
-          {reminderEnabled && (
-            <SettingRow title="Hide names on lock screen">
-              <Toggle on={reminderDiscreet} onToggle={() => setReminderDiscreet(!reminderDiscreet)} label="Hide compound names on the lock screen" />
-            </SettingRow>
-          )}
-          <SettingRow title="Blood pressure, Sundays">
-            <Toggle on={bpReminder} onToggle={toggleBpReminder} label="Blood pressure check, Sundays" />
-          </SettingRow>
-        </Group>
-
-        <Group title="Kuma and sound">
-          <SettingRow title="Kuma’s tips">
-            <Toggle on={mascotChatter} onToggle={() => setMascotChatter(!mascotChatter)} label="Kuma’s tips" />
-          </SettingRow>
-          <SettingRow title="Keep Kuma still">
-            <Toggle on={!!panda?.calm} onToggle={() => panda?.setCalm(!panda.calm)} label="Keep Kuma still" />
-          </SettingRow>
-          <SettingRow title="Sounds">
-            <Toggle on={panda?.sounds ?? true} onToggle={() => panda?.setSounds(!panda.sounds)} label="Sounds" />
-          </SettingRow>
-          <SettingRow title="Vibration">
-            <Toggle
+            <SettingTile icon="sound" label="Sounds" value={sounds ? 'On' : 'Off'} on={sounds} onPress={() => panda?.setSounds(!sounds)} />
+            <SettingTile
+              icon="vibrate"
               label="Vibration"
+              value={hapticsOn ? 'On' : 'Off'}
               on={hapticsOn}
-              onToggle={() => {
+              onPress={() => {
                 const next = !hapticsOn;
                 setHapticsEnabled(next);
                 if (next) haptic('success');
               }}
             />
-          </SettingRow>
-        </Group>
+          </TileRow>
+        </View>
 
         <AccountGroup onSaveFirst={() => setSaveOpen(true)} />
 

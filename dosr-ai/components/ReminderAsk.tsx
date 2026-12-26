@@ -10,7 +10,6 @@
 // (ReminderRearm in app/_layout.tsx schedules it from the stack); "Not now" is
 // remembered and the toggle stays in Settings.
 import { useSheetComing } from '../lib/sheetComing';
-import { trackHabit } from '../lib/habitEvents';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Modal, Text, View } from 'react-native';
 import { usePathname } from 'expo-router';
@@ -19,7 +18,7 @@ import { outfitArt } from '../lib/kumaArt';
 import { Pressable } from './Pressable';
 import { Bounce } from './Bounce';
 import { useTheme } from '../lib/ThemeContext';
-import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
 import { useLiftSessions, useFoodLogs, useDoses, useStack, useGymSetup, usePrefs } from '../lib/AppDataContext';
 import { useRevenueCat } from '../lib/RevenueCatContext';
@@ -29,8 +28,6 @@ import { isTourEventsActive } from '../lib/tourEvents';
 import { useTourFlags } from '../lib/tourFlags';
 import { requestNotificationPermission, takePaywallGrant } from '../lib/notifications';
 import { useCelebrate } from './Celebration';
-import { AnchorChips } from './AnchorChips';
-import { anchorLead, type AnchorKey } from '../lib/habit';
 import { useReminderSetting } from '../lib/reminderSettings';
 import { useGymBusy } from '../lib/gymSession';
 import { useLiteSheetOpen } from '../lib/liteSheetOpen';
@@ -102,7 +99,7 @@ const hhmm = (d: Date) => {
 };
 /** The time the ask offers: when they logged, or 9:00 AM for a late-night or early log (9 PM to 7 AM, E2). */
 const suggested = (d: Date) => (d.getHours() >= 21 || d.getHours() < 7 ? '09:00' : hhmm(d));
-const label12 = (t: string) => {
+export const label12 = (t: string) => {
   const [h, m] = t.split(':').map(Number);
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 };
@@ -128,9 +125,6 @@ export function ReminderAsk() {
   const [asked, setAsked, askedHydrated] = usePersistentState<boolean>(scopedKey('reminderAsked', userId), false);
   const [enabled, setEnabled, enabledHydrated] = useReminderSetting('reminderEnabled', userId, userHydrated);
   const [, setTime] = useReminderSetting('reminderTime', userId, userHydrated);
-  // "Tie it to…" (habit layer): optional; the reminder then says their own plan back.
-  const [, setAnchorSaved] = useReminderSetting('reminderAnchor', userId, userHydrated);
-  const [anchor, setAnchor] = useState<AnchorKey | null>(null);
   const ready = hydrated && userHydrated && askedHydrated && enabledHydrated;
 
   const [open, setOpen] = useState(false);
@@ -216,11 +210,8 @@ export function ReminderAsk() {
     void (async () => {
       if (await requestNotificationPermission()) {
         setTime(time);
-        setAnchorSaved(anchor);
-        if (anchor) trackHabit('anchor_set', { anchor });
         setEnabled(true);
-        const lead = anchorLead(anchor);
-        celebrate({ level: 'toast', title: 'Reminders on', body: `${label12(time)}${lead ? `, ${lead}` : ''}, ${ASK[kind].toast}. Change it in Settings.`, icon: 'bell' });
+        celebrate({ level: 'toast', title: 'Reminders on', body: `${label12(time)}, ${ASK[kind].toast}. Change it in Settings.`, icon: 'bell' });
       } else {
         celebrate({ level: 'toast', title: 'Notifications are off', body: 'Turn them on in your phone Settings any time.', icon: 'bell' });
       }
@@ -256,10 +247,6 @@ export function ReminderAsk() {
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, lineHeight: 21, fontFamily: fonts.regular, color: body, textAlign: 'center', marginTop: SPACE.sm, maxWidth: 320 }}>
             One reminder at <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em, fontFamily: fonts.semibold, fontWeight: '600' }}>{label12(time)}</Text>{ASK[kind].after(kind === 'lift' ? liftDays(gymPlan) : null, withLessons)}
           </Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: body, marginTop: SPACE.lg, marginBottom: SPACE.sm }}>
-            Tie it to
-          </Text>
-          <AnchorChips value={anchor} onChange={setAnchor} center />
           <Bounce
             onPress={() => {
               haptic('medium');

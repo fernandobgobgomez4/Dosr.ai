@@ -1,4 +1,5 @@
-// Edit photo, name, username and bio: the sheet behind the first row of Settings. Moved out of the old
+// Edit photo and name: the sheet behind the name card in Settings. Username and bio left it 12-26 (social
+// is off, nobody sees them); what's saved stays saved. Moved out of the old
 // You page in build 55.
 import React, { useEffect, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, Text, View } from 'react-native';
@@ -13,49 +14,31 @@ import { useOnAccent } from '../nutrition/kit';
 import { ShutterLoader } from '../ShutterLoader';
 import { closeDialog, notice } from '../../lib/dialogs';
 import { haptic } from '../../lib/haptics';
-import { useTakenHandle } from '../../lib/profileSync';
 import { uploadImage } from '../../lib/storageUploads';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 
-const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
-
 // ── Edit profile bottom sheet ───────────────────────────────────────────────
-// Tap-to-change photo, free-text nickname / bio, and username with a 14-day
-// cooldown enforced on save. Username was chosen at sign-up; usernameLastChanged
-// is a Unix ms timestamp (0 = never changed).
+// Tap-to-change photo and a free-text nickname.
 export function EditProfileModal({
   visible,
   onClose,
-  initialUsername,
+  fallbackName,
   initialNickname,
-  initialBio,
   initialProfilePic,
-  usernameLastChanged,
-  userId,
   onSave,
 }: {
-  userId: string;
   visible: boolean;
   onClose: () => void;
-  initialUsername: string;
+  /** Whose initials show with no photo and no nickname. */
+  fallbackName: string;
   initialNickname: string;
-  initialBio: string;
   initialProfilePic: string;
-  usernameLastChanged: number;
-  onSave: (data: {
-    username: string;
-    nickname: string;
-    bio: string;
-    profilePic: string;
-    usernameChanged: boolean;
-  }) => void;
+  onSave: (data: { nickname: string; profilePic: string }) => void;
 }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C9 #20)
-  const [usernameVal, setUsernameVal] = useState(initialUsername);
   const [nicknameVal, setNicknameVal] = useState(initialNickname);
-  const [bioVal, setBioVal] = useState(initialBio);
   const [pic, setPic] = useState(initialProfilePic);
   // A photo upload in flight: Save waits for it, or the new photo is dropped (S4). The counter
   // lets a reopened sheet or a newer pick ignore an older upload that lands late.
@@ -66,25 +49,12 @@ export function EditProfileModal({
   // bleed into the next session.
   useEffect(() => {
     if (visible) {
-      setUsernameVal(initialUsername);
       setNicknameVal(initialNickname);
-      setBioVal(initialBio);
       setPic(initialProfilePic);
       pickSeq.current += 1;
       setUploading(false);
     }
-  }, [visible, initialUsername, initialNickname, initialBio, initialProfilePic]);
-
-  // The cloud refused this handle as taken (lib/profileSync): the rest of the profile saved, and
-  // the handle never took, so it must not sit behind the 14-day lock (C9 #7).
-  const takenHandle = useTakenHandle(userId);
-  const handleRefused = !!takenHandle && takenHandle === initialUsername;
-  const elapsed = Date.now() - usernameLastChanged;
-  const usernameLocked = !handleRefused && usernameLastChanged > 0 && elapsed < FOURTEEN_DAYS_MS;
-  const daysRemaining = Math.max(
-    1,
-    Math.ceil((FOURTEEN_DAYS_MS - elapsed) / (24 * 60 * 60 * 1000)),
-  );
+  }, [visible, initialNickname, initialProfilePic]);
 
   const pickImage = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -152,22 +122,13 @@ export function EditProfileModal({
 
   const trySave = () => {
     if (uploading) return;
-    // Optional (C9 #7): Social is off, so nobody sees the handle; a nickname or photo saves without one.
-    const cleanedUsername = usernameVal.trim().replace(/^@/, '');
-    const usernameChanged = cleanedUsername !== initialUsername && !usernameLocked;
     haptic('success');
-    onSave({
-      username: usernameLocked ? initialUsername : cleanedUsername,
-      nickname: nicknameVal.trim(),
-      bio: bioVal.trim(),
-      profilePic: pic,
-      usernameChanged,
-    });
+    onSave({ nickname: nicknameVal.trim(), profilePic: pic });
   };
 
   const IS = { ...fieldStyle(colors) };
   const labelStyle = fieldLabel(colors);
-  const initials = (nicknameVal || usernameVal || 'A')
+  const initials = (nicknameVal || fallbackName || 'A')
     .split(' ')
     .map((w) => w[0])
     .join('')
@@ -331,86 +292,6 @@ export function EditProfileModal({
                 </Text>
               </View>
 
-              {/* Username */}
-              <View style={{ marginBottom: SPACE.lg }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Username (optional)</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <View
-                    style={{
-                      backgroundColor: colors.bg,
-                      borderTopLeftRadius: RADIUS.md,
-                      borderBottomLeftRadius: RADIUS.md,
-                      borderWidth: 1,
-                      borderRightWidth: 0,
-                      borderColor: colors.border,
-                      paddingHorizontal: SPACE.md,
-                      paddingVertical: SPACE.md,
-                      opacity: usernameLocked ? 0.5 : 1,
-                    }}
-                  >
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                      style={{ fontSize: SIZE.md, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '700' }}
-                    >
-                      @
-                    </Text>
-                  </View>
-                  <AppTextInput
-                    maxLength={80}
-                    value={usernameVal}
-                    onChangeText={(v) => setUsernameVal(v.replace(/^@/, ''))}
-                    editable={!usernameLocked}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    placeholder="your_handle"
-                    placeholderTextColor={colors.muted}
-                    style={[
-                      IS,
-                      {
-                        flex: 1,
-                        borderTopLeftRadius: 0,
-                        borderBottomLeftRadius: 0,
-                        opacity: usernameLocked ? 0.5 : 1,
-                      },
-                    ]}
-                  />
-                </View>
-                {handleRefused && usernameVal.trim().replace(/^@/, '') === takenHandle ? (
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                    style={{ fontSize: SIZE.xs, color: colors.red, marginTop: SPACE.sm, fontFamily: fonts.regular, lineHeight: 15 }}
-                  >
-                    @{takenHandle} is taken. Pick another, or leave it blank. The rest of your profile saved.
-                  </Text>
-                ) : usernameLocked ? (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: SPACE.sm,
-                      marginTop: SPACE.sm,
-                    }}
-                  >
-                    <Icon name="clock" size={11} color={colors.amber} strokeWidth={2} />
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                      style={{ fontSize: SIZE.xs, color: colors.amber, fontFamily: fonts.regular, lineHeight: 15 }}
-                    >
-                      Locked: you can change it again in {daysRemaining} day{daysRemaining === 1 ? '' : 's'}.
-                    </Text>
-                  </View>
-                ) : (
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                    style={{
-                      fontSize: SIZE.xs,
-                      color: colors.mutedHi,
-                      marginTop: SPACE.sm,
-                      fontFamily: fonts.regular,
-                      lineHeight: 14,
-                    }}
-                  >
-                    Locks for 14 days after a change.
-                  </Text>
-                )}
-              </View>
-
               {/* Nickname */}
               <View style={{ marginBottom: SPACE.lg }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Nickname</Text>
@@ -421,20 +302,6 @@ export function EditProfileModal({
                   placeholder="What people call you"
                   placeholderTextColor={colors.muted}
                   style={IS}
-                />
-              </View>
-
-              {/* Bio */}
-              <View style={{ marginBottom: SPACE.xl }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Bio</Text>
-                <AppTextInput
-                  value={bioVal}
-                  onChangeText={setBioVal}
-                  placeholder="Anything you like."
-                  placeholderTextColor={colors.muted}
-                  multiline
-                  style={[IS, { minHeight: 96, textAlignVertical: 'top', lineHeight: 20 }]}
-                  maxLength={280}
                 />
               </View>
 

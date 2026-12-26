@@ -41,11 +41,11 @@ export function habitWeek(day: number | null): number | null {
   return Math.min(9, Math.ceil(day / 7));
 }
 
-export type HabitIdea = { title: string; body: string; action?: 'anchor' | 'progress' };
+export type HabitIdea = { title: string; body: string; action?: 'progress' };
 
 /** One idea per week. Plain habit advice: nothing about what or how much to take. */
 export const HABIT_WEEKS: Record<number, HabitIdea> = {
-  2: { title: 'Same cue, every time.', body: 'Log right after the same thing each day: breakfast, training, bed. The cue does the remembering for you.', action: 'anchor' },
+  2: { title: 'Same cue, every time.', body: 'Log right after the same thing each day: breakfast, training, bed. The cue does the remembering for you.' },
   3: { title: "Missed a day? Don't miss two.", body: 'One missed day barely dents a habit. Two in a row is where most people drift off.' },
   4: { title: "Keep it where you'll see it.", body: 'Put your vials, pills or shaker next to the thing you do right before. Out of sight is out of mind.' },
   5: { title: 'Log late, not never.', body: 'Forgot this morning? Log it now. A late log still counts for the day.' },

@@ -406,7 +406,7 @@ export function StackCard({
   );
 }
 
-// ── Templates: a short card each (build 55): the name and one plain line. A tap opens what's in it. ──
+// ── Templates: a short card each (build 55): the name only (12-26). A tap opens what's in it. ──
 export function TemplateList({ templates, onPick }: { templates: ProtocolTemplate[]; onPick: (t: ProtocolTemplate) => void }) {
   const { colors } = useTheme();
   const depth = useDepth();
@@ -417,12 +417,11 @@ export function TemplateList({ templates, onPick }: { templates: ProtocolTemplat
           key={t.id}
           onPress={() => onPick(t)}
           accessibilityRole="button"
-          accessibilityLabel={`${t.name} template. ${t.desc} See what’s in it`}
-          style={[{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 60, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderWidth: 1, borderRadius: RADIUS.lg }, depth.card, { borderColor: colors.border }]}
+          accessibilityLabel={`${t.name} template. See what’s in it`}
+          style={[{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 52, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderWidth: 1, borderRadius: RADIUS.lg }, depth.card, { borderColor: colors.border }]}
         >
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.ink }}>{t.name}</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.mutedHi }}>{t.desc}</Text>
           </View>
           <Icon name="chevR" size={13} color={colors.muted} />
         </Pressable>

@@ -86,12 +86,15 @@ export const AccentDot = React.memo(function AccentDot({
   accentKey,
   sel,
   k = 1,
+  bare,
   onPick,
 }: {
   accentKey: AccentKey;
   sel: boolean;
   /** Layout scale (the welcome passes its screen scale; Settings uses 1). */
   k?: number;
+  /** No name under it: a small dot marks the chosen one (Settings, all six in a row). */
+  bare?: boolean;
   onPick: (key: AccentKey) => void;
 }) {
   const a = ACCENTS[accentKey];
@@ -194,12 +197,16 @@ export const AccentDot = React.memo(function AccentDot({
           <AccentMark accentKey={accentKey} size={d} />
         </Animated.View>
       </View>
-      <Animated.Text
-        numberOfLines={1}
-        style={[{ fontSize: 9.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 0.4 * k, color: sel ? colors.ink : colors.mutedHi }, nameStyle]}
-      >
-        {a.name.toUpperCase()}
-      </Animated.Text>
+      {bare ? (
+        <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: sel ? colors.ink : 'transparent' }} />
+      ) : (
+        <Animated.Text
+          numberOfLines={1}
+          style={[{ fontSize: 9.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 0.4 * k, color: sel ? colors.ink : colors.mutedHi }, nameStyle]}
+        >
+          {a.name.toUpperCase()}
+        </Animated.Text>
+      )}
     </Pressable>
   );
 });

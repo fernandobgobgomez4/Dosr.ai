@@ -43,7 +43,7 @@ import { freqLabel, lowVials, nextDue } from '../../lib/stackStats';
 import { occurrenceKey } from '../../lib/listKeys';
 import { RestockLine, SectionRow, StackCard, StacksSummary, TemplateList, stackColor } from '../../components/stacks/StackViews';
 import { RouteNote } from '../../components/stacks/RouteNote';
-import { CycleSheet, NewStackSheet, StackMenuSheet } from '../../components/stacks/StackSheets';
+import { CycleSheet, StackMenuSheet } from '../../components/stacks/StackSheets';
 import { commaToDot } from '../../lib/numericField';
 import { searchCompounds } from '../../lib/compoundSearch';
 
@@ -458,6 +458,9 @@ function FreqChips({ value, onChange }: { value: string; onChange: (v: string) =
 }
 
 // ── Template sheet: what's in it first, then how often (build 55) ───────────
+/** "Commonly 2x weekly": the same how-often the next step's chip offers (12-26). "AM daily" keeps its capitals. */
+const commonly = (f: string) => `Commonly ${/^[A-Z][a-z]/.test(f) ? f[0].toLowerCase() + f.slice(1) : f}`;
+
 function TemplatePreviewSheet({
   template,
   onClose,
@@ -469,7 +472,6 @@ function TemplatePreviewSheet({
   onAdopt: (freqs: string[], weeks: number | undefined) => void;
 }) {
   const { colors } = useTheme();
-  const { customCompounds } = useStack();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   // A tap on a template shows what's in it, nothing to fill in; "Use this template" asks how often.
   const [step, setStep] = useState<'look' | 'set'>('look');
@@ -543,11 +545,10 @@ function TemplatePreviewSheet({
             {looking ? (
               <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, marginTop: SPACE.md, marginBottom: SPACE.lg }}>
                 {template.items.map((it, i) => {
-                  const kind = findCompound(it.compound, customCompounds)?.cls; // what it is, from its Library page
                   return (
                     <View key={it.compound} style={{ paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, gap: 2, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
                       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.ink }}>{it.compound}</Text>
-                      {kind ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.mutedHi }}>{kind}</Text> : null}
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.mutedHi }}>{commonly(it.studiedFreq)}</Text>
                     </View>
                   );
                 })}
@@ -1437,7 +1438,6 @@ function StacksInner() {
     }
     return false;
   };
-  const [showNew, setShowNew] = useState(false);
   // D13: once you run a stack, Stacks and templates fold under one row below your compounds.
   const [stacksOpen, setStacksOpen] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
@@ -1484,11 +1484,11 @@ function StacksInner() {
     [customCompounds, router],
   );
 
-  // + : one sheet that says what a stack is and offers both ways to make one.
+  // + builds your own; the templates are on this page already.
   const openNew = () => {
     haptic('light');
     if (stackCapBlocked()) return;
-    setShowNew(true);
+    setShowCreate(true);
   };
 
   return (
@@ -1640,20 +1640,6 @@ function StacksInner() {
         )}
       </ScrollView>
 
-      {showNew && (
-        <NewStackSheet
-          templates={PROTOCOL_TEMPLATES}
-          onClose={() => setShowNew(false)}
-          onBuild={() => {
-            setShowNew(false);
-            setShowCreate(true);
-          }}
-          onTemplate={(t) => {
-            setShowNew(false);
-            setShowTemplate(t);
-          }}
-        />
-      )}
       {showCreate && (
         <CreateProtocolSheet
           onClose={() => setShowCreate(false)}
