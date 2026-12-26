@@ -9,11 +9,12 @@
 //   - the close finishes once, by the animation's end or by a timer, whichever is first;
 //   - tapping another card, leaving the screen or leaving the app finishes a close (or the open card) at once.
 //
-// A tap answers at once (his 12-26 ask): QuadGhost, one light card with only the tapped card's face, starts
-// growing on the next frame. The logger is built behind it, takes over the same motion where it is, and fades in.
+// A tap answers at once (his 12-26 ask): QuadGhost, one light card with the tapped card's own drawing, starts
+// growing on the next frame. The logger is built only once it has arrived (building it on the way froze the
+// motion), and comes up inside it. Closing runs the other way and lands on the same drawing.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Dimensions, Modal, Platform, StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, Extrapolation, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, Extrapolation, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '../Pressable';
@@ -28,10 +29,11 @@ import { kumaHold } from '../../lib/kumaTuck';
 import { liteSheetMounted } from '../../lib/liteSheetOpen';
 import { KUMA_COLOR } from '../../lib/kuma';
 import { KumaHop } from './KumaHop';
-import { PlayedCard, Pip, handColors, type CardRect, type HandKey, type HandPart } from './TodayHand';
+import { FlyingFace, Pip, handColors, type CardRect, type HandKey, type HandPart } from './TodayHand';
 import { quadCell, quadIn, quadKey, quadOver, quadP } from './quadMotion';
 
-const OPEN = MOTION.character.quadOpen;
+/** One even glide that never passes its place, so nothing snaps at the end. */
+const OPEN = { duration: MOTION.duration.nav + 30, easing: Easing.bezier(0.22, 0.8, 0.3, 1) };
 const CLOSE_MS = MOTION.duration.nav;
 const MIN_H = 560;
 const HEADER_H = 60; // the logo row always stays
@@ -193,26 +195,43 @@ function useShell({ rect, frame, H, typing, p, ready, taken }: { rect?: CardRect
     return {
       opacity: ready && !(taken && quadIn.value === 0) ? 1 : 0,
       borderRadius: interpolate(v, [0, 1], [cardR, RADIUS.sheet], Extrapolation.CLAMP) / Math.min(1, k),
-      borderWidth: 1.5 / Math.min(1, k),
       transform: [{ translateX: interpolate(v, [0, 1], [tx, 0]) }, { translateY: interpolate(v, [0, 1], [ty, 0]) }, { rotate: `${interpolate(v, [0, 1], [rot, 0], Extrapolation.CLAMP)}deg` }, { scaleX: k }, { scaleY: interpolate(v, [0, 1], [sy, 1]) }],
     };
   }, [ready, taken, sx, sy, tx, ty, cardR, rot]);
   return { T, r, sx, sy, over, shell };
 }
 
-/** The tapped card's own face, at its own size, in the middle of the growing card. */
-function CardFace({ part, r, sx, sy }: { part: HandPart; r: CardRect; sx: number; sy: number }) {
+/** The tapped card's own drawing inside the growing one: its edges stretch with the card and give way to the
+ *  open card's, what's printed on it only grows (never stretched). At 0 it is the card in the Hand, exactly. */
+function CardFace({ part, rect, T, sx, sy, p, color, held }: { part: HandPart; rect: CardRect; T: { w: number; h: number }; sx: number; sy: number; p: SharedValue<number>; color: string; /** 1 once the logger is up. */ held: boolean }) {
+  const z = rect.k ?? 1;
+  const w = rect.w / z;
+  const h = rect.h / z;
+  const edge = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.3], [1, 0], Extrapolation.CLAMP) }));
+  const line = useAnimatedStyle(() => {
+    const k = interpolate(p.value, [0, 1], [sx, 1]);
+    return { opacity: interpolate(p.value, [0, 0.3], [0, 1], Extrapolation.CLAMP), borderWidth: 1.5 / k, borderRadius: interpolate(p.value, [0, 1], [Math.max(8, Math.round(rect.w * 0.12)), RADIUS.sheet], Extrapolation.CLAMP) / k };
+  }, [sx, rect.w]);
+  const print = useAnimatedStyle(() => ({
+    opacity: interpolate(p.value, held ? [0.15, 0.55] : [0.45, 0.95], [1, 0], Extrapolation.CLAMP),
+    transform: [{ scaleX: z / sx }, { scaleY: (z / sx) * (interpolate(p.value, [0, 1], [sx, 1]) / interpolate(p.value, [0, 1], [sy, 1])) }],
+  }), [sx, sy, z, held]);
+  const mid = { position: 'absolute' as const, left: (T.w - w) / 2, top: (T.h - h) / 2, width: w, height: h };
   return (
-    <View style={{ width: r.w, height: r.h, transform: [{ scaleX: 1 / sx }, { scaleY: 1 / sy }] }}>
-      <PlayedCard still part={part} rect={{ x: 0, y: 0, w: r.w, h: r.h }} />
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
+      <Animated.View style={[StyleSheet.absoluteFill, { borderColor: color }, line]} />
+      <Animated.View style={[mid, { transform: [{ scaleX: z / sx }, { scaleY: z / sy }] }, edge]}><FlyingFace part={part} w={w} h={h} lit={z > 1} only="edge" /></Animated.View>
+      <Animated.View style={[mid, print]}><FlyingFace part={part} w={w} h={h} lit={z > 1} only="print" /></Animated.View>
     </View>
   );
 }
 
 type Ghost = { part: HandPart; rect: CardRect };
 let ghost: Ghost | null = null;
-let ghostSet: ((g: Ghost | null) => void) | null = null;
-let ghostHost: View | null = null;
+type GhostHost = { set: (g: Ghost | null) => void; node: View | null };
+/** Every mounted QuadGhost, newest last: a page pushed over Home takes the taps, and gives them back when it goes. */
+let hosts: GhostHost[] = [];
+let owner: GhostHost | null = null; // who draws the ghost now
 let ghostTimer: ReturnType<typeof setTimeout> | null = null;
 /** Nobody took over (a tap that opened nothing): the card goes back to its place. */
 const GHOST_MS = 1500;
@@ -222,24 +241,28 @@ const dropGhost = () => {
   if (ghostTimer) clearTimeout(ghostTimer);
   ghostTimer = null;
   ghost = null;
-  ghostSet?.(null);
+  owner?.set(null);
+  owner = null;
 };
 /** A card was tapped: it starts growing now, and `then` (which builds its logger) runs once that is on screen. */
 export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
   if (ghost) return; // the second tap of a double tap
   // A card is open already (a reminder tapped with one up): the logger swaps inside it, with no second entrance.
-  if (settledOpen || !ghostSet || !ghostHost) return then();
+  const host = hosts.at(-1);
+  if (settledOpen || !host?.node) return then();
   const g = { part, rect };
   ghost = g;
-  measureFrame(ghostHost, (f) => {
+  owner = host;
+  measureFrame(host.node, (f) => {
     if (ghost !== g) return;
-    if (!ghostSet || !f.W || !f.H) {
+    if (!f.W || !f.H) {
       dropGhost();
       return then();
     }
     homeFrame = f;
-    ghostSet(g);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    host.set(g);
+    // Building the logger is the heavy part: it waits until the card has arrived.
+    setTimeout(() => {
       if (ghost !== g) return;
       ghostTimer = setTimeout(() => {
         if (ghost !== g) return;
@@ -248,7 +271,7 @@ export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
         dropGhost();
       }, GHOST_MS);
       then();
-    }));
+    }, OPEN.duration);
   });
 }
 
@@ -258,11 +281,12 @@ export function QuadGhost() {
   const reduced = useReducedMotion();
   const [g, setG] = useState<Ghost | null>(null);
   useLayoutEffect(() => {
-    ghostSet = reduced ? null : setG;
-    ghostHost = ref.current;
+    if (reduced) return;
+    const me: GhostHost = { set: setG, node: ref.current };
+    hosts.push(me);
     return () => {
-      ghostSet = null;
-      ghostHost = null;
+      hosts = hosts.filter((x) => x !== me);
+      if (owner !== me) return;
       // Left Home before the logger took over: the card is back in its place.
       if (ghost && !live) {
         quadP.value = 0;
@@ -289,13 +313,18 @@ function GhostCard({ part, rect, frame }: Ghost & { frame: Frame }) {
     quadIn.value = 0;
     quadP.value = 0;
     quadKey.value = part.key;
-    quadP.value = withSpring(1, OPEN);
+    quadP.value = withTiming(1, OPEN);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the entrance: once per tap
   }, []);
+  // Off Home nothing steps aside for it, so it brings the open card's own shade.
+  const shade = useAnimatedStyle(() => ({ opacity: interpolate(quadP.value, [0, 0.6], [0, 1], Extrapolation.CLAMP) }));
   return (
-    <Animated.View testID="ghost" style={[{ position: 'absolute', left: T.x, top: T.y, width: T.w, height: T.h, backgroundColor: mixColor(colors.cardHi, color, 0.06), borderColor: color, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, shell]}>
-      {r ? <CardFace part={part} r={r} sx={sx} sy={sy} /> : null}
+    <>
+    {rect.grid ? null : <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, shade]} />}
+    <Animated.View testID="ghost" style={[{ position: 'absolute', left: T.x, top: T.y, width: T.w, height: T.h, backgroundColor: mixColor(colors.cardHi, color, 0.06), overflow: 'hidden' }, shell]}>
+      {r ? <CardFace part={part} rect={rect} T={T} sx={sx} sy={sy} p={quadP} color={color} held={false} /> : null}
     </Animated.View>
+    </>
   );
 }
 
@@ -381,7 +410,7 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
 
   useEffect(() => {
     if (!ready) return;
-    const go = reduced ? withTiming(1, { duration: 1 }) : withSpring(1, OPEN);
+    const go = reduced ? withTiming(1, { duration: 1 }) : withTiming(1, OPEN);
     if (!inline) {
       own.value = go;
       return;
@@ -437,9 +466,12 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
     };
   }, [finish, inline]);
 
-  // The card's own face fades as the logger comes up through it: never an empty box, however long the logger took.
-  const faceStyle = useAnimatedStyle(() => ({ opacity: Math.max(inline ? 1 - quadIn.value : 0, interpolate(p.value, [0.02, 0.4], [1, 0], Extrapolation.CLAMP)) }), [inline]);
-  const inside = useAnimatedStyle(() => ({ opacity: Math.min(inline ? quadIn.value : 1, interpolate(p.value, [0.12, 0.6], [0, 1], Extrapolation.CLAMP)) }), [inline]);
+  // Its inside is never squashed with the card: it keeps its shape and the card closes over it.
+  const inside = useAnimatedStyle(() => {
+    const k = interpolate(p.value, [0, 1], [sx, 1]) / interpolate(p.value, [0, 1], [sy, 1]);
+    const up = inline ? quadIn.value : 1;
+    return { opacity: Math.min(up, interpolate(p.value, [0.5, 0.92], [0, 1], Extrapolation.CLAMP)), transform: [{ translateY: 10 * (1 - up) }, { scaleY: k }] };
+  }, [inline, sx, sy]);
 
   // Over a screen that doesn't fade its own things out (Your plan), it brings its own shade.
   const shade = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.6], [0, 1], Extrapolation.CLAMP) }));
@@ -449,15 +481,11 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
       {inline && !first?.rect.grid ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, shade]} /> : null}
       <Pressable accessibilityLabel="Close" feel="none" onPress={onClose} style={StyleSheet.absoluteFill}><View /></Pressable>
       {inline && ready && key !== 'kuma' && !typing ? <KumaHop top={T.y} /> : null}
-      <Animated.View style={[{ position: 'absolute', left: T.x, top: T.y, width: T.w, height: T.h, backgroundColor: face, borderColor: color, overflow: 'hidden' }, shell]}>
-        <Animated.View style={[{ flex: 1 }, inside]}>
+      <Animated.View style={[{ position: 'absolute', left: T.x, top: T.y, width: T.w, height: T.h, backgroundColor: face, overflow: 'hidden' }, shell]}>
+        <Animated.View style={[{ flex: 1, transformOrigin: '50% 0%' }, inside]}>
           {children}
         </Animated.View>
-        {part && r ? (
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }, faceStyle]}>
-            <CardFace part={part} r={r} sx={sx} sy={sy} />
-          </Animated.View>
-        ) : null}
+        {part && r && first ? <CardFace part={first.part} rect={first.rect} T={T} sx={sx} sy={sy} p={p} color={color} held /> : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 1.5, borderColor: color, borderRadius: RADIUS.sheet }]} />}
       </Animated.View>
     </View>
   );
