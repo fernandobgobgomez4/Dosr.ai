@@ -2,7 +2,7 @@
 // names as words on one line, no boxes, the picked one on the food-colour bar. Four meals fit across the
 // narrowest phone (320 pt); a plan with more keeps four in view and scrolls the rest.
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { A, BOLD, useKit } from './kit';
 import { haptic } from '../../lib/haptics';
@@ -58,6 +58,9 @@ export function MealRail({ meals, meal, onPick }: { meals: MealState[]; meal?: s
   const k = useKit();
   const food = partColors(useTheme().accentKey).food;
   const [railW, setRailW] = useState(0);
+  // Breakfast, Lunch, Snacks and Dinner need about 290 pt at the big size; a 320 phone or large text goes a size down (E2).
+  const { width: winW, fontScale } = useWindowDimensions();
+  const nameSize = (railW || winW - 68) / Math.min(fontScale, TEXT_SCALE_CAP) < 290 ? SIZE.md : SIZE.lg;
   const scroll = useRef<ScrollView>(null);
   const offset = useRef(0);
   const tabW = railW ? railW / IN_VIEW : 0; // only used when the rail scrolls
@@ -94,7 +97,7 @@ export function MealRail({ meals, meal, onPick }: { meals: MealState[]; meal?: s
         accessibilityLabel={`${m.label}, ${sub(m)}`}
         style={{ ...(scrolls ? { width: tabW, paddingRight: SPACE.xs } : { flexShrink: 1 }), paddingBottom: SPACE.sm, minHeight: 44, justifyContent: 'flex-end' }}
       >
-        {scrolls ? <TabName label={m.label} color={on ? k.white : mealLogged(m) ? A.dim : A.muted} /> : <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.lg, ...BOLD, color: on ? k.white : A.muted }}>{m.label}</Text>}
+        {scrolls ? <TabName label={m.label} color={on ? k.white : mealLogged(m) ? A.dim : A.muted} /> : <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit={Platform.OS === 'ios'} minimumFontScale={FLOOR} style={{ fontSize: nameSize, ...BOLD, color: on ? k.white : A.muted }}>{m.label}</Text>}
         {on && <View style={{ position: 'absolute', left: 0, right: scrolls ? SPACE.md : 0, bottom: -2, height: 4, borderRadius: 2, backgroundColor: food }} />}
       </Pressable>
     );

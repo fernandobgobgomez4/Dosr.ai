@@ -279,7 +279,8 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
               <Pip k={key} size={14} filled color={color} />
             </View>
             <Pressable disabled={!onTitle} onPress={onTitle} accessibilityRole={onTitle ? 'button' : undefined} accessibilityState={onTitle ? { expanded: !!titleOpen } : undefined} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 44 }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.6, flexShrink: 1 }}>{title}</Text>
+              {/* A 320 phone starts a size down, so "What did you take?" stays whole (E2). */}
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: Dimensions.get('window').width < 360 ? SIZE.lg : SIZE.xl, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.6, flexShrink: 1 }}>{title}</Text>
               {onTitle ? <View style={{ transform: [{ rotate: titleOpen ? '180deg' : '0deg' }] }}><Icon name="chevD" size={16} color={colors.mutedHi} /></View> : null}
             </Pressable>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close card" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>

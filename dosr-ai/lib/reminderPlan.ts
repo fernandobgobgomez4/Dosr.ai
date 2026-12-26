@@ -15,7 +15,7 @@ import type { Protocol } from './AppDataContext';
 import { localDateStr } from './dates';
 import { getScheduledOn, type Dose, type ScheduledItem } from './streak';
 import { isQuietHour } from './notifyBudget';
-import { dayName, isRestDay, liftsFor, nextDay, type GymPlan } from './gymPlan';
+import { dayName, isRestDay, liftsFor, nextDay, noLiftPlan, type GymPlan } from './gymPlan';
 import { LIFT_EXERCISES, type LiftExercise } from './lifts';
 import { openLessonFor, weekDay as weekDayOf, type PinLesson } from './firstWeek';
 import type { Pillar } from './profile';
@@ -316,7 +316,8 @@ export function cardPlanFrom(input: {
   const plan = input.gymPlan;
   // The same one rule as the K card and Today's plan (12-03): no rest days in the plan = every day.
   const liftOn = (d: Date) => !isRestDay(plan, d);
-  const day = nextDay(plan);
+  // No plan of theirs yet: the reminder names no session (E2, as Home and Tracked lifts).
+  const day = noLiftPlan(plan, false, input.has.lift ? 1 : 0) ? null : nextDay(plan);
   const firstId = day ? liftsFor(plan, day)[0]?.exerciseId : undefined;
   const first = firstId ? ([...LIFT_EXERCISES, ...(input.customExercises ?? [])].find((e) => e.id === firstId)?.l ?? null) : null;
   const lessonById = new Map(input.lessons.map((l) => [l.id, l]));

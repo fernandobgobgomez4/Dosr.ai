@@ -80,7 +80,7 @@ import { GymStartSheet } from '../../components/gym/GymStartSheet';
 import { cardioMinutesOn } from '../../lib/cardio';
 import { useGymToday } from '../../components/gym/GymMode';
 import { closeSummary, gymState, minimizeGym, openGym, useGymBusy } from '../../lib/gymSession';
-import { dayName as planDayName, lastTop, repeatSession } from '../../lib/gymPlan';
+import { dayName as planDayName, lastTop, noLiftPlan as noPlanYet, repeatSession } from '../../lib/gymPlan';
 import { firstPlanLift } from '../../lib/liftAnim';
 import { WaterLite } from '../../components/home/lite/WaterLite';
 import { usePour } from '../../components/water/pour';
@@ -602,7 +602,7 @@ export default function HomeScreen() {
   const gymDay = useGymToday();
   // They told us "no lift days yet" and never lifted: no plan is pinned on them. The K card is a plain
   // "Log lift" with nothing to finish, as Your plan said, until they log one or set up a split.
-  const noLiftPlan = !gymDay.live && !gymPlan.daysChosen && !gymPlan.lastDone && !gymPlan.lastWorkout && liftSessions.length === 0;
+  const noLiftPlan = noPlanYet(gymPlan, gymDay.live, liftSessions.length);
   const gymToday = noLiftPlan ? { ...gymDay, day: null, rest: false, lifts: [], doneIds: [] } : gymDay;
   const endNow = () => {
     setPlaying(null);
