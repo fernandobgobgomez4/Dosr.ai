@@ -29,7 +29,7 @@ type Look = keyof typeof LOOKS;
 /** He takes them in turn, a new one at each card (his 12-26 ask): waves hello first, then sneaks a look, then flexes. */
 const TURNS: Look[] = ['c', 'a', 'b'];
 /** In a suit he's one drawing per suit, so the turn shows in how he leans: rocking, sneaking, or standing taller. */
-const SUIT_TILT: Record<Look, number> = { a: 27, b: 14, c: 20 };
+const SUIT_TILT: Record<Look, number> = { a: 28, b: 21, c: 24 };
 const suitPose = (art: number, look: Look): Pose => ({ art, ar: 333 / 400, tall: 1.73, x: 0.13, y: 0.305, tilt: SUIT_TILT[look] });
 /** How wide his head is drawn. */
 const HEAD_MAX = 71;
