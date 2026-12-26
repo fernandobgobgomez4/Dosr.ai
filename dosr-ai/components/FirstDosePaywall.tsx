@@ -96,7 +96,7 @@ function FirstDosePaywallSheet({
     reduced ? undefined : FadeInDown.delay(ms).duration(MOTION.duration.base).easing(EASE_OUT);
 
   // E3 (C133): right after the first log made on Your plan, with no trial left, it reads "Keep all of it".
-  const afterLog = onboarding && getOpenPaywall().placement === 'after_first_log';
+  const [afterLog] = useState(() => onboarding && getOpenPaywall().placement === 'after_first_log');
   // The pitch, the reminder promise, the plans. The reminder is only for an account that can still get the
   // free trial; for everyone else (and until the store answers) it goes from the pitch to the plans.
   const hasTrial = pw.trialLikely;
