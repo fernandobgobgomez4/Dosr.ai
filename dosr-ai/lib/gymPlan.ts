@@ -229,10 +229,15 @@ const weekdayOf = (d: Date) => (d.getDay() + 6) % 7;
 // A plan still exactly as onboarding seeded it counts too (plans saved before the flag existed).
 const hasRestDays = (plan: GymPlan) => (plan.daysChosen === true || plan.updatedAt === SEEDED_AT) && plan.days.some(Boolean) && !plan.days.every(Boolean);
 
-/** They told us "no lift days yet" and never lifted: the default six-day plan isn't theirs, so no screen
- * shows it. Until they log a lift or set up a split, lifting is a plain "Log lift" (Home, Tracked lifts). */
-export const noLiftPlan = (plan: GymPlan, live: boolean, lifts: number): boolean =>
-  !live && !plan.daysChosen && !plan.lastDone && !plan.lastWorkout && lifts === 0;
+// The plan every phone starts with, or its home day. A split or days saved before the daysChosen flag existed (1.0.7) differ.
+const asGiven = (plan: GymPlan) =>
+  !plan.pending && plan.days.every((on, i) => on === DEFAULT_DAYS[6][i]) && (plan.split === 'home' || (plan.split === 'ppl' && !Object.keys(plan.lifts).length));
+
+/** They never picked lift days: the default six-day plan isn't theirs, so nothing names one of its days (Home,
+ * Tracked lifts, reminders). Lifting is a plain "Log lift", however many they log, until they set up a split,
+ * change a day's lifts or start a planned workout. (Answering "Home" to where they lift is not a plan.) */
+export const noLiftPlan = (plan: GymPlan, live: boolean): boolean =>
+  !live && !plan.daysChosen && !hasRestDays(plan) && !plan.lastDone && !plan.lastWorkout && asGiven(plan);
 
 /** Today (or `date`) is one of the plan's off weekdays (Fernando 12-03: one rule, so the K card and
  * Today's plan agree). The workout served on a lifting day is still the next one in order. */

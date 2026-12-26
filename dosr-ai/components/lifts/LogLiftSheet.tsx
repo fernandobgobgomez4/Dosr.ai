@@ -50,6 +50,7 @@ import { AssistLoader, ASSIST_STEPS, snapAssist } from './AssistLoader';
 import { MachineSetupCard } from './MachineSetupCard';
 import { BarbellLoader, type LoadedPlate } from './BarbellLoader';
 import { DumbbellLoader } from './DumbbellLoader';
+import { EQUIP_FILTERS, EquipFilter } from './EquipFilter';
 import { HornLoader } from './HornLoader';
 import { MachineDrawing } from './MachineDrawing';
 import { FamilyLessonRow } from '../learn/FamilyLessonRow';
@@ -57,7 +58,7 @@ import { StackLoader, STACK_STEPS, stackFor } from './StackLoader';
 import { parseNum } from '../../lib/numericField';
 import { startRest } from '../../lib/restTimer';
 import { RestPill } from './RestPill';
-import { setLiteLiftOpen } from '../../lib/liteLift';
+import { holdLiteLift } from '../../lib/liteLift';
 import { flushPersistentWrites } from '../../lib/storage';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../Input';
@@ -79,9 +80,12 @@ const EQUIPS = [
 ];
 
 function CustomExerciseSheet({
+  inCard,
   onClose,
   onSave,
 }: {
+  /** In the open lift card: only the form, the card has the title and the X. */
+  inCard?: boolean;
   onClose: () => void;
   onSave: (ex: CustomExercise) => void;
 }) {
@@ -114,6 +118,136 @@ function CustomExerciseSheet({
   };
 
   const labelStyle = fieldLabel(colors);
+
+  const form = (
+    <>
+      <View style={{ marginBottom: SPACE.lg }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Exercise name</Text>
+        <AppTextInput
+          maxLength={80}
+          value={name}
+          onChangeText={setName}
+          placeholder="e.g. Cable Pullover, Trap Bar Carry"
+          placeholderTextColor={colors.muted}
+          autoFocus
+          style={{
+            backgroundColor: colors.bg,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: RADIUS.md,
+            paddingVertical: SPACE.md,
+            paddingHorizontal: SPACE.md,
+            color: colors.ink,
+            fontSize: SIZE.sm,
+            fontFamily: fonts.medium,
+            fontWeight: '500',
+          }}
+        />
+      </View>
+
+      <View style={{ marginBottom: SPACE.lg }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Muscle group</Text>
+        <View style={{ flexDirection: 'row', gap: 5 /* own geometry: tight chip row */, flexWrap: 'wrap' }}>
+          {MUSCLES.map((m) => {
+            const sel = muscle === m;
+            return (
+              <Pressable
+                key={m}
+                onPress={() => setMuscle(m)}
+                hitSlop={6}
+                style={{
+                  backgroundColor: sel ? colors.emDim : colors.card,
+                  borderWidth: 1,
+                  borderColor: sel ? colors.emLine : colors.border,
+                  borderRadius: RADIUS.sm,
+                  paddingVertical: SPACE.sm,
+                  paddingHorizontal: SPACE.md,
+                }}
+              >
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                  style={{
+                    fontSize: SIZE.xs,
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    color: sel ? colors.em : colors.text,
+                  }}
+                >
+                  {m}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={{ marginBottom: SPACE.lg }}>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Equipment</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 /* own geometry: five across; a small phone wraps */ }}>
+          {EQUIPS.map((eq) => {
+            const sel = equip === eq.id;
+            return (
+              <Pressable
+                key={eq.id}
+                onPress={() => setEquip(eq.id)}
+                hitSlop={6}
+                style={{
+                  flexGrow: 1,
+                  backgroundColor: sel ? colors.emDim : colors.card,
+                  borderWidth: 1,
+                  borderColor: sel ? colors.emLine : colors.border,
+                  borderRadius: RADIUS.sm,
+                  paddingVertical: SPACE.md,
+                  paddingHorizontal: 3 /* own geometry: five across */,
+                  alignItems: 'center',
+                }}
+              >
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                  style={{
+                    fontSize: 10.5, // own geometry: five equal buttons across ("Bodyweight")
+                    fontWeight: '700',
+                    fontFamily: fonts.bold,
+                    color: sel ? colors.em : colors.text,
+                  }}
+                >
+                  {eq.l}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <Bounce
+        onPress={save}
+        disabled={!valid}
+        haptic={null}
+        style={{
+          backgroundColor: valid ? colors.em : colors.sub,
+          paddingVertical: SPACE.lg,
+          minHeight: 52,
+          borderRadius: RADIUS.md,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: SPACE.sm,
+        }}
+      >
+        {valid && <Icon name="check" size={15} color={onAccent} strokeWidth={3} />}
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
+          style={{
+            fontSize: SIZE.md,
+            fontWeight: '800',
+            fontFamily: fonts.extrabold,
+            color: valid ? onAccent : colors.muted,
+            letterSpacing: -0.13,
+          }}
+        >
+          Save exercise
+        </Text>
+      </Bounce>
+    </>
+  );
+  if (inCard) return <View>{form}</View>;
 
   // Drawn inside Log Lift's own Modal as a full-cover layer, not as a second
   // <Modal>: iOS won't present a modal on top of an already-presented one, and
@@ -199,130 +333,7 @@ function CustomExerciseSheet({
                 </Pressable>
               </View>
 
-              <View style={{ marginBottom: SPACE.lg }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Exercise name</Text>
-                <AppTextInput
-                  maxLength={80}
-                  value={name}
-                  onChangeText={setName}
-                  placeholder="e.g. Cable Pullover, Trap Bar Carry"
-                  placeholderTextColor={colors.muted}
-                  autoFocus
-                  style={{
-                    backgroundColor: colors.bg,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: RADIUS.md,
-                    paddingVertical: SPACE.md,
-                    paddingHorizontal: SPACE.md,
-                    color: colors.ink,
-                    fontSize: SIZE.sm,
-                    fontFamily: fonts.medium,
-                    fontWeight: '500',
-                  }}
-                />
-              </View>
-
-              <View style={{ marginBottom: SPACE.lg }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Muscle group</Text>
-                <View style={{ flexDirection: 'row', gap: 5 /* own geometry: tight chip row */, flexWrap: 'wrap' }}>
-                  {MUSCLES.map((m) => {
-                    const sel = muscle === m;
-                    return (
-                      <Pressable
-                        key={m}
-                        onPress={() => setMuscle(m)}
-                        hitSlop={6}
-                        style={{
-                          backgroundColor: sel ? colors.emDim : colors.card,
-                          borderWidth: 1,
-                          borderColor: sel ? colors.emLine : colors.border,
-                          borderRadius: RADIUS.sm,
-                          paddingVertical: SPACE.sm,
-                          paddingHorizontal: SPACE.md,
-                        }}
-                      >
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                          style={{
-                            fontSize: SIZE.xs,
-                            fontWeight: '700',
-                            fontFamily: fonts.bold,
-                            color: sel ? colors.em : colors.text,
-                          }}
-                        >
-                          {m}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-
-              <View style={{ marginBottom: SPACE.lg }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={labelStyle}>Equipment</Text>
-                <View style={{ flexDirection: 'row', gap: 5 /* own geometry: five equal buttons across */ }}>
-                  {EQUIPS.map((eq) => {
-                    const sel = equip === eq.id;
-                    return (
-                      <Pressable
-                        key={eq.id}
-                        onPress={() => setEquip(eq.id)}
-                        hitSlop={6}
-                        style={{
-                          flex: 1,
-                          backgroundColor: sel ? colors.emDim : colors.card,
-                          borderWidth: 1,
-                          borderColor: sel ? colors.emLine : colors.border,
-                          borderRadius: RADIUS.sm,
-                          paddingVertical: SPACE.md,
-                          paddingHorizontal: 2,
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                          style={{
-                            fontSize: 10.5, // own geometry: five equal buttons across ("Bodyweight")
-                            fontWeight: '700',
-                            fontFamily: fonts.bold,
-                            color: sel ? colors.em : colors.text,
-                          }}
-                        >
-                          {eq.l}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-
-              <Bounce
-                onPress={save}
-                disabled={!valid}
-                haptic={null}
-                style={{
-                  backgroundColor: valid ? colors.em : colors.sub,
-                  paddingVertical: SPACE.lg,
-                  minHeight: 52,
-                  borderRadius: RADIUS.md,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: SPACE.sm,
-                }}
-              >
-                {valid && <Icon name="check" size={15} color={onAccent} strokeWidth={3} />}
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                  style={{
-                    fontSize: SIZE.md,
-                    fontWeight: '800',
-                    fontFamily: fonts.extrabold,
-                    color: valid ? onAccent : colors.muted,
-                    letterSpacing: -0.13,
-                  }}
-                >
-                  Save exercise
-                </Text>
-              </Bounce>
+              {form}
             </ScrollView>
           </KeyboardRoom>
         </View>
@@ -332,15 +343,6 @@ function CustomExerciseSheet({
 }
 
 // ── Log lift bottom sheet ────────────────────────────────────────────────────
-const EQUIP_FILTERS = [
-  { id: 'all', l: 'All' },
-  { id: 'barbell', l: 'Barbell' },
-  { id: 'dumbbell', l: 'Dumbbell' },
-  { id: 'machine', l: 'Machine' },
-  { id: 'cable', l: 'Cable' },
-  { id: 'bw', l: 'Bodyweight' },
-];
-
 const byNewest = (a: LiftSession, b: LiftSession) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id);
 
 export function LogLiftSheet({
@@ -408,8 +410,7 @@ export function LogLiftSheet({
   // (the same hold Gym Mode gets, lib/liteLift.ts).
   useEffect(() => {
     if (initial) return;
-    setLiteLiftOpen(true);
-    return () => setLiteLiftOpen(false);
+    return holdLiteLift();
   }, [initial]);
   const newest = useMemo(() => history.slice().sort(byNewest), [history]);
   const lastById = useMemo(() => {
@@ -977,43 +978,12 @@ export function LogLiftSheet({
                       onChangeText={setSearch}
                       placeholder="Search exercises, muscle, equipment…"
                       placeholderTextColor={colors.muted}
-                      style={[IS, { flex: 1, paddingVertical: SPACE.sm }]}
+                      style={[IS, { flex: 1, minWidth: 0, paddingVertical: SPACE.sm }]}
                     />
                   </View>
 
-                  {/* Equipment filters: an even 3 × 2 grid */}
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 /* own geometry: 3 x 2 grid */, marginBottom: SPACE.md }}>
-                    {EQUIP_FILTERS.map((f) => {
-                      const sel = equipFilter === f.id;
-                      return (
-                        <Pressable
-                          key={f.id}
-                          onPress={() => setEquipFilter(f.id)}
-                          style={{
-                            flexBasis: '31%',
-                            flexGrow: 1,
-                            minHeight: 40,
-                            backgroundColor: sel ? colors.em : colors.card,
-                            borderWidth: 1,
-                            borderColor: sel ? colors.em : colors.border,
-                            borderRadius: RADIUS.sm,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                            style={{
-                              fontSize: SIZE.sm,
-                              fontWeight: '700',
-                              fontFamily: fonts.bold,
-                              color: sel ? onAccent : colors.mutedHi,
-                            }}
-                          >
-                            {f.l}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+                  <View style={{ marginBottom: SPACE.md }}>
+                    <EquipFilter value={equipFilter} onChange={setEquipFilter} />
                   </View>
 
                   {/* Recent: the lifts you actually do, first */}
@@ -1051,7 +1021,7 @@ export function LogLiftSheet({
                               >
                                 {ex.l}
                               </Text>
-                              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
                                 {t ? (
                                   <View
                                     style={{
@@ -1255,7 +1225,7 @@ export function LogLiftSheet({
 
                   <View>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={LS}>Date</Text>
-                    <DatePickerField value={date} onChange={pickDate} />
+                    <DatePickerField value={date} onChange={pickDate} inPlace={compact} />
                   </View>
 
                   {/* The set being built. Barbell, dumbbell, pin-stack and
@@ -1774,6 +1744,7 @@ export function LogLiftSheet({
               );
   const customEl = showCustom && (
         <CustomExerciseSheet
+          inCard={compact}
           onClose={() => setShowCustom(false)}
           onSave={(ex) => {
             addCustomExercise(ex);
@@ -1934,13 +1905,14 @@ export function LogLiftSheet({
     return (
       <LiteSheet
         card="lift"
-        title={pickerOpen ? 'Choose exercise' : 'Log a lift'}
+        title={showCustom ? 'Add exercise' : pickerOpen ? 'Choose exercise' : 'Log a lift'}
         sub={pickerOpen ? undefined : subtitle}
-        onClose={showCustom ? () => setShowCustom(false) : dismiss}
+        // One step back at a time: the form, the list, then the lift.
+        onClose={showCustom ? () => setShowCustom(false) : pickerOpen ? () => { setPickerOpen(false); setSearch(''); } : dismiss}
         onLeave={dismiss}
         above={above}
+        view={showCustom ? 'custom' : pickerOpen ? 'pick' : 'lift'}
         scrollRef={scrollRef}
-        overlay={customEl}
         footer={
           showCompact ? (
             <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
@@ -1971,7 +1943,7 @@ export function LogLiftSheet({
           ) : undefined
         }
       >
-        {showCompact ? compactEl : <View onLayout={(e) => { bodyY.current = e.nativeEvent.layout.y; }}>{content}</View>}
+        {customEl ? customEl : showCompact ? compactEl : <View onLayout={(e) => { bodyY.current = e.nativeEvent.layout.y; }}>{content}</View>}
       </LiteSheet>
     );
   }
