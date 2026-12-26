@@ -43,7 +43,7 @@ export function WaterLite({ onClose, above, pour }: { onClose: () => void; above
       <View style={{ alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs }}>
           <PourCount level={pour.level} initialOz={w.totalOz} units={u} style={{ fontSize: SIZE.display, fontFamily: fonts.mono, color: A.water, letterSpacing: -2, lineHeight: 46 }} />
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.mono, color: A.muted }}>/{toUnit(w.goalOz, u)} {u}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.mono, color: A.muted }}>/{toUnit(w.goalOz, u).toLocaleString()} {u}</Text>
         </View>
         {pace.behind && everDrank ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: A.amber }}>{pace.lead}</Text> : null}
       </View>

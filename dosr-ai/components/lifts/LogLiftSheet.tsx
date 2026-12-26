@@ -1937,6 +1937,7 @@ export function LogLiftSheet({
         title={pickerOpen ? 'Choose exercise' : 'Log a lift'}
         sub={pickerOpen ? undefined : subtitle}
         onClose={showCustom ? () => setShowCustom(false) : dismiss}
+        onLeave={dismiss}
         above={above}
         scrollRef={scrollRef}
         overlay={customEl}

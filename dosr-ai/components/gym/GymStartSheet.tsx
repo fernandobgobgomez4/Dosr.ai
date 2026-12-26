@@ -94,7 +94,8 @@ function GymStartSheetInner({ above, onClose, onLogOne, focus, forDay }: { above
       onTitle={picking ? undefined : () => setEditing((e) => !e)}
       titleOpen={editing}
       above={above}
-      onClose={onClose}
+      onClose={picking ? back : onClose}
+      onLeave={onClose}
       footer={
         picking ? (
           <Btn label={adding ? 'Done adding' : 'Back'} size="xl" onPress={back} />

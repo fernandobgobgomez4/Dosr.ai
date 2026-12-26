@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { SheetRoot } from '../SheetDrag';
-import { SheetKeyboard, useKeepFocusVisible, useSheetKeyboard } from '../SheetKeyboard';
+import { KeyboardGap, SheetKeyboard, useKeepFocusVisible, useSheetKeyboard } from '../SheetKeyboard';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, mixColor, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { setQuadAsk } from './quadAsk';
@@ -76,12 +76,12 @@ export function QuadCard(props: QuadCardProps) {
   const { colors } = useTheme();
   // Automatic sheets (ReminderAsk) wait while a card is open, as for every sheet.
   useEffect(() => liteSheetMounted(), []);
-  if (props.above) return <Host><Card {...props} inline /></Host>;
+  if (props.above) return <Host overlay={props.overlay}><Card {...props} inline /></Host>;
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={props.onClose}>
       <SheetRoot>
         <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
-        <Host><Card {...props} /></Host>
+        <Host overlay={props.overlay}><Card {...props} /></Host>
       </SheetRoot>
     </Modal>
   );
@@ -92,7 +92,7 @@ const FrameCtx = React.createContext<Frame | null>(null);
 
 /** The room the card has: where this layer sits in the window, and how much of the screen is already under it
  *  (Home's tab bar), so the keyboard only takes what it really covers. */
-function Host({ children }: { children: React.ReactNode }) {
+function Host({ children, overlay }: { children: React.ReactNode; overlay?: React.ReactNode }) {
   const ref = useRef<View>(null);
   const [f, setF] = useState<Frame | null>(null);
   return (
@@ -110,11 +110,13 @@ function Host({ children }: { children: React.ReactNode }) {
       <SheetKeyboard gap={f?.gap ?? 0} pointerEvents="box-none">
         <FrameCtx.Provider value={f}>{children}</FrameCtx.Provider>
       </SheetKeyboard>
+      {/* Beside the card, not in it: it makes its own room for the keyboard. */}
+      {overlay ? <KeyboardGap.Provider value={f?.gap ?? 0}>{overlay}</KeyboardGap.Provider> : null}
     </View>
   );
 }
 
-function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, above, overlay, scrollRef, inline, children }: QuadCardProps & { inline?: boolean }) {
+function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, above, scrollRef, inline, children }: QuadCardProps & { inline?: boolean }) {
   const { colors, accentKey } = useTheme();
   const reduced = useReducedMotion();
   const focused = useIsFocused();
@@ -164,6 +166,9 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
   useLayoutEffect(() => {
     if (!inline) return;
     const s = st.current;
+    // A tab you leave is frozen: this cleans up, and runs again when you come back. Whatever kept the card
+    // from closing on the way out, it closes now; an open card never waits for you half drawn.
+    if (s.dead) setTimeout(() => { leaveRef.current(); finish(); }, 0);
     s.dead = false;
     const me: Live = {
       close: (then) => {
@@ -222,7 +227,8 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
     leaveRef.current();
     finish();
   }, [inline, focused, finish]);
-  useEffect(() => {
+  // Layout effect: a frozen tab must let go of Android's back button.
+  useLayoutEffect(() => {
     if (!inline) return;
     const a = AppState.addEventListener('change', (x) => { if (x !== 'active') finish(); });
     const b = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -282,7 +288,6 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
           </View>
           <Body scrollRef={scrollRef}>{children}</Body>
           {footer ? <View style={{ padding: SPACE.lg, paddingTop: SPACE.md, gap: SPACE.sm, borderTopWidth: 1, borderTopColor: `${color}2e` }}>{footer}</View> : null}
-          {overlay}
         </Animated.View>
         {part && r ? (
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }, faceStyle]}>

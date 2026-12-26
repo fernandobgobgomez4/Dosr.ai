@@ -266,7 +266,7 @@ export function QuickLogSheet({
     const rest = u && meal ? usualMissing(u, meal, n.date, nutritionLogs) : [];
     return u && rest.length ? { u, rest } : null;
   }, [meal, n.date, nutritionLogs, findFood, setUsuals]);
-  const hasUsual = !!meal && (!!setUsuals?.[meal]?.length || !!usualFor(meal, n.date, nutritionLogs, n.findFood));
+  const hasUsual = !!meal && ((setUsuals?.[meal] ?? []).some((x) => findFood(x.foodId)) || !!usualFor(meal, n.date, nutritionLogs, n.findFood));
 
   // The sheet steps aside for the camera, the scanner and the swap panel, then comes back.
   const [shown, setShown] = useState(true);
@@ -441,12 +441,15 @@ export function QuickLogSheet({
 
   const logged = useRef(false);
   const { height: winH } = useWindowDimensions(); // a short phone shows two recent foods, not four
+  // Changing a usual whose foods are partly in this meal already: those are saved with it, not logged twice.
+  const inMeal = new Set(settingUsual ? target?.items.map((x) => x.log.foodId) : []);
+  const toLog = matched.filter((x) => !inMeal.has(x.food!.id));
   const logAll = () => {
     if (!meal || !matched.length || logged.current) return;
     logged.current = true;
-    for (const x of matched) n.addFood(x.food!, meal, x.servings);
+    for (const x of toLog) n.addFood(x.food!, meal, x.servings);
     if (settingUsual) n.saveUsual(meal, matched.map((x) => ({ foodId: x.food!.id, servings: x.servings })));
-    win.small({ title: settingUsual ? 'Your usual, saved and logged' : `${matched.length} logged`, body: target ? `on ${target.label.toLowerCase()}` : undefined, icon: 'flame' });
+    win.small({ title: settingUsual ? (toLog.length ? 'Your usual, saved and logged' : 'Your usual, saved') : `${matched.length} logged`, body: target ? `on ${target.label.toLowerCase()}` : undefined, icon: 'flame' });
     onClose();
   };
   // T1 (12-10): today's planned meal (Plan the week) for the meal being logged, until that meal has food.
@@ -491,7 +494,7 @@ export function QuickLogSheet({
   // Setting a usual shows six, so a whole plate can be tapped together.
   const starters = (STARTERS[meal ?? ''] ?? STARTERS.breakfast).flatMap((id) => { const food = n.findFood(id); return food ? [{ food, servings: portionMult(food), fav: false }] : []; });
   const quickFoods = (recentRow.length >= 4 ? recentRow : [...recentRow, ...starters.filter((x) => !recentRow.some((r) => r.food.id === x.food.id))]).slice(0, settingUsual && winH >= 720 ? 6 : 4);
-  const logLabel = settingUsual ? 'Save my usual and log it' : `Log ${matched.length} item${matched.length === 1 ? '' : 's'}`;
+  const logLabel = settingUsual ? (toLog.length ? 'Save my usual and log it' : 'Save my usual') : `Log ${matched.length} item${matched.length === 1 ? '' : 's'}`;
 
   // input modes: snap · say · scan
   const modes = (
@@ -512,6 +515,7 @@ export function QuickLogSheet({
           card="food"
           title={settingUsual ? `Your usual ${target?.label.toLowerCase() ?? ''}`.trim() : n.isToday ? 'Quick log' : parseLocalDate(n.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
           onClose={settingUsual ? () => { setSettingUsual(false); setExtras([]); setTextKeep(''); } : onClose}
+          onLeave={onClose}
           above={above}
           footer={
             // No footer until there's something to log (no empty band at the bottom).

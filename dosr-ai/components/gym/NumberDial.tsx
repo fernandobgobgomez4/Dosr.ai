@@ -83,6 +83,12 @@ export function NumberDial({ value, min, max, color, bg, label, onChange }: { va
   const tape = (on: boolean) => nums.map((v) => (
     <Text key={v} maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ position: 'absolute', left: v * PITCH, width: PITCH, top: 0, lineHeight: H, textAlign: 'center', fontSize: on ? SIZE.xl : SIZE.lg, fontFamily: fonts.mono, fontWeight: '700', color: on ? inkOn(color) : colors.mutedHi }}>{v}</Text>
   ));
+  // Saved as it's typed: a phone's number pad has no return key, and tapping Done takes the field away before it blurs.
+  const onType = (t: string) => {
+    const d = t.replace(/[^0-9]/g, '').slice(0, 3);
+    setTyping(d);
+    if (Number(d) > 0) save(Math.max(min, Math.min(max, Number(d))));
+  };
   const commit = () => {
     const n = Number(typing);
     setTyping(null);
@@ -133,7 +139,7 @@ export function NumberDial({ value, min, max, color, bg, label, onChange }: { va
       </GestureDetector>
       {typing !== null ? (
         <View style={{ position: 'absolute', left: w / 2 - BOX / 2 - 8, top: 0, width: BOX + 16, height: H, borderRadius: RADIUS.md, borderWidth: 2, borderColor: color, backgroundColor: colors.bg, justifyContent: 'center' }}>
-          <AppTextInput autoFocus value={typing} placeholder={String(value)} placeholderTextColor={colors.muted} onChangeText={(t) => setTyping(t.replace(/[^0-9]/g, '').slice(0, 3))} onSubmitEditing={commit} onBlur={commit} keyboardType="number-pad" returnKeyType="done" maxLength={3} maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityLabel={`${label}, type a number`} style={{ textAlign: 'center', fontSize: SIZE.xl, fontFamily: fonts.mono, color: colors.ink, padding: 0, width: '100%' }} />
+          <AppTextInput autoFocus value={typing} placeholder={String(value)} placeholderTextColor={colors.muted} onChangeText={onType} onSubmitEditing={commit} onBlur={commit} keyboardType="number-pad" returnKeyType="done" maxLength={3} maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityLabel={`${label}, type a number`} style={{ textAlign: 'center', fontSize: SIZE.xl, fontFamily: fonts.mono, color: colors.ink, padding: 0, width: '100%' }} />
         </View>
       ) : null}
     </View>

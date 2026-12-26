@@ -671,12 +671,14 @@ export default function HomeScreen() {
   // shot, so a weekly user lost the one-tap way in). Nothing due today = a "Rest" card, goal 0,
   // that still opens Log Dose and never blocks the Royal hand.
   // In week 1 the Ace is there even with no stack yet: all four cards always show.
+  // A dose with no schedule yet still counts: logged today, the card is done, as it was on Your plan.
+  const looseDose = scheduled.length === 0 && ((doses || []) as Dose[]).some((d) => d.date === todayStr);
   if (inFirstWeek || (!skipsCompounds && (scheduled.length > 0 || !noStack))) {
     handParts.push({
       // Week 1: no stack yet, or a compound with no schedule yet, isn't a rest day, so it reads Dose.
       // Day 8 on it reads as it always did.
-      key: 'dose', label: scheduled.length > 0 || (inFirstWeek && (noStack || unscheduled)) ? 'Dose' : 'Rest', n: doneN, goal: scheduled.length,
-      pips: Math.max(1, Math.min(scheduled.length, 8)), filled: Math.min(doneN, 8),
+      key: 'dose', label: scheduled.length > 0 || (inFirstWeek && (noStack || unscheduled)) || looseDose ? 'Dose' : 'Rest', n: looseDose ? 1 : doneN, goal: looseDose ? 1 : scheduled.length,
+      pips: Math.max(1, Math.min(scheduled.length, 8)), filled: looseDose ? 1 : Math.min(doneN, 8),
       onTap: () => play('dose'),
       onHold: goStacks,
     });
@@ -865,7 +867,7 @@ export default function HomeScreen() {
     const lessonId = firstKey === 'dose' && stackPin === 'how-to-pin-im' ? stackPin : FIRST_LESSON[firstKey];
     const lesson = lessonId ? BUNDLED_LESSONS.find((l) => l.id === lessonId) : undefined;
     if (lesson) guideAlt = { label: `${lesson.title} · ${lesson.minutes} min`, onPress: () => router.push({ pathname: '/learn/[id]', params: { id: lesson.id } }) };
-  } else if (showGuide && !gymToday.live && holdHowOften && unschedFirst) {
+  } else if (showGuide && !gymToday.live && holdHowOften && unschedFirst && firstDay !== 1) {
     // Step 2 after the first log: how often, with the Ace lit as NEXT UP. Once it's picked, Next up
     // goes back to its usual job.
     nextUp = {
@@ -878,7 +880,7 @@ export default function HomeScreen() {
   }
   // E8: outside the guide, the how-often ask rides on Next up as its quiet link (it used to be a
   // footnote under Today's plan). holdHowOften covers the guide, so the two never both ask.
-  if (!guideAlt && !gymToday.live && howOftenAsk && !holdHowOften && unschedFirst) {
+  if (!guideAlt && !gymToday.live && howOftenAsk && (!holdHowOften || (firstDay === 1 && firstLogDone)) && unschedFirst) {
     const c = unschedFirst.compound;
     // A long name keeps the link to one line.
     guideAlt = { label: c.length <= 16 ? `Set how often for ${c}` : 'Set how often', onPress: () => setHowOftenOpen(true) };
@@ -902,7 +904,7 @@ export default function HomeScreen() {
   // The button logs what you'd log again (the due dose, last time's sets, your usual meal, your last
   // drink) in one tap, with Undo for 5 s; "Other" beside it opens the card's sheet as before. Not while
   // the first-week guide owns Next up, or Gym Mode runs.
-  const guideOwns = showGuide && !gymToday.live && (!firstLogDone || (holdHowOften && !!unschedFirst));
+  const guideOwns = showGuide && !gymToday.live && (!firstLogDone || (holdHowOften && !!unschedFirst && firstDay !== 1));
   const once = () => {
     if (Date.now() - oneTapAt.current < 1500) return false;
     oneTapAt.current = Date.now();
@@ -1072,6 +1074,9 @@ export default function HomeScreen() {
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView
         ref={scrollRef}
+        // A card is open over it: a screen reader stays in the card.
+        importantForAccessibility={playing ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={!!playing}
         onScroll={(e: { nativeEvent: { contentOffset: { y: number } } }) => {
           scrollYRef.current = e.nativeEvent.contentOffset.y;
           // Window-space rects go stale as the list scrolls; keep them fresh

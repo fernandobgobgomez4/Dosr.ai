@@ -868,7 +868,9 @@ function LogModalInner({
     if (picking) {
       // What are you logging? Vials to tap, the search under your thumb, the whole Library behind it.
       const mine = quickPicks.map((q) => q.name);
-      const tiles = [...mine, ...COMMON_COMPOUNDS.filter((n) => !mine.includes(n))].slice(0, 8);
+      // Yours first, all of them (your own compounds too), then the common ones up to eight.
+      const yours = [...new Set([...mine, ...customCompounds.map((c) => c.name)])];
+      const tiles = [...yours, ...COMMON_COMPOUNDS.filter((n) => !yours.includes(n))].slice(0, Math.max(8, yours.length));
       return (
         <QuadCard card="dose" onLeave={closeNow} title="What did you take?" onClose={requestClose} above={above}>
           <FocusBox style={[styles.searchBox, { flex: 0, minHeight: 48, borderRadius: RADIUS.lg, backgroundColor: colors.bg, borderColor: colors.border }]}>
@@ -882,7 +884,7 @@ function LogModalInner({
               {!filtered.length && !inFlow ? <Btn label={`Add "${search.trim()}"`} size="md" onPress={addAsOwn} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} /> : null}
             </View>
           ) : (
-            [0, 2, 4, 6].map((r) => (
+            tiles.flatMap((_, i) => (i % 2 ? [] : [i])).map((r) => (
               <View key={r} style={{ flexGrow: 1, flexDirection: 'row', gap: SPACE.sm }}>
                 {tiles.slice(r, r + 2).map((n) => <CompoundTile key={n} big c={of(n)} vial={nextVial(vials, n)} on={f.peptide === n} onPress={() => pickCompound(n)} />)}
               </View>
