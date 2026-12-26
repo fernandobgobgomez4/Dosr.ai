@@ -80,6 +80,8 @@ function Seg({
             key={o.v}
             onPress={() => onChange(o.v)}
             hitSlop={6}
+            accessibilityRole="button"
+            accessibilityState={{ selected: sel }}
             style={{
               flex: 1,
               backgroundColor: sel ? colors.em : 'transparent',
@@ -1048,9 +1050,8 @@ function Calc() {
             <MyVials onAddVial={() => goTab('calc')} />
           ) : (
             <>
-              <View style={{ marginBottom: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...LS, marginBottom: 0 }}>Vial</Text>
-                <View style={{ flex: 1 }}>
+              <View style={{ marginBottom: SPACE.md }}>
+                <View>
                   <Seg
                     value={mode}
                     onChange={(v) => go(v as Mode)}

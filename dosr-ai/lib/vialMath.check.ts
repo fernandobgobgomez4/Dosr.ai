@@ -52,9 +52,9 @@ ok(solveVial(q({ amount: '', volume: '' }), U).next === 'amount' && solveVial(q(
   let bad = 0;
   for (const s of SYRINGES) for (const amount of [2, 5, 10, 15, 30, 5000]) for (const dose of [0.1, 0.25, 0.5, 1, 2.5]) for (const c of waterChoices(q({ amount: String(amount), dose: String(dose) }), s)) {
     const a = solveVial(q({ amount: String(amount), volume: c.water, dose: String(dose) }), s);
-    if (Math.abs(a.reading - parseFloat(c.mark)) > 1e-6) bad++;
+    if (a.code !== 'ok' || Math.abs(a.reading - parseFloat(c.mark)) > 1e-6) bad++;
   }
-  ok(bad === 0, 'every water choice on every syringe lands where it says');
+  ok(bad === 0, 'every water choice on every syringe lands on a real line');
 }
 ok(vialSteps(q({ amount: '10', dose: '250', doseUnit: 'mcg' }), U).join(' | ') === '10 mg ÷ 2 mL = 5 mg per mL | 250 mcg = 0.25 mg | 0.25 mg ÷ 5 mg per mL = 0.05 mL | 0.05 mL × 100 units per mL = 5 units', 'the working reads right');
 ok(blendDraw([{ n: 'A', mg: '50' }, { n: 'B', mg: '10' }, { n: '', mg: '' }], 2, 0.08).map((x) => +x.mg.toFixed(6)).join() === '2,0.4', 'a blend: 2 mg of the first brings 0.4 mg of the second');

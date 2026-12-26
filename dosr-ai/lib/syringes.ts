@@ -28,7 +28,8 @@ export const SYRINGES: SyringeSpec[] = [
 export const syringeOf = (id: string | undefined) => SYRINGES.find((s) => s.id === id) ?? SYRINGES[0];
 /** The syringe with the marks the user picked (its usual ones unless they said otherwise). */
 export const withMarks = (s: SyringeSpec, step: number | undefined): SyringeSpec => (step === s.alt ? { ...s, step: s.alt, alt: s.step } : s);
-export const markName = (s: SyringeSpec, step = s.step) => (s.perMl ? `${step} ${step === 1 || step < 1 ? 'unit' : 'units'}` : `${step} mL`);
+/** "2-unit", "0.1 mL": what one small line on it is worth. */
+export const markName = (s: SyringeSpec, step = s.step) => (s.perMl ? `${step}-unit` : `${step} mL`);
 
 // What the barrel reads for a draw of `ml`: units on an insulin syringe, mL otherwise.
 export const readingOf = (s: SyringeSpec, ml: number) => (s.perMl ? ml * s.perMl : ml);

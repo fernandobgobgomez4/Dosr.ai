@@ -147,7 +147,7 @@ function Answer({ q, spec, a, onNext }: { q: VialInputs; spec: SyringeSpec; a: V
   const next = a.next;
   const n = fmtReading(spec, a.reading);
   const unit = spec.perMl ? (n === '1' ? 'unit' : 'units') : 'mL';
-  const box = { flex: 208, minWidth: 0, minHeight: 66, borderRadius: RADIUS.md, borderWidth: 1, paddingHorizontal: SPACE.md, paddingTop: SPACE.sm, paddingBottom: SPACE.xs } as const;
+  const box = { flex: 1, minHeight: 66, borderRadius: RADIUS.md, borderWidth: 1, paddingHorizontal: SPACE.md, paddingTop: SPACE.sm, paddingBottom: SPACE.xs } as const;
   if (!shown)
     return (
       <Pressable
@@ -163,14 +163,14 @@ function Answer({ q, spec, a, onNext }: { q: VialInputs; spec: SyringeSpec; a: V
     );
   return (
     <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`Draw to ${n} ${unit}${spec.perMl ? `, ${plain(a.ml)} mL` : ''}, on a ${spec.name} syringe`} style={{ ...box, borderColor: colors.em, backgroundColor: colors.em }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: SPACE.sm }}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: ink }}>Draw to</Text>
-        {spec.perMl ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: ink }}>{`U-${spec.perMl}`}</Text> : null}
+        {spec.perMl ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flexShrink: 1, fontSize: SIZE.sm, fontFamily: fonts.semibold, color: ink }}>{`${plain(a.ml)} mL`}</Text> : null}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: 1, fontSize: SIZE.xxl, lineHeight: 34, fontFamily: fonts.extrabold, letterSpacing: -0.9, color: ink }}>{`${n} ${unit}`}</Text>
-        {spec.perMl ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: ink }}>{`${plain(a.ml)} mL`}</Text> : null}
-      </View>
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontSize: SIZE.xxl, lineHeight: 34, fontFamily: fonts.extrabold, letterSpacing: -0.9, color: ink }}>
+        {`${n} ${unit}`}
+        {spec.perMl ? <Text style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, letterSpacing: 0 }}>{`  U-${spec.perMl}`}</Text> : null}
+      </Text>
     </View>
   );
 }
@@ -222,7 +222,7 @@ function SyringeRow({ syr, ml, open, onPress }: { syr: SyringePick; ml: number; 
   const marks = [s.step, s.alt].sort((a, b) => a - b);
   const size = (x: SyringeSpec) => x.cap / (x.perMl ?? 1);
   return (
-    <Row icon="vial" title={s.perMl ? s.name : `${s.name} syringe`} side={`${markName(s)} a mark`} open={open} onPress={onPress}>
+    <Row icon="vial" title={s.perMl ? s.name : `${s.name} syringe`} side={`${markName(s)} lines`} open={open} onPress={onPress}>
       <Pick
         options={[{ id: 'u100', label: 'U-100' }, { id: 'u40', label: 'U-40' }, { id: 'ml', label: 'mL only' }]}
         value={family}
@@ -245,7 +245,7 @@ function SyringeRow({ syr, ml, open, onPress }: { syr: SyringePick; ml: number; 
         })}
       </View>
       <View style={{ gap: SPACE.sm }}>
-        <Small>Each small line is</Small>
+        <Small>Each small line is worth</Small>
         <Pick options={marks.map((m) => ({ id: String(m), label: markName(s, m) }))} value={String(s.step)} onChange={(m) => syr.setStep(Number(m))} />
       </View>
       {s.dif ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.semibold, color: colors.amber }}>U-40 marks are not U-100 marks. Match the syringe in your hand.</Text> : null}
@@ -275,7 +275,6 @@ export function VialCard({ q, patch, syr, amountLabel, doseLabel = 'Dose', amoun
   const waters = powder ? waterChoices(q, spec) : [];
   const steps = vialSteps(q, spec);
   const toggle = (k: 'mix' | 'syringe') => setOpen((o) => (o === k ? null : k));
-  const needsWater = powder && a.code === 'missing' && a.next === 'volume';
   const mass = amountUnits ?? (powder ? ['mg', 'mcg', 'IU'] : ['mg', 'mcg', 'g', 'IU']);
   const doseUnits = q.amountUnit === 'IU' ? ['IU'] : powder ? ['mcg', 'mg'] : ['mg', 'mcg', 'g'];
   const finer = spec.alt < spec.step && a.code === 'between' ? withMarks(spec, spec.alt) : null;
@@ -291,7 +290,7 @@ export function VialCard({ q, patch, syr, amountLabel, doseLabel = 'Dose', amoun
             onChange={(v) => patch({ amount: v })}
             onUnit={(u) => { const amountUnit = u.replace('/mL', ''); patch({ amountUnit, doseUnit: doseUnitFor(amountUnit, q.doseUnit) }); }}
           />
-          <Answer q={q} spec={spec} a={a} onNext={(f) => { haptic('light'); if (f === 'volume' && waters.length) setOpen('mix'); (f === 'amount' ? amount : f === 'volume' ? volume : dose).current?.focus(); }} />
+          <View style={{ flex: 208, minWidth: 0 }}><Answer q={q} spec={spec} a={a} onNext={(f) => { haptic('light'); if (f === 'volume' && waters.length) setOpen('mix'); (f === 'amount' ? amount : f === 'volume' ? volume : dose).current?.focus(); }} /></View>
         </View>
         <Drawing q={q} spec={spec} a={a} />
         <View style={{ flexDirection: 'row', gap: SPACE.md }}>
@@ -313,7 +312,7 @@ export function VialCard({ q, patch, syr, amountLabel, doseLabel = 'Dose', amoun
 
       <Row
         icon="droplet"
-        title={needsWater && waters.length ? 'How much water?' : a.doses > 0 ? `${a.doses} ${a.doses === 1 ? 'dose' : 'doses'} in the vial` : powder ? 'Water and working' : 'The working'}
+        title={a.doses > 0 ? `${a.doses} ${a.doses === 1 ? 'dose' : 'doses'} in the vial` : powder ? 'How much water?' : 'Show the math'}
         side={powder && a.perMl > 0 ? `${plain(a.perMl, 2)} ${q.amountUnit}/mL` : undefined}
         open={open === 'mix'}
         onPress={() => toggle('mix')}

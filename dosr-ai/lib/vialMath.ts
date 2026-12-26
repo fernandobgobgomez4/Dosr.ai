@@ -75,18 +75,20 @@ export function waterChoices(q: VialInputs, s: SyringeSpec): { mark: string; wat
   if (q.form !== 'powder' || !(amount > 0) || !(dose > 0) || !unitsMatch(q.amountUnit, q.doseUnit)) return [];
   const doses = toBase(amount, q.amountUnit) / toBase(dose, q.doseUnit);
   if (doses < 1) return [];
-  const round = s.perMl ? 5 : s.cap / 10;
+  // Every choice sits on a line this syringe really has (5 units isn't one on 2-unit marks).
   const all: { t: number; w: number; rank: number }[] = [];
-  for (let t = round; t <= s.cap + 1e-9; t += round) {
+  for (let i = 1; i * s.step <= s.cap + 1e-9; i++) {
+    const t = +(i * s.step).toFixed(3);
     const w = (t / (s.perMl ?? 1)) * doses;
     if (w < 0.5 - 1e-9 || w > 3 + 1e-9) continue;
     const near = (step: number) => Math.abs(w / step - Math.round(w / step)) < 1e-6;
-    // Only water anyone can measure: half mLs first, then tenths.
-    if (near(0.5)) all.push({ t, w, rank: 0 });
-    else if (near(0.1)) all.push({ t, w, rank: 1 });
+    // Only water anyone can measure: half mLs first, then tenths; a numbered or longer line before a small one.
+    const plainLine = i % 5 === 0 ? 0 : 1;
+    if (near(0.5)) all.push({ t, w, rank: plainLine });
+    else if (near(0.1)) all.push({ t, w, rank: 2 + plainLine });
   }
   return all
-    .sort((a, b) => a.rank - b.rank || a.w - b.w)
+    .sort((a, b) => a.rank - b.rank || Math.abs(a.w - 2) - Math.abs(b.w - 2))
     .slice(0, 4)
     .sort((a, b) => a.w - b.w)
     .map((x) => ({ mark: s.perMl ? `${plain(x.t)} units` : `${plain(x.t)} mL`, water: plain(x.w, 1) }));
