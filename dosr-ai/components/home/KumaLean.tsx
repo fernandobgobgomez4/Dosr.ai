@@ -10,9 +10,6 @@ import { Pressable } from '../Pressable';
 import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
 import { useCalmMotion, stopLoop } from '../../lib/useCalmMotion';
-import { inkOn } from '../nutrition/kit';
-import { KUMA_COLOR, RADIUS, SPACE } from '../../lib/theme';
-import { Icon } from '../Icon';
 import { quadP } from './quadMotion';
 import { useKumaWearing } from '../KumaCloset';
 import { outfitArt } from '../../lib/kumaArt';
@@ -42,40 +39,47 @@ const NEXT_MS = 260;
 
 export const kumaRoom = (winW: number, w: number, gap: number) => (winW - (2 * w + gap)) / 2 >= ROOM_MIN;
 
-/** Where he is: a random card, then another every so often. `hold` keeps him at one (the first log). */
+/** Where he is: a random card, then another every so often. He stays put when you open a card, leave Home or
+ *  come back (his 12-26 ask): only his own clock moves him, and it only runs while Home is on screen.
+ *  `hold` keeps him at one (the first log). */
 const STAY_MS = [25000, 45000];
+const stay = () => STAY_MS[0] + Math.random() * (STAY_MS[1] - STAY_MS[0]);
+/** Back on Home he never leaves within this long, however little was left. */
+const SETTLE_MS = 5000;
 export function useKumaCard(keys: HandKey[], hold: HandKey | null, on: boolean): HandKey | null {
   const calm = useCalmMotion();
   const list = keys.join();
   const [at, setAt] = useState<HandKey | null>(null);
-  const [visit, setVisit] = useState(0);
-  // Every time Home comes back he's somewhere new.
+  const left = useRef(0);
+  const held = hold && keys.includes(hold) ? hold : null;
+  // The first card, once: the one he's held at, else a random one.
   useEffect(() => {
-    if (on) setVisit((v) => v + 1);
-  }, [on]);
-  useEffect(() => {
-    if (!list) return;
+    if (!on || !list) return;
     const all = list.split(',') as HandKey[];
-    const move = () => setAt((now) => {
-      const other = all.filter((k) => k !== now);
-      return other.length ? other[Math.floor(Math.random() * other.length)] : all[0];
-    });
-    if (visit) move();
-  }, [visit, list]);
+    setAt((now) => held ?? (now && all.includes(now) ? now : all[Math.floor(Math.random() * all.length)]));
+  }, [on, held, list]);
   useEffect(() => {
-    if (!on || hold || calm || !at) return;
-    const all = list.split(',') as HandKey[];
+    if (!on || held || calm || !at) return;
+    const others = (list.split(',') as HandKey[]).filter((k) => k !== at);
+    if (!others.length) return;
+    if (left.current <= 0) left.current = stay();
+    const wait = Math.max(SETTLE_MS, left.current);
+    const from = Date.now();
     const t = setTimeout(() => {
-      const other = all.filter((k) => k !== at);
-      if (other.length) setAt(other[Math.floor(Math.random() * other.length)]);
-    }, STAY_MS[0] + Math.random() * (STAY_MS[1] - STAY_MS[0]));
-    return () => clearTimeout(t);
-  }, [on, hold, calm, at, list]);
-  if (hold && keys.includes(hold)) return hold;
+      left.current = 0;
+      setAt(others[Math.floor(Math.random() * others.length)]);
+    }, wait);
+    return () => {
+      clearTimeout(t);
+      if (left.current) left.current = Math.max(1, wait - (Date.now() - from));
+    };
+  }, [on, held, calm, at, list]);
+  if (held) return held;
   return at && (keys.includes(at) ? at : keys[0] ?? null); // nowhere until he's picked a card
 }
 
-/** out: 0 hidden behind the card, 0.42 a peek, 1 leaning out. */
+/** out: 0 hidden behind the card, 0.42 a peek, 1 leaning out. `on` = he's at a card: an open card or another
+ *  tab doesn't pull him back in, so he's simply there when you return. */
 export type Lean = { out: SharedValue<number>; hop: SharedValue<number> };
 
 export function useKumaLean(on: boolean, happyN: number): Lean {
@@ -195,7 +199,6 @@ export function KumaHead({ lean, side, w, h, room, lit, happy, gift, on, onPress
       ],
     };
   }, [S, px, tilt]);
-  const seen = useAnimatedStyle(() => ({ opacity: interpolate(quadP.value, [0, 0.35], [1, 0], Extrapolation.CLAMP) * Math.min(1, lean.out.value * 2) }));
   const open = useAnimatedStyle(() => ({ opacity: blink.value > 0.5 ? 0 : 1 }));
   const shut = useAnimatedStyle(() => ({ opacity: blink.value > 0.5 ? 1 : 0 }));
   return (
@@ -207,11 +210,6 @@ export function KumaHead({ lean, side, w, h, room, lit, happy, gift, on, onPress
           {pose.shut ? <Animated.View style={[StyleSheet.absoluteFill, shut]}><Image source={pose.shut} style={{ width: W, height: H }} resizeMode="contain" /></Animated.View> : null}
         </Pressable>
       </Animated.View>
-      {gift && (
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: w + edge + SPACE.sm, top: h * pose.y + S * 0.72 - rise, width: 20, height: 20, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: KUMA_COLOR }, seen]}>
-          <Icon name="spark" size={12} color={inkOn(KUMA_COLOR)} strokeWidth={2.4} />
-        </Animated.View>
-      )}
     </View>
   );
 }

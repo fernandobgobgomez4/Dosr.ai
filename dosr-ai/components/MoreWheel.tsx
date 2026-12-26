@@ -90,12 +90,12 @@ const POP = 14; // outward travel in px
 const POP_SCALE = 0.08; // extra scale at full pop
 const POP_SPRING = MOTION.character.wheelPop;
 
-// Open/close springs. The dial "peeks" up into place on touch and springs back
-// down on release, so even an instant tap gets visible feedback.
+// Open spring, close fall. The dial "peeks" up into place on touch; let go, it falls away under its own
+// weight and fades, so even an instant tap gets visible feedback.
 const OPEN_SPRING = MOTION.character.wheelOpen;
-const CLOSE_SPRING = MOTION.character.wheelClose;
+const FALL = MOTION.character.wheelFall;
 const PEEK_LIFT = 14; // px the dial rises through as it opens
-// Hard backstop for the unmount: if the close spring is interrupted and never
+// Hard backstop for the unmount: if the fall is interrupted and never
 // reports completion, this still tears the overlay down.
 const CLOSE_SETTLE_MS = 450;
 // A tap is over in a handful of ms. Hold the wheel open at least this long so
@@ -285,6 +285,8 @@ export function MoreWheelOverlay() {
 
   const [mounted, setMounted] = useState(false);
   const openness = useSharedValue(0);
+  // How far below its place the dial is when fully closed: a short rise in, a longer fall out.
+  const drop = useSharedValue(PEEK_LIFT);
 
   // Pop animation for the hot wedge: pop = 0..1 amount, (dx,dy) = outward dir.
   const pop = useSharedValue(0);
@@ -315,15 +317,17 @@ export function MoreWheelOverlay() {
   useEffect(() => {
     if (active) {
       setMounted(true);
+      if (openness.value < 0.01) drop.value = PEEK_LIFT; // caught mid-fall, it rises from where it is
       // Peek: spring up + expand into place, and keep following the hold.
       openness.value = withSpring(1, OPEN_SPRING);
       return;
     }
-    // Spring back closed. The unmount is driven by the spring's completion AND
-    // by a timeout: an interrupted spring reports finished === false, and if
+    // Fall away. The unmount is driven by the fall's completion AND
+    // by a timeout: an interrupted animation reports finished === false, and if
     // that were the only teardown path the full-screen scrim would be stranded
     // on screen with pointerEvents disabled — i.e. a soft-locked app.
-    openness.value = withSpring(0, CLOSE_SPRING, () => {
+    drop.value = FALL.drop;
+    openness.value = withTiming(0, { duration: FALL.ms, easing: Easing.in(Easing.quad) }, () => {
       runOnJS(settleClosed)(false);
     });
     pop.value = withTiming(0, { duration: 70, easing: Easing.in(Easing.quad) });
@@ -362,13 +366,14 @@ export function MoreWheelOverlay() {
   // dial also lifts through PEEK_LIFT as it opens, so a press that never drags
   // still reads as "peek up, fall back".
   const groupStyle = useAnimatedStyle(() => ({
-    opacity: openness.value,
+    opacity: Math.max(0, Math.min(1, openness.value * 1.6)),
     transform: [
-      { translateY: (1 - openness.value) * PEEK_LIFT },
+      { translateY: (1 - openness.value) * drop.value },
       { scale: 0.86 + 0.14 * openness.value },
     ],
   }));
-  const backdropStyle = useAnimatedStyle(() => ({ opacity: openness.value }));
+  // The shade lifts evenly while the dial picks up speed.
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: 1 - Math.sqrt(Math.max(0, 1 - openness.value)) }));
   // The hot wedge layer (wedge + icon + label) lifts outward and scales up.
   const popStyle = useAnimatedStyle(() => ({
     transform: [

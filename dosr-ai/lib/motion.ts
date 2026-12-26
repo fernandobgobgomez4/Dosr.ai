@@ -58,7 +58,7 @@ export const MOTION = {
     pin: { damping: 11, stiffness: 260, mass: 0.6 }, // machine stack pin lift
     wheelPop: { damping: 12, stiffness: 260, mass: 0.5 }, // shutter More wheel: items popping out (lab 10-28)
     wheelOpen: { damping: 16, stiffness: 340, mass: 0.6 }, // shutter More wheel opening
-    wheelClose: { damping: 22, stiffness: 300, mass: 0.55 }, // shutter More wheel closing
+    wheelFall: { ms: 320, drop: 72 }, // the Dial letting go: it falls away and fades (his 12-26 ask)
     sheetSnap: { damping: 20, stiffness: 240 }, // a sheet springing back after a short drag (SheetDrag)
     // Water "pour and settle" (lab G6E2evRHENbqe6hJxn4nLL M2, his pick 12-03). A tween, not a spring:
     // the level pours for ms + msPerOz × the drink (cup 404, bottle 692), leading with the J card's

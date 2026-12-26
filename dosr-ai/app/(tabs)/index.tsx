@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePathname, useRouter, useLocalSearchParams } from 'expo-router';
 import { goTab } from '../../lib/navigation';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { QuadFade, quadClose, quadFlush } from '../../components/home/QuadCard';
+import { QuadFade, QuadGhost, quadClose, quadFlush, quadTap } from '../../components/home/QuadCard';
 import { useTheme } from '../../lib/ThemeContext';
 import { useBodyLogs, useLiftSessions, useFoodLogs, useDoses, useStack, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { getScheduledOn, getScheduledToday, STREAK_MILESTONES, type Dose } from '../../lib/streak';
@@ -1211,7 +1211,7 @@ export default function HomeScreen() {
         {/* Unconfirmed-email nudge — renders only while signed in with an
             unverified email; auto-clears once verified. */}
         {profileReady && !firstLogMoment && <VerifyEmailBanner />}
-        {profileReady && !firstLogMoment && <SaveProgressNudge />}
+        {profileReady && !firstLogMoment && <SaveProgressNudge logged={firstLogDone || !!((doses || []).length || (allFood || []).length || liftSessions.length)} />}
 
         <QuadFade covered>
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base)}>
@@ -1239,7 +1239,15 @@ export default function HomeScreen() {
           day={streak}
           pulse={pulse}
           sealed={sealed}
-          onPlayRect={(key, rect) => { quadFlush(); setPlayRect({ key, rect }); }}
+          onPlayRect={(key, rect, then) => {
+            quadFlush();
+            const go = () => { setPlayRect({ key, rect }); then(); };
+            const part = handParts.find((x) => x.key === key);
+            // Nothing opens during the tour, and a workout under way opens Gym Mode, not a card.
+            if (part && !isTourEventsActive() && !(key === 'lift' && gymToday.live)) quadTap(part, rect, go);
+            else go();
+            return true;
+          }}
           lit={lit}
           active={kumaRect ? 'kuma' : playing}
           kuma={leans && kumaKey ? { key: kumaKey, gift: kumaGift, happy: !!reacting, happyN: panda?.playId ?? 0, onPress: (rect) => { if (isTourEventsActive()) return; quadFlush(); setKumaRect(rect); } } : null}
@@ -1334,6 +1342,7 @@ export default function HomeScreen() {
         />
       )}
 
+      <QuadGhost />
       {kumaRect && (
         <KumaCard
           rect={kumaRect}

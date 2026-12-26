@@ -6,15 +6,9 @@
 // surface — subscription titles, billing period, price per period, Terms and
 // Privacy pinned on screen — is the same on both.
 //
-// What is different is the top half. It is about THEIR log, not a feature
-// list: a bloodwork draw as the hero (the Labs marker row, same math and
-// status colours as app/more/labs.tsx), a rail from Entry #1 through every
-// entry after it (history is free for everyone since D20; the rail says so),
-// and what Pro opens as six small drawings of the app's own objects, grey for
-// the free cap and accent for Pro. Every number is a shipped gate:
-//   Coach 3/day (assistant.tsx) · Photo logs 1 → 10 a day (nutrition-ai) · Stacks 2 ·
-//   Bloodwork (labs.tsx) · accent picker (settings.tsx) · CSV + JSON.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+// Every account gets the same new screens (12-26): the pitch, the reminder (only while the free trial is
+// still theirs) and the plans. The old single page (bloodwork hero, rail, six tiles) is gone.
+import React, { useEffect, useMemo, useState } from 'react';
 import { MOTION } from '../lib/motion';
 import { Image, Linking, Modal, ScrollView, Text, useWindowDimensions, View, type TextStyle } from 'react-native';
 import { ShutterLoader } from './ShutterLoader';
@@ -22,24 +16,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
   FadeInDown,
-  useAnimatedStyle,
   useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { Pressable } from './Pressable';
 import { Bounce } from './Bounce';
 import { Icon, type IconName } from './Icon';
-import { PlanOption, PlanSkeleton, PRIVACY_URL, TERMS_URL } from './Paywall';
+import { PlanSkeleton, PRIVACY_URL, TERMS_URL } from './Paywall';
 import { useTheme } from '../lib/ThemeContext';
 import { useOnAccent } from './nutrition/kit';
 import { CreatorCodeField } from './onboarding/CreatorCodeField';
 import { useOpenMount } from '../lib/useOpenMount';
 import { getOpenPaywall, setOpenPaywallStep, track } from '../lib/analytics';
-import { CARD_DEPTH } from '../lib/depth';
-import { ACCENTS, PICKABLE_ACCENTS, fonts, MACRO, mixColor, OUTFIT_COLOR, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
+import { fonts, mixColor, OUTFIT_COLOR, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { outfitArt } from '../lib/kumaArt';
 import { PRO_FITS } from '../lib/kuma';
 import { Pip, TodayHand, handColors, type HandKey, type HandPart } from './home/TodayHand';
@@ -50,38 +39,15 @@ import { useWater } from '../lib/water';
 import { Backdrop } from './Backdrop';
 import { haptic } from '../lib/haptics';
 import { hasNotificationPermission, notePaywallGrant, requestNotificationPermission } from '../lib/notifications';
-import { useAppData, useDoses, useGymSetup, usePrefs, useStack } from '../lib/AppDataContext';
-import { trialPlansLine, useFreeTrial, usePaywallPurchase } from '../lib/usePaywallPurchase';
-import { ALL_MARKERS, markerStatus, statusColor, statusLabel } from '../lib/bloodworkPanels';
-import { INJECTION_SITES } from '../lib/sites';
+import { useDoses, useGymSetup, usePrefs, useStack } from '../lib/AppDataContext';
+import { useFreeTrial, usePaywallPurchase } from '../lib/usePaywallPurchase';
 import { useRevenueCat } from '../lib/RevenueCatContext';
-import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
-import { goalWeightOf, isFarPlanDate, planDateLabel, useNutrition, type Phase } from '../lib/nutritionPlan';
+import { type Pillar } from '../lib/profile';
+import { useNutrition } from '../lib/nutritionPlan';
 import { useNutritionOnboarded } from './nutrition/onboarding/state';
-import { DosrLogo } from './Brand';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
-
-// The hero draw: three real priority markers from lib/bloodworkPanels.ts, by
-// id, with illustrative values — one of them borderline, so the card shows
-// what Labs actually does (flagging, not interpreting). Not a user's data.
-const HERO: [string, number][] = [
-  ['tt', 612],
-  ['e2', 34],
-  ['hct', 45.1],
-];
-
-type TileKey = 'coach' | 'photo' | 'stacks' | 'labs' | 'accent' | 'export';
-// The six tiles: [key, title, free cap, Pro].
-const TILES: [TileKey, string, string, string][] = [
-  ['coach', 'Kuma', '3 A DAY', '100 A DAY'],
-  ['photo', 'Photo log', '1 A DAY', '10 A DAY'],
-  ['stacks', 'Stacks', '2 STACKS', 'UNLIMITED'],
-  ['labs', 'Bloodwork', '—', 'LOG + SCAN'],
-  ['accent', 'Accent', 'PETROL', '6 COLORS'],
-  ['export', 'Export', '—', 'CSV · JSON'],
-];
 
 const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -96,20 +62,6 @@ function plusDaysLabel(ymd: string | undefined, days: number): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
-// 'HH:MM' (the Dose time) → "7:42 PM".
-function time12(hhmm: string | undefined): string {
-  const m = hhmm?.match(/^(\d{1,2}):(\d{2})/);
-  if (!m) return '';
-  const h = +m[1];
-  return `${((h + 11) % 12) + 1}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
-}
-
-// "Left Thigh (SubQ)" → "LEFT THIGH", the way Log Dose shows it.
-const siteLabel = (siteId: string | undefined) => {
-  const s = siteId ? INJECTION_SITES.find((x) => x.id === siteId) : null;
-  return s ? s.name.replace(/\s*\(.*\)$/, '').toUpperCase() : '';
-};
-
 // Mounted only while open (lib/useOpenMount, C4 #24): closed, none of the sheet's data work runs.
 export default function FirstDosePaywall(props: { visible: boolean; onClose: () => void }) {
   return useOpenMount(props.visible) ? <FirstDosePaywallSheet {...props} /> : null;
@@ -122,37 +74,17 @@ function FirstDosePaywallSheet({
   visible: boolean;
   onClose: () => void;
 }) {
-  const { colors, accentKey, themeKey } = useTheme();
-  const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)
+  const { colors, themeKey } = useTheme();
   const light = themeKey === 'light';
   const tone = useTone(colors, light);
-  const { doses } = useDoses();
   const insets = useSafeAreaInsets();
-  // 'onboarding': step 1 is their plan, not the generic safety screen (lib/useOnboardingPaywall.ts).
   const { paywallVariant } = useRevenueCat();
   const onboarding = paywallVariant === 'onboarding';
-  // E3 (C133): the onboarding sheet that opens right after the first log made on Your plan reads
-  // "Keep all of it" (their first log is in), not "Now run it with Pro".
-  const afterLog = onboarding && getOpenPaywall().placement === 'after_first_log';
   // E6 (C96): the creator code lives on the onboarding sheet; a live one can carry a Play offer (Android).
   const [creatorCode, setCreatorCode] = useState<string | null>(null);
   const pw = usePaywallPurchase({ visible, onClose, creatorCode: onboarding ? creatorCode : null });
   const creator = onboarding ? <CreatorCodeField onCode={setCreatorCode} /> : null;
   const reduced = useReducedMotion();
-
-  // Entry #1 — their first dose ever: the one just saved when this opens
-  // after it, the oldest one when it opens from an Upgrade button (10-28: this
-  // is now the only paywall).
-  const entry = useMemo(
-    () => (doses.length ? doses.reduce((a, b) => (((b.date || '').localeCompare(a.date || '') || b.id - a.id) < 0 ? b : a)) : null),
-    [doses],
-  );
-  const doseLine = entry ? `${entry.amount ?? ''} ${entry.unit ?? ''}`.trim() : '';
-  const entryMeta = entry
-    ? [siteLabel(entry.site), entry.site ? '' : (entry.route ?? '').toUpperCase()]
-        .filter(Boolean)
-        .join(' · ')
-    : '';
 
   // One light tick as the sheet lands, like the lab.
   useEffect(() => {
@@ -167,60 +99,33 @@ function FirstDosePaywallSheet({
   const enter = (ms: number) =>
     reduced ? undefined : FadeInDown.delay(ms).duration(MOTION.duration.base).easing(EASE_OUT);
 
-  const kicker = {
-    fontSize: SIZE.xs,
-    fontFamily: fonts.mono,
-    fontWeight: '500' as const,
-    letterSpacing: 1.1,
-    color: colors.mutedHi,
-  };
-
-  // The 3-step trial flow (Fernando 11-05, lab PpjAEE4XheXqfnzyAYpkoA): safety
-  // ("no payment due now"), the reminder promise, then this sheet. Only for an
-  // account that can still get the free trial; everyone else lands on step 3.
+  // The pitch, the reminder promise, the plans. The reminder is only for an account that can still get the
+  // free trial; for everyone else (and until the store answers) it goes from the pitch to the plans.
   const hasTrial = pw.trialLikely;
-  // Mounted per open (C4 #24), so it starts where the effect below would settle: no first-frame flash.
-  const [step, setStep] = useState(hasTrial ? 0 : 2);
-  const [stepped, setStepped] = useState(hasTrial);
-  const moved = useRef(false);
-  useEffect(() => {
-    if (!visible) {
-      moved.current = false;
-      return;
-    }
-    // The store said they've used their trial: straight to the plain sheet,
-    // wherever they are. Otherwise settle on open, but never yank someone who
-    // has already started tapping through.
-    if (!hasTrial) {
-      setStepped(false);
-      setStep(2);
-      return;
-    }
-    if (moved.current) return;
-    setStepped(true);
-    setStep(0);
-  }, [visible, hasTrial]);
+  const [step, setStep] = useState(0);
+  // The store said no while they were on the reminder: there is nothing to remind them of.
+  const at = step === 1 && !hasTrial ? 2 : step;
+  const back = () => setStep(at === 2 && !hasTrial ? 0 : Math.max(0, at - 1));
   // The step on screen, so paywall_closed can say where they left (lib/analytics.ts).
   // paywall_view (D20): every screen that comes on, forward, back or straight to the plans, so the
   // funnel shows each step's views next to paywall_closed's step (where they left).
   useEffect(() => {
     if (!visible) return;
-    setOpenPaywallStep(step);
-    // Sent once the step settles: on open the sheet renders its last step before it resets.
+    setOpenPaywallStep(at);
+    // Sent once the step settles.
     const t = setTimeout(() => {
       const { variant, placement } = getOpenPaywall();
-      track('paywall_view', { variant, placement, step, stepped });
+      track('paywall_view', { variant, placement, step: at, stepped: hasTrial });
     }, 400);
     return () => clearTimeout(t);
-  }, [visible, step, stepped]);
+  }, [visible, at, hasTrial]);
   // null = not asked yet in this sheet; false = they said no (step 3 says so).
   const [notifOk, setNotifOk] = useState<boolean | null>(null);
   const next = () => {
     haptic('light');
-    moved.current = true;
     // Leaving step 2 is where we promised a reminder: ask for notifications
     // here, in context, instead of popping the system prompt later out of nowhere.
-    if (step === 1) {
+    if (at === 1) {
       void (async () => {
         const had = await hasNotificationPermission();
         const ok = had || (await requestNotificationPermission());
@@ -229,11 +134,11 @@ function FirstDosePaywallSheet({
         setNotifOk(ok);
       })();
     }
-    track('paywall_step', { step: Math.min(2, step + 1) });
-    setStep((n) => Math.min(2, n + 1));
+    const to = at === 0 && hasTrial ? 1 : 2;
+    track('paywall_step', { step: to });
+    setStep(to);
   };
   const days = pw.introDays ?? pw.offerDays ?? 7;
-  const chargeDay = plusDaysLabel(undefined, days);
   // "$0.00" in their own currency.
   const zero = useMemo(() => {
     try {
@@ -244,7 +149,7 @@ function FirstDosePaywallSheet({
   }, [pw.currencyCode]);
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={() => (stepped && step > 0 ? setStep((n) => n - 1) : onClose())}>
+    <Modal visible={visible} animationType="slide" onRequestClose={() => (at > 0 ? back() : onClose())}>
       {/* colors.bg paints Midnight / Light (Backdrop draws nothing there). On Dark Premium this is
           one of the big moments, so it gets Iris, the full DOSR-AI mark as dark glass. Low: the
           onboarding hero card carries the shutter mark and the reminder step shows the app icon in
@@ -252,510 +157,28 @@ function FirstDosePaywallSheet({
           One Backdrop for every step (it never jumps between them), outside every ScrollView. */}
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) + 6, paddingBottom: insets.bottom }}>
         <Backdrop kind="iris" low />
-        {stepped ? (
-          <TrialHeader
-            colors={colors}
-            tone={tone}
-            step={step}
-            onBack={() => {
-              haptic('light');
-              setStep((n) => Math.max(0, n - 1));
-            }}
-            onClose={onClose}
-          />
-        ) : (
-          <>
-        {/* Header — eyebrow + close */}
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingLeft: SPACE.xl,
-            paddingRight: SPACE.lg,
-            paddingTop: SPACE.sm,
+        <TrialHeader
+          colors={colors}
+          tone={tone}
+          step={at}
+          steps={hasTrial ? [0, 1, 2] : [0, 2]}
+          onBack={() => {
+            haptic('light');
+            back();
           }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
-            {stepped && step > 0 && (
-              <Pressable
-                onPress={() => {
-                  haptic('light');
-                  setStep((n) => Math.max(0, n - 1));
-                }}
-                hitSlop={16}
-                accessibilityLabel="Back"
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: RADIUS.pill,
-                  backgroundColor: colors.card,
-                  ...CARD_DEPTH,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="chevL" size={15} color={colors.mutedHi} strokeWidth={2.2} />
-              </Pressable>
-            )}
-            <Dash text="DOSR-AI Pro" colors={colors} />
-          </View>
-          <Pressable
-            onPress={onClose}
-            hitSlop={16}
-            accessibilityLabel="Close"
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: RADIUS.pill,
-              backgroundColor: colors.card,
-              ...CARD_DEPTH,
-              borderWidth: 1,
-              borderColor: colors.border,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon name="x" size={15} color={colors.mutedHi} strokeWidth={2.2} />
-          </Pressable>
-        </View>
+          onClose={onClose}
+        />
 
-
-          </>
+        {at === 0 && (
+          <PitchStep key={onboarding ? 'o0' : 's0'} colors={colors} tone={tone} enter={enter} days={hasTrial ? days : 0} onNext={next} onFree={onboarding ? onClose : undefined} />
         )}
-
-        {stepped && step === 0 && !onboarding && (
-          <PitchStep key="s0" colors={colors} tone={tone} enter={enter} days={days} onNext={next} />
-        )}
-        {stepped && step === 0 && onboarding && (
-          <PitchStep key="o0" colors={colors} tone={tone} enter={enter} days={days} onNext={next} onFree={onClose} />
-        )}
-        {stepped && step === 1 && (
+        {at === 1 && (
           <TrialReminderStep key="s1" colors={colors} tone={tone} enter={enter} days={days} onNext={next} />
         )}
-        {stepped && step === 2 && (
+        {at === 2 && (
           <TrialPlansStep key="s2" colors={colors} tone={tone} enter={enter} pw={pw} days={days} zero={zero} notifOk={notifOk} onLegal={openLegal} creator={creator} />
         )}
 
-        {step === 2 && !stepped && (
-        <ScrollView
-          contentContainerStyle={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.sm, paddingBottom: SPACE.xl, gap: SPACE.lg }}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Headline */}
-          <View>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-              style={{
-                fontSize: SIZE.xxl,
-                fontFamily: fonts.extrabold,
-                color: colors.white,
-                letterSpacing: -0.7,
-              }}
-            >
-              {stepped ? 'Pick your plan.' : onboarding && !afterLog ? 'Now run it with Pro.' : 'Keep all of it.'}
-            </Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-              style={{
-                fontSize: SIZE.sm,
-                fontFamily: fonts.regular,
-                color: colors.mutedHi,
-                lineHeight: 20,
-                marginTop: SPACE.sm,
-              }}
-            >
-              {stepped
-                ? (trialPlansLine(pw.trialOn, days, chargeDay)?.lead ?? 'Cancel anytime in your store settings.')
-                : afterLog
-                  ? 'Your first log is in. Pro runs the rest of your plan.'
-                  : onboarding
-                  ? 'Everything below works on your plan from today.'
-                  : 'Free keeps every entry. Pro adds Progress, bloodwork, more Kuma messages and more photo logs.'}
-            </Text>
-          </View>
-
-          {!stepped && onboarding && <OnboardingTop colors={colors} tone={tone} />}
-
-          {/* Hero — one bloodwork draw, drawn the way Labs draws a marker row */}
-          {!stepped && !onboarding && (
-          <View
-            style={{
-              backgroundColor: colors.card,
-              ...CARD_DEPTH,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: RADIUS.lg,
-              paddingHorizontal: SPACE.md,
-              paddingTop: SPACE.md,
-              paddingBottom: SPACE.xs,
-            }}
-          >
-            <View
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                paddingBottom: SPACE.sm,
-                borderBottomWidth: 1,
-                borderBottomColor: colors.sub,
-              }}
-            >
-              <Dash text="Bloodwork · example" colors={colors} small />
-              <View
-                style={{
-                  backgroundColor: colors.emDim,
-                  borderWidth: 1,
-                  borderColor: colors.emLine,
-                  borderRadius: 5, // own geometry: the PRO pill keeps its size
-                  paddingVertical: 2,
-                  paddingHorizontal: SPACE.sm,
-                }}
-              >
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                  style={{
-                    fontSize: 8.5, // own geometry: pill label
-                    fontFamily: fonts.extrabold,
-                    letterSpacing: 0.7,
-                    color: colors.em,
-                  }}
-                >
-                  PRO
-                </Text>
-              </View>
-            </View>
-            {HERO.map(([id, value], i) => {
-              const marker = ALL_MARKERS.find((m) => m.id === id);
-              if (!marker) return null;
-              return (
-                <MarkerRow
-                  key={id}
-                  index={i}
-                  name={marker.name}
-                  unit={marker.unit}
-                  range={marker.range}
-                  value={value}
-                  last={i === HERO.length - 1}
-                  colors={colors}
-                  reduced={reduced}
-                />
-              );
-            })}
-          </View>
-          )}
-
-          {/* The rail — Entry #1, the pencilled month, the day-30 lock */}
-          {!stepped && !onboarding && (
-          <View style={{ paddingLeft: 4 }}>
-            <Stop
-              node="dot"
-              lineFrom={16}
-              delay={440}
-              enter={enter}
-              colors={colors}
-              kicker={
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.em }]}>
-                  ENTRY #1{entry?.time ? ` · ${time12(entry.time)}` : ''}
-                </Text>
-              }
-            >
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                style={{
-                  fontSize: SIZE.md,
-                  fontFamily: fonts.extrabold,
-                  letterSpacing: -0.3,
-                  color: colors.white,
-                  lineHeight: 18,
-                }}
-                numberOfLines={1}
-              >
-                {entry?.peptide ?? 'Your first log'}
-                {doseLine ? (
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                    style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700', color: colors.em }}
-                  >
-                    {'  '}
-                    {doseLine}
-                  </Text>
-                ) : null}
-              </Text>
-              {!!entryMeta && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { letterSpacing: 0.6 }]}>{entryMeta}</Text>}
-            </Stop>
-            <Stop node="tick" dashed delay={525} enter={enter} colors={colors} kicker={null}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.muted, letterSpacing: 0.6 }]}>EVERY ENTRY AFTER IT</Text>
-            </Stop>
-            <Stop
-              node="gate"
-              lineTo={50}
-              delay={610}
-              enter={enter}
-              colors={colors}
-              kicker={<Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>YOUR LOG</Text>}
-            >
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                style={{
-                  fontSize: SIZE.sm,
-                  fontFamily: fonts.extrabold,
-                  letterSpacing: -0.2,
-                  color: colors.text,
-                  lineHeight: 17,
-                }}
-              >
-                Free keeps all of it.
-              </Text>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.em, fontWeight: '700', letterSpacing: 0.6, fontFamily: fonts.bold }]}>
-                PRO ADDS PROGRESS, BLOODWORK AND MORE KUMA
-              </Text>
-            </Stop>
-          </View>
-          )}
-
-          {!stepped && !onboarding && <ProTiles colors={colors} accentKey={accentKey} enter={enter} kicker={kicker} />}
-
-          {/* Plans — the shipped cards, the shipped three states */}
-          <View style={{ gap: SPACE.sm, marginTop: 2 }}>
-            {pw.showLoading && (
-              <>
-                <PlanSkeleton colors={colors} />
-                <PlanSkeleton colors={colors} />
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: SPACE.sm,
-                    paddingTop: SPACE.sm,
-                  }}
-                >
-                  <ShutterLoader size={16} />
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.mutedHi }}>
-                    Loading plans…
-                  </Text>
-                </View>
-              </>
-            )}
-            {pw.showError && (
-              <View
-                style={{
-                  backgroundColor: colors.card,
-                  ...CARD_DEPTH,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: RADIUS.lg,
-                  paddingVertical: SPACE.lg,
-                  paddingHorizontal: SPACE.lg,
-                  alignItems: 'center',
-                  gap: SPACE.md,
-                }}
-              >
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                  style={{
-                    fontSize: SIZE.sm,
-                    fontFamily: fonts.bold,
-                    color: colors.white,
-                    textAlign: 'center',
-                  }}
-                >
-                  Plans couldn’t be loaded
-                </Text>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                  style={{
-                    fontSize: SIZE.sm,
-                    fontFamily: fonts.regular,
-                    color: colors.mutedHi,
-                    textAlign: 'center',
-                    lineHeight: 18,
-                  }}
-                >
-                  {pw.offeringsError
-                    ? 'We couldn’t reach the App Store to get current pricing. Check your connection and try again.'
-                    : 'No subscription is available for your store region right now. Please try again later.'}
-                </Text>
-                <Pressable
-                  onPress={() => {
-                    haptic('light');
-                    pw.retryOfferings();
-                  }}
-                  disabled={pw.retrying}
-                  hitSlop={8}
-                  style={{
-                    marginTop: 2,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: SPACE.sm,
-                    borderWidth: 1.5,
-                    borderColor: colors.em,
-                    borderRadius: RADIUS.md,
-                    paddingVertical: SPACE.md,
-                    paddingHorizontal: SPACE.xl,
-                    minHeight: 44,
-                    opacity: pw.retrying ? 0.6 : 1,
-                  }}
-                >
-                  {pw.retrying && <ShutterLoader size={16} />}
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                    style={{ fontSize: SIZE.sm, fontFamily: fonts.extrabold, color: colors.em }}
-                  >
-                    {pw.retrying ? 'Retrying…' : 'Retry'}
-                  </Text>
-                </Pressable>
-              </View>
-            )}
-            {pw.priceReady && (
-              <>
-                {pw.hasAnnual && (
-                  <PlanOption
-                    label="DOSR-AI Pro Annual"
-                    badge={pw.savePct >= 10 ? `SAVE ${pw.savePct}%` : 'BEST VALUE'}
-                    price={pw.annualPerMonth ? `${pw.annualPriceStr} / year · ${pw.annualPerMonth}/mo` : `${pw.annualPriceStr} / year`}
-                    selected={pw.plan === 'annual'}
-                    onPress={() => {
-                      haptic('light');
-                      pw.selectPlan('annual');
-                    }}
-                    colors={colors}
-                  />
-                )}
-                {pw.hasMonthly && (
-                  <PlanOption
-                    label="DOSR-AI Pro Monthly"
-                    price={`${pw.monthlyPriceStr} / month`}
-                    selected={pw.plan === 'monthly'}
-                    onPress={() => {
-                      haptic('light');
-                      pw.selectPlan('monthly');
-                    }}
-                    colors={colors}
-                  />
-                )}
-              </>
-            )}
-          </View>
-
-          {creator}
-
-          {!!pw.error && (
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-              style={{
-                fontSize: SIZE.sm,
-                fontFamily: fonts.semibold,
-                color: colors.red,
-                textAlign: 'center',
-                lineHeight: 17,
-              }}
-            >
-              {pw.error}
-            </Text>
-          )}
-
-
-
-          <Pressable
-            onPress={() => {
-              haptic('light');
-              pw.restore();
-            }}
-            disabled={pw.disabled}
-            hitSlop={6}
-            style={{ paddingVertical: SPACE.md, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-              style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.mutedHi }}
-            >
-              {pw.restoring ? 'Restoring…' : 'Restore Purchases'}
-            </Text>
-          </Pressable>
-        </ScrollView>
-        )}
-
-        {step === 2 && !stepped && (
-          <View style={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.md, paddingBottom: SPACE.sm, gap: SPACE.sm }}>
-            {!pw.showError && (
-              <Bounce
-                onPress={() => {
-                  haptic('medium');
-                  pw.purchase();
-                }}
-                disabled={pw.purchaseDisabled}
-                haptic={null}
-                style={{
-                  width: '100%',
-                  backgroundColor: pw.purchaseDisabled ? colors.sub : colors.em,
-                  paddingVertical: SPACE.lg,
-                  minHeight: 52,
-                  borderRadius: RADIUS.md,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: SPACE.sm,
-                }}
-              >
-                {(pw.busy || pw.showLoading) && <ShutterLoader size={16} />}
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                  style={{
-                    fontSize: SIZE.md,
-                    fontFamily: fonts.extrabold,
-                    letterSpacing: -0.2,
-                    color: pw.purchaseDisabled ? colors.muted : onAccent,
-                    textAlign: 'center',
-                  }}
-                >
-                  {pw.ctaLabel}
-                </Text>
-              </Bounce>
-            )}
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.muted, textAlign: 'center', lineHeight: 15.5 }}>
-              {pw.trialDays && pw.selectedPriceStr
-                ? `You'll be charged ${pw.selectedPriceStr} on ${chargeDay} unless you cancel before. Cancel anytime in Settings. Auto-renews until canceled.`
-                : 'Cancel anytime in Settings. Auto-renews until canceled.'}
-            </Text>
-            {onboarding && <StartOnFree tone={tone} onPress={onClose} />}
-          </View>
-        )}
-
-        {/* Legal — pinned below the scroll, on screen on every device (3.1.2); the trial flow has its own on step 3 */}
-        {!stepped && (
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: SPACE.sm,
-            paddingHorizontal: SPACE.xl,
-            paddingTop: SPACE.sm,
-            paddingBottom: SPACE.xs,
-            borderTopWidth: 1,
-            borderTopColor: colors.border,
-          }}
-        >
-          <Pressable onPress={() => openLegal(TERMS_URL)} hitSlop={10} style={{ paddingVertical: SPACE.sm }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-              style={{
-                fontSize: SIZE.xs,
-                fontFamily: fonts.bold,
-                color: colors.em,
-                textDecorationLine: 'underline',
-              }}
-            >
-              Terms of Use
-            </Text>
-          </Pressable>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.muted }}>·</Text>
-          <Pressable onPress={() => openLegal(PRIVACY_URL)} hitSlop={10} style={{ paddingVertical: SPACE.sm }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-              style={{
-                fontSize: SIZE.xs,
-                fontFamily: fonts.bold,
-                color: colors.em,
-                textDecorationLine: 'underline',
-              }}
-            >
-              Privacy Policy
-            </Text>
-          </Pressable>
-        </View>
-        )}
       </View>
     </Modal>
   );
@@ -787,7 +210,7 @@ function useTone(colors: Colors, light: boolean): Tone {
 }
 
 // Header for the trial flow: back (steps 2-3), "DOSR-AI Pro", close; thin progress.
-function TrialHeader({ colors, tone, step, onBack, onClose }: { colors: Colors; tone: Tone; step: number; onBack: () => void; onClose: () => void }) {
+function TrialHeader({ colors, tone, step, steps, onBack, onClose }: { colors: Colors; tone: Tone; step: number; steps: number[]; onBack: () => void; onClose: () => void }) {
   const circle = { width: 34, height: 34, borderRadius: RADIUS.pill, backgroundColor: tone.chip, alignItems: 'center' as const, justifyContent: 'center' as const };
   return (
     <View>
@@ -807,7 +230,7 @@ function TrialHeader({ colors, tone, step, onBack, onClose }: { colors: Colors; 
         </Pressable>
       </View>
       <View style={{ flexDirection: 'row', gap: SPACE.xs, paddingHorizontal: SPACE.xl, paddingTop: SPACE.md }}>
-        {[0, 1, 2].map((i) => (
+        {steps.map((i) => (
           <View key={i} style={{ flex: 1, height: 2, borderRadius: 1, backgroundColor: i <= step ? colors.em : tone.chip }} />
         ))}
       </View>
@@ -858,11 +281,6 @@ function CtaFoot({ colors, tone, label, note, onPress, disabled, busy, children 
 // `suit` (E18): the Hand card the row serves; Your plan's Pro block draws its icon in that suit's colour.
 type ProRow = { icon: IconName; title: string; line: string; lit?: boolean; suit?: HandKey };
 
-const PILLAR_LABEL: Record<Pillar, string> = { lift: 'Lifting', food: 'Nutrition', cmpd: 'Compounds' };
-const DIRECTION_LABEL: Record<GoalDirection, string> = { fat: 'Lose fat', muscle: 'Build muscle', both: 'Recomp', maintain: 'Maintain' };
-const PHASE_LABEL: Record<Phase, string> = { cut: 'Cut', maintain: 'Maintain', leanbulk: 'Lean bulk', bulk: 'Bulk', recomp: 'Recomp' };
-const KG_TO_LB = 2.20462;
-
 /** The rows for what they signed up for. `food` = they just built a food plan. */
 function onboardingRows(focus: Pillar[], food: boolean, cal: number): { rows: ProRow[]; also: string } {
   const hasFood = food || focus.includes('food');
@@ -883,113 +301,6 @@ function onboardingRows(focus: Pillar[], food: boolean, cal: number): { rows: Pr
   if (hasFood) return { rows: [coach, fill, week], also: 'Also included: Progress, 10 photo logs and 10 recipe drop-ins a day, accent colors and CSV export.' };
   if (hasCmpd) return { rows: [coach, stacks, labs], also: 'Also included: Progress, AI meal plans, photo logs, accent colors and CSV export.' };
   return { rows: [coach, photo, labs], also: 'Also included: Progress, AI meal plans, unlimited stacks, accent colors and CSV export.' };
-}
-
-/** Everything the onboarding sheet shows about them, read from what the app already saved. */
-function useOnboardingPlan() {
-  const { userName, nickname } = useAppData();
-  const { unitSystem } = usePrefs();
-  const [profile] = useProfile();
-  const { plan, targets } = useNutrition();
-  const [foodDone] = useNutritionOnboarded();
-  const metric = unitSystem === 'metric';
-  const unit = metric ? 'kg' : 'lb';
-  const weight = (kg: number) => Math.round(metric ? kg : kg * KG_TO_LB);
-  const opened = profile.openedAt ? new Date(profile.openedAt) : new Date();
-  const date = `${String(opened.getMonth() + 1).padStart(2, '0')}.${String(opened.getDate()).padStart(2, '0')}.${opened.getFullYear()}`;
-  const goalKg = goalWeightOf(plan, profile.goalWeightKg); // E23: one goal weight
-  const here = profile.focus.map((f) => PILLAR_LABEL[f]).join(' · ');
-  const goal = profile.direction
-    ? `${DIRECTION_LABEL[profile.direction]}${goalKg ? ` → ${weight(goalKg)} ${unit}` : ''}`
-    : '';
-  // The food plan's end date: the one they set, or where this pace lands.
-  // E21: a floored plan can't reach their date; show the date the safe pace lands on.
-  const end = targets.floored ? targets.projected : plan.targetDate ?? targets.projected;
-  const endMs = end ? new Date(`${end}T12:00:00`).getTime() : NaN;
-  const weeks = Number.isFinite(endMs) ? Math.max(1, Math.round((endMs - Date.now()) / (7 * 86_400_000))) : null;
-  const moving = plan.phase !== 'maintain';
-  // E21: the same date wording as the floor line (a year when it's far out); no chip past 2 years.
-  const endLabel = end && Number.isFinite(endMs) && !isFarPlanDate(end) ? planDateLabel(end) : '';
-  const chip =
-    moving && plan.goalWeightKg && endLabel
-      ? `${weight(plan.goalWeightKg)} ${unit} by ${endLabel}`
-      : '';
-  const { rows, also } = onboardingRows(profile.focus, foodDone, foodDone ? targets.cal : 0);
-  return {
-    food: foodDone,
-    name: (nickname || userName || '').trim() || 'You',
-    date,
-    here,
-    goal,
-    phase: `${PHASE_LABEL[plan.phase]}${moving && weeks ? ` · ${weeks} weeks` : ''}`,
-    chip,
-    targets,
-    rows,
-    also,
-  };
-}
-
-function OnboardingHero({ colors, p }: { colors: Colors; p: ReturnType<typeof useOnboardingPlan> }) {
-  // Onboarding v2 (E6, his 12-17 call): regular Geist, sentence case, no small mono labels on this sheet.
-  const kick = { fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.mutedHi };
-  // own geometry: the key column is a fixed 72pt cell so the values line up
-  const key = { width: 72, fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.semibold, color: colors.mutedHi };
-  const val = { flex: 1, fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: colors.text };
-  // card + text are the tokens the theme swaps, so this reads in Light as well as Dark.
-  const ink = colors.text;
-  const t = p.targets;
-  const kcal = [t.p * 4, t.c * 4, t.f * 9];
-  return (
-    <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, overflow: 'hidden' }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kick} numberOfLines={1}>
-          {p.food ? 'Your food plan, saved' : `Your plan · ${p.date}`}
-        </Text>
-        <DosrLogo size={18} accent={colors.em} />
-      </View>
-      {p.food ? (
-        <>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: SPACE.sm, marginTop: SPACE.sm }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.lg, fontFamily: fonts.bold, letterSpacing: -0.3, color: ink }} numberOfLines={1}>
-              {p.phase}
-            </Text>
-            {!!p.chip && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.text }}>{p.chip}</Text>}
-          </View>
-          <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2, marginTop: SPACE.md }}>
-            {/* index key: static list (three macros) */ kcal.map((k, i) => (k > 0 ? <View key={i} style={{ flex: k, backgroundColor: [MACRO.p, MACRO.c, MACRO.f][i] }} /> : null))}
-          </View>
-          <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.sm }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: ink }}>{Math.round(t.cal).toLocaleString()} cal</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: MACRO.p }}>P {Math.round(t.p)}</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: MACRO.c }}>C {Math.round(t.c)}</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: MACRO.f }}>F {Math.round(t.f)}</Text>
-          </View>
-        </>
-      ) : (
-        <>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.bold, letterSpacing: -0.3, color: ink, marginTop: SPACE.sm, marginBottom: SPACE.xs, paddingRight: 70 /* own geometry: above the scale */ }} numberOfLines={1}>
-            {p.name}
-          </Text>
-          {!!p.here && (
-            <View style={{ flexDirection: 'row', gap: SPACE.md, paddingVertical: 1, paddingRight: 64 /* own geometry: above the scale */ }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={key}>Here for</Text>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={val}>{p.here}</Text>
-            </View>
-          )}
-          {!!p.goal && (
-            <View style={{ flexDirection: 'row', gap: SPACE.md, paddingVertical: 1, paddingRight: 64 /* own geometry: above the scale */ }}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={key}>Goal</Text>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={val}>{p.goal}</Text>
-            </View>
-          )}
-          {/* The DAY 1 stamp from the file screen, at rest. Own geometry: the stamp keeps its size. */}
-          <View style={{ position: 'absolute', right: 12, bottom: 12, borderWidth: 1.5, borderColor: colors.em, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, transform: [{ rotate: '-8deg' }] }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.bold, color: colors.em }}>Day 1</Text>
-          </View>
-        </>
-      )}
-    </View>
-  );
 }
 
 // The grouped list the trial flow uses: one surface, hairlines, the coach the only lit icon.
@@ -1106,7 +417,7 @@ function PitchStep({ colors, tone, enter, days, onNext, onFree }: { colors: Colo
     <>
       <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.lg, paddingBottom: SPACE.md, gap: small ? SPACE.lg : SPACE.xl }} showsVerticalScrollIndicator={false}>
         <Animated.View entering={enter(0)}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityRole="header" style={{ fontSize: SIZE.xxl, lineHeight: 32, fontFamily: fonts.bold, letterSpacing: -1, color: tone.title }}>{`${days} days of Pro, free.`}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityRole="header" style={{ fontSize: SIZE.xxl, lineHeight: 32, fontFamily: fonts.bold, letterSpacing: -1, color: tone.title }}>{days > 0 ? `${days} days of Pro, free.` : 'Now run it with Pro.'}</Text>
         </Animated.View>
         <Animated.View entering={enter(90)} style={{ gap: SPACE.lg }}>
           <OutfitFan colors={colors} size={small ? 80 : 140} />
@@ -1116,7 +427,7 @@ function PitchStep({ colors, tone, enter, days, onNext, onFree }: { colors: Colo
           {!pitch.compound ? <HandPitch pitch={pitch} /> : <CompoundThreads colors={colors} pitch={pitch} height={small ? 176 : 196} />}
         </Animated.View>
       </ScrollView>
-      <CtaFoot colors={colors} tone={tone} label="Try it free" note="No payment due now." onPress={onNext}>
+      <CtaFoot colors={colors} tone={tone} label={days > 0 ? 'Try it free' : 'See plans'} note={days > 0 ? 'No payment due now.' : undefined} onPress={onNext}>
         {onFree && <StartOnFree tone={tone} onPress={onFree} />}
       </CtaFoot>
     </>
@@ -1272,19 +583,6 @@ function HandPitch({ pitch }: { pitch: Pitch }) {
   );
 }
 const noopPitch = () => {};
-
-// The sheet for someone whose trial is used up: same plan + rows, no trial words.
-function OnboardingTop({ colors, tone }: { colors: Colors; tone: Tone }) {
-  const p = useOnboardingPlan();
-  return (
-    <>
-      <OnboardingHero colors={colors} p={p} />
-      <View>
-        <ProRows colors={colors} tone={tone} heading="What Pro adds to your plan" rows={p.rows} also={p.also} />
-      </View>
-    </>
-  );
-}
 
 // Step 2, the reminder (D12): the reminder date is the picture, huge, beside Kuma in his Head Coach
 // kit; one line; then the three dates on a thin line. Sells nothing. (The drawn notification is gone:
@@ -1455,7 +753,21 @@ function TrialPlansStep({
         <Animated.View entering={enter(60)}>
           <ProFaces colors={colors} />
         </Animated.View>
-        <Animated.View entering={enter(120)} style={{ gap: SPACE.sm }}>
+        {pw.showLoading && (
+          <View style={{ gap: SPACE.sm }} accessible accessibilityLabel="Loading plans">
+            <PlanSkeleton colors={colors} />
+            <PlanSkeleton colors={colors} />
+          </View>
+        )}
+        {pw.showError && (
+          <View style={{ alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.lg }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: tone.title, textAlign: 'center' }}>Plans couldn’t be loaded</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 19, fontFamily: fonts.regular, color: tone.body, textAlign: 'center' }}>
+              {pw.offeringsError ? 'Check your connection and try again.' : 'No subscription is available for your store region right now.'}
+            </Text>
+          </View>
+        )}
+        {pw.priceReady && <Animated.View entering={enter(120)} style={{ gap: SPACE.sm }}>
           {pw.hasAnnual && (
             <PlanCard
               colors={colors}
@@ -1485,7 +797,7 @@ function TrialPlansStep({
               }}
             />
           )}
-        </Animated.View>
+        </Animated.View>}
         {trial && (
           <Animated.View entering={enter(220)}>
             {sumRow('Due today', zero, true, true)}
@@ -1500,9 +812,9 @@ function TrialPlansStep({
       <CtaFoot
         colors={colors}
         tone={tone}
-        label={pw.busy ? 'Processing…' : trial && !pw.creatorOffer ? 'Start free trial' : pw.ctaLabel}
-        busy={pw.busy}
-        disabled={pw.purchaseDisabled}
+        label={pw.showError ? (pw.retrying ? 'Retrying…' : 'Try again') : pw.busy ? 'Processing…' : trial && !pw.creatorOffer ? 'Start free trial' : pw.ctaLabel}
+        busy={pw.busy || pw.showLoading || (pw.showError && pw.retrying)}
+        disabled={pw.showError ? pw.retrying : pw.purchaseDisabled}
         note={
           trial && pw.selectedPriceStr
             ? `${days} days free, then ${pw.selectedPriceStr} ${per}. Auto-renews. Cancel anytime in Settings.`
@@ -1510,7 +822,8 @@ function TrialPlansStep({
         }
         onPress={() => {
           haptic('medium');
-          pw.purchase();
+          if (pw.showError) pw.retryOfferings();
+          else pw.purchase();
         }}
       >
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: SPACE.lg }}>
@@ -1523,467 +836,5 @@ function TrialPlansStep({
         </View>
       </CtaFoot>
     </>
-  );
-}
-
-// "What Pro opens", drawn, not listed: the six tiles on the paywall itself
-// (the trial steps use FeaturedPro instead).
-function ProTiles({ colors, accentKey, enter, kicker }: StepKit) {
-  return (
-    <View style={{ gap: 8 }}>
-      <View
-        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
-      >
-        <Dash text="What Pro opens" colors={colors} accent />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.borderHi }} />
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.muted, fontFamily: fonts.regular }]}>FREE</Text>
-          <View
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: 4,
-              backgroundColor: colors.em,
-              marginLeft: SPACE.sm,
-            }}
-          />
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { color: colors.muted, fontFamily: fonts.regular }]}>PRO</Text>
-        </View>
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.xs }}>
-        {TILES.map(([key, title, free, pro], i) => (
-          <Animated.View
-            key={key}
-            entering={enter(800 + i * 70)}
-            style={{
-              flexBasis: '31%',
-              flexGrow: 1,
-              backgroundColor: colors.card,
-              ...CARD_DEPTH,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: RADIUS.md,
-              paddingHorizontal: SPACE.sm,
-              paddingTop: SPACE.sm,
-              paddingBottom: SPACE.sm,
-              gap: SPACE.sm,
-            }}
-          >
-            <View style={{ height: 40, justifyContent: 'center' }}>
-              <TileArt tile={key} colors={colors} accentKey={accentKey} />
-            </View>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-              style={{
-                fontSize: 11.5, // own geometry: a three-up tile at 31% width
-                fontFamily: fonts.bold,
-                letterSpacing: -0.1,
-                color: colors.white,
-                marginTop: 1,
-              }}
-            >
-              {title}
-            </Text>
-            <View>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[kicker, { fontSize: 8.5 /* own geometry: tile caps */, letterSpacing: 0.4, color: colors.muted, fontFamily: fonts.regular }]}>
-                {free}
-              </Text>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                style={[
-                  kicker,
-                  { fontSize: 8.5 /* own geometry: tile caps */, letterSpacing: 0.4, color: colors.em, fontWeight: '700', fontFamily: fonts.bold },
-                ]}
-              >
-                {pro}
-              </Text>
-            </View>
-          </Animated.View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-
-// Small uppercase label with the short accent rule to its left.
-function Dash({
-  text,
-  colors,
-  accent,
-  small,
-}: {
-  text: string;
-  colors: Colors;
-  accent?: boolean;
-  small?: boolean;
-}) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flexShrink: 1 }}>
-      <View style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: colors.em }} />
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-        numberOfLines={1}
-        style={{
-          fontSize: SIZE.xs,
-          fontFamily: fonts.mono,
-          fontWeight: '500',
-          letterSpacing: small ? 1.1 : 1.4,
-          textTransform: 'uppercase',
-          color: accent ? colors.em : colors.mutedHi,
-        }}
-      >
-        {text}
-      </Text>
-    </View>
-  );
-}
-
-// One marker row, the Labs screen's: name, range bar with the reference band,
-// the status tick (slides to its value as the sheet lands), min and max, the
-// value in its status colour. ±15% of the range is visible, as in labs.tsx.
-function MarkerRow({
-  index,
-  name,
-  unit,
-  range,
-  value,
-  last,
-  colors,
-  reduced,
-}: {
-  index: number;
-  name: string;
-  unit: string;
-  range: [number, number];
-  value: number;
-  last: boolean;
-  colors: Colors;
-  reduced: boolean;
-}) {
-  const status = markerStatus(value, range);
-  const color = statusColor(status);
-  const [min, max] = range;
-  const span = max - min;
-  const visMin = min - span * 0.15;
-  const visSpan = span * 1.3;
-  const fill = Math.max(0, Math.min(1, (value - visMin) / visSpan));
-  const minPct = ((min - visMin) / visSpan) * 100;
-  const maxPct = ((max - visMin) / visSpan) * 100;
-
-  const [barW, setBarW] = useState(0);
-  const p = useSharedValue(reduced ? 1 : 0);
-  useEffect(() => {
-    if (reduced) {
-      p.value = 1;
-      return;
-    }
-    p.value = withDelay(260 + index * 80, withTiming(1, { duration: 700, easing: EASE_OUT }));
-  }, [p, index, reduced]);
-  const tickStyle = useAnimatedStyle(() => ({ transform: [{ translateX: p.value * fill * barW }] }));
-
-  return (
-    <Animated.View
-      entering={reduced ? undefined : FadeInDown.delay(140 + index * 80).duration(MOTION.duration.base).easing(EASE_OUT)}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: SPACE.md,
-        paddingTop: SPACE.sm,
-        paddingBottom: SPACE.sm,
-        borderBottomWidth: last ? 0 : 1,
-        borderBottomColor: colors.sub,
-      }}
-    >
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-          style={{
-            fontSize: SIZE.sm,
-            fontFamily: fonts.bold,
-            color: colors.white,
-            letterSpacing: -0.125,
-          }}
-        >
-          {name}
-        </Text>
-        <View
-          onLayout={(e) => setBarW(e.nativeEvent.layout.width)}
-          style={{
-            position: 'relative',
-            height: 6,
-            backgroundColor: colors.bg,
-            borderRadius: 3,
-            marginTop: SPACE.sm,
-          }}
-        >
-          <View
-            style={{
-              position: 'absolute',
-              left: `${minPct}%`,
-              width: `${maxPct - minPct}%`,
-              top: 0,
-              bottom: 0,
-              backgroundColor: 'rgba(16,185,129,0.18)',
-              borderRadius: 3,
-            }}
-          />
-          <Animated.View
-            style={[
-              {
-                position: 'absolute',
-                left: -1.5,
-                top: -2,
-                bottom: -2,
-                width: 3,
-                backgroundColor: color,
-                borderRadius: 2,
-              },
-              tickStyle,
-            ]}
-          />
-        </View>
-        {/* own geometry: chart labels under the range bar */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: SPACE.xs }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>
-            {min}
-          </Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 9, color: colors.muted, fontFamily: fonts.mono, fontWeight: '600' }}>
-            {max} {unit}
-          </Text>
-        </View>
-      </View>
-      <View style={{ alignItems: 'flex-end', flexShrink: 0, minWidth: 56 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-          style={{ fontSize: SIZE.md, fontWeight: '800', color, fontFamily: fonts.mono, letterSpacing: -0.28 }}
-        >
-          {value}
-        </Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-          style={{
-            fontSize: 8, // own geometry: status label in the 56pt value column
-            color: colors.mutedHi,
-            fontWeight: '700',
-            letterSpacing: 0.45,
-            textTransform: 'uppercase',
-            marginTop: 2,
-            fontFamily: fonts.bold,
-          }}
-        >
-          {statusLabel(status)}
-        </Text>
-      </View>
-    </Animated.View>
-  );
-}
-
-// One stop on the rail: a node on the line, a kicker and its body.
-function Stop({
-  node,
-  dashed,
-  lineFrom = 0,
-  lineTo,
-  delay,
-  enter,
-  colors,
-  kicker,
-  children,
-}: {
-  node: 'dot' | 'tick' | 'gate';
-  dashed?: boolean;
-  lineFrom?: number;
-  lineTo?: number; // percent of the stop's height the line runs to (the last stop)
-  delay: number;
-  enter: (ms: number) => ReturnType<typeof FadeInDown.delay> | undefined;
-  colors: Colors;
-  kicker: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <View
-      // own geometry: the rail's rhythm (node offsets and line ends are measured against these)
-      style={{ flexDirection: 'row', gap: SPACE.md, paddingTop: SPACE.xs, paddingBottom: node === 'tick' ? 10 : 7 }}
-    >
-      <View style={{ width: 18, alignSelf: 'stretch' }}>
-        <View
-          style={{
-            position: 'absolute',
-            left: 8,
-            top: lineFrom,
-            bottom: lineTo === undefined ? 0 : undefined,
-            height: lineTo === undefined ? undefined : `${lineTo}%`,
-            width: 0,
-            borderLeftWidth: 2,
-            borderColor: colors.borderHi,
-            borderStyle: dashed ? 'dashed' : 'solid',
-          }}
-        />
-        {node === 'dot' && (
-          <View
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: 3,
-              width: 18,
-              height: 18,
-              borderRadius: RADIUS.pill,
-              backgroundColor: colors.em,
-              borderWidth: 3,
-              borderColor: colors.bg,
-            }}
-          />
-        )}
-        {node === 'tick' && (
-          <View
-            style={{
-              position: 'absolute',
-              left: 6,
-              top: 9,
-              width: 6,
-              height: 6,
-              borderRadius: 3,
-              backgroundColor: colors.borderHi,
-            }}
-          />
-        )}
-        {node === 'gate' && (
-          <View
-            style={{
-              position: 'absolute',
-              left: 4,
-              top: 8,
-              width: 10,
-              height: 10,
-              borderWidth: 2,
-              borderColor: colors.mutedHi,
-              backgroundColor: colors.bg,
-              transform: [{ rotate: '45deg' }],
-            }}
-          />
-        )}
-      </View>
-      <Animated.View entering={enter(delay)} style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        {kicker}
-        {children}
-      </Animated.View>
-    </View>
-  );
-}
-
-// The six "What Pro opens" drawings. One viewBox (96×44), one stroke weight,
-// no text: grey is the free cap, accent is Pro. Ported from the lab's ART.
-function TileArt({ tile, colors, accentKey }: { tile: TileKey; colors: Colors; accentKey: string }) {
-  const free = colors.borderHi;
-  const ink = colors.muted;
-  const pro = colors.em;
-  const stroke = {
-    fill: 'none',
-    stroke: pro,
-    strokeWidth: 1.75,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-  };
-  let body: React.ReactNode = null;
-  switch (tile) {
-    case 'coach':
-      body = (
-        <>
-          <Path d="M0 9.5A6.5 6.5 0 0 1 6.5 3H31a6.5 6.5 0 0 1 0 13H6l-6 5z" fill={free} />
-          <Rect x={8} y={22} width={28} height={13} rx={6.5} fill={free} />
-          <Path d="M52 23a10 10 0 0 1 10-10h24a10 10 0 0 1 0 20H60l-8 6z" {...stroke} />
-          <Circle cx={66} cy={23} r={2.1} fill={pro} />
-          <Circle cx={74} cy={23} r={2.1} fill={pro} />
-          <Circle cx={82} cy={23} r={2.1} fill={pro} />
-        </>
-      );
-      break;
-    case 'photo':
-      // One photo log a day free, ten with Pro: ten frames, the first grey.
-      body = (
-        <>
-          {Array.from({ length: 10 }, (_, i) => ( // index key: static list (preview tiles)
-            <Rect
-              key={i}
-              x={(i % 5) * 19.2}
-              y={2 + Math.floor(i / 5) * 19.2}
-              width={16}
-              height={16}
-              rx={3.5}
-              fill={i < 1 ? free : pro}
-            />
-          ))}
-        </>
-      );
-      break;
-    case 'stacks':
-      body = (
-        <>
-          <Rect x={0} y={13} width={28} height={18} rx={9} fill={free} />
-          <Circle cx={10} cy={22} r={2.4} fill={ink} />
-          <Circle cx={18} cy={22} r={2.4} fill={ink} />
-          <Rect x={33} y={13} width={28} height={18} rx={9} fill={free} />
-          <Circle cx={43} cy={22} r={2.4} fill={ink} />
-          <Circle cx={51} cy={22} r={2.4} fill={ink} />
-          <Rect x={66.5} y={13.5} width={28} height={17} rx={8.5} {...stroke} />
-          <Path d="M80.5 17.5v9M76 22h9" {...stroke} />
-        </>
-      );
-      break;
-    case 'labs': {
-      const tube = (x: number, lvl: number, isPro: boolean) =>
-        isPro ? (
-          <React.Fragment key={x}>
-            <Path d={`M${x} 6v27a6 6 0 0 0 12 0V6`} {...stroke} />
-            <Path d={`M${x - 2} 6h16`} {...stroke} />
-            <Path d={`M${x + 2.5} ${lvl}h7v${30.5 - lvl}a3.5 3.5 0 0 1-7 0z`} fill={pro} />
-          </React.Fragment>
-        ) : (
-          <React.Fragment key={x}>
-            <Path d={`M${x - 1} 5h14v28a7 7 0 0 1-14 0z`} fill={free} />
-            <Path d={`M${x + 2.5} ${lvl}h7v${30.5 - lvl}a3.5 3.5 0 0 1-7 0z`} fill={ink} />
-          </React.Fragment>
-        );
-      body = (
-        <>
-          {tube(6, 20, false)}
-          {tube(28, 16, false)}
-          {tube(50, 23, false)}
-          {tube(72, 14, true)}
-        </>
-      );
-      break;
-    }
-    case 'accent':
-      body = (
-        <>
-          {PICKABLE_ACCENTS.map((k) => [k, ACCENTS[k]] as const).map(([k, a], i) => (
-            <React.Fragment key={k}>
-              {/* Centred on the count, so six fit the 96-wide tile with room for the ring (E24) */}
-              <Circle cx={48 + (i - (PICKABLE_ACCENTS.length - 1) / 2) * 15} cy={22} r={5} fill={a.base} />
-              {k === accentKey && (
-                <Circle cx={48 + (i - (PICKABLE_ACCENTS.length - 1) / 2) * 15} cy={22} r={7.5} fill="none" stroke={a.base} strokeWidth={1.5} />
-              )}
-            </React.Fragment>
-          ))}
-        </>
-      );
-      break;
-    case 'export':
-      body = (
-        <>
-          <Path d="M8 4h22l10 10v26H8z" {...stroke} />
-          <Path d="M30 4v10h10" {...stroke} />
-          <Path
-            d="M15 23h15M15 29h11M15 35h7"
-            fill="none"
-            stroke={ink}
-            strokeWidth={1.75}
-            strokeLinecap="round"
-          />
-          <Path d="M74 8v18M66 18l8 8 8-8M62 38h24" {...stroke} />
-        </>
-      );
-      break;
-  }
-  return (
-    <Svg width="100%" height={40} viewBox="0 0 96 44" preserveAspectRatio="xMidYMid meet">
-      {body}
-    </Svg>
   );
 }

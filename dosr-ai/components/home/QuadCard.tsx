@@ -8,9 +8,12 @@
 //   - closing takes touches off the whole layer at once, so Home works while it shrinks;
 //   - the close finishes once, by the animation's end or by a timer, whichever is first;
 //   - tapping another card, leaving the screen or leaving the app finishes a close (or the open card) at once.
+//
+// A tap answers at once (his 12-26 ask): QuadGhost, one light card with only the tapped card's face, starts
+// growing on the next frame. The logger is built behind it, takes over the same motion where it is, and fades in.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Dimensions, Modal, Platform, StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, Extrapolation, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, Extrapolation, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '../Pressable';
@@ -26,7 +29,7 @@ import { liteSheetMounted } from '../../lib/liteSheetOpen';
 import { KUMA_COLOR } from '../../lib/kuma';
 import { KumaHop } from './KumaHop';
 import { PlayedCard, Pip, handColors, type CardRect, type HandKey, type HandPart } from './TodayHand';
-import { quadCell, quadKey, quadOver, quadP } from './quadMotion';
+import { quadCell, quadIn, quadKey, quadOver, quadP } from './quadMotion';
 
 const OPEN = MOTION.character.quadOpen;
 const CLOSE_MS = MOTION.duration.nav;
@@ -116,7 +119,8 @@ export function QuadStay({ card, above, onClose, children }: Pick<QuadCardProps,
 /** Over the Hand it grew from, or in its own window. */
 function Stage({ above, overlay, onBack, children }: { above?: React.ReactNode; overlay?: React.ReactNode; onBack: () => void; children: React.ReactNode }) {
   const { colors } = useTheme();
-  if (above) return <Host overlay={overlay}>{children}</Host>;
+  const grid = !!(above as React.ReactElement<{ rect?: CardRect }> | undefined)?.props?.rect?.grid;
+  if (above) return <Host overlay={overlay} start={grid ? homeFrame : null}>{children}</Host>;
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onBack}>
       <SheetRoot>
@@ -129,23 +133,28 @@ function Stage({ above, overlay, onBack, children }: { above?: React.ReactNode; 
 
 type Frame = { x: number; y: number; W: number; H: number; gap: number };
 const FrameCtx = React.createContext<Frame | null>(null);
+/** Home's room, measured before any card opens, so a card never waits a frame to learn it. */
+let homeFrame: Frame | null = null;
+function measureFrame(node: View | null, then: (f: Frame) => void) {
+  node?.measureInWindow((x, y, W, H) => {
+    // The whole screen on Android (edge to edge), the window elsewhere. Measured once, with no keyboard up.
+    const screenH = Dimensions.get(Platform.OS === 'android' ? 'screen' : 'window').height;
+    then({ x, y, W, H, gap: Math.max(0, Math.round(screenH - y - H)) });
+  });
+}
 
 /** The room the card has: where this layer sits in the window, and how much of the screen is already under it
  *  (Home's tab bar), so the keyboard only takes what it really covers. */
-function Host({ children, overlay }: { children: React.ReactNode; overlay?: React.ReactNode }) {
+function Host({ children, overlay, start }: { children: React.ReactNode; overlay?: React.ReactNode; start?: Frame | null }) {
   const ref = useRef<View>(null);
-  const [f, setF] = useState<Frame | null>(null);
+  const [f, setF] = useState<Frame | null>(start ?? null);
   return (
     <View
       ref={ref}
       collapsable={false}
       pointerEvents="box-none"
       style={StyleSheet.absoluteFill}
-      onLayout={() => ref.current?.measureInWindow((x, y, W, H) => {
-        // The whole screen on Android (edge to edge), the window elsewhere. Measured once, with no keyboard up.
-        const screenH = Dimensions.get(Platform.OS === 'android' ? 'screen' : 'window').height;
-        setF((p) => p && p.W === W && p.H >= H ? p : { x, y, W, H, gap: Math.max(0, Math.round(screenH - y - H)) });
-      })}
+      onLayout={() => measureFrame(ref.current, (n) => setF((p) => (p && p.W === n.W && p.H >= n.H ? p : n)))}
     >
       <SheetKeyboard gap={f?.gap ?? 0} pointerEvents="box-none">
         <FrameCtx.Provider value={f}>{children}</FrameCtx.Provider>
@@ -156,12 +165,123 @@ function Host({ children, overlay }: { children: React.ReactNode; overlay?: Reac
   );
 }
 
+/** The one card shape both the ghost and the real card draw, so one can take over from the other unseen. */
+function useShell({ rect, frame, H, typing, p, ready }: { rect?: CardRect; frame: Frame | null; H: number; typing: boolean; p: SharedValue<number>; ready: boolean }) {
+  const insets = useSafeAreaInsets();
+  const W = frame?.W ?? 390;
+  const r = rect && frame ? { ...rect, x: rect.x - frame.x, y: rect.y - frame.y } : undefined;
+  // Where it starts: the Hand's own top row, or higher when a banner or a short phone would squeeze it.
+  // While you type it takes all the height there is.
+  // Over Your plan (its own shade) it takes the height there is; on Home it covers the Hand and no more.
+  const handTop = r && !rect?.grid ? insets.top + SPACE.xl : r ? (rect?.top ?? rect!.y) - (frame?.y ?? 0) : insets.top + TOP_MAX;
+  const foot = SPACE.md + (frame && frame.gap < insets.bottom ? insets.bottom - frame.gap : 0);
+  const top = typing ? insets.top + SPACE.sm : Math.max(insets.top + (rect?.grid ? HEADER_H : SPACE.md), Math.min(insets.top + TOP_MAX, handTop, H - foot - MIN_H));
+  const over = handTop - top > 6;
+  const T = { x: SPACE.lg, y: top, w: W - 2 * SPACE.lg, h: Math.max(0, H - foot - top) };
+  // Without a tapped card it settles in from a touch smaller, in place.
+  const c = r ?? { x: T.x + T.w * 0.04, y: T.y + T.h * 0.04 + SPACE.lg, w: T.w * 0.92, h: T.h * 0.92 };
+  const sx = c.w / T.w;
+  const sy = T.h ? c.h / T.h : 1;
+  const tx = c.x + c.w / 2 - (T.x + T.w / 2);
+  const ty = c.y + c.h / 2 - (T.y + T.h / 2);
+  const cardR = r ? Math.max(8, Math.round(c.w * 0.12)) : RADIUS.sheet;
+  const shell = useAnimatedStyle(() => {
+    const v = p.value;
+    const k = interpolate(v, [0, 1], [sx, 1]);
+    return {
+      opacity: ready ? 1 : 0,
+      borderRadius: interpolate(v, [0, 1], [cardR, RADIUS.sheet], Extrapolation.CLAMP) / Math.min(1, k),
+      borderWidth: 1.5 / Math.min(1, k),
+      transform: [{ translateX: interpolate(v, [0, 1], [tx, 0]) }, { translateY: interpolate(v, [0, 1], [ty, 0]) }, { scaleX: k }, { scaleY: interpolate(v, [0, 1], [sy, 1]) }],
+    };
+  }, [ready, sx, sy, tx, ty, cardR]);
+  return { T, r, sx, sy, over, shell };
+}
+
+/** The tapped card's own face, at its own size, in the middle of the growing card. */
+function CardFace({ part, r, sx, sy }: { part: HandPart; r: CardRect; sx: number; sy: number }) {
+  return (
+    <View style={{ width: r.w, height: r.h, transform: [{ scaleX: 1 / sx }, { scaleY: 1 / sy }] }}>
+      <PlayedCard still part={part} rect={{ x: 0, y: 0, w: r.w, h: r.h }} />
+    </View>
+  );
+}
+
+type Ghost = { part: HandPart; rect: CardRect };
+let ghost: Ghost | null = null;
+let ghostSet: ((g: Ghost | null) => void) | null = null;
+let ghostTimer: ReturnType<typeof setTimeout> | null = null;
+/** Nobody took over (a tap that opened nothing): the card goes back to its place. */
+const GHOST_MS = 1500;
+const dropGhost = () => {
+  if (ghostTimer) clearTimeout(ghostTimer);
+  ghostTimer = null;
+  ghost = null;
+  ghostSet?.(null);
+};
+/** A card was tapped: it starts growing now, and `then` (which builds its logger) runs once that is on screen. */
+export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
+  if (ghost) return; // the second tap of a double tap
+  if (!ghostSet || !homeFrame) return then();
+  ghost = { part, rect };
+  ghostSet(ghost);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!ghost) return;
+    ghostTimer = setTimeout(() => {
+      if (!ghost) return;
+      quadP.value = 0;
+      quadKey.value = '';
+      dropGhost();
+    }, GHOST_MS);
+    then();
+  }));
+}
+
+/** Lives on Home, under the loggers: it knows the room there is and draws the first frames of a tap. */
+export function QuadGhost() {
+  const ref = useRef<View>(null);
+  const reduced = useReducedMotion();
+  const [g, setG] = useState<Ghost | null>(null);
+  useLayoutEffect(() => {
+    ghostSet = reduced ? null : setG;
+    return () => {
+      ghostSet = null;
+      dropGhost();
+      setG(null);
+    };
+  }, [reduced]);
+  return (
+    <View ref={ref} collapsable={false} pointerEvents={g ? 'auto' : 'none'} style={StyleSheet.absoluteFill} onLayout={() => measureFrame(ref.current, (f) => { homeFrame = f; })}>
+      {g && homeFrame ? <GhostCard {...g} frame={homeFrame} /> : null}
+    </View>
+  );
+}
+
+function GhostCard({ part, rect, frame }: Ghost & { frame: Frame }) {
+  const { colors, accentKey } = useTheme();
+  const color = handColors(accentKey)[part.key];
+  const { T, r, sx, sy, over, shell } = useShell({ rect, frame, H: frame.H, typing: false, p: quadP, ready: true });
+  useLayoutEffect(() => {
+    quadCell.value = { c: rect.c ?? 0, r: rect.r ?? 0 };
+    quadOver.value = over ? 1 : 0;
+    quadIn.value = 0;
+    quadP.value = 0;
+    quadKey.value = part.key;
+    quadP.value = withSpring(1, OPEN);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the entrance: once per tap
+  }, []);
+  return (
+    <Animated.View testID="ghost" style={[{ position: 'absolute', left: T.x, top: T.y, width: T.w, height: T.h, backgroundColor: mixColor(colors.cardHi, color, 0.06), borderColor: color, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, shell]}>
+      {r ? <CardFace part={part} r={r} sx={sx} sy={sy} /> : null}
+    </Animated.View>
+  );
+}
+
 type ShellProps = Pick<QuadCardProps, 'card' | 'above' | 'onClose' | 'onLeave' | 'children'> & { inline?: boolean; /** The Home tab, when it does more than X. */ onHome?: () => void };
 function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: ShellProps) {
   const { colors, accentKey } = useTheme();
   const reduced = useReducedMotion();
   const focused = useIsFocused();
-  const insets = useSafeAreaInsets();
   const frame = React.useContext(FrameCtx);
   const { open: typing } = useSheetKeyboard();
   const props = (above as React.ReactElement<{ part: HandPart; rect: CardRect }> | undefined)?.props;
@@ -176,16 +296,10 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
   const own = useSharedValue(0);
   const p = inline ? quadP : own;
 
-  const W = frame?.W ?? 390;
-  const H = room || frame?.H || 760;
-  const r = first && frame ? { ...first.rect, x: first.rect.x - frame.x, y: first.rect.y - frame.y } : undefined;
-  // Where it starts: the Hand's own top row, or higher when a banner or a short phone would squeeze it.
-  // While you type it takes all the height there is.
-  // Over Your plan (its own shade) it takes the height there is; on Home it covers the Hand and no more.
-  const handTop = r && !first?.rect.grid ? insets.top + SPACE.xl : r ? (first?.rect.top ?? first!.rect.y) - (frame?.y ?? 0) : insets.top + TOP_MAX;
-  const foot = SPACE.md + (frame && frame.gap < insets.bottom ? insets.bottom - frame.gap : 0);
-  const top = typing ? insets.top + SPACE.sm : Math.max(insets.top + (first?.rect.grid ? HEADER_H : SPACE.md), Math.min(insets.top + TOP_MAX, handTop, H - foot - MIN_H));
-  const over = handTop - top > 6;
+  const ready = !!frame;
+  const { T, r, sx, sy, over, shell } = useShell({ rect: first?.rect, frame, H: room || frame?.H || 760, typing, p, ready });
+  // The ghost is already on its way: this card takes over its motion.
+  const [taken] = useState(!!inline && !!ghost);
   const [resumed] = useState(!!inline && settledOpen); // a logger swapped inside an open card: no second entrance
 
   const askRef = useRef(onClose);
@@ -240,9 +354,6 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
     };
   }, [finish, reduced, inline]);
 
-  const ready = !!frame;
-  const openedOver = useRef(false);
-  if (!ready) openedOver.current = over;
   useEffect(() => {
     if (!ready) return;
     const go = reduced ? withTiming(1, { duration: 1 }) : withSpring(1, OPEN);
@@ -250,6 +361,15 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
       own.value = go;
       return;
     }
+    if (taken) {
+      kumaHold(true);
+      settledOpen = true;
+      quadIn.value = withTiming(1, { duration: MOTION.duration.fast });
+      // The same shape is drawn on top by now, so it leaves unseen.
+      requestAnimationFrame(dropGhost);
+      return;
+    }
+    quadIn.value = resumed ? 1 : withTiming(1, { duration: MOTION.duration.fast });
     quadCell.value = { c: first?.rect.c ?? 0, r: first?.rect.r ?? 0 };
     quadKey.value = key;
     kumaHold(true);
@@ -284,28 +404,9 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
     };
   }, [finish, inline]);
 
-  const T = { x: SPACE.lg, y: top, w: W - 2 * SPACE.lg, h: Math.max(0, H - foot - top) };
-  // Without a tapped card it settles in from a touch smaller, in place.
-  const c = r ?? { x: T.x + T.w * 0.04, y: T.y + T.h * 0.04 + SPACE.lg, w: T.w * 0.92, h: T.h * 0.92 };
-  const sx = c.w / T.w;
-  const sy = T.h ? c.h / T.h : 1;
-  const tx = c.x + c.w / 2 - (T.x + T.w / 2);
-  const ty = c.y + c.h / 2 - (T.y + T.h / 2);
-  const cardR = r ? Math.max(8, Math.round(c.w * 0.12)) : RADIUS.sheet;
-
-  const shell = useAnimatedStyle(() => {
-    const v = p.value;
-    const k = interpolate(v, [0, 1], [sx, 1]);
-    return {
-      opacity: ready ? 1 : 0,
-      borderRadius: interpolate(v, [0, 1], [cardR, RADIUS.sheet], Extrapolation.CLAMP) / Math.min(1, k),
-      borderWidth: 1.5 / Math.min(1, k),
-      transform: [{ translateX: interpolate(v, [0, 1], [tx, 0]) }, { translateY: interpolate(v, [0, 1], [ty, 0]) }, { scaleX: k }, { scaleY: interpolate(v, [0, 1], [sy, 1]) }],
-    };
-  }, [ready, sx, sy, tx, ty, cardR]);
-  // The card's own face fades as the logger comes up through it: never an empty box.
-  const faceStyle = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0.02, 0.4], [1, 0], Extrapolation.CLAMP) }));
-  const inside = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0.12, 0.6], [0, 1], Extrapolation.CLAMP) }));
+  // The card's own face fades as the logger comes up through it: never an empty box, however long the logger took.
+  const faceStyle = useAnimatedStyle(() => ({ opacity: Math.max(inline ? 1 - quadIn.value : 0, interpolate(p.value, [0.02, 0.4], [1, 0], Extrapolation.CLAMP)) }), [inline]);
+  const inside = useAnimatedStyle(() => ({ opacity: Math.min(inline ? quadIn.value : 1, interpolate(p.value, [0.12, 0.6], [0, 1], Extrapolation.CLAMP)) }), [inline]);
 
   // Over a screen that doesn't fade its own things out (Your plan), it brings its own shade.
   const shade = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.6], [0, 1], Extrapolation.CLAMP) }));
@@ -321,9 +422,7 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
         </Animated.View>
         {part && r ? (
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }, faceStyle]}>
-            <View style={{ width: r.w, height: r.h, transform: [{ scaleX: 1 / sx }, { scaleY: 1 / sy }] }}>
-              <PlayedCard still part={part} rect={{ x: 0, y: 0, w: r.w, h: r.h }} />
-            </View>
+            <CardFace part={part} r={r} sx={sx} sy={sy} />
           </Animated.View>
         ) : null}
       </Animated.View>

@@ -1,5 +1,6 @@
-// Home's one gentle "Save your progress" card (E6 / C110): an anonymous account, a week after
-// onboarding, once. "Not now" hides it for good; Settings keeps the row. Never a wall.
+// Home's gentle "Keep your logs" card: an anonymous account with something logged, from the day after
+// onboarding (his 12-26 ask; it was once, a week in: C110). "Not now" hides it for a week; Settings keeps
+// the row. Never a wall.
 // E5 (C19): once an email link lands (an email sign-up, or Save your progress), the same card asks
 // for the password at once, since that account has none yet.
 import React, { useState } from 'react';
@@ -16,15 +17,17 @@ import { track } from '../lib/analytics';
 import { haptic } from '../lib/haptics';
 import { fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** How long "Not now" keeps it away. */
+const SNOOZE_MS = 7 * DAY_MS;
 
-export function SaveProgressNudge() {
+export function SaveProgressNudge({ logged }: { /** Something of theirs to lose. */ logged: boolean }) {
   const { colors } = useTheme();
   const anon = useIsAnonymous();
   const [profile] = useProfile();
   const { userId } = useLocalUserId();
   // One "Not now" per card: hiding "Check your email" mustn't hide the password card after it.
-  const [weekHidden, setWeekHidden, weekHydrated] = usePersistentState<boolean>(scopedKey('saveProgressNudgeHidden', userId), false);
+  const [snoozed, setSnoozed, snoozeHydrated] = usePersistentState<number>(scopedKey('saveProgressNudgeAt', userId), 0);
   const [linkHidden, setLinkHidden, linkHydrated] = usePersistentState<boolean>(scopedKey('saveProgressLinkHidden', userId), false);
   const [pwHidden, setPwHidden, pwHydrated] = usePersistentState<boolean>(scopedKey('saveProgressPasswordHidden', userId), false);
   const [open, setOpen] = useState(false);
@@ -38,8 +41,8 @@ export function SaveProgressNudge() {
     ? pwHydrated && !pwHidden
     : linkWaiting
       ? linkHydrated && !linkHidden
-      : anon && weekHydrated && !weekHidden && Number.isFinite(opened) && Date.now() - opened >= WEEK_MS;
-  const setHidden = needsPassword ? setPwHidden : linkWaiting ? setLinkHidden : setWeekHidden;
+      : anon && logged && snoozeHydrated && Date.now() - snoozed >= SNOOZE_MS && Number.isFinite(opened) && Date.now() - opened >= DAY_MS;
+  const hide = () => (needsPassword ? setPwHidden(true) : linkWaiting ? setLinkHidden(true) : setSnoozed(Date.now()));
   if (!due && !open) return null;
   return (
     <>
@@ -47,18 +50,18 @@ export function SaveProgressNudge() {
         <Card pad={SPACE.lg} style={{ gap: SPACE.md }}>
           <View style={{ gap: SPACE.xs }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.bold, color: colors.ink }}>
-              {needsPassword ? 'Email confirmed' : linkWaiting ? 'Check your email' : 'A week in. Save your progress?'}
+              {needsPassword ? 'Email confirmed' : linkWaiting ? 'Check your email' : 'Keep your logs'}
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 19, fontFamily: fonts.regular, color: colors.mutedHi }}>
               {needsPassword
                 ? 'Add a password to sign in on another phone.'
                 : linkWaiting
                   ? `Tap the link we sent to ${saveEmail} to keep your account.`
-                  : 'It lives on this phone for now. Save it so a new phone or a reinstall doesn’t lose it.'}
+                  : 'A new phone or a reinstall would lose them. A free account keeps them.'}
             </Text>
           </View>
           <Btn
-            label={needsPassword ? 'Add password' : linkWaiting ? 'Didn’t get it?' : 'Save it'}
+            label={needsPassword ? 'Add password' : linkWaiting ? 'Didn’t get it?' : 'Make an account'}
             onPress={() => {
               track('save_progress_nudge', { action: 'save' });
               setOpen(true);
@@ -70,7 +73,7 @@ export function SaveProgressNudge() {
             onPress={() => {
               haptic('light');
               track('save_progress_nudge', { action: 'later' });
-              setHidden(true);
+              hide();
             }}
             accessibilityRole="button"
             accessibilityHint="Hides this card. Settings still has Save your progress."
