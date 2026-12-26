@@ -31,6 +31,9 @@ const headOf = (room: number) => Math.min(HEAD_MAX, Math.round(room * 1.29));
 const ROOM_MIN = 38;
 /** The Hand deals itself in first. */
 const AFTER_DEAL_MS = 1050;
+const NEXT_MS = 260;
+const PEEK_MS = 300;
+const LOOK_MS = 420;
 
 export const kumaRoom = (winW: number, w: number, gap: number) => (winW - (2 * w + gap)) / 2 >= ROOM_MIN;
 
@@ -80,15 +83,15 @@ export function useKumaLean(on: boolean, happyN: number): Lean {
       out.value = withTiming(0, { duration: MOTION.duration.fast, easing: Easing.in(Easing.quad) });
       return;
     }
-    const wait = first.current ? AFTER_DEAL_MS : 260;
+    const wait = first.current ? AFTER_DEAL_MS : NEXT_MS;
     first.current = false;
     if (calm) {
       out.value = withTiming(1, { duration: 200 });
       return;
     }
     out.value = withDelay(wait, withSequence(
-      withTiming(0.42, { duration: 300, easing: Easing.out(Easing.cubic) }), // ears and one eye
-      withTiming(0.38, { duration: 420 }), // looks
+      withTiming(0.42, { duration: PEEK_MS, easing: Easing.out(Easing.cubic) }), // ears and one eye
+      withTiming(0.38, { duration: LOOK_MS }), // looks
       withSpring(1, MOTION.character.kumaLean),
     ));
   }, [on, calm, out]);
@@ -113,28 +116,46 @@ type Spot = { lean: Lean; side: 1 | -1; w: number; h: number; room: number; /** 
 
 /** He says hello with a wave: the first time he comes out, then now and then. */
 let visits = 0;
-const WAVE_MS = 1500;
+const WAVE_MS = 1900;
+/** He ducks behind the card to change pose, so it never snaps in view. */
+const DUCK_MS = 150;
 
-export function KumaHead({ lean, side, w, h, room, lit, happy, gift, on, onPress }: Spot & { happy: boolean; gift: boolean; /** Out and on screen: his small moves run. */ on: boolean; onPress: () => void }) {
+export function KumaHead({ lean, side, w, h, room, lit, happy, gift, on, onPress }: Spot & { happy: boolean; gift: boolean; /** Leaning out, on screen: his small moves run. */ on: boolean; onPress: () => void }) {
   const calm = useCalmMotion();
   const edge = lit ? Math.round(w * 0.06) : 0;
   const S = headOf(room - edge);
-  const [hello] = useState(() => !calm && visits++ % 3 === 0);
-  const [waving, setWaving] = useState(hello);
+  const [waving, setWaving] = useState(false);
+  const [posed, setPosed] = useState(false); // the wave drawing is up
+  const greeted = useRef(false);
+  const duck = useSharedValue(0);
   const breathe = useSharedValue(0);
   const blink = useSharedValue(0);
   const glance = useSharedValue(0);
   const wag = useSharedValue(0);
   const wave = waving || happy;
   const look: Pose = LOOKS[LOOK];
-  const pose = wave ? WAVE : look;
+  const pose = posed ? WAVE : look;
   const H = Math.round(S * pose.tall);
   const W = Math.round(H * pose.ar);
+  // Counted when he really leans out, not when he's put behind a card, and timed from when he's fully out.
   useEffect(() => {
-    if (!waving || !on) return;
-    const t = setTimeout(() => setWaving(false), AFTER_DEAL_MS + WAVE_MS);
+    if (!on || calm || greeted.current) return;
+    greeted.current = true;
+    const n = visits++;
+    if (n % 3) return;
+    setWaving(true);
+    const t = setTimeout(() => setWaving(false), (n ? NEXT_MS : AFTER_DEAL_MS) + PEEK_MS + LOOK_MS + WAVE_MS);
+    return () => {
+      clearTimeout(t);
+      setWaving(false);
+    };
+  }, [on, calm]);
+  useEffect(() => {
+    if (wave === posed) return;
+    if (!calm) duck.value = withSequence(withTiming(1, { duration: DUCK_MS, easing: Easing.in(Easing.quad) }), withDelay(40, withSpring(0, MOTION.character.kumaLean)));
+    const t = setTimeout(() => setPosed(wave), calm ? 0 : DUCK_MS + 10);
     return () => clearTimeout(t);
-  }, [waving, on]);
+  }, [wave, posed, calm, duck]);
   useEffect(() => {
     if (!wave || calm || !on) return;
     wag.value = withRepeat(withSequence(withTiming(1, { duration: 170, easing: Easing.inOut(Easing.quad) }), withTiming(-1, { duration: 170, easing: Easing.inOut(Easing.quad) })), -1, true);
@@ -157,7 +178,7 @@ export function KumaHead({ lean, side, w, h, room, lit, happy, gift, on, onPress
   const rise = lit ? 14 : 0;
   const { x: px, tilt } = pose;
   const body = useAnimatedStyle(() => {
-    const o = lean.out.value;
+    const o = lean.out.value * (1 - 0.8 * duck.value);
     return {
       opacity: interpolate(quadP.value, [0, 0.35], [1, 0], Extrapolation.CLAMP) * (o < 0.02 ? 0 : 1),
       transform: [

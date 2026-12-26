@@ -1079,7 +1079,7 @@ export default function HomeScreen() {
     : kumaKey === 'dose' ? (next ? `${next.compound} is next.` : looseDose ? 'Dose logged. Nice.' : partDone ? 'All doses done. Nice.'
       : noStack || unscheduled || kumaHold ? 'Took a dose? Log it here.' : 'No dose due today.')
     : kumaKey === 'lift' ? (partDone ? (kumaPart.label === 'Cardio' ? 'Cardio done. Nice.' : 'Lift logged. Strong.') : gymToday.endedToday ? 'Workout done. Nice.'
-      : liftRest ? 'Rest day. That counts too.' : sameW ? `${sameW} last time. Same again?` : 'Any lift counts. Log one?')
+      : liftRest && !kumaHold ? 'Rest day. That counts too.' : sameW ? `${sameW} last time. Same again?` : 'Any lift counts. Log one?')
     : kumaKey === 'food' ? (partDone ? 'Every meal logged. Nice.' : nextMeal && nextMeal.status !== 'missed' && firstLogDone ? `What's for ${nextMeal.label.toLowerCase()}?` : 'What did you eat today?')
     : partDone ? 'Water goal hit. Nice.' : `${fmtWater(Math.max(0, water.goalOz - water.totalOz), water.plan.units)} to go. Take a sip?`;
   // His three answers from your own log, short and with something to do. Anything typed goes to the coach.
@@ -1218,7 +1218,7 @@ export default function HomeScreen() {
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>
             {dayName} · {greeting.toLowerCase()}
           </Text>
-          <Pressable feel="none" disabled={!lineTap} onPress={lineTap} accessibilityRole={lineTap ? 'button' : undefined} hitSlop={{ top: 10, bottom: 10 }}>
+          <Pressable feel="none" accessible={!!lineTap} disabled={!lineTap} onPress={lineTap} accessibilityRole={lineTap ? 'button' : undefined} hitSlop={{ top: 10, bottom: 10 }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
             // One line, whatever card he's at, so the Hand never moves.
             {...(kumaLine && !kumaSays ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.75 } : null)}

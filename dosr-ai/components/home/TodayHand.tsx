@@ -613,7 +613,8 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
   const kumaAt = grid && kuma && kumaRoom(win.width, w, gap) && n > 1 ? cards.findIndex((p) => p.key === kuma.key) : -1;
   // He ducks back when his card changes, then comes out from the new one.
   const [kumaCell, setKumaCell] = useState(kumaAt);
-  const lean = useKumaLean(w > 0 && kumaAt >= 0 && kumaCell === kumaAt && focused && active == null, kuma?.happyN ?? 0);
+  const kumaOut = w > 0 && kumaAt >= 0 && kumaCell === kumaAt && focused && active == null;
+  const lean = useKumaLean(kumaOut, kuma?.happyN ?? 0);
   useEffect(() => {
     if (kumaCell === kumaAt) return;
     const t = setTimeout(() => setKumaCell(kumaAt), 200);
@@ -732,7 +733,7 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
             return (
               // Same tree with and without him, so a card never remounts (and never deals in again) when he moves.
               <View key={p.key} style={{ width: w, height: h, zIndex: his ? 1 : 2 }}>
-                {his && <KumaHead {...spot} on={focused && active == null} gift={kuma.gift} happy={kuma.happy} onPress={() => rowRef.current?.measureInWindow((x, y, rw) => {
+                {his && <KumaHead {...spot} on={kumaOut} gift={kuma.gift} happy={kuma.happy} onPress={() => rowRef.current?.measureInWindow((x, y, rw) => {
                   const cx = x + (rw - (2 * w + gap)) / 2 + (i % 2) * (w + gap);
                   const cy = y + padTop + Math.floor(i / 2) * (h + rowGap);
                   kuma.onPress({ x: side > 0 ? cx + w - 8 : cx - 48, y: cy + h * 0.09, w: 56, h: h * 0.6, grid, c: i % 2, r: Math.floor(i / 2), top: y + padTop });

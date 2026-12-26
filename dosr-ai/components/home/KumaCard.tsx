@@ -118,7 +118,11 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
   const back = () => {
     if (chat.consentNeeded) return chat.dismissConsent();
     if (view === 'ask') return onClose();
-    if (view === 'report') return setView('answer');
+    if (view === 'report') {
+      setReporting(null);
+      setReason(null);
+      return setView('answer');
+    }
     if (timer.current) clearTimeout(timer.current);
     setLive(false);
     setSel(closet.wearing);
@@ -210,7 +214,15 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
           ))}
         </View>
       )}
-      {view === 'report' && <CoachReportFields reason={reason} onReason={setReason} hide={hide} onHide={() => setHide((h) => !h)} />}
+      {view === 'report' && (
+        <>
+          <View style={{ alignItems: 'center', gap: 2, paddingBottom: SPACE.sm }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityRole="header" style={{ fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: colors.ink }}>Report this reply</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.mutedHi }}>We get the reason, never your chat.</Text>
+          </View>
+          <CoachReportFields reason={reason} onReason={setReason} hide={hide} onHide={() => setHide((h) => !h)} />
+        </>
+      )}
       {!chat.consentNeeded && view === 'suits' && (
         <View style={{ gap: SPACE.md }}>
           <View style={{ alignItems: 'center', gap: 2 }}>
