@@ -19,7 +19,8 @@ import { mergeById, mergeWaterDay } from './logMerge';
 import { DEFAULT_PLAN as WATER_DEFAULT_PLAN, EMPTY_WATER_DAY, OZ_PER_CUP, WATER_KEYS, sumOz, type WaterDay, type WaterHistory, type WaterPlan } from './water';
 
 type WithId = { id: string | number };
-// What a first log can write: Log Dose (plus its Sites entry), Quick log, the lift logger, and the
+// What a first log can write: Log Dose (plus its Sites entry), Quick log, the lift card (one lift, cardio, a whole
+// Gym Mode workout; the plan it leaves is carried by onboarding's save), and the
 // foods / exercises those sheets save on the side (a meal from search, photo or voice lives in
 // nutritionCustomFoods, and a log whose food is missing shows nothing). The side lists go first, so a
 // log never lands on the account before the food or exercise it points at.
