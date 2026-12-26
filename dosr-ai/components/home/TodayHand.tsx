@@ -19,7 +19,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { QuadAway } from './quadMotion';
-import { KumaHead, KumaTip, kumaRoom, useKumaLean } from './KumaLean';
+import { KUMA_TIP, KumaHead, KumaTip, kumaRoom, useKumaLean } from './KumaLean';
 import { sprung } from '../../lib/motionAnims';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -219,7 +219,7 @@ type CardProps = {
   /** Bumps when the first-week guide points at this card. */
   pulseN: number;
   /** Where the card sits on screen when it's played, so a sheet can draw it lifted above its shade. */
-  onPlayRect?: (key: HandKey, rect: CardRect) => void;
+  onPlayRect?: (key: HandKey, rect: CardRect, /** What the tap does; return true to run it yourself. */ then: () => void) => boolean | void;
   /** In one row, an end card's tag lines up with the card's outer edge, so it never runs off a small phone (E2). */
   tagEdge?: 'left' | 'right';
   /** The lit card: raised, ringed, with this tag above it. */
@@ -234,7 +234,7 @@ type CardProps = {
 };
 
 /** c, r = its cell; top = the top of the Hand; grid = the Hand is two by two (Home). */
-export type CardRect = { x: number; y: number; w: number; h: number; c?: number; r?: number; top?: number; grid?: boolean };
+export type CardRect = { x: number; y: number; w: number; h: number; c?: number; r?: number; top?: number; grid?: boolean; /** Tipped by Kuma, degrees. */ rot?: number };
 
 /** The cards on screen that open a logger, by key: a button elsewhere ("Log food" on Next up) opens the same card. */
 const reach = new Map<HandKey, ((then: () => void) => void)[]>(); // newest last: Your plan can sit over Home
@@ -253,8 +253,13 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
     const node = selfRef.current;
     if (!node || !onPlayRect) return then();
     node.measureInWindow((x, y, mw, mh) => {
-      onPlayRect(part.key, { x, y, w: mw || w, h: mh || h });
-      then();
+      // Tipped (Kuma leans on it), what's measured is the box around the card: keep its middle, use its own size.
+      const k = lit ? LIT_SCALE : 1;
+      const bw = mw || w * k;
+      const bh = mh || h * k;
+      const cw = tilt ? bw : w * k;
+      const ch = tilt ? bh : h * k;
+      if (onPlayRect(part.key, { x: x + (bw - cw) / 2, y: y + (bh - ch) / 2, w: cw, h: ch }, then) !== true) then();
     });
   };
   const reachable = !!onPlayRect;
@@ -548,7 +553,7 @@ type TodayHandProps = {
   pulse?: { key: HandKey; n: number } | null;
   /** Days sealed with a Royal hand (YYYY-MM-DD), for the banner's weekly count. */
   sealed?: string[];
-  onPlayRect?: (key: HandKey, rect: CardRect) => void;
+  onPlayRect?: (key: HandKey, rect: CardRect, /** What the tap does; return true to run it yourself. */ then: () => void) => boolean | void;
   /** First week: the one card to log now, raised and tagged. The rest stay in the hand. */
   lit?: HandLit | null;
   /** A picture of the hand (onboarding's reveal): no taps, no tour target. */
@@ -561,7 +566,7 @@ type TodayHandProps = {
   /** Home hands this in to re-measure the tour's 'home:lit' hole on scroll and per step. */
   litMeasure?: React.MutableRefObject<(() => void) | null>;
   /** Kuma, leaning out from behind this card (12-26). `happy`: he just saw you log. */
-  kuma?: { key: HandKey; happy: boolean; happyN: number; /** A welcome gift waits: a small spark on him. */ gift: boolean; onPress: (rect: CardRect) => void } | null;
+  kuma?: { key: HandKey; happy: boolean; happyN: number; /** A welcome gift waits: his label says so. */ gift: boolean; onPress: (rect: CardRect) => void } | null;
 };
 
 export type HandLit = { key: HandKey; tag: string; quietOthers: boolean };
@@ -613,8 +618,12 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
   const kumaAt = grid && kuma && kumaRoom(win.width, w, gap) && n > 1 ? cards.findIndex((p) => p.key === kuma.key) : -1;
   // He ducks back when his card changes, then comes out from the new one.
   const [kumaCell, setKumaCell] = useState(kumaAt);
-  const kumaOut = w > 0 && kumaAt >= 0 && kumaCell === kumaAt && focused && active == null;
-  const lean = useKumaLean(kumaOut, kuma?.happyN ?? 0);
+  const kumaIn = w > 0 && kumaAt >= 0 && kumaCell === kumaAt;
+  // He comes out the first time Home is on screen, and stays out: a card you open or a tab you visit doesn't reset him.
+  const [kumaMet, setKumaMet] = useState(false);
+  if (!kumaMet && kumaIn && focused && active == null) setKumaMet(true);
+  const kumaOut = kumaIn && focused && active == null; // his small moves run only while you can see him
+  const lean = useKumaLean(kumaIn && kumaMet, kuma?.happyN ?? 0);
   useEffect(() => {
     if (kumaCell === kumaAt) return;
     const t = setTimeout(() => setKumaCell(kumaAt), 200);
@@ -716,7 +725,7 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
                 playing={active === p.key}
                 dimmed={active != null && active !== p.key}
                 pulseN={pulse?.key === p.key ? pulse.n : 0}
-                onPlayRect={onPlayRect && ((key, rect) => onPlayRect(key, cellRect(rect, i)))}
+                onPlayRect={onPlayRect && ((key, rect, then) => onPlayRect(key, { ...cellRect(rect, i), ...(grid && kumaOut && i === kumaCell ? { rot: KUMA_TIP * (i % 2 ? -1 : 1) } : null) }, then))}
                 litTag={i === litIndex && lit ? lit.tag : null}
                 quiet={!!lit?.quietOthers && litIndex >= 0 && i !== litIndex}
                 still={still || intro}
@@ -732,7 +741,7 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
             const spot = { lean, side, w, h, room: (win.width - (2 * w + gap)) / 2, lit: i === litIndex } as const;
             return (
               // Same tree with and without him, so a card never remounts (and never deals in again) when he moves.
-              <View key={p.key} style={{ width: w, height: h, zIndex: his ? 1 : 2 }}>
+              <View key={p.key} style={{ width: w, height: h, zIndex: i === litIndex ? 3 : his ? 1 : 2 /* the lit card's tag reaches over its neighbour */ }}>
                 {his && <KumaHead {...spot} on={kumaOut} gift={kuma.gift} happy={kuma.happy} onPress={() => rowRef.current?.measureInWindow((x, y, rw) => {
                   const cx = x + (rw - (2 * w + gap)) / 2 + (i % 2) * (w + gap);
                   const cy = y + padTop + Math.floor(i / 2) * (h + rowGap);

@@ -5,6 +5,8 @@ import Animated, { makeMutable, useAnimatedStyle } from 'react-native-reanimated
 
 /** 0 = a card in the Hand, 1 = open. */
 export const quadP = makeMutable(0);
+/** 0 = the card's own face, 1 = its logger is drawn. The card moves before the logger is ready, so the face waits for it. */
+export const quadIn = makeMutable(0);
 /** The open card ('' = none). */
 export const quadKey = makeMutable('');
 /** Its cell in the 2x2, so the others step away from it. */

@@ -28,6 +28,7 @@ import Purchases, {
 } from 'react-native-purchases';
 import { useSession } from './SessionContext';
 import { proTrial, type ProTrial } from './proTrial';
+import { askTrialEligibility } from './trialEligibility';
 import { getOpenPaywall, setOpenPaywall, track, trackPaywallSkip, type PaywallPlacement } from './analytics';
 
 // Entitlement identifier configured in the RevenueCat dashboard. Exact spelling
@@ -335,6 +336,7 @@ export function RevenueCatProvider({ children }: { children: React.ReactNode }) 
         // as a failure — flag both.
         if (active) {
           setOfferings(offs);
+          void askTrialEligibility([offs?.current?.annual, offs?.current?.monthly].flatMap((x) => (x ? [x.product.identifier] : [])));
           setOfferingsError(!offs?.current);
         }
       } catch (e) {

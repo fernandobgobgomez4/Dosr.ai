@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import Purchases from 'react-native-purchases';
 import { useRevenueCat } from './RevenueCatContext';
+import { askTrialEligibility, knownTrialEligibility } from './trialEligibility';
 import { track } from './analytics';
 
 export type Plan = 'annual' | 'monthly';
@@ -20,19 +21,6 @@ const UNIT_DAYS: Record<string, number> = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 36
 type Intro = { price: number; periodUnit: string; periodNumberOfUnits: number } | null | undefined;
 /** A package's free intro offer in days; 0 = none (a paid intro is not a free trial). */
 const freeIntroDays = (i: Intro) => (i && i.price === 0 && i.periodNumberOfUnits && UNIT_DAYS[i.periodUnit] ? i.periodNumberOfUnits * UNIT_DAYS[i.periodUnit] : 0);
-
-/**
- * Which plans the store gives a free trial (D7, C117: 7 days on the yearly plan only). The trial copy
- * names only those plans, so "both start free" never shows when only one does. Read from the store's
- * products, so a trial added to or taken off a plan in App Store Connect / Play flows through.
- */
-export function trialPlansLine(on: { annual: boolean; monthly: boolean }, days: number, chargeDay: string): { eyebrow: string; lead: string } | null {
-  const end = `Cancel before ${chargeDay} and you pay nothing.`;
-  if (on.annual && on.monthly) return { eyebrow: `${days} days free on either plan`, lead: `Both start with ${days} days free. ${end}` };
-  if (on.annual) return { eyebrow: `${days} days free with Annual`, lead: `Annual starts with ${days} days free. ${end}` };
-  if (on.monthly) return { eyebrow: `${days} days free with Monthly`, lead: `Monthly starts with ${days} days free. ${end}` };
-  return null;
-}
 
 export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible: boolean; onClose: () => void; creatorCode?: string | null }) {
   const {
@@ -97,7 +85,8 @@ export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible:
   // whether or not they already used it, so ask the store; on Android the
   // default offer already accounts for it (the SDK returns UNKNOWN there).
   // Unknown on iOS = no trial wording: never promise a trial they won't get.
-  const [iosEligible, setIosEligible] = useState<Record<string, boolean>>({});
+  // Asked when the plans loaded (lib/trialEligibility), and again here.
+  const [iosEligible, setIosEligible] = useState<Record<string, boolean>>(knownTrialEligibility);
   const annualId = annualPkg?.product.identifier;
   const monthlyId = monthlyPkg?.product.identifier;
   useEffect(() => {
@@ -105,14 +94,7 @@ export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible:
     const ids = [annualId, monthlyId].filter(Boolean) as string[];
     if (!ids.length) return;
     let live = true;
-    Purchases.checkTrialOrIntroductoryPriceEligibility(ids)
-      .then((r) => {
-        if (!live) return;
-        const out: Record<string, boolean> = {};
-        ids.forEach((id) => (out[id] = r[id]?.status === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE));
-        setIosEligible(out);
-      })
-      .catch(() => {});
+    void askTrialEligibility(ids).then((r) => live && setIosEligible(r));
     return () => {
       live = false;
     };
@@ -132,12 +114,11 @@ export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible:
     : null;
   const trialDays = trialPhrase ? introDays : null;
   // Per plan (D7): which plans carry a free trial, and its length (the annual one first).
-  const trialOn = { annual: hasAnnual && freeIntroDays(annualPkg?.product.introPrice) > 0, monthly: hasMonthly && freeIntroDays(monthlyPkg?.product.introPrice) > 0 };
+  const trialOn = { annual: hasAnnual && freeIntroDays(annualPkg?.product.introPrice) > 0 && eligible(annualId), monthly: hasMonthly && freeIntroDays(monthlyPkg?.product.introPrice) > 0 && eligible(monthlyId) };
   const offerDays = freeIntroDays(annualPkg?.product.introPrice) || freeIntroDays(monthlyPkg?.product.introPrice) || null;
-  // For opening on the trial steps without a flash: a free intro exists and the
-  // store hasn't said no (yet). Anything that charges or promises uses trialDays.
-  const sid = selectedPkg?.product.identifier;
-  const trialLikely = !!introDays && (Platform.OS !== 'ios' || !sid || iosEligible[sid] !== false);
+  // The trial steps: an account the store says can still have the free trial on either plan, so picking the
+  // plan without one changes nothing on the way.
+  const trialLikely = trialOn.annual || trialOn.monthly;
 
   // Success is the entitlement going active — close and let the app react. Going active while
   // the sheet is up (a restore, or the store's listener beating purchase()) arms the Pro

@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePathname, useRouter, useLocalSearchParams } from 'expo-router';
 import { goTab } from '../../lib/navigation';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { QuadFade, quadClose, quadFlush } from '../../components/home/QuadCard';
+import { QuadFade, QuadGhost, quadClose, quadFlush, quadTap } from '../../components/home/QuadCard';
 import { useTheme } from '../../lib/ThemeContext';
 import { useBodyLogs, useLiftSessions, useFoodLogs, useDoses, useStack, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { getScheduledOn, getScheduledToday, STREAK_MILESTONES, type Dose } from '../../lib/streak';
@@ -664,6 +664,7 @@ export default function HomeScreen() {
   useEffect(() => {
     if (cameForAllDone) void askReview('first-week');
   }, [cameForAllDone, askReview]);
+  const hasLogs = firstLogDone || !!((doses || []).length || (allFood || []).length || liftSessions.length);
   // Day 1 before the first log: just the hand and the first step (no streak at 0, no email nudge yet).
   const firstLogMoment = firstDay === 1 && !firstLogDone;
   const handParts: HandPart[] = [];
@@ -1211,7 +1212,7 @@ export default function HomeScreen() {
         {/* Unconfirmed-email nudge — renders only while signed in with an
             unverified email; auto-clears once verified. */}
         {profileReady && !firstLogMoment && <VerifyEmailBanner />}
-        {profileReady && !firstLogMoment && <SaveProgressNudge />}
+        {profileReady && !firstLogMoment && <SaveProgressNudge logged={hasLogs} />}
 
         <QuadFade covered>
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base)}>
@@ -1239,7 +1240,15 @@ export default function HomeScreen() {
           day={streak}
           pulse={pulse}
           sealed={sealed}
-          onPlayRect={(key, rect) => { quadFlush(); setPlayRect({ key, rect }); }}
+          onPlayRect={(key, rect, then) => {
+            quadFlush();
+            const go = () => { setPlayRect({ key, rect }); then(); };
+            const part = handParts.find((x) => x.key === key);
+            // Nothing opens during the tour, and a workout under way opens Gym Mode, not a card.
+            if (part && !isTourEventsActive() && !(key === 'lift' && gymToday.live)) quadTap(part, rect, go);
+            else go();
+            return true;
+          }}
           lit={lit}
           active={kumaRect ? 'kuma' : playing}
           kuma={leans && kumaKey ? { key: kumaKey, gift: kumaGift, happy: !!reacting, happyN: panda?.playId ?? 0, onPress: (rect) => { if (isTourEventsActive()) return; quadFlush(); setKumaRect(rect); } } : null}
@@ -1248,6 +1257,7 @@ export default function HomeScreen() {
         <QuadFade>
         {/* C196 (12-20): Today asks, one quiet line under the Hand. */}
         {profileReady && <TodayPlan parts={handParts} />}
+        {profileReady && !firstLogMoment && <SaveProgressNudge row logged={hasLogs} />}
         {profileReady && handParts.length > 0 && <HandTeach keys={handParts.map((p) => p.key)} />}
 
         {/* Not for someone who didn't come for compounds, even in week 1 (audit 11-18 #4). */}
@@ -1334,6 +1344,7 @@ export default function HomeScreen() {
         />
       )}
 
+      <QuadGhost />
       {kumaRect && (
         <KumaCard
           rect={kumaRect}
