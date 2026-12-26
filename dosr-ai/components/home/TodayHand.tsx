@@ -255,7 +255,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   const lit = litTag != null || !!litLook;
   // The flying one is a picture: nothing in it takes a touch from the logger behind it.
   const Tap = (flat ? View : Pressable) as typeof Pressable;
-  const print = flat === 'edge' ? styles.off : null;
+  const edge = flat === 'edge';
   const bare = flat === 'print' ? styles.bare : null;
   const selfRef = useRef<View | null>(null);
   const place = useRef<(then: () => void) => void>((then) => then());
@@ -476,8 +476,8 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
           ]}
         >
           {bare ? null : frame(shownFilled > 0 && !near ? `${color}2e` : colors.border)}
-          <View style={print}>{corner}</View>
-          <View style={[styles.pips, print, { top: Math.round(h * 0.17), height: Math.round(h * 0.54) }]}>
+          {edge ? null : corner}
+          {edge ? null : <><View style={[styles.pips, { top: Math.round(h * 0.17), height: Math.round(h * 0.54) }]}>
             {part.plate ? (
               <PlateFace size={Math.min(Math.round(w * 0.76), Math.round(h * 0.54))} plate={part.plate.plate} behind={part.plate.behind} />
             ) : part.drop != null ? (
@@ -496,7 +496,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
             </View>
             )}
           </View>
-          <View style={[styles.readout, print, { bottom: Math.round(h * 0.08) }]}>
+          <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ ...waitingNum(numSize), color: colors.ink }}>
               {intro ? '—' : part.goal > 0 ? num(part.n) : '—'}
               {part.goal > 0 && !intro && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
@@ -508,7 +508,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
                 {part.live ? 'Gym Mode' : near ? '1 to flip' : intro ? part.label : (logLabel(part.label) ?? part.label)}
               </Text>
             )}
-          </View>
+          </View></>}
         </Animated.View>
 
         {/* Face up: its royal face, tinted in its colour, with a foil band. */}
@@ -517,14 +517,14 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
           <View pointerEvents="none" style={[styles.foil, bare && styles.off, { left: w * 0.25, width: w * 0.22, height: h * 1.6, top: -h * 0.3, backgroundColor: 'rgba(255,255,255,0.05)' }]} />
           <Animated.View pointerEvents="none" style={[styles.foil, { left: w * 0.3, width: w * 0.3, height: h * 1.6, top: -h * 0.3, backgroundColor: 'rgba(255,255,255,0.22)' }, shineStyle]} />
           {bare ? null : frame(`${color}73`)}
-          <View style={print}>{corner}</View>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, print, { top: Math.round(h * 0.11), fontSize: Math.round(w * 0.6), lineHeight: Math.round(w * 0.66), color }]}>
+          {edge ? null : corner}
+          {edge ? null : <><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, { top: Math.round(h * 0.11), fontSize: Math.round(w * 0.6), lineHeight: Math.round(w * 0.66), color }]}>
             {RANK[part.key]}
           </Text>
-          <View style={[styles.backIcon, print, { top: Math.round(h * 0.54) }]}>
+          <View style={[styles.backIcon, { top: Math.round(h * 0.54) }]}>
             <Pip k={part.key} size={Math.round(w * 0.19)} filled color={color} />
           </View>
-          <View style={[styles.readout, print, { bottom: Math.round(h * 0.09) }]}>
+          <View style={[styles.readout, { bottom: Math.round(h * 0.09) }]}>
             {/* C188 (his yes 12-20): the done face counts in the waiting face's type, so the number doesn't change font on the flip. */}
             {/* Onboarding's answers ("Build muscle", "Retatrutide") are words, not counts: they may shrink further to fit. */}
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={intro && part.face ? 0.5 : 0.8} style={{ ...waitingNum(numSize), color: colors.ink, ...(intro && part.face ? { paddingHorizontal: 4 } : null) }}>
@@ -532,7 +532,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
               {!(intro && part.face) && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color: colors.white }]}>{part.label} ✓</Text>
-          </View>
+          </View></>}
         </Animated.View>
       </Tap>
       {part.live && !done && (
