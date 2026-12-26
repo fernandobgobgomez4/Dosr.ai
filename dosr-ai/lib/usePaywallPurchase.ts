@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import Purchases from 'react-native-purchases';
 import { useRevenueCat } from './RevenueCatContext';
+import { askTrialEligibility, knownTrialEligibility } from './trialEligibility';
 import { track } from './analytics';
 
 export type Plan = 'annual' | 'monthly';
@@ -84,7 +85,8 @@ export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible:
   // whether or not they already used it, so ask the store; on Android the
   // default offer already accounts for it (the SDK returns UNKNOWN there).
   // Unknown on iOS = no trial wording: never promise a trial they won't get.
-  const [iosEligible, setIosEligible] = useState<Record<string, boolean>>({});
+  // Asked when the plans loaded (lib/trialEligibility), and again here.
+  const [iosEligible, setIosEligible] = useState<Record<string, boolean>>(knownTrialEligibility);
   const annualId = annualPkg?.product.identifier;
   const monthlyId = monthlyPkg?.product.identifier;
   useEffect(() => {
@@ -92,14 +94,7 @@ export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible:
     const ids = [annualId, monthlyId].filter(Boolean) as string[];
     if (!ids.length) return;
     let live = true;
-    Purchases.checkTrialOrIntroductoryPriceEligibility(ids)
-      .then((r) => {
-        if (!live) return;
-        const out: Record<string, boolean> = {};
-        ids.forEach((id) => (out[id] = r[id]?.status === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE));
-        setIosEligible(out);
-      })
-      .catch(() => {});
+    void askTrialEligibility(ids).then((r) => live && setIosEligible(r));
     return () => {
       live = false;
     };
@@ -121,10 +116,9 @@ export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible:
   // Per plan (D7): which plans carry a free trial, and its length (the annual one first).
   const trialOn = { annual: hasAnnual && freeIntroDays(annualPkg?.product.introPrice) > 0 && eligible(annualId), monthly: hasMonthly && freeIntroDays(monthlyPkg?.product.introPrice) > 0 && eligible(monthlyId) };
   const offerDays = freeIntroDays(annualPkg?.product.introPrice) || freeIntroDays(monthlyPkg?.product.introPrice) || null;
-  // For the trial steps, without a flash: a free intro exists on either plan (so picking the plan without one
-  // changes nothing on the way) and the store hasn't said no (yet). Anything that charges or promises uses trialDays.
-  const maybe = (id?: string) => Platform.OS !== 'ios' || !id || iosEligible[id] !== false;
-  const trialLikely = (freeIntroDays(annualPkg?.product.introPrice) > 0 && maybe(annualId)) || (freeIntroDays(monthlyPkg?.product.introPrice) > 0 && maybe(monthlyId));
+  // The trial steps: an account the store says can still have the free trial on either plan, so picking the
+  // plan without one changes nothing on the way.
+  const trialLikely = trialOn.annual || trialOn.monthly;
 
   // Success is the entitlement going active — close and let the app react. Going active while
   // the sheet is up (a restore, or the store's listener beating purchase()) arms the Pro

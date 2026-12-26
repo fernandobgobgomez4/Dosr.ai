@@ -566,7 +566,7 @@ type TodayHandProps = {
   /** Home hands this in to re-measure the tour's 'home:lit' hole on scroll and per step. */
   litMeasure?: React.MutableRefObject<(() => void) | null>;
   /** Kuma, leaning out from behind this card (12-26). `happy`: he just saw you log. */
-  kuma?: { key: HandKey; happy: boolean; happyN: number; /** A welcome gift waits: a small spark on him. */ gift: boolean; onPress: (rect: CardRect) => void } | null;
+  kuma?: { key: HandKey; happy: boolean; happyN: number; /** A welcome gift waits: his label says so. */ gift: boolean; onPress: (rect: CardRect) => void } | null;
 };
 
 export type HandLit = { key: HandKey; tag: string; quietOthers: boolean };

@@ -1,16 +1,12 @@
-// FirstDosePaywall — the Pro sheet a user sees once, right after their first
-// logged dose (lib/useFirstDosePaywall.ts). Designed in docs/labs/pro-lab
-// (phone A, "Personal"). Since 10-28 it is the one sheet every lock opens; it uses the
-// shared purchase logic (lib/usePaywallPurchase.ts) and components/Paywall.tsx's plan cards
-// and legal links, so the 3.1.2
-// surface — subscription titles, billing period, price per period, Terms and
-// Privacy pinned on screen — is the same on both.
+// FirstDosePaywall — the one Pro sheet: every lock, the onboarding offer and the first-log offer open it.
+// It uses the shared purchase logic (lib/usePaywallPurchase.ts). The 3.1.2 surface (plan titles, period,
+// price per period, renewal, Restore, Terms and Privacy) is on the plans step.
 //
 // Every account gets the same new screens (12-26): the pitch, the reminder (only while the free trial is
 // still theirs) and the plans. The old single page (bloodwork hero, rail, six tiles) is gone.
 import React, { useEffect, useMemo, useState } from 'react';
 import { MOTION } from '../lib/motion';
-import { Image, Linking, Modal, ScrollView, Text, useWindowDimensions, View, type TextStyle } from 'react-native';
+import { Image, Linking, Modal, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { ShutterLoader } from './ShutterLoader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -99,6 +95,8 @@ function FirstDosePaywallSheet({
   const enter = (ms: number) =>
     reduced ? undefined : FadeInDown.delay(ms).duration(MOTION.duration.base).easing(EASE_OUT);
 
+  // E3 (C133): right after the first log made on Your plan, with no trial left, it reads "Keep all of it".
+  const afterLog = onboarding && getOpenPaywall().placement === 'after_first_log';
   // The pitch, the reminder promise, the plans. The reminder is only for an account that can still get the
   // free trial; for everyone else (and until the store answers) it goes from the pitch to the plans.
   const hasTrial = pw.trialLikely;
@@ -170,7 +168,7 @@ function FirstDosePaywallSheet({
         />
 
         {at === 0 && (
-          <PitchStep key={onboarding ? 'o0' : 's0'} colors={colors} tone={tone} enter={enter} days={hasTrial ? days : 0} onNext={next} onFree={onboarding ? onClose : undefined} />
+          <PitchStep key={onboarding ? 'o0' : 's0'} colors={colors} tone={tone} enter={enter} days={hasTrial ? days : 0} title={afterLog ? 'Keep all of it.' : 'Now run it with Pro.'} onNext={next} onFree={onboarding ? onClose : undefined} />
         )}
         {at === 1 && (
           <TrialReminderStep key="s1" colors={colors} tone={tone} enter={enter} days={days} onNext={next} />
@@ -188,9 +186,7 @@ function FirstDosePaywallSheet({
 
 type StepKit = {
   colors: Colors;
-  accentKey: string;
   enter: (ms: number) => ReturnType<typeof FadeInDown.delay> | undefined;
-  kicker: TextStyle;
 };
 
 // ── The trial flow, v3 (Fernando 11-05: "classy and professional"; lab
@@ -409,7 +405,7 @@ function StartOnFree({ tone, onPress }: { tone: Tone; onPress: () => void }) {
 // (his real art), two chips, then their own compound tying the day together (threads). No price
 // here: it first appears on step 3. No dose amounts, ever: only the compound's name and rhythm.
 // Every number is a shipped gate or their own plan: Kuma 3 → 100 a day (assistant.tsx); 6 Pro outfits.
-function PitchStep({ colors, tone, enter, days, onNext, onFree }: { colors: Colors; tone: Tone; enter: StepKit['enter']; days: number; onNext: () => void; onFree?: () => void }) {
+function PitchStep({ colors, tone, enter, days, title, onNext, onFree }: { colors: Colors; tone: Tone; enter: StepKit['enter']; /** The free trial's length, 0 without one. */ days: number; /** The headline without a trial. */ title: string; onNext: () => void; onFree?: () => void }) {
   const pitch = usePitch();
   const { height } = useWindowDimensions();
   const small = height < 760;
@@ -417,7 +413,7 @@ function PitchStep({ colors, tone, enter, days, onNext, onFree }: { colors: Colo
     <>
       <ScrollView contentContainerStyle={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.lg, paddingBottom: SPACE.md, gap: small ? SPACE.lg : SPACE.xl }} showsVerticalScrollIndicator={false}>
         <Animated.View entering={enter(0)}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityRole="header" style={{ fontSize: SIZE.xxl, lineHeight: 32, fontFamily: fonts.bold, letterSpacing: -1, color: tone.title }}>{days > 0 ? `${days} days of Pro, free.` : 'Now run it with Pro.'}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityRole="header" style={{ fontSize: SIZE.xxl, lineHeight: 32, fontFamily: fonts.bold, letterSpacing: -1, color: tone.title }}>{days > 0 ? `${days} days of Pro, free.` : title}</Text>
         </Animated.View>
         <Animated.View entering={enter(90)} style={{ gap: SPACE.lg }}>
           <OutfitFan colors={colors} size={small ? 80 : 140} />

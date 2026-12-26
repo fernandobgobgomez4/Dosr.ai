@@ -285,8 +285,8 @@ export function MoreWheelOverlay() {
 
   const [mounted, setMounted] = useState(false);
   const openness = useSharedValue(0);
-  // How far below its place the dial is when fully closed: a short rise in, a longer fall out.
-  const drop = useSharedValue(PEEK_LIFT);
+  // The rest of the fall, on top of the short rise it came in with.
+  const drop = useSharedValue(0);
 
   // Pop animation for the hot wedge: pop = 0..1 amount, (dx,dy) = outward dir.
   const pop = useSharedValue(0);
@@ -308,6 +308,7 @@ export function MoreWheelOverlay() {
     setMounted(false);
     // Wheel is fully down — clear every animated value so the next open
     // always starts from a known-good state.
+    drop.value = 0;
     pop.value = 0;
     dx.value = 0;
     dy.value = 0;
@@ -317,7 +318,7 @@ export function MoreWheelOverlay() {
   useEffect(() => {
     if (active) {
       setMounted(true);
-      if (openness.value < 0.01) drop.value = PEEK_LIFT; // caught mid-fall, it rises from where it is
+      drop.value = withSpring(0, OPEN_SPRING); // caught mid-fall, it rises from where it is
       // Peek: spring up + expand into place, and keep following the hold.
       openness.value = withSpring(1, OPEN_SPRING);
       return;
@@ -326,8 +327,9 @@ export function MoreWheelOverlay() {
     // by a timeout: an interrupted animation reports finished === false, and if
     // that were the only teardown path the full-screen scrim would be stranded
     // on screen with pointerEvents disabled — i.e. a soft-locked app.
-    drop.value = FALL.drop;
-    openness.value = withTiming(0, { duration: FALL.ms, easing: Easing.in(Easing.quad) }, () => {
+    const fall = { duration: FALL.ms, easing: Easing.in(Easing.quad) };
+    drop.value = withTiming(FALL.drop - PEEK_LIFT, fall);
+    openness.value = withTiming(0, fall, () => {
       runOnJS(settleClosed)(false);
     });
     pop.value = withTiming(0, { duration: 70, easing: Easing.in(Easing.quad) });
@@ -368,7 +370,7 @@ export function MoreWheelOverlay() {
   const groupStyle = useAnimatedStyle(() => ({
     opacity: Math.max(0, Math.min(1, openness.value * 1.6)),
     transform: [
-      { translateY: (1 - openness.value) * drop.value },
+      { translateY: (1 - openness.value) * PEEK_LIFT + drop.value },
       { scale: 0.86 + 0.14 * openness.value },
     ],
   }));

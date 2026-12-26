@@ -227,7 +227,8 @@ const dropGhost = () => {
 /** A card was tapped: it starts growing now, and `then` (which builds its logger) runs once that is on screen. */
 export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
   if (ghost) return; // the second tap of a double tap
-  if (!ghostSet || !ghostHost) return then();
+  // A card is open already (a reminder tapped with one up): the logger swaps inside it, with no second entrance.
+  if (settledOpen || !ghostSet || !ghostHost) return then();
   const g = { part, rect };
   ghost = g;
   measureFrame(ghostHost, (f) => {
@@ -362,6 +363,9 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
       ask: () => homeRef.current(),
     };
     live = me;
+    // It took over: the ghost's own give-up timer must not close it, however long the logger took to build.
+    if (ghostTimer) clearTimeout(ghostTimer);
+    ghostTimer = null;
     return () => {
       s.dead = true;
       if (s.timer) clearTimeout(s.timer);
