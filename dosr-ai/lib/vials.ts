@@ -39,6 +39,8 @@ export type Vial = {
   per: number;
   /** Doses already drawn. */
   taken: number;
+  /** Several compounds in one vial: `label` lists them and `dose` is everything in one draw. */
+  blend?: boolean;
   /** mL of water added (powder vials). */
   bac?: number;
   /** Day it was mixed / first opened (YYYY-MM-DD); null = sealed spare. */
@@ -50,6 +52,8 @@ export type Vial = {
   /** Lock the dose in Log Dose (on by default): tap to change it once. */
   locked: boolean;
   createdAt: number;
+  /** When it last changed (ms): the newer copy wins when two phones meet (lib/vialShelf.ts). */
+  mod?: number;
   /** Keys of the logged doses drawn from this vial (doseKey), so deleting a log gives its dose back. */
   drew?: string[];
 };

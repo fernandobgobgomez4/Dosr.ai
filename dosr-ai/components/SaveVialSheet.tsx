@@ -22,7 +22,7 @@ import { LIBRARY, categoryMeta, compoundAliases } from '../lib/compounds';
 import { parseLocalDate } from '../lib/dates';
 
 import { AppTextInput } from './Input';
-export type VialDraft = Pick<Vial, 'form' | 'label' | 'dose' | 'doseUnit' | 'ml' | 'per' | 'bac' | 'syringeId'> & { compound?: string };
+export type VialDraft = Pick<Vial, 'form' | 'label' | 'dose' | 'doseUnit' | 'ml' | 'per' | 'bac' | 'syringeId' | 'blend'> & { compound?: string };
 
 export function SaveVialSheet({
   draft,
