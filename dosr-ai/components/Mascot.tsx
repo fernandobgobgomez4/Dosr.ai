@@ -275,6 +275,21 @@ const HIDDEN_ROUTES = [
 // on the Goals steppers, which run down the right edge (E2).
 const CORNER_HIDDEN = ['/more/lifts', '/more/nutrition-goals'];
 
+/** Home sets this while he's leaning out of the Hand. */
+let kumaLeansNow = false;
+const leanSubs = new Set<() => void>();
+export function setKumaLeans(on: boolean) {
+  if (kumaLeansNow === on) return;
+  kumaLeansNow = on;
+  leanSubs.forEach((f) => f());
+}
+const subscribeLeans = (f: () => void) => {
+  leanSubs.add(f);
+  return () => {
+    leanSubs.delete(f);
+  };
+};
+
 // Views that sit over a route without being one (the Library's kept lift page,
 // 11-02) hide the corner the same way: useHideMascotCorner(true) while shown.
 let viewHides = 0;
@@ -321,6 +336,7 @@ export function useBottomChromeHidden(): boolean {
 
 export function MascotCorner() {
   const hiddenByView = useSyncExternalStore(subscribeViewHides, () => viewHides > 0);
+  const kumaLeans = useSyncExternalStore(subscribeLeans, () => kumaLeansNow);
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const { bubble, dismissBubble, say } = useMascot();
@@ -355,7 +371,10 @@ export function MascotCorner() {
   // One mascot on screen, ever (TOUR_SPEC_V2 §2.1): while the tour runs the
   // card's jar is the mascot — the corner hides, EXCEPT on the corner-mascot
   // step, where the corner is the hole's subject and the card jar hides.
-  const hidden =
+  // On Home he leans out from behind the card to log next (components/home/KumaLean); the corner is his spot on
+  // the other pages, on a phone too narrow for the lean, and for the tour's step about him.
+  const leans = onHome && kumaLeans && !(tour.active && tour.cornerStep);
+  const hidden = leans ||
     HIDDEN_ROUTES.includes(pathname) || CORNER_HIDDEN.includes(pathname) || hiddenByView || keyboard || (tour.active && !tour.cornerStep);
 
   // Tour target (step 11). The corner is absolutely positioned and never

@@ -23,6 +23,8 @@ import { setQuadAsk } from './quadAsk';
 import { MOTION } from '../../lib/motion';
 import { kumaHold } from '../../lib/kumaTuck';
 import { liteSheetMounted } from '../../lib/liteSheetOpen';
+import { KUMA_COLOR } from '../../lib/kuma';
+import { KumaHop } from './KumaHop';
 import { PlayedCard, Pip, handColors, type CardRect, type HandKey, type HandPart } from './TodayHand';
 import { quadCell, quadKey, quadOver, quadP } from './quadMotion';
 
@@ -55,7 +57,9 @@ export function QuadFade({ children, covered }: { children: React.ReactNode; cov
 
 export type QuadCardProps = {
   /** Whose card it is: its rank, suit and colour. */
-  card: HandKey;
+  card: HandKey | 'kuma';
+  /** One quiet action beside the X. */
+  right?: React.ReactNode;
   title: string;
   /** Tapping the title folds the extras out (a chevron shows). */
   onTitle?: () => void;
@@ -116,7 +120,7 @@ function Host({ children, overlay }: { children: React.ReactNode; overlay?: Reac
   );
 }
 
-function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, above, scrollRef, inline, children }: QuadCardProps & { inline?: boolean }) {
+function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, above, scrollRef, inline, right, children }: QuadCardProps & { inline?: boolean }) {
   const { colors, accentKey } = useTheme();
   const reduced = useReducedMotion();
   const focused = useIsFocused();
@@ -126,7 +130,7 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
   const props = (above as React.ReactElement<{ part: HandPart; rect: CardRect }> | undefined)?.props;
   const [first] = useState(props); // where it was tapped; the screen may re-render under it
   const part = props?.part ?? first?.part;
-  const color = handColors(accentKey)[key];
+  const color = key === 'kuma' ? KUMA_COLOR : handColors(accentKey)[key];
   const face = mixColor(colors.cardHi, color, 0.06);
   // The room left once the keyboard has taken its share.
   const [room, setRoom] = useState(0);
@@ -271,18 +275,20 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
     <View testID="quad" accessibilityViewIsModal pointerEvents={closing ? 'none' : 'auto'} style={{ flex: 1 }} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
       {inline && !first?.rect.grid ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, shade]} /> : null}
       <Pressable accessibilityLabel="Close" feel="none" onPress={onClose} style={StyleSheet.absoluteFill}><View /></Pressable>
+      {inline && ready && key !== 'kuma' && !typing ? <KumaHop top={T.y} /> : null}
       <Animated.View style={[{ position: 'absolute', left: T.x, top: T.y, width: T.w, height: T.h, backgroundColor: face, borderColor: color, overflow: 'hidden' }, shell]}>
         <Animated.View style={[{ flex: 1 }, inside]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingLeft: SPACE.lg, paddingRight: SPACE.md, paddingTop: SPACE.md, paddingBottom: SPACE.sm }}>
-            <View style={{ alignItems: 'center' }}>
+            {key !== 'kuma' && <View style={{ alignItems: 'center' }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, lineHeight: 30, fontFamily: fonts.extrabold, color }}>{RANK[key]}</Text>
               <Pip k={key} size={14} filled color={color} />
-            </View>
+            </View>}
             <Pressable disabled={!onTitle} onPress={onTitle} accessibilityRole={onTitle ? 'button' : undefined} accessibilityState={onTitle ? { expanded: !!titleOpen } : undefined} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 44 }}>
               {/* A 320 phone starts a size down, so "What did you take?" stays whole (E2). */}
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: Dimensions.get('window').width < 360 ? SIZE.lg : SIZE.xl, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.6, flexShrink: 1 }}>{title}</Text>
               {onTitle ? <View style={{ transform: [{ rotate: titleOpen ? '180deg' : '0deg' }] }}><Icon name="chevD" size={16} color={colors.mutedHi} /></View> : null}
             </Pressable>
+            {right}
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close card" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="x" size={18} color={colors.mutedHi} strokeWidth={2.6} />
             </Pressable>

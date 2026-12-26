@@ -5,7 +5,8 @@
 // Dose, Stacks) are unchanged.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
-import { Platform, ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import type { CoachContext } from '../../lib/coachReply';
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePathname, useRouter, useLocalSearchParams } from 'expo-router';
@@ -13,7 +14,7 @@ import { goTab } from '../../lib/navigation';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { QuadFade, quadClose, quadFlush } from '../../components/home/QuadCard';
 import { useTheme } from '../../lib/ThemeContext';
-import { useLiftSessions, useFoodLogs, useDoses, useStack, useGymSetup, usePrefs } from '../../lib/AppDataContext';
+import { useBodyLogs, useLiftSessions, useFoodLogs, useDoses, useStack, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { getScheduledOn, getScheduledToday, STREAK_MILESTONES, type Dose } from '../../lib/streak';
 import { useRecordDose } from '../../lib/useRecordDose';
 import { useFirstDosePaywall } from '../../lib/useFirstDosePaywall';
@@ -73,6 +74,10 @@ import { PlayedCard, TodayHand, fromCard, handColors, type CardRect, type HandKe
 import { HandNudges } from '../../components/home/HandNudges';
 import { HandTeach } from '../../components/home/HandTeach';
 import { plateOf } from '../../components/home/HandFaces';
+import { KumaCard, type KumaAsk } from '../../components/home/KumaCard';
+import { kumaRoom } from '../../components/home/KumaLean';
+import { setKumaLeans, useMascot } from '../../components/Mascot';
+import { reactionSteps, usePanda } from '../../components/Panda';
 import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
 import { TodayPlan } from '../../components/home/TodayPlan';
 import { LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
@@ -588,6 +593,9 @@ export default function HomeScreen() {
   const showsLift = liftSessions.length > 0 || profile.focus.includes('lift') || inFirstWeek;
   const firstLift = liftPlan?.lifts.find((l) => !l.doneToday);
   const [playing, setPlaying] = useState<HandKey | null>(null);
+  // Kuma's own card (12-26): it grows from his spot beside the card he's holding.
+  const { weights } = useBodyLogs();
+  const [kumaRect, setKumaRect] = useState<CardRect | null>(null);
   // Where the played card sits, so its sheet can draw it lifted above the shade.
   const [playRect, setPlayRect] = useState<{ key: HandKey; rect: CardRect } | null>(null);
   // Gym Mode (components/gym): the K card plays today's planned day; "Log one lift" opens the lift logger compact.
@@ -1030,6 +1038,64 @@ export default function HomeScreen() {
     // A one-tap button gets "Other" beside it: the way to the card's sheet for anything else.
     if (nextUp !== plain) ghost = { label: 'Other', onPress: () => playFrom(k) };
   }
+  // ── Kuma, behind the card (12-26, his pick) ──────────────────────────────
+  // He holds the card Next up is about, and the headline is him talking about it: one voice on Home, one line,
+  // always something real. A tap on the line opens that card; a tap on him opens his own.
+  const panda = usePanda();
+  const { bubble: kumaSays } = useMascot();
+  const kumaKey: HandKey | null = nextUp.key ?? handParts[0]?.key ?? null;
+  const { width: winW } = useWindowDimensions();
+  const leans = profileReady && !!kumaKey && !gymToday.live && !tutorialActive && handParts.length > 1 && kumaRoom(winW, Math.min(132, Math.floor((winW - 2 * SPACE.lg - SPACE.lg) / 2)), SPACE.lg);
+  useEffect(() => {
+    setKumaLeans(leans);
+    return () => setKumaLeans(false);
+  }, [leans]);
+  // Where he leans out, his reactions run here: the corner that used to time them is away.
+  const reacting = panda?.playing ?? null;
+  const reactDone = panda?.done;
+  useEffect(() => {
+    if (!leans || !reacting || !reactDone) return;
+    const ms = (reactionSteps(reacting) ?? []).reduce((s, x) => s + x.ms, 0);
+    const t = setTimeout(reactDone, ms + 60);
+    return () => clearTimeout(t);
+  }, [leans, reacting, reactDone]);
+  const liftSame = nextUp.key === 'lift' && planFirstId ? lastTop(liftSessions, planFirstId, todayStr) : undefined;
+  const sameW = liftSame && liftSame.top.weight > 0 ? `${roundWeight(isImperial ? liftSame.top.weight * 2.20462 : liftSame.top.weight, isImperial ? 'lb' : 'kg')} ${isImperial ? 'lb' : 'kg'}` : null;
+  const kumaLine = !leans ? null
+    : kumaSays && panda?.playing ? kumaSays.text
+    : nextUp.key === 'lift' ? (sameW ? `${sameW} last time. Same again?` : 'Any lift counts. Log one?')
+    : nextUp.key === 'food' ? (nextMeal && firstLogDone ? `What's for ${nextMeal.label.toLowerCase()}?` : 'What did you eat today?')
+    : nextUp.key === 'water' ? `${fmtWater(Math.max(0, water.goalOz - water.totalOz), water.plan.units)} to go. Take a sip?`
+    : null; // a dose, or nothing left: the headline already says it
+  // His three answers from your own log, short and with something to do. Anything typed goes to the coach.
+  const left = { cal: Math.round(targets.cal - eaten.cal), p: Math.round(targets.p - eaten.p) };
+  const bestFood = (() => {
+    const seen = new Set<string>();
+    let best: { name: string; p: number } | null = null;
+    for (const l of (allFood || []) as FoodLog[]) {
+      if (l.date === todayStr || seen.has(l.foodId)) continue;
+      seen.add(l.foodId);
+      const f = findFood(l.foodId);
+      const n = f ? { p: f.p * l.servings, cal: f.cal * l.servings } : null;
+      const name = f?.name;
+      if (name && n && n.p >= 15 && n.cal <= left.cal && n.p > (best?.p ?? 0)) best = { name, p: Math.round(n.p) };
+    }
+    return best as { name: string; p: number } | null;
+  })();
+  const foodSay = !hasTargets ? undefined
+    : left.p <= 5 ? `Protein's done for today. ${left.cal > 50 ? `${left.cal.toLocaleString()} calories left, eat what you like.` : 'Calories too. Nice day.'}`
+    : `${left.p} g of protein${left.cal > 50 ? ` and ${left.cal.toLocaleString()} calories` : ''} to go.${bestFood ? ` Your ${bestFood.name} gets you ${bestFood.p} g of it.` : ' Start with the protein.'}`;
+  const liftSay = liftSame && planFirst && sameW
+    ? `${planFirst.l}: ${sameW} for ${liftSame.top.reps} last time. ${liftSame.top.reps >= 8 ? 'Try one more rep today, then add weight.' : 'Match it today, then go for one more rep.'}` : undefined;
+  const kumaAsks: KumaAsk[] = [
+    ...(hasTargets || (allFood?.length ?? 0) ? [{ q: 'What should I eat next?', key: 'food' as const, a: foodSay }] : []),
+    ...(liftSessions.length ? [{ q: liftSay ? 'What should I lift today?' : "How's my lifting going?", key: 'lift' as const, a: liftSay }] : []),
+    ...((weights || []).length ? [{ q: "How's my weight trending?", key: null }] : []),
+    ...((protocols || []).length ? [{ q: 'Summarize my stack', key: 'dose' as const }] : []),
+    ...(!firstLogDone ? [{ q: 'Where do I start?', key: kumaKey, a: 'One log. Whatever you did or ate today counts. I take it from there.' }] : []),
+    { q: 'What can you help me with?', key: null, a: "Ask me about your food, lifts, water, weight or stack. The more you log, the better I get." },
+  ].slice(0, 3);
+
   const guideLessonId = showGuide && firstDay ? lessonFor(firstDay, profile.focus, stackPin) : null;
 
   // The lit card: their first pillar's until the first log, then whatever Next up points at.
@@ -1092,8 +1158,8 @@ export default function HomeScreen() {
       <ScrollView
         ref={scrollRef}
         // A card is open over it: a screen reader stays in the card.
-        importantForAccessibility={playing ? 'no-hide-descendants' : 'auto'}
-        accessibilityElementsHidden={!!playing}
+        importantForAccessibility={playing || kumaRect ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={!!playing || !!kumaRect}
         onScroll={(e: { nativeEvent: { contentOffset: { y: number } } }) => {
           scrollYRef.current = e.nativeEvent.contentOffset.y;
           // Window-space rects go stale as the list scrolls; keep them fresh
@@ -1135,9 +1201,11 @@ export default function HomeScreen() {
             {dayName} · {greeting.toLowerCase()}
           </Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-            style={{ fontSize: SIZE.xl, lineHeight: 26, fontFamily: fonts.extrabold, color: colors.em, letterSpacing: -0.66, marginTop: SPACE.xs }}
+            onPress={kumaLine && nextUp.key && !playing ? () => playFrom(nextUp.key!) : undefined}
+            accessibilityRole={kumaLine && nextUp.key ? 'button' : 'header'}
+            style={{ paddingRight: leans && playing && reacting ? 112 /* own geometry: Kuma stands there while he reacts */ : 0, fontSize: leans && playing && reacting ? SIZE.lg : SIZE.xl, lineHeight: leans && playing && reacting ? 21 : 26, fontFamily: fonts.extrabold, color: colors.em, letterSpacing: -0.66, marginTop: SPACE.xs }}
           >
-            {firstLogMoment ? "Let's get your first log in." : line}
+            {kumaLine ?? (firstLogMoment ? "Let's get your first log in." : line)}
           </Text>
           {/* "Set how often" rides on Next up's link (E8; the guide's step 2 in week 1): asked once, never twice. */}
         </Animated.View>
@@ -1152,6 +1220,8 @@ export default function HomeScreen() {
           sealed={sealed}
           onPlayRect={(key, rect) => { quadFlush(); setPlayRect({ key, rect }); }}
           lit={lit}
+          active={kumaRect ? 'kuma' : playing}
+          kuma={leans && kumaKey ? { key: kumaKey, happy: !!reacting, happyN: panda?.playId ?? 0, onPress: (rect) => { if (isTourEventsActive()) return; quadFlush(); setKumaRect(rect); } } : null}
           litMeasure={litMeasureRef}
         />}
         <QuadFade>
@@ -1243,6 +1313,18 @@ export default function HomeScreen() {
         />
       )}
 
+      {kumaRect && (
+        <KumaCard
+          rect={kumaRect}
+          asks={kumaAsks}
+          ctx={{
+            userName: '', protocols: protocols || [], doses: (doses || []) as Dose[], weights: (weights || []).filter((x) => !(x as { source?: string }).source), liftSessions, customExercises,
+            nutritionLogs: (allFood || []) as FoodLog[], nutritionGoals: hasTargets ? targets : null, streak, demographics: null, unitSystem,
+          } as unknown as CoachContext}
+          onClose={() => quadClose(() => setKumaRect(null))}
+          onLeave={() => quadClose(() => setKumaRect(null))}
+        />
+      )}
       {playing === 'water' && <WaterLite onClose={endPlay} above={playedCard} pour={waterPour} />}
       {playing === 'food' && <QuickLogSheet onClose={endPlay} above={playedCard} />}
       {playing === 'lift' && !liftOne && (
