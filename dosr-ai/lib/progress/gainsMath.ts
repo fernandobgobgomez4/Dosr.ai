@@ -26,6 +26,20 @@ const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
 const windowOf = (days: number) => (days > 56 ? 28 : days > 14 ? 7 : 1);
 type Reader = (from: string, to: string) => Read | null;
 
+/** How one lift is drawn at a weight (`v`, in the user's unit): the kit it's really done with, and the plates on it. */
+export function liftDrawing(ex: Parameters<typeof routeFor>[0], id: string, setup: Gym['machineSetups'][string] | undefined, unit: PlateUnit, reps = false) {
+  const r = routeFor(ex, setup?.loader);
+  const art: LiftArt = reps ? { kind: 'reps' }
+    : r.loader === 'barbell' ? { kind: 'bar' }
+    : r.loader === 'dumbbell' ? { kind: 'pair' }
+    : r.loader === 'stack' ? { kind: 'stack' }
+    : r.loader === 'assisted' && r.family ? { kind: 'machine', family: r.family }
+    : { kind: 'pile' };
+  const bar = rememberedBar(id, unit, setup);
+  const platesAt = (v: number) => (art.kind === 'bar' ? splitBarbell(unit, v, bar).plates : art.kind === 'pile' ? splitPerSide(unit, r.loader === 'plates' ? v / 2 : v).plates : []);
+  return { art, platesAt };
+}
+
 /** `logged` = the days with a log, oldest first. `week` = counted by the week, so never a shorter stretch. */
 function shape(part: HistoryPart, name: string, unit: string, logged: string[], today: string, read: Reader, week = false): Gain | null {
   const first = logged[0];
@@ -54,27 +68,19 @@ function shape(part: HistoryPart, name: string, unit: string, logged: string[], 
 
 // ── The four parts, each a pure read of its own data ─────────────────────────
 type Gym = Pick<ReturnType<typeof useGymSetup>, 'customExercises' | 'machineSetups'>;
-export function liftGains(lifts: ScoreInput['lifts'], gym: Gym, unit: PlateUnit, today: string): LiftGain[] {
+export function liftGains(lifts: ScoreInput['lifts'], gym: Gym, unit: PlateUnit, today: string, /** This lift is always one of them. */ lead?: string): LiftGain[] {
   const show = (kg: number) => roundWeight(unit === 'lb' ? kg * LB : kg, unit);
   const known = new Map([...LIFT_EXERCISES, ...gym.customExercises].map((e) => [e.id, e]));
   // The five trained most, by the weight on them; body-weight lifts (counted in reps) come after.
-  const all = [...summarise(lifts).values()].sort((a, b) => b.points.length - a.points.length || b.delta - a.delta);
+  const all = [...summarise(lifts).values()].sort((a, b) => Number(b.exerciseId === lead) - Number(a.exerciseId === lead) || b.points.length - a.points.length || b.delta - a.delta);
   const out = all.slice(0, 5).map((s): LiftGain => {
     const setup = gym.machineSetups[s.exerciseId];
     const ex = known.get(s.exerciseId);
-    const r = routeFor(ex, setup?.loader);
     const reps = s.metric === 'reps';
-    const art: LiftArt = reps ? { kind: 'reps' }
-      : r.loader === 'barbell' ? { kind: 'bar' }
-      : r.loader === 'dumbbell' ? { kind: 'pair' }
-      : r.loader === 'stack' ? { kind: 'stack' }
-      : r.loader === 'assisted' && r.family ? { kind: 'machine', family: r.family }
-      : { kind: 'pile' };
-    const bar = rememberedBar(s.exerciseId, unit, setup);
+    const { art, platesAt } = liftDrawing(ex, s.exerciseId, setup, unit, reps);
     const at = (best: number, date: string): Read => {
       const v = reps ? best : show(best);
-      const plates = art.kind === 'bar' ? splitBarbell(unit, v, bar).plates : art.kind === 'pile' ? splitPerSide(unit, r.loader === 'plates' ? v / 2 : v).plates : [];
-      return { v, f: 0, plates, date };
+      return { v, f: 0, plates: platesAt(v), date };
     };
     const pts = s.points.map((p) => ({ d: dayOf(p.session.date), best: p.best }));
     const first = pts[0], last = pts[pts.length - 1];

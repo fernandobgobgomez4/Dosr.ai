@@ -5,9 +5,6 @@ import { View } from 'react-native';
 import { QuadGhost, quadClose, quadFlush, quadTap } from './QuadCard';
 import { PlayedCard, TodayHand, type CardRect, type HandKey, type HandPart, type PlayedPour } from './TodayHand';
 
-/** A card in a single row of the Hand. */
-export const PAGE_CARD_W = 112;
-
 export type PageCard = Omit<HandPart, 'onTap' | 'onHold'> & {
   /** What a tap does in place of opening the logger (a live workout goes back to Gym Mode). */
   instead?: () => void;
@@ -24,11 +21,12 @@ export function usePageHand(cards: PageCard[]) {
     if (!c) return null;
     const { instead, onHold, ...face } = c;
     return (
-      <View style={{ width: PAGE_CARD_W }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
         <TodayHand
           parts={[{ ...face, onTap: instead ?? noop, onHold: onHold ?? noop }]}
           day={0}
           dealt
+          big
           onPlayRect={(_, rect, then) => {
             quadFlush();
             if (instead) instead();

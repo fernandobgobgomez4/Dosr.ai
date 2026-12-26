@@ -39,6 +39,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useIsFocused } from '@react-navigation/native';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
+import { ArtBottle, ArtPlate } from '../parts/PartArt';
 import { DropFace, DropFaceLive, PlateFace, type Behind, type Plate } from './HandFaces';
 import { PourCount } from '../water/pour';
 import { fonts, mixColor, partColors, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, type AccentKey, onPartInk } from '../../lib/theme';
@@ -66,6 +67,8 @@ export type HandPart = {
   plate?: { plate: Plate; behind: Behind };
   /** Water (J): one drop filling instead of glass pips, 0..1 (lab "Rising"). */
   drop?: number;
+  /** On a page's big cards (Nutrition): the part's own drawing fills instead, 0..1, over one short line. */
+  art?: { f: number; line: string };
   /** Set when "done" can't be read from n/goal (water: the card shows rounded oz / L). */
   done?: boolean;
   /** D2 (his C158 = L): what's due right now ("Due now", "Push day", "Lunch now"). It takes the
@@ -425,8 +428,9 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   const radius = Math.max(8, Math.round(w * 0.12));
   const rankSize = Math.round(w * 0.19);
   const cornerIcon = Math.round(w * 0.11);
-  const labelSize = Math.max(9, Math.round(w * 0.105));
-  const numSize = Math.max(12, Math.round(w * 0.17));
+  const labelSize = Math.max(9, Math.round(w * (part.art ? 0.085 : 0.105)));
+  const numSize = Math.max(12, Math.round(w * (part.art ? 0.125 : 0.17)));
+  const drawn = part.art ? (part.key === 'water' ? <ArtBottle w={Math.round(h * 0.225)} f={part.art.f} /> : <ArtPlate w={Math.round(w * 0.74)} f={part.art.f} />) : null;
   const cols = part.pips === 1 ? 1 : part.pips <= 3 ? 1 : part.pips <= 8 ? 2 : 3;
   const rows = Math.ceil(part.pips / cols);
   const pipSize = part.pips === 1 ? Math.round(w * 0.42) : Math.round(Math.min(w * 0.19, (h * 0.5) / rows - 3));
@@ -477,8 +481,8 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         >
           {bare ? null : frame(shownFilled > 0 && !near ? `${color}2e` : colors.border)}
           {edge ? null : corner}
-          {edge ? null : <><View style={[styles.pips, { top: Math.round(h * 0.17), height: Math.round(h * 0.54) }]}>
-            {part.plate ? (
+          {edge ? null : <><View style={[styles.pips, { top: Math.round(h * (part.art ? 0.13 : 0.17)), height: Math.round(h * 0.54) }]}>
+            {drawn ?? (part.plate ? (
               <PlateFace size={Math.min(Math.round(w * 0.76), Math.round(h * 0.54))} plate={part.plate.plate} behind={part.plate.behind} />
             ) : part.drop != null ? (
               <DropFace width={Math.round(w * 0.69)} height={Math.round(h * 0.5)} frac={part.drop} color={color} />
@@ -494,12 +498,12 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
                 );
               })}
             </View>
-            )}
+            ))}
           </View>
           <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ ...waitingNum(numSize), color: colors.ink }}>
-              {intro ? '—' : part.goal > 0 ? num(part.n) : '—'}
-              {part.goal > 0 && !intro && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
+              {part.art ? part.art.line : intro ? '—' : part.goal > 0 ? num(part.n) : '—'}
+              {part.goal > 0 && !intro && !part.art && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
             </Text>
             {part.due && !part.live && !near ? (
               <DueWord word={part.due} color={color} size={labelSize} />
@@ -518,18 +522,18 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
           <Animated.View pointerEvents="none" style={[styles.foil, { left: w * 0.3, width: w * 0.3, height: h * 1.6, top: -h * 0.3, backgroundColor: 'rgba(255,255,255,0.22)' }, shineStyle]} />
           {bare ? null : frame(`${color}73`)}
           {edge ? null : corner}
-          {edge ? null : <><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, { top: Math.round(h * 0.11), fontSize: Math.round(w * 0.6), lineHeight: Math.round(w * 0.66), color }]}>
+          {edge ? null : <>{drawn ? <View style={[styles.pips, { top: Math.round(h * 0.13), height: Math.round(h * 0.54) }]}>{drawn}</View> : <><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, { top: Math.round(h * 0.11), fontSize: Math.round(w * 0.6), lineHeight: Math.round(w * 0.66), color }]}>
             {RANK[part.key]}
           </Text>
           <View style={[styles.backIcon, { top: Math.round(h * 0.54) }]}>
             <Pip k={part.key} size={Math.round(w * 0.19)} filled color={color} />
-          </View>
+          </View></>}
           <View style={[styles.readout, { bottom: Math.round(h * 0.09) }]}>
             {/* C188 (his yes 12-20): the done face counts in the waiting face's type, so the number doesn't change font on the flip. */}
             {/* Onboarding's answers ("Build muscle", "Retatrutide") are words, not counts: they may shrink further to fit. */}
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={intro && part.face ? 0.5 : 0.8} style={{ ...waitingNum(numSize), color: colors.ink, ...(intro && part.face ? { paddingHorizontal: 4 } : null) }}>
-              {intro && part.face ? part.face : num(part.goal)}
-              {!(intro && part.face) && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
+              {part.art ? part.art.line : intro && part.face ? part.face : num(part.goal)}
+              {!(intro && part.face) && !part.art && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color: colors.white }]}>{part.label} ✓</Text>
           </View></>}
@@ -586,6 +590,8 @@ type TodayHandProps = {
   dealt?: boolean;
   /** Two by two, the cards you log from (Home, Your plan). Without it: one row (onboarding's questions, the paywall). */
   grid?: boolean;
+  /** A page's own card: as wide as the room it's given. */
+  big?: boolean;
   /** Home hands this in to re-measure the tour's 'home:lit' hole on scroll and per step. */
   litMeasure?: React.MutableRefObject<(() => void) | null>;
   /** Kuma, leaning out from behind this card (12-26). `happy`: he just saw you log. */
@@ -601,7 +607,7 @@ export function FlyingFace({ part, w, h, lit, only }: { part: HandPart; w: numbe
   return <HandCard part={part} color={handColors(accentKey)[part.key]} w={w} h={h} tilt={0} index={0} royal={false} royalWave={0} focused calm playing={false} dimmed={false} pulseN={0} litTag={null} quiet={false} still intro={false} flat={only} litLook={lit} />;
 }
 
-export function TodayHand({ parts: partsNow, day, active = null, pulse = null, sealed = [], onPlayRect, lit: litNow = null, still = false, intro = false, litMeasure, grid = false, dealt = false, kuma = null }: TodayHandProps) {
+export function TodayHand({ parts: partsNow, day, active = null, pulse = null, sealed = [], onPlayRect, lit: litNow = null, still = false, intro = false, litMeasure, grid = false, dealt = false, big = false, kuma = null }: TodayHandProps) {
   const { colors, accentKey } = useTheme();
   // While a card is open the 2x2 holds still underneath, so the card lands on exactly what it left. What you
   // logged (the flip, the Royal hand, the next lit card) plays the moment it's home.
@@ -648,7 +654,7 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
 
   const n = cards.length;
   const gap = grid ? SPACE.lg : SPACE.sm;
-  const w = !width ? 0 : grid ? Math.min(132, Math.floor((width - gap) / 2)) : Math.min(112, Math.floor((Math.min(width, 360) - (n - 1) * gap) / n));
+  const w = !width ? 0 : grid ? Math.min(132, Math.floor((width - gap) / 2)) : Math.min(big ? 190 : 112, Math.floor((Math.min(width, 360) - (n - 1) * gap) / n));
   const h = Math.round(w * 1.5);
   const tilts = grid ? FLAT : TILT[n] ?? TILT[4];
   const kumaAt = grid && kuma && kumaRoom(win.width, w, gap) && n > 1 ? cards.findIndex((p) => p.key === kuma.key) : -1;

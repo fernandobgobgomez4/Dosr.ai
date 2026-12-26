@@ -18,7 +18,7 @@ import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
-import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 import { Icon } from '../../components/Icon';
 import { MOTION } from '../../lib/motion';
@@ -33,7 +33,7 @@ import {
 import { useLiftSessions, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
-import { ThisWeekHero, TrackedPreviewCard } from '../../components/lifts/LiftsOverview';
+import { LiftShelf, TrainingWall } from '../../components/lifts/LiftShelf';
 import { LiftTop } from '../../components/lifts/LiftTop';
 import { useGymToday } from '../../components/gym/GymMode';
 import { liftAsks, liftFace, oneLift } from '../../components/home/handParts';
@@ -341,6 +341,7 @@ export function ProgressScreen() {
   const { setLiftSessions, liftSessions } = useLiftSessions();
 
   const [editingSession, setEditingSession] = useState<LiftSession | null>(null);
+  const [showPast, setShowPast] = useState(false); // folded: the page shows, the numbers are one tap in
   const [showAllSessions, setShowAllSessions] = useState(false);
   // The K card on top is Home's: same count, same logger, opened in place.
   const gym = useGymToday();
@@ -369,7 +370,6 @@ export function ProgressScreen() {
   // a lookup falls back to its raw `cu_<timestamp>` id and shows up as that.
   const allLiftExercises = [...LIFT_EXERCISES, ...customExercises];
 
-  const kicker = { ...TYPE.kicker, color: colors.mutedHi };
 
   return (
     // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
@@ -440,27 +440,12 @@ export function ProgressScreen() {
               {/* The K card, as on Home: a tap opens the lift logger in place (12-26). */}
               <LiftTop card={page.hand('lift')} g={gym} onPick={pickLift} />
 
-              {/* This week (under the K card): volume, the training calendar, streak, latest PR */}
-              <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)}>
-                <ThisWeekHero
-                  sessions={liftSessions}
-                  exercises={allLiftExercises}
-                  toDisplay={toDisplay}
-                  unit={weightUnit}
-                  onOpenLift={(id) => router.push({ pathname: '/more/lift', params: { id } })}
-                />
-              </Animated.View>
-
-              {/* Tracked lifts: three most recent, opens the full list */}
-              <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(110)}>
-                <TrackedPreviewCard
-                  sessions={liftSessions}
-                  exercises={allLiftExercises}
-                  toDisplay={toDisplay}
-                  unit={weightUnit}
-                  onOpenList={() => router.push('/more/lifts')}
-                />
-              </Animated.View>
+              {liftSessions.length > 0 && (
+                <Animated.View entering={FadeInDown.duration(MOTION.duration.base)} style={{ gap: SPACE.lg, marginTop: SPACE.sm }}>
+                  <LiftShelf onOpen={(id) => router.push(id === 'cardio' ? '/more/lifts' : { pathname: '/more/lift', params: { id } })} onAll={() => router.push('/more/lifts')} />
+                  <TrainingWall />
+                </Animated.View>
+              )}
 
               {/* The rep-max calculator is stashed (E19, his call 12-15): hidden, code kept. */}
               {SHOW_REP_MAX && (
@@ -472,8 +457,11 @@ export function ProgressScreen() {
               {/* Recent sessions */}
               {liftSessions.length > 0 && (
                 <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(220)}>
-                  <Text style={[kicker, { marginBottom: SPACE.sm, textAlign: 'center' }]}>Recent sessions</Text>
-                  <View style={{ gap: SPACE.xs }}>
+                  <Pressable onPress={() => { haptic('tick'); setShowPast((v) => !v); }} feel="dim" accessibilityRole="button" accessibilityState={{ expanded: showPast }} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.ink }}>Past sessions</Text>
+                    <View style={{ transform: [{ rotate: showPast ? '90deg' : '0deg' }] }}><Icon name="chevR" size={16} color={colors.mutedHi} /></View>
+                  </Pressable>
+                  {showPast && <View style={{ gap: SPACE.xs }}>
                     {[...liftSessions]
                       .sort((a, b) => b.date.localeCompare(a.date))
                       .slice(0, showAllSessions ? undefined : 3) // 3 (11-09): Tracked Lifts holds the rest
@@ -597,8 +585,8 @@ export function ProgressScreen() {
                           </Animated.View>
                         );
                       })}
-                  </View>
-                  {liftSessions.length > 3 && (
+                  </View>}
+                  {showPast && liftSessions.length > 3 && (
                     <Pressable
                       onPress={() => {
                         haptic('tick');
