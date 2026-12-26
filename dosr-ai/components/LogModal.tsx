@@ -7,6 +7,10 @@ import { QuadCard } from './home/QuadCard';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Ask, CompoundAbout, CompoundTile } from './home/DoseQuad';
+import { DoseMath } from './home/DoseMath';
+import { DoseOwn } from './home/DoseOwn';
+import { FREE_CUSTOM_COMPOUND_LIMIT } from '../lib/limits';
+import { useRevenueCat } from '../lib/RevenueCatContext';
 import { COMMON_COMPOUNDS } from '../lib/compoundPlain';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -32,7 +36,7 @@ import { amountRatio, doseKey, dosesUsed, left, nextVial, sameCompound, shelfCom
 import { VialGlyph } from './VialGlyph';
 import { vialDrawText } from './SyringeBody';
 import { searchCompounds } from '../lib/compoundSearch';
-import { type CustomCompound, type Protocol, useDoses, useFoodSetup } from '../lib/AppDataContext';
+import { type CustomCompound, type Protocol, useDoses, useFoodSetup, useStack } from '../lib/AppDataContext';
 import { daysBetween, localDateStr, parseLocalDate } from '../lib/dates';
 import { useStreak } from '../lib/useStreak';
 import {
@@ -229,7 +233,10 @@ function LogModalInner({
   // "streak extended" only when this dose really moves the streak (E14): a back-dated dose, or a second log today, doesn't.
   const { streak, streakWith } = useStreak();
   const [extended, setExtended] = useState(false);
-  const [screen, setScreen] = useState<'form' | 'compounds' | 'map'>('form');
+  const [screen, setScreen] = useState<'form' | 'compounds' | 'map' | 'math'>('form');
+  const [own, setOwn] = useState<string | null>(null); // the name they're adding as their own
+  const { addCustomCompound } = useStack();
+  const { isPro, presentPaywall } = useRevenueCat();
   const [more, setMore] = useState(false);
   const [mapH, setMapH] = useState(226);
   const [mapOn, setMapOn] = useState(false); // the map is the heavy part: it draws once the card has landed
@@ -404,12 +411,12 @@ function LogModalInner({
   }, [quickPicks, f.peptide, lastDoses, stackPicks]);
 
   /** Pick a compound: the dose as last time, else as set in a stack. */
-  const pickCompound = (name: string) => {
+  const pickCompound = (name: string, added?: CustomCompound) => {
     haptic('light');
     const last = lastDoses.get(name);
     const stack = stackPicks.find((s) => s.compound === name);
     const m = stack?.dose ? parseDose(stack.dose) : null;
-    const c = allCompounds.find((x) => x.name === name) as any;
+    const c = (added ?? allCompounds.find((x) => x.name === name)) as any; // one just added isn't in the list yet
     const route = last?.route || c?.route;
     // Never carry the previous compound's amount over (audit C8 #2): last dose, else the
     // stack's dose, else blank. The unit follows the same order, then the library unit.
@@ -487,16 +494,17 @@ function LogModalInner({
     onClose();
   };
 
-  // Nothing matched: close, then open the Library's add-your-own sheet with the typed name. The
-  // timer outlives this sheet on purpose (it only navigates); the ref stops a double tap queuing two.
-  const toCustom = useRef(false);
+  // Nothing matched: add it as their own, in the card. Past the free limit it's the paywall, as in the
+  // Library; closing it leaves the search as it was.
   const addAsOwn = () => {
     const name = search.trim();
-    if (!name || toCustom.current) return;
-    toCustom.current = true;
-    haptic('light');
-    closeNow();
-    setTimeout(() => goTab('/library', { addCompound: name }), MODAL_HANDOFF_MS);
+    if (!name) return;
+    Keyboard.dismiss();
+    if (!isPro && customCompounds.length >= FREE_CUSTOM_COMPOUND_LIMIT) {
+      void presentPaywall();
+      return;
+    }
+    setOwn(name);
   };
 
   const save = () => {
@@ -681,8 +689,13 @@ function LogModalInner({
                 <Pressable
                   onPress={() => {
                     haptic('light');
+                    if (!fromVial) {
+                      Keyboard.dismiss();
+                      setScreen('math');
+                      return;
+                    }
                     closeNow();
-                    router.push((fromVial ? '/more/calc?tab=vials' : '/more/calc') as never);
+                    router.push('/more/calc?tab=vials' as never);
                   }}
                   hitSlop={8}
                   style={styles.calcLink}
@@ -869,6 +882,47 @@ function LogModalInner({
   const bodyTop = bodyH <= mapH ? (mapH - bodyH) / 2 : -Math.max(0, Math.min(bodyH - mapH, spotY - mapH / 2));
   if (!done && screen !== 'map') {
     const of = (name: string) => allCompounds.find((x) => x.name === name) ?? ({ name, cat: '', cls: '', route: 'SubQ', custom: true } as unknown as Compound);
+    if (screen === 'math') {
+      return (
+        <DoseMath
+          amount={f.amount}
+          unit={f.unit}
+          above={above}
+          onBack={requestClose}
+          onLeave={closeNow}
+          onUse={(amount, unit) => {
+            setF((p) => ({ ...p, amount: commaToDot(amount), unit }));
+            setDoseHint('from vial math');
+            setMore(false);
+            setScreen('form');
+          }}
+        />
+      );
+    }
+    if (own !== null) {
+      return (
+        <DoseOwn
+          typed={own}
+          units={UNITS}
+          mine={customCompounds}
+          above={above}
+          onBack={(name) => {
+            if (name) setSearch(name);
+            setOwn(null);
+          }}
+          onLeave={closeNow}
+          onAdd={(c) => {
+            addCustomCompound(c);
+            setOwn(null);
+            pickCompound(c.name, c);
+          }}
+          onUse={(name) => {
+            setOwn(null);
+            pickCompound(name);
+          }}
+        />
+      );
+    }
     const picking = screen === 'compounds' || (!f.peptide && !quickPicks.length);
     if (picking) {
       // What are you logging? Vials to tap, the search under your thumb, the whole Library behind it.

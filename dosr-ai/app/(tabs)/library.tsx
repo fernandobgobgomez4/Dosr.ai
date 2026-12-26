@@ -69,17 +69,13 @@ import { parseLocalDate } from '../../lib/dates';
 import { LibraryLifts } from '../../components/lifts/LibraryLifts';
 import { SplitHeader } from '../../components/SplitHeader';
 import { TEXT_RULES, applyRule } from '../../lib/textRules';
+import { FREE_CUSTOM_COMPOUND_LIMIT } from '../../lib/limits';
 
 import { AppTextInput, fieldStyle, fieldLabel } from '../../components/Input';
 import { HowOftenRow, freqId } from '../../components/stacks/HowOften';
 import { track } from '../../lib/analytics';
 import { goTab } from '../../lib/navigation';
 import { kumaScrolled } from '../../lib/kumaTuck';
-// Free-tier cap: max custom compounds a free user can create (paid = unlimited).
-// (Locked product spec.) Enforced at the single add call site below — if a CSV/import
-// add-path is ever added (V1.1), the same cap must be applied there too.
-const FREE_CUSTOM_COMPOUND_LIMIT = 5;
-
 // Free-tier cap: max stacks (= Protocols) a free user can create; paid = unlimited.
 // See app/more/stacks.tsx for the canonical copy — both must agree on FREE_STACK_LIMIT.
 // Enforced below on the "New stack" branch of handlePick only; adding a compound to
