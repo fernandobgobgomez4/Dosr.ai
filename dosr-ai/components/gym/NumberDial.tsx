@@ -27,6 +27,7 @@ export function NumberDial({ value, min, max, color, bg, label, onChange }: { va
   const pos = useSharedValue(value);
   const from = useSharedValue(value);
   const sent = useRef(value);
+  const before = useRef(value); // the number when typing began: clearing the field goes back to it
 
   useEffect(() => {
     if (value === sent.current) return;
@@ -46,7 +47,7 @@ export function NumberDial({ value, min, max, color, bg, label, onChange }: { va
     sent.current = v;
     saveRef.current(v);
   }, []);
-  const typeIt = useCallback(() => { haptic('light'); setTyping(''); }, []);
+  const typeIt = useCallback(() => { haptic('light'); before.current = sent.current; setTyping(''); }, []);
 
   const gesture = useMemo(() => {
     const settle = (to: number) => {
@@ -87,7 +88,7 @@ export function NumberDial({ value, min, max, color, bg, label, onChange }: { va
   const onType = (t: string) => {
     const d = t.replace(/[^0-9]/g, '').slice(0, 3);
     setTyping(d);
-    if (Number(d) > 0) save(Math.max(min, Math.min(max, Number(d))));
+    save(Number(d) > 0 ? Math.max(min, Math.min(max, Number(d))) : before.current);
   };
   const commit = () => {
     const n = Number(typing);

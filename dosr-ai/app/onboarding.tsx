@@ -71,7 +71,7 @@ import {
 import { AUTO_MAX_OZ } from '../lib/waterGoal';
 import { autoGoal, fmt as fmtWater, toUnit, useWater } from '../lib/water';
 import {
-  isUntouched, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
+  isRestDay, isUntouched, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
   type GymPlan,
 } from '../lib/gymPlan';
 import { localDateStr, parseLocalDate } from '../lib/dates';
@@ -1854,7 +1854,13 @@ export default function Onboarding() {
     <Backdrop kind={step === 'intro' ? 'iris' : 'obsidian'} low />
     <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
       <ShutterWatermark lit={lit} step={at} visible={chrome} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        // The first log's card is over the plan: a screen reader stays on the card, as on Home.
+        importantForAccessibility={firstLog === 'open' ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={firstLog === 'open'}
+      >
         <View style={s.head}>
           <Pressable
             onPress={back}
@@ -2093,11 +2099,14 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
   // Their food targets: the ones they already had, else the plan's (the numbers onboarding just saved).
   const food: DayTargets | null = nutrition.hasTargets ? nutrition.targets : planTargets;
   const units = water.plan.units;
+  // An off weekday reads Rest with nothing to finish, as Home does, unless a lift is their first log.
+  const liftRest = lifts && !!days && isRestDay(gymPlan) && (firstKey !== 'lift' || logged === 'lift');
+  const liftGoal = lifts && days && !liftRest ? liftDayLifts.length : 0;
   const parts: HandPart[] = [
     { key: 'dose', label: 'Dose', n: 0, goal: 0, pips: 1, filled: 0, onTap: noop, onHold: noop },
     {
-      key: 'lift', label: 'Lift', n: 0, goal: lifts && days ? liftDayLifts.length : 0,
-      pips: Math.max(1, Math.min(lifts && days ? liftDayLifts.length : 1, 8)), filled: 0, onTap: noop, onHold: noop,
+      key: 'lift', label: liftRest && logged !== 'lift' ? 'Rest' : 'Lift', n: 0, goal: liftGoal,
+      pips: Math.max(1, Math.min(liftGoal, 8)), filled: 0, onTap: noop, onHold: noop,
     },
     nutrition.meals.length
       ? {
