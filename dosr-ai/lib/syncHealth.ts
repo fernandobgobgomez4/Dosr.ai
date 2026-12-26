@@ -185,8 +185,11 @@ function saveSince() {
   AsyncStorage.setItem(SINCE_KEY, JSON.stringify(rec)).catch(() => {});
 }
 
+/** Settles once the stored times for this account are read back. */
+let loaded: Promise<void> = Promise.resolve();
+
 function loadSince(forOwner: string, forGen: number) {
-  AsyncStorage.getItem(SINCE_KEY)
+  loaded = AsyncStorage.getItem(SINCE_KEY)
     .then((raw) => {
       if (gen !== forGen || !raw) return;
       const rec = JSON.parse(raw) as StoredSince;
@@ -206,6 +209,12 @@ function loadSince(forOwner: string, forGen: number) {
       if (noticeKey() !== lastNotice) emit();
     })
     .catch(() => {});
+}
+
+/** A change to `tag` on this phone was refused or never got through, this launch or an earlier one. */
+export async function syncPending(tag: string): Promise<boolean> {
+  await loaded;
+  return since.has(tag) || restored.has(tag);
 }
 
 /** The launch pull left `tag` in sync (its echo snapshot was seeded, non-empty): a stored start time
