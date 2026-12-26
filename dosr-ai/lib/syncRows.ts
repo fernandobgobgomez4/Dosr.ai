@@ -8,10 +8,19 @@
 // `prev` is the last confirmed push mapped to rows (from the caller's snapshot). Unknown
 // (null) = first push of the session: everything is upserted, and the cloud's ids are read
 // once so a delete made offline still reaches it. Nothing is ever deleted without a list.
+import { readPages } from './readAll';
 import { supabase } from './supabase';
 
 type Row = { user_id: string; local_id: string | number | null; [k: string]: unknown };
 const CHUNK = 400;
+
+/** Every row a user has in a table with an `id` (all pages, or an error; never part of them). */
+export function readAll(table: string, userId: string, cols = '*') {
+  return readPages((after) => {
+    const q = supabase.from(table).select(cols, after === null ? { count: 'exact' } : undefined).eq('user_id', userId);
+    return (after === null ? q : q.gt('id', after)).order('id').limit(1000);
+  });
+}
 
 export async function pushChanged(table: string, userId: string, next: Row[], prev: Row[] | null, tag: string): Promise<boolean> {
   // One row per local_id (an upsert batch with two rows for one key is rejected).
@@ -22,7 +31,7 @@ export async function pushChanged(table: string, userId: string, next: Row[], pr
   if (prev) {
     before = new Map(prev.filter((r) => r.local_id != null).map((r) => [String(r.local_id), JSON.stringify(r)]));
   } else {
-    const { data, error } = await supabase.from(table).select('local_id').eq('user_id', userId);
+    const { data, error } = await readAll(table, userId, 'id, local_id');
     if (error) {
       console.warn(`${tag} push (read ids) failed:`, error.message);
       return false;
@@ -60,7 +69,9 @@ export async function pushChanged(table: string, userId: string, next: Row[], pr
 // delete only those old ids. A crash part-way leaves a duplicate, never a hole; the next
 // push removes it (it reads every id, both copies) and the pull keeps the newest copy.
 export async function swapRows(table: string, userId: string, rows: Record<string, unknown>[], tag: string): Promise<boolean> {
-  const { data, error } = await supabase.from(table).select('*').eq('user_id', userId);
+  const { data, error } = table === 'stacks' // a handful of rows, and its id column isn't in our migrations
+    ? await supabase.from(table).select('*').eq('user_id', userId)
+    : await readAll(table, userId);
   if (error) {
     console.warn(`${tag} push (read ids) failed:`, error.message);
     return false;
