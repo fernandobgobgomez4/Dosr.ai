@@ -235,6 +235,8 @@ type CardProps = {
   flat?: 'edge' | 'print';
   /** The flying one is lit. */
   litLook?: boolean;
+  /** Already on the table (a page's own cards): no deal, and new data shows without a celebration. */
+  dealt?: boolean;
 };
 
 /** c, r = its cell; top = the top of the Hand; grid = the Hand is two by two (Home). */
@@ -249,8 +251,10 @@ export function fromCard(key: HandKey, then: () => void) {
   else then();
 }
 
-function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, intro, onTagWidth, tagEdge, flat, litLook }: CardProps) {
+function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, intro, onTagWidth, tagEdge, flat, litLook, dealt }: CardProps) {
   const lit = litTag != null || !!litLook;
+  // The flying one is a picture: nothing in it takes a touch from the logger behind it.
+  const Tap = (flat ? View : Pressable) as typeof Pressable;
   const print = flat === 'edge' ? styles.off : null;
   const bare = flat === 'print' ? styles.bare : null;
   const selfRef = useRef<View | null>(null);
@@ -293,7 +297,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   const scale = useSharedValue(1);
   const shine = useSharedValue(-1);
   // Onboarding's cards are on screen on every question (each one remounts them): no deal each time.
-  const deal = useSharedValue(calm || intro ? 1 : 0);
+  const deal = useSharedValue(calm || intro || dealt ? 1 : 0);
   const play = useSharedValue(0);
   const dim = useSharedValue(0);
   const litV = useSharedValue(lit && calm ? 1 : 0);
@@ -334,7 +338,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
 
   // Deal in, one card after another, with a tick as each lands.
   useEffect(() => {
-    if (calm || intro) return;
+    if (calm || intro || dealt) return;
     const delay = 120 + index * 110;
     deal.value = withDelay(delay, withTiming(1, { duration: 520, easing: Easing.bezier(0.2, 0.9, 0.25, 1.12) }));
     const t = setTimeout(() => haptic('tick'), delay + 420);
@@ -346,6 +350,14 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   useEffect(() => {
     if (!focused) return;
     const was = shown.current;
+    // Another day's cards: they show it, and nothing is celebrated.
+    if (dealt) {
+      setPopFrom(null);
+      setShownFilled(part.filled);
+      flip.value = done ? 1 : 0;
+      shown.current = { done, filled: part.filled };
+      return;
+    }
     if (part.filled > was.filled) setPopFrom(was.filled);
     setShownFilled(part.filled);
     if (done && !was.done) {
@@ -365,7 +377,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
       scale.value = withSequence(withTiming(1.06, { duration: 110 }), withTiming(1, { duration: 170 }));
     }
     shown.current = { done, filled: part.filled };
-  }, [focused, done, part.filled, calm, flip, lift, scale, shine]);
+  }, [focused, done, part.filled, calm, dealt, flip, lift, scale, shine]);
 
   // The Royal wave: each card hops in turn and bursts again.
   useEffect(() => {
@@ -428,7 +440,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
 
   return (
     <Animated.View ref={selfRef} collapsable={false} style={[{ width: w, height: h, zIndex: burst || playing ? 3 : lit ? 2 : 1 }, flat ? null : outer]}>
-      <Pressable
+      <Tap
         disabled={still}
         onPress={() => {
           haptic('light');
@@ -522,7 +534,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color: colors.white }]}>{part.label} ✓</Text>
           </View>
         </Animated.View>
-      </Pressable>
+      </Tap>
       {part.live && !done && (
         <View pointerEvents="none" style={{ position: 'absolute', top: -8, right: -6, zIndex: 5, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: partFill(color) }}>
           <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff' }} />
@@ -570,6 +582,8 @@ type TodayHandProps = {
   /** Onboarding's questions (C197): each card turns face up the moment its answer is in, with Home's
    *  flip and shine, and all four shine when the last one lands. No deal and no "Royal hand" banner. */
   intro?: boolean;
+  /** Already on the table: no deal, no flip or burst when `parts` change (a page that steps through days). */
+  dealt?: boolean;
   /** Two by two, the cards you log from (Home, Your plan). Without it: one row (onboarding's questions, the paywall). */
   grid?: boolean;
   /** Home hands this in to re-measure the tour's 'home:lit' hole on scroll and per step. */
@@ -587,7 +601,7 @@ export function FlyingFace({ part, w, h, lit, only }: { part: HandPart; w: numbe
   return <HandCard part={part} color={handColors(accentKey)[part.key]} w={w} h={h} tilt={0} index={0} royal={false} royalWave={0} focused calm playing={false} dimmed={false} pulseN={0} litTag={null} quiet={false} still intro={false} flat={only} litLook={lit} />;
 }
 
-export function TodayHand({ parts: partsNow, day, active = null, pulse = null, sealed = [], onPlayRect, lit: litNow = null, still = false, intro = false, litMeasure, grid = false, kuma = null }: TodayHandProps) {
+export function TodayHand({ parts: partsNow, day, active = null, pulse = null, sealed = [], onPlayRect, lit: litNow = null, still = false, intro = false, litMeasure, grid = false, dealt = false, kuma = null }: TodayHandProps) {
   const { colors, accentKey } = useTheme();
   // While a card is open the 2x2 holds still underneath, so the card lands on exactly what it left. What you
   // logged (the flip, the Royal hand, the next lit card) plays the moment it's home.
@@ -613,7 +627,7 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
   const banner = useSharedValue(royal ? 1 : 0);
   useEffect(() => {
     if (!focused) return;
-    if (royal && !shownRoyal.current) {
+    if (royal && !shownRoyal.current && !dealt) {
       setWave((w) => w + 1);
       if (!calm) {
         setTimeout(() => haptic('success'), 450);
@@ -752,6 +766,7 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
                 quiet={!!lit?.quietOthers && litIndex >= 0 && i !== litIndex}
                 still={still || intro}
                 intro={intro}
+                dealt={dealt}
                 onTagWidth={i === litIndex ? onTagWidth : undefined}
                 tagEdge={grid ? undefined : i === 0 ? 'left' : i === cards.length - 1 ? 'right' : undefined}
               />

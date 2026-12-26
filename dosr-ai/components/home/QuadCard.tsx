@@ -228,8 +228,10 @@ function CardFace({ part, rect, T, sx, sy, p, color, held }: { part: HandPart; r
 
 type Ghost = { part: HandPart; rect: CardRect };
 let ghost: Ghost | null = null;
-let ghostSet: ((g: Ghost | null) => void) | null = null;
-let ghostHost: View | null = null;
+type GhostHost = { set: (g: Ghost | null) => void; node: View | null };
+/** Every mounted QuadGhost, newest last: a page pushed over Home takes the taps, and gives them back when it goes. */
+let hosts: GhostHost[] = [];
+let owner: GhostHost | null = null; // who draws the ghost now
 let ghostTimer: ReturnType<typeof setTimeout> | null = null;
 /** Nobody took over (a tap that opened nothing): the card goes back to its place. */
 const GHOST_MS = 1500;
@@ -239,23 +241,26 @@ const dropGhost = () => {
   if (ghostTimer) clearTimeout(ghostTimer);
   ghostTimer = null;
   ghost = null;
-  ghostSet?.(null);
+  owner?.set(null);
+  owner = null;
 };
 /** A card was tapped: it starts growing now, and `then` (which builds its logger) runs once that is on screen. */
 export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
   if (ghost) return; // the second tap of a double tap
   // A card is open already (a reminder tapped with one up): the logger swaps inside it, with no second entrance.
-  if (settledOpen || !ghostSet || !ghostHost) return then();
+  const host = hosts.at(-1);
+  if (settledOpen || !host?.node) return then();
   const g = { part, rect };
   ghost = g;
-  measureFrame(ghostHost, (f) => {
+  owner = host;
+  measureFrame(host.node, (f) => {
     if (ghost !== g) return;
-    if (!ghostSet || !f.W || !f.H) {
+    if (!f.W || !f.H) {
       dropGhost();
       return then();
     }
     homeFrame = f;
-    ghostSet(g);
+    host.set(g);
     // Building the logger is the heavy part: it waits until the card has arrived.
     setTimeout(() => {
       if (ghost !== g) return;
@@ -276,11 +281,12 @@ export function QuadGhost() {
   const reduced = useReducedMotion();
   const [g, setG] = useState<Ghost | null>(null);
   useLayoutEffect(() => {
-    ghostSet = reduced ? null : setG;
-    ghostHost = ref.current;
+    if (reduced) return;
+    const me: GhostHost = { set: setG, node: ref.current };
+    hosts.push(me);
     return () => {
-      ghostSet = null;
-      ghostHost = null;
+      hosts = hosts.filter((x) => x !== me);
+      if (owner !== me) return;
       // Left Home before the logger took over: the card is back in its place.
       if (ghost && !live) {
         quadP.value = 0;
@@ -310,10 +316,15 @@ function GhostCard({ part, rect, frame }: Ghost & { frame: Frame }) {
     quadP.value = withTiming(1, OPEN);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the entrance: once per tap
   }, []);
+  // Off Home nothing steps aside for it, so it brings the open card's own shade.
+  const shade = useAnimatedStyle(() => ({ opacity: interpolate(quadP.value, [0, 0.6], [0, 1], Extrapolation.CLAMP) }));
   return (
+    <>
+    {rect.grid ? null : <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, shade]} />}
     <Animated.View testID="ghost" style={[{ position: 'absolute', left: T.x, top: T.y, width: T.w, height: T.h, backgroundColor: mixColor(colors.cardHi, color, 0.06), overflow: 'hidden' }, shell]}>
       {r ? <CardFace part={part} rect={rect} T={T} sx={sx} sy={sy} p={quadP} color={color} held={false} /> : null}
     </Animated.View>
+    </>
   );
 }
 
