@@ -14,12 +14,12 @@ import { useWater } from '../../lib/water';
 import { BUNDLED_LESSONS } from '../../lib/learn/content';
 
 /** Seven segments, one per day of the first week; today and the days before it are filled. */
-export function WeekBar({ day }: { day: number }) {
+export function WeekBar({ day, color }: { day: number; color?: string }) {
   const { colors } = useTheme();
   return (
     <View style={styles.week} accessible accessibilityLabel={`Day ${day} of 7`}>
       {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-        <View key={d} style={[styles.seg, { backgroundColor: d <= day ? colors.em : colors.border }]} />
+        <View key={d} style={[styles.seg, { backgroundColor: d <= day ? color ?? colors.em : colors.border }]} />
       ))}
     </View>
   );

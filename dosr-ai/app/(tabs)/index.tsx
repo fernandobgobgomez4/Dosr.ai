@@ -1224,7 +1224,7 @@ export default function HomeScreen() {
             // One line, whatever card he's at, so the Hand never moves.
             {...(kumaLine && !kumaSays ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.75 } : null)}
             accessibilityRole={lineTap ? undefined : 'header'}
-            style={{ paddingRight: leans && playing && reacting ? 112 /* own geometry: Kuma stands there while he reacts */ : 0, fontSize: leans && playing && reacting ? SIZE.lg : SIZE.xl, lineHeight: leans && playing && reacting ? 21 : 26, fontFamily: fonts.extrabold, color: colors.em, letterSpacing: -0.66, marginTop: SPACE.xs }}
+            style={{ paddingRight: leans && playing && reacting ? 112 /* own geometry: Kuma stands there while he reacts */ : 0, fontSize: leans && playing && reacting ? SIZE.lg : SIZE.xxl, lineHeight: leans && playing && reacting ? 21 : 33, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.66, marginTop: SPACE.xs }}
           >
             {kumaLine ?? (firstLogMoment ? "Let's get your first log in." : line)}
           </Text>
