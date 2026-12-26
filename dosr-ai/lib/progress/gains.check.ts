@@ -98,9 +98,12 @@ ok('day 9, nothing logged since the first week', pair(doseGain(log(range(8, 2)),
 
 // ── In the stack, never logged ──
 const never = [{ freq: 'Daily' }, { compound: 'B', freq: 'Daily' }];
-ok('never logged: due from the stack start', both(log(range(S, 0)), [stack(ago(S), never)]), ['28 of 56', 0.5]);
-ok('never logged: due from the day the stack was made', both(log(range(S, 0)), [stack(undefined, never, { id: new Date(2026, 9, 31, 21).getTime() })]), ['28 of 56', 0.5]);
-ok('never logged, no date stored: not counted', both(log(range(S, 0)), [stack(undefined, never)]), ['28 of 28', 1]);
+ok('just joined an old stack, never logged: no misses', both(log(range(S, 0)), [stack(ago(S), never)]), ['28 of 28', 1]);
+ok('then counted from its first dose', both([...log(range(S, 0)), ...log(range(9, 0), 'B')], [stack(ago(S), never)]), ['37 of 37', 1]);
+const second = (startDate: string | undefined, more: Partial<Protocol>) => [stack(ago(S), [{ freq: 'Daily' }]), stack(startDate, [{ compound: 'B', freq: 'Daily' }], more)];
+ok('nothing in its stack ever logged: due from the stack start', both(log(range(S, 0)), second(ago(S), { id: 2 })), ['28 of 56', 0.5]);
+ok('nothing in its stack ever logged: due from the day it was made', both(log(range(S, 0)), second(undefined, { id: new Date(2026, 9, 31, 21).getTime() })), ['28 of 56', 0.5]);
+ok('nothing in its stack ever logged, no date stored: not counted', both(log(range(S, 0)), second(undefined, { id: 2 })), ['28 of 28', 1]);
 
 // ── Monthly: always a reading once a dose has been planned ──
 const month = [stack(ago(100), [{ freq: 'Monthly' }])];

@@ -23,21 +23,26 @@ const nameOf = (s: string | undefined) => (s || '').toLowerCase().trim();
 
 /** The stack items a dose can be planned by. The app doesn't store when a compound joined a stack, so one
  *  without its own start date counts from its first logged dose in that stack: earlier days are not misses.
- *  Never logged = from the stack's own start, as Home keeps it due; no start stored = not counted. */
+ *  Never logged: it may have just joined, so beside a logged compound it isn't counted until its first dose.
+ *  Only a stack with nothing logged counts from its own start (none stored = not counted). */
 function plannedItems(protocols: Protocol[], days: Map<string, string[]>): Planned[] {
-  return (protocols || []).flatMap((stack) => (stack.items || []).flatMap((it): Planned[] => {
-    const name = nameOf(it.compound);
+  return (protocols || []).flatMap((stack) => {
     const born = bornDay(stack);
-    const begins = dayOf(it.startDate) || (days.get(name)?.find((d) => d >= born) ?? born);
-    if (!begins) return [];
-    // As on Home: the item's own end date, else the stack's last week.
-    const ends = dayOf(it.endDate) || (stack.weeks && stack.startDate ? dayOffset(dayOf(stack.startDate), stack.weeks * 7 - 1) : '9999-12-31');
-    const plan = (day: string): Protocol[] => [{ id: stack.id, name: stack.name, startDate: day, items: [{ compound: it.compound, dose: '', freq: it.freq }] }];
-    // As needed, or a frequency Home can't schedule: nothing is planned.
-    const probe = plan(begins);
-    if (!Array.from({ length: 7 }, (_, k) => dayOffset(begins, k)).some((d) => getScheduledOn(probe, parseLocalDate(d), NONE).length)) return [];
-    return [{ name, begins, ends, gap: fixedGap(it.freq), stack, plan }];
-  }));
+    const firstIn = (it: Protocol['items'][number]) => days.get(nameOf(it.compound))?.find((d) => d >= born);
+    const untouched = !(stack.items || []).some(firstIn);
+    return (stack.items || []).flatMap((it): Planned[] => {
+      const name = nameOf(it.compound);
+      const begins = dayOf(it.startDate) || firstIn(it) || (untouched ? born : '');
+      if (!begins) return [];
+      // As on Home: the item's own end date, else the stack's last week.
+      const ends = dayOf(it.endDate) || (stack.weeks && stack.startDate ? dayOffset(dayOf(stack.startDate), stack.weeks * 7 - 1) : '9999-12-31');
+      const plan = (day: string): Protocol[] => [{ id: stack.id, name: stack.name, startDate: day, items: [{ compound: it.compound, dose: '', freq: it.freq }] }];
+      // As needed, or a frequency Home can't schedule: nothing is planned.
+      const probe = plan(begins);
+      if (!Array.from({ length: 7 }, (_, k) => dayOffset(begins, k)).some((d) => getScheduledOn(probe, parseLocalDate(d), NONE).length)) return [];
+      return [{ name, begins, ends, gap: fixedGap(it.freq), stack, plan }];
+    });
+  });
 }
 
 /** Planned and taken from `from` to `to`, both included, by Home's own schedule (getScheduledOn). Taken is
