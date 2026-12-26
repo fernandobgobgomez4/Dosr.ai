@@ -12,8 +12,8 @@ import { LiftLogSheet } from '../home/HandSheets';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partColors, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
-import { useGymSetup, useLiftSessions } from '../../lib/AppDataContext';
-import { DAY_SHORT, dayName, daysToNextLift, liftsFor, nextDay, noLiftPlan, splitName, weekStrip, type DayKey } from '../../lib/gymPlan';
+import { useGymSetup } from '../../lib/AppDataContext';
+import { DAY_SHORT, dayName, liftsFor, nextDay, noLiftPlan, splitName, weekStrip, type DayKey } from '../../lib/gymPlan';
 import { firstPlanLift } from '../../lib/liftAnim';
 import { openGym, useGymSelector, useGymWorkout, type GymState } from '../../lib/gymSession';
 import { LiftPickerList, PlanEditor } from './GymMode';
@@ -51,8 +51,7 @@ export function GymModeCard() {
     prevToday.current = todayIdx;
   }, [todayIdx]);
   const [sheet, setSheet] = useState<null | 'split' | 'edit' | 'add' | 'log'>(null);
-  const { liftSessions } = useLiftSessions();
-  const noPlan = noLiftPlan(gymPlan, !!liveDay, liftSessions.length);
+  const noPlan = noLiftPlan(gymPlan, !!liveDay);
   const next = nextDay(gymPlan);
   const selDay = week[sel];
   const plan = selDay !== 'rest' ? liftsFor(gymPlan, selDay) : [];
@@ -95,8 +94,7 @@ export function GymModeCard() {
           </View>
         ) : (
           <>
-            {/* Days they never picked are no week of theirs: no strip until they set up a split or finish a workout (E2). */}
-            {(gymPlan.daysChosen || gymPlan.lastWorkout || gymPlan.lastDone || liveDay || daysToNextLift(gymPlan) != null) && <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
+            <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
               {week.map((d, k) => {
                 const on = k === sel;
                 return (
@@ -128,7 +126,7 @@ export function GymModeCard() {
                   </Pressable>
                 );
               })}
-            </View>}
+            </View>
 
             {selDay === 'rest' ? (
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi }}>Muscle grows while you recover.</Text>

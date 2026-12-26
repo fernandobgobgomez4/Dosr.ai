@@ -91,7 +91,6 @@ import { fmt as fmtWater, toUnit as waterUnit, useWater } from '../../lib/water'
 import { timeLabel, useNutrition, mealLogged } from '../../lib/nutritionPlan';
 import { planNext } from '../../lib/nextLift';
 import { LIFT_EXERCISES } from '../../lib/lifts';
-import { routeFor } from '../../lib/liftLoaders';
 import { HowOftenSheet, firstUnscheduled, freqId, withFreq } from '../../components/stacks/HowOften';
 import { track } from '../../lib/analytics';
 import { Btn, inkOn } from '../../components/nutrition/kit';
@@ -124,7 +123,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const { doses, removeDose, setSiteLogs } = useDoses();
   const { protocols, customCompounds, updateProtocol } = useStack();
-  const { customExercises, machineSetups, gymPlan } = useGymSetup();
+  const { customExercises, gymPlan } = useGymSetup();
   const { unitSystem, hydrated: dataReady } = usePrefs();
   const { liftSessions, setLiftSessions } = useLiftSessions();
   const recordDose = useRecordDose();
@@ -600,9 +599,9 @@ export default function HomeScreen() {
     homeSheetOpen.current = showLog || !!playing || liftOne || bpOpen || !!feelFor;
   }, [protocols, showLog, playing, liftOne, bpOpen, feelFor]);
   const gymDay = useGymToday();
-  // They told us "no lift days yet" and never lifted: no plan is pinned on them. The K card is a plain
-  // "Log lift" with nothing to finish, as Your plan said, until they log one or set up a split.
-  const noLiftPlan = noPlanYet(gymPlan, gymDay.live, liftSessions.length);
+  // They never picked lift days: no plan is pinned on them. The K card is a plain
+  // "Log lift" with nothing to finish, as Your plan said, until they set up a split.
+  const noLiftPlan = noPlanYet(gymPlan, gymDay.live);
   const gymToday = noLiftPlan ? { ...gymDay, day: null, rest: false, lifts: [], doneIds: [] } : gymDay;
   const endNow = () => {
     setPlaying(null);
@@ -634,7 +633,7 @@ export default function HomeScreen() {
     if (isTourEventsActive()) return;
     // No plan: straight to one lift, the same card and the same first lift as on Your plan.
     if (key === 'lift' && noLiftPlan) {
-      setLiftOneId(firstPlanLift(gymPlan));
+      setLiftOneId((liftSessions.length ? liftPick?.id : null) ?? firstPlanLift(gymPlan));
       setLiftOne(true);
     }
     setPlaying(key);
@@ -759,9 +758,10 @@ export default function HomeScreen() {
       onTap: () => (gymToday.live ? openGym() : play('lift')),
       onHold: () => router.push('/more/training' as never),
     });
-  } else if (inFirstWeek) {
-    // No plan day to serve: the K card still shows in week 1, with nothing to finish.
-    handParts.push({ key: 'lift', label: 'Lift', n: 0, goal: 0, pips: 1, filled: 0, onTap: () => play('lift'), onHold: () => router.push('/more/training' as never) });
+  } else if (inFirstWeek || (noLiftPlan && showsLift)) {
+    // No plan day to serve: the K card still shows, with nothing to finish. A lift logged today fills it.
+    const did = liftedToday ? 1 : 0;
+    handParts.push({ key: 'lift', label: 'Lift', n: did, goal: did, pips: 1, filled: did, onTap: () => play('lift'), onHold: () => router.push('/more/training' as never) });
   }
 
   // Royal hands, remembered per day for the week row under the Hand.
@@ -793,7 +793,6 @@ export default function HomeScreen() {
   const planFirstLast = planFirstId
     ? liftSessions.filter((x) => x.exerciseId === planFirstId && x.sets.length).sort((a, b) => b.date.localeCompare(a.date))[0]?.sets.reduce((b, x) => (x.weight > b.weight ? x : b))
     : undefined;
-  const liftLiftId = liftPick && routeFor(liftPick, machineSetups[liftPick.id]?.loader).loader !== 'assisted' ? liftPick.id : undefined;
 
   // Next up: a due dose always wins; otherwise the part you're furthest behind on.
   const handColor = handColors(accentKey);
@@ -844,7 +843,7 @@ export default function HomeScreen() {
       sub: last ? `Last time ${last.weight > 0 ? `${Math.round(isImperial ? last.weight * 2.20462 : last.weight)} ${isImperial ? 'lb' : 'kg'}` : 'body'} × ${last.reps}` : 'First time on this one',
       count: `${gymToday.doneIds.length}/${gymToday.lifts.length}`, cta: 'Log lift', onPress: () => playFrom('lift'),
     };
-  } else if (showsLift && !gymToday.lifts.length) {
+  } else if (showsLift && !gymToday.lifts.length && !liftSessions.length) {
     nextUp = { kicker: 'Next up · Lift', color: handColor.lift, key: 'lift', title: 'Log your first lift', sub: 'Your split builds itself from what you log', cta: 'Log a lift', onPress: () => playFrom('lift') };
   } else {
     nextUp = {
@@ -1246,20 +1245,17 @@ export default function HomeScreen() {
       {playing === 'water' && <WaterLite onClose={endPlay} above={playedCard} pour={waterPour} />}
       {playing === 'food' && <QuickLogSheet onClose={endPlay} above={playedCard} />}
       {playing === 'lift' && !liftOne && (
-        <GymStartSheet above={playedCard} onClose={endPlay} onLogOne={() => { setLiftOneId(liftLiftId ?? null); setLiftOne(true); }} />
+        <GymStartSheet above={playedCard} onClose={endPlay} oneLift={liftPick?.id} />
       )}
-      {/* One lift logger (12-06): compact on Home, "More" opens the full sheet in place; Change stays on this lift. */}
-      {playing === 'lift' && liftOne && liftOneId && (
+      {/* No lift plan yet: the card is one lift straight away. With a plan, One lift is a view inside GymStartSheet. */}
+      {playing === 'lift' && liftOne && (
         <LiftLogSheet
           compact
-          startExerciseId={liftOneId}
+          startExerciseId={liftOneId ?? undefined}
           subtitle={gymToday.day ? `${planDayName(gymPlan, gymToday.day)} day · one quick lift` : undefined}
           onClose={() => quadClose(() => { setLiftOne(false); endNow(); })}
           above={playedCard}
         />
-      )}
-      {playing === 'lift' && liftOne && !liftOneId && (
-        <LiftLogSheet startExerciseId={planFirst?.id ?? firstLift?.ex.id} onClose={() => { setLiftOne(false); endPlay(); }} />
       )}
 
       {showLog && (

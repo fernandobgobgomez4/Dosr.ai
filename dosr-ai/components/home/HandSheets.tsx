@@ -5,6 +5,7 @@
 import React from 'react';
 import { LogLiftSheet } from '../lifts/LogLiftSheet';
 import { useWinFeedback } from '../winFeedback';
+import { PartScope } from '../../lib/ThemeContext';
 import { toMinutes, type MealState } from '../../lib/nutritionPlan';
 import { useLiftSessions, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES, type LiftSession } from '../../lib/lifts';
@@ -57,7 +58,7 @@ export function LiftLogSheet({ startExerciseId, onClose, compact, subtitle, abov
     if (done.pr) win.milestone({ title: 'New PR', body: done.best1RM > 0 ? `${name} · est. 1RM ${show(done.best1RM)} ${unit}` : `${name} · first session`, pose: 'celebrating' });
     else win.small({ title: 'Lift logged', body: `${name} · ${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}` });
   };
-  return (
+  const sheet = (
     <LogLiftSheet
       compact={compact}
       subtitle={subtitle}
@@ -71,4 +72,6 @@ export function LiftLogSheet({ startExerciseId, onClose, compact, subtitle, abov
       onSave={save}
     />
   );
+  // The K card is lift red wherever it opens, as its other views are.
+  return compact ? <PartScope part="lift">{sheet}</PartScope> : sheet;
 }
