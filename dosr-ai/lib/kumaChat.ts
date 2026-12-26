@@ -163,9 +163,14 @@ export function createKumaChat(store: Store, today: () => string) {
      *  other screen keeps asking (what waited there is dropped, not sent behind their back). */
     accept: async (uid: string, o: KumaSend): Promise<KumaSendResult> => {
       const text = chatOf(uid).state.waiting[o.owner];
-      put(uid, chatOf(uid), { waiting: {} });
+      const c = chatOf(uid);
+      put(uid, c, { waiting: {} });
       if (!text) return 'ignored';
-      for (let turn = chatOf(uid).turn; turn; turn = chatOf(uid).turn) await turn;
+      if (c.turn) {
+        while (c.turn) await c.turn;
+        // Deleted, or switched to another account, while it waited: it must not go out from there.
+        if (c.gone || !listeners.has(uid)) return 'ignored';
+      }
       return deliver(uid, text, o);
     },
     /** "Not now", or the screen went away: the message is dropped, nothing is sent. */

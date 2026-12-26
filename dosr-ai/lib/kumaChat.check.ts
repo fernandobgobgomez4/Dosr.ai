@@ -147,6 +147,20 @@ const main = async () => {
     p.answer?.(); await tick();
     is('account deleted: a late reply saves nothing back', [texts('A'), saved.size], [[], 0]);
   }
+  // Agreed while a reply was on its way, then the account was deleted, or left.
+  for (const end of ['wipe', 'switch'] as const) {
+    const { p, chat, how, saved } = phone();
+    const off = chat.subscribe('A', () => {});
+    await chat.send('A', 'held', false, how('card'));
+    p.slow = true;
+    await chat.send('A', 'q', true, how('page'));
+    const agreed = chat.accept('A', how('card'));
+    if (end === 'wipe') { saved.clear(); chat.wipe(); } else off();
+    p.answer?.();
+    is(`${end}: the held message never goes out`, [await agreed, p.asked.map((a) => a.text)], ['ignored', ['q']]);
+    await tick();
+    if (end === 'wipe') is('wipe: nothing is written back', saved.size, 0);
+  }
   if (failed) throw new Error(`${failed} failed`);
 };
 main();
