@@ -21,7 +21,7 @@ export function backToBack(days: number[]): [number, number][] {
   return days.filter((d) => days.includes((d + 1) % 7)).map((d) => [d, (d + 1) % 7]);
 }
 
-/** The session each picked day gets, the split's order over the picked days (weekStrip's rule). */
+/** The session each picked day gets, the split's order over the picked days, from the week's first. */
 export function strip(key: Key, days: number[]): string[] {
   const seq = SPLITS[key].seq;
   const sorted = [...days].sort((a, b) => a - b);

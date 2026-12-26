@@ -1,0 +1,27 @@
+// The week strip agrees with Home (E1, 12-26): run with `npx sucrase-node lib/gymPlan.check.ts`.
+import { nextDay, weekStrip, withSplit, type GymPlan } from './gymPlan';
+let failed = 0;
+const ok = (name: string, got: unknown, want: unknown) => { const g = JSON.stringify(got), w = JSON.stringify(want); console.log(`${g === w ? 'ok  ' : 'FAIL'} ${name} ${g === w ? '' : `(got ${g}, want ${w})`}`); if (g !== w) failed++; };
+const T = true, F = false;
+const plan = (p: Partial<GymPlan>): GymPlan => ({ split: 'ul', days: [T, T, F, T, T, F, F], daysChosen: true, lifts: {}, lastDone: null, updatedAt: '2026-12-20T00:00:00.000Z', ...p });
+const mon = new Date(2026, 11, 21, 12), tue = new Date(2026, 11, 22, 12), wed = new Date(2026, 11, 23, 12), sun = new Date(2026, 11, 27, 12);
+ok('starts on a Monday: plan order', weekStrip(plan({}), mon), ['upper', 'lower', 'rest', 'upper', 'lower', 'rest', 'rest']);
+ok('starts on a Tuesday: today is the first workout', weekStrip(plan({}), tue)[1], nextDay(plan({})));
+ok('rest day: the next lifting day is the next workout', weekStrip(plan({ lastDone: 'upper' }), wed)[3], 'lower');
+ok('Sunday: Monday is the next workout', weekStrip(plan({ lastDone: 'upper' }), sun)[0], 'lower');
+ok('finished today: today keeps the finished workout, the next day moves on', weekStrip(plan({ lastDone: 'upper', lastWorkout: { date: '2026-12-21', day: 'upper', lifts: [], done: [] } }), mon).slice(0, 2), ['upper', 'lower']);
+ok('three-day split', weekStrip(plan({ split: 'ppl', days: [T, F, T, F, T, F, F], lastDone: 'push' }), wed), ['push', 'rest', 'pull', 'rest', 'legs', 'rest', 'rest']);
+const thu = new Date(2026, 11, 24, 12);
+const done = { date: '2026-12-23', day: 'lower' as const, lifts: [], done: [] };
+ok('days never picked: an off Thursday is not a rest day, as on Home', weekStrip(plan({ split: 'ppl', days: [T, T, T, F, T, T, T], daysChosen: undefined, lastDone: 'push' }), thu).slice(3, 5), ['pull', 'legs']);
+ok('days never picked: that Thursday reads rest on other days', weekStrip(plan({ split: 'ppl', days: [T, T, T, F, T, T, T], daysChosen: undefined }), mon)[3], 'rest');
+ok('a running workout is today', weekStrip(plan({}), mon, 'lower').slice(0, 2), ['lower', 'upper']);
+ok('a workout running on a rest day is today', weekStrip(plan({}), wed, 'upper').slice(2, 4), ['upper', 'lower']);
+ok('a workout finished on a rest day stays today', weekStrip(plan({ lastDone: 'lower', lastWorkout: done }), wed).slice(2, 4), ['lower', 'upper']);
+ok('no days on: only today, as on Home', weekStrip(plan({ days: [F, F, F, F, F, F, F] }), mon), ['upper', ...Array(6).fill('rest')]);
+ok('a new split saved on a Tuesday starts today', weekStrip(withSplit(plan({ split: 'ppl', lastDone: 'push' }), 'ul', [T, T, F, T, T, F, F]), tue).slice(0, 2), ['lower', 'upper']);
+ok('the same split with new days keeps its place', weekStrip(withSplit(plan({ lastDone: 'upper' }), 'ul', [F, T, F, T, F, F, F]), tue)[1], 'lower');
+const pushed = plan({ split: 'ppl', lastDone: 'push', lastWorkout: { date: '2026-12-21', day: 'push', lifts: [], done: [] } });
+ok('split changed after today\'s workout: today keeps it, tomorrow starts the new split', weekStrip(withSplit(pushed, 'ul', [T, T, F, T, T, F, F]), mon).slice(0, 4), ['push', 'upper', 'rest', 'lower']);
+ok('empty custom split', weekStrip(plan({ split: 'custom', custom: [] }), mon), Array(7).fill('rest'));
+if (failed) throw new Error(`${failed} failed`);

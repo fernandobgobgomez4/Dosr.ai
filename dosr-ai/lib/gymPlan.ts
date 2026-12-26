@@ -11,6 +11,7 @@
 // Weights are not stored here: a lift starts from its last top set in your history.
 import type { LiftSession } from './lifts';
 import { topSetOf } from './lifts';
+import { localDateStr } from './dates';
 
 export type SplitKey = 'ppl' | 'ul' | 'fb' | 'ap' | 'bro' | 'cal' | 'home' | 'custom';
 export type DayKey =
@@ -239,11 +240,27 @@ export function daysToNextLift(plan: GymPlan, date: Date = new Date()): number |
   return null;
 }
 
-/** The week strip: each weekday's day type ('rest' when off), filled in order. */
-export function weekStrip(plan: GymPlan): (DayKey | 'rest')[] {
+/** The week strip: each weekday's day type ('rest' when off), in order around today. Today follows Home's
+ * K card (useGymToday): the running workout, else the one finished today, else the next in order; a rest
+ * day only when isRestDay says so. The next lifting day carries on from there (E1). */
+export function weekStrip(plan: GymPlan, date: Date = new Date(), live?: DayKey | null): (DayKey | 'rest')[] {
   const seq = sequence(plan);
-  let n = 0;
-  return plan.days.map((on) => (on && seq.length ? seq[n++ % seq.length] : 'rest'));
+  if (!seq.length) return plan.days.map(() => 'rest' as const);
+  const w = weekdayOf(date);
+  const played = live ?? (plan.lastWorkout?.date === localDateStr(date) ? plan.lastWorkout.day : null);
+  const days = plan.days.map((d, i) => d || (i === w && (!!played || !isRestDay(plan, date))));
+  const on = days.flatMap((d, i) => (d ? [i] : []));
+  const anchor = Math.max(0, on.findIndex((i) => i >= w));
+  // The workout after today's: the one after the running one, else the next in order (a split changed
+  // after today's workout starts fresh, so today keeps its own name even when the new split lacks it).
+  const next = live && seq.includes(live) ? seq.indexOf(live) + 1 : seq.indexOf(nextDay(plan) as DayKey);
+  const first = played ? next - 1 : next;
+  return days.map((d, i) => (!d ? 'rest' : i === w && played ? played : seq[(((first + on.indexOf(i) - anchor) % seq.length) + seq.length) % seq.length]));
+}
+
+/** The plan with a split saved from Edit split (the sheet's review shows this same plan, so they agree). */
+export function withSplit(plan: GymPlan, split: SplitKey, days: boolean[]): GymPlan {
+  return { ...plan, split, days, daysChosen: true, lastDone: plan.split === split ? plan.lastDone : null, pending: null, updatedAt: new Date().toISOString() };
 }
 
 /** A split saved mid-workout waits until the workout ends. */
