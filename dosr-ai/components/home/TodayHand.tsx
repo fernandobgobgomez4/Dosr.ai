@@ -18,7 +18,7 @@
 // with nothing lit, the whole hand).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
-import { QuadAway } from './quadMotion';
+import { QuadAway, quadKey } from './quadMotion';
 import { KUMA_TIP, KumaHead, KumaTip, kumaRoom, useKumaLean } from './KumaLean';
 import { sprung } from '../../lib/motionAnims';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -27,7 +27,7 @@ import Animated, {
   runOnJS,
   useAnimatedReaction,
   useAnimatedStyle,
-  useSharedValue,
+  useDerivedValue, useSharedValue,
   withDelay,
   withSequence,
   withSpring,
@@ -231,10 +231,14 @@ type CardProps = {
   /** Onboarding's questions (C197): already dealt, plain labels, the answer on the card. */
   intro: boolean;
   onTagWidth?: (w: number) => void;
+  /** The same drawing, flying (QuadCard): only its edges and tint, or only what's printed on it. No moves of its own. */
+  flat?: 'edge' | 'print';
+  /** The flying one is lit. */
+  litLook?: boolean;
 };
 
 /** c, r = its cell; top = the top of the Hand; grid = the Hand is two by two (Home). */
-export type CardRect = { x: number; y: number; w: number; h: number; c?: number; r?: number; top?: number; grid?: boolean; /** Tipped by Kuma, degrees. */ rot?: number };
+export type CardRect = { x: number; y: number; w: number; h: number; c?: number; r?: number; top?: number; grid?: boolean; /** Tipped by Kuma, degrees. */ rot?: number; /** The lit card: it's drawn this much bigger than its own size. */ k?: number };
 
 /** The cards on screen that open a logger, by key: a button elsewhere ("Log food" on Next up) opens the same card. */
 const reach = new Map<HandKey, ((then: () => void) => void)[]>(); // newest last: Your plan can sit over Home
@@ -245,8 +249,10 @@ export function fromCard(key: HandKey, then: () => void) {
   else then();
 }
 
-function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, intro, onTagWidth, tagEdge }: CardProps) {
-  const lit = litTag != null;
+function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, intro, onTagWidth, tagEdge, flat, litLook }: CardProps) {
+  const lit = litTag != null || !!litLook;
+  const print = flat === 'edge' ? styles.off : null;
+  const bare = flat === 'print' ? styles.bare : null;
   const selfRef = useRef<View | null>(null);
   const place = useRef<(then: () => void) => void>((then) => then());
   place.current = (then) => {
@@ -387,7 +393,9 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
       { scale: scale.value * (0.7 + 0.3 * deal.value) * (1 + 0.08 * play.value) * (1 + (LIT_SCALE - 1) * litV.value) },
     ],
   }));
-  const tagStyle = useAnimatedStyle(() => ({ opacity: litV.value }));
+  // The tag can't fly with the card, so it fades back once the card is home.
+  const tagIn = useDerivedValue(() => (quadKey.value === part.key ? 0 : withTiming(1, { duration: MOTION.duration.fast })));
+  const tagStyle = useAnimatedStyle(() => ({ opacity: litV.value * tagIn.value }));
   const front = useAnimatedStyle(() => ({
     opacity: flip.value < 0.5 ? 1 : 0,
     transform: [{ perspective: 800 }, { rotateY: `${flip.value * 180}deg` }],
@@ -419,7 +427,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   const frame = (c: string) => <View pointerEvents="none" style={[styles.frame, { borderRadius: radius - 4, borderColor: c }]} />;
 
   return (
-    <Animated.View ref={selfRef} collapsable={false} style={[{ width: w, height: h, zIndex: burst || playing ? 3 : lit ? 2 : 1 }, outer]}>
+    <Animated.View ref={selfRef} collapsable={false} style={[{ width: w, height: h, zIndex: burst || playing ? 3 : lit ? 2 : 1 }, flat ? null : outer]}>
       <Pressable
         disabled={still}
         onPress={() => {
@@ -452,11 +460,12 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
             // The lit card wears the live card's ring (Gym Mode), in its own colour.
             part.live || lit ? { boxShadow: `0px 0px 28px ${color}2e, inset 0px 1px 0px ${color}1f` } : null,
             lit ? { borderWidth: 1.5 } : null,
+            bare,
           ]}
         >
-          {frame(shownFilled > 0 && !near ? `${color}2e` : colors.border)}
-          {corner}
-          <View style={[styles.pips, { top: Math.round(h * 0.17), height: Math.round(h * 0.54) }]}>
+          {bare ? null : frame(shownFilled > 0 && !near ? `${color}2e` : colors.border)}
+          <View style={print}>{corner}</View>
+          <View style={[styles.pips, print, { top: Math.round(h * 0.17), height: Math.round(h * 0.54) }]}>
             {part.plate ? (
               <PlateFace size={Math.min(Math.round(w * 0.76), Math.round(h * 0.54))} plate={part.plate.plate} behind={part.plate.behind} />
             ) : part.drop != null ? (
@@ -475,7 +484,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
             </View>
             )}
           </View>
-          <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
+          <View style={[styles.readout, print, { bottom: Math.round(h * 0.08) }]}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ ...waitingNum(numSize), color: colors.ink }}>
               {intro ? '—' : part.goal > 0 ? num(part.n) : '—'}
               {part.goal > 0 && !intro && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
@@ -491,19 +500,19 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         </Animated.View>
 
         {/* Face up: its royal face, tinted in its colour, with a foil band. */}
-        <Animated.View style={[styles.face, back, { borderRadius: radius, backgroundColor: colors.card, borderColor: color }]}>
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `${color}2b` }]} />
-          <View pointerEvents="none" style={[styles.foil, { left: w * 0.25, width: w * 0.22, height: h * 1.6, top: -h * 0.3, backgroundColor: 'rgba(255,255,255,0.05)' }]} />
+        <Animated.View style={[styles.face, back, { borderRadius: radius, backgroundColor: colors.card, borderColor: color }, bare]}>
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `${color}2b` }, bare]} />
+          <View pointerEvents="none" style={[styles.foil, bare && styles.off, { left: w * 0.25, width: w * 0.22, height: h * 1.6, top: -h * 0.3, backgroundColor: 'rgba(255,255,255,0.05)' }]} />
           <Animated.View pointerEvents="none" style={[styles.foil, { left: w * 0.3, width: w * 0.3, height: h * 1.6, top: -h * 0.3, backgroundColor: 'rgba(255,255,255,0.22)' }, shineStyle]} />
-          {frame(`${color}73`)}
-          {corner}
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, { top: Math.round(h * 0.11), fontSize: Math.round(w * 0.6), lineHeight: Math.round(w * 0.66), color }]}>
+          {bare ? null : frame(`${color}73`)}
+          <View style={print}>{corner}</View>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, print, { top: Math.round(h * 0.11), fontSize: Math.round(w * 0.6), lineHeight: Math.round(w * 0.66), color }]}>
             {RANK[part.key]}
           </Text>
-          <View style={[styles.backIcon, { top: Math.round(h * 0.54) }]}>
+          <View style={[styles.backIcon, print, { top: Math.round(h * 0.54) }]}>
             <Pip k={part.key} size={Math.round(w * 0.19)} filled color={color} />
           </View>
-          <View style={[styles.readout, { bottom: Math.round(h * 0.09) }]}>
+          <View style={[styles.readout, print, { bottom: Math.round(h * 0.09) }]}>
             {/* C188 (his yes 12-20): the done face counts in the waiting face's type, so the number doesn't change font on the flip. */}
             {/* Onboarding's answers ("Build muscle", "Retatrutide") are words, not counts: they may shrink further to fit. */}
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={intro && part.face ? 0.5 : 0.8} style={{ ...waitingNum(numSize), color: colors.ink, ...(intro && part.face ? { paddingHorizontal: 4 } : null) }}>
@@ -571,8 +580,21 @@ type TodayHandProps = {
 
 export type HandLit = { key: HandKey; tag: string; quietOthers: boolean };
 
-export function TodayHand({ parts, day, active = null, pulse = null, sealed = [], onPlayRect, lit = null, still = false, intro = false, litMeasure, grid = false, kuma = null }: TodayHandProps) {
+/** A card of the 2x2 as it sits there, for the card that grows out of it and lands back on it: the very same
+ *  drawing, so nothing changes when one takes over from the other. */
+export function FlyingFace({ part, w, h, lit, only }: { part: HandPart; w: number; h: number; lit: boolean; only: 'edge' | 'print' }) {
+  const { accentKey } = useTheme();
+  return <HandCard part={part} color={handColors(accentKey)[part.key]} w={w} h={h} tilt={0} index={0} royal={false} royalWave={0} focused calm playing={false} dimmed={false} pulseN={0} litTag={null} quiet={false} still intro={false} flat={only} litLook={lit} />;
+}
+
+export function TodayHand({ parts: partsNow, day, active = null, pulse = null, sealed = [], onPlayRect, lit: litNow = null, still = false, intro = false, litMeasure, grid = false, kuma = null }: TodayHandProps) {
   const { colors, accentKey } = useTheme();
+  // While a card is open the 2x2 holds still underneath, so the card lands on exactly what it left. What you
+  // logged (the flip, the Royal hand, the next lit card) plays the moment it's home.
+  const away = grid && active != null;
+  const was = useRef({ parts: partsNow, lit: litNow });
+  if (!away) was.current = { parts: partsNow, lit: litNow };
+  const { parts, lit } = was.current;
   const focused = useIsFocused();
   const calm = useCalmMotion();
   // Onboarding remounts the Hand on every question: start at the screen's width less its gutters so the
@@ -722,10 +744,10 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
                 royalWave={wave}
                 focused={focused}
                 calm={calm}
-                playing={active === p.key}
-                dimmed={active != null && active !== p.key}
+                playing={!grid && active === p.key}
+                dimmed={!grid && active != null && active !== p.key /* two by two, the open card itself moves them (QuadAway) */}
                 pulseN={pulse?.key === p.key ? pulse.n : 0}
-                onPlayRect={onPlayRect && ((key, rect, then) => onPlayRect(key, { ...cellRect(rect, i), ...(grid && kumaOut && i === kumaCell ? { rot: KUMA_TIP * (i % 2 ? -1 : 1) } : null) }, then))}
+                onPlayRect={onPlayRect && ((key, rect, then) => onPlayRect(key, { ...cellRect(rect, i), k: i === litIndex ? LIT_SCALE : 1, ...(grid && kumaOut && i === kumaCell ? { rot: KUMA_TIP * (i % 2 ? -1 : 1) } : null) }, then))}
                 litTag={i === litIndex && lit ? lit.tag : null}
                 quiet={!!lit?.quietOthers && litIndex >= 0 && i !== litIndex}
                 still={still || intro}
@@ -773,6 +795,8 @@ function KumaTipOr({ on, lean, side, children }: { on: boolean; lean: ReturnType
 
 const styles = StyleSheet.create({
   face: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderWidth: 1, overflow: 'hidden', backfaceVisibility: 'hidden' },
+  off: { opacity: 0 },
+  bare: { backgroundColor: 'transparent', borderColor: 'transparent', boxShadow: 'none' },
   frame: { position: 'absolute', left: 5, top: 5, right: 5, bottom: 5, borderWidth: 1 },
   corner: { position: 'absolute', alignItems: 'center', zIndex: 2 },
   pips: { position: 'absolute', left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
