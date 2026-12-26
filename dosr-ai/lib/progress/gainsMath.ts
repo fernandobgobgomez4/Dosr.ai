@@ -124,6 +124,8 @@ export function doseGain(doses: ScoreInput['doses'], protocols: ScoreInput['prot
   }
   // No plan to count against: how many were logged. The vial fills against their own best stretch.
   const read: Reader = (from, to) => {
+    // A plan was due here and none of it was taken: that zero, not a count (as above, and as the score reads it).
+    if (from > all[0].d && to < today) { const p = count(from, to); if (p.planned && !p.taken) return { v: 0, of: p.planned, f: 0, plates: [], date: to }; }
     const c = all.filter((x) => x.d >= from && x.d <= to).length;
     return c ? { v: c, f: c / (daysBetween(from, to) + 1), plates: [], date: to } : null;
   };

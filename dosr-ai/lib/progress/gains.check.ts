@@ -6,7 +6,7 @@ import { daysBetween, localDateStr, parseLocalDate } from '../dates';
 import type { Protocol, ProtocolItem } from '../AppDataContext';
 import type { LiftSession } from '../lifts';
 import { doseGain, foodGain, headline, pairLabels, readText, trainingGains, waterGain, weightRead, type Gain, type Read } from './gainsMath';
-import { dosesOnSchedule } from './dosePlan'; // what score.ts scores with
+import { dosePlan, dosesOnSchedule } from './dosePlan'; // what score.ts scores with
 
 let failed = 0;
 const ok = (name: string, got: unknown, want: unknown) => { const g = JSON.stringify(got), w = JSON.stringify(want); console.log(`${g === w ? 'ok  ' : 'FAIL'} ${name} ${g === w ? `(${g})` : `(got ${g}, want ${w})`}`); if (g !== w) failed++; };
@@ -101,9 +101,25 @@ const never = [{ freq: 'Daily' }, { compound: 'B', freq: 'Daily' }];
 ok('just joined an old stack, never logged: no misses', both(log(range(S, 0)), [stack(ago(S), never)]), ['28 of 28', 1]);
 ok('then counted from its first dose', both([...log(range(S, 0)), ...log(range(9, 0), 'B')], [stack(ago(S), never)]), ['37 of 37', 1]);
 const second = (startDate: string | undefined, more: Partial<Protocol>) => [stack(ago(S), [{ freq: 'Daily' }]), stack(startDate, [{ compound: 'B', freq: 'Daily' }], more)];
-ok('nothing in its stack ever logged: due from the stack start', both(log(range(S, 0)), second(ago(S), { id: 2 })), ['28 of 56', 0.5]);
-ok('nothing in its stack ever logged: due from the day it was made', both(log(range(S, 0)), second(undefined, { id: new Date(2026, 9, 31, 21).getTime() })), ['28 of 56', 0.5]);
-ok('nothing in its stack ever logged, no date stored: not counted', both(log(range(S, 0)), second(undefined, { id: 2 })), ['28 of 28', 1]);
+ok('the only compound of an older stack swapped yesterday: no misses', both(log(range(S, 0)), second(ago(S), { id: 2 })), ['28 of 28', 1]);
+ok('swapped in a stack with no start date', both(log(range(S, 0)), second(undefined, { id: new Date(2026, 9, 31, 21).getTime() })), ['28 of 28', 1]);
+ok('nothing at all logged since its stack began: due from that day', both(log(range(S, 41)), second(ago(40), { id: 2 })), ['0 of 56', 0]);
+ok('the same, from the day it was made', both(log(range(S, 41)), second(undefined, { id: new Date(2026, 10, 16, 21).getTime() })), ['0 of 56', 0]);
+ok('nothing logged since, no date stored: not counted', both(log(range(S, 41)), second(undefined, { id: 2 })), ['0 of 28', 0]);
+
+// ── A second cycle, or logging long before the stack: the plain count keeps the zero too ──
+const again = [stack(ago(60), [{ freq: 'Daily' }])];
+ok('restarted 60 days ago, stopped 40 days ago', both(log([...range(200, 150), ...range(60, 40)]), again), ['0 of 28', 0]);
+ok('logged long before the stack, then stopped', both(log([ago(120), ...range(60, 40)]), again), ['0 of 28', 0]);
+ok('restarted and still going: a plain count', both(log([...range(200, 150), ...range(60, 0)]), again), ['28', 1]);
+
+// ── One day late ──
+const lateOn = (freq: ProtocolItem['freq'], given: number[], start: number) => { const seen: string[] = []; for (let n = 14; n >= 0; n--) { const d = given.filter((x) => x >= n).map(ago), g = doseGain(log(d), [stack(ago(start), [{ freq }])], ago(n)); if (g?.now && g.now.v !== g.now.of) seen.push(`${n}: ${t(g, g.now)}`); const x = dosesOnSchedule(log(d), [stack(ago(start), [{ freq }])], ago(n)); if (x !== 1) seen.push(`${n}: score ${x}`); } return seen; };
+ok('weekly, one dose a day late: never short', lateOn('Weekly', [35, 28, 21, 14, 6], 35), []);
+ok('weekly by weekday, one dose a day late: never short', lateOn({ type: 'weekday', days: ['sat'] }, [35, 28, 21, 14, 6, 0], 35), []);
+ok('bi-weekly, a day late', lateOn('Bi-weekly', [43, 29, 14, 0], 43), []);
+ok('monthly, a day late', lateOn('Monthly', [38, 7], 38), []);
+ok('weekly, two days late: a miss until it is taken', both(log([30, 23, 16, 9].map(ago)), [stack(ago(30), [{ freq: 'Weekly' }])]), ['0 of 1', 3 / 4]);
 
 // ── Monthly: always a reading once a dose has been planned ──
 const month = [stack(ago(100), [{ freq: 'Monthly' }])];
@@ -175,5 +191,69 @@ const d1 = doseGain(log([TODAY]), [stack(TODAY, [{ freq: 'Daily' }])], TODAY);
 ok('day 1: one dose of this week, no now yet', [...pair(d1), pairLabels(d1!, TODAY)], ['1 of 7', null, ['Today', 'Next week']]);
 ok('day 1: one meal', [foodGain(fuel([TODAY]), 150, TODAY)?.then.v, foodGain(fuel([TODAY]), 150, TODAY)?.now], [100, null]);
 ok('no stack: a plain count', pair(doseGain(log(range(20, 0)), [], TODAY)), ['7', '7']);
+
+// ── Random plans and logs (seeded: the same ones every run; N=2500 for a long run) ──
+let seed = 20261226;
+const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+const int = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1)), pick = <T,>(xs: T[]): T => xs[int(0, xs.length - 1)];
+const FREQS: ProtocolItem['freq'][] = ['Daily', '2x daily', '3x daily', 'Every other day', 'Weekly', 'Bi-weekly', 'Monthly', '3x weekly', '2x weekly', { type: 'weekday', days: ['mon', 'wed', 'fri'] }, { type: 'weekday', days: ['sun'] }, { type: 'interval', hoursBetween: 12 }];
+const loose = (plan: Protocol[]) => plan.some((p) => p.items.some((i) => i.freq === '3x weekly' || i.freq === '2x weekly'));
+/** A life with the app: stacks added, restarted, swapped, ended, cycled; Home's list followed as `take` says. */
+function life(take: (day: number, len: number) => 'yes' | 'no' | 'late') {
+  const len = int(16, 130), more = () => (rnd() < 0.15 ? { weeks: int(2, 10) } : rnd() < 0.15 ? { cycleOnWeeks: int(1, 4), cycleOffWeeks: int(1, 4) } : {});
+  let next = 0; // a new name each time: a compound whose frequency was changed is judged by today's (the old one isn't stored)
+  const item = (n: number) => ({ compound: `C${next++}`, freq: pick(FREQS), ...(rnd() < 0.2 ? { startDate: ago(n) } : {}) });
+  let plan: Protocol[] = [], doses: Dose[] = []; const owed: { c: string; n: number }[] = [];
+  const add = (n: number) => { plan = [...plan, stack(ago(n), Array.from({ length: int(1, 2) }, () => item(n)), { id: plan.length + 1, ...more() })]; };
+  if (rnd() < 0.25) doses = log(range(len + int(20, 90), len + 15, () => rnd() < 0.5), pick(['C0', 'C1', 'Z'])); // logging long before any stack
+  add(len);
+  for (let n = len; n >= 0; n--) {
+    if (n < len && plan.length < 3 && rnd() < 0.012) add(n);
+    if (n < len && rnd() < 0.01) { const i = int(0, plan.length - 1); plan = plan.map((p, j) => (j === i ? { ...p, startDate: ago(n), items: p.items.map((x) => ({ ...x, startDate: x.startDate ? ago(n) : undefined })) } : p)); } // restarted
+    if (n < len && rnd() < 0.01) { const i = int(0, plan.length - 1), it = item(n); plan = plan.map((p, j) => (j === i ? { ...p, items: [{ dose: '', ...it }, ...p.items.slice(1)] } : p)); } // swapped
+    at(ago(n));
+    owed.splice(0).forEach((o) => { doses = [...doses, ...log([ago(n)], o.c, o.n)]; });
+    getScheduledToday(plan, doses).forEach((s) => {
+      if (doses.some((d) => d.peptide === s.compound && d.date === ago(n))) return;
+      const how = take(n, len), k = s.perDay ?? 1;
+      if (how === 'yes') doses = [...doses, ...log([ago(n)], s.compound, k)]; else if (how === 'late') owed.push({ c: s.compound, n: k });
+    });
+    globalThis.Date = RealDate;
+  }
+  return { plan, doses, len };
+}
+const story = (x: { plan: Protocol[]; doses: Dose[] }) => JSON.stringify([x.plan.map((p) => [p.startDate, p.weeks, p.cycleOnWeeks, p.cycleOffWeeks, p.items.map((i) => [i.compound, i.freq, i.startDate])]), x.doses.slice(-12).map((d) => `${d.peptide}${d.date.slice(5)}`).join(' ')]).slice(0, 700);
+const bad: Record<string, string[]> = { agree: [], cap: [], short: [], zero: [] };
+let compared = 0, followed = 0, stopped = 0;
+/** What must hold for anyone. */
+function sane(x: { plan: Protocol[]; doses: Dose[] }) {
+  const g = doseGain(x.doses, x.plan, TODAY), score = dosesOnSchedule(x.doses, x.plan, TODAY), now = g?.now;
+  if ([g?.then, now, ...(g?.steps ?? [])].some((r) => r?.of && r.v > r.of) || (score ?? 0) > 1) bad.cap.push(story(x));
+  if (!g || !now || now.date !== ago(1)) return { g, score };
+  const same = dosePlan(x.doses, x.plan, TODAY).count(ago(g.w), ago(1)); // the score's count, over the shelf's own window
+  compared++;
+  if (now.of ? now.v !== same.taken || now.of !== same.planned || (g.w === 28 && Math.abs(score! - now.f) > 1e-9) : same.planned && !same.taken) bad.agree.push(`${t(g, now)} vs ${same.taken} of ${same.planned}, ${score}: ${story(x)}`);
+  return { g, score };
+}
+for (let i = 0; i < Number(process.env.N ?? 100); i++) {
+  // Follows Home every day.
+  const all = life(() => 'yes'), a = sane(all);
+  followed++;
+  const now = a.g?.now, short = (now?.of && now.v < now.of) || (a.score ?? 1) < 1;
+  // Known edge: 2x / 3x weekly has no fixed days, so right after a start or restart its week can be one ahead of Home's.
+  const r28 = dosePlan(all.doses, all.plan, TODAY).count(ago(28), ago(1));
+  if (short && !(loose(all.plan) && r28.planned - r28.taken <= 1)) bad.short.push(`${t(a.g, now)}, ${a.score}: ${story(all)}`);
+  // Misses, gaps and late doses.
+  const p = rnd(), gap = int(0, 100), l = life((n) => (n < gap && n > gap - 15 ? 'no' : rnd() < p ? 'yes' : rnd() < 0.5 ? 'late' : 'no'));
+  sane(l);
+  // Stops, with the plan still running.
+  const end = int(1, 90), q = life((n) => (n < end ? 'no' : 'yes')), s = sane(q), c = dosePlan(q.doses, q.plan, TODAY);
+  const w = s.g?.w ?? 0, lastDose = q.doses.map((d) => d.date).sort().pop();
+  if (s.g && lastDose && s.g.days > 2 * w && c.counted.length && lastDose < ago(w) && c.count(ago(w), ago(1)).planned) { stopped++; if (s.g.now?.v !== 0 || !s.g.now.of || (w === 28 && s.score !== 0)) bad.zero.push(`${t(s.g, s.g.now)}, ${s.score}: ${story(q)}`); }
+}
+ok(`random: shelf and score agree (${compared} compared)`, bad.agree.slice(0, 2), []);
+ok('random: never more than planned', bad.cap.slice(0, 2), []);
+ok(`random: following Home is never short (${followed} people)`, bad.short.slice(0, 2), []);
+ok(`random: a stopped plan reads zero (${stopped} people)`, bad.zero.slice(0, 2), []);
 
 if (failed) process.exit(1);
