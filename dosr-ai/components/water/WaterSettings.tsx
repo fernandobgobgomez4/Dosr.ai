@@ -22,7 +22,6 @@ import {
   DEFAULT_WAKE,
   MAX_BUTTONS,
   NUDGE_INTERVALS,
-  TRAINING_BONUS_OZ,
   everyLabel,
   fmt,
   foodWaterOz,
@@ -140,7 +139,7 @@ export function WaterSettingsBody({ onDone }: { onDone: () => void }) {
             </View>
           ) : (
             <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted, lineHeight: 16 }}>
-              {auto.weightLb ? `${auto.weightLb} lb × ½ oz = ${base}` : `No weight on file, so ${base} oz to start`} · +{TRAINING_BONUS_OZ} on training days · about {food} more comes from food (est.). Recalculates when your weight or schedule changes.
+              {auto.capped ? `Daily max ${fmt(base, u)}` : auto.weightLb ? `${auto.weightLb} lb × ½ oz = ${base}` : `No weight on file, so ${base} oz to start`}{auto.bonus ? ` · +${auto.bonus} on training days` : ''} · about {food} more comes from food (est.). Recalculates when your weight or schedule changes.
             </Text>
           )}
         </View>

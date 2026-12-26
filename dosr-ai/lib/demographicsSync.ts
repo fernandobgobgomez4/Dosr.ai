@@ -24,6 +24,8 @@ function reviveDemographics(v: unknown): Demographics | null {
     weightKg: numOr0(o.weightKg),
     activity: typeof o.activity === 'string' ? (o.activity as Demographics['activity']) : undefined,
     goal: typeof o.goal === 'string' ? (o.goal as Demographics['goal']) : undefined,
+    heightGuessed: o.heightGuessed === true ? true : undefined,
+    weightGuessed: o.weightGuessed === true ? true : undefined,
   };
 }
 

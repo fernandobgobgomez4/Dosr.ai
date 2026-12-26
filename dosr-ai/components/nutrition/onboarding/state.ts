@@ -9,8 +9,8 @@
 import { usePersistentState } from '../../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../../lib/localUserId';
 import { localDateStr } from '../../../lib/dates';
-import type { ActivityId, Demographics, Gender } from '../../../lib/demographics';
-import { DEFAULT_MEALS, NUTRITION_ONBOARDED_KEY, PACE_PCT, goalWeightOf, type MealKind, type NutritionPlan, type Phase, type PlanMeal, type Training } from '../../../lib/nutritionPlan';
+import { isUnderweight, type ActivityId, type Demographics, type Gender } from '../../../lib/demographics';
+import { DEFAULT_MEALS, NUTRITION_ONBOARDED_KEY, PACE_PCT, goalWeightOf, safePhase, type MealKind, type NutritionPlan, type Phase, type PlanMeal, type Training } from '../../../lib/nutritionPlan';
 import type { CoffeeCount, WaterButton } from '../../../lib/water';
 import type { Profile } from '../../../lib/profile';
 import { parseNum } from '../../../lib/numericField';
@@ -58,6 +58,9 @@ export type Answers = {
   by: By;
   targetDate: string | null;
   heightCm: number | null;
+  /** The height / weight here is still the average onboarding filled in, not theirs. Typing one clears it. */
+  heightGuessed?: boolean;
+  weightGuessed?: boolean;
   age: number | null;
   gender: Gender;
   bodyFat: number | null;
@@ -91,6 +94,9 @@ export const DEFAULT_OB_MEALS: ObMeal[] = [
   { id: 'dinner', label: 'Dinner', kind: 'regular', on: true, time: '19:00', share: 3 },
   { id: 'snack', label: 'Snacks', kind: 'snack', on: true, time: null, share: 1 },
 ];
+
+/** "Small appetite" is no longer a chip (D15): dropped from earlier answers, since nothing could turn it off. */
+export const liveTags = (tags: string[] | undefined) => (tags ?? []).filter((t) => t !== 'Small appetite');
 
 /** Starting answers, pre-filled from whatever the app already knows. */
 // Onboarding's "Foods you skip" chips, in this walk's own words ('No dairy', 'Vegetarian').
@@ -128,6 +134,8 @@ export function initialAnswers(opts: {
     by: plan.targetDate ? 'date' : 'best',
     targetDate: plan.targetDate,
     heightCm: demo?.heightCm ?? null,
+    heightGuessed: demo?.heightGuessed,
+    weightGuessed: demo?.weightGuessed,
     age: demo?.age ?? null,
     gender: demo?.gender ?? null,
     bodyFat: null,
@@ -155,7 +163,15 @@ export const weightKgOf = (a: Answers, which: 'now' | 'goal') => {
   return v > 0 ? (a.units === 'metric' ? v : v / LB) : null;
 };
 
+/** Under BMI 18.5 on these answers (D15): no fat loss or recomp to pick. */
+export const lowWeight = (a: Answers) => isUnderweight(bodyOf(a));
+const bodyOf = (a: Answers) => ({ heightCm: a.heightCm, weightKg: weightKgOf(a, 'now'), heightGuessed: a.heightGuessed, weightGuessed: a.weightGuessed });
+export const isCutGoal = (g: Goal | null) => g === 'fat' || g === 'both';
+
 export function phaseOf(a: Answers): Phase {
+  return safePhase(askedPhase(a), bodyOf(a));
+}
+function askedPhase(a: Answers): Phase {
   if (a.goal === 'fat') return 'cut';
   if (a.goal === 'muscle') return 'leanbulk';
   if (a.goal === 'both') return 'recomp';
@@ -276,7 +292,7 @@ export function redoAnswers(saved: Answers, fresh: Answers, plan: NutritionPlan)
     pantry: saved.pantry,
     groceryRun: saved.groceryRun,
     notes: saved.notes,
-    tags: saved.tags,
+    tags: liveTags(saved.tags),
   };
 }
 
@@ -285,7 +301,9 @@ export function demographicsOf(a: Answers, prev: Demographics | null): Demograph
   const heightCm = a.heightCm ?? prev?.heightCm;
   const age = a.age ?? prev?.age;
   if (!weightKg || !heightCm || !age) return prev;
-  return { ...(prev ?? {}), age, gender: a.gender ?? prev?.gender ?? null, heightCm, weightKg, activity: activityOf(a) };
+  const heightGuessed = (a.heightCm ? a.heightGuessed : prev?.heightGuessed) ? true : undefined;
+  const weightGuessed = (weightKgOf(a, 'now') ? a.weightGuessed : prev?.weightGuessed) ? true : undefined;
+  return { ...(prev ?? {}), age, gender: a.gender ?? prev?.gender ?? null, heightCm, weightKg, heightGuessed, weightGuessed, activity: activityOf(a) };
 }
 
 export function toMin(hhmm: string) {

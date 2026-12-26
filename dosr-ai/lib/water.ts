@@ -25,15 +25,15 @@ import { useFoodSetup, useLiftSessions, useWaterCount } from './AppDataContext';
 import { rescheduleWaterNudges } from './waterNudges';
 import { selGymLive, useGymSelector } from './gymSession';
 import { removeHealthWater, writeHealthWater } from './health';
+import { autoGoal } from './waterGoal';
 
 // Water's colour follows the part-colour rule (lib/theme.ts partColors, 11-10): Cyan, or Violet for a
 // Cyan-accent user. Call waterColor() / waterTint(a) at render time; there is no fixed WATER constant.
 export { waterColor, waterTint } from './theme';
+export { autoGoal } from './waterGoal';
 
 const ML_PER_OZ = 29.5735;
-const LB_PER_KG = 2.20462;
 export const OZ_PER_CUP = 8;
-export const TRAINING_BONUS_OZ = 24;
 
 // The pace line runs from when you wake to when you go to bed: drinking evenly
 // across that window is "on pace". Defaults until the user sets their own day.
@@ -55,7 +55,7 @@ export type WaterPlan = {
   goalMode: 'auto' | 'manual';
   /** The manual goal on a training day (and on rest days when `restOz` is unset). */
   manualOz: number;
-  /** The manual goal on a rest day. Auto mode: rest = base, training = base + 24. */
+  /** The manual goal on a rest day. Auto mode: rest = base, training = base + up to 24 (lib/waterGoal.ts caps the day). */
   restOz?: number;
   units: 'oz' | 'ml';
   buttons: WaterButton[];
@@ -113,13 +113,6 @@ export const WATER_KEYS = { plan: 'waterPlan_v2', day: 'waterDay_v2', history: '
 export const EMPTY_WATER_DAY: WaterDay = { date: '', entries: [] };
 
 // ── Pure helpers ─────────────────────────────────────────────────────────────
-
-/** Half an ounce per pound of bodyweight, plus 24 oz on a day a lift is logged. */
-export function autoGoal(weightKg: number | null | undefined, liftedToday: boolean) {
-  const base = weightKg && weightKg > 0 ? Math.round(weightKg * LB_PER_KG * 0.5) : 64;
-  const training = liftedToday ? TRAINING_BONUS_OZ : 0;
-  return { base, training, total: base + training, fromWeight: !!weightKg, weightLb: weightKg ? Math.round(weightKg * LB_PER_KG) : null };
-}
 
 /**
  * The "−19 from food · est." tile: the DRIs count about a fifth of water as
@@ -276,7 +269,7 @@ export function useWater() {
 
   const liftedToday = liftSessions.some((s) => s.date === today);
   const auto = autoGoal(demographics?.weightKg, liftedToday);
-  const goalTraining = plan.goalMode === 'manual' ? plan.manualOz : auto.base + TRAINING_BONUS_OZ;
+  const goalTraining = plan.goalMode === 'manual' ? plan.manualOz : auto.base + auto.bonus;
   const goalRest = plan.goalMode === 'manual' ? (plan.restOz ?? plan.manualOz) : auto.base;
   // A training day = on the food plan's schedule (as nutrition counts it), or a lift was logged.
   // No schedule set = a logged lift only, as before: nutrition's "no schedule = every day" would

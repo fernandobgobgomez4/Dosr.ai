@@ -14,7 +14,7 @@
 // The plan is synced as one jsonb doc (nutrition_prefs.plan_v2, migration 0026;
 // lib/nutritionSync.ts → pullNutritionV2 / pushNutritionV2).
 import { useCallback, useMemo } from 'react';
-import { legacyPhaseDelta, phaseDelta } from './pace';
+import { legacyPhaseDelta, phaseDelta, safePhase } from './pace';
 import { usePersistentState } from './storage';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { useFoodLogs, useFoodSetup, useLiftSessions } from './AppDataContext';
@@ -212,7 +212,7 @@ export function proteinRef(demo: Demographics | null | undefined, goalWeightKg: 
   return (goalWeightKg ?? 0) > bmi ? { refKg: goalWeightKg as number, byGoal: true } : { refKg: bmi, byGoal: false };
 }
 
-export { PACE_PCT, phaseDelta } from './pace';
+export { PACE_PCT, isDeficit, phaseDelta, safePhase } from './pace';
 
 /** `deltaOf` is the no-date pace; D6 passes the pre-D5 one to see what an existing user's number used to be. */
 export function dayTargets(plan: NutritionPlan, demo: Demographics | null | undefined, own: Goals, deltaOf: (phase: Phase, weightLb: number) => number = phaseDelta): DayTargets {
@@ -223,13 +223,15 @@ export function dayTargets(plan: NutritionPlan, demo: Demographics | null | unde
     return { cal: own.cal, p: own.p, c: own.c, f: own.f, maintenance, delta, lbPerWeek: (delta * 7) / KCAL_PER_LB, projected: null, fromBody: false, floored: null, proteinCapped: null };
   }
 
-  let delta = deltaOf(plan.phase, weightLb);
+  // A cut or recomp saved by someone underweight runs as maintain (D15).
+  const phase = safePhase(plan.phase, demo);
+  let delta = deltaOf(phase, weightLb);
   const goalLb = plan.goalWeightKg ? plan.goalWeightKg * LB : null;
   if (goalLb && plan.targetDate) {
     const days = Math.max(7, (new Date(plan.targetDate + 'T12:00:00').getTime() - Date.now()) / 86_400_000);
     const needed = ((goalLb - weightLb) * KCAL_PER_LB) / days;
-    if (plan.phase === 'cut' || plan.phase === 'recomp') delta = -Math.min(1000, Math.max(250, -needed));
-    if (plan.phase === 'leanbulk' || plan.phase === 'bulk') delta = Math.min(500, Math.max(150, needed));
+    if (phase === 'cut' || phase === 'recomp') delta = -Math.min(1000, Math.max(250, -needed));
+    if (phase === 'leanbulk' || phase === 'bulk') delta = Math.min(500, Math.max(150, needed));
   }
   // The floor (E21): a cut never goes under it. The deficit shrinks to fit, so the projected date
   // below moves out to match what is actually set; `floored` lets the screens say so.
@@ -243,7 +245,7 @@ export function dayTargets(plan: NutritionPlan, demo: Demographics | null | unde
     delta = floor - maintenance;
   }
   const cal = floored ? floor : asked;
-  const perLb = plan.preset === 'balanced' ? 0.8 : plan.phase === 'cut' || plan.phase === 'recomp' ? 1.0 : 0.9;
+  const perLb = plan.preset === 'balanced' ? 0.8 : phase === 'cut' || phase === 'recomp' ? 1.0 : 0.9;
   const byWeight = Math.round(weightLb * perLb);
   const cap = proteinCap(demo, plan.goalWeightKg);
   const capped = cap != null && byWeight > cap;
@@ -370,6 +372,19 @@ export function useHasTargets() {
   return built || ownGoals(nutritionGoals);
 }
 
+/** The synced goals, as the coach may quote them: a cut saved before D15 by someone underweight reads as the
+ *  maintain numbers every screen now shows, until they save Goals again. Light: no food data. */
+export function useSafeGoals(): Goals {
+  const { userId } = useLocalUserId();
+  const { nutritionGoals, demographics } = useFoodSetup();
+  const [plan] = usePersistentState<NutritionPlan>(scopedKey(NUTRITION_PLAN_KEY, userId), DEFAULT_PLAN);
+  return useMemo(() => {
+    if (plan.mode === 'own' || safePhase(plan.phase, demographics) === plan.phase) return nutritionGoals;
+    const t = dayTargets(plan, demographics, nutritionGoals);
+    return { ...nutritionGoals, cal: t.cal, p: t.p, c: t.c, f: t.f };
+  }, [plan, demographics, nutritionGoals]);
+}
+
 export function useNutrition(dateArg?: string) {
   // Today changes at midnight and on coming back to the app, so Meals and the Plate left open
   // overnight move to the new day instead of showing yesterday's plate (C3 #19).
@@ -395,10 +410,12 @@ export function useNutrition(dateArg?: string) {
   // writes it into the plan; clearing it clears the profile copy too (savePlan), so it can't come back.
   const [profile, setProfile] = useProfile();
   const profileGoal = profile.goalWeightKg;
-  const plan = useMemo(
-    () => (storedPlan.goalWeightKg == null && profileGoal != null ? { ...storedPlan, goalWeightKg: profileGoal } : storedPlan),
-    [storedPlan, profileGoal],
-  );
+  // D15: and one phase. Underweight, a saved cut or recomp reads as maintain on every screen, like its numbers.
+  const phase = safePhase(storedPlan.phase, demographics);
+  const plan = useMemo(() => {
+    const goalWeightKg = storedPlan.goalWeightKg ?? profileGoal ?? null;
+    return goalWeightKg === storedPlan.goalWeightKg && phase === storedPlan.phase ? storedPlan : { ...storedPlan, goalWeightKg, phase };
+  }, [storedPlan, profileGoal, phase]);
   // Real targets = a built food plan, or goals they set themselves. A fresh account's goals are the
   // app's built-in defaults (2,200 cal / 165 P…): never show those as theirs (Fernando 11-18).
   const [foodPlanBuilt, setFoodPlanBuilt] = usePersistentState<boolean>(scopedKey(NUTRITION_ONBOARDED_KEY, userId), false);

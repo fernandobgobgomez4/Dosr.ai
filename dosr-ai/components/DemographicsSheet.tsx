@@ -21,6 +21,8 @@ import { useSelectPop } from './SelectPop';
 import {
   ACTIVITY_FACTORS,
   GOAL_FACTORS,
+  NO_CUT_LINE,
+  isUnderweight,
   type ActivityId,
   type Demographics,
   type Gender,
@@ -358,14 +360,15 @@ export function DemographicsSheet({
     initial?.weightKg ? String(Math.round(initial.weightKg * 2.20462)) : '180',
   );
   const [weightKg, setWeightKg] = useState<string>(String(initial?.weightKg ? Math.round(initial.weightKg * 10) / 10 : 82));
+  const [heightGuessed, setHeightGuessed] = useState(!!initial?.heightGuessed);
+  const [weightGuessed, setWeightGuessed] = useState(!!initial?.weightGuessed);
   const [activity, setActivity] = useState<ActivityId>(initial?.activity || 'moderate');
   const [goalSel, setGoalSel] = useState<GoalId>(initial?.goal || 'maintain');
 
   const valid = age >= 18 && !!gender;
 
-  const save = () => {
-    if (!valid) return;
-    haptic('medium');
+  // The height and weight in the boxes, as they'd be saved.
+  const body = () => {
     const ftValue = readField(heightFt, 'ft');
     const inValue = readField(heightIn, 'in');
     const cm =
@@ -378,13 +381,27 @@ export function DemographicsSheet({
         // D5: 0.1 kg, so a whole-lb entry reads back the same (whole kg turned 180 lb into 181).
         ? Math.round(((lbValue ?? 180) / 2.20462) * 10) / 10
         : (readField(weightKg, 'kg') ?? 82);
+    return { heightCm: cm, weightKg: kg };
+  };
+  // An average from onboarding stays one until they type in its box.
+  const stats = {
+    ...body(),
+    ...(heightGuessed ? { heightGuessed: true as const } : {}),
+    ...(weightGuessed ? { weightGuessed: true as const } : {}),
+  };
+  // Underweight: no Cut to pick, and one already saved reads as Maintain (D15).
+  const low = isUnderweight(stats);
+  const goal: GoalId = low && goalSel === 'cut' ? 'maintain' : goalSel;
+
+  const save = () => {
+    if (!valid) return;
+    haptic('medium');
     const demo: Demographics = {
       age,
       gender,
-      heightCm: cm,
-      weightKg: kg,
+      ...stats,
       activity,
-      goal: goalSel,
+      goal,
     };
     onSave(demo);
   };
@@ -640,7 +657,7 @@ export function DemographicsSheet({
                       <AppTextInput
                         maxLength={8}
                         value={heightFt}
-                        onChangeText={(v) => setHeightFt(digitsOnly(v))}
+                        onChangeText={(v) => { setHeightGuessed(false); setHeightFt(digitsOnly(v)); }}
                         onBlur={commitField(heightFt, 'ft', setHeightFt)}
                         keyboardType="number-pad"
                         style={numInput}
@@ -653,7 +670,7 @@ export function DemographicsSheet({
                       <AppTextInput
                         maxLength={8}
                         value={heightIn}
-                        onChangeText={(v) => setHeightIn(digitsOnly(v))}
+                        onChangeText={(v) => { setHeightGuessed(false); setHeightIn(digitsOnly(v)); }}
                         onBlur={commitField(heightIn, 'in', setHeightIn)}
                         keyboardType="number-pad"
                         style={numInput}
@@ -668,7 +685,7 @@ export function DemographicsSheet({
                     <AppTextInput
                       maxLength={8}
                       value={heightCm}
-                      onChangeText={(v) => setHeightCm(decimalInput(v))}
+                      onChangeText={(v) => { setHeightGuessed(false); setHeightCm(decimalInput(v)); }}
                       onBlur={commitField(heightCm, 'cm', setHeightCm)}
                       keyboardType="decimal-pad"
                       style={numInput}
@@ -719,6 +736,7 @@ export function DemographicsSheet({
                     maxLength={8}
                     value={weightUnit === 'lb' ? weightLb : weightKg}
                     onChangeText={(v) => {
+                      setWeightGuessed(false);
                       if (weightUnit === 'lb') setWeightLb(digitsOnly(v));
                       else setWeightKg(decimalInput(v));
                     }}
@@ -762,17 +780,18 @@ export function DemographicsSheet({
                 <Text style={LS}>Goal</Text>
                 {/* own geometry: gap 7 between the three-up goal tiles */}
                 <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-                  {(Object.entries(GOAL_FACTORS) as [GoalId, (typeof GOAL_FACTORS)[GoalId]][]).map(([id, g]) => (
+                  {(Object.entries(GOAL_FACTORS) as [GoalId, (typeof GOAL_FACTORS)[GoalId]][]).filter(([id]) => !low || id !== 'cut').map(([id, g]) => (
                     <GoalChip
                       key={id}
                       label={g.l}
                       sub={g.sub.split(' (')[0]}
-                      selected={goalSel === id}
+                      selected={goal === id}
                       onPress={() => setGoalSel(id)}
                       colors={colors}
                     />
                   ))}
                 </View>
+                {low && <Text style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: SPACE.sm }}>{NO_CUT_LINE}</Text>}
               </View>
 
               {/* Save */}
