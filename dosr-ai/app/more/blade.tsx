@@ -19,7 +19,7 @@ import { dayOffset } from '../../lib/progress/useProgress';
 import { BLADE_ORDER, statusWord, type BladeId } from '../../lib/progress/score';
 import { BLADE_BLURB, FIX_LABEL, FOCUS_TIP } from '../../lib/progress/copy';
 import { BLADE_NAME, bladeColor } from '../../components/progress/Shutter';
-import { arrow, NAME, useDeck, type Area } from '../../components/progress/ProgressDeck';
+import { arrow, NAME, useDeck, type Area } from '../../lib/progress/areas';
 import { BodyChart, ConsistencyChart, FuelChart, HealthChart, RecoveryChart, StrengthChart } from '../../components/progress/BladeCharts';
 import { BodyMeasuresSheet, PastWeighInSheet, PSheet } from '../../components/progress/Sheets';
 import { CheckInRecapSheet } from '../../components/progress/CheckInRecap';

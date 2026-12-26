@@ -260,6 +260,14 @@ const WEEKLY_GAP: Record<string, { gap: number; offsets: number[] }> = {
 };
 // Before the first dose, the offsets repeat every week, or every gap when that's longer.
 const cycleOf = (rule: { gap: number }) => Math.max(7, rule.gap);
+/** Days from one dose to the next for a frequency with one fixed gap (every other day, weekly, bi-weekly,
+ *  monthly); null for the rest. Progress counts planned doses with it (lib/progress/gainsMath.ts). */
+export function fixedGap(freq: ProtocolItemFreq): number | null {
+  const f = freqKey(freq);
+  if (f === 'every other day' || f === 'eod') return 2;
+  const rule = WEEKLY_GAP[f];
+  return rule?.offsets.length === 1 ? rule.gap : null;
+}
 const warnedFreqs = new Set<string>();
 
 // Derive the compounds scheduled today from active stacks, deduped.

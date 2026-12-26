@@ -8,11 +8,13 @@
 // keeps the last score ("stale" = Out of date), never a diagnosis.
 import { localDateStr, parseLocalDate } from '../dates';
 import { sessionBest1RM, type LiftSession } from '../lifts';
-import { cycleDay, doseWindow, type Dose } from '../streak';
+import type { Dose } from '../streak';
+import { bornDay, dosesOnSchedule } from './dosePlan';
 import { ALL_MARKERS, judgeMarker, type MarkerMeta } from '../bloodworkPanels';
 import { hctLines } from '../aasMode';
 import type { Protocol } from '../AppDataContext';
 
+export { dosesOnSchedule };
 export type BladeId = 'body' | 'strength' | 'fuel' | 'recovery' | 'consistency' | 'health';
 export const BLADE_ORDER: BladeId[] = ['body', 'strength', 'fuel', 'recovery', 'consistency', 'health'];
 /** recomp = onboarding's "both" (lose fat and build muscle): weight holds, waist should drop (C6 #7). */
@@ -231,30 +233,6 @@ function recovery(i: ScoreInput, today: string): BladeResult {
 }
 
 // ── 5 · Consistency ──────────────────────────────────────────────────────
-/** Share of scheduled doses taken over the last 28 days (null with no schedule). */
-export function dosesOnSchedule(doses: Dose[], protocols: Protocol[], today: string): number | null {
-  let expected = 0, taken = 0;
-  (protocols || []).forEach((p) => (p.items || []).forEach((it) => {
-    const w = doseWindow(it.freq as never); if (!w) return;
-    const name = (it.compound || '').toLowerCase().trim();
-    const days = new Set(doses.filter((d) => (d.peptide || '').toLowerCase().trim() === name && inLast(d.date, today, 28)).map((d) => day(d.date)));
-    const first = doses.filter((d) => (d.peptide || '').toLowerCase().trim() === name).map((d) => day(d.date)).sort()[0];
-    if (!first) return;
-    const active = Math.min(28, diff(first, today) + 1);
-    if (active <= 0) return; // started after `today`: nothing was due yet
-    // Off weeks of an on/off cycle expect nothing (C8 #19): only on-days count toward `exp`.
-    let onDays = 0;
-    for (let k = 0; k < active; k++) {
-      const d = parseLocalDate(today);
-      d.setDate(d.getDate() - k);
-      if (!cycleDay(p, localDateStr(d))?.rest) onDays++;
-    }
-    if (onDays <= 0) return;
-    const exp = Math.ceil(onDays / w);
-    expected += exp; taken += Math.min(exp, days.size);
-  }));
-  return expected ? taken / expected : null;
-}
 /** The consistency part that IS the Stack card's number; the deck's Stack window picks it by this label (E15). */
 export const DOSES_PART = 'Doses on schedule';
 function consistency(i: ScoreInput, today: string): BladeResult {
@@ -323,13 +301,6 @@ export function scoreShutter(i: ScoreInput, today = i.today || localDateStr()): 
   return { blades, overall, open: counted.length, focus };
 }
 /** The input as it stood at the end of `date`: nothing logged after it counts (C6 #10). */
-/** The local day a stack began: its startDate (a bare YYYY-MM-DD as is, an ISO timestamp read in local
- *  time), else its creation time (id is Date.now() at creation). Null only for very old ids. */
-function protocolBornDay(p: Protocol): string | null {
-  if (p.startDate) return /^\d{4}-\d{2}-\d{2}$/.test(p.startDate) ? p.startDate : localDateStr(new Date(p.startDate));
-  return typeof p.id === 'number' && p.id > 1e12 ? localDateStr(new Date(p.id)) : null;
-}
-
 export function asOf(i: ScoreInput, date: string): ScoreInput {
   const upTo = <T extends { date: string }>(a: T[]) => a.filter((x) => day(x.date) <= date);
   return {
@@ -342,7 +313,7 @@ export function asOf(i: ScoreInput, date: string): ScoreInput {
     doses: upTo(i.doses),
     // A stack added after that day didn't exist yet (no fake "+N" on Consistency).
     protocols: (i.protocols || []).filter((p) => {
-      const born = protocolBornDay(p);
+      const born = bornDay(p);
       return !born || born <= date;
     }),
     anyLogDays: i.anyLogDays.filter((d) => day(d) <= date),
