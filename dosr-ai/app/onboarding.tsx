@@ -2241,7 +2241,8 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
     setOpen(k);
   };
 
-  const deal: HandKey[] = [firstKey, ...DEAL_ORDER.filter((k) => k !== firstKey)];
+  // What Home will say next: the first other card that has something to finish today.
+  const nextKey = DEAL_ORDER.find((k) => k !== firstKey && (parts.find((p) => p.key === k)?.goal ?? 0) > 0) ?? 'water';
   const tileBody = (k: HandKey) => (
     <View style={[s.planTile, { backgroundColor: mixColor(colors.cardHi, partColor[k], 0.06) }]}>
       <View style={s.planHead}>
@@ -2279,7 +2280,7 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
         </Reveal>
       )}
       <Later ms={base}>
-        <TodayHand parts={parts} day={0} lit={logged ? { key: deal[1], tag: 'NEXT UP', quietOthers: false } : { key: firstKey, tag: 'START HERE', quietOthers: false }} still onPlayRect={(k, rect) => { const part = parts.find((p) => p.key === k); if (part) onPlayRect(part, rect); }} />
+        <TodayHand parts={parts} day={0} lit={logged ? { key: nextKey, tag: 'NEXT UP', quietOthers: false } : { key: firstKey, tag: 'START HERE', quietOthers: false }} still onPlayRect={(k, rect) => { const part = parts.find((p) => p.key === k); if (part) onPlayRect(part, rect); }} />
       </Later>
       <View style={s.planGrid}>
         {HAND_ORDER.map((k, i) => {

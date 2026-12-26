@@ -222,9 +222,16 @@ export default function HomeScreen() {
   // re-open on re-mount (e.g. tab switch + back). Onboarding's last step adds
   // &compound=<name> so the form opens on the first compound of their stack.
   const params = useLocalSearchParams<{ openLog?: string; compound?: string }>();
+  const linkOpened = useRef(false);
   useEffect(() => {
-    if (params.openLog === '1' && !showLog) {
-      openLog(params.compound ? { compound: params.compound } : null);
+    if (params.openLog !== '1') {
+      linkOpened.current = false;
+      return;
+    }
+    if (!showLog) {
+      // Once per link: on a cold start the param can outlive the clear below, and closing the card would reopen it.
+      if (!linkOpened.current) openLog(params.compound ? { compound: params.compound } : null);
+      linkOpened.current = true;
       router.setParams({ openLog: undefined, compound: undefined });
     }
   }, [params.openLog, params.compound, showLog, router]);

@@ -914,7 +914,7 @@ function LogModalInner({
 {shownPicks.length <= 2 ? shownPicks.map((q) => <CompoundTile key={q.name} c={of(q.name)} vial={nextVial(vials, q.name)} on={f.peptide === q.name} onPress={() => pickCompound(q.name)} />) : (
                 // Three or more: they slide, the third one peeking so it's clear there's more.
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ gap: SPACE.sm }} onLayout={(e) => setPicksW(e.nativeEvent.layout.width)}>
-                  {picksW > 0 ? shownPicks.map((q) => <View key={q.name} style={{ width: Math.round(picksW * 0.41), flexDirection: 'row' }}><CompoundTile c={of(q.name)} vial={nextVial(vials, q.name)} on={f.peptide === q.name} onPress={() => pickCompound(q.name)} /></View>) : <View style={{ height: 68 }} />}
+                  {picksW > 0 ? shownPicks.map((q) => <View key={q.name} style={{ width: Math.round(picksW * 0.45), flexDirection: 'row' }}><CompoundTile c={of(q.name)} vial={nextVial(vials, q.name)} on={f.peptide === q.name} onPress={() => pickCompound(q.name)} /></View>) : <View style={{ height: 68 }} />}
                 </ScrollView>
               )}
               <Pressable onPress={() => { setUnitOpen(false); setScreen('compounds'); }} accessibilityRole="button" accessibilityLabel="Another compound" style={{ width: 48, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderColor: colors.border }}>
