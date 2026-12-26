@@ -21,10 +21,10 @@ import { QuadCard } from './QuadCard';
 import type { HandKey } from './TodayHand';
 
 /** `card`: this logger is one of the Hand's four, so it opens as that card (QuadCard), not as a sheet. */
-export function LiteSheet({ card, onLeave, ...props }: SheetProps & { card?: HandKey; /** With `card`: the screen was left; close outright. */ onLeave?: () => void }) {
+export function LiteSheet({ card, onLeave, view, ...props }: SheetProps & { /** With `card`: which sub-screen it is on (QuadCard). */ view?: string; card?: HandKey; /** With `card`: the screen was left; close outright. */ onLeave?: () => void }) {
   if (!card) return <Sheet {...props} />;
   const { title, onClose, footer, above, overlay, scrollRef, children } = props;
-  return <QuadCard card={card} title={title} onClose={onClose} onLeave={onLeave} footer={footer} above={above} overlay={overlay} scrollRef={scrollRef}>{children}</QuadCard>;
+  return <QuadCard card={card} title={title} onClose={onClose} onLeave={onLeave} footer={footer} above={above} overlay={overlay} scrollRef={scrollRef} view={view}>{children}</QuadCard>;
 }
 
 type SheetProps = React.ComponentProps<typeof Sheet>;

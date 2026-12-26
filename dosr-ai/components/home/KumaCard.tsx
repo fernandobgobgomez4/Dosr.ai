@@ -1,21 +1,23 @@
 // Kuma's own card (12-26, his yes): the fifth card, the same size and place as the four, and like them it
-// never opens a sheet. He jumps in, big, with three questions about your own day under him. Tap one or
-// type your own; the answer comes in the same card. His suits are one small button in the corner.
+// never opens a sheet. He jumps onto his own stage, his name big behind him, with three questions about
+// your day under it. Tap one or type your own; the answer comes in the same card. Suits are one small button.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeInDown, LinearTransition, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { AppTextInput } from '../Input';
 import { PANDA_IMG } from '../Panda';
-import { useKumaCloset } from '../KumaCloset';
+import { takeAnnouncedOutfit, useKumaCloset } from '../KumaCloset';
+import { kumaCardOpened } from '../Mascot';
 import { inkOn } from '../nutrition/kit';
 import { QuadCard } from './QuadCard';
-import { handColors, type CardRect, type HandKey } from './TodayHand';
+import { handColors, Pip, type CardRect, type HandKey } from './TodayHand';
 import { useTheme } from '../../lib/ThemeContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { outfitArt } from '../../lib/kumaArt';
-import { KUMA_COLOR, OUTFITS, UNLOCKS, type OutfitId } from '../../lib/kuma';
+import { KUMA_COLOR, KUMA_STAGE, OUTFITS, UNLOCKS, type OutfitId } from '../../lib/kuma';
 import { buildCoachReply, type CoachContext } from '../../lib/coachReply';
 import { haptic } from '../../lib/haptics';
 import { playSound } from '../../lib/sound';
@@ -37,7 +39,10 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
   const palette = handColors(accentKey);
   // A short phone: he gives up height so his three questions stay in sight.
   const short = useWindowDimensions().height < 740;
-  const [view, setView] = useState<View_>('ask');
+  // After "New in my vault", his card opens on that suit.
+  const [fresh] = useState(() => takeAnnouncedOutfit());
+  const [view, setView] = useState<View_>(fresh ? 'suits' : 'ask');
+  useEffect(() => kumaCardOpened(), []);
   const [asked, setAsked] = useState('');
   const [answer, setAnswer] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -46,7 +51,7 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   const { closet, wear, proOpen } = useKumaCloset();
   const { presentPaywall } = useRevenueCat();
-  const [sel, setSel] = useState<OutfitId | null>(closet.wearing);
+  const [sel, setSel] = useState<OutfitId | null>(fresh ?? closet.wearing);
 
   const ask = (q: string) => {
     const text = q.trim();
@@ -72,18 +77,17 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
   const outfit = OUTFITS.find((o) => o.id === sel) ?? null;
   const open = !!outfit && (closet.unlocked.includes(outfit.id) || (outfit.rule === 'pro' && proOpen));
 
+  const cta = !outfit ? 'Pick a suit' : open ? (closet.wearing === outfit.id ? 'Take it off' : 'Wear it') : outfit.rule === 'pro' ? 'See Pro' : 'Locked';
+  const ctaOn = !!outfit && (open || outfit.rule === 'pro');
+
   return (
     <QuadCard
       card="kuma"
-      title={view === 'suits' ? 'Suits' : 'Kuma'}
+      bare
+      title="Kuma"
       onClose={back}
       onLeave={onLeave}
       above={<KumaSpot rect={rect} />}
-      right={view === 'ask' ? (
-        <Pressable onPress={() => { haptic('tick'); setSel(closet.wearing); setView('suits'); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: SPACE.sm }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.mutedHi }}>Suits</Text>
-        </Pressable>
-      ) : undefined}
       footer={view === 'suits' ? undefined : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, backgroundColor: colors.bg, borderRadius: RADIUS.lg, paddingLeft: SPACE.lg, paddingRight: SPACE.xs, minHeight: 52 }}>
           <AppTextInput
@@ -94,17 +98,25 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
             placeholder="Ask anything"
             placeholderTextColor={colors.mutedHi}
             returnKeyType="send"
+            maxLength={2000}
             style={{ flex: 1, minWidth: 0, fontSize: SIZE.md, fontFamily: fonts.medium, color: colors.ink, paddingVertical: SPACE.md }}
           />
           <Pressable disabled={!draft.trim()} onPress={() => ask(draft)} accessibilityRole="button" accessibilityLabel="Send" style={{ width: 44, height: 44, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', backgroundColor: draft.trim() ? KUMA_COLOR : 'transparent' }}>
-            <Icon name="chevR" size={18} color={draft.trim() ? inkOn(KUMA_COLOR) : colors.muted} strokeWidth={2.8} />
+            <Icon name="send" size={16} color={draft.trim() ? inkOn(KUMA_COLOR) : colors.muted} strokeWidth={2.4} />
           </Pressable>
         </View>
       )}
     >
-      <Hero art={outfitArt(shown, 'proud') ?? PANDA_IMG.proud} size={view === 'answer' ? (short ? 128 : 168) : short ? 176 : 252} cheer={cheer} thinking={view === 'answer' && answer === null} />
+      <Stage
+        art={outfitArt(shown, 'proud') ?? PANDA_IMG.proud}
+        small={view === 'answer'}
+        cheer={cheer}
+        thinking={view === 'answer' && answer === null}
+        onSuits={view === 'ask' ? () => { haptic('tick'); setSel(closet.wearing); setView('suits'); } : undefined}
+        onClose={back}
+      />
       {view === 'answer' && (
-        <View style={{ gap: SPACE.lg }}>
+        <View style={{ gap: SPACE.sm, paddingTop: SPACE.xs }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: KUMA_COLOR }}>{asked}</Text>
           {answer === null ? <Dots /> : (
             <Animated.View entering={FadeIn.duration(MOTION.duration.base)}>
@@ -114,13 +126,13 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
         </View>
       )}
       {(view === 'ask' || (view === 'answer' && answer !== null)) && (
-        // After an answer the other questions stay in reach, below it.
-        <View style={{ marginTop: 'auto' }}>
+        // After an answer the other questions stay in reach, at the bottom.
+        <View style={{ marginTop: view === 'answer' ? 'auto' : 0 }}>
           {asks.filter((a) => view === 'ask' || a.q !== asked).map((a, i) => (
-            <Animated.View key={a.q} entering={FadeInDown.delay(240 + i * 70).duration(MOTION.duration.base)}>
-              <Pressable onPress={() => ask(a.q)} accessibilityRole="button" style={{ minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderTopWidth: 1, borderTopColor: colors.border }}>
-                <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: a.key ? palette[a.key] : KUMA_COLOR }} />
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.md, fontFamily: fonts.semibold, color: colors.ink }}>{a.q}</Text>
+            <Animated.View key={a.q} entering={FadeInDown.delay((view === 'ask' ? 260 : 60) + i * 70).duration(MOTION.duration.base)}>
+              <Pressable onPress={() => ask(a.q)} accessibilityRole="button" style={{ minHeight: short ? 46 : 54, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
+                <View style={{ width: 20, alignItems: 'center' }}>{a.key ? <Pip k={a.key} size={16} filled color={palette[a.key]} /> : <Icon name="msg" size={16} color={KUMA_COLOR} strokeWidth={2.4} />}</View>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.ink }}>{a.q}</Text>
                 <Icon name="chevR" size={15} color={colors.muted} />
               </Pressable>
             </Animated.View>
@@ -128,26 +140,26 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
         </View>
       )}
       {view === 'suits' && (
-        <View style={{ marginTop: 'auto', gap: SPACE.md }}>
+        <View style={{ gap: SPACE.md }}>
           <View style={{ alignItems: 'center', gap: 2 }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.4 }}>{outfit?.name ?? 'Just Kuma'}</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.mutedHi }}>
               {!outfit ? 'No suit on' : open ? (closet.wearing === outfit.id ? 'Wearing it' : 'Yours') : outfit.rule === 'pro' ? 'Comes with Pro' : `Earned by ${UNLOCKS[outfit.rule].how}`}
             </Text>
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -SPACE.lg }} contentContainerStyle={{ gap: SPACE.sm, paddingHorizontal: SPACE.lg }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -SPACE.lg, flexGrow: 0 }} contentContainerStyle={{ gap: SPACE.sm, paddingHorizontal: SPACE.lg }}>
             {OUTFITS.map((o) => {
               const has = closet.unlocked.includes(o.id) || (o.rule === 'pro' && proOpen);
               return (
                 <Pressable key={o.id} onPress={() => { haptic('tick'); setSel(o.id); setCheer((n) => n + 1); }} accessibilityRole="button" accessibilityState={{ selected: sel === o.id }} accessibilityLabel={`${o.name}${has ? '' : ', locked'}`}
-                  style={{ width: 66, height: 78, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'flex-end', backgroundColor: colors.bg, borderWidth: 1.5, borderColor: sel === o.id ? KUMA_COLOR : 'transparent' }}>
+                  style={{ width: 66, height: 78, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'flex-end', backgroundColor: sel === o.id ? KUMA_STAGE.bg : colors.bg, borderWidth: 1.5, borderColor: sel === o.id ? KUMA_COLOR : 'transparent' }}>
                   <Image source={outfitArt(o.id, 'proud') ?? PANDA_IMG.proud} style={{ width: 62, height: 72, opacity: has ? 1 : 0.35 }} resizeMode="contain" />
                 </Pressable>
               );
             })}
           </ScrollView>
           <Pressable
-            disabled={!outfit || (!open && outfit.rule !== 'pro')}
+            disabled={!ctaOn}
             onPress={() => {
               if (!outfit) return;
               if (!open) return presentPaywall(undefined, { placement: 'kuma_vault' });
@@ -156,11 +168,9 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
               setCheer((n) => n + 1);
             }}
             accessibilityRole="button"
-            style={{ minHeight: 50, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: outfit && (open || outfit.rule === 'pro') ? KUMA_COLOR : colors.bg }}
+            style={{ minHeight: 50, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: ctaOn ? KUMA_COLOR : colors.bg }}
           >
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: outfit && (open || outfit.rule === 'pro') ? inkOn(KUMA_COLOR) : colors.mutedHi }}>
-              {!outfit ? 'Pick a suit' : open ? (closet.wearing === outfit.id ? 'Take it off' : 'Wear it') : outfit.rule === 'pro' ? 'See Pro' : 'Locked'}
-            </Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: ctaOn ? inkOn(KUMA_COLOR) : colors.mutedHi }}>{cta}</Text>
           </Pressable>
         </View>
       )}
@@ -168,14 +178,17 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
   );
 }
 
-/** Kuma, whole: jumps in, lands with a squash, breathes, hops when he answers or when you poke him. */
-function Hero({ art, size, cheer, thinking }: { art: number; size: number; cheer: number; thinking: boolean }) {
+/** Kuma on his stage: his name huge behind him, his own floor shadow. He jumps in, lands with a squash, breathes,
+ *  and hops when he answers, changes suit or gets poked. The stage takes whatever height the card has left. */
+function Stage({ art, small, cheer, thinking, onSuits, onClose }: { art: number; small: boolean; cheer: number; thinking: boolean; onSuits?: () => void; onClose: () => void }) {
   const calm = useCalmMotion();
-  const y = useSharedValue(calm ? 0 : 150);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const size = Math.round(Math.min(box.h * 0.9, box.w * 0.86, 300));
+  const y = useSharedValue(calm ? 0 : 260);
   const squash = useSharedValue(0);
   const sway = useSharedValue(0);
   const tilt = useSharedValue(0);
-  const s = useSharedValue(size);
+  const word = useSharedValue(calm ? 1 : 0);
   const [poke, setPoke] = useState(0);
   const jump = (from: number) => {
     y.value = withSequence(withTiming(from, { duration: 190, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 170, easing: Easing.in(Easing.quad) }));
@@ -183,36 +196,57 @@ function Hero({ art, size, cheer, thinking }: { art: number; size: number; cheer
   };
   useEffect(() => {
     if (calm) return;
-    y.value = withDelay(120, withSequence(withTiming(-26, { duration: 260, easing: Easing.out(Easing.cubic) }), withTiming(0, { duration: 170, easing: Easing.in(Easing.quad) })));
-    squash.value = withDelay(540, withSequence(withTiming(1, { duration: 70 }), withSpring(0, MOTION.character.kumaJump)));
+    word.value = withDelay(90, withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) }));
+    y.value = withDelay(150, withSequence(withTiming(-24, { duration: 300, easing: Easing.out(Easing.cubic) }), withTiming(0, { duration: 170, easing: Easing.in(Easing.quad) })));
+    squash.value = withDelay(610, withSequence(withTiming(1, { duration: 70 }), withSpring(0, MOTION.character.kumaJump)));
     sway.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.sin) }), -1, true);
     return () => stopLoop(sway, 0);
     // The entrance, once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if ((cheer || poke) && !calm) jump(-24);
+    if ((cheer || poke) && !calm) jump(-22);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cheer, poke]);
-  useEffect(() => {
-    s.value = calm ? size : withSpring(size, MOTION.character.kumaLean);
-  }, [size, calm, s]);
   useEffect(() => {
     if (thinking && !calm) tilt.value = withRepeat(withSequence(withTiming(-1, { duration: 420 }), withTiming(1, { duration: 420 })), -1, true);
     else stopLoop(tilt, 0);
   }, [thinking, calm, tilt]);
-  const box = useAnimatedStyle(() => ({ height: s.value }));
   const st = useAnimatedStyle(() => ({
-    width: s.value * 1.05,
-    height: s.value * 1.05,
     transform: [{ translateY: y.value }, { rotate: `${tilt.value * 4 + (sway.value - 0.5) * 1.4}deg` }, { scaleX: 1 + 0.07 * squash.value }, { scaleY: 1 - 0.09 * squash.value + 0.012 * sway.value }],
   }));
-  const shadow = useAnimatedStyle(() => ({ opacity: 0.5 + y.value * 0.008, transform: [{ scaleX: 1 + Math.min(0, y.value) * 0.01 }] }));
+  const shadow = useAnimatedStyle(() => ({ opacity: y.value > 40 ? 0 : Math.max(0.3, 1 + y.value * 0.02), transform: [{ scaleX: 1 + Math.min(0, y.value) * 0.012 }] }));
+  const name = useAnimatedStyle(() => ({ opacity: word.value, transform: [{ translateY: 26 * (1 - word.value) }] }));
+  const sw = size * 0.62;
   return (
-    <Animated.View style={[{ alignItems: 'center', justifyContent: 'flex-end' }, box]}>
-      <Animated.View style={[{ position: 'absolute', bottom: 0, width: size * 0.5, height: 12, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.45)' }, shadow]} />
-      <Pressable feel="none" onPress={() => { haptic('light'); playSound('pop'); setPoke((n) => n + 1); }} accessibilityLabel="Kuma">
-        <Animated.Image source={art} style={[{ transformOrigin: '50% 96%' }, st]} resizeMode="contain" />
+    <Animated.View
+      layout={calm ? undefined : LinearTransition.duration(MOTION.duration.base)}
+      onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+      style={[{ marginHorizontal: -SPACE.xs, marginTop: SPACE.xs, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: KUMA_STAGE.bg, alignItems: 'center', justifyContent: 'flex-end' }, small ? { height: 176 } : { flex: 1, minHeight: 184 }]}
+    >
+      <Animated.View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={[{ position: 'absolute', left: 0, right: 0, top: box.h * (small ? 0.12 : 0.17), alignItems: 'center' }, name]}>
+        <Text allowFontScaling={false} style={{ fontSize: box.w * 0.305, lineHeight: box.w * 0.34, letterSpacing: -box.w * 0.012, marginLeft: -box.w * 0.012, fontFamily: fonts.extrabold, color: KUMA_STAGE.word }}>KUMA</Text>
+      </Animated.View>
+      {size > 0 && (
+        <>
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', bottom: 3, width: sw, height: 20 }, shadow]}>
+            <Svg width={sw} height={20}>
+              <Defs><RadialGradient id="kuma-floor" cx="50%" cy="50%" rx="50%" ry="50%"><Stop offset="0" stopColor={KUMA_STAGE.shadow} stopOpacity={0.95} /><Stop offset="0.55" stopColor={KUMA_STAGE.shadow} stopOpacity={0.6} /><Stop offset="1" stopColor={KUMA_STAGE.shadow} stopOpacity={0} /></RadialGradient></Defs>
+              <Ellipse cx={sw / 2} cy={10} rx={sw / 2} ry={10} fill="url(#kuma-floor)" />
+            </Svg>
+          </Animated.View>
+          <Pressable feel="none" onPress={() => { haptic('light'); playSound('pop'); setPoke((n) => n + 1); }} accessibilityLabel="Kuma" style={{ marginBottom: 6 }}>
+            <Animated.Image source={art} style={[{ width: size, height: size, transformOrigin: '50% 96%' }, st]} resizeMode="contain" />
+          </Pressable>
+        </>
+      )}
+      {onSuits && (
+        <Pressable onPress={onSuits} accessibilityRole="button" style={{ position: 'absolute', left: SPACE.xs, top: SPACE.xs, minHeight: 44, justifyContent: 'center', paddingHorizontal: SPACE.md }}>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: KUMA_STAGE.ink }}>Suits</Text>
+        </Pressable>
+      )}
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close card" style={{ position: 'absolute', right: SPACE.xs, top: SPACE.xs, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="x" size={18} color={KUMA_STAGE.ink} strokeWidth={2.6} />
       </Pressable>
     </Animated.View>
   );

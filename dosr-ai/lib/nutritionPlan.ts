@@ -510,6 +510,10 @@ export function useNutrition(dateArg?: string) {
   const expectedCal = isToday
     ? meals.reduce((s, m) => s + m.target.cal * Math.min(1, Math.max(0, (nowMin - toMinutes(m.time)) / PACE_RAMP_MIN)), 0)
     : targets.cal;
+  // Nobody is behind on their first day of food: the pace counts from an earlier day with a log in it,
+  // the same rule as water's (lib/water.ts `paced`).
+  const todayNow = localDateStr();
+  const paced = nutritionLogs.some((l) => l.date < todayNow && l.servings > 0);
 
   const recentFoods = useMemo(() => {
     const seen = new Set<string>();
@@ -622,6 +626,7 @@ export function useNutrition(dateArg?: string) {
     nutrients,
     trainingDay,
     expectedCal,
+    paced,
     items,
     allFoods,
     findFood,

@@ -278,6 +278,11 @@ const CORNER_HIDDEN = ['/more/lifts', '/more/nutrition-goals'];
 /** Home sets this while he's leaning out of the Hand. */
 let kumaLeansNow = false;
 const leanSubs = new Set<() => void>();
+/** His card opened on Home: he's been found, and a waiting welcome gift is handed over there. */
+const cardSubs = new Set<() => void>();
+export function kumaCardOpened() {
+  cardSubs.forEach((f) => f());
+}
 export function setKumaLeans(on: boolean) {
   if (kumaLeansNow === on) return;
   kumaLeansNow = on;
@@ -419,15 +424,30 @@ export function MascotCorner() {
     return () => clearTimeout(t);
   }, [giftWaiting]);
   const gift = giftWaiting && giftReady;
+  // The same jobs a corner tap does, when his card on Home is what opened.
+  const onCard = useRef(() => {});
+  onCard.current = () => {
+    if (isTourEventsActive()) return;
+    dismissBubble();
+    if (!coachFound) setCoachFound(true);
+    if (!giftWaiting) return;
+    welcome();
+    say(GIFT_LINE, { urgent: true, pose: 'proud', duration: 4500 });
+  };
+  useEffect(() => {
+    const f = () => onCard.current();
+    cardSubs.add(f);
+    return () => void cardSubs.delete(f);
+  }, []);
   const today = localDateStr();
   useEffect(() => {
-    if (!onHome || hidden || !coachFoundHydrated || !hintDayHydrated || coachFound || !firstWeek || giftWaiting || hintDay === today) return;
+    if (!onHome || (hidden && !leans) || !coachFoundHydrated || !hintDayHydrated || coachFound || !firstWeek || (giftWaiting && !leans) || hintDay === today) return;
     const t = setTimeout(() => {
       setHintDay(today);
-      say('Tap me anytime. Ask me anything.');
+      say(giftWaiting ? 'Tap me. I got you something.' : 'Tap me anytime. Ask me anything.');
     }, 6000);
     return () => clearTimeout(t);
-  }, [onHome, hidden, coachFoundHydrated, hintDayHydrated, coachFound, firstWeek, giftWaiting, hintDay, today, setHintDay, say]);
+  }, [onHome, hidden, leans, coachFoundHydrated, hintDayHydrated, coachFound, firstWeek, giftWaiting, hintDay, today, setHintDay, say]);
 
   // New in the vault (D11, 12-14; D11b: paid only): accounts that can wear them hear once, on Home, that Night Shift and Caped
   // Kuma are in; the next tap on him or the bubble opens the vault on them. Never on an open that has the
@@ -451,7 +471,7 @@ export function MascotCorner() {
   if (graceSeenHydrated && graceSeenAtLaunch.current?.user !== userId) graceSeenAtLaunch.current = { user: userId, seen: graceSeen };
   const graceNoteThisRun = graceActive(graceMark) && graceSeenAtLaunch.current?.seen === false;
   const newsDue =
-    onHome && !hidden && newsHydrated && !news.told && closetHydrated && closet.welcomed && !giftThisRun.current.gift &&
+    onHome && (!hidden || leans) && newsHydrated && !news.told && closetHydrated && closet.welcomed && !giftThisRun.current.gift &&
     identified && proOpen && graceSeenHydrated && !graceNoteThisRun && !paywallVisible && !welcomeVisible && !gymBusy && !tour.active &&
     // Every other launch notice waits for these too; and he never talks over his own line (an unlock).
     !liteOpen && !sheetComing && !updateUp && !sheet && !bubble && !hasAnnouncedOutfit();

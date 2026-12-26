@@ -89,7 +89,7 @@ export default function TrackedLiftsScreen() {
   // A new user (nothing logged yet) gets how the page works + an example row, not 0/0/0 tiles (L1 A).
   const fresh = rows.length === 0;
   const steps: [string, string][] = [
-    ...(noLiftPlan(gymPlan, false, liftSessions.length)
+    ...(noLiftPlan(gymPlan, false)
       ? ([['Log a lift', 'Any lift, any day. No plan needed.'], ['Or set up a split', 'Then each day comes with its lifts.']] as [string, string][])
       : ([['Pick your day', 'Your plan sits above. Tap any day to see its lifts.'], ['Start Gym Mode', 'Log each set with one tap. Kuma times your rest.']] as [string, string][])),
     ['Watch it climb', 'Every lift lands here with its best weight and its trend.'],

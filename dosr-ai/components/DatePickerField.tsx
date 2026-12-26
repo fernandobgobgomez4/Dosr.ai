@@ -8,7 +8,7 @@
 //   including Expo Go), styled to match the app's CalendarView.
 // - Uses LOCAL date formatting (not toISOString) so picking a day never shifts
 //   by one in positive-UTC timezones.
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Modal, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
@@ -52,15 +52,22 @@ export function DatePickerField({
   maxDate = todayLocal(),
   placeholder,
   onClear,
+  inPlace,
+  onOpen,
 }: {
   value: string;
   onChange: (date: string) => void;
   maxDate?: string;
   placeholder?: string;
   onClear?: () => void;
+  /** Opens under the field instead of over the screen: inside an open Hand card nothing covers it (E3). */
+  inPlace?: boolean;
+  /** In place only: fires once it's laid out, so the card can scroll it into view. */
+  onOpen?: () => void;
 }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
+  const told = useRef(false); // onOpen fires once per open
   const sel = parseYmd(value);
   const [shown, setShown] = useState<{ y: number; m: number }>({ y: sel.y, m: sel.m });
   const isEmpty = !value;
@@ -69,6 +76,7 @@ export function DatePickerField({
     const s = parseYmd(value);
     setShown({ y: s.y, m: s.m }); // re-center on the current value each open
     haptic('tick');
+    told.current = false;
     setOpen(true);
   };
 
@@ -113,10 +121,114 @@ export function DatePickerField({
     { l: 'Yesterday', k: yesterday },
   ];
 
+  const calendar = (
+    <>
+      {/* Quick chips */}
+      <View style={{ flexDirection: 'row', gap: SPACE.sm, marginBottom: SPACE.lg }}>
+        {quick.map((q) => {
+          const active = value === q.k;
+          const disabled = q.k > maxDate;
+          return (
+            <Pressable
+              key={q.l}
+              onPress={() => commit(q.k)}
+              disabled={disabled}
+              hitSlop={6}
+              style={{
+                flex: 1,
+                alignItems: 'center',
+                paddingVertical: SPACE.sm,
+                borderRadius: RADIUS.md,
+                backgroundColor: active ? colors.emDim : colors.card,
+                borderWidth: 1,
+                borderColor: active ? colors.emLine : colors.border,
+                opacity: disabled ? 0.4 : 1,
+              }}
+            >
+              <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.text }}>
+                {q.l}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {/* Month nav */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACE.md }}>
+        <Pressable
+          onPress={() => step(-1)}
+          hitSlop={6}
+          style={{ width: 36, height: 36, borderRadius: RADIUS.sm, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name="chevL" size={13} color={colors.mutedHi} />
+        </Pressable>
+        <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.2 }}>
+          {monthLabel}
+        </Text>
+        <Pressable
+          onPress={() => step(1)}
+          hitSlop={6}
+          style={{ width: 36, height: 36, borderRadius: RADIUS.sm, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name="chevR" size={13} color={colors.mutedHi} />
+        </Pressable>
+      </View>
+
+      {/* Day grid (7 columns) */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        {DOW.map((d, i) => ( // index key: static list (weekday header)
+          <View key={`h${i}`} style={{ width: `${100 / 7}%`, alignItems: 'center', paddingBottom: SPACE.sm }}>
+            <Text style={{ fontSize: 10, /* own geometry: weekday header in a 1/7 cell */ color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
+              {d}
+            </Text>
+          </View>
+        ))}
+        {cells.map((d, i) => { // index key: static list (month grid cells)
+          if (d == null) {
+            return <View key={`e${i}`} style={{ width: `${100 / 7}%`, aspectRatio: 1 }} />;
+          }
+          const k = ymd(shown.y, shown.m, d);
+          const isSel = k === value;
+          const isToday = k === today;
+          const disabled = k > maxDate;
+          return (
+            <View key={k} style={{ width: `${100 / 7}%`, aspectRatio: 1, padding: 2 }}>
+              <Pressable
+                onPress={() => commit(k)}
+                disabled={disabled}
+                style={{
+                  flex: 1,
+                  borderRadius: RADIUS.md,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: isSel ? colors.em : 'transparent',
+                  borderWidth: isToday && !isSel ? 1 : 0,
+                  borderColor: colors.emLine,
+                  opacity: disabled ? 0.25 : 1,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12.5, // own geometry: day number in a fixed 1/7 cell
+                    fontWeight: isSel || isToday ? '800' : '600',
+                    fontFamily: isSel || isToday ? fonts.extrabold : fonts.semibold,
+                    color: isSel ? '#000' : isToday ? colors.em : colors.text, // on-fill
+                  }}
+                >
+                  {d}
+                </Text>
+              </Pressable>
+            </View>
+          );
+        })}
+      </View>
+    </>
+  );
+
   return (
     <>
       <Pressable
-        onPress={openPicker}
+        onPress={inPlace && open ? () => setOpen(false) : openPicker}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -159,7 +271,8 @@ export function DatePickerField({
         )}
       </Pressable>
 
-      {open && (
+      {open && inPlace && <View onLayout={() => { if (told.current) return; told.current = true; onOpen?.(); }} style={{ paddingTop: SPACE.md }}>{calendar}</View>}
+      {open && !inPlace && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable
             style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', paddingHorizontal: 28 /* own geometry: above the scale */ }}
@@ -175,105 +288,7 @@ export function DatePickerField({
                 padding: SPACE.lg,
               }}
             >
-              {/* Quick chips */}
-              <View style={{ flexDirection: 'row', gap: SPACE.sm, marginBottom: SPACE.lg }}>
-                {quick.map((q) => {
-                  const active = value === q.k;
-                  const disabled = q.k > maxDate;
-                  return (
-                    <Pressable
-                      key={q.l}
-                      onPress={() => commit(q.k)}
-                      disabled={disabled}
-                      hitSlop={6}
-                      style={{
-                        flex: 1,
-                        alignItems: 'center',
-                        paddingVertical: SPACE.sm,
-                        borderRadius: RADIUS.md,
-                        backgroundColor: active ? colors.emDim : colors.card,
-                        borderWidth: 1,
-                        borderColor: active ? colors.emLine : colors.border,
-                        opacity: disabled ? 0.4 : 1,
-                      }}
-                    >
-                      <Text style={{ fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold, color: active ? colors.em : colors.text }}>
-                        {q.l}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Month nav */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACE.md }}>
-                <Pressable
-                  onPress={() => step(-1)}
-                  hitSlop={6}
-                  style={{ width: 36, height: 36, borderRadius: RADIUS.sm, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Icon name="chevL" size={13} color={colors.mutedHi} />
-                </Pressable>
-                <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.2 }}>
-                  {monthLabel}
-                </Text>
-                <Pressable
-                  onPress={() => step(1)}
-                  hitSlop={6}
-                  style={{ width: 36, height: 36, borderRadius: RADIUS.sm, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Icon name="chevR" size={13} color={colors.mutedHi} />
-                </Pressable>
-              </View>
-
-              {/* Day grid (7 columns) */}
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-                {DOW.map((d, i) => ( // index key: static list (weekday header)
-                  <View key={`h${i}`} style={{ width: `${100 / 7}%`, alignItems: 'center', paddingBottom: SPACE.sm }}>
-                    <Text style={{ fontSize: 10, /* own geometry: weekday header in a 1/7 cell */ color: colors.mutedHi, fontWeight: '700', fontFamily: fonts.bold }}>
-                      {d}
-                    </Text>
-                  </View>
-                ))}
-                {cells.map((d, i) => { // index key: static list (month grid cells)
-                  if (d == null) {
-                    return <View key={`e${i}`} style={{ width: `${100 / 7}%`, aspectRatio: 1 }} />;
-                  }
-                  const k = ymd(shown.y, shown.m, d);
-                  const isSel = k === value;
-                  const isToday = k === today;
-                  const disabled = k > maxDate;
-                  return (
-                    <View key={k} style={{ width: `${100 / 7}%`, aspectRatio: 1, padding: 2 }}>
-                      <Pressable
-                        onPress={() => commit(k)}
-                        disabled={disabled}
-                        style={{
-                          flex: 1,
-                          borderRadius: RADIUS.md,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          backgroundColor: isSel ? colors.em : 'transparent',
-                          borderWidth: isToday && !isSel ? 1 : 0,
-                          borderColor: colors.emLine,
-                          opacity: disabled ? 0.25 : 1,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 12.5, // own geometry: day number in a fixed 1/7 cell
-                            fontWeight: isSel || isToday ? '800' : '600',
-                            fontFamily: isSel || isToday ? fonts.extrabold : fonts.semibold,
-                            color: isSel ? '#000' : isToday ? colors.em : colors.text,
-                          }}
-                        >
-                          {d}
-                        </Text>
-                      </Pressable>
-                    </View>
-                  );
-                })}
-              </View>
+              {calendar}
             </Pressable>
           </Pressable>
         </Modal>

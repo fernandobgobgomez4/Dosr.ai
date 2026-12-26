@@ -23,7 +23,10 @@ ok('a new split saved on a Tuesday starts today', weekStrip(withSplit(plan({ spl
 ok('the same split with new days keeps its place', weekStrip(withSplit(plan({ lastDone: 'upper' }), 'ul', [F, T, F, T, F, F, F]), tue)[1], 'lower');
 const pushed = plan({ split: 'ppl', lastDone: 'push', lastWorkout: { date: '2026-12-21', day: 'push', lifts: [], done: [] } });
 ok('split changed after today\'s workout: today keeps it, tomorrow starts the new split', weekStrip(withSplit(pushed, 'ul', [T, T, F, T, T, F, F]), mon).slice(0, 4), ['push', 'upper', 'rest', 'lower']);
-ok('no lift days picked, nothing lifted: no plan of theirs', noLiftPlan(plan({ daysChosen: undefined }), false, 0), true);
-ok('one lift logged, a split saved or a live workout: a plan', [noLiftPlan(plan({ daysChosen: undefined }), false, 1), noLiftPlan(plan({}), false, 0), noLiftPlan(plan({ daysChosen: undefined }), true, 0)], [false, false, false]);
+const given = (p: Partial<GymPlan> = {}) => plan({ split: 'ppl', days: [T, T, T, F, T, T, T], daysChosen: undefined, ...p });
+ok('no lift days picked: no plan of theirs', noLiftPlan(given(), false), true);
+ok('a split saved, a live or finished workout, or a day they changed: a plan', [noLiftPlan(plan({}), false), noLiftPlan(given(), true), noLiftPlan(given({ lastDone: 'push' }), false), noLiftPlan(given({ lifts: { push: [] } }), false)], [false, false, false, false]);
+ok('only told us they lift at home: still no plan', noLiftPlan(given({ split: 'home', lifts: { home: [] } }), false), true);
+ok('saved in 1.0.7, before days were flagged: a plan', [noLiftPlan(given({ split: 'ul', days: [T, T, F, T, T, F, F] }), false), noLiftPlan(given({ split: 'ul' }), false), noLiftPlan(given({ split: 'home', days: [T, F, T, F, T, F, F] }), false), noLiftPlan(given({ pending: { split: 'ul', days: [T, T, F, T, T, F, F] } }), false)], [false, false, false, false]);
 ok('empty custom split', weekStrip(plan({ split: 'custom', custom: [] }), mon), Array(7).fill('rest'));
 if (failed) throw new Error(`${failed} failed`);

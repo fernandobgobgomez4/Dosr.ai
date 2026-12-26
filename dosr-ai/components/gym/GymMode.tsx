@@ -56,6 +56,7 @@ import { GymLoader, LoaderNote, goStepFor } from './GymLoader';
 import { roundWeight } from '../../lib/plates';
 import { InSheet } from './InSheet';
 import { CardioSheet } from '../lifts/CardioSheet';
+import { EquipFilter } from '../lifts/EquipFilter';
 
 import { canUndoSet, REPS_MAX, SETS_MAX, UNDO_SET_MS, useGymActions } from './useGymActions';
 import { NumberDial } from './NumberDial';
@@ -720,23 +721,24 @@ function SwapSheet({ w, enter, onClose, onPickOwn }: { w: GymWorkout; enter: boo
 /** Search every lift: swap the one on screen, or add to today. */
 /** onCardio (D19): a Cardio row on top that opens the cardio logger. Cardio stays out of the lift list itself:
  *  it is minutes, not sets, so it can't run as a Gym Mode lift. */
-export function LiftPickerList({ exclude, prefer, like, actionLabel, onPick, onCardio }: { exclude: string[]; prefer?: string; /** The lift being swapped out: the same kind (another Row, another Press) comes first. */ like?: string; actionLabel: string; onPick: (ex: LiftExercise) => void; onCardio?: () => void }) {
+export function LiftPickerList({ exclude, prefer, like, actionLabel, onPick, onCardio, filters }: { /** The equipment row, as One lift > Change has it (E3). */ filters?: boolean; exclude: string[]; prefer?: string; /** The lift being swapped out: the same kind (another Row, another Press) comes first. */ like?: string; actionLabel: string; onPick: (ex: LiftExercise) => void; onCardio?: () => void }) {
   const { colors } = useTheme();
   const { customExercises } = useGymSetup();
   const { liftSessions } = useLiftSessions();
   const { all } = useGymActions();
   const [q, setQ] = useState('');
+  const [equip, setEquip] = useState('all');
   const logged = useMemo(() => new Set(liftSessions.map((s) => s.exerciseId)), [liftSessions]);
   const list = useMemo(() => {
     const n = q.trim().toLowerCase();
     const kind = like?.replace(/ \(.*\)$/, '').split(' ').pop()?.toLowerCase();
     const same = (e: LiftExercise) => Number(!!kind && e.muscle === prefer && e.l.toLowerCase().includes(kind));
     return all
-      .filter((e) => !exclude.includes(e.id) && e.muscle !== 'Cardio' && (!n || e.l.toLowerCase().includes(n) || e.muscle.toLowerCase().includes(n)))
+      .filter((e) => !exclude.includes(e.id) && e.muscle !== 'Cardio' && (equip === 'all' || e.equip === equip) && (!n || e.l.toLowerCase().includes(n) || e.muscle.toLowerCase().includes(n)))
       .sort((a, b) => same(b) - same(a) || Number(b.muscle === prefer) - Number(a.muscle === prefer) || Number(logged.has(b.id)) - Number(logged.has(a.id)) || a.l.localeCompare(b.l))
       .slice(0, 30);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, exclude, prefer, like, logged, customExercises]);
+  }, [q, equip, exclude, prefer, like, logged, customExercises]);
   return (
     <>
       <AppTextInput
@@ -747,6 +749,7 @@ export function LiftPickerList({ exclude, prefer, like, actionLabel, onPick, onC
         returnKeyType="search"
         style={{ height: 44, borderRadius: RADIUS.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, color: colors.white, paddingHorizontal: SPACE.lg, fontSize: SIZE.md, fontFamily: fonts.medium }}
       />
+      {filters && <EquipFilter value={equip} onChange={setEquip} />}
       {onCardio && (!q.trim() || CARDIO_WORDS.some((x) => x.startsWith(q.trim().toLowerCase()))) && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight list row */, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, backgroundColor: colors.card }}>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -766,7 +769,7 @@ export function LiftPickerList({ exclude, prefer, like, actionLabel, onPick, onC
             <Btn label={actionLabel} size="sm" onPress={() => onPick(e)} />
           </View>
         ))}
-        {!list.length && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ padding: SPACE.lg, fontSize: SIZE.sm, color: colors.mutedHi }}>No lift by that name.</Text>}
+        {!list.length && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ padding: SPACE.lg, fontSize: SIZE.sm, color: colors.mutedHi }}>{filters ? 'No lifts match.' : 'No lift by that name.'}</Text>}
       </View>
     </>
   );
@@ -826,7 +829,8 @@ function PlanSheet({ w, hidden, enter, onClose, onEnd, onAdd, onSplit }: { w: Gy
 // add and live-workout rules as the stepper rows Gym Mode's Plan keeps.
 /** quad: the Hand's K card. One line a lift (grip, name, sets × reps); tapped, it opens in place to pick sets and reps. */
 export type QuadPlan = { open: string | null; setOpen: (k: string | null) => void; done: (id: string) => boolean; onSwap: (index: number) => void };
-export function PlanEditor({ day, live, onAdd, onSplit, table, quad }: { day: DayKey; live?: GymWorkout | null; onAdd: () => void; onSplit?: () => void; table?: boolean; quad?: QuadPlan }) {
+/** onSwap (E3, the K card's edit view): order, swap, add and remove only. Sets and reps are changed by tapping a lift in the day view. */
+export function PlanEditor({ day, live, onAdd, onSplit, table, quad, onSwap }: { day: DayKey; live?: GymWorkout | null; onAdd: () => void; onSplit?: () => void; table?: boolean; quad?: QuadPlan; onSwap?: (index: number) => void }) {
   const { colors, accentKey } = useTheme();
   const lift = partColors(accentKey).lift;
   const { gymPlan } = useGymSetup();
@@ -981,6 +985,25 @@ export function PlanEditor({ day, live, onAdd, onSplit, table, quad }: { day: Da
                 <NumBox v={r.reps} on={on('reps')} lift={lift} disabled={finished} label={`${name}: ${r.reps} reps. Change`} onPress={() => setFocus({ key: rowKey, what: 'reps' })} />
                 {removable ? (
                   <Pressable onPress={() => { haptic('tick'); removeLift(k, day); }} hitSlop={10} accessibilityLabel={`Remove ${name}`} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name="x" size={13} color={colors.mutedHi} strokeWidth={2.4} />
+                  </Pressable>
+                ) : (
+                  <View style={{ width: 28 }} />
+                )}
+              </DragRow>
+            );
+          }
+          if (onSwap) {
+            return (
+              <DragRow key={rowKey} active={drag?.from === k} shift={shift} dy={dy} dragH={dragH} settling={settling} onLayoutH={(h) => { heightsJs.current[k] = h; heights.value = heightsJs.current.slice(0, rows.length); }} style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.sm, paddingRight: SPACE.sm, paddingLeft: SPACE.xs, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border, backgroundColor: drag?.from === k ? colors.cardHi : colors.card }}>
+                {grip}
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.ink }}>{name}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{r.sets} × {r.reps}</Text>
+                </View>
+                <Btn label="Swap" size="sm" onPress={() => onSwap(k)} />
+                {removable ? (
+                  <Pressable onPress={() => { haptic('tick'); removeLift(k, day); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${name}`} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
                     <Icon name="x" size={13} color={colors.mutedHi} strokeWidth={2.4} />
                   </Pressable>
                 ) : (

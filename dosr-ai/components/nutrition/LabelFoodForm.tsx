@@ -23,7 +23,7 @@ const cleanText = (v: string, max: number) =>
 const num = (v: string) => decimalInput(v).slice(0, 6);
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
-export function LabelFoodForm({ code, onBack, onSave }: { code: string; onBack: () => void; onSave: (food: Food) => void }) {
+export function LabelFoodForm({ code, onBack, onSave, bare }: { code: string; onBack?: () => void; onSave: (food: Food) => void; /** The card it sits in has the title and the way back. */ bare?: boolean }) {
   const k = useKit();
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('');
@@ -74,13 +74,13 @@ export function LabelFoodForm({ code, onBack, onSave }: { code: string; onBack: 
 
   return (
     <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
-        <IconBtn name="chevL" label="Back to the scanner" onPress={onBack} iconSize={16} />
+      {bare ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
+        <IconBtn name="chevL" label="Back to the scanner" onPress={() => onBack?.()} iconSize={16} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: SIZE.xl, ...BOLD, color: k.white, letterSpacing: -0.6 }}>Add it from the label</Text>
           <Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>barcode {code} · next scan finds it</Text>
         </View>
-      </View>
+      </View>}
       <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.text }}>Copy the Nutrition Facts panel, per serving. You only do this once for this package.</Text>
 
       <Input label="Name" value={name} onChangeText={(v) => setName(cleanText(v, 40))} maxLength={40} placeholder="Chocolate protein bar" error={tried && name.trim().length < 2 ? 'Give it a name' : undefined} />

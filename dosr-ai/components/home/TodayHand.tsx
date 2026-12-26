@@ -735,7 +735,7 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
                 {his && <KumaHead {...spot} happy={kuma.happy} onPress={() => rowRef.current?.measureInWindow((x, y, rw) => {
                   const cx = x + (rw - (2 * w + gap)) / 2 + (i % 2) * (w + gap);
                   const cy = y + padTop + Math.floor(i / 2) * (h + rowGap);
-                  kuma.onPress({ x: side > 0 ? cx + w - 8 : cx - 48, y: cy + h * 0.16, w: 56, h: 72, grid, c: i % 2, r: Math.floor(i / 2), top: y + padTop });
+                  kuma.onPress({ x: side > 0 ? cx + w - 8 : cx - 48, y: cy + h * 0.09, w: 56, h: h * 0.6, grid, c: i % 2, r: Math.floor(i / 2), top: y + padTop });
                 })} />}
                 <KumaTipOr on={his} lean={lean} side={side}>{cell}</KumaTipOr>
                 {his && <KumaPaw {...spot} />}

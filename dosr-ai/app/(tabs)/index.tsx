@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import type { CoachContext } from '../../lib/coachReply';
 import { Pressable } from '../../components/Pressable';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -26,7 +27,7 @@ import { bestRun } from '../../lib/habit';
 import { haptic, hapticRhythm } from '../../lib/haptics';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
-import { KUMA_LANE } from '../../components/Panda';
+import { KUMA_LANE, reactionSteps, usePanda } from '../../components/Panda';
 import { kumaScrolled } from '../../lib/kumaTuck';
 import { isTourEventsActive } from '../../lib/tourEvents';
 import {
@@ -75,9 +76,8 @@ import { HandNudges } from '../../components/home/HandNudges';
 import { HandTeach } from '../../components/home/HandTeach';
 import { plateOf } from '../../components/home/HandFaces';
 import { KumaCard, type KumaAsk } from '../../components/home/KumaCard';
-import { kumaRoom } from '../../components/home/KumaLean';
+import { kumaRoom, useKumaCard } from '../../components/home/KumaLean';
 import { setKumaLeans, useMascot } from '../../components/Mascot';
-import { reactionSteps, usePanda } from '../../components/Panda';
 import { NextUpCard, type NextUp } from '../../components/home/NextUpCard';
 import { TodayPlan } from '../../components/home/TodayPlan';
 import { LiftLogSheet, currentMeal } from '../../components/home/HandSheets';
@@ -96,7 +96,6 @@ import { fmt as fmtWater, toUnit as waterUnit, useWater } from '../../lib/water'
 import { timeLabel, useNutrition, mealLogged } from '../../lib/nutritionPlan';
 import { planNext } from '../../lib/nextLift';
 import { LIFT_EXERCISES } from '../../lib/lifts';
-import { routeFor } from '../../lib/liftLoaders';
 import { HowOftenSheet, firstUnscheduled, freqId, withFreq } from '../../components/stacks/HowOften';
 import { track } from '../../lib/analytics';
 import { Btn, inkOn } from '../../components/nutrition/kit';
@@ -129,7 +128,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const { doses, removeDose, setSiteLogs } = useDoses();
   const { protocols, customCompounds, updateProtocol } = useStack();
-  const { customExercises, machineSetups, gymPlan } = useGymSetup();
+  const { customExercises, gymPlan } = useGymSetup();
   const { unitSystem, hydrated: dataReady } = usePrefs();
   const { liftSessions, setLiftSessions } = useLiftSessions();
   const recordDose = useRecordDose();
@@ -608,9 +607,9 @@ export default function HomeScreen() {
     homeSheetOpen.current = showLog || !!playing || liftOne || bpOpen || !!feelFor;
   }, [protocols, showLog, playing, liftOne, bpOpen, feelFor]);
   const gymDay = useGymToday();
-  // They told us "no lift days yet" and never lifted: no plan is pinned on them. The K card is a plain
-  // "Log lift" with nothing to finish, as Your plan said, until they log one or set up a split.
-  const noLiftPlan = noPlanYet(gymPlan, gymDay.live, liftSessions.length);
+  // They never picked lift days: no plan is pinned on them. The K card is a plain
+  // "Log lift" with nothing to finish, as Your plan said, until they set up a split.
+  const noLiftPlan = noPlanYet(gymPlan, gymDay.live);
   const gymToday = noLiftPlan ? { ...gymDay, day: null, rest: false, lifts: [], doneIds: [] } : gymDay;
   const endNow = () => {
     setPlaying(null);
@@ -642,7 +641,7 @@ export default function HomeScreen() {
     if (isTourEventsActive()) return;
     // No plan: straight to one lift, the same card and the same first lift as on Your plan.
     if (key === 'lift' && noLiftPlan) {
-      setLiftOneId(firstPlanLift(gymPlan));
+      setLiftOneId((liftSessions.length ? liftPick?.id : null) ?? firstPlanLift(gymPlan));
       setLiftOne(true);
     }
     setPlaying(key);
@@ -767,9 +766,10 @@ export default function HomeScreen() {
       onTap: () => (gymToday.live ? openGym() : play('lift')),
       onHold: () => router.push('/more/training' as never),
     });
-  } else if (inFirstWeek) {
-    // No plan day to serve: the K card still shows in week 1, with nothing to finish.
-    handParts.push({ key: 'lift', label: 'Lift', n: 0, goal: 0, pips: 1, filled: 0, onTap: () => play('lift'), onHold: () => router.push('/more/training' as never) });
+  } else if (inFirstWeek || (noLiftPlan && showsLift)) {
+    // No plan day to serve: the K card still shows, with nothing to finish. A lift logged today fills it.
+    const did = liftedToday ? 1 : 0;
+    handParts.push({ key: 'lift', label: 'Lift', n: did, goal: did, pips: 1, filled: did, onTap: () => play('lift'), onHold: () => router.push('/more/training' as never) });
   }
 
   // Royal hands, remembered per day for the week row under the Hand.
@@ -801,7 +801,6 @@ export default function HomeScreen() {
   const planFirstLast = planFirstId
     ? liftSessions.filter((x) => x.exerciseId === planFirstId && x.sets.length).sort((a, b) => b.date.localeCompare(a.date))[0]?.sets.reduce((b, x) => (x.weight > b.weight ? x : b))
     : undefined;
-  const liftLiftId = liftPick && routeFor(liftPick, machineSetups[liftPick.id]?.loader).loader !== 'assisted' ? liftPick.id : undefined;
 
   // Next up: a due dose always wins; otherwise the part you're furthest behind on.
   const handColor = handColors(accentKey);
@@ -852,7 +851,7 @@ export default function HomeScreen() {
       sub: last ? `Last time ${last.weight > 0 ? `${Math.round(isImperial ? last.weight * 2.20462 : last.weight)} ${isImperial ? 'lb' : 'kg'}` : 'body'} × ${last.reps}` : 'First time on this one',
       count: `${gymToday.doneIds.length}/${gymToday.lifts.length}`, cta: 'Log lift', onPress: () => playFrom('lift'),
     };
-  } else if (showsLift && !gymToday.lifts.length) {
+  } else if (showsLift && !gymToday.lifts.length && !liftSessions.length) {
     nextUp = { kicker: 'Next up · Lift', color: handColor.lift, key: 'lift', title: 'Log your first lift', sub: 'Your split builds itself from what you log', cta: 'Log a lift', onPress: () => playFrom('lift') };
   } else {
     nextUp = {
@@ -1043,8 +1042,12 @@ export default function HomeScreen() {
   // always something real. A tap on the line opens that card; a tap on him opens his own.
   const panda = usePanda();
   const { bubble: kumaSays } = useMascot();
-  const kumaKey: HandKey | null = nextUp.key ?? handParts[0]?.key ?? null;
   const { width: winW } = useWindowDimensions();
+  // He moves from card to card at random. Before the very first log he stays at the one to log, so nothing
+  // pulls a new user away from it.
+  const kumaFocused = useIsFocused();
+  const kumaHold = inFirstWeek && !firstLogDone ? firstKey : null;
+  const kumaKey = useKumaCard(handParts.map((p) => p.key), kumaHold, kumaFocused && !playing && !kumaRect && !showLog);
   const leans = profileReady && !!kumaKey && !gymToday.live && !tutorialActive && handParts.length > 1 && kumaRoom(winW, Math.min(132, Math.floor((winW - 2 * SPACE.lg - SPACE.lg) / 2)), SPACE.lg);
   useEffect(() => {
     setKumaLeans(leans);
@@ -1059,14 +1062,17 @@ export default function HomeScreen() {
     const t = setTimeout(reactDone, ms + 60);
     return () => clearTimeout(t);
   }, [leans, reacting, reactDone]);
-  const liftSame = nextUp.key === 'lift' && planFirstId ? lastTop(liftSessions, planFirstId, todayStr) : undefined;
+  const liftSame = planFirstId ? lastTop(liftSessions, planFirstId, todayStr) : undefined;
   const sameW = liftSame && liftSame.top.weight > 0 ? `${roundWeight(isImperial ? liftSame.top.weight * 2.20462 : liftSame.top.weight, isImperial ? 'lb' : 'kg')} ${isImperial ? 'lb' : 'kg'}` : null;
-  const kumaLine = !leans ? null
-    : kumaSays && panda?.playing ? kumaSays.text
-    : nextUp.key === 'lift' ? (sameW ? `${sameW} last time. Same again?` : 'Any lift counts. Log one?')
-    : nextUp.key === 'food' ? (nextMeal && firstLogDone ? `What's for ${nextMeal.label.toLowerCase()}?` : 'What did you eat today?')
-    : nextUp.key === 'water' ? `${fmtWater(Math.max(0, water.goalOz - water.totalOz), water.plan.units)} to go. Take a sip?`
-    : null; // a dose, or nothing left: the headline already says it
+  // One line for the card he's at, always from your day.
+  const kumaPart = handParts.find((p) => p.key === kumaKey);
+  const partDone = !!kumaPart && (kumaPart.done ?? (kumaPart.goal > 0 && kumaPart.n >= kumaPart.goal));
+  const kumaLine = !leans || !kumaPart ? null
+    : kumaSays ? kumaSays.text
+    : kumaKey === 'dose' ? (next ? `${next.compound} is next.` : partDone ? 'All doses done. Nice.' : noStack ? "Let's set up your first stack." : 'No dose due today.')
+    : kumaKey === 'lift' ? (partDone ? 'Lift logged. Strong.' : liftRest ? 'Rest day. That counts too.' : sameW ? `${sameW} last time. Same again?` : 'Any lift counts. Log one?')
+    : kumaKey === 'food' ? (partDone ? 'Every meal logged. Nice.' : nextMeal && firstLogDone ? `What's for ${nextMeal.label.toLowerCase()}?` : 'What did you eat today?')
+    : partDone ? 'Water goal hit. Nice.' : `${fmtWater(Math.max(0, water.goalOz - water.totalOz), water.plan.units)} to go. Take a sip?`;
   // His three answers from your own log, short and with something to do. Anything typed goes to the coach.
   const left = { cal: Math.round(targets.cal - eaten.cal), p: Math.round(targets.p - eaten.p) };
   const bestFood = (() => {
@@ -1201,8 +1207,8 @@ export default function HomeScreen() {
             {dayName} · {greeting.toLowerCase()}
           </Text>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-            onPress={kumaLine && nextUp.key && !playing ? () => playFrom(nextUp.key!) : undefined}
-            accessibilityRole={kumaLine && nextUp.key ? 'button' : 'header'}
+            onPress={kumaLine && kumaKey && !playing && !kumaSays ? () => playFrom(kumaKey) : undefined}
+            accessibilityRole={kumaLine ? 'button' : 'header'}
             style={{ paddingRight: leans && playing && reacting ? 112 /* own geometry: Kuma stands there while he reacts */ : 0, fontSize: leans && playing && reacting ? SIZE.lg : SIZE.xl, lineHeight: leans && playing && reacting ? 21 : 26, fontFamily: fonts.extrabold, color: colors.em, letterSpacing: -0.66, marginTop: SPACE.xs }}
           >
             {kumaLine ?? (firstLogMoment ? "Let's get your first log in." : line)}
@@ -1328,20 +1334,17 @@ export default function HomeScreen() {
       {playing === 'water' && <WaterLite onClose={endPlay} above={playedCard} pour={waterPour} />}
       {playing === 'food' && <QuickLogSheet onClose={endPlay} above={playedCard} />}
       {playing === 'lift' && !liftOne && (
-        <GymStartSheet above={playedCard} onClose={endPlay} onLogOne={() => { setLiftOneId(liftLiftId ?? null); setLiftOne(true); }} />
+        <GymStartSheet above={playedCard} onClose={endPlay} oneLift={liftPick?.id} />
       )}
-      {/* One lift logger (12-06): compact on Home, "More" opens the full sheet in place; Change stays on this lift. */}
-      {playing === 'lift' && liftOne && liftOneId && (
+      {/* No lift plan yet: the card is one lift straight away. With a plan, One lift is a view inside GymStartSheet. */}
+      {playing === 'lift' && liftOne && (
         <LiftLogSheet
           compact
-          startExerciseId={liftOneId}
+          startExerciseId={liftOneId ?? undefined}
           subtitle={gymToday.day ? `${planDayName(gymPlan, gymToday.day)} day · one quick lift` : undefined}
           onClose={() => quadClose(() => { setLiftOne(false); endNow(); })}
           above={playedCard}
         />
-      )}
-      {playing === 'lift' && liftOne && !liftOneId && (
-        <LiftLogSheet startExerciseId={planFirst?.id ?? firstLift?.ex.id} onClose={() => { setLiftOne(false); endPlay(); }} />
       )}
 
       {showLog && (
