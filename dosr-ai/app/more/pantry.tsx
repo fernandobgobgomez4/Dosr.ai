@@ -289,7 +289,7 @@ export default function PantryScreen() {
         <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.sm }}>
           {[
             { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ShutterLoader size={16} /> : <FrameIcon color={k.white} />, on: () => foodAi.ask(() => void snapKitchen()) },
-          ].map((b) => (
+          ].filter(() => foodAi.available).map((b) => (
             <View key={b.l} style={{ flex: 1 }}>
               <Btn label={b.l} onPress={b.on} size="xl" left={b.icon} style={{ height: 52 }} disabled={snap === 'busy'} />
               <Tag text="Pro" style={{ position: 'absolute', top: -9, right: 10, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm }} />

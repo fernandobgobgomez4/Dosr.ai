@@ -220,6 +220,7 @@ export default function PlanWeekScreen() {
       router.push({ pathname: '/more/nutrition-onboarding', params: { then: 'plan' } });
       return;
     }
+    if ((only || how === 'build') && foodAi.needsAccount()) return; // before the paywall: Pro can't fix this one
     if (!isPro) return void presentPaywall();
     const days = (only ? [only] : sorted).map((d) => dayCtx(d));
     if (!days.length) return;

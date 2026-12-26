@@ -27,7 +27,6 @@ const KEYS = [
   'profile',
   'onboardingDraft',
   'onboardingRun',
-  'foodAiConsent', // a yes on the first food log, before the account: the next person is asked themselves (D7)
 ];
 
 export function forgetSignedOutPlan() {
