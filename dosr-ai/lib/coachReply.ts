@@ -296,5 +296,5 @@ export function buildCoachReply(text: string, ctx: CoachContext): string {
   const weightPart = latestWeightKg
     ? `latest weight ${wDisp(latestWeightKg)} ${wUnit}`
     : 'no weights yet';
-  return `I can pull from your real data — doses, weights, stacks, lifts, nutrition logs — and give you specific answers. Try asking about your streak, weight trend, today's macros, or a specific compound's timing. Right now: ${totalDoses} dose${totalDoses === 1 ? '' : 's'} logged, ${myStacks.length} stack${myStacks.length === 1 ? '' : 's'} active, ${weightPart}.`;
+  return `Ask me about your streak, weight trend, today's macros or a compound's timing. Right now: ${totalDoses} dose${totalDoses === 1 ? '' : 's'} logged, ${myStacks.length} stack${myStacks.length === 1 ? '' : 's'} active, ${weightPart}.`;
 }

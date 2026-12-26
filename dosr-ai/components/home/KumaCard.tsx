@@ -148,7 +148,7 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
     >
       <Stage
         art={outfitArt(shown, 'proud') ?? PANDA_IMG.proud}
-        small={view === 'answer' || chat.consentNeeded}
+        height={chat.consentNeeded ? (short ? 88 : 150) : view === 'answer' ? (short ? 132 : 176) : undefined}
         cheer={cheer}
         thinking={view === 'answer' && said === null}
         onSuits={view === 'ask' && !chat.consentNeeded ? () => { haptic('tick'); setSel(closet.wearing); setView('suits'); } : undefined}
@@ -160,7 +160,7 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: KUMA_COLOR }}>{saidQ}</Text>
           {said === null ? <Dots /> : (
             <Animated.View entering={FadeIn.duration(MOTION.duration.base)}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityLiveRegion="polite" style={{ fontSize: SIZE.lg, lineHeight: 25, fontFamily: fonts.semibold, color: colors.ink }}>{said}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityLiveRegion="polite" style={{ fontSize: said.length > 140 ? SIZE.md : SIZE.lg, lineHeight: said.length > 140 ? 22 : 25, fontFamily: fonts.semibold, color: colors.ink }}>{said}</Text>
               {live && reply && (
                 <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.sm, marginTop: SPACE.sm }}>
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, lineHeight: 17, fontFamily: fonts.regular, color: colors.mutedHi }}>
@@ -246,7 +246,7 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
 
 /** Kuma on his stage: his name huge behind him, his own floor shadow. He jumps in, lands with a squash, breathes,
  *  and hops when he answers, changes suit or gets poked. The stage takes whatever height the card has left. */
-function Stage({ art, small, cheer, thinking, onSuits, onClose }: { art: number; small: boolean; cheer: number; thinking: boolean; onSuits?: () => void; onClose: () => void }) {
+function Stage({ art, height, cheer, thinking, onSuits, onClose }: { art: number; /** Set = a small stage above the words; none = all the room the card has. */ height?: number; cheer: number; thinking: boolean; onSuits?: () => void; onClose: () => void }) {
   const calm = useCalmMotion();
   const [box, setBox] = useState({ w: 0, h: 0 });
   const size = Math.round(Math.min(box.h * 0.9, box.w * 0.86, 300));
@@ -288,9 +288,9 @@ function Stage({ art, small, cheer, thinking, onSuits, onClose }: { art: number;
     <Animated.View
       layout={calm ? undefined : LinearTransition.duration(MOTION.duration.base)}
       onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-      style={[{ marginHorizontal: -SPACE.xs, marginTop: SPACE.xs, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: KUMA_STAGE.bg, alignItems: 'center', justifyContent: 'flex-end' }, small ? { height: 176 } : { flex: 1, minHeight: 184 }]}
+      style={[{ marginHorizontal: -SPACE.xs, marginTop: SPACE.xs, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: KUMA_STAGE.bg, alignItems: 'center', justifyContent: 'flex-end' }, height ? { height } : { flex: 1, minHeight: 184 }]}
     >
-      <Animated.View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={[{ position: 'absolute', left: 0, right: 0, top: box.h * (small ? 0.12 : 0.17), alignItems: 'center' }, name]}>
+      <Animated.View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={[{ position: 'absolute', left: 0, right: 0, top: box.h * (height ? 0.12 : 0.17), alignItems: 'center' }, name]}>
         <Text allowFontScaling={false} style={{ fontSize: box.w * 0.305, lineHeight: box.w * 0.34, letterSpacing: -box.w * 0.012, marginLeft: -box.w * 0.012, fontFamily: fonts.extrabold, color: KUMA_STAGE.word }}>KUMA</Text>
       </Animated.View>
       {size > 0 && (

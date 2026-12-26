@@ -43,11 +43,29 @@ const main = async () => {
     chat.dismiss('A', 'page');
     is('Not now, then a stray I Agree: nothing is sent', [await chat.accept('A', how('page')), p.asked.length], ['ignored', 0]);
     await chat.send('A', 'one', false, how('card'));
-    is('another screen can\'t answer for it', [await chat.accept('A', how('page')), p.asked.length], ['ignored', 0]);
     is('I Agree sends the message that waited', [await chat.accept('A', how('card')), p.asked.map((a) => a.text)], ['sent', ['one']]);
     await tick();
     is('it shows once, answered', texts('A'), ['Hey', 'one', 're one']);
     is('nothing waits any more', chat.state('A').waiting, {});
+    // Two screens open, both asked: agreeing on one settles it for both.
+    await chat.send('A', 'old', false, how('card'));
+    await chat.send('A', 'two', false, how('page'));
+    is('agreed on the page: the card stops asking, its message isn\'t sent', [await chat.accept('A', how('page')), chat.state('A').waiting, p.asked.map((a) => a.text)], ['sent', {}, ['one', 'two']]);
+    await tick();
+    await chat.send('A', 'held', false, how('card'));
+    is('a send with consent closes that screen\'s old question', [await chat.send('A', 'three', true, how('card')), chat.state('A').waiting], ['sent', {}]);
+    await tick();
+    // I Agree while another screen's reply is on its way: it goes right after, never lost.
+    await chat.send('A', 'waited', false, how('card'));
+    p.slow = true;
+    await chat.send('A', 'busy', true, how('page', { isPro: true }));
+    const agreed = chat.accept('A', how('card', { isPro: true }));
+    await tick();
+    is('it waits for the reply', p.asked[p.asked.length - 1].text, 'busy');
+    p.slow = false; p.answer?.();
+    is('then it is sent', [await agreed, p.asked[p.asked.length - 1].text, chat.state('A').waiting], ['sent', 'waited', {}]);
+    await tick();
+    is('all of it in order', texts('A').slice(-4), ['busy', 're busy', 'waited', 're waited']);
     is('empty text', await chat.send('A', '  ', true, how('page')), 'ignored');
   }
   // ── The daily limit ──
@@ -82,7 +100,10 @@ const main = async () => {
     is('sent', await first, 'sent');
     is('both screens hear it', [page > 0, page === card, chat.state('A').thinking], [true, true, true]);
     is('the last 20 turns go along, without this one', [p.asked[0].history.length, p.asked[0].history[19].content], [20, 't99']);
+    const both: unknown[] = [];
+    chat.subscribe('A', () => void both.push([texts('A').length, chat.state('A').thinking]));
     p.answer?.(); await tick();
+    is('the reply and the end of "thinking" arrive together', both, [[102, false]]);
     is('answered on top of the old history', [texts('A').length, texts('A').slice(-2), chat.state('A').thinking], [102, ['q', 're q'], false]);
     is('the last 100 are saved', [disk('aiCoach:A').length, disk('aiCoach:A')[99].text], [100, 're q']);
     chat.remove('A', chat.state('A').messages[101].id);
