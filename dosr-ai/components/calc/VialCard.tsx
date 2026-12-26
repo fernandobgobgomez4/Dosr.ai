@@ -247,7 +247,7 @@ function SyringeRow({ syr, ml, open, onPress }: { syr: SyringePick; ml: number; 
       </View>
       <View style={{ gap: SPACE.sm }}>
         <Small>Each small line is worth</Small>
-        <Pick options={marks.map((m) => ({ id: String(m), label: markName(s, m) }))} value={String(s.step)} onChange={(m) => syr.setStep(Number(m))} />
+        <Pick options={marks.map((m) => ({ id: String(m), label: s.perMl ? `${m} ${m > 1 ? 'units' : 'unit'}` : `${m} mL` }))} value={String(s.step)} onChange={(m) => syr.setStep(Number(m))} />
       </View>
       {s.dif ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.semibold, color: colors.amber }}>U-40 marks are not U-100 marks. Match the syringe in your hand.</Text> : null}
     </Row>
