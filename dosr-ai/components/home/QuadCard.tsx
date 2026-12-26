@@ -133,7 +133,8 @@ function Stage({ above, overlay, onBack, children }: { above?: React.ReactNode; 
 
 type Frame = { x: number; y: number; W: number; H: number; gap: number };
 const FrameCtx = React.createContext<Frame | null>(null);
-/** Home's room, measured before any card opens, so a card never waits a frame to learn it. */
+/** Home's room, measured on each tap: the logger's own layer starts from it, so it never waits a frame. Not on
+ *  layout, when Home is still rising in (ScreenArrival) and everything sits 10 pt low. */
 let homeFrame: Frame | null = null;
 function measureFrame(node: View | null, then: (f: Frame) => void) {
   node?.measureInWindow((x, y, W, H) => {
@@ -166,7 +167,7 @@ function Host({ children, overlay, start }: { children: React.ReactNode; overlay
 }
 
 /** The one card shape both the ghost and the real card draw, so one can take over from the other unseen. */
-function useShell({ rect, frame, H, typing, p, ready }: { rect?: CardRect; frame: Frame | null; H: number; typing: boolean; p: SharedValue<number>; ready: boolean }) {
+function useShell({ rect, frame, H, typing, p, ready, taken }: { rect?: CardRect; frame: Frame | null; H: number; typing: boolean; p: SharedValue<number>; ready: boolean; /** Taking over from the ghost: unseen until its first frame is where the ghost is. */ taken?: boolean }) {
   const insets = useSafeAreaInsets();
   const W = frame?.W ?? 390;
   const r = rect && frame ? { ...rect, x: rect.x - frame.x, y: rect.y - frame.y } : undefined;
@@ -190,12 +191,12 @@ function useShell({ rect, frame, H, typing, p, ready }: { rect?: CardRect; frame
     const v = p.value;
     const k = interpolate(v, [0, 1], [sx, 1]);
     return {
-      opacity: ready ? 1 : 0,
+      opacity: ready && !(taken && quadIn.value === 0) ? 1 : 0,
       borderRadius: interpolate(v, [0, 1], [cardR, RADIUS.sheet], Extrapolation.CLAMP) / Math.min(1, k),
       borderWidth: 1.5 / Math.min(1, k),
       transform: [{ translateX: interpolate(v, [0, 1], [tx, 0]) }, { translateY: interpolate(v, [0, 1], [ty, 0]) }, { rotate: `${interpolate(v, [0, 1], [rot, 0], Extrapolation.CLAMP)}deg` }, { scaleX: k }, { scaleY: interpolate(v, [0, 1], [sy, 1]) }],
     };
-  }, [ready, sx, sy, tx, ty, cardR, rot]);
+  }, [ready, taken, sx, sy, tx, ty, cardR, rot]);
   return { T, r, sx, sy, over, shell };
 }
 
@@ -211,9 +212,12 @@ function CardFace({ part, r, sx, sy }: { part: HandPart; r: CardRect; sx: number
 type Ghost = { part: HandPart; rect: CardRect };
 let ghost: Ghost | null = null;
 let ghostSet: ((g: Ghost | null) => void) | null = null;
+let ghostHost: View | null = null;
 let ghostTimer: ReturnType<typeof setTimeout> | null = null;
 /** Nobody took over (a tap that opened nothing): the card goes back to its place. */
 const GHOST_MS = 1500;
+/** Both are drawn this long as one takes over. */
+const HANDOVER_MS = 60;
 const dropGhost = () => {
   if (ghostTimer) clearTimeout(ghostTimer);
   ghostTimer = null;
@@ -223,19 +227,28 @@ const dropGhost = () => {
 /** A card was tapped: it starts growing now, and `then` (which builds its logger) runs once that is on screen. */
 export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
   if (ghost) return; // the second tap of a double tap
-  if (!ghostSet || !homeFrame) return then();
-  ghost = { part, rect };
-  ghostSet(ghost);
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (!ghost) return;
-    ghostTimer = setTimeout(() => {
-      if (!ghost) return;
-      quadP.value = 0;
-      quadKey.value = '';
+  if (!ghostSet || !ghostHost) return then();
+  const g = { part, rect };
+  ghost = g;
+  measureFrame(ghostHost, (f) => {
+    if (ghost !== g) return;
+    if (!ghostSet || !f.W || !f.H) {
       dropGhost();
-    }, GHOST_MS);
-    then();
-  }));
+      return then();
+    }
+    homeFrame = f;
+    ghostSet(g);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (ghost !== g) return;
+      ghostTimer = setTimeout(() => {
+        if (ghost !== g) return;
+        quadP.value = 0;
+        quadKey.value = '';
+        dropGhost();
+      }, GHOST_MS);
+      then();
+    }));
+  });
 }
 
 /** Lives on Home, under the loggers: it knows the room there is and draws the first frames of a tap. */
@@ -245,14 +258,21 @@ export function QuadGhost() {
   const [g, setG] = useState<Ghost | null>(null);
   useLayoutEffect(() => {
     ghostSet = reduced ? null : setG;
+    ghostHost = ref.current;
     return () => {
       ghostSet = null;
+      ghostHost = null;
+      // Left Home before the logger took over: the card is back in its place.
+      if (ghost && !live) {
+        quadP.value = 0;
+        quadKey.value = '';
+      }
       dropGhost();
       setG(null);
     };
   }, [reduced]);
   return (
-    <View ref={ref} collapsable={false} pointerEvents={g ? 'auto' : 'none'} style={StyleSheet.absoluteFill} onLayout={() => measureFrame(ref.current, (f) => { homeFrame = f; })}>
+    <View ref={ref} collapsable={false} pointerEvents={g ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>
       {g && homeFrame ? <GhostCard {...g} frame={homeFrame} /> : null}
     </View>
   );
@@ -297,10 +317,10 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
   const own = useSharedValue(0);
   const p = inline ? quadP : own;
 
-  const ready = !!frame;
-  const { T, r, sx, sy, over, shell } = useShell({ rect: first?.rect, frame, H: room || frame?.H || 760, typing, p, ready });
   // The ghost is already on its way: this card takes over its motion.
   const [taken] = useState(!!inline && !!ghost);
+  const ready = !!frame;
+  const { T, r, sx, sy, over, shell } = useShell({ rect: first?.rect, frame, H: room || frame?.H || 760, typing, p, ready, taken });
   const [resumed] = useState(!!inline && settledOpen); // a logger swapped inside an open card: no second entrance
 
   const askRef = useRef(onClose);
@@ -366,9 +386,12 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
       kumaHold(true);
       settledOpen = true;
       quadIn.value = withTiming(1, { duration: MOTION.duration.fast });
-      // The same shape is drawn on top by now, so it leaves unseen.
-      requestAnimationFrame(dropGhost);
-      return;
+      // The same shape is drawn on top by then, so it leaves unseen.
+      const t = setTimeout(dropGhost, HANDOVER_MS);
+      return () => {
+        clearTimeout(t);
+        dropGhost();
+      };
     }
     quadIn.value = resumed ? 1 : withTiming(1, { duration: MOTION.duration.fast });
     quadCell.value = { c: first?.rect.c ?? 0, r: first?.rect.r ?? 0 };
