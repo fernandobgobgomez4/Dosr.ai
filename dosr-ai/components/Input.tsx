@@ -238,7 +238,7 @@ const s = StyleSheet.create({
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: SPACE.sm },
   count: { fontFamily: fonts.mono, fontSize: 10.5 }, // own geometry: counter inside the field row
   box: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, minHeight: 48 },
-  inner: { flex: 1, borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 0, borderRadius: 0 },
+  inner: { flex: 1, minWidth: 0, borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 0, borderRadius: 0 },
   unit: { fontFamily: fonts.mono, fontSize: 12 }, // own geometry: unit inside the field box
   clear: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });
