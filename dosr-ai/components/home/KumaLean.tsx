@@ -22,8 +22,8 @@ const LOOKS = {
   b: { art: require('../../assets/mascot/lean-flex.png'), ar: 274 / 287, tall: 1.56, x: 0.08, y: 0.31, tilt: 35 },
   c: WAVE,
   // Whole body, doing what the card is for (build 55). They stand straighter, so less of him is behind the card.
-  sip: { art: require('../../assets/mascot/lean-sip.png'), ar: 257 / 295, tall: 1.86, x: 0.4, y: 0.4, tilt: 7 },
-  eat: { art: require('../../assets/mascot/lean-eat.png'), ar: 252 / 265, tall: 1.62, x: 0.42, y: 0.44, tilt: 7 },
+  sip: { art: require('../../assets/mascot/lean-sip.png'), ar: 257 / 295, tall: 1.8, x: 0.34, y: 0.4, tilt: 7 },
+  eat: { art: require('../../assets/mascot/lean-eat.png'), ar: 252 / 265, tall: 1.62, x: 0.4, y: 0.44, tilt: 7 },
   proud: { art: require('../../assets/mascot/lean-proud.png'), ar: 248 / 295, tall: 1.86, x: 0.38, y: 0.4, tilt: 9 },
   belly: { art: require('../../assets/mascot/lean-belly.png'), ar: 266 / 295, tall: 1.86, x: 0.38, y: 0.4, tilt: 9 },
   shrug: { art: require('../../assets/mascot/lean-shrug.png'), ar: 263 / 295, tall: 1.86, x: 0.38, y: 0.4, tilt: 7 },
@@ -32,7 +32,7 @@ type Look = keyof typeof LOOKS;
 /** What he does at each card, in turn: something of that card's own first. */
 const AT: Record<HandKey, Look[]> = { dose: ['proud', 'c', 'shrug'], lift: ['b', 'proud', 'c'], food: ['eat', 'belly', 'c'], water: ['sip', 'c', 'belly'] };
 /** He pushes the Hand this far over as he comes out, so there's room for all of him. */
-export const KUMA_SHOVE = 22;
+export const KUMA_SHOVE = 32;
 /** In a suit he's one drawing per suit, so the turn shows in how he leans: rocking, sneaking, or standing taller. */
 const SUIT_TILT: Partial<Record<Look, number>> = { a: 12, b: 7, c: 9 };
 const suitPose = (art: number, look: Look): Pose => ({ art, ar: 333 / 400, tall: 1.8, x: 0.38, y: 0.38, tilt: SUIT_TILT[look] ?? 9 });

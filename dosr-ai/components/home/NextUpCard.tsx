@@ -119,6 +119,21 @@ export function NextUpCard({
         </View>
       );
     }
+    if (LOOK === 'A' && !guide) {
+      return (
+        <View style={[styles.card, box]}>
+          {top}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginTop: SPACE.sm }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: SIZE.xl, lineHeight: 27, fontFamily: fonts.extrabold, letterSpacing: -0.6, color: colors.ink }}>{item.title.split(' · ').pop()}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.medium, color: colors.mutedHi, marginTop: SPACE.xs }}>{item.sub ?? item.title.split(' · ')[0]}</Text>
+            </View>
+            {go}
+          </View>
+          {children}
+        </View>
+      );
+    }
     return (
       <View style={[styles.card, box]}>
         {top}

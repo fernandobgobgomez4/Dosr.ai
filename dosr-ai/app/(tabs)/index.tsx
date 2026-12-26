@@ -1168,6 +1168,7 @@ export default function HomeScreen() {
     measureTargets();
   }, [measureTargets, protocols, doses]);
 
+  const heroLine = kumaLine ?? (firstLogMoment ? "Let's get your first log in." : line);
   return (
     // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
     // Obsidian backdrop sits over it, outside the ScrollView, so it never scrolls or re-renders with it.
@@ -1224,9 +1225,9 @@ export default function HomeScreen() {
             // One line, whatever card he's at, so the Hand never moves.
             {...(kumaLine && !kumaSays ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.75 } : null)}
             accessibilityRole={lineTap ? undefined : 'header'}
-            style={{ paddingRight: leans && playing && reacting ? 112 /* own geometry: Kuma stands there while he reacts */ : 0, fontSize: leans && playing && reacting ? SIZE.lg : SIZE.xxl, lineHeight: leans && playing && reacting ? 21 : 33, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.66, marginTop: SPACE.xs }}
+            style={{ paddingRight: leans && playing && reacting ? 112 /* own geometry: Kuma stands there while he reacts */ : 0, fontSize: leans && playing && reacting ? SIZE.lg : heroLine.length > 24 ? SIZE.xl : SIZE.xxl, lineHeight: leans && playing && reacting ? 21 : 33, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.66, marginTop: SPACE.xs }}
           >
-            {kumaLine ?? (firstLogMoment ? "Let's get your first log in." : line)}
+            {heroLine}
           </Text>
           </Pressable>
           {/* "Set how often" rides on Next up's link (E8; the guide's step 2 in week 1): asked once, never twice. */}
