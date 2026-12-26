@@ -79,7 +79,7 @@ function Side({ gain, r, label, w, h, now, wide, unit }: { gain: Gain; r: Read |
           </View>
         )}
       </View>
-      <View style={wide ? { position: 'absolute', left: SPACE.lg, top: 0, bottom: bar ? undefined : 0, paddingTop: bar ? SPACE.md : 0, justifyContent: 'center' } : { paddingTop: SPACE.lg, paddingHorizontal: SPACE.sm, alignItems: 'center' }}>
+      <View style={wide ? { position: 'absolute', left: SPACE.lg, maxWidth: bar ? w * 0.39 : w * 0.46, top: 0, bottom: bar ? undefined : 0, paddingTop: bar ? SPACE.md : 0, justifyContent: 'center' } : { paddingTop: SPACE.lg, paddingHorizontal: SPACE.sm, alignItems: 'center' }}>
         <Text {...cap} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: now && !ghost ? c : T.mutedHi }}>{label}</Text>
         {!ghost && (
           <Text {...BIG} numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? SIZE.display : 32 /* own geometry: the pair's number */, lineHeight: wide ? 48 : 42, fontFamily: fonts.extrabold, letterSpacing: -1.2, color: now ? T.ink : T.text, ...tnum }}>
