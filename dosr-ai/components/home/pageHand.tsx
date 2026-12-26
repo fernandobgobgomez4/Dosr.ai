@@ -31,7 +31,7 @@ export function usePageHand(cards: PageCard[]) {
           dealt
           onPlayRect={(_, rect, then) => {
             quadFlush();
-            if (instead) then();
+            if (instead) instead();
             else quadTap({ ...face, onTap: noop, onHold: noop }, rect, () => setAt({ key, rect }));
             return true;
           }}

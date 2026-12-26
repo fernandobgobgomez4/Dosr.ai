@@ -1,11 +1,10 @@
-// The Lifts page top (12-26): the K card from Home, and the day it opens on beside it. A tap on either opens the
-// same lift logger, in place. It took over from the big K panel (D6 K1) and the Log a lift / Log cardio buttons:
+// The Lifts page top (12-26): the K card from Home, and the day it opens on beside it. The card opens the lift
+// logger in place; a lift opens it to start on that one. It took over from the big K panel (D6 K1) and the Log a lift / Log cardio buttons:
 // all of that is inside the card.
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
-import { fromCard } from '../home/TodayHand';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partColors, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { useGymSetup, useLiftSessions, usePrefs } from '../../lib/AppDataContext';
@@ -17,7 +16,7 @@ import { localDateStr } from '../../lib/dates';
 
 const SHOWN = 5;
 
-export function LiftTop({ card, g }: { card: React.ReactNode; g: ReturnType<typeof useGymToday> }) {
+export function LiftTop({ card, g, onPick }: { card: React.ReactNode; onPick: (id: string) => void; g: ReturnType<typeof useGymToday> }) {
   'use no memo'; // partColors reads the live theme, which the compiler can't see: cached, it kept Dark's colour on Paper
   const { colors, accentKey } = useTheme();
   const color = partColors(accentKey).lift;
@@ -35,30 +34,24 @@ export function LiftTop({ card, g }: { card: React.ReactNode; g: ReturnType<type
   return (
     <View style={{ flexDirection: 'row', gap: SPACE.lg }}>
       {card}
-      <Pressable
-        onPress={() => fromCard('lift', () => {})}
-        feel="dim"
-        accessibilityRole="button"
-        accessibilityLabel={`${g.rest ? `Rest day, next ${day}` : day}: ${g.lifts.map(nameOf).join(', ')}. Open`}
-        style={{ flex: 1, minWidth: 0, justifyContent: 'center', gap: SPACE.xs, paddingTop: SPACE.sm }}
-      >
+      <View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.kicker, { color, marginBottom: SPACE.xs }]}>{g.rest ? `Rest · next ${day}` : day}</Text>
         {g.lifts.slice(0, SHOWN).map((id, i) => {
           const done = g.doneIds.includes(id);
           const p = planned.find((x) => x.exerciseId === id);
           const lead = id === next;
           return (
-            <View key={`${id}${i}`}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 22 }}>
+            <Pressable key={`${id}${i}`} onPress={() => onPick(id)} feel="dim" hitSlop={{ top: 4, bottom: 4 }} accessibilityRole="button" accessibilityLabel={`${nameOf(id)}${p ? `, ${p.sets} sets of ${p.reps}` : ''}${done ? ', done' : ''}`} style={{ minHeight: 36, justifyContent: 'center' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flex: 1, fontSize: lead ? SIZE.md : SIZE.sm, fontFamily: lead ? fonts.extrabold : fonts.semibold, color: lead ? colors.ink : colors.mutedHi }}>{nameOf(id)}</Text>
                 {done ? <Icon name="check" size={13} color={color} strokeWidth={3} /> : p ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, color: lead ? colors.ink : colors.mutedHi }}>{p.sets}×{p.reps}</Text> : null}
               </View>
               {lead && lastLine ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{lastLine}</Text> : null}
-            </View>
+            </Pressable>
           );
         })}
         {more > 0 ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.semibold, color: colors.mutedHi }}>+{more} more</Text> : null}
-      </Pressable>
+      </View>
     </View>
   );
 }

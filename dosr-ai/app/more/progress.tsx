@@ -36,7 +36,9 @@ import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
 import { ThisWeekHero, TrackedPreviewCard } from '../../components/lifts/LiftsOverview';
 import { LiftTop } from '../../components/lifts/LiftTop';
 import { useGymToday } from '../../components/gym/GymMode';
-import { liftAsks, liftFace } from '../../components/home/handParts';
+import { liftAsks, liftFace, oneLift } from '../../components/home/handParts';
+import { fromCard } from '../../components/home/TodayHand';
+import { useGymActions } from '../../components/gym/useGymActions';
 import { usePageHand } from '../../components/home/pageHand';
 import { openGym } from '../../lib/gymSession';
 import { useProfile } from '../../lib/profile';
@@ -344,7 +346,14 @@ export function ProgressScreen() {
   const today = useToday();
   const [profile] = useProfile();
   const page = usePageHand([{ ...liftFace(gym, liftSessions, today, { asks: liftAsks(gym, profile.focus, liftSessions) }), instead: gym.live ? openGym : undefined }]);
-  const firstOne = gym.lifts.find((id) => !gym.doneIds.includes(id));
+  const { jumpTo } = useGymActions();
+  // A lift tapped beside the card (E13): Start opens on it, on the day shown here; mid-workout it jumps there.
+  const [focus, setFocus] = useState<string>();
+  const pickLift = (id: string) => {
+    if (jumpTo(id)) return;
+    setFocus(id);
+    fromCard('lift', () => {});
+  };
 
   const isImperial = unitSystem === 'imperial';
   const toDisplay = (kg: number) => (isImperial ? kgToLb(kg) : kg);
@@ -427,9 +436,9 @@ export function ProgressScreen() {
           {(
             <>
               {/* The K card, as on Home: a tap opens the lift logger in place (12-26). */}
-              <LiftTop card={page.hand('lift')} g={gym} />
+              <LiftTop card={page.hand('lift')} g={gym} onPick={pickLift} />
 
-              {/* This week (under Log a lift since K1): volume, the training calendar, streak, latest PR */}
+              {/* This week (under the K card): volume, the training calendar, streak, latest PR */}
               <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)}>
                 <ThisWeekHero
                   sessions={liftSessions}
@@ -626,7 +635,7 @@ export function ProgressScreen() {
       )}
     </SafeAreaView>
     {page.ghost}
-    {page.open === 'lift' && <GymStartSheet above={page.above()} onClose={() => page.close()} oneLift={firstOne} />}
+    {page.open === 'lift' && <GymStartSheet above={page.above()} onClose={() => page.close(() => setFocus(undefined))} focus={focus} forDay={focus ? gym.day : undefined} oneLift={oneLift(gym, liftSessions, allLiftExercises, today)?.id} />}
     </View>
   );
 }

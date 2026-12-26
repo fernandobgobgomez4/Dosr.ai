@@ -74,7 +74,7 @@ import { nowHHMM } from '../../components/TimePickerField';
 import { PlayedCard, TodayHand, fromCard, handColors, type CardRect, type HandKey, type HandLit, type HandPart } from '../../components/home/TodayHand';
 import { HandNudges } from '../../components/home/HandNudges';
 import { HandTeach } from '../../components/home/HandTeach';
-import { foodFace, liftAsks, liftFace, waterFace } from '../../components/home/handParts';
+import { foodFace, liftAsks, liftFace, oneLift, waterFace } from '../../components/home/handParts';
 import { KumaCard, type KumaAsk } from '../../components/home/KumaCard';
 import { kumaRoom, useKumaCard } from '../../components/home/KumaLean';
 import { setKumaLeans, useKumaGift, useMascot } from '../../components/Mascot';
@@ -93,7 +93,6 @@ import { flushPersistentWrites, usePersistentState } from '../../lib/storage';
 import { scopedKey, useLocalUserId } from '../../lib/localUserId';
 import { fmt as fmtWater, useWater } from '../../lib/water';
 import { timeLabel, useNutrition, mealLogged } from '../../lib/nutritionPlan';
-import { planNext } from '../../lib/nextLift';
 import { LIFT_EXERCISES } from '../../lib/lifts';
 import { HowOftenSheet, firstUnscheduled, freqId, withFreq } from '../../components/stacks/HowOften';
 import { track } from '../../lib/analytics';
@@ -586,12 +585,7 @@ export default function HomeScreen() {
   // The Water sheet's pour (M2, 12-03): the sheet's bar and the played J card above it share it.
   const waterPour = usePour(water.totalOz);
   const { meals, eaten, targets, hasTargets, findFood, addFood, removeLog } = useNutrition();
-  const liftPlan = useMemo(
-    () => planNext(liftSessions, [...LIFT_EXERCISES, ...customExercises], todayStr),
-    [liftSessions, customExercises, todayStr],
-  );
   const showsLift = liftSessions.length > 0 || profile.focus.includes('lift') || inFirstWeek;
-  const firstLift = liftPlan?.lifts.find((l) => !l.doneToday);
   const [playing, setPlaying] = useState<HandKey | null>(null);
   // Kuma's own card (12-26): it grows from his spot beside the card he's holding.
   const { weights } = useBodyLogs();
@@ -762,7 +756,7 @@ export default function HomeScreen() {
   const planFirst = planFirstId ? [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === planFirstId) : undefined;
   // The lift the K card's sheet shows (today's plan) is the one "Log one lift" opens, so it counts
   // on the card (audit 11-18 #5); from the starter, the lift their history says comes next.
-  const liftPick = (gymToday.starter ? firstLift?.ex : null) ?? planFirst ?? firstLift?.ex ?? liftPlan?.lifts[0]?.ex;
+  const liftPick = oneLift(gymToday, liftSessions, [...LIFT_EXERCISES, ...customExercises], todayStr);
   const planFirstLast = planFirstId
     ? liftSessions.filter((x) => x.exerciseId === planFirstId && x.sets.length).sort((a, b) => b.date.localeCompare(a.date))[0]?.sets.reduce((b, x) => (x.weight > b.weight ? x : b))
     : undefined;
@@ -817,7 +811,7 @@ export default function HomeScreen() {
       count: `${gymToday.doneIds.length}/${gymToday.lifts.length}`, cta: 'Log lift', onPress: () => playFrom('lift'),
     };
   } else if (showsLift && !gymToday.lifts.length && !liftSessions.length) {
-    nextUp = { kicker: 'Next up · Lift', color: handColor.lift, key: 'lift', title: 'Log your first lift', sub: 'Your split builds itself from what you log', cta: 'Log a lift', onPress: () => playFrom('lift') };
+    nextUp = { kicker: 'Next up · Lift', color: handColor.lift, key: 'lift', title: 'Log your first lift', sub: 'Any lift you did today', cta: 'Log a lift', onPress: () => playFrom('lift') };
   } else {
     nextUp = {
       kicker: 'All in', color: colors.em,

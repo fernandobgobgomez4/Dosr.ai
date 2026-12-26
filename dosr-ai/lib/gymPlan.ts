@@ -297,6 +297,13 @@ export function weekStrip(plan: GymPlan, date: Date = new Date(), live?: DayKey 
   return days.map((d, i) => (!d ? 'rest' : i === w && played ? played : seq[(((first + on.indexOf(i) - anchor) % seq.length) + seq.length) % seq.length]));
 }
 
+/** The K card's count, [done, out of]. On the starter any lift today turns the card over, whichever it was, and
+ *  logging more only counts up. `asks`: without it an empty card has nothing to finish (goal 0). */
+export function liftCount({ starter, live, done, total, lifted, asks }: { starter: boolean; live: boolean; done: number; total: number; lifted: boolean; asks: boolean }): [number, number] {
+  if (starter && lifted && !live) return [Math.max(1, done), Math.max(1, done)];
+  return [done, !total ? (lifted ? 1 : 0) : asks || done ? total : 0];
+}
+
 /** The plan with a split saved from Edit split (the sheet's review shows this same plan, so they agree). */
 export function withSplit(plan: GymPlan, split: SplitKey, days: boolean[]): GymPlan {
   return { ...plan, split, days, daysChosen: true, starter: false, lastDone: plan.split === split ? plan.lastDone : null, pending: null, updatedAt: new Date().toISOString() };

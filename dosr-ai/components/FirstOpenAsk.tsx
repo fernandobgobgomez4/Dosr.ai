@@ -73,8 +73,8 @@ export function FirstOpenAsk({ ask }: { ask: Ask }) {
     // A plan nobody has chosen yet (onboarding's seed) is rebuilt for where they lift; a chosen one only learns the level.
     const days = gymPlan.days.map((on, i) => (on ? i : -1)).filter((d) => d >= 0);
     // Days they never picked stay unpicked: the default six are not saved as their choice (E2).
-    // The starter stays a starter, made from what they own at home, even once trained.
-    if ((isUntouched(gymPlan) || isStarter(gymPlan)) && where === 'home')
+    // The starter stays a starter, made from what they own at home, even once trained. One they edited is left alone.
+    if ((isUntouched(gymPlan) || (isStarter(gymPlan) && !Object.keys(gymPlan.lifts).length)) && where === 'home')
       setGymPlan((g) => {
         const home = planFromAnswers(days, 'home', gear, level ?? undefined);
         if (isStarter(g)) return { ...g, split: home.split, lifts: home.lifts, level: level ?? g.level, lastDone: null, starter: true, updatedAt: new Date().toISOString() };

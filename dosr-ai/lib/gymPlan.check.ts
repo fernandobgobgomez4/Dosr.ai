@@ -1,5 +1,5 @@
 // The week strip agrees with Home (E1, 12-26): run with `npx sucrase-node lib/gymPlan.check.ts`.
-import { canReseed, dayName, defaultPlan, isStarter, liftsFor, nextDay, planFromAnswers, revivePlan, splitName, starterRests, weekStrip, withSplit, withStarter, type GymPlan } from './gymPlan';
+import { canReseed, dayName, defaultPlan, isStarter, liftCount, liftsFor, nextDay, planFromAnswers, revivePlan, splitName, starterRests, weekStrip, withSplit, withStarter, type GymPlan } from './gymPlan';
 import { LIFT_EXERCISES } from './lifts';
 let failed = 0;
 const ok = (name: string, got: unknown, want: unknown) => { const g = JSON.stringify(got), w = JSON.stringify(want); console.log(`${g === w ? 'ok  ' : 'FAIL'} ${name} ${g === w ? '' : `(got ${g}, want ${w})`}`); if (g !== w) failed++; };
@@ -48,4 +48,8 @@ const most = ['squat', 'bench', 'row'];
 ok('trained yesterday: rest today, on again tomorrow', [starterRests(gym, did(most, '2026-12-21'), mon), starterRests(gym, did(most, '2026-12-21'), tue), starterRests(gym, did(most, '2026-12-21'), wed)], [false, true, false]);
 ok('one lift yesterday is no reason to rest', starterRests(gym, did(['squat'], '2026-12-21'), tue), false);
 ok('their own split keeps its own rest days', starterRests(plan({}), did(['bench', 'row', 'ohp', 'latpull', 'hammer'], '2026-12-21'), tue), false);
+const count = (done: number, over = {}) => liftCount({ starter: true, live: false, done, total: 5, lifted: true, asks: true, ...over });
+ok('starter: a curl, then bench, then row: turned over once, never back', [count(0), count(1), count(2)], [[1, 1], [1, 1], [2, 2]]);
+ok('starter: nothing logged, or in Gym Mode, counts the day', [count(0, { lifted: false }), count(1, { live: true }), count(0, { lifted: false, asks: false })], [[0, 5], [1, 5], [0, 0]]);
+ok('their own split counts its own lifts', [count(1, { starter: false }), count(0, { starter: false })], [[1, 5], [0, 5]]);
 if (failed) throw new Error(`${failed} failed`);

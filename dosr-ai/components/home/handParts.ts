@@ -3,7 +3,9 @@
 import type { HandPart } from './TodayHand';
 import type { useGymToday } from '../gym/GymMode';
 import { cardioMinutesOn } from '../../lib/cardio';
-import type { LiftSession } from '../../lib/lifts';
+import { liftCount } from '../../lib/gymPlan';
+import type { LiftExercise, LiftSession } from '../../lib/lifts';
+import { planNext } from '../../lib/nextLift';
 import { mealLogged, type MealState } from '../../lib/nutritionPlan';
 import { toUnit } from '../../lib/water';
 import { plateOf } from './HandFaces';
@@ -18,16 +20,22 @@ export const liftAsks = (g: GymDay, focus: string[], sessions: LiftSession[]) =>
 /** `asks`: the card has something to finish (liftAsks). Without it the card is
  *  there to tap, and a log fills it: goal 0, like the Ace on a rest day, neither counts nor blocks a royal hand. */
 export function liftFace(g: GymDay, sessions: LiftSession[], today: string, { asks, rest = g.rest }: { asks: boolean; rest?: boolean }): Face {
-  const n = g.doneIds.length;
   const lifted = sessions.some((x) => x.date === today && !x.cardio);
   const cardio = cardioMinutesOn(sessions, today) > 0;
   const card = (label: string, done: number, goal: number): Face => ({ key: 'lift', label, n: done, goal, pips: Math.max(1, Math.min(goal, 8)), filled: Math.min(done, 8), live: g.live });
   // A rest day (an off weekday in their plan) reads "Rest"; a tap still opens it. A lift or cardio logged on it
   // fills it, so no log leaves the card empty (D19).
   if (rest) return lifted ? card('Lift', 1, 1) : cardio ? card('Cardio', 1, 1) : card('Rest', 0, 0);
-  // The starter isn't their list: a lift of their own fills the card, as does any lift when it isn't asking.
-  if (g.starter && lifted && !g.live && !g.endedToday && (!asks || !n)) return card('Lift', 1, 1);
-  return card('Lift', n, !g.lifts.length ? (lifted ? 1 : 0) : asks || n ? g.lifts.length : 0);
+  return card('Lift', ...liftCount({ starter: g.starter, live: g.live, done: g.doneIds.length, total: g.lifts.length, lifted, asks }));
+}
+
+/** The lift "One lift" opens on: the day's next one. The starter isn't their list, so there their own history goes first. */
+export function oneLift(g: GymDay, sessions: LiftSession[], all: LiftExercise[], today: string): LiftExercise | undefined {
+  const plan = planNext(sessions, all, today);
+  const theirs = plan?.lifts.find((l) => !l.doneToday)?.ex;
+  const id = g.lifts.find((x) => !g.doneIds.includes(x));
+  const planned = id ? all.find((e) => e.id === id) : undefined;
+  return (g.starter ? theirs : undefined) ?? planned ?? theirs ?? plan?.lifts[0]?.ex;
 }
 
 /** Meals logged over meals today. The plate fills by macros, only on THEIR targets. */

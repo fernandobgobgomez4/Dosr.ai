@@ -14,7 +14,7 @@ import { haptic } from '../../lib/haptics';
 import { useGymSetup } from '../../lib/AppDataContext';
 import { DAY_SHORT, dayName, isStarter, liftsFor, nextDay, splitName, weekStrip, type DayKey } from '../../lib/gymPlan';
 import { openGym, useGymSelector, useGymWorkout, type GymState } from '../../lib/gymSession';
-import { LiftPickerList, PlanEditor } from './GymMode';
+import { LiftPickerList, PlanEditor, useGymToday } from './GymMode';
 import { SplitSetupSheet } from './SplitSetup';
 import { useGymActions } from './useGymActions';
 import { useToday } from '../../lib/useToday';
@@ -57,7 +57,8 @@ export function GymModeCard() {
   const editDay: DayKey | null = selDay !== 'rest' ? selDay : null;
   const sets = plan.reduce((t, p) => t + p.sets, 0);
   const dayTitle = selDay === 'rest' ? 'Rest day' : `${dayName(gymPlan, selDay)} day`;
-  const dayWhen = starter || sel === todayIdx ? `Today · ${DN[todayIdx]}` : DN[sel];
+  const gymToday = useGymToday();
+  const dayWhen = starter && gymToday.rest ? 'Rest today · next' : starter || sel === todayIdx ? `Today · ${DN[todayIdx]}` : DN[sel];
   // Today's workout is done: the button offers the next one in order, not the same day again (E2).
   const doneToday = !liveDay && !starter && sel === todayIdx && gymPlan.lastWorkout?.date === today && gymPlan.lastWorkout.day === selDay;
   const startDay = doneToday && next ? next : selDay;

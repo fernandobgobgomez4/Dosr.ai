@@ -13,7 +13,8 @@ export type Plan = {
   lifts: { ex: LiftExercise; last?: { weight: number; reps: number }; sets: number; doneToday: boolean }[];
 };
 
-export function planNext(sessions: LiftSession[], all: LiftExercise[], today: string): Plan | null {
+export function planNext(logged: LiftSession[], all: LiftExercise[], today: string): Plan | null {
+  const sessions = logged.filter((s) => !s.cardio); // a walk isn't a lift day
   if (!sessions.length) return null;
   const exOf = (id: string) => all.find((e) => e.id === id);
   const byDay = new Map<string, LiftSession[]>();

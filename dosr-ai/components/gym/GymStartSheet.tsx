@@ -128,7 +128,7 @@ function GymStartSheetInner({ above, onClose, oneLift, focus, forDay }: { above?
           <Btn kind="primary" size="xl" label="Done" onPress={() => { haptic('light'); setOpenLift(null); }} />
         ) : (
           <>
-            <Btn kind="primary" size="xl" label="Start" style={{ height: 56 }} onPress={() => { onClose(); start(day, lead); }} />
+            <Btn kind="primary" size="xl" label={lead ? `Start with ${nameOf(lead)}` : 'Start'} style={{ height: 56 }} onPress={() => { onClose(); start(day, lead); }} />
             <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
               <Btn label="One lift" size="md" flex={1} onPress={() => setView('one')} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} />
               <Btn label="Cardio" size="md" flex={1} onPress={() => setView('cardio')} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} />
