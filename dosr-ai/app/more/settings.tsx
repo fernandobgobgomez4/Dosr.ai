@@ -260,7 +260,7 @@ export default function SettingsScreen() {
                 setWaterPlan((p) => ({ ...p, units: metric ? 'oz' : 'ml' }));
               }}
             />
-            <SettingTile icon="contrast" label="Look" value={themeKey === 'dark' ? 'Dark' : THEMES[themeKey].name} onPress={() => pickTheme(PICKABLE_THEMES[(PICKABLE_THEMES.indexOf(themeKey) + 1) % PICKABLE_THEMES.length])} />
+            <SettingTile icon="contrast" label="Look" pro={entitlementsKnown && !isPro} value={themeKey === 'dark' ? 'Dark' : THEMES[themeKey].name} onPress={() => pickTheme(PICKABLE_THEMES[(PICKABLE_THEMES.indexOf(themeKey) + 1) % PICKABLE_THEMES.length])} />
             <SettingTile icon="activity" label="Level" value={LEVELS.find((l) => l.id === gymPlan.level)?.l ?? 'Pick one'} open={panel === 'level'} onPress={() => toggle('level')} />
           </TileRow>
           {panel === 'level' && (

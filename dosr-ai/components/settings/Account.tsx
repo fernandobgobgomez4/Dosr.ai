@@ -46,6 +46,7 @@ import type { BPEntry } from '../../lib/bloodPressure';
 import type { BodyMeasures } from '../../lib/progress/checkins';
 import type { CheckIn } from '../../lib/progress/score';
 import type { Vial } from '../../lib/vials';
+import type { Mix } from '../../lib/vialShelf';
 import { DEFAULT_PLAN, NUTRITION_PLAN_KEY, dayTargets, type NutritionPlan } from '../../lib/nutritionPlan';
 import { EMPTY_PROFILE, type Profile as OnboardingProfile } from '../../lib/profile';
 import { EMPTY_KITCHEN, KITCHEN_KEY, type Kitchen } from '../../lib/kitchen';
@@ -238,7 +239,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
   // lib/bloodPressure, lib/progress/checkins and lib/useVials.
   const readOwn = <T,>(key: string, initial: T) => readPersistentValue<T>(scopedKey(key, exportUserId), initial);
 
-  const { isPro, presentPaywall } = useRevenueCat();
+  const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
   const [, setPendingSignupUserId] = usePendingSignupUserId();
   const [, setPendingEmail] = usePendingEmail();
 
@@ -281,7 +282,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
     setExportBusy(true);
     try {
       haptic('medium');
-      const [waterPlan, waterDay, waterHistory, aasPhase, nutritionPlan, onboardingProfile, kitchen, siteRotation, bpEntries, checkins, bodyMeasures, vials] = await Promise.all([
+      const [waterPlan, waterDay, waterHistory, aasPhase, nutritionPlan, onboardingProfile, kitchen, siteRotation, bpEntries, checkins, bodyMeasures, vials, mixes] = await Promise.all([
         readOwn<WaterPlan | null>(WATER_KEYS.plan, null),
         readOwn<WaterDay>(WATER_KEYS.day, EMPTY_WATER_DAY),
         readOwn<WaterHistory>(WATER_KEYS.history, {}),
@@ -294,6 +295,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
         readOwn<CheckIn[]>('checkins', []),
         readOwn<BodyMeasures>('bodyMeasures', {}),
         readOwn<Vial[]>('vials', []),
+        readOwn<Mix[]>('reconPresets', []),
       ]);
       const payload = {
         // v2 (C9 #8): every pillar, not just doses and lifts.
@@ -305,6 +307,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
         stacks: protocols ?? [],
         customCompounds: customCompounds ?? [],
         vials: vials ?? [],
+        savedMixes: mixes ?? [],
         siteLogs: siteLogs ?? [],
         symptomEntries: symptomEntries ?? [],
         customSymptoms: customSymptoms ?? [],
@@ -541,7 +544,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
             </View>
           )}
           {accountOpen && <SettingRow title="Privacy policy" onPress={() => { haptic('light'); void Linking.openURL(PRIVACY_URL); }} />}
-          {accountOpen && <SettingRow title="Export my data" value={exportBusy ? 'Preparing…' : undefined} onPress={() => void exportLogsJson()} />}
+          {accountOpen && <SettingRow title="Export my data" value={exportBusy ? 'Preparing…' : entitlementsKnown && !isPro ? 'Pro' : undefined} onPress={() => void exportLogsJson()} />}
           {accountOpen && <SettingRow title="Retake tutorial" onPress={() => tutorial.start()} />}
           {accountOpen && <SettingRow title="Send feedback" onPress={() => void sendFeedback()} />}
           {accountOpen && <SettingRow title="Sign out" danger onPress={() => { haptic('light'); setShowSignOutConfirm(true); }} />}

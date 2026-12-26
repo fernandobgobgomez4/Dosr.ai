@@ -10,7 +10,7 @@ import { useOnAccent } from '../nutrition/kit';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
-import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 
 const DISC = 32; // own geometry: the icon's disc
 const EDGES = 2 * (SPACE.md + 1); // a tile's padding and border, both sides
@@ -20,7 +20,7 @@ export function TileRow({ children }: { children: React.ReactNode }) {
   return <View style={{ flexDirection: 'row', gap: SPACE.sm }}>{children}</View>;
 }
 
-export function SettingTile({ icon, art, label, value, on, open, wide, onPress }: {
+export function SettingTile({ icon, art, label, value, on, open, wide, pro, onPress }: {
   icon: IconName;
   /** Kuma's own face in the disc, in place of the icon. */
   art?: ImageSourcePropType;
@@ -32,6 +32,8 @@ export function SettingTile({ icon, art, label, value, on, open, wide, onPress }
   open?: boolean;
   /** Two tiles wide. */
   wide?: boolean;
+  /** Pro only, and they don't have it: says so before the tap opens the plans. */
+  pro?: boolean;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
@@ -45,8 +47,8 @@ export function SettingTile({ icon, art, label, value, on, open, wide, onPress }
         onPress();
       }}
       accessibilityRole={isSwitch ? 'switch' : 'button'}
-      accessibilityLabel={isSwitch ? label : `${label}, ${value}`}
-      accessibilityHint={opens || isSwitch ? undefined : 'Changes it'}
+      accessibilityLabel={isSwitch ? label : `${label}, ${value}${pro ? ', Pro' : ''}`}
+      accessibilityHint={opens || isSwitch ? undefined : pro ? 'Opens the plans' : 'Changes it'}
       accessibilityState={isSwitch ? { checked: on } : opens ? { expanded: open } : undefined}
       style={{
         flexGrow: wide ? 2 : 1,
@@ -69,9 +71,10 @@ export function SettingTile({ icon, art, label, value, on, open, wide, onPress }
           {art ? <Image source={art} style={{ width: 28, height: 28 }} resizeMode="contain" accessibilityIgnoresInvertColors /> : <Icon name={icon} size={16} color={on ? onAccent : colors.mutedHi} strokeWidth={2} />}
         </View>
         {opens && <Icon name={open ? 'chevD' : 'chevR'} size={13} color={colors.muted} strokeWidth={2} />}
+        {pro ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Pro</Text> : null}
       </View>
       <View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.ink }}>{label}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} adjustsFontSizeToFit style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.ink }}>{label}</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: SIZE.xs, fontFamily: fonts.medium, color: on ? colors.em : colors.mutedHi, marginTop: 2 }}>{value}</Text>
       </View>
     </Pressable>

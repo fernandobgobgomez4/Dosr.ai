@@ -259,25 +259,36 @@ export function withStarter(plan: GymPlan, where?: { trainsAt?: 'gym' | 'home' |
   return { ...plan, split: home ? 'home' : 'fb', lifts: home ? { home: homeDay(where?.gear ?? [], level) } : {}, starter: true };
 }
 
+const sameLifts = (a: PlanLift[], b: PlanLift[]) => a.length === b.length && a.every((r, i) => r.exerciseId === b[i].exerciseId && r.sets === b[i].sets && r.reps === b[i].reps);
+const LEVELS = [undefined, 0, 1, 2] as const;
+const GEAR: HomeGear[][] = [[], ['weights'], ['bar'], ['weights', 'bar']];
+
 /** A new lifting level. A home starter day is rebuilt for it, unless they changed its lifts. What they own
  * is only on the phone, so on a new one it is read back from the day itself. */
 export function withLevel(plan: GymPlan, level: 0 | 1 | 2, gear: HomeGear[]): GymPlan {
-  const key = (rows: PlanLift[]) => rows.map((r) => `${r.exerciseId}/${r.sets}/${r.reps}`).join();
   const now = plan.lifts.home;
-  const sets: HomeGear[][] = gear.length ? [gear] : [[], ['weights'], ['bar'], ['weights', 'bar']];
-  const own = !now ? gear : sets.find((s) => ([undefined, 0, 1, 2] as const).some((l) => key(homeDay(s, l)) === key(now)));
+  const sets = gear.length ? [gear] : GEAR;
+  const own = !now ? gear : sets.find((s) => LEVELS.some((l) => sameLifts(homeDay(s, l), now)));
   const ours = plan.split === 'home' && isStarter(plan) && own;
   return { ...plan, level, ...(ours ? { lifts: { ...plan.lifts, home: homeDay(ours, level) } } : {}) };
 }
 
-/** The starter has no weekdays, and it is the whole body every time: the day after most of it was trained is a rest day. */
+/** The starter has no weekdays, and it is the whole body every time: the day after most of it was trained is a rest day.
+ * A new level or new equipment swaps the lifts, so a day nobody edited is checked as every version of itself. */
 export function starterRests(plan: GymPlan, sessions: LiftSession[], date: Date = new Date()): boolean {
   const day = isStarter(plan) ? nextDay(plan) : null;
   if (!day) return false;
   const before = localDateStr(new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1));
-  const ids = [...new Set(liftsFor(plan, day).map((p) => p.exerciseId))];
-  const did = ids.filter((id) => sessions.some((s) => s.date === before && s.exerciseId === id && s.sets.length > 0));
-  return did.length > 0 && did.length * 2 >= ids.length;
+  const trained = new Set(sessions.filter((s) => s.date === before && s.sets.length > 0).map((s) => s.exerciseId));
+  if (!trained.size) return false;
+  const now = liftsFor(plan, day);
+  const versions = plan.split === 'home' ? GEAR.flatMap((g) => LEVELS.map((l) => homeDay(g, l))) : LEVELS.map((l) => templateFor(day, l));
+  const days = versions.some((v) => sameLifts(v, now)) ? versions : [now];
+  return days.some((rows) => {
+    const ids = [...new Set(rows.map((p) => p.exerciseId))];
+    const did = ids.filter((id) => trained.has(id)).length;
+    return did > 0 && did * 2 >= ids.length;
+  });
 }
 
 /** Today (or `date`) is one of the plan's off weekdays (Fernando 12-03: one rule, so the K card and

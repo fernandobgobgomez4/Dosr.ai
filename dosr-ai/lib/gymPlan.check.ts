@@ -55,6 +55,8 @@ ok('a bar owner who took the row out keeps that day', homeIds(withLevel(noRow, 2
 const homeEdited = { ...homeStart, lifts: { home: [{ exerciseId: 'airsq', sets: 5, reps: 5 }] } };
 ok('a home day they changed, and a split they picked, keep their lifts', [homeIds(withLevel(homeEdited, 2, [])), withLevel(plan({}), 2, []).lifts], [['airsq'], plan({}).lifts]);
 ok('trained yesterday: rest today, on again tomorrow', [starterRests(gym, did(most, '2026-12-21'), mon), starterRests(gym, did(most, '2026-12-21'), tue), starterRests(gym, did(most, '2026-12-21'), wed)], [false, true, false]);
+const homeMost = did(liftsFor(home, 'home').slice(0, 3).map((l) => l.exerciseId), '2026-12-21');
+ok('a new level the day after keeps the rest day, at home and at a gym', [starterRests(home, homeMost, tue), starterRests(withLevel(home, 2, ['weights']), homeMost, tue), starterRests(withLevel(gym, 0, []), did(most, '2026-12-21'), tue), starterRests(withLevel(home, 2, ['weights']), homeMost, mon)], [true, true, true, false]);
 ok('one lift yesterday is no reason to rest', starterRests(gym, did(['squat'], '2026-12-21'), tue), false);
 ok('their own split keeps its own rest days', starterRests(plan({}), did(['bench', 'row', 'ohp', 'latpull', 'hammer'], '2026-12-21'), tue), false);
 const count = (done: number, over = {}) => liftCount({ starter: true, live: false, done, total: 5, lifted: true, asks: true, ...over });

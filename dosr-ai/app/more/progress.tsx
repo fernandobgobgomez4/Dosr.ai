@@ -35,6 +35,7 @@ import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
 import { LiftShelf, TrainingWall } from '../../components/lifts/LiftShelf';
 import { LiftTop } from '../../components/lifts/LiftTop';
+import { FirstDay } from '../../components/lifts/FirstDay';
 import { useGymToday } from '../../components/gym/GymMode';
 import { liftAsks, liftFace, oneLift } from '../../components/home/handParts';
 import { fromCard } from '../../components/home/TodayHand';
@@ -439,6 +440,7 @@ export function ProgressScreen() {
             <>
               {/* The K card, as on Home: a tap opens the lift logger in place (12-26). */}
               <LiftTop card={page.hand('lift')} g={gym} onPick={pickLift} />
+              {liftSessions.length === 0 && <FirstDay g={gym} onPick={pickLift} />}
 
               {liftSessions.length > 0 && (
                 <Animated.View entering={FadeInDown.duration(MOTION.duration.base)} style={{ gap: SPACE.lg, marginTop: SPACE.sm }}>

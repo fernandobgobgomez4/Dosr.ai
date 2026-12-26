@@ -519,6 +519,7 @@ export function QuickLogSheet({
                 {snap === 'busy' ? <ShutterLoader size={16} /> : <SnapIcon color={k.white} />}
               </ModeSquare>
             )}
+            {!foodAi.available && voice.available && <View style={{ width: 54 }} />}
             {voice.available && <VoiceButton listening={voice.listening} onPress={() => (voice.listening ? voice.stop() : void voice.start(text))} />}
             <ModeSquare label="Scan a barcode" onPress={() => openPanel('scan')}>
               <ScanIcon color={k.white} />
