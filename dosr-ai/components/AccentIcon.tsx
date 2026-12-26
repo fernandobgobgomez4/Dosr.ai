@@ -26,6 +26,10 @@ export const ACCENT_ICON: Record<AccentKey, number> = {
   lime: require('../assets/images/app-icons/lime-swatch.png'),
   azure: require('../assets/images/app-icons/azure-swatch.png'),
   coral: require('../assets/images/app-icons/coral-swatch.png'),
+  raspberry: require('../assets/images/app-icons/raspberry-swatch.png'),
+  peach: require('../assets/images/app-icons/peach-swatch.png'),
+  yellow: require('../assets/images/app-icons/yellow-swatch.png'),
+  purple: require('../assets/images/app-icons/purple-swatch.png'),
 };
 
 // The mark alone (no tile, hub cut out), for the floating accent options.
@@ -46,6 +50,10 @@ export const ACCENT_MARK: Record<AccentKey, number> = {
   lime: require('../assets/images/app-icons/lime-mark.png'),
   azure: require('../assets/images/app-icons/azure-mark.png'),
   coral: require('../assets/images/app-icons/coral-mark.png'),
+  raspberry: require('../assets/images/app-icons/raspberry-mark.png'),
+  peach: require('../assets/images/app-icons/peach-mark.png'),
+  yellow: require('../assets/images/app-icons/yellow-mark.png'),
+  purple: require('../assets/images/app-icons/purple-mark.png'),
 };
 
 /** The icon as a tile (rounded dark square). */

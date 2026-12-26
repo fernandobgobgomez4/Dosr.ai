@@ -60,6 +60,11 @@ const CHARACTER: Record<string, Character> = {
   mulberry: { period: 3800, lift: 4, swell: 1.04, easing: EASE_IN_OUT },
   lime: { period: 2400, lift: 3.2, tilt: 4, easing: Easing.inOut(Easing.quad) },
   azure: { period: 2800, lift: 3.4, easing: Easing.inOut(Easing.quad) },
+  // 1.1.2. Raspberry: a warm swell. Peach: slow and soft. Yellow: quick, a small tilt. Purple: a wide drift.
+  raspberry: { period: 3800, lift: 4, swell: 1.04, easing: EASE_IN_OUT },
+  peach: { period: 4400, lift: 4.2, sway: 2.2, easing: EASE_IN_OUT },
+  yellow: { period: 2600, lift: 3.4, tilt: 4, easing: Easing.inOut(Easing.quad) },
+  purple: { period: 5000, lift: 4.5, sway: 3, easing: EASE_IN_OUT },
   coral: { period: 4400, lift: 4.2, sway: 2.2, easing: EASE_IN_OUT },
   // drifts: slower and wider, with a little sideways sway. Dreamy.
   violet: { period: 5200, lift: 4.5, sway: 3.3, easing: EASE_IN_OUT },
@@ -201,7 +206,10 @@ export const AccentDot = React.memo(function AccentDot({
         <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: sel ? colors.ink : 'transparent' }} />
       ) : (
         <Animated.Text
+          maxFontSizeMultiplier={1.1}
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
           style={[{ fontSize: 9.5 * k, fontFamily: fonts.mono, fontWeight: '500', letterSpacing: 0.4 * k, color: sel ? colors.ink : colors.mutedHi }, nameStyle]}
         >
           {a.name.toUpperCase()}
@@ -211,8 +219,8 @@ export const AccentDot = React.memo(function AccentDot({
   );
 });
 
-/** The picker's rows: three accents a row, so each name fits on one line on a small phone (E24). */
-export function accentRows<T>(keys: readonly T[], per = 3): T[][] {
+/** The picker's rows: four accents a row; the name shrinks a touch on the smallest phones instead of being cut. */
+export function accentRows<T>(keys: readonly T[], per = 4): T[][] {
   const rows: T[][] = [];
   for (let i = 0; i < keys.length; i += per) rows.push(keys.slice(i, i + per));
   return rows;

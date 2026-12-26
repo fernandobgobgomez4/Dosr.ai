@@ -380,7 +380,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     reduced={reduced}
                   />
 
-                  {/* Two rows of three, like Settings (E24) */}
+                  {/* Four, then three, like Settings */}
                   <View style={{ gap: SPACE.sm * k }}>
                     {accentRows(PICKABLE_ACCENTS as readonly AccentKey[]).map((row, r) => (
                       <View key={r} style={{ flexDirection: 'row', gap: SPACE.sm * k }}>

@@ -220,6 +220,38 @@
             "foregroundImage": "./assets/images/app-icons/coral-android-fg.png",
             "backgroundColor": "#000000"
           }
+        },
+        {
+          "name": "Raspberry",
+          "ios": "./assets/images/app-icons/raspberry-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/raspberry-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "name": "Peach",
+          "ios": "./assets/images/app-icons/peach-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/peach-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "name": "Yellow",
+          "ios": "./assets/images/app-icons/yellow-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/yellow-android-fg.png",
+            "backgroundColor": "#000000"
+          }
+        },
+        {
+          "name": "Purple",
+          "ios": "./assets/images/app-icons/purple-ios.png",
+          "android": {
+            "foregroundImage": "./assets/images/app-icons/purple-android-fg.png",
+            "backgroundColor": "#000000"
+          }
         }
         ]
       ],

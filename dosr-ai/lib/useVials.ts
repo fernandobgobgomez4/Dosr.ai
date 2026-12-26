@@ -1,5 +1,5 @@
-// useVials — the user's vials (lib/vials.ts), kept on this device per account
-// (same scoped storage as the calculator's presets), plus the 7-day restock
+// useVials — the user's vials (lib/vials.ts), kept on this device per account and
+// mirrored to it (components/VialCloudSync.tsx), plus the 7-day restock
 // reminders. Every change re-plans the reminders, the same way water nudges are
 // re-planned on every log (lib/waterNudges.ts).
 import { useCallback } from 'react';
@@ -14,6 +14,7 @@ import type { Protocol } from './AppDataContext';
 import type { Dose } from './streak';
 import { RESTOCK_DAYS, newVialId, returnDose, returnLoggedDose, runway, shelfCompounds, takeDose, type Vial } from './vials';
 import { useReminderSetting } from './reminderSettings';
+import { stampMixes, stampVials, type Mix } from './vialShelf';
 
 /** Every restock reminder id starts with this, so the dose reminder's cancel leaves them alone. */
 export const VIAL_ID_PREFIX = PREFIX.vial;
@@ -33,7 +34,7 @@ async function cancelRestockReminders() {
 }
 
 let generation = 0;
-async function planRestockReminders(vials: Vial[], protocols: Protocol[], doses: Dose[], discreet = false) {
+export async function planRestockReminders(vials: Vial[], protocols: Protocol[], doses: Dose[], discreet = false) {
   const mine = ++generation;
   await cancelRestockReminders();
   if (!(await hasNotificationPermission()) || mine !== generation) return;
@@ -61,6 +62,31 @@ async function planRestockReminders(vials: Vial[], protocols: Protocol[], doses:
   }
 }
 
+function noteGone(userId: string, went: Record<string, number>, back: string[]) {
+  if (!Object.keys(went).length && !back.length) return;
+  updatePersistentValue<Record<string, number>>(
+    scopedKey('vialsGone', userId),
+    (g) => {
+      const out = { ...(g ?? {}), ...went };
+      for (const id of back) delete out[id];
+      return out;
+    },
+    {},
+  );
+}
+/** Every change passes here: it stamps the vials that changed, and notes the ones that left or came back. */
+function settle(userId: string, prev: Vial[], next: Vial[]): Vial[] {
+  const s = stampVials(prev, next);
+  noteGone(userId, s.left, s.back);
+  return s.vials;
+}
+/** The same for the calculator's saved mixes. */
+export function settleMixes<M extends Mix>(userId: string, prev: M[], next: M[]): M[] {
+  const s = stampMixes(prev, next);
+  noteGone(userId, s.left, s.back);
+  return s.mixes as M[];
+}
+
 export function useVials() {
   const { userId } = useLocalUserId();
   const { doses } = useDoses();
@@ -71,12 +97,12 @@ export function useVials() {
   const commit = useCallback(
     (fn: (v: Vial[]) => Vial[]) => {
       setAll((prev) => {
-        const next = fn(prev);
+        const next = settle(userId, prev, fn(prev));
         planRestockReminders(next, protocols || [], doses || [], discreet);
         return next;
       });
     },
-    [setAll, protocols, doses, discreet],
+    [setAll, userId, protocols, doses, discreet],
   );
 
   /** Save a vial plus `spares` sealed copies of it. The first one counts as mixed today. */
@@ -102,7 +128,7 @@ export function useVials() {
       updatePersistentValue<Vial[]>(
         scopedKey('vials', userId),
         (p) => {
-          const next = takeDose(p, compound, localDateStr(), key, n);
+          const next = settle(userId, p, takeDose(p, compound, localDateStr(), key, n));
           planRestockReminders(next, protocols || [], doses || [], discreet);
           return next;
         },
@@ -125,11 +151,11 @@ export function useVials() {
         scopedKey('vials', userId),
         (p) => {
           const n = Math.max(1, count);
-          const next = p.map((x) =>
+          const next = settle(userId, p, p.map((x) =>
             x.id === vialId && !x.drew?.includes(key)
               ? { ...x, taken: x.taken + n, drew: [...(x.drew ?? []), ...Array(n).fill(key)], emptied: emptied ?? x.emptied }
               : x,
-          );
+          ));
           planRestockReminders(next, protocols || [], doses || [], discreet);
           return next;
         },
@@ -149,7 +175,7 @@ export function useVials() {
         scopedKey('vials', userId),
         (p) => {
           if (p.some((x) => x.id === v.id)) return p;
-          const next = [...p, v].sort((a, b) => a.createdAt - b.createdAt);
+          const next = settle(userId, p, [...p, v].sort((a, b) => a.createdAt - b.createdAt));
           // Same as commit(): its restock reminder comes back with it.
           planRestockReminders(next, protocols || [], doses || [], discreet);
           return next;

@@ -37,7 +37,7 @@ export function CompoundArt({ c, vial, height }: { c: AnyCompound; vial?: Vial; 
   const { colors } = useTheme();
   if (!INJECTED.includes(c.route)) {
     const dot = CATEGORIES.find((x) => x.id === c.cat)?.c ?? colors.em;
-    return <View style={{ width: (height * 40) / 96, height, alignItems: 'center', justifyContent: 'center' }}><Icon name="pill" size={Math.round(height * 0.44)} color={dot} strokeWidth={2} /></View>;
+    return <View style={{ width: Math.round(height * 0.49), height, alignItems: 'center', justifyContent: 'center' }}><Icon name="pill" size={Math.round(height * 0.44)} color={dot} strokeWidth={2} /></View>;
   }
   const shown: Vial = vial ?? { id: `art-${c.name.replace(/\W/g, '')}-${height}`, compound: c.name, form: 'liquid', label: '', dose: '', doseUnit: 'mcg', ml: 0, per: 10, taken: 3, opened: null } as unknown as Vial;
   return <VialGlyph vial={shown} height={height} />;

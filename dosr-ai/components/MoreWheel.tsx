@@ -276,8 +276,8 @@ export function MoreWheelProvider({ children }: { children: React.ReactNode }) {
 export function MoreWheelOverlay() {
   const { colors, accentKey } = useTheme();
   // Settings wears the user's accent in its Dark shade (the wheel is dark in every look), which only the theme
-  // context knows (C190). A Violet accent would match Labs, so Settings goes neutral then.
-  const tintOf = (it: WheelItem) => (it.accent ? (accentKey === 'violet' ? DARK_PALETTE.mutedHi : (ACCENTS[accentKey] ?? ACCENTS[DEFAULT_ACCENT]).hi) : it.c);
+  // context knows (C190). A Violet or Purple accent would match Labs, so Settings goes neutral then.
+  const tintOf = (it: WheelItem) => (it.accent ? (accentKey === 'violet' || accentKey === 'purple' ? DARK_PALETTE.mutedHi : (ACCENTS[accentKey] ?? ACCENTS[DEFAULT_ACCENT]).hi) : it.c);
   const { active, hot, close, setHot } = useMoreWheel();
   const go = useWheelGo();
   const { width, height } = useWindowDimensions();

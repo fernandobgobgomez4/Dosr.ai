@@ -23,6 +23,7 @@ downsampled so the edges are smooth.
 """
 import math
 import os
+import sys
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -60,7 +61,7 @@ def theme_hi(key):
 
 
 # E24 + E27 accents: read from the theme, not copied here.
-for _k in ("ink", "bone", "rosegold", "orchid", "petrol", "mulberry", "lime", "azure", "coral"):
+for _k in ("ink", "bone", "rosegold", "orchid", "petrol", "mulberry", "lime", "azure", "coral", "raspberry", "peach", "yellow", "purple"):
     ACCENTS[_k] = theme_hi(_k)
 
 
@@ -110,6 +111,8 @@ def render(name, color):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for name, color in ACCENTS.items():
+    only = set(sys.argv[1:])  # names to draw; none = all
+    picked = {k: v for k, v in ACCENTS.items() if not only or k in only}
+    for name, color in picked.items():
         render(name, color)
-    print(f"wrote {len(ACCENTS)} accents x 3 files to {os.path.normpath(OUT)}")
+    print(f"wrote {len(picked)} accents x 3 files to {os.path.normpath(OUT)}")

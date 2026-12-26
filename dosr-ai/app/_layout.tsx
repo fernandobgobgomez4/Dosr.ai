@@ -50,6 +50,7 @@ import { TrialReminderWatcher } from '../lib/trialReminder';
 import { ReminderAsk } from '../components/ReminderAsk';
 import { ProgressCloudSync } from '../components/ProgressCloudSync';
 import { LearnCloudSync } from '../components/LearnCloudSync';
+import { VialCloudSync } from '../components/VialCloudSync';
 import { WelcomeBack } from '../components/WelcomeBack';
 import { StreakGuard } from '../components/StreakGuard';
 import { TrialNotice } from '../components/TrialNotice';
@@ -552,6 +553,7 @@ function RootLayout() {
                           <ProgressGraceNote />
                           <ProgressCloudSync />
                           <LearnCloudSync />
+                          <VialCloudSync />
                           <UpdateNudge ready={splashDone} />
                           <StartupGate onDecided={decide} />
                           <LegacyDataMigration />
