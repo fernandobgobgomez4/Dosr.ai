@@ -3,7 +3,7 @@
 // recent compounds up top, the dose as last time, and the injection site built
 // in — a small body map beside a short ranked list, already on the next site in
 // the rotation. A normal log is open, glance, save.
-import { QuadCard } from './home/QuadCard';
+import { QuadCard, QuadStay } from './home/QuadCard';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Ask, CompoundAbout, CompoundTile } from './home/DoseQuad';
@@ -241,6 +241,8 @@ function LogModalInner({
   // window opened over the first. It comes back once the paywall is gone, with everything typed.
   const [aside, setAside] = useState(false);
   const covered = paywallVisible || welcomeVisible;
+  const toPaywall = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (toPaywall.current) clearTimeout(toPaywall.current); }, []);
   useEffect(() => {
     if (!aside || covered) return;
     const t = setTimeout(() => setAside(false), MODAL_HANDOFF_MS * 2);
@@ -422,8 +424,9 @@ function LogModalInner({
   /** Pick a compound: the dose as last time, else as set in a stack. */
   const pickCompound = (name: string, added?: CustomCompound) => {
     haptic('light');
-    const last = lastDoses.get(name);
-    const stack = stackPicks.find((s) => s.compound === name);
+    // One they just added starts from what they just picked, never from an old one of the same name.
+    const last = added ? undefined : lastDoses.get(name);
+    const stack = added ? undefined : stackPicks.find((s) => s.compound === name);
     const m = stack?.dose ? parseDose(stack.dose) : null;
     const c = (added ?? allCompounds.find((x) => x.name === name)) as any; // one just added isn't in the list yet
     const route = last?.route || c?.route;
@@ -513,7 +516,7 @@ function LogModalInner({
       if (above) presentPaywall();
       else {
         setAside(true);
-        setTimeout(() => presentPaywall(), MODAL_HANDOFF_MS);
+        toPaywall.current = setTimeout(() => presentPaywall(), MODAL_HANDOFF_MS);
       }
       return;
     }
@@ -895,16 +898,18 @@ function LogModalInner({
   const spotY = ((spots.ask && spots.other ? (spots.ask.y + spots.other.y) / 2 : (spots.ask ?? spots.other)?.y) ?? 80) * (bodyH / 200);
   const bodyTop = bodyH <= mapH ? (mapH - bodyH) / 2 : -Math.max(0, Math.min(bodyH - mapH, spotY - mapH / 2));
   if (aside) return null;
+  // One card for every view (QuadStay): a view swaps its inside, never the card, and a double tap that
+  // opened a view can't also press what it lands on.
+  const inside = () => {
   if (!done && screen !== 'map') {
     const of = (name: string) => allCompounds.find((x) => x.name === name) ?? ({ name, cat: '', cls: '', route: 'SubQ', custom: true } as unknown as Compound);
     if (screen === 'math') {
       return (
         <DoseMath
+          compound={f.peptide}
           amount={f.amount}
           unit={f.unit}
-          above={above}
           onBack={requestClose}
-          onLeave={closeNow}
           onUse={(amount, unit) => {
             setF((p) => ({ ...p, amount: commaToDot(amount), unit }));
             setDoseHint('from vial math');
@@ -920,12 +925,10 @@ function LogModalInner({
           typed={own}
           units={UNITS}
           mine={customCompounds}
-          above={above}
           onBack={(name) => {
             if (name) setSearch(name);
             setOwn(null);
           }}
-          onLeave={closeNow}
           onAdd={(c) => {
             addCustomCompound(c);
             setOwn(null);
@@ -946,7 +949,7 @@ function LogModalInner({
       const yours = [...new Set([...mine, ...customCompounds.map((c) => c.name)])];
       const tiles = [...yours, ...COMMON_COMPOUNDS.filter((n) => !yours.includes(n))].slice(0, Math.max(8, yours.length));
       return (
-        <QuadCard card="dose" onLeave={closeNow} title="What did you take?" view="compounds" onClose={requestClose} above={above}>
+        <QuadCard card="dose" title="What did you take?" view="compounds" onClose={requestClose}>
           <FocusBox style={[styles.searchBox, { flex: 0, minHeight: 48, borderRadius: RADIUS.lg, backgroundColor: colors.bg, borderColor: colors.border }]}>
             <Icon name="search" size={16} color={colors.mutedHi} />
             <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP} maxLength={80} value={search} onChangeText={setSearch} placeholder={`Search ${allCompounds.length} compounds`} placeholderTextColor={colors.muted} style={[styles.searchInput, { color: colors.ink }]} />
@@ -969,7 +972,7 @@ function LogModalInner({
     }
     if (about && f.peptide) {
       return (
-        <QuadCard card="dose" onLeave={closeNow} title={f.peptide} view="about" onClose={() => setAbout(false)} above={above} footer={<Btn kind="primary" size="xl" label="Back to my dose" onPress={() => setAbout(false)} />}>
+        <QuadCard card="dose" title={f.peptide} view="about" onClose={() => setAbout(false)} footer={<Btn kind="primary" size="xl" label="Back to my dose" onPress={() => setAbout(false)} />}>
           <CompoundAbout c={of(f.peptide)} vial={nextVial(vials, f.peptide)} onMore={inFlow ? undefined : () => { closeNow(); setTimeout(() => goTab('/library', { compound: f.peptide }), MODAL_HANDOFF_MS); }} />
         </QuadCard>
       );
@@ -977,7 +980,7 @@ function LogModalInner({
     // What, how much, where. Route, time, note and vial math wait behind the title.
     const face = mixColor(colors.cardHi, colors.em, 0.06);
     return (
-      <QuadCard card="dose" onLeave={closeNow} title={f.date === today ? 'Dose' : `Dose · ${whenLabel}`} view={more ? 'more' : 'form'} scrollRef={moreScroll} keepScroll={more ? moreAt : undefined} onTitle={() => { moreAt.current = 0; Keyboard.dismiss(); setUnitOpen(false); setMore((m) => !m); }} titleOpen={more} onClose={requestClose} above={above} footer={(
+      <QuadCard card="dose" title={f.date === today ? 'Dose' : `Dose · ${whenLabel}`} view={more ? 'more' : 'form'} scrollRef={moreScroll} keepScroll={more ? moreAt : undefined} onTitle={() => { moreAt.current = 0; Keyboard.dismiss(); setUnitOpen(false); setMore((m) => !m); }} titleOpen={more} onClose={requestClose} footer={(
         // The button always says the next step.
         <Btn kind="primary" size="xl" lines={1} onPress={save} disabled={!canSave} left={canSave ? <Icon name="check" size={15} color={onAccent} strokeWidth={3} /> : undefined} label={!f.peptide ? 'Pick a compound' : !amountOk ? 'Type how much' : 'Log dose'} />
       )}>
@@ -1070,9 +1073,9 @@ function LogModalInner({
       </QuadCard>
     );
   }
-  if (done) return <QuadCard card="dose" onLeave={closeNow} title="Logged" view="done" onClose={requestClose} above={above}><View style={{ flex: 1, justifyContent: 'center' }}>{doneView}</View></QuadCard>;
+  if (done) return <QuadCard card="dose" title="Logged" view="done" onClose={requestClose}><View style={{ flex: 1, justifyContent: 'center' }}>{doneView}</View></QuadCard>;
   return (
-    <QuadCard card="dose" onLeave={closeNow} title="Where" view="map" onClose={requestClose} above={above} footer={(
+    <QuadCard key="map" card="dose" title="Where" view="map" onClose={requestClose} footer={(
       <Btn
         kind="primary"
         size="xl"
@@ -1089,6 +1092,8 @@ function LogModalInner({
       {mapView}
     </QuadCard>
   );
+  };
+  return <QuadStay card="dose" above={above} onClose={closeNow}>{inside()}</QuadStay>;
 }
 
 const styles = StyleSheet.create({
@@ -1102,7 +1107,7 @@ const styles = StyleSheet.create({
   presetDose: { fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.5 }, // a dose never shrinks
   fromVial: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, marginTop: SPACE.md },
   vialCount: { fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.mono },
-  calcLink: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, alignSelf: 'flex-start', marginTop: SPACE.md },
+  calcLink: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, alignSelf: 'flex-start', minHeight: 44 },
   kRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: SPACE.lg, marginBottom: SPACE.sm },
   link: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold },
   routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginBottom: SPACE.sm },

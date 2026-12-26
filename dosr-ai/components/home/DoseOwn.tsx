@@ -22,13 +22,11 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export function DoseOwn({ typed, units, mine, above, onBack, onLeave, onAdd, onUse }: {
+export function DoseOwn({ typed, units, mine, onBack, onAdd, onUse }: {
   typed: string;
   units: string[];
   mine: CustomCompound[];
-  above?: React.ReactNode;
   onBack: (name: string) => void;
-  onLeave: () => void;
   onAdd: (c: CustomCompound) => void;
   /** The name turned out to be one we already have. */
   onUse: (name: string) => void;
@@ -43,7 +41,7 @@ export function DoseOwn({ typed, units, mine, above, onBack, onLeave, onAdd, onU
   const have = k ? resolveCompound(name)?.name ?? mine.find((c) => compoundKey(c.name) === k)?.name : undefined;
   const add = () => onAdd({ id: 1000 + Date.now(), name: name.trim(), cat, cls: '', hl: '—', risk: null, riskSetByUser: false, unit, route, desc: '', custom: true });
   return (
-    <QuadCard card="dose" title="Your compound" view="own" above={above} onClose={() => onBack(name.trim())} onLeave={onLeave} footer={<Btn kind="primary" size="xl" lines={1} disabled={!name.trim()} label={have ? `Use ${have}` : name.trim() ? 'Add it' : 'Type a name'} onPress={() => (have ? onUse(have) : add())} />}>
+    <QuadCard card="dose" title="Your compound" view="own" onClose={() => onBack(name.trim())} footer={<Btn kind="primary" size="xl" lines={1} disabled={!name.trim()} label={have ? `Use ${have}` : name.trim() ? 'Add it' : 'Type a name'} onPress={() => (have ? onUse(have) : add())} />}>
       <View style={{ gap: SPACE.lg, paddingBottom: SPACE.xl }}>
         <View>
           <TextField label="Name" value={name} onChangeText={(t) => setName(applyRule(TEXT_RULES.compound, t).value)} maxLength={TEXT_RULES.compound.max} accessibilityLabel="Compound name" returnKeyType="done" />
