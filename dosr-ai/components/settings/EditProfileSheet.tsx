@@ -230,7 +230,7 @@ export function EditProfileModal({
                     style={{
                       fontSize: SIZE.xl,
                       fontWeight: '800',
-                      color: colors.white,
+                      color: colors.ink,
                       fontFamily: fonts.extrabold,
                       letterSpacing: -0.55,
                     }}

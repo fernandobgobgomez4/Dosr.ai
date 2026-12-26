@@ -28,7 +28,7 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     name: 'TRT Base',
     category: 'Hormone replacement',
     studiedWeeks: null,
-    desc: 'Testosterone replacement, the common setup.',
+    desc: 'Testosterone replacement basics.',
     items: [
       { compound: 'Testosterone Cypionate', dose: '', studiedFreq: '2x weekly' },
       { compound: 'HCG', dose: '', studiedFreq: '2x weekly' },

@@ -193,7 +193,7 @@ export function ProfileRow() {
             </View>
           )}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.3 }}>{displayName}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.3 }}>{displayName}</Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.regular, color: colors.mutedHi, marginTop: 1 }}>
               {SOCIAL_ENABLED ? `${handleAt} · ` : ''}{isPaid ? 'DOSR-AI Pro' : isPro ? 'Pro free week' : 'Free plan'}
             </Text>
@@ -680,7 +680,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
                   fontSize: SIZE.lg,
                   fontFamily: fonts.extrabold,
                   fontWeight: '800',
-                  color: colors.white,
+                  color: colors.ink,
                   letterSpacing: -0.5,
                   textAlign: 'center',
                 }}
@@ -733,7 +733,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
                 borderRadius: RADIUS.md,
                 paddingVertical: SPACE.md,
                 paddingHorizontal: SPACE.md,
-                color: colors.white,
+                color: colors.ink,
                 fontSize: SIZE.md,
                 fontFamily: fonts.mono,
                 fontWeight: '600',
@@ -761,7 +761,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
                     fontFamily: fonts.extrabold,
                     fontWeight: '800',
                     color:
-                      deleteConfirmText.trim() === 'DELETE' && !deleting ? '#fff' : colors.muted,
+                      deleteConfirmText.trim() === 'DELETE' && !deleting ? '#fff' : colors.muted, // on-fill
                   }}
                 >
                   {deleting ? 'Deleting…' : 'Delete my account'}
@@ -850,7 +850,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
                   fontSize: SIZE.lg,
                   fontFamily: fonts.extrabold,
                   fontWeight: '800',
-                  color: colors.white,
+                  color: colors.ink,
                   letterSpacing: -0.5,
                   textAlign: 'center',
                 }}
@@ -896,7 +896,15 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
                   justifyContent: 'center',
                 }}
               >
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, fontWeight: '800', color: signingOut ? colors.muted : '#fff' }}>
+                <Text
+                  maxFontSizeMultiplier={TEXT_SCALE_CAP}
+                  style={{
+                    fontSize: SIZE.md,
+                    fontFamily: fonts.extrabold,
+                    fontWeight: '800',
+                    color: signingOut ? colors.muted : '#fff', // on-fill
+                  }}
+                >
                   {signingOut ? 'Signing out…' : 'Sign out'}
                 </Text>
               </Pressable>
