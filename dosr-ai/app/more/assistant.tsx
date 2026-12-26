@@ -44,7 +44,7 @@ import { Icon, type IconName } from '../../components/Icon';
 
 import { AppTextInput } from '../../components/Input';
 import { Btn } from '../../components/nutrition/kit';
-import { KumaConsent } from '../../components/KumaConsent';
+import { KumaChatOff, KumaConsent } from '../../components/KumaConsent';
 import { CoachReportSheet } from '../../components/CoachReportSheet';
 import { useCelebrate } from '../../components/Celebration';
 // The coach is the panda, whole, not cropped into the old jar's circle (11-04):
@@ -136,7 +136,7 @@ export default function AssistantScreen() {
   const { width: winW, height: winH } = useWindowDimensions();
   // Opened by tapping the panda: he takes off and pulls this screen up behind him.
   // Consent, the daily limit, the history and the replies live in the hook, shared with Home's Kuma card.
-  const { messages, thinking, send: ask, consentNeeded, acceptConsent, dismissConsent, used, limit, capped, removeMessage, suggestions } = useKumaChat();
+  const { messages, thinking, send: ask, off, ready, turnOn, consentNeeded, acceptConsent, dismissConsent, used, limit, capped, removeMessage, suggestions } = useKumaChat();
   const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
 
   const [draft, setDraft] = useState('');
@@ -272,19 +272,19 @@ export default function AssistantScreen() {
                   width: 7,
                   height: 7,
                   borderRadius: 3.5,
-                  backgroundColor: colors.em,
+                  backgroundColor: off ? colors.mutedHi : colors.em,
                 }}
               />
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
                 style={{
                   fontSize: SIZE.xs,
-                  color: colors.em,
+                  color: off ? colors.mutedHi : colors.em,
                   fontFamily: fonts.mono,
                   fontWeight: '700',
                   letterSpacing: 0.4,
                 }}
               >
-                {thinking ? 'thinking…' : 'online'}
+                {thinking ? 'thinking…' : off ? 'off' : 'online'}
               </Text>
             </View>
           </View>
@@ -304,7 +304,8 @@ export default function AssistantScreen() {
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
-          {messages.map((m) => {
+          {/* Off: his opening "ask me anything" goes too. */}
+          {(off ? messages.filter((m) => m.id !== 'seed') : messages).map((m) => {
             const isUser = m.role === 'user';
             return (
               <Animated.View
@@ -406,7 +407,7 @@ export default function AssistantScreen() {
         </ScrollView>
 
         {/* ── Suggestion chips — hide once the user has sent anything ── */}
-        {messages.length <= 1 && (
+        {messages.length <= 1 && !off && ready && (
           <View
             style={{
               paddingHorizontal: SPACE.lg,
@@ -464,7 +465,7 @@ export default function AssistantScreen() {
 
         {/* The free cap, where it's hit (D20, C12): N of 3 today, and See Pro once they're out. Same
             words and button as the photo and recipe reads. Hidden for Pro and the trial. */}
-        {entitlementsKnown && !isPro && used > 0 && (
+        {entitlementsKnown && !isPro && used > 0 && !off && (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md, paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: capped ? colors.ink : colors.mutedHi }}>
               {Math.min(used, limit)} of {limit} free today · Pro has more
@@ -502,6 +503,7 @@ export default function AssistantScreen() {
             backgroundColor: colors.bg,
           }}
         >
+          {off ? <View style={{ flex: 1 }}><KumaChatOff onTurnOn={turnOn} /></View> : !ready ? <View style={{ minHeight: 52 }} /> : <>
           <AppTextInput
             maxLength={2000}
             value={draft}
@@ -549,6 +551,7 @@ export default function AssistantScreen() {
               strokeWidth={2.5}
             />
           </Pressable>
+          </>}
         </View>
       </KeyboardAvoidingView>
 

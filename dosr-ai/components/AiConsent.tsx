@@ -1,5 +1,5 @@
 // What a cloud AI feature sends and to whom, asked before the first thing leaves the phone. Only the words
-// and the two buttons, so it sits in a sheet, a card or a page. The words: KumaConsent, FoodAiConsent.
+// and the two buttons, so it sits in a sheet, a card or a page. The words: KumaConsent, FoodAiConsent, LabScanConsent.
 import React from 'react';
 import { Text, View } from 'react-native';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
@@ -8,12 +8,12 @@ import { Icon, type IconName } from './Icon';
 import { useOnAccent } from './nutrition/kit';
 import { Pressable } from './Pressable';
 
-export function AiConsent({ title, body, fine, onAgree, onDismiss }: { title: string; body: string; fine: string; onAgree: () => void; onDismiss: () => void }) {
+export function AiConsent({ title, body, fine, agree = 'I Agree', onAgree, onDismiss }: { /** None where the page's own header says it. */ title?: string; /** Several = paragraphs. */ body: string | string[]; fine: string; agree?: string; onAgree: () => void; onDismiss: () => void }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   return (
     <View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.md }}>
+      {!!title && <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, marginBottom: SPACE.md }}>
         <Icon name={'spark' as IconName} size={18} color={colors.em} strokeWidth={2} />
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
           style={{
@@ -26,8 +26,8 @@ export function AiConsent({ title, body, fine, onAgree, onDismiss }: { title: st
         >
           {title}
         </Text>
-      </View>
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
+      </View>}
+      {[body].flat().map((words) => <Text key={words} maxFontSizeMultiplier={TEXT_SCALE_CAP}
         style={{
           fontSize: SIZE.sm,
           color: colors.text,
@@ -36,8 +36,8 @@ export function AiConsent({ title, body, fine, onAgree, onDismiss }: { title: st
           marginBottom: SPACE.md,
         }}
       >
-        {body}
-      </Text>
+        {words}
+      </Text>)}
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
         style={{
           fontSize: SIZE.xs,
@@ -70,7 +70,7 @@ export function AiConsent({ title, body, fine, onAgree, onDismiss }: { title: st
             letterSpacing: -0.13,
           }}
         >
-          I Agree
+          {agree}
         </Text>
       </Pressable>
       <Pressable

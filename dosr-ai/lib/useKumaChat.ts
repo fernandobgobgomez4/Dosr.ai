@@ -6,18 +6,18 @@
 // (`consentNeeded`) and the screen shows components/KumaConsent.tsx.
 import { useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { track } from './analytics';
+import type { AiAnswer } from './aiConsent';
+import { getCloudCoachReply } from './coachCloud';
 import { useAppData, useBodyLogs, useDoses, useFoodLogs, useFoodSetup, useGymSetup, useLiftSessions, usePrefs, useStack } from './AppDataContext';
 import { buildCoachReply, buildCoachSuggestions, coachGreeting, type CoachContext, type CoachSuggestion } from './coachReply';
-import { deviceTimeZone, localDateStr } from './dates';
+import { localDateStr } from './dates';
 import { haptic } from './haptics';
-import { createKumaChat, FREE_DAILY_LIMIT, type KumaMessage, type KumaSend, type KumaSendResult, type KumaTurn } from './kumaChat';
+import { createKumaChat, FREE_DAILY_LIMIT, type KumaMessage, type KumaSend, type KumaSendResult } from './kumaChat';
 import { scopedKey } from './localUserId';
 import { useHasTargets, useSafeGoals } from './nutritionPlan';
 import { useRevenueCat } from './RevenueCatContext';
 import { useSession } from './SessionContext';
 import { onPersistentWipe, readPersistentValue, usePersistentState } from './storage';
-import { supabase } from './supabase';
 import { useStreak } from './useStreak';
 import { useToday } from './useToday';
 
@@ -30,7 +30,13 @@ export type KumaChat = {
   thinking: boolean;
   /** Clear your text box on 'sent' only: on 'consent' and 'limit' they keep what they typed. */
   send: (text: string) => Promise<KumaSendResult>;
-  /** A message sent from THIS screen waits for consent: show <KumaConsent>. */
+  /** Turned off in Settings: show <KumaChatOff> in place of the text box. Never asked isn't off. */
+  off: boolean;
+  /** False until the saved answer is read: show neither the text box nor <KumaChatOff> yet. */
+  ready: boolean;
+  /** Opens the consent question again; "I Agree" turns the chat back on. */
+  turnOn: () => void;
+  /** A message sent from THIS screen waits for consent, or turnOn was tapped: show <KumaConsent>. */
   consentNeeded: boolean;
   /** "I Agree": records it and sends the message that waited. */
   acceptConsent: () => Promise<KumaSendResult>;
@@ -54,50 +60,6 @@ onPersistentWipe(chat.wipe); // account deletion
 /** Only the weigh-ins the user typed into DOSR-AI: Health imports carry a `source` (lib/health.ts) and never
  *  leave for the AI coach (Apple's HealthKit rules + the privacy policy, C4 12-10). */
 const ownWeights = (ws: { date: string; kg: number; source?: string }[]) => ws.filter((w) => !w.source).map(({ date, kg }) => ({ date, kg }));
-
-/**
- * Ask the coach-reply Edge Function (server-side Anthropic). The reply, or null on any failure: the caller then
- * answers on-device. Never throws.
- *
- * ⚠️ Only call this once the user has granted aiCoachConsent: it sends the message, the history and the full
- * CoachContext to a third party.
- */
-async function getCloudCoachReply(text: string, ctx: CoachContext, history: KumaTurn[]): Promise<string | null> {
-  try {
-    const { data, error } = await supabase.functions.invoke('coach-reply', {
-      // The function runs on an always-UTC server, so it can't derive the user's
-      // calendar day itself — "doses today" would be wrong for every non-UTC
-      // user. Send the device's local day-key and IANA zone and let it use ours.
-      body: {
-        message: text,
-        history,
-        context: ctx,
-        localDate: localDateStr(),
-        timeZone: deviceTimeZone(),
-      },
-      timeout: 45_000, // a dead connection falls back like any error instead of 'typing…' forever
-    });
-    if (error) {
-      console.warn('[coach-reply] edge function error:', error.message);
-      track('coach_reply', { source: 'offline', reason: 'function_error' });
-      return null;
-    }
-    const reply = (data as { reply?: unknown })?.reply;
-    // The server's error is one of its own fixed strings ("daily limit reached", "anthropic 529"…).
-    const why = (data as { error?: unknown })?.error;
-    if (typeof reply === 'string' && reply.trim().length > 0) {
-      // A reply WITH an error is the at-capacity line (global cap): shown, but an outage, not a cloud reply.
-      track('coach_reply', typeof why === 'string' ? { source: 'capacity', reason: why.slice(0, 40) } : { source: 'cloud' });
-      return reply;
-    }
-    track('coach_reply', { source: 'offline', reason: typeof why === 'string' ? why.slice(0, 40) : 'no_reply' });
-    return null;
-  } catch (e) {
-    console.warn('[coach-reply] call failed:', e instanceof Error ? e.message : e);
-    track('coach_reply', { source: 'offline', reason: 'thrown' });
-    return null;
-  }
-}
 
 // Where a reply came from (competitor research #8, 11-03): 63% of people don't
 // trust AI health answers, and "based on YOUR data" is the coach's edge over a
@@ -137,7 +99,9 @@ export function useKumaChat(): KumaChat {
   const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
   // Stored per account under dosr_, so deleting the account wipes it and a re-created one is asked again.
   const consentKey = scopedKey('aiCoachConsent', uid);
-  const [granted, setGranted, consentLoaded] = usePersistentState<boolean>(consentKey, false);
+  const [granted, setGranted, consentLoaded] = usePersistentState<AiAnswer>(consentKey, null);
+  const off = !!uid && consentLoaded && granted === false;
+  const [turningOn, setTurningOn] = useState(false);
   const today = useToday();
   const owner = useId();
 
@@ -181,7 +145,7 @@ export function useKumaChat(): KumaChat {
     seed,
     reply: async (text, history) => {
       // On any failure the on-device reply answers, so there is never an error bubble or an empty reply.
-      const cloud = await getCloudCoachReply(text, ctx, history);
+      const cloud = await getCloudCoachReply(uid, text, ctx, history);
       return { text: cloud ?? buildCoachReply(text, ctx), ...(cloud === null ? { local: true } : {}), basis: basisOf(ctx) };
     },
     onSent: () => haptic('light'),
@@ -193,14 +157,24 @@ export function useKumaChat(): KumaChat {
     messages,
     thinking: state.thinking,
     // Not loaded yet: read it first, so someone who already agreed isn't asked again.
-    send: async (text) => chat.send(uid, text, consentLoaded ? granted : await readPersistentValue(consentKey, false), how),
-    consentNeeded: state.waiting[owner] !== undefined && !(consentLoaded && granted),
+    send: async (text) => chat.send(uid, text, (consentLoaded ? granted : await readPersistentValue<AiAnswer>(consentKey, null)) === true, how),
+    off,
+    ready: !uid || consentLoaded,
+    turnOn: () => {
+      haptic('light');
+      setTurningOn(true);
+    },
+    consentNeeded: (state.waiting[owner] !== undefined || (off && turningOn)) && !(consentLoaded && granted),
     acceptConsent: () => {
       haptic('success');
       setGranted(true);
+      setTurningOn(false);
       return chat.accept(uid, how);
     },
-    dismissConsent: () => chat.dismiss(uid, owner),
+    dismissConsent: () => {
+      setTurningOn(false);
+      chat.dismiss(uid, owner);
+    },
     used,
     limit: FREE_DAILY_LIMIT,
     capped: entitlementsKnown && !isPro && used >= FREE_DAILY_LIMIT,

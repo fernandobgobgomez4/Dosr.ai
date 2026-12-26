@@ -46,6 +46,8 @@ import { useFoodSetup } from '../lib/AppDataContext';
 import { scanBloodworkPhoto } from '../lib/scanBloodwork';
 import { usePersistentState } from '../lib/storage';
 import { useLocalUserId, scopedKey } from '../lib/localUserId';
+import type { AiAnswer } from '../lib/aiConsent';
+import { LabScanConsent } from './LabScanConsent';
 import { localDateStr } from '../lib/dates';
 import { Icon } from './Icon';
 import { Mascot } from './Mascot';
@@ -221,7 +223,7 @@ export function BloodworkUploadSheet({
   // as soon as it asks for consent.
   const { userId } = useLocalUserId();
   const [bloodworkScanConsent, setBloodworkScanConsent, consentHydrated] =
-    usePersistentState<boolean>(scopedKey('bloodworkScanConsent', userId), false);
+    usePersistentState<AiAnswer>(scopedKey('bloodworkScanConsent', userId), null);
   const [showConsent, setShowConsent] = useState(false);
   // Which scan button (camera vs library) the user tapped, so "I Agree" can
   // proceed with that same action without a second tap.
@@ -328,7 +330,7 @@ export function BloodworkUploadSheet({
         format: ImageManipulator.SaveFormat.JPEG,
         base64: true,
       });
-      const result = await scanBloodworkPhoto(small.base64 ?? '', 'image/jpeg');
+      const result = await scanBloodworkPhoto(userId, small.base64 ?? '', 'image/jpeg');
 
       if (result.source === 'ocr' && Object.keys(result.values).length > 0) {
         // Each value and its printed range stay as printed, in the printed unit; both convert at judge/save time.
@@ -788,87 +790,7 @@ export function BloodworkUploadSheet({
                   than as a nested <Modal> — a second modal stacked on this
                   already-presented sheet never presents on iOS. The gate itself
                   is unchanged: nothing is captured or sent until "I Agree". */}
-              {showConsent && (
-                <>
-                  <Text
-                    style={{
-                      fontSize: SIZE.sm,
-                      color: colors.text,
-                      fontFamily: fonts.regular,
-                      lineHeight: 20,
-                      marginBottom: SPACE.md,
-                    }}
-                  >
-                    To read your marker values, the lab photo you choose is sent to Anthropic — a
-                    third-party AI provider — through our secure server.
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: SIZE.sm,
-                      color: colors.text,
-                      fontFamily: fonts.regular,
-                      lineHeight: 20,
-                      marginBottom: SPACE.md,
-                    }}
-                  >
-                    Only the photo is sent — nothing else about you, such as your name, demographics,
-                    or health history.
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: SIZE.xs,
-                      color: colors.mutedHi,
-                      fontFamily: fonts.regular,
-                      lineHeight: 17,
-                      marginBottom: SPACE.lg,
-                    }}
-                  >
-                    Prefer not to? You can enter your results by hand instead.
-                  </Text>
-                  <Pressable
-                    onPress={acceptScanConsent}
-                    style={{
-                      backgroundColor: colors.em,
-                      borderRadius: RADIUS.md,
-                      paddingVertical: SPACE.lg,
-                      minHeight: 50,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: SIZE.md,
-                        color: onAccent,
-                        fontFamily: fonts.extrabold,
-                        letterSpacing: -0.13,
-                      }}
-                    >
-                      I Agree — Analyze Photo
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={dismissScanConsent}
-                    style={{
-                      paddingVertical: SPACE.md,
-                      minHeight: 44,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginTop: SPACE.sm,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: SIZE.sm,
-                        color: colors.mutedHi,
-                        fontFamily: fonts.bold,
-                      }}
-                    >
-                      Not now
-                    </Text>
-                  </Pressable>
-                </>
-              )}
+              {showConsent && <LabScanConsent inSheet onAgree={acceptScanConsent} onDismiss={dismissScanConsent} />}
 
               {/* ── SCANNING stage ─────────────────────────────────────── */}
               {stage === 'scanning' && (

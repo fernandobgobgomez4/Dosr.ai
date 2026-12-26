@@ -21,7 +21,7 @@ import { useKumaChat, type KumaSendResult } from '../../lib/useKumaChat';
 import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
 import { useCelebrate } from '../Celebration';
 import { CoachReportFields } from '../CoachReportSheet';
-import { KumaConsent } from '../KumaConsent';
+import { KumaChatOff, KumaConsent } from '../KumaConsent';
 import { outfitArt } from '../../lib/kumaArt';
 import { KUMA_COLOR, KUMA_STAGE, OUTFITS, UNLOCKS, type OutfitId } from '../../lib/kuma';
 import { buildCoachReply, type CoachContext } from '../../lib/coachReply';
@@ -143,7 +143,7 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
       onClose={back}
       onLeave={onLeave}
       above={<KumaSpot rect={rect} />}
-      footer={view === 'report' ? <Btn label={reason ? 'Send report' : 'Pick a reason'} onPress={report} kind="primary" size="xl" disabled={!reason} /> : view === 'suits' || chat.consentNeeded ? undefined : (
+      footer={view === 'report' ? <Btn label={reason ? 'Send report' : 'Pick a reason'} onPress={report} kind="primary" size="xl" disabled={!reason} /> : view === 'suits' || chat.consentNeeded ? undefined : chat.off ? <KumaChatOff onTurnOn={chat.turnOn} /> : !chat.ready ? <View style={{ minHeight: 52 }} /> : (
         <>
         {entitlementsKnown && !isPro && chat.used > 0 && (
           <Pressable disabled={!chat.capped} onPress={() => presentPaywall()} accessibilityRole={chat.capped ? 'button' : undefined} hitSlop={{ top: 12, bottom: 4 }} style={{ alignItems: 'center' }}>
@@ -179,7 +179,7 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
         onSuits={view === 'ask' && !chat.consentNeeded ? () => { haptic('tick'); setSel(closet.wearing); setView('suits'); } : undefined}
         onClose={back}
       />
-      {chat.consentNeeded && <View style={{ paddingTop: SPACE.sm }}><KumaConsent onAgree={() => go(draft.trim(), chat.acceptConsent)} onDismiss={chat.dismissConsent} /></View>}
+      {chat.consentNeeded && <View style={{ paddingTop: SPACE.sm }}><KumaConsent onAgree={() => (chat.off ? void chat.acceptConsent() : go(draft.trim(), chat.acceptConsent))} onDismiss={chat.dismissConsent} /></View>}
       {!chat.consentNeeded && view === 'answer' && (
         <View style={{ gap: SPACE.sm, paddingTop: SPACE.xs }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: KUMA_COLOR }}>{saidQ}</Text>
