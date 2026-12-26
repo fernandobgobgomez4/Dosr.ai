@@ -51,7 +51,7 @@ export type PaywallPlacement =
   | 'trial_notice' // the one notice near the trial's end
   | 'kuma_vault' // a Pro outfit's "Unlock with Pro" in Kuma's suit vault (E35)
   | 'progress' // Progress on a free account: the Pro card's button or the dimmed rows under it (E3, C7)
-  | 'progress_card' // Progress on a free account: an area card in the deck tapped (E3)
+  | 'progress_card' // Progress on a free account: a shelf tapped (E3)
   | 'preview'
   | 'unknown';
 
