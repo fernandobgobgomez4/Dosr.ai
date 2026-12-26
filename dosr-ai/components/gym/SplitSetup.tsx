@@ -15,7 +15,7 @@ import { haptic } from '../../lib/haptics';
 import { track } from '../../lib/analytics';
 import { useGymSetup } from '../../lib/AppDataContext';
 import { LIFT_EXERCISES } from '../../lib/lifts';
-import { BEST_FIT, DAY_NAME, DEFAULT_DAYS, SPLITS, applyPending, liftsFor, splitWhy, weekStrip, withSplit, type DayKey, type GymPlan, type SplitKey } from '../../lib/gymPlan';
+import { BEST_FIT, DAY_NAME, DEFAULT_DAYS, SPLITS, applyPending, isStarter, liftsFor, splitWhy, weekStrip, withSplit, type DayKey, type GymPlan, type SplitKey } from '../../lib/gymPlan';
 import { gymState, useGymLive } from '../../lib/gymSession';
 import { localDateStr } from '../../lib/dates';
 
@@ -38,7 +38,7 @@ export function SplitSetupSheet({ card, inline, enter, onClose }: { /** Inside t
   const startSplit: Fixed = gymPlan.pending?.split && gymPlan.pending.split !== 'custom' ? gymPlan.pending.split : gymPlan.split === 'custom' ? 'ppl' : gymPlan.split;
   const startDays = gymPlan.pending?.days ?? gymPlan.days;
   const [step, setStep] = useState(0);
-  const [count, setCount] = useState(Math.min(6, Math.max(2, startDays.filter(Boolean).length)));
+  const [count, setCount] = useState(Math.min(6, Math.max(2, isStarter(gymPlan) ? 3 : startDays.filter(Boolean).length))); // the starter has no days of theirs: three, its own best fit
   const [split, setSplit] = useState<Fixed>(startSplit);
   // A plan seeded from onboarding can have 1 or 7 days; the sheet's count is 2-6, so start
   // from that count's default days rather than open on "Pick 2 (1 picked)" with Next blocked.
@@ -95,10 +95,8 @@ export function SplitSetupSheet({ card, inline, enter, onClose }: { /** Inside t
       />
     </View>
   );
-  // Every user starts with a split (defaultPlan seeds one, and the card shows it), so this sheet always
-  // edits one (E26: a seeded split isn't daysChosen and read "Set up your split · Step 1 of 3").
   // The three bars above show the step.
-  const title = 'Edit your split';
+  const title = isStarter(gymPlan) ? 'Set up your split' : 'Edit your split';
   const sub = 'Saves when you tap Save my split';
   if (inline) return <InSheet title={title} sub={sub} enter={enter} onClose={onClose} footer={footer}>{body}</InSheet>;
   return <LiteSheet card={card ? 'lift' : undefined} title={title} sub={sub} onClose={onClose} footer={footer}>{body}</LiteSheet>;

@@ -16,7 +16,7 @@ import { useLiftSessions, useGymSetup, usePrefs } from '../../lib/AppDataContext
 import { LIFT_EXERCISES } from '../../lib/lifts';
 import { agoLabel, prsWithin, shownValue, summarise } from '../../lib/liftStats';
 import { roundWeight } from '../../lib/plates';
-import { noLiftPlan } from '../../lib/gymPlan';
+import { isStarter } from '../../lib/gymPlan';
 import { GymModeCard } from '../../components/gym/GymModeCard';
 import { CardioSheet } from '../../components/lifts/CardioSheet';
 import { Btn } from '../../components/nutrition/kit';
@@ -89,8 +89,8 @@ export default function TrackedLiftsScreen() {
   // A new user (nothing logged yet) gets how the page works + an example row, not 0/0/0 tiles (L1 A).
   const fresh = rows.length === 0;
   const steps: [string, string][] = [
-    ...(noLiftPlan(gymPlan, false)
-      ? ([['Log a lift', 'Any lift, any day. No plan needed.'], ['Or set up a split', 'Then each day comes with its lifts.']] as [string, string][])
+    ...(isStarter(gymPlan)
+      ? ([['Start Gym Mode', 'A starter day is ready. Log each set with one tap.'], ['Make it yours', 'Swap any lift, or set up your own split.']] as [string, string][])
       : ([['Pick your day', 'Your plan sits above. Tap any day to see its lifts.'], ['Start Gym Mode', 'Log each set with one tap. Kuma times your rest.']] as [string, string][])),
     ['Watch it climb', 'Every lift lands here with its best weight and its trend.'],
   ];

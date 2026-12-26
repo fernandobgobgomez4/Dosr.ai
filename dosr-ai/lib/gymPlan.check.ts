@@ -1,5 +1,6 @@
 // The week strip agrees with Home (E1, 12-26): run with `npx sucrase-node lib/gymPlan.check.ts`.
-import { nextDay, noLiftPlan, weekStrip, withSplit, type GymPlan } from './gymPlan';
+import { canReseed, dayName, defaultPlan, isStarter, liftsFor, nextDay, planFromAnswers, revivePlan, splitName, starterRests, weekStrip, withSplit, withStarter, type GymPlan } from './gymPlan';
+import { LIFT_EXERCISES } from './lifts';
 let failed = 0;
 const ok = (name: string, got: unknown, want: unknown) => { const g = JSON.stringify(got), w = JSON.stringify(want); console.log(`${g === w ? 'ok  ' : 'FAIL'} ${name} ${g === w ? '' : `(got ${g}, want ${w})`}`); if (g !== w) failed++; };
 const T = true, F = false;
@@ -24,9 +25,27 @@ ok('the same split with new days keeps its place', weekStrip(withSplit(plan({ la
 const pushed = plan({ split: 'ppl', lastDone: 'push', lastWorkout: { date: '2026-12-21', day: 'push', lifts: [], done: [] } });
 ok('split changed after today\'s workout: today keeps it, tomorrow starts the new split', weekStrip(withSplit(pushed, 'ul', [T, T, F, T, T, F, F]), mon).slice(0, 4), ['push', 'upper', 'rest', 'lower']);
 const given = (p: Partial<GymPlan> = {}) => plan({ split: 'ppl', days: [T, T, T, F, T, T, T], daysChosen: undefined, ...p });
-ok('no lift days picked: no plan of theirs', noLiftPlan(given(), false), true);
-ok('a split saved, a live or finished workout, or a day they changed: a plan', [noLiftPlan(plan({}), false), noLiftPlan(given(), true), noLiftPlan(given({ lastDone: 'push' }), false), noLiftPlan(given({ lifts: { push: [] } }), false)], [false, false, false, false]);
-ok('only told us they lift at home: still no plan', noLiftPlan(given({ split: 'home', lifts: { home: [] } }), false), true);
-ok('saved in 1.0.7, before days were flagged: a plan', [noLiftPlan(given({ split: 'ul', days: [T, T, F, T, T, F, F] }), false), noLiftPlan(given({ split: 'ul' }), false), noLiftPlan(given({ split: 'home', days: [T, F, T, F, T, F, F] }), false), noLiftPlan(given({ pending: { split: 'ul', days: [T, T, F, T, T, F, F] } }), false)], [false, false, false, false]);
+ok('no lift days picked: no plan of theirs', isStarter(given()), true);
+ok('a split saved, a finished workout, or a day they changed: a plan', [isStarter(plan({})), isStarter(given({ lastDone: 'push' })), isStarter(given({ lifts: { push: [] } }))], [false, false, false]);
+ok('only told us they lift at home: still no plan', isStarter(given({ split: 'home', lifts: { home: [] } })), true);
+ok('saved in 1.0.7, before days were flagged: a plan', [isStarter(given({ split: 'ul', days: [T, T, F, T, T, F, F] })), isStarter(given({ split: 'ul' })), isStarter(given({ split: 'home', days: [T, F, T, F, T, F, F] })), isStarter(given({ pending: { split: 'ul', days: [T, T, F, T, T, F, F] } }))], [false, false, false, false]);
 ok('empty custom split', weekStrip(plan({ split: 'custom', custom: [] }), mon), Array(7).fill('rest'));
+// The starter day (12-26): everyone without a split opens on one, and nothing says they picked it.
+const known = (p: GymPlan) => liftsFor(p, nextDay(p)!).every((l) => LIFT_EXERCISES.some((e) => e.id === l.exerciseId));
+const gym = withStarter(defaultPlan()), home = withStarter(defaultPlan(), { trainsAt: 'home', gear: ['weights'], level: 0 });
+ok('no split: a full body starter with real lifts', [gym.split, gym.starter, liftsFor(gym, 'full').length, known(gym)], ['fb', true, 5, true]);
+ok('trains at home: a day from what they own', [home.split, liftsFor(home, 'home')[0].exerciseId, known(home)], ['home', 'gobletsq', true]);
+ok('told us home, nothing owned: no equipment', liftsFor(withStarter(defaultPlan(), { trainsAt: 'home', gear: [] }), 'home')[0].exerciseId, 'airsq');
+ok('their own split is left alone', [withStarter(plan({})).split, withStarter(given({ lastDone: 'push' })).split, withStarter(given({ split: 'ul' })).starter], ['ul', 'ppl', undefined]);
+ok('it is called a starter, never by a day they picked', [dayName(gym, 'full'), splitName(gym)], ['Starter', 'Starter']);
+const trained = { ...gym, lastDone: 'full' as const, lastWorkout: { date: '2026-12-21', day: 'full' as const, lifts: [], done: [] }, updatedAt: '2026-12-21T10:00:00.000Z' };
+ok('trained or edited, it is still the starter, here and after a sync', [isStarter(trained), isStarter(revivePlan(JSON.parse(JSON.stringify(trained)))!), withStarter(trained) === trained], [true, true, true]);
+const theirs = withSplit(trained, 'ul', [T, T, F, T, T, F, F]);
+ok('a split they save ends it', [isStarter(theirs), dayName(theirs, 'upper'), isStarter(revivePlan(JSON.parse(JSON.stringify(theirs)))!)], [false, 'Upper', false]);
+ok('picking days in setup replaces it, never a split of theirs', [canReseed(trained), canReseed(plan({})), isStarter(planFromAnswers([0, 2, 4], null))], [true, false, false]);
+const did = (ids: string[], date: string) => ids.map((exerciseId, i) => ({ id: `x${i}`, date, exerciseId, sets: [{ weight: 40, reps: 8 }] })) as never;
+const most = ['squat', 'bench', 'row'];
+ok('trained yesterday: rest today, on again tomorrow', [starterRests(gym, did(most, '2026-12-21'), mon), starterRests(gym, did(most, '2026-12-21'), tue), starterRests(gym, did(most, '2026-12-21'), wed)], [false, true, false]);
+ok('one lift yesterday is no reason to rest', starterRests(gym, did(['squat'], '2026-12-21'), tue), false);
+ok('their own split keeps its own rest days', starterRests(plan({}), did(['bench', 'row', 'ohp', 'latpull', 'hammer'], '2026-12-21'), tue), false);
 if (failed) throw new Error(`${failed} failed`);

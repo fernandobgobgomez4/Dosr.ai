@@ -15,8 +15,8 @@ import type { Protocol } from './AppDataContext';
 import { localDateStr } from './dates';
 import { getScheduledOn, type Dose, type ScheduledItem } from './streak';
 import { isQuietHour } from './notifyBudget';
-import { dayName, isRestDay, liftsFor, nextDay, noLiftPlan, type GymPlan } from './gymPlan';
-import { LIFT_EXERCISES, type LiftExercise } from './lifts';
+import { dayName, isRestDay, liftsFor, nextDay, starterRests, type GymPlan } from './gymPlan';
+import { LIFT_EXERCISES, type LiftExercise, type LiftSession } from './lifts';
 import { openLessonFor, weekDay as weekDayOf, type PinLesson } from './firstWeek';
 import type { Pillar } from './profile';
 
@@ -304,6 +304,8 @@ export function cardPlanFrom(input: {
   focus: Pillar[];
   openedAt: string | null;
   gymPlan: GymPlan;
+  /** The starter day rests the day after it was trained. */
+  liftSessions: LiftSession[];
   has: Record<CardKey, boolean>;
   doneToday: Record<CardKey, boolean>;
   customExercises?: Pick<LiftExercise, 'id' | 'l'>[];
@@ -314,10 +316,10 @@ export function cardPlanFrom(input: {
 }): CardPlan {
   const order = cardOrder(input.focus, input.has);
   const plan = input.gymPlan;
-  // The same one rule as the K card and Today's plan (12-03): no rest days in the plan = every day.
-  const liftOn = (d: Date) => !isRestDay(plan, d);
-  // No plan of theirs yet: the reminder names no session (E2, as Home and Tracked lifts).
-  const day = noLiftPlan(plan, false) ? null : nextDay(plan);
+  // The same one rule as the K card and Today's plan (12-03): no rest days in the plan = every day, the
+  // starter's day off aside.
+  const liftOn = (d: Date) => !isRestDay(plan, d) && !starterRests(plan, input.liftSessions, d);
+  const day = nextDay(plan);
   const firstId = day ? liftsFor(plan, day)[0]?.exerciseId : undefined;
   const first = firstId ? ([...LIFT_EXERCISES, ...(input.customExercises ?? [])].find((e) => e.id === firstId)?.l ?? null) : null;
   const lessonById = new Map(input.lessons.map((l) => [l.id, l]));

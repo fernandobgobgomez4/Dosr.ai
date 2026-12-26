@@ -15,17 +15,13 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeContext';
-import { Btn, useOnAccent } from '../../components/nutrition/kit';
-import { CardioSheet } from '../../components/lifts/CardioSheet';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { fonts, RADIUS, SIZE, SPACE, TYPE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
-import { useMascot } from '../../components/Mascot';
 import { Icon } from '../../components/Icon';
 import { MOTION } from '../../lib/motion';
-import { useWinFeedback } from '../../components/winFeedback';
 import {
   LIFT_EXERCISES,
   fmtLiftSet,
@@ -38,11 +34,15 @@ import { useLiftSessions, useGymSetup, usePrefs } from '../../lib/AppDataContext
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
 import { ThisWeekHero, TrackedPreviewCard } from '../../components/lifts/LiftsOverview';
-import { KingTop } from '../../components/lifts/KingTop';
-import type { DayKey } from '../../lib/gymPlan';
+import { LiftTop } from '../../components/lifts/LiftTop';
+import { useGymToday } from '../../components/gym/GymMode';
+import { liftAsks, liftFace } from '../../components/home/handParts';
+import { usePageHand } from '../../components/home/pageHand';
+import { openGym } from '../../lib/gymSession';
+import { useProfile } from '../../lib/profile';
+import { useToday } from '../../lib/useToday';
 import { GymStartSheet } from '../../components/gym/GymStartSheet';
 import { cardioLine } from '../../lib/cardio';
-import { useGymActions } from '../../components/gym/useGymActions';
 import { parseNum } from '../../lib/numericField';
 import { roundWeight } from '../../lib/plates';
 
@@ -329,9 +329,6 @@ export default function ProgressRoute() {
 
 export function ProgressScreen() {
   const { colors } = useTheme();
-  const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
-  const { say } = useMascot();
-  const win = useWinFeedback();
   const router = useRouter();
 
   // liftSessions (useLiftSessions slice, D24) / customExercises / unitSystem live in AppDataContext so the
@@ -340,14 +337,14 @@ export function ProgressScreen() {
   const { unitSystem } = usePrefs();
   const { setLiftSessions, liftSessions } = useLiftSessions();
 
-  const [showLiftLog, setShowLiftLog] = useState(false);
-  const [showCardio, setShowCardio] = useState(false);
-  // E13: a lift tapped on K1 — Gym Mode jumps to it when a workout is live, else the start sheet opens on it.
-  const [startLift, setStartLift] = useState<{ id: string; day: DayKey | null } | null>(null);
-  const [logLiftId, setLogLiftId] = useState<string | undefined>(undefined);
-  const { jumpTo } = useGymActions();
   const [editingSession, setEditingSession] = useState<LiftSession | null>(null);
   const [showAllSessions, setShowAllSessions] = useState(false);
+  // The K card on top is Home's: same count, same logger, opened in place.
+  const gym = useGymToday();
+  const today = useToday();
+  const [profile] = useProfile();
+  const page = usePageHand([{ ...liftFace(gym, liftSessions, today, { asks: liftAsks(gym, profile.focus, liftSessions) }), instead: gym.live ? openGym : undefined }]);
+  const firstOne = gym.lifts.find((id) => !gym.doneIds.includes(id));
 
   const isImperial = unitSystem === 'imperial';
   const toDisplay = (kg: number) => (isImperial ? kgToLb(kg) : kg);
@@ -429,38 +426,8 @@ export function ProgressScreen() {
         <Animated.View entering={FadeIn.duration(MOTION.duration.nav)} style={{ gap: SPACE.md }}>
           {(
             <>
-              {/* The K card opened up (D6 K1, his pick 12-09): today's day, next lift leading. */}
-              <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)}>
-                <KingTop onLift={(id, day) => { haptic('light'); if (!jumpTo(id)) setStartLift({ id, day }); }} />
-              </Animated.View>
-
-              {/* Log session CTA */}
-              <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(55)}>
-                <Pressable
-                  onPress={() => {
-                    haptic('light');
-                    setLogLiftId(undefined); // a save doesn't close via onClose: forget a K1-tapped lift here
-                    setShowLiftLog(true);
-                  }}
-                  style={{
-                    backgroundColor: colors.em,
-                    borderRadius: RADIUS.md,
-                    paddingVertical: SPACE.lg,
-                    paddingHorizontal: SPACE.lg,
-                    minHeight: 52,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: SPACE.sm,
-                  }}
-                >
-                  <Icon name="plus" size={15} color={onAccent} strokeWidth={2.5} />
-                  <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.125 }}>
-                    Log a lift
-                  </Text>
-                </Pressable>
-                <Btn label="Log cardio" size="md" style={{ marginTop: SPACE.sm }} onPress={() => setShowCardio(true)} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} />
-              </Animated.View>
+              {/* The K card, as on Home: a tap opens the lift logger in place (12-26). */}
+              <LiftTop card={page.hand('lift')} g={gym} />
 
               {/* This week (under Log a lift since K1): volume, the training calendar, streak, latest PR */}
               <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)}>
@@ -527,7 +494,6 @@ export function ProgressScreen() {
                               onPress={() => {
                                 haptic('light');
                                 setEditingSession(s);
-                                setShowLiftLog(true);
                               }}
                               style={{ paddingRight: SPACE.xl }}
                             >
@@ -641,75 +607,25 @@ export function ProgressScreen() {
         </Animated.View>
       </ScrollView>
 
-      {showCardio && <CardioSheet onClose={() => setShowCardio(false)} />}
-      {startLift && (
-        <GymStartSheet focus={startLift.id} forDay={startLift.day} onClose={() => setStartLift(null)} onLogOne={() => { setLogLiftId(startLift.id); setStartLift(null); setShowLiftLog(true); }} />
-      )}
-
-      {showLiftLog && (
+      {/* An earlier session, opened to change it. New lifts are logged from the K card. */}
+      {editingSession && (
         <LogLiftSheet
           unitSystem={unitSystem}
           customExercises={customExercises}
           addCustomExercise={addCustomExercise}
           sessions={liftSessions}
-          initial={editingSession ?? undefined}
-          startExerciseId={logLiftId}
-          onClose={() => {
-            setLogLiftId(undefined);
-            setShowLiftLog(false);
+          initial={editingSession}
+          onClose={() => setEditingSession(null)}
+          onSave={(session) => {
+            // In place, same id: no PR talk for an old session.
+            setLiftSessions((prev) => prev.map((x) => (x.id === editingSession.id ? { id: editingSession.id, ...session } : x)));
             setEditingSession(null);
-          }}
-          onSave={(session, done) => {
-            if (editingSession) {
-              // Editing an existing session — replace in place, keep the
-              // same id, skip the PR-detection mascot messages below.
-              setLiftSessions((prev) =>
-                prev.map((x) => (x.id === editingSession.id ? { id: editingSession.id, ...session } : x)),
-              );
-              setShowLiftLog(false);
-              setEditingSession(null);
-              haptic('medium');
-              return;
-            }
-            // A new log: the sheet saved it set by set (one lift logger, 12-06). PR = the one rule
-            // (lib/lifts beatsPR), judged by the sheet against every other session of the lift.
-            const priorBest = done.prior;
-            const newBest = done.best1RM;
-            setShowLiftLog(false);
-            const allEx = allLiftExercises;
-            const ex = allEx.find((e) => e.id === session.exerciseId);
-            const liftName = ex?.l || session.exerciseId;
-            const setCount = `${session.sets.length} ${session.sets.length === 1 ? 'set' : 'sets'}`;
-            // Log confirmation: a PR gets Ring → Shutter, every other session the
-            // Shutter. Either owns the success haptic, on the frame it completes.
-            if (done.pr) {
-              const unit = isImperial ? 'lb' : 'kg';
-              const fmt = (v: number) => (isImperial ? v * 2.20462 : v).toFixed(1);
-              // A lift's first session is a PR too (lib/lifts sessionIsPR); its panda line is the "First" one below.
-              win.milestone({
-                title: 'New PR',
-                body: newBest > 0 ? `${liftName} · est. 1RM ${fmt(newBest)} ${unit}` : `${liftName} · first session`,
-                pose: 'celebrating',
-              });
-              if (priorBest > 0) say(`New PR on ${ex?.l || session.exerciseId} — est. 1RM ${fmt(newBest)} ${unit}.`, {
-                duration: 6000,
-                pose: 'celebrating',
-                urgent: true,
-              });
-            } else {
-              win.small({ title: 'Lift logged', body: `${liftName} · ${setCount}` });
-            }
-            if (priorBest === 0) {
-              say(
-                `First ${ex?.l || session.exerciseId} session logged. A few more and I'll show your trend.`,
-                { duration: 5000, pose: 'happy', urgent: true },
-              );
-            }
+            haptic('medium');
           }}
         />
       )}
-
     </SafeAreaView>
+    {page.open === 'lift' && <GymStartSheet above={page.above()} onClose={() => page.close()} oneLift={firstOne} />}
     </View>
   );
 }

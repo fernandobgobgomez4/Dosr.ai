@@ -9,7 +9,7 @@ import { LiftLogSheet } from '../home/HandSheets';
 import { useTheme, PartScope } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useLiftSessions, useGymSetup } from '../../lib/AppDataContext';
-import { dayName, lastTop, liftsFor, nextDay, repeatSession, type DayKey } from '../../lib/gymPlan';
+import { dayName, isStarter, lastTop, liftsFor, nextDay, repeatSession, type DayKey } from '../../lib/gymPlan';
 import { LiftPickerList, PlanEditor } from './GymMode';
 import { useGymActions } from './useGymActions';
 import { SplitSetupSheet } from './SplitSetup';
@@ -26,7 +26,7 @@ import { CardioSheet } from '../lifts/CardioSheet';
 
 /** focus + forDay (E13): a lift tapped on the Lifts page, on the day the page shows (after a workout ended today
  *  that is today's day, not the next one in the split); Start Gym Mode opens on it. */
-function GymStartSheetInner({ above, onClose, onLogOne, oneLift, focus, forDay }: { above?: React.ReactNode; onClose: () => void; /** One lift somewhere else (the Lifts page's own logger). Without it, One lift opens in this card. */ onLogOne?: () => void; /** The lift One lift opens on. */ oneLift?: string; focus?: string; forDay?: DayKey | null }) {
+function GymStartSheetInner({ above, onClose, oneLift, focus, forDay }: { above?: React.ReactNode; onClose: () => void; /** The lift One lift opens on. */ oneLift?: string; focus?: string; forDay?: DayKey | null }) {
   const { colors, accentKey } = useTheme();
   const { gymPlan, setGymPlan, customExercises } = useGymSetup();
   const { setLiftSessions, liftSessions } = useLiftSessions();
@@ -130,7 +130,7 @@ function GymStartSheetInner({ above, onClose, onLogOne, oneLift, focus, forDay }
           <>
             <Btn kind="primary" size="xl" label="Start" style={{ height: 56 }} onPress={() => { onClose(); start(day, lead); }} />
             <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-              <Btn label="One lift" size="md" flex={1} onPress={onLogOne ?? (() => setView('one'))} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} />
+              <Btn label="One lift" size="md" flex={1} onPress={() => setView('one')} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} />
               <Btn label="Cardio" size="md" flex={1} onPress={() => setView('cardio')} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} />
             </View>
           </>
@@ -147,6 +147,12 @@ function GymStartSheetInner({ above, onClose, onLogOne, oneLift, focus, forDay }
           {/* Above the lifts, so it is in sight on a small phone right after the log. */}
           {openLift ? null : cardioRows}
           <PlanEditor day={day} onAdd={() => setAdding(true)} quad={{ open: openLift, setOpen: setOpenLift, done: isDone, onSwap: setSwapAt }} />
+          {/* Never theirs by surprise: the starter says so, and their own split is one tap away. */}
+          {isStarter(gymPlan) && !openLift ? (
+            <Pressable onPress={() => setView('split')} feel="dim" accessibilityRole="button" accessibilityLabel="Set up your own split" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.mutedHi }}>Not your split? <Text style={{ color: colors.ink, fontFamily: fonts.bold }}>Set up yours ›</Text></Text>
+            </Pressable>
+          ) : null}
         </>
       )}
     </QuadCard>
