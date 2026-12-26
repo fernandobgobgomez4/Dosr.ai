@@ -173,6 +173,10 @@ export function defaultPlan(): GymPlan {
 // since every edit and finished workout stamps the real time.
 const SEEDED_AT = new Date(1).toISOString();
 
+/** A plan shaped before the account existed, for that account: it beats an untouched plan and loses to any
+ * plan the account really saved, which may still be on its way from the cloud. */
+export const carriedPlan = (plan: GymPlan): GymPlan => ({ ...plan, updatedAt: new Date(2).toISOString() });
+
 /** Nobody has chosen this plan yet: the bare default or the onboarding seed. */
 export const isUntouched = (plan: GymPlan) => plan.updatedAt <= SEEDED_AT;
 

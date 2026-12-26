@@ -71,7 +71,7 @@ import {
 import { AUTO_MAX_OZ } from '../lib/waterGoal';
 import { autoGoal, fmt as fmtWater, toUnit, useWater } from '../lib/water';
 import {
-  canReseed, dayName, defaultPlan, isStarter, isUntouched, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
+  canReseed, carriedPlan, dayName, defaultPlan, isStarter, isUntouched, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
   type GymPlan,
 } from '../lib/gymPlan';
 import { localDateStr, parseLocalDate } from '../lib/dates';
@@ -465,9 +465,9 @@ export default function Onboarding() {
   // half-finished draft never restores into another account on this phone.
   const { userId: localId, hydrated: localIdHydrated } = useLocalUserId();
   const [draft, setDraft, draftHydrated0] = usePersistentState<Draft | null>(scopedKey('onboardingDraft', localId), null);
-  // This run's first log on Your plan: when its card first opened, on which lift days, and whether it was
-  // counted. On disk, so a workout started here survives an app kill. Lapses after a day, as the run mark does.
-  const [run0, setRun, runHydrated] = usePersistentState<{ at: number; days: string; done?: boolean } | null>(scopedKey('onboardingRun', localId), null);
+  // This run's first log on Your plan: when its card first opened, which card, on which lift days, and whether
+  // it was counted. On disk, so a workout started here survives an app kill. Lapses after a day, as the run mark does.
+  const [run0, setRun, runHydrated] = usePersistentState<{ at: number; days: string; card: HandKey; done?: boolean } | null>(scopedKey('onboardingRun', localId), null);
   const run = run0 && Date.now() - run0.at < 86_400_000 ? run0 : null;
   const draftHydrated = draftHydrated0 && localIdHydrated && runHydrated;
   const restored = useRef(false);
@@ -841,8 +841,11 @@ export default function Onboarding() {
     // Gym Mode starts on DOSR's split for their days, unless they already have a plan they shaped.
     // Signed out with no days, a plan an earlier run left here goes back to the starter.
     const mine = runPlan.current;
-    if (fresh) setGymPlan((p) => (keepsRunPlan ? p : trainingDays.length ? planFromAnswers(trainingDays, null, [], undefined, chosenSplit) : defaultPlan()));
-    else if (mine) setGymPlan((p) => (canReseed(p) ? mine : p));
+    if (fresh) {
+      setGymPlan((p) => (keepsRunPlan ? p : trainingDays.length ? planFromAnswers(trainingDays, null, [], undefined, chosenSplit) : defaultPlan()));
+      // The run goes on with these days, so a workout still open on the old ones shapes the new plan.
+      setRun((r) => (r ? { ...r, days: trainingDays.join() } : r));
+    } else if (mine) setGymPlan((p) => (canReseed(p) ? carriedPlan(mine) : p));
     else if (trainingDays.length) setGymPlan((p) => (canReseed(p) ? planFromAnswers(trainingDays, null, [], profile.level?.lift, chosenSplit) : p));
     // Their food targets, from the plan (replaces the 9-screen builder in onboarding, 12-05). Written
     // as the builder's savePlan does (plan + the synced goals), minus the "builder done" flag, so
@@ -889,7 +892,7 @@ export default function Onboarding() {
     }
   }, [name, bodyDemo, trainingDays, direction, goalWeightKg, bandKg, focus, chosenSplit, profile.level?.lift, keepsRunPlan,
     stack, freqs, protocols, customCompounds, nickname, foodPlan, planTargets, hadTargets, localId, unitSystem, setNickname, setUserName,
-    setDemographics, setProfile, addCustomCompound, addProtocol, updateProtocol, setProtocols, setCustomCompounds, setGymPlan, setNutritionGoals, setWaterPlan]);
+    setDemographics, setProfile, addCustomCompound, addProtocol, updateProtocol, setProtocols, setCustomCompounds, setGymPlan, setRun, setNutritionGoals, setWaterPlan]);
 
   // ── Moving on ──────────────────────────────────────────────────────────────
   // A tap in the first moment after a step change is the second half of a double tap (C4 #11).
@@ -1134,7 +1137,8 @@ export default function Onboarding() {
   // Lift (focusOf orders them that way). <TheDeal> below holds the data hooks, so the questions never run them.
   const partColor = handColors(accentKey);
   // No lift days picked is no reason to lead with something else: the starter day is ready (12-26).
-  const firstKey: HandKey = firstKeyOf(lead);
+  // Once it's logged, the card they logged, also if a changed answer now leads with another.
+  const firstKey: HandKey = run?.done ? run.card : firstKeyOf(lead);
 
   // ── Shared bits ────────────────────────────────────────────────────────────
   // Regular Geist on the type ladder, sentence case, no small mono labels (his 12-17 call: they read "ancient").
@@ -1781,7 +1785,7 @@ export default function Onboarding() {
     opening.current = true;
     haptic('light');
     const days = trainingDays.join();
-    if (run?.days !== days || run.done) setRun({ at: Date.now(), days });
+    setRun(run && !run.done && run.days === days ? { ...run, card: firstKey } : { at: Date.now(), days, card: firstKey });
     // The Pro sheet waits for this log ("Keep all of it", lib/useOnboardingPaywall after_first_log):
     // the dose, meal and workout moments open it at their own beat; water opens it below.
     if (verifying) paywallBudget.spend();
@@ -1797,11 +1801,12 @@ export default function Onboarding() {
   const settleFirstLog = (logged?: boolean) => {
     setLogSource(null);
     const did = logged || latestLogged.current;
+    const card = run?.card ?? firstKey;
     if (did) {
-      track('onboarding_first_log', { card: firstKey });
+      track('onboarding_first_log', { card });
       setRun((r) => (r ? { ...r, done: true } : r));
       // Water has no moment of its own: its sheet opens as the pour settles.
-      if (firstKey === 'water' && proOffer.firstLogSince > 0) proOffer.offer(MOTION.duration.base, 'after_first_log');
+      if (card === 'water' && proOffer.firstLogSince > 0) proOffer.offer(MOTION.duration.base, 'after_first_log');
     }
     setFirstLog((f) => (did ? 'done' : f === 'open' ? '' : f));
   };
