@@ -664,6 +664,7 @@ export default function HomeScreen() {
   useEffect(() => {
     if (cameForAllDone) void askReview('first-week');
   }, [cameForAllDone, askReview]);
+  const hasLogs = firstLogDone || !!((doses || []).length || (allFood || []).length || liftSessions.length);
   // Day 1 before the first log: just the hand and the first step (no streak at 0, no email nudge yet).
   const firstLogMoment = firstDay === 1 && !firstLogDone;
   const handParts: HandPart[] = [];
@@ -1211,7 +1212,7 @@ export default function HomeScreen() {
         {/* Unconfirmed-email nudge — renders only while signed in with an
             unverified email; auto-clears once verified. */}
         {profileReady && !firstLogMoment && <VerifyEmailBanner />}
-        {profileReady && !firstLogMoment && <SaveProgressNudge logged={firstLogDone || !!((doses || []).length || (allFood || []).length || liftSessions.length)} />}
+        {profileReady && !firstLogMoment && <SaveProgressNudge logged={hasLogs} />}
 
         <QuadFade covered>
         <Animated.View entering={FadeInDown.duration(MOTION.duration.base)}>
@@ -1256,6 +1257,7 @@ export default function HomeScreen() {
         <QuadFade>
         {/* C196 (12-20): Today asks, one quiet line under the Hand. */}
         {profileReady && <TodayPlan parts={handParts} />}
+        {profileReady && !firstLogMoment && <SaveProgressNudge row logged={hasLogs} />}
         {profileReady && handParts.length > 0 && <HandTeach keys={handParts.map((p) => p.key)} />}
 
         {/* Not for someone who didn't come for compounds, even in week 1 (audit 11-18 #4). */}
