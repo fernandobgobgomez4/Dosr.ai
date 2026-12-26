@@ -391,10 +391,15 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
       settledOpen = true;
       quadIn.value = withTiming(1, { duration: MOTION.duration.fast });
       // The same shape is drawn on top by then, so it leaves unseen.
-      const t = setTimeout(dropGhost, HANDOVER_MS);
+      // Only its own: another card may have been tapped by the time this one is gone.
+      const mine = ghost;
+      const drop = () => {
+        if (ghost && ghost === mine) dropGhost();
+      };
+      const t = setTimeout(drop, HANDOVER_MS);
       return () => {
         clearTimeout(t);
-        dropGhost();
+        drop();
       };
     }
     quadIn.value = resumed ? 1 : withTiming(1, { duration: MOTION.duration.fast });
