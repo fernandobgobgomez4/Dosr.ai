@@ -15,6 +15,7 @@ import { Sticker } from '../../components/nutrition/plate';
 import { MACROS } from '../../lib/nutritionPlan';
 import { RECIPE_TAGS, recipeTotals, shortName, useKitchen } from '../../lib/kitchen';
 import { RecipeDrop } from '../../components/nutrition/RecipeDrop';
+import { useFoodAiAsk } from '../../lib/foodAiConsent';
 import type { DroppedRecipe } from '../../lib/nutritionAi';
 
 import { AppTextInput } from '../../components/Input';
@@ -36,6 +37,7 @@ export default function RecipesScreen() {
     .sort((a, b) => a.missing.length - b.missing.length || b.r.made - a.r.made);
   const makeable = kitchen.recipes.filter((r) => r.ingredients.length && kitchen.missingFor(r).length === 0).length;
   const newRecipe = () => router.push({ pathname: '/more/recipe', params: { id: 'new' } });
+  const foodAi = useFoodAiAsk(); // reading a recipe needs an account (D8)
   const [dropping, setDropping] = useState(false);
   // A dropped-in recipe is saved with the foods it matched; anything unmatched goes in its notes.
   const saveDropped = (d: DroppedRecipe) => {
@@ -141,7 +143,7 @@ export default function RecipesScreen() {
       </ScrollView>
       <Footer style={{ flexDirection: 'row' }}>
         <Btn label={`Grocery · ${kitchen.grocery.length}`} onPress={() => router.push('/more/grocery')} size="xl" flex={1} left={<CartIcon color={k.white} />} style={{ height: 50 }} />
-        <Btn label="Drop in a recipe" onPress={() => setDropping(true)} kind="primary" size="xl" flex={1.2} left={<SparkIcon color={k.onAccent} />} style={{ height: 50 }} />
+        {foodAi.available && <Btn label="Drop in a recipe" onPress={() => setDropping(true)} kind="primary" size="xl" flex={1.2} left={<SparkIcon color={k.onAccent} />} style={{ height: 50 }} />}
       </Footer>
       {dropping && <RecipeDrop onClose={() => setDropping(false)} onSave={saveDropped} />}
     </SafeAreaView>

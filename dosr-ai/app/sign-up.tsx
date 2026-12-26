@@ -4,8 +4,8 @@
 // the link finishes it, and the password is set after that (Save your progress).
 // The @username and nickname step is gone:
 // onboarding's first screen already asks their name (it fills the nickname
-// too), and the username is only used by Social, which is off; they can set
-// one on Profile any time (profiles.username is nullable). The disclaimer is
+// too), and the username is only used by Social, which is off; there is
+// no field for it while Social is off (profiles.username is nullable). The disclaimer is
 // an agree line on this screen ("Agree and create account", full text a tap
 // away) instead of its own screen before it.
 //

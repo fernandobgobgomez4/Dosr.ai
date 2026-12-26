@@ -167,7 +167,7 @@ export function updatePersistentValue<T>(key: string, fn: (prev: T) => T, initia
 /**
  * Read a persisted key once, outside any component: the shared cache if a mounted instance (or an
  * earlier read) has it, else one AsyncStorage read. The value is cached, so a hook mounting later
- * starts hydrated on first paint (D24: You page). `initial` when the key was never saved or won't parse.
+ * starts hydrated on first paint (D24: Settings). `initial` when the key was never saved or won't parse.
  */
 export async function readPersistentValue<T>(key: string, initial: T): Promise<T> {
   const storageKey = PREFIX + key;

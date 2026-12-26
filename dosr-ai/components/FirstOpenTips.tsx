@@ -8,6 +8,8 @@ import { usePathname } from 'expo-router';
 import { useMascot } from './Mascot';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
+import { useSession } from '../lib/SessionContext';
+import { useLiftSessions } from '../lib/AppDataContext';
 import { useProfile } from '../lib/profile';
 import { weekDay } from '../lib/firstWeek';
 import { useTourFlags } from '../lib/tourFlags';
@@ -22,10 +24,16 @@ const TIPS: Record<string, string> = {
   '/social': 'Short lessons in plain words. Today’s takes a few minutes.',
   '/progress': 'This is where your results add up. It fills in as you log.',
   '/more/food': 'Snap it, scan it or type it like a text. I do the math.',
-  '/more/training': "Your training: today's lifts first, then this week and every session.",
+  '/more/training': 'Your next lift up top, then your best lifts and the days you trained.',
   '/more/stacks': 'Every compound you run, your next dose up top and your last pins under it.',
   '/more/calc': 'Pick a compound and a strength, and I turn it into units on your syringe.',
 };
+
+// Snap it needs an account (D8), so nobody without one reads about it.
+const FOOD_SIGNED_OUT = 'Scan it or type it like a text. I do the math.';
+
+// Before the first lift, the page is the card and its day.
+const LIFTS_NEW = 'Tap the card to log a lift. Your best lifts show up here after that.';
 
 // Lets the screen land (and its own first sheet open) before the bubble.
 const SAY_AFTER_MS = 900;
@@ -34,6 +42,8 @@ export function FirstOpenTips() {
   const pathname = usePathname();
   const { say } = useMascot();
   const { userId } = useLocalUserId();
+  const { liftSessions } = useLiftSessions();
+  const signedIn = !!useSession().session?.user?.id;
   const [seen, setSeen, seenHydrated] = usePersistentState<string[]>(scopedKey('firstOpenTips', userId), []);
   const [profile] = useProfile();
   const { active: touring } = useTourFlags();
@@ -44,7 +54,7 @@ export function FirstOpenTips() {
   const { pending: proPending } = useOnboardingPaywall();
   const sheetComing = useSheetComing();
   const firstWeek = weekDay(profile.openedAt) != null;
-  const line = TIPS[pathname];
+  const line = pathname === '/more/food' && !signedIn ? FOOD_SIGNED_OUT : pathname === '/more/training' && !liftSessions.length ? LIFTS_NEW : TIPS[pathname];
   const due = !!line && seenHydrated && firstWeek && !seen.includes(pathname) && !touring && !paywallVisible && !gymBusy && !(proPending && pathname === '/more/food') && !sheetComing;
 
   useEffect(() => {

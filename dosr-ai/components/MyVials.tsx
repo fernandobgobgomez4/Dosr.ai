@@ -25,12 +25,12 @@ import { undoable } from '../lib/dialogs';
 import { useDoses, useStack } from '../lib/AppDataContext';
 import { useRecordDose } from '../lib/useRecordDose';
 import { useVials } from '../lib/useVials';
-import { parseLocalDate } from '../lib/dates';
-import { MIXED_DAYS, drawOrder, left, routeOf, runway, shelfCompounds, storageOf, upcomingDoseDays, type Runway, type Vial } from '../lib/vials';
+import { localDateStr, parseLocalDate } from '../lib/dates';
+import { MIXED_DAYS, daysBetween, doseText, drawOrder, left, outlivesMix, routeOf, runway, shelfCompounds, storageOf, upcomingDoseDays, type Runway, type Vial } from '../lib/vials';
 import { useOnAccent } from './nutrition/kit';
 
 const fmtDay = (day: string) => parseLocalDate(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-const daysAgo = (day: string) => Math.max(0, Math.round((Date.now() - parseLocalDate(day).getTime()) / 86_400_000));
+const daysAgo = (day: string) => daysBetween(day, localDateStr());
 
 // The short forms people write on vials: "Testosterone Cypionate" -> TEST CYP.
 const ABBR: Record<string, string> = {
@@ -169,7 +169,7 @@ function MyVialsInner({ onAddVial }: { onAddVial: () => void }) {
               {vials.length} vial{vials.length === 1 ? '' : 's'}
             </Text>
           </View>
-          <Pressable onPress={onAddVial} hitSlop={8} accessibilityLabel="Add a vial">
+          <Pressable onPress={onAddVial} hitSlop={8} accessibilityRole="button" accessibilityLabel="Add a vial">
             <Text style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.em }}>+ Add vial</Text>
           </Pressable>
         </View>
@@ -195,6 +195,7 @@ function MyVialsInner({ onAddVial }: { onAddVial: () => void }) {
                           haptic('light');
                           setOpenId(v.id);
                         }}
+                        accessibilityRole="button"
                         accessibilityLabel={`${c} vial, ${v.opened ? `${left(v)} of ${v.per} doses left` : 'sealed spare'}`}
                       >
                         <VialGlyph vial={v} height={88} short={shortName(c)} />
@@ -250,7 +251,7 @@ function MyVialsInner({ onAddVial }: { onAddVial: () => void }) {
               <Text style={{ width: 74, fontFamily: fonts.mono, fontSize: SIZE.xs, color: colors.mutedHi }}>{fmtDay(row.day)}</Text>
               <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.ink }} numberOfLines={1}>
                 {row.c}
-                {row.vial ? <Text style={{ fontFamily: fonts.regular, color: colors.mutedHi }}>{`  ${row.vial.dose} ${row.vial.doseUnit}`}</Text> : null}
+                {row.vial ? <Text style={{ fontFamily: fonts.regular, color: colors.mutedHi }}>{`  ${doseText(row.vial)}`}</Text> : null}
               </Text>
               {row.vial ? (
                 <Text style={{ fontFamily: fonts.mono, fontSize: 12 /* own geometry: count in a one-line row beside name + dose */, color: colors.text }}>
@@ -271,6 +272,7 @@ function MyVialsInner({ onAddVial }: { onAddVial: () => void }) {
       {open && (
         <VialSheet
           vial={open}
+          late={outlivesMix(open, vials, protocols || [], doses || [])}
           r={runways.get(open.compound) ?? runway(vials, open.compound, protocols || [], doses || [])}
           onClose={() => setOpenId(null)}
           onLog={() => {
@@ -393,6 +395,7 @@ function UsedList({ used, open, toggle, clear }: { used: Vial[]; open: boolean; 
 
 function VialSheet({
   vial,
+  late,
   r,
   onClose,
   onLog,
@@ -401,6 +404,8 @@ function VialSheet({
   onSetLeft,
 }: {
   vial: Vial;
+  /** Its last dose falls after day 28. */
+  late: boolean;
   r: Runway;
   onClose: () => void;
   onLog: () => void;
@@ -437,7 +442,7 @@ function VialSheet({
                 <Text style={{ ...TYPE.rowSub, color: colors.mutedHi, marginTop: 2 }}>
                   {vial.label}
                   {vial.bac ? ` · ${vial.bac} mL BAC` : ''} ·{' '}
-                  {sealed ? 'sealed spare' : `opened ${fmtDay(vial.opened!)} · ${daysAgo(vial.opened!)}d ago`}
+                  {sealed ? 'sealed spare' : `opened ${fmtDay(vial.opened!)} · ${daysAgo(vial.opened!) ? `${daysAgo(vial.opened!)}d ago` : 'today'}`}
                 </Text>
               </View>
               <View style={{ borderWidth: 1, borderColor: pill.c, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.sm, paddingVertical: SPACE.xs }}>
@@ -470,7 +475,7 @@ function VialSheet({
                       </View>
                       <View>
                         <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.md, color: colors.ink }}>
-                          {vial.dose} {vial.doseUnit}
+                          {doseText(vial)}
                         </Text>
                         <Text style={{ ...TYPE.caption, color: colors.mutedHi }}>each dose · {vialDrawText(vial.ml, vial.syringeId)}</Text>
                       </View>
@@ -514,7 +519,7 @@ function VialSheet({
                 <Text style={{ ...TYPE.caption, color: daysAgo(vial.opened!) >= MIXED_DAYS ? colors.amber : colors.mutedHi, flex: 1 }}>
                   {daysAgo(vial.opened!) >= MIXED_DAYS
                     ? `${vial.form === 'powder' ? 'Mixed' : 'Opened'} ${daysAgo(vial.opened!)} days ago. The standard rule for a punctured vial is ${MIXED_DAYS} days unless its label says otherwise.`
-                    : `Day ${daysAgo(vial.opened!) + 1} of ${MIXED_DAYS} since ${vial.form === 'powder' ? 'mixing' : 'opening'}. Some compounds go bad sooner, so follow your label.`}
+                    : `Day ${daysAgo(vial.opened!) + 1} of ${MIXED_DAYS} since ${vial.form === 'powder' ? 'mixing' : 'opening'}. Some compounds go bad sooner, so follow your label.${late ? ` At your pace, ${left(vial) === 1 ? 'the last dose falls' : 'some doses fall'} after day ${MIXED_DAYS}.` : ''}`}
                 </Text>
               </View>
             )}

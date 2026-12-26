@@ -8,15 +8,13 @@ import { Pressable } from '../Pressable';
 import { Pip } from '../home/TodayHand';
 import { Btn, inkOn } from '../nutrition/kit';
 import { LiteSheet } from '../home/LiteSheet';
-import { LiftLogSheet } from '../home/HandSheets';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, partColors, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 import { haptic } from '../../lib/haptics';
 import { useGymSetup } from '../../lib/AppDataContext';
-import { DAY_SHORT, dayName, liftsFor, nextDay, noLiftPlan, splitName, weekStrip, type DayKey } from '../../lib/gymPlan';
-import { firstPlanLift } from '../../lib/liftAnim';
+import { DAY_SHORT, dayName, isStarter, liftsFor, nextDay, splitName, weekStrip, type DayKey } from '../../lib/gymPlan';
 import { openGym, useGymSelector, useGymWorkout, type GymState } from '../../lib/gymSession';
-import { LiftPickerList, PlanEditor } from './GymMode';
+import { LiftPickerList, PlanEditor, useGymToday } from './GymMode';
 import { SplitSetupSheet } from './SplitSetup';
 import { useGymActions } from './useGymActions';
 import { useToday } from '../../lib/useToday';
@@ -50,17 +48,19 @@ export function GymModeCard() {
     setSel((s) => (s === prevToday.current ? todayIdx : s));
     prevToday.current = todayIdx;
   }, [todayIdx]);
-  const [sheet, setSheet] = useState<null | 'split' | 'edit' | 'add' | 'log'>(null);
-  const noPlan = noLiftPlan(gymPlan, !!liveDay);
+  const [sheet, setSheet] = useState<null | 'split' | 'edit' | 'add'>(null);
   const next = nextDay(gymPlan);
-  const selDay = week[sel];
+  // The starter is one day, whenever they train: no made-up week.
+  const starter = isStarter(gymPlan);
+  const selDay: DayKey | 'rest' = starter ? liveDay ?? next ?? 'rest' : week[sel];
   const plan = selDay !== 'rest' ? liftsFor(gymPlan, selDay) : [];
   const editDay: DayKey | null = selDay !== 'rest' ? selDay : null;
   const sets = plan.reduce((t, p) => t + p.sets, 0);
   const dayTitle = selDay === 'rest' ? 'Rest day' : `${dayName(gymPlan, selDay)} day`;
-  const dayWhen = sel === todayIdx ? `Today · ${DN[sel]}` : DN[sel];
+  const gymToday = useGymToday();
+  const dayWhen = starter && gymToday.rest ? 'Rest today · next' : starter || sel === todayIdx ? `Today · ${DN[todayIdx]}` : DN[sel];
   // Today's workout is done: the button offers the next one in order, not the same day again (E2).
-  const doneToday = !liveDay && sel === todayIdx && gymPlan.lastWorkout?.date === today && gymPlan.lastWorkout.day === selDay;
+  const doneToday = !liveDay && !starter && sel === todayIdx && gymPlan.lastWorkout?.date === today && gymPlan.lastWorkout.day === selDay;
   const startDay = doneToday && next ? next : selDay;
 
   return (
@@ -74,27 +74,17 @@ export function GymModeCard() {
             <Pip k="lift" size={14} filled color={lift} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>{noPlan ? `Today · ${DN[todayIdx]}` : dayWhen}</Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.6 }}>{noPlan ? 'No lift days yet' : dayTitle}</Text>
-            {!noPlan && (
-              <Pressable onPress={() => { haptic('tick'); setSheet('split'); }} accessibilityRole="button" accessibilityLabel={`${splitName(gymPlan)}. Edit split`} hitSlop={{ top: 8, bottom: 8 }} style={{ minHeight: 28 /* own geometry: one mono line, hitSlop to 44 */, justifyContent: 'center', alignSelf: 'flex-start' }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: lift }]}>{dayWhen}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.6 }}>{dayTitle}</Text>
+              <Pressable onPress={() => { haptic('tick'); setSheet('split'); }} accessibilityRole="button" accessibilityLabel={starter ? 'Set up your split' : `${splitName(gymPlan)}. Edit split`} hitSlop={{ top: 8, bottom: 8 }} style={{ minHeight: 28 /* own geometry: one mono line, hitSlop to 44 */, justifyContent: 'center', alignSelf: 'flex-start' }}>
                 <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>
-                  {splitName(gymPlan)}{gymPlan.pending ? ' · new split next workout' : ''} · <Text style={{ color: colors.text, fontFamily: fonts.bold }}>Edit split ›</Text>
+                  {starter ? 'Not your split?' : `${splitName(gymPlan)} ·`}{gymPlan.pending ? ' new split next workout ·' : ''} <Text style={{ color: colors.text, fontFamily: fonts.bold }}>{starter ? 'Set up yours ›' : 'Edit split ›'}</Text>
                 </Text>
               </Pressable>
-            )}
           </View>
         </View>
 
-        {noPlan ? (
-          // No lift days picked and nothing lifted: a plain log, as Home's K card, never a made-up week (E2).
-          <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-            <Btn label="Set up split" size="md" flex={1} onPress={() => setSheet('split')} />
-            <Btn kind="color" color={partFill(lift)} textColor={inkOn(partFill(lift))} size="md" flex={1} label="Log lift" onPress={() => setSheet('log')} />
-          </View>
-        ) : (
-          <>
-            <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
+            {starter ? null : <View style={{ flexDirection: 'row', gap: SPACE.xs }}>
               {week.map((d, k) => {
                 const on = k === sel;
                 return (
@@ -126,7 +116,7 @@ export function GymModeCard() {
                   </Pressable>
                 );
               })}
-            </View>
+            </View>}
 
             {selDay === 'rest' ? (
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, color: colors.mutedHi }}>Muscle grows while you recover.</Text>
@@ -167,11 +157,8 @@ export function GymModeCard() {
                 <Btn kind="color" color={partFill(lift)} textColor={inkOn(partFill(lift))} size="md" flex={1} label={selDay === next ? 'Start Gym Mode' : doneToday && next ? `Start ${dayName(gymPlan, next)}` : `Start ${dayName(gymPlan, selDay)} instead`} onPress={() => { if (startDay !== 'rest') start(startDay); }} />
               ))}
             </View>
-          </>
-        )}
       </View>
 
-      {sheet === 'log' && <LiftLogSheet startExerciseId={firstPlanLift(gymPlan)} onClose={() => setSheet(null)} />}
       {sheet === 'split' && <SplitSetupSheet onClose={() => setSheet(null)} />}
       {editDay && (sheet === 'edit' || sheet === 'add') && (
         <LiteSheet

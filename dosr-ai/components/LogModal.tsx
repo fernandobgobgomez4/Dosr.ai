@@ -287,7 +287,7 @@ function LogModalInner({
     for (const c of shelfCompounds(vials)) {
       const v = nextVial(vials, c);
       if (!v) continue;
-      out.push({ key: `v-${v.id}`, compound: c, dose: v.dose, unit: v.doseUnit, sub: `vial · ${left(v)} left`, locked: v.locked, preset: false });
+      out.push({ key: `v-${v.id}`, compound: c, dose: v.dose, unit: v.doseUnit, sub: `${v.blend ? 'whole blend' : 'vial'} · ${left(v)} left`, locked: v.locked, preset: false });
     }
     for (const p of calcPresets) {
       if (!p.compound || out.some((o) => sameCompound(o.compound, p.compound!))) continue;

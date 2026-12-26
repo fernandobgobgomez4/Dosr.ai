@@ -1,5 +1,5 @@
 // Custom bottom tab bar — five slots: Home · Learn · More · Library · Progress
-// (Progress took Profile's slot 11-05; Profile is the wheel's "You" wedge).
+// (Progress took Profile's slot 11-05; Profile is in the wheel's Settings wedge).
 // All five tabs are flush. The More button is visually identical to the outer
 // four (no circle, no raise, same muted face icon).
 //
@@ -216,15 +216,15 @@ export function TabBar() {
   // mid-gesture. Route them through a ref instead so the Gesture object below
   // is built exactly once and is never churned while a finger is down.
   // Screen readers (C9 #6). VoiceOver / TalkBack can't hold-drag-release, so the More button
-  // carries the wheel as accessibility actions: double-tap opens You (profile, Settings, sign out,
+  // carries the wheel as accessibility actions: double-tap opens Settings (profile, sign out,
   // delete account) and swipe up / down lists every other wedge. Sighted taps are unchanged.
   const moreA11yActions = useMemo(
-    () => [{ name: 'activate', label: 'Open You' }, ...WHEEL_ITEMS.map((it) => ({ name: it.route, label: it.l }))],
+    () => [{ name: 'activate', label: 'Open Settings' }, ...WHEEL_ITEMS.map((it) => ({ name: it.route, label: it.l }))],
     [],
   );
   const onMoreA11yAction = useCallback(
     (e: AccessibilityActionEvent) => {
-      const route = e.nativeEvent.actionName === 'activate' ? 'profile' : e.nativeEvent.actionName;
+      const route = e.nativeEvent.actionName === 'activate' ? 'settings' : e.nativeEvent.actionName;
       if (!WHEEL_ITEMS.some((it) => it.route === route)) return;
       const target = `/more/${route}`;
       if (pathname === target) return;
@@ -463,7 +463,7 @@ export function TabBar() {
           },
           activeName === 'library',
         )}
-        {/* Progress took Profile's slot (11-05); Profile is the wheel's "You" wedge. */}
+        {/* Progress took Profile's slot (11-05); Profile is in the wheel's Settings wedge. */}
         {tabButton(
           'progress',
           'Progress',

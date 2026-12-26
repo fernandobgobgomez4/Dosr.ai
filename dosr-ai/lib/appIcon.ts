@@ -31,6 +31,11 @@ const ICON_FOR: Partial<Record<AccentKey, string>> = {
   lime: 'Lime',
   azure: 'Azure',
   coral: 'Coral',
+  // 1.1.2: his six. Blue keeps the azure key and its icon name.
+  raspberry: 'Raspberry',
+  peach: 'Peach',
+  yellow: 'Yellow',
+  purple: 'Purple',
 };
 
 type IconModule = {

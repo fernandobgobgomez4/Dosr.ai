@@ -113,7 +113,7 @@ function Deck({ f, lessons, isDone, width, onPress }: { f: LearnFamily; lessons:
         <Pip k={f.id} size={14} filled color={tint} />
       </View>
       <View style={{ position: 'absolute', left: SPACE.md, right: SPACE.md, bottom: SPACE.md, gap: SPACE.xs }}>
-        <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.lg, letterSpacing: -0.3, color: colors.ink }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: width < 150 ? SIZE.sm : width < 180 ? SIZE.md : SIZE.lg /* "Water / Recover" fits, all four the same */, letterSpacing: -0.3, color: colors.ink }}>
           {f.title}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>

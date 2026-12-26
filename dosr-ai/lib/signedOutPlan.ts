@@ -4,7 +4,7 @@
 // Signed out, every per-account key resolves to the shared signed-out bucket (scopedKey(base, '')
 // = `${base}:_none`, lib/localUserId.ts). Onboarding saves into it as it always did, so Your plan
 // reads real saved numbers. When "Save your plan" lands an account, onboarding saves the same
-// answers again under the account (app/onboarding.tsx) and this forgets the signed-out copy, so
+// answers again under the account, with the gym plan as the lift card left it (app/onboarding.tsx), and this forgets the signed-out copy, so
 // the next person to onboard signed out on this phone starts clean. Nothing here ever reaches the
 // database: sync runs only with a session, and the signed-out bucket has none.
 import { scopedKey } from './localUserId';
@@ -26,6 +26,7 @@ const KEYS = [
   'customCompounds',
   'profile',
   'onboardingDraft',
+  'onboardingRun',
 ];
 
 export function forgetSignedOutPlan() {

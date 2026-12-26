@@ -1,8 +1,7 @@
 // Water settings, Alex's full version (canvas "Water settings"): daily goal,
 // units, your log buttons, your day (wake / bed as a range or an exact time,
 // weekends), coffee & tea, and the behind-pace reminders with how often and
-// quiet hours. Rendered inside the Water screen's sheet and by the
-// /more/water-settings route. Every change saves as it's made.
+// quiet hours. Rendered inside the Water screen's sheet. Every change saves as it's made.
 import React, { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { NOTIFICATIONS_OFF } from '../../lib/reminderSettings';

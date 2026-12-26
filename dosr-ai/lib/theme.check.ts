@@ -102,5 +102,19 @@ for (const t of ['dark', 'paper'] as const) {
 }
 setLiveTheme('dark');
 
+// The accents never look like a Hand colour or like each other (his ask 12-26: red and orange overlapped Lift and Food).
+{
+  const lab = (h: string) => {
+    const [x, y, z] = [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    const l = Math.cbrt(0.4122214708 * x + 0.5363325363 * y + 0.0514459929 * z), m = Math.cbrt(0.2119034982 * x + 0.6806995451 * y + 0.1073969566 * z), s = Math.cbrt(0.0883024619 * x + 0.2817188376 * y + 0.6299787005 * z);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  };
+  const far = (a: string, b: string) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
+  for (const k of PICKABLE_ACCENTS) {
+    for (const [part, hex] of Object.entries(partColors())) ok(`accent ${k} is clear of ${part}`, far(ACCENTS[k].base, hex) >= 0.08, far(ACCENTS[k].base, hex).toFixed(3));
+    for (const j of PICKABLE_ACCENTS) if (j > k) ok(`accents ${k} and ${j} differ`, far(ACCENTS[k].base, ACCENTS[j].base) >= 0.08, far(ACCENTS[k].base, ACCENTS[j].base).toFixed(3));
+  }
+}
+
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 if (failed) process.exit(1);

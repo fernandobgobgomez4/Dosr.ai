@@ -20,8 +20,6 @@ import { haptic } from '../../lib/haptics';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import type { Protocol } from '../../lib/AppDataContext';
-import type { ProtocolTemplate } from '../../lib/protocolTemplates';
-import { TemplateRow } from './StackViews';
 
 import { AppTextInput } from '../Input';
 function Sheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode }) {
@@ -67,32 +65,6 @@ function ActionRow({ icon, label, sub, onPress, tone, strong }: { icon: IconName
       </View>
       {strong && <Icon name="chevR" size={13} color={colors.mutedHi} />}
     </Pressable>
-  );
-}
-
-/** What + opens: build one yourself, or start from a template. */
-export function NewStackSheet({
-  templates,
-  onClose,
-  onBuild,
-  onTemplate,
-}: {
-  templates: ProtocolTemplate[];
-  onClose: () => void;
-  onBuild: () => void;
-  onTemplate: (t: ProtocolTemplate) => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Sheet title="New stack" sub="A stack is the compounds you run together, on a schedule." onClose={onClose}>
-      <ActionRow strong icon="plus" label="Build your own" sub="Pick compounds, schedule and length" onPress={onBuild} />
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi, marginTop: SPACE.md }}>Or start from a template</Text>
-      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
-        {templates.map((t, i) => (
-          <TemplateRow key={t.id} t={t} first={i === 0} onPress={() => onTemplate(t)} />
-        ))}
-      </View>
-    </Sheet>
   );
 }
 

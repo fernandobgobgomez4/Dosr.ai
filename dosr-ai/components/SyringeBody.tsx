@@ -13,40 +13,10 @@ import { fonts, livePalette } from '../lib/theme';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { parseNum } from '../lib/numericField';
+import { SYRINGES, fmtReading, readingOf, type SyringeSpec } from '../lib/syringes';
 
-// `step` is the smallest mark; `mid` and `label` count steps between the longer
-// and the numbered marks.
-export type SyringeSpec = {
-  id: string;
-  name: string;
-  detail: string;
-  perMl: number | null; // units per mL; null = a plain mL-scale syringe
-  cap: number; // full scale, in units (or mL)
-  step: number;
-  mid?: number;
-  label: number;
-  dif?: boolean;
-};
-
-export const SYRINGES: SyringeSpec[] = [
-  { id: 'u100', name: 'U-100 · 1 mL', detail: '100 units', perMl: 100, cap: 100, step: 2, label: 5 },
-  { id: 'u50', name: 'U-100 · 0.5 mL', detail: '50 units', perMl: 100, cap: 50, step: 1, mid: 5, label: 10 },
-  { id: 'u30', name: 'U-100 · 0.3 mL', detail: '30 units', perMl: 100, cap: 30, step: 1, mid: 5, label: 5 },
-  { id: 'u40', name: 'U-40 · 1 mL', detail: '40 units', perMl: 40, cap: 40, step: 1, mid: 5, label: 10, dif: true },
-  { id: '1ml', name: '1 mL', detail: '0.01 mL marks', perMl: null, cap: 1, step: 0.01, mid: 5, label: 10 },
-  { id: '3ml', name: '3 mL', detail: '0.1 mL marks', perMl: null, cap: 3, step: 0.1, label: 5 },
-  { id: '5ml', name: '5 mL', detail: '0.2 mL marks', perMl: null, cap: 5, step: 0.2, label: 5 },
-];
-
-// What the barrel reads for a draw of `ml`: units on an insulin syringe, mL otherwise.
-export const readingOf = (s: SyringeSpec, ml: number) => (s.perMl ? ml * s.perMl : ml);
-
-// How a reading prints: units to 0.1 (whole when it's within 0.05 of a mark), mL to 0.01.
-export function fmtReading(s: SyringeSpec, v: number) {
-  if (!s.perMl) return v.toFixed(2);
-  const whole = Math.round(v);
-  return Math.abs(v - whole) < 0.05 ? String(whole) : v.toFixed(1);
-}
+// The syringes and how they read live in lib/syringes.ts (pure, so the maths check can use them).
+export { SYRINGES, fmtReading, readingOf, type SyringeSpec } from '../lib/syringes';
 
 /**
  * A saved vial's per-dose draw, read on the syringe it was worked out on (audit C8 #5): units

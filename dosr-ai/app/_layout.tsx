@@ -28,13 +28,13 @@ import {
   scheduleBpReminder,
   cancelSnooze,
 } from '../lib/notifications';
+import { starterRests } from '../lib/gymPlan';
 import { CHECK_IN_COPY, NO_STACK_COPY, cardPlanFrom, openOn, planReminders } from '../lib/reminderPlan';
 import { pinLessonFor } from '../lib/firstWeek';
 import { useProfile } from '../lib/profile';
 import { useWater } from '../lib/water';
 import { BUNDLED_LESSONS, PATHS } from '../lib/learn/content';
 import { localDateStr } from '../lib/dates';
-import { anchorLead } from '../lib/habit';
 import { MascotProvider } from '../components/Mascot';
 import { PandaProvider } from '../components/Panda';
 import { CelebrationProvider } from '../components/Celebration';
@@ -50,6 +50,7 @@ import { TrialReminderWatcher } from '../lib/trialReminder';
 import { ReminderAsk } from '../components/ReminderAsk';
 import { ProgressCloudSync } from '../components/ProgressCloudSync';
 import { LearnCloudSync } from '../components/LearnCloudSync';
+import { VialCloudSync } from '../components/VialCloudSync';
 import { WelcomeBack } from '../components/WelcomeBack';
 import { StreakGuard } from '../components/StreakGuard';
 import { TrialNotice } from '../components/TrialNotice';
@@ -299,9 +300,8 @@ function ReminderRearm() {
   const [reminderEnabled, setReminderEnabled, reminderEnabledHydrated] = useReminderSetting('reminderEnabled', rid, ridReady);
   const [reminderTime, , reminderTimeHydrated] = useReminderSetting('reminderTime', rid, ridReady);
   const [discreet, , discreetHydrated] = useReminderSetting('reminderDiscreet', rid, ridReady);
-  const [anchorKey, , anchorHydrated] = useReminderSetting('reminderAnchor', rid, ridReady);
   const [bpReminder, , bpHydrated] = useReminderSetting('bpReminder', rid, ridReady);
-  const ready = hydrated && reminderEnabledHydrated && reminderTimeHydrated && discreetHydrated && anchorHydrated && profileHydrated;
+  const ready = hydrated && reminderEnabledHydrated && reminderTimeHydrated && discreetHydrated && profileHydrated;
   // Only what changes the plan, as plain values: a second drink or another set doesn't re-plan.
   const today = localDateStr();
   const has = {
@@ -314,7 +314,7 @@ function ReminderRearm() {
     food: (nutritionLogs || []).some((l) => l.date === today),
     water: water.totalOz > 0,
   };
-  const cardKey = JSON.stringify([profile.focus, profile.openedAt, has, doneToday, gymPlan.days, gymPlan.daysChosen, gymPlan.split, gymPlan.lastDone, gymPlan.updatedAt]);
+  const cardKey = JSON.stringify([profile.focus, profile.openedAt, has, doneToday, gymPlan.days, gymPlan.daysChosen, gymPlan.split, gymPlan.lastDone, gymPlan.updatedAt, starterRests(gymPlan, liftSessions)]);
   // The old device-level reminder keys move into the signed-in account's own, once (C9 #3).
   useClaimFlatReminderKeys(rid, ridReady);
 
@@ -372,6 +372,7 @@ function ReminderRearm() {
         focus: profile.focus,
         openedAt: profile.openedAt,
         gymPlan,
+        liftSessions,
         has,
         doneToday,
         customExercises,
@@ -382,7 +383,7 @@ function ReminderRearm() {
       });
       // Week-1 lesson days ride along with a plan that names something (a card, or doses on their
       // days). With nothing to name at all, the one daily check-in stays, worded for who they are.
-      const base = { hour, minute, discreet, anchor: anchorLead(anchorKey) };
+      const base = { hour, minute, discreet };
       const dosesOnly = planReminders(protocols, doses, base);
       const plan = cards.order.length || dosesOnly.length ? planReminders(protocols, doses, { ...base, cards }) : dosesOnly;
       await scheduleReminderPlan(plan, { hour, minute, copy: noStack ? CHECK_IN_COPY : NO_STACK_COPY });
@@ -392,7 +393,7 @@ function ReminderRearm() {
     return () => clearTimeout(t);
     // setReminderEnabled is stable; everything that changes the plan is listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, reminderEnabled, reminderTime, discreet, anchorKey, doses, protocols, customCompounds, zoneDay, cardKey]);
+  }, [ready, reminderEnabled, reminderTime, discreet, doses, protocols, customCompounds, zoneDay, cardKey]);
 
   return null;
 }
@@ -552,6 +553,7 @@ function RootLayout() {
                           <ProgressGraceNote />
                           <ProgressCloudSync />
                           <LearnCloudSync />
+                          <VialCloudSync />
                           <UpdateNudge ready={splashDone} />
                           <StartupGate onDecided={decide} />
                           <LegacyDataMigration />

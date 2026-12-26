@@ -31,7 +31,7 @@ Ref `jkyqoatqlfdmfvhnebfj`. **Free plan — 24h logs, no PITR.** Edge Functions:
 `scan-bloodwork`, `delete-account`. RLS verified (21/21). Storage: private `user-images`,
 per-user-folder RLS. Deferred: `ai_coach_messages` (coach history device-local — **app deletion
 erases it permanently**), cycles cloud sync. Consent flags `aiCoachConsent` /
-`dosr_bloodworkScanConsent`. `revenuecat_events.app_user_id` deliberately has no FK.
+`dosr_bloodworkScanConsent` / `foodAiConsent` (food photos, recipes, meal plans). `revenuecat_events.app_user_id` deliberately has no FK.
 
 ---
 

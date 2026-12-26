@@ -12,11 +12,11 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, partFill, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, mixColor, partFill, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useDepth } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
 import { Btn, useOnAccent } from '../nutrition/kit';
-import { onPartColor, type HandKey } from './TodayHand';
+import { onPartColor, Pip, type HandKey } from './TodayHand';
 import { WeekBar } from './FirstWeekGuide';
 import { VialGlyph } from '../VialGlyph';
 import { shortDay } from '../../lib/stackStats';
@@ -79,6 +79,49 @@ export function NextUpCard({
         size={alt ? 'xl' : 'lg'}
       />
     ) : null;
+  const c = item.color;
+  if (!restock && item.key) {
+    const top = (
+      <View style={styles.head}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flexShrink: 1 }}>
+          <Pip k={item.key} size={14} filled color={c} />
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: c, flexShrink: 1 }}>{guide ? `Day ${week} of 7` : 'Next up'}</Text>
+        </View>
+        {guide && onHide ? (
+          <Pressable onPress={onHide} hitSlop={{ top: 16, bottom: 16, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel="Hide the first-week guide until tomorrow"><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi }}>Hide</Text></Pressable>
+        ) : onStacks ? (
+          <Pressable onPress={onStacks} hitSlop={{ top: 16, bottom: 16, left: 12, right: 12 }} accessibilityRole="button"><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.medium, color: colors.mutedHi }}>{ghostLabel ?? 'Compounds'} ›</Text></Pressable>
+        ) : null}
+      </View>
+    );
+    const box = { borderColor: `${c}59`, backgroundColor: mixColor(colors.cardHi, c, 0.06), padding: SPACE.lg };
+    const go = item.cta && item.onPress ? <Btn label={item.cta} onPress={item.onPress} kind="color" color={partFill(c)} textColor={onPartColor(partFill(c))} size="xl" lines={1} /> : null;
+    if (!guide) {
+      return (
+        <View style={[styles.card, box]}>
+          {top}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginTop: SPACE.sm }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: SIZE.xl, lineHeight: 27, fontFamily: fonts.extrabold, letterSpacing: -0.6, color: colors.ink }}>{item.title.split(' · ').pop()}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.medium, color: colors.mutedHi, marginTop: SPACE.xs }}>{item.sub ?? item.title.split(' · ')[0]}</Text>
+            </View>
+            {go}
+          </View>
+          {children}
+        </View>
+      );
+    }
+    return (
+      <View style={[styles.card, box]}>
+        {top}
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ fontSize: SIZE.xl, lineHeight: 27, fontFamily: fonts.extrabold, letterSpacing: -0.6, color: colors.ink, marginTop: SPACE.sm }}>{item.title}</Text>
+        {item.sub ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ fontSize: SIZE.md, fontFamily: fonts.medium, color: colors.mutedHi, marginTop: SPACE.xs }}>{item.sub}</Text> : null}
+        {guide ? <WeekBar day={week} color={c} /> : null}
+        <View style={{ marginTop: SPACE.lg }}>{go}</View>
+        {children}
+      </View>
+    );
+  }
   return (
     <View style={[styles.card, depth.card, { borderColor: guide ? colors.emLine : colors.border, backgroundColor: colors.card }]}>
       <View style={styles.head}>

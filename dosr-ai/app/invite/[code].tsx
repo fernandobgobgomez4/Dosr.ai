@@ -1,6 +1,6 @@
 // Invite link (11-08): dosrai://invite/K7QM2P. Holds the friend's code on the
 // device and moves on: signed out → sign-up (the code field is open and
-// filled), signed in → You (the Invite card's "friend's code" field is filled,
+// filled), signed in → Settings (the Invite card's "friend's code" field is filled,
 // if the account is still in its first 3 days). The server decides whether the
 // code counts; this screen only carries it.
 import { useEffect } from 'react';
@@ -20,7 +20,7 @@ export default function InviteLink() {
     (async () => {
       if (c) await setPendingInviteCode(c);
       if (session) warmReferralStatus();
-      router.replace((session ? '/more/profile' : '/sign-up') as never);
+      router.replace((session ? '/more/settings' : '/sign-up') as never);
     })();
   }, [code, loaded, session, router]);
 

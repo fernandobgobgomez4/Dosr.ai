@@ -29,7 +29,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { haptic } from '../lib/haptics';
 import { usePersistentState } from '../lib/storage';
-import { useLiftSessions, useFoodLogs, useDoses } from '../lib/AppDataContext';
+import { useAppData, useLiftSessions, useFoodLogs, useDoses } from '../lib/AppDataContext';
 import { useWater } from '../lib/water';
 import { useNutrition } from '../lib/nutritionPlan';
 import { localDateStr } from '../lib/dates';
@@ -147,7 +147,15 @@ const Ctx = createContext<PandaCtx | null>(null);
 export const usePanda = () => useContext(Ctx);
 
 export function PandaProvider({ children }: { children: React.ReactNode }) {
-  const [calm, setCalm] = usePersistentState<boolean>('mascotCalm', false);
+  // Quiet Kuma (12-26): one switch over his two old ones. Either old one set = quiet, everywhere (his
+  // tips check the same pair, components/Mascot.tsx); setCalm writes both.
+  const { mascotChatter, setMascotChatter } = useAppData();
+  const [calmSaved, setCalmSaved] = usePersistentState<boolean>('mascotCalm', false);
+  const calm = calmSaved || !mascotChatter;
+  const setCalm = useCallback((v: boolean) => {
+    setCalmSaved(v);
+    setMascotChatter(!v);
+  }, [setCalmSaved, setMascotChatter]);
   const [sounds, setSounds] = usePersistentState<boolean>('soundsOn', true);
   useEffect(() => setSoundsEnabled(sounds), [sounds]);
   const [reduced, setReduced] = useState(false);
@@ -242,7 +250,7 @@ export function PandaProvider({ children }: { children: React.ReactNode }) {
     [calm, playNext, say],
   );
   const dress = useCallback(() => {
-    if (calm || queue.current.length >= 2) return; // calm: the line still shows, no pop
+    if (calm || queue.current.length >= 2) return; // quiet: no pop
     queue.current.push({ r: { kind: 'pop', steps: [{ pose: 'proud', ms: 2600 }] }, sound: 'chime' });
     if (!busy.current) playNext();
   }, [calm, playNext]);

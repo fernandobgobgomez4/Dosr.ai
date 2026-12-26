@@ -2,7 +2,8 @@
 // lift, and the lifts each day type starts with. Pure data + functions, no React.
 //
 // Fernando's calls (11-17):
-// - No plan yet = Push / Pull / Legs, pre-filled from these templates (never guessed from history).
+// - No plan yet = a starter day (12-26, everyone gets one): full body from these templates, or their home
+//   day. It is served, never saved as their pick, and called a starter everywhere (withStarter).
 //   Onboarding's days + Gym/Home answers replace that default (planFromAnswers), never a saved plan.
 // - The workout served is the NEXT ONE IN ORDER, not the weekday's: miss Tuesday and Pull is still
 //   next, so nothing gets skipped. The weekdays only draw the week strip.
@@ -47,6 +48,8 @@ export type GymPlan = {
   /** Lifting level from onboarding (0 New, 1 Some, 2 Experienced; E21). Picks beginner-safe template
    *  lifts and where a new lift's weight starts (lib/startLoad.ts). Missing = not asked yet. */
   level?: 0 | 1 | 2;
+  /** The starter day (withStarter): theirs to train and edit, but not a split they picked. A split they save ends it. */
+  starter?: boolean;
   updatedAt: string;
 };
 
@@ -170,11 +173,15 @@ export function defaultPlan(): GymPlan {
 // since every edit and finished workout stamps the real time.
 const SEEDED_AT = new Date(1).toISOString();
 
+/** A plan shaped before the account existed, for that account: it beats an untouched plan and loses to any
+ * plan the account really saved, which may still be on its way from the cloud. */
+export const carriedPlan = (plan: GymPlan): GymPlan => ({ ...plan, updatedAt: new Date(2).toISOString() });
+
 /** Nobody has chosen this plan yet: the bare default or the onboarding seed. */
 export const isUntouched = (plan: GymPlan) => plan.updatedAt <= SEEDED_AT;
 
 /** Onboarding's days may replace this plan: untouched, or only the home day the "Where do you lift?" question built. */
-export const canReseed = (plan: GymPlan) => isUntouched(plan) || (plan.split === 'home' && !plan.daysChosen && !plan.lastDone && !plan.lastWorkout);
+export const canReseed = (plan: GymPlan) => isUntouched(plan) || isStarter(plan) || (plan.split === 'home' && !plan.daysChosen && !plan.lastDone && !plan.lastWorkout);
 
 /** The starting plan from onboarding (first-run inspection #2): the "Best fit" split for the days
  * they tapped (1 day = Full body, 7 = PPL) on those weekdays. Home only: a home full-body day
@@ -201,9 +208,10 @@ export function sequence(plan: GymPlan): DayKey[] {
   return SPLITS[plan.split].seq;
 }
 
-export const splitName = (plan: GymPlan) => (plan.split === 'custom' ? 'My split' : SPLITS[plan.split].name);
+export const splitName = (plan: GymPlan) => (isStarter(plan) ? 'Starter' : plan.split === 'custom' ? 'My split' : SPLITS[plan.split].name);
 
 export function dayName(plan: GymPlan, day: DayKey): string {
+  if (isStarter(plan)) return 'Starter'; // never named as if they picked it
   return plan.custom?.find((d) => d.key === day)?.name ?? DAY_NAME[day] ?? 'Lift day';
 }
 
@@ -233,11 +241,58 @@ const hasRestDays = (plan: GymPlan) => (plan.daysChosen === true || plan.updated
 const asGiven = (plan: GymPlan) =>
   !plan.pending && plan.days.every((on, i) => on === DEFAULT_DAYS[6][i]) && (plan.split === 'home' || (plan.split === 'ppl' && !Object.keys(plan.lifts).length));
 
-/** They never picked lift days: the default six-day plan isn't theirs, so nothing names one of its days (Home,
- * Tracked lifts, reminders). Lifting is a plain "Log lift", however many they log, until they set up a split,
- * change a day's lifts or start a planned workout. (Answering "Home" to where they lift is not a plan.) */
-export const noLiftPlan = (plan: GymPlan, live: boolean): boolean =>
-  !live && !plan.daysChosen && !hasRestDays(plan) && !plan.lastDone && !plan.lastWorkout && asGiven(plan);
+/** They never picked lift days, changed a day's lifts or trained a planned day: the default isn't theirs.
+ * (Answering "Home" to where they lift is not a plan.) */
+const neverPicked = (plan: GymPlan): boolean =>
+  !plan.daysChosen && !hasRestDays(plan) && !plan.lastDone && !plan.lastWorkout && asGiven(plan);
+
+/** The lifts come from the starter day, not from a split they picked. */
+export const isStarter = (plan: GymPlan): boolean => !!plan.starter || neverPicked(plan);
+
+/** The plan to serve (AppDataContext hands every screen this one): theirs as it is, else the starter day,
+ * full body at a gym (also when we don't know) or their home day built from what they own. */
+export function withStarter(plan: GymPlan, where?: { trainsAt?: 'gym' | 'home' | 'both' | null; gear?: HomeGear[]; level?: 0 | 1 | 2 }): GymPlan {
+  if (plan.starter || !neverPicked(plan)) return plan;
+  if (plan.split === 'home') return { ...plan, starter: true };
+  const level = plan.level ?? where?.level;
+  const home = where?.trainsAt === 'home';
+  return { ...plan, split: home ? 'home' : 'fb', lifts: home ? { home: homeDay(where?.gear ?? [], level) } : {}, starter: true };
+}
+
+const sameLifts = (a: PlanLift[], b: PlanLift[]) => a.length === b.length && a.every((r, i) => r.exerciseId === b[i].exerciseId && r.sets === b[i].sets && r.reps === b[i].reps);
+const LEVELS = [undefined, 0, 1, 2] as const;
+const GEAR: HomeGear[][] = [[], ['weights'], ['bar'], ['weights', 'bar']];
+
+/** The equipment an unedited home day was made with; undefined once they changed it. */
+const madeWith = (rows: PlanLift[], sets: HomeGear[][]) => sets.find((s) => LEVELS.some((l) => sameLifts(homeDay(s, l), rows)));
+
+/** A new lifting level. A home starter day is rebuilt for it, unless they changed its lifts. What they own
+ * is only on the phone, so on a new one it is read back from the day itself. */
+export function withLevel(plan: GymPlan, level: 0 | 1 | 2, gear: HomeGear[]): GymPlan {
+  const now = plan.lifts.home;
+  const sets = gear.length ? [gear] : GEAR;
+  const own = !now ? gear : madeWith(now, sets);
+  const ours = plan.split === 'home' && isStarter(plan) && own;
+  return { ...plan, level, ...(ours ? { lifts: { ...plan.lifts, home: homeDay(ours, level) } } : {}) };
+}
+
+/** The starter has no weekdays, and it is the whole body every time: the day after most of it was trained is a rest day.
+ * A new level swaps the lifts, so a day nobody edited is also checked as it was at the other levels, for the same equipment. */
+export function starterRests(plan: GymPlan, sessions: LiftSession[], date: Date = new Date()): boolean {
+  const day = isStarter(plan) ? nextDay(plan) : null;
+  if (!day) return false;
+  const before = localDateStr(new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1));
+  const trained = new Set(sessions.filter((s) => s.date === before && s.sets.length > 0).map((s) => s.exerciseId));
+  if (!trained.size) return false;
+  const now = liftsFor(plan, day);
+  const own = plan.split === 'home' ? madeWith(now, GEAR) : undefined;
+  const days = own ? LEVELS.map((l) => homeDay(own, l)) : [now]; // the gym starter is the same at every level
+  return days.some((rows) => {
+    const ids = [...new Set(rows.map((p) => p.exerciseId))];
+    const did = ids.filter((id) => trained.has(id)).length;
+    return did > 0 && did * 2 >= ids.length;
+  });
+}
 
 /** Today (or `date`) is one of the plan's off weekdays (Fernando 12-03: one rule, so the K card and
  * Today's plan agree). The workout served on a lifting day is still the next one in order. */
@@ -271,15 +326,22 @@ export function weekStrip(plan: GymPlan, date: Date = new Date(), live?: DayKey 
   return days.map((d, i) => (!d ? 'rest' : i === w && played ? played : seq[(((first + on.indexOf(i) - anchor) % seq.length) + seq.length) % seq.length]));
 }
 
+/** The K card's count, [done, out of]. On the starter any lift today turns the card over, whichever it was, and
+ *  logging more only counts up. `asks`: without it an empty card has nothing to finish (goal 0). */
+export function liftCount({ starter, live, done, total, lifted, asks }: { starter: boolean; live: boolean; done: number; total: number; lifted: boolean; asks: boolean }): [number, number] {
+  if (starter && lifted && !live) return [Math.max(1, done), Math.max(1, done)];
+  return [done, !total ? (lifted ? 1 : 0) : asks || done ? total : 0];
+}
+
 /** The plan with a split saved from Edit split (the sheet's review shows this same plan, so they agree). */
 export function withSplit(plan: GymPlan, split: SplitKey, days: boolean[]): GymPlan {
-  return { ...plan, split, days, daysChosen: true, lastDone: plan.split === split ? plan.lastDone : null, pending: null, updatedAt: new Date().toISOString() };
+  return { ...plan, split, days, daysChosen: true, starter: false, lastDone: plan.split === split ? plan.lastDone : null, pending: null, updatedAt: new Date().toISOString() };
 }
 
 /** A split saved mid-workout waits until the workout ends. */
 export function applyPending(plan: GymPlan): GymPlan {
   if (!plan.pending) return plan;
-  return { ...plan, split: plan.pending.split, days: plan.pending.days, daysChosen: true, lastDone: null, pending: null, updatedAt: new Date().toISOString() };
+  return { ...plan, split: plan.pending.split, days: plan.pending.days, daysChosen: true, starter: false, lastDone: null, pending: null, updatedAt: new Date().toISOString() };
 }
 
 /** Last time's top set for a lift (kg), or undefined when it's new to you. */
@@ -314,6 +376,7 @@ export function revivePlan(v: unknown): GymPlan | null {
     pending: p.pending ?? null,
     coach: p.coach !== false,
     lastWorkout: p.lastWorkout ?? null,
+    ...(p.starter === true ? { starter: true } : {}),
     ...(p.level === 0 || p.level === 1 || p.level === 2 ? { level: p.level } : {}),
     updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : new Date(0).toISOString(),
   };

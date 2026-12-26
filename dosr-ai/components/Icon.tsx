@@ -309,6 +309,31 @@ const OUTLINE = {
       <Circle cx={12} cy={12} r={3} />
     </>
   ),
+  // Settings tiles (build 55): units, look, sounds, vibration.
+  ruler: () => (
+    <>
+      <Rect x={2} y={7} width={20} height={10} rx={2} />
+      <Path d="M7 7v4M12 7v5M17 7v4" />
+    </>
+  ),
+  contrast: (c: string) => (
+    <>
+      <Circle cx={12} cy={12} r={10} />
+      <Path d="M12 2a10 10 0 010 20z" fill={c} />
+    </>
+  ),
+  sound: () => (
+    <>
+      <Path d="M11 5L6 9H2v6h4l5 4V5z" />
+      <Path d="M15.5 8.5a5 5 0 010 7M18.6 5.4a9.4 9.4 0 010 13.2" />
+    </>
+  ),
+  vibrate: () => (
+    <>
+      <Rect x={8} y={4} width={8} height={16} rx={2} />
+      <Path d="M4.5 8.5v7M1.5 10.5v3M19.5 8.5v7M22.5 10.5v3" />
+    </>
+  ),
   // Report a coach reply (Apple 1.2 / Play AI-generated content).
   flag: () => (
     <>

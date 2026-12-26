@@ -149,8 +149,10 @@ const MASCOT_THROTTLE_MS = 2 * 60 * 1000;
 export function MascotProvider({ children }: { children: React.ReactNode }) {
   const [pose, setPose] = useState<MascotPose>('idle');
   const [bubble, setBubble] = useState<MascotBubble | null>(null);
-  // Settings toggle — when off, the mascot stays silent entirely.
+  // Quiet Kuma (Settings): silent entirely. Either saved key counts, the same pair components/Panda.tsx reads.
   const { mascotChatter } = useAppData();
+  const [calm] = usePersistentState<boolean>('mascotCalm', false);
+  const quiet = calm || !mascotChatter;
 
   const poseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bubbleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -175,7 +177,7 @@ export function MascotProvider({ children }: { children: React.ReactNode }) {
 
   const say = useCallback(
     (text: string, opts: SayOptions = {}) => {
-      if (!text || !mascotChatter) return;
+      if (!text || quiet) return;
       const now = Date.now();
       if (!opts.urgent && now - lastSay.current < MASCOT_THROTTLE_MS) return;
       lastSay.current = now;
@@ -188,7 +190,7 @@ export function MascotProvider({ children }: { children: React.ReactNode }) {
       bubbleTimer.current = setTimeout(() => setBubble(null), duration);
       poseTimer.current = setTimeout(() => setPose('idle'), duration);
     },
-    [mascotChatter],
+    [quiet],
   );
 
   const value = useMemo<MascotContextValue>(

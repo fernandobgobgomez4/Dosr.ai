@@ -15,7 +15,7 @@ import { supabase } from './supabase';
 
 // The handle the database last refused as taken, per account (C9 #7). A taken handle used to fail
 // the whole upsert, so nickname, bio and photo never synced and the push retried forever. Now the
-// rest is saved without it and Edit profile shows the error on the handle field only. Persisted,
+// rest is saved without it and the handle alone is flagged (its field left Edit profile 12-26, while Social is off). Persisted,
 // so after a restart the refused handle still isn't shown as theirs or held by the 14-day lock.
 type Taken = { userId: string; handle: string };
 const TAKEN_KEY = 'dosr_profileTakenHandle';

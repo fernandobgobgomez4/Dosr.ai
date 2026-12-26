@@ -89,7 +89,7 @@ const UNLOCKED: [string, string, IconName][] = [
   // History is free (D20); Progress is what Pro opens (E27). Places named as they are in 1.1 (E14).
   ['Progress · all four areas', 'PROGRESS TAB · ALL FOUR CARDS', 'trend'],
   ['Stacks & bloodwork · unlimited', 'STACKS · LIBRARY · LABS', 'flask'],
-  ['Export', 'YOU › EXPORT · CSV & JSON', 'upload'],
+  ['Export', 'SETTINGS › ACCOUNT › EXPORT', 'upload'],
 ];
 
 // The lift example on the done screen: a bar and a 45 (or 20) each side.
@@ -380,7 +380,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
                     reduced={reduced}
                   />
 
-                  {/* Two rows of three, like Settings (E24) */}
+                  {/* Four, then three, like Settings */}
                   <View style={{ gap: SPACE.sm * k }}>
                     {accentRows(PICKABLE_ACCENTS as readonly AccentKey[]).map((row, r) => (
                       <View key={r} style={{ flexDirection: 'row', gap: SPACE.sm * k }}>

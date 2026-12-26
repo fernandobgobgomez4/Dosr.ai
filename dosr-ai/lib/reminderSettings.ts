@@ -20,6 +20,7 @@ export const REMINDER_DEFAULTS = {
   reminderEnabled: false as boolean,
   reminderTime: '09:00' as string,
   reminderDiscreet: false as boolean,
+  /** "Tie it to" left the app 12-26: nothing sets or reads it now, what people saved stays. */
   reminderAnchor: null as string | null,
   bpReminder: false as boolean,
 };

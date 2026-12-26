@@ -28,7 +28,7 @@ const NAME: Record<string, string> = {
   liftSessions: 'Lifts', customExercises: 'Lifts', gymPlan: 'Lift plan', restPeriods: 'Lifts',
   weights: 'Weight', progressPhotos: 'Photos', bloodworkDraws: 'Blood work',
   symptomEntries: 'Symptoms', customSymptoms: 'Symptoms',
-  nutritionV2: 'Water', learnProgress: 'Learn',
+  nutritionV2: 'Water', learnProgress: 'Learn', vialShelf: 'Vials',
   profile: 'Profile', demographics: 'Profile', settings: 'Settings',
   posts: 'Posts', postComments: 'Posts', threads: 'Messages', socialFriends: 'Friends',
 };

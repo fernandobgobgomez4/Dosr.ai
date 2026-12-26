@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AnimatedRing } from '../../../components/AnimatedRing';
 import { Icon } from '../../../components/Icon';
 import { Pressable } from '../../../components/Pressable';
+import { DeckOpen } from '../../../components/learn/DeckOpen';
 import { LessonTrail } from '../../../components/learn/LessonTrail';
 import { useTheme } from '../../../lib/ThemeContext';
 import { haptic } from '../../../lib/haptics';
@@ -76,6 +77,7 @@ export default function PathScreen() {
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.bold, fontSize: SIZE.sm, color: colors.text }}>Learn</Text>
         </Pressable>
 
+        {fam && split ? <DeckOpen f={fam} guided={split.guided} shelf={split.shelf} stateOf={stateOf} /> : (<>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md }}>
           <AnimatedRing pct={ringLessons.length ? (score / ringLessons.length) * 100 : 0} size={66} stroke={6} color={tint}>
             <Text style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: colors.ink }}>
@@ -134,6 +136,7 @@ export default function PathScreen() {
             </View>
           </View>
         ) : null}
+        </>)}
       </ScrollView>
     </SafeAreaView>
     </View>

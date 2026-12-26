@@ -38,6 +38,8 @@ import { RowAlternates, type Alt } from './RowAlternates';
 import { useWinFeedback } from '../winFeedback';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { aiFail, fromPlanned, logSized, photoToText } from '../../lib/nutritionAi';
+import { useFoodAiAsk } from '../../lib/foodAiConsent';
+import { FoodAiConsent } from './FoodAiConsent';
 import { foodCheck } from '../../lib/foodCheck';
 import { haptic } from '../../lib/haptics';
 import { parseLocalDate } from '../../lib/dates';
@@ -268,7 +270,10 @@ export function QuickLogSheet({
   const hasUsual = !!meal && ((setUsuals?.[meal] ?? []).some((x) => findFood(x.foodId)) || !!usualFor(meal, n.date, nutritionLogs, n.findFood));
 
   // What the card shows: the list, or one of its own views (a number = the row being swapped).
-  const [panel, setPanel] = useState<'scan' | 'snap' | 'label' | number | null>(null);
+  const foodAi = useFoodAiAsk();
+  const [at, setPanel] = useState<'scan' | 'snap' | 'label' | number | null>(null);
+  const panel = at === 'snap' && !foodAi.available ? null : at; // no photo view signed out, however it was opened (D8)
+  useEffect(() => { if (!foodAi.available) setPanel((p) => (p === 'snap' ? null : p)); }, [foodAi.available]); // the camera never reopens on its own
   const [missed, setMissed] = useState(''); // the barcode the label form is for
   const closePanel = () => setPanel(null);
   const listAt = useRef(0); // where the list was, for the way back
@@ -299,7 +304,7 @@ export function QuickLogSheet({
         format: ImageManipulator.SaveFormat.JPEG,
         base64: true,
       });
-      const r = await photoToText(small.base64 ?? '', 'image/jpeg');
+      const r = await photoToText(foodAi.uid, small.base64 ?? '', 'image/jpeg');
       if (!r.ok) {
         const f = aiFail(r.reason, isPro);
         setSnap({ error: f.text, paywall: f.paywall });
@@ -509,9 +514,12 @@ export function QuickLogSheet({
   // input modes: snap · say · scan
   const modes = (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md }}>
-            <ModeSquare label="Snap it: take a photo of your food" onPress={snapIt}>
-              {snap === 'busy' ? <ShutterLoader size={16} /> : <SnapIcon color={k.white} />}
-            </ModeSquare>
+            {foodAi.available && (
+              <ModeSquare label="Snap it: take a photo of your food" onPress={snapIt}>
+                {snap === 'busy' ? <ShutterLoader size={16} /> : <SnapIcon color={k.white} />}
+              </ModeSquare>
+            )}
+            {!foodAi.available && voice.available && <View style={{ width: 54 }} />}
             {voice.available && <VoiceButton listening={voice.listening} onPress={() => (voice.listening ? voice.stop() : void voice.start(text))} />}
             <ModeSquare label="Scan a barcode" onPress={() => openPanel('scan')}>
               <ScanIcon color={k.white} />
@@ -523,7 +531,11 @@ export function QuickLogSheet({
   // A view inside the card steps back to the list; the list closes the card.
   const back = panel !== null ? closePanel : settingUsual ? () => { setSettingUsual(false); setExtras([]); setTextKeep(''); } : onClose;
   const view =
-    panel === 'snap' ? (
+    panel === 'snap' && !foodAi.allowed ? (
+      // The first photo asks, in the card, however the photo view was opened (D7): no camera and no
+      // picker before the yes, which turns this view into the camera.
+      foodAi.loaded ? <FoodAiConsent onAgree={foodAi.agree} onDismiss={closePanel} /> : <View style={{ flexGrow: 1 }} />
+    ) : panel === 'snap' ? (
       <SnapView photo={photo} onPhoto={(uri) => void readPhoto(uri)} onLibrary={() => void pickPhoto()} onType={closePanel} />
     ) : panel === 'scan' ? (
       <ScanView

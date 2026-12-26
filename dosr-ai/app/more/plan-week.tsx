@@ -35,6 +35,8 @@ import { mealTargets, mealsForDay, timeLabel, toMinutes, useNutrition, type Plan
 import { useKitchen, type Planned, type PlannedEntry, type Recipe } from '../../lib/kitchen';
 import { portionMult, type Food } from '../../lib/foods';
 import { aiFail, fromPlanned, planDays, sizedLabel, sumSized, toPlanned, type Sized, type WeekDay } from '../../lib/nutritionAi';
+import { useFoodAiAsk } from '../../lib/foodAiConsent';
+import { FoodAiAskSheet } from '../../components/nutrition/FoodAiConsent';
 import { fonts, RADIUS, SPACE, SIZE } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 
@@ -210,14 +212,17 @@ export default function PlanWeekScreen() {
     return out;
   };
 
-  const run = async (only?: string) => {
+  const foodAi = useFoodAiAsk();
+  const sellPro = locked && (foodAi.available || how !== 'build'); // signed out, a build needs the account before Pro
+  const run = (only?: string) => {
     // Plates are sized to THEIR targets: without them, the plan comes first (11-18). Repeat / copy only
     // paste days already logged, so they don't need targets.
     if (!n.hasTargets && (only || how === 'build')) {
       router.push({ pathname: '/more/nutrition-onboarding', params: { then: 'plan' } });
       return;
     }
-    if (!isPro) return presentPaywall();
+    if ((only || how === 'build') && foodAi.needsAccount()) return; // before the paywall: Pro can't fix this one
+    if (!isPro) return void presentPaywall();
     const days = (only ? [only] : sorted).map((d) => dayCtx(d));
     if (!days.length) return;
     setError(null);
@@ -238,9 +243,12 @@ export default function PlanWeekScreen() {
       setProposal({ days, meals, how: mode, from: mode === 'copy' ? copyFrom! : undefined });
       return;
     }
+    foodAi.ask(() => void build(days, only)); // the first food AI use asks (D7); repeat and copy send nothing
+  };
+  const build = async (days: DayCtx[], only?: string) => {
     setBusy(only ?? 'all');
     const mine = only ? gen.current : ++gen.current;
-    const r = await planDays(days.map(toWeekDay), legacyStyle, allNotes, ctx, { cooking, variety }).catch(() => null);
+    const r = await planDays(foodAi.uid, days.map(toWeekDay), legacyStyle, allNotes, ctx, { cooking, variety }).catch(() => null);
     // A redo only clears its own spinner: a whole-week build started since keeps its skeleton.
     if (only) setBusy((b) => (b === only ? null : b));
     if (mine !== gen.current) return; // they left that proposal (or the skeleton) meanwhile
@@ -528,6 +536,7 @@ export default function PlanWeekScreen() {
           )}
         </Footer>
       </SafeAreaView>
+      <FoodAiAskSheet ask={foodAi} />
       </View>
     );
   }
@@ -744,10 +753,11 @@ export default function PlanWeekScreen() {
       </ScrollView>
 
       <Footer>
-        <Btn kind="primary" size="xl" left={locked ? undefined : star} label={locked ? 'Unlock with Pro' : `Plan ${count} day${count === 1 ? '' : 's'}`} onPress={() => run()} disabled={!count} />
+        <Btn kind="primary" size="xl" left={sellPro ? undefined : star} label={sellPro ? 'Unlock with Pro' : `Plan ${count} day${count === 1 ? '' : 's'}`} onPress={() => run()} disabled={!count} />
         <Hint text="Nothing is saved until you approve the week" />
       </Footer>
     </SafeAreaView>
+    <FoodAiAskSheet ask={foodAi} />
     </View>
   );
 }

@@ -11,7 +11,8 @@ import type { Dose } from './streak';
 import type { SymptomEntry, CustomSymptom } from './symptoms';
 import type { WeightEntry, LiftSession, CustomExercise, ProgressPhoto } from './lifts';
 import type { MachineSetups } from './liftLoaders';
-import { defaultPlan, type GymPlan } from './gymPlan';
+import { defaultPlan, withStarter, type GymPlan } from './gymPlan';
+import { useProfile } from './profile';
 import type { BloodworkDraw } from '../components/BloodworkUploadSheet';
 import type { SiteLog } from './sites';
 import { GOALS_DEFAULT, type FoodLog, type Goals, type Food } from './foods';
@@ -351,7 +352,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     k('homeSections'),
     HOME_SECTIONS_DEFAULT,
   );
-  const [gymPlan, setGymPlan, gymPlanHydrated] = usePersistentState<GymPlan>(k('gymPlan'), defaultPlan());
+  // No split picked = the starter day (12-26). One place serves it, so every screen shows the same lifts; the
+  // first edit or workout saves it, still marked as the starter.
+  const [savedPlan, savePlan, gymPlanHydrated] = usePersistentState<GymPlan>(k('gymPlan'), defaultPlan());
+  const [{ trainsAt, homeGear, level: levels }] = useProfile();
+  const serve = useCallback((p: GymPlan) => withStarter(p, { trainsAt, gear: homeGear, level: levels?.lift }), [trainsAt, homeGear, levels?.lift]);
+  const gymPlan = useMemo(() => serve(savedPlan), [serve, savedPlan]);
+  const setGymPlan = useCallback(
+    (v: GymPlan | ((prev: GymPlan) => GymPlan)) => savePlan((prev) => (typeof v === 'function' ? v(serve(prev)) : v)),
+    [savePlan, serve],
+  );
   const [weights, setWeights, weightsHydrated] = usePersistentState<WeightEntry[]>(k('weights_v2'), []);
   const [liftSessions, setLiftSessions, liftSessionsHydrated] = usePersistentState<LiftSession[]>(
     k('liftSessions_v2'),

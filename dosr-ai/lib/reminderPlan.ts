@@ -15,8 +15,8 @@ import type { Protocol } from './AppDataContext';
 import { localDateStr } from './dates';
 import { getScheduledOn, type Dose, type ScheduledItem } from './streak';
 import { isQuietHour } from './notifyBudget';
-import { dayName, isRestDay, liftsFor, nextDay, noLiftPlan, type GymPlan } from './gymPlan';
-import { LIFT_EXERCISES, type LiftExercise } from './lifts';
+import { dayName, isRestDay, liftsFor, nextDay, starterRests, type GymPlan } from './gymPlan';
+import { LIFT_EXERCISES, type LiftExercise, type LiftSession } from './lifts';
 import { openLessonFor, weekDay as weekDayOf, type PinLesson } from './firstWeek';
 import type { Pillar } from './profile';
 
@@ -59,8 +59,7 @@ const dayNumber = (d: Date) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth()
 // Card language (D37, his 11-09 spec): the dose is the Ace in the Hand, so the reminder says "Your
 // Ace is due". No amounts on the lock screen, ever: the dose itself is in the app. Discreet keeps
 // compound names off too, and "Ace" already says nothing to anyone else.
-function dueCopy(items: ScheduledItem[], at: Date, variant: number, discreet: boolean, anchor: string | null = null): Copy {
-  if (anchor) return anchoredCopy(items, variant, discreet, anchor);
+function dueCopy(items: ScheduledItem[], at: Date, variant: number, discreet: boolean): Copy {
   const part = partOfDay(at.getHours());
   const when = thisPart(at.getHours());
   const n = items.length;
@@ -87,34 +86,6 @@ function dueCopy(items: ScheduledItem[], at: Date, variant: number, discreet: bo
     { title: `Your Ace: ${n} due`, body: `${list(names)}, ${when}.` },
     { title: 'Your Ace is due', body: `${first.compound} + ${n - 1} more ${when}.` },
     { title: `${cap(part)} Ace: ${n} due`, body: `${list(names)}.` },
-  ];
-  return lines[variant % lines.length];
-}
-
-// Their own plan said back to them (habit layer, lib/habit.ts): "After breakfast: your Ace".
-// Repeating the cue is the point, so every variant names it; only the wording rotates.
-function anchoredCopy(items: ScheduledItem[], variant: number, discreet: boolean, anchor: string): Copy {
-  const lead = cap(anchor);
-  const n = items.length;
-  if (discreet) {
-    const lines: Copy[] = [
-      { title: `${lead}: your Ace`, body: n === 1 ? 'One thing to log, like you planned.' : `${n} things to log, like you planned.` },
-      { title: `Your Ace, ${anchor}`, body: 'Flip it from Home when it\'s done.' },
-    ];
-    return lines[variant % lines.length];
-  }
-  const [first] = items;
-  if (n === 1) {
-    const lines: Copy[] = [
-      { title: `${lead}: your Ace`, body: `${first.compound}. Log it when it's done.` },
-      { title: `Your Ace, ${anchor}`, body: `${first.compound}, like you planned.` },
-    ];
-    return lines[variant % lines.length];
-  }
-  const names = items.map((i) => i.compound);
-  const lines: Copy[] = [
-    { title: `${lead}: your Ace, ${n} due`, body: `${list(names)}.` },
-    { title: `Your Ace, ${anchor}`, body: `Your plan: ${anchor}. ${list(names)}.` },
   ];
   return lines[variant % lines.length];
 }
@@ -225,7 +196,7 @@ function lessonCopy(lesson: ReturnType<CardPlan['lessonOn']>, rest: boolean, bac
 export function planReminders(
   protocols: Protocol[],
   doses: Dose[],
-  opts: { hour: number; minute: number; discreet: boolean; anchor?: string | null; now?: Date; days?: number; cards?: CardPlan | null },
+  opts: { hour: number; minute: number; discreet: boolean; now?: Date; days?: number; cards?: CardPlan | null },
 ): PlannedReminder[] {
   const now = opts.now ?? new Date();
   const cards = opts.cards ?? null;
@@ -238,7 +209,7 @@ export function planReminders(
     const variant = dayNumber(at);
     const open = openOn(protocols, doses, at);
     if (open.length) {
-      if (at > now) out.push({ id: `dose-${key}`, at, compound: open[0].compound, ...dueCopy(open, at, variant, opts.discreet, opts.anchor ?? null) });
+      if (at > now) out.push({ id: `dose-${key}`, at, compound: open[0].compound, ...dueCopy(open, at, variant, opts.discreet) });
       const late = new Date(at.getTime() + FOLLOW_UP_MIN * 60000);
       // The follow-up is a nudge, not the reminder they asked for: it respects quiet hours.
       if (late > now && !isQuietHour(late)) out.push({ id: `dose-late-${key}`, at: late, compound: open[0].compound, ...lateCopy(open, at, variant, opts.discreet) });
@@ -304,6 +275,8 @@ export function cardPlanFrom(input: {
   focus: Pillar[];
   openedAt: string | null;
   gymPlan: GymPlan;
+  /** The starter day rests the day after it was trained. */
+  liftSessions: LiftSession[];
   has: Record<CardKey, boolean>;
   doneToday: Record<CardKey, boolean>;
   customExercises?: Pick<LiftExercise, 'id' | 'l'>[];
@@ -314,10 +287,10 @@ export function cardPlanFrom(input: {
 }): CardPlan {
   const order = cardOrder(input.focus, input.has);
   const plan = input.gymPlan;
-  // The same one rule as the K card and Today's plan (12-03): no rest days in the plan = every day.
-  const liftOn = (d: Date) => !isRestDay(plan, d);
-  // No plan of theirs yet: the reminder names no session (E2, as Home and Tracked lifts).
-  const day = noLiftPlan(plan, false) ? null : nextDay(plan);
+  // The same one rule as the K card and Today's plan (12-03): no rest days in the plan = every day, the
+  // starter's day off aside.
+  const liftOn = (d: Date) => !isRestDay(plan, d) && !starterRests(plan, input.liftSessions, d);
+  const day = nextDay(plan);
   const firstId = day ? liftsFor(plan, day)[0]?.exerciseId : undefined;
   const first = firstId ? ([...LIFT_EXERCISES, ...(input.customExercises ?? [])].find((e) => e.id === firstId)?.l ?? null) : null;
   const lessonById = new Map(input.lessons.map((l) => [l.id, l]));

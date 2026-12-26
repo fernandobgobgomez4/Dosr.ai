@@ -1,10 +1,10 @@
 // Nutrition v2 — Today, built to Alex's canvas (Column artboard) from the kit.
 // Replaced the old Food page (deleted 11-21 with the food audit).
 //
-// Top to bottom (Food Today, L2 option A, E22): the date + "Nutrition" + Today/Plan, the Q and J Hand cards
-// held side by side (HandPair: calories + macros to go, each macro's + opens Quick log on the next meal; water
-// + its one main key), then the day's meals with the next one outlined (a logged one opens its full picture,
-// MealSheet C3; an empty one opens Quick log on it), the planned-meal block, and fine-tune as one line.
+// Top to bottom: the date + "Nutrition" + Today/Plan, the Q and J cards drawn as the dinner plate and the bottle
+// (they fill through the day; a tap logs, in place), a small plate per meal (a logged one opens its full picture,
+// MealSheet C3; an empty one opens Quick log on it), the planned-meal block, the one macro still short (a tap
+// opens the whole day), and fine-tune as one line.
 // Kept: past-day arrows (folded into the date line), win feedback.
 import React, { useEffect, useRef, useState } from 'react';
 import { currentMeal, mealByStatus } from '../../components/home/HandSheets';
@@ -13,15 +13,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable } from '../../components/Pressable';
 import { Icon } from '../../components/Icon';
-import { A, BOLD, MONO as MONO_TEXT, Btn, Chev, Fraction, IconBtn, inkOn, round, useKit } from '../../components/nutrition/kit';
-import { Sticker, stickerFor } from '../../components/nutrition/plate';
-import { HandPair } from '../../components/nutrition/HandPair';
+import { A, BOLD, Btn, Chev, IconBtn, inkOn, round, useKit } from '../../components/nutrition/kit';
+import { MealPlates } from '../../components/nutrition/MealPlates';
+import { plateOf } from '../../components/home/HandFaces';
+import { usePageHand } from '../../components/home/pageHand';
+import { foodFace, waterFace } from '../../components/home/handParts';
+import { fromCard } from '../../components/home/TodayHand';
+import { WaterLite } from '../../components/home/lite/WaterLite';
+import { usePour } from '../../components/water/pour';
 import { MealSheet } from '../../components/nutrition/MealSheet';
 import { useNutritionOnboarded, useOnboardingCardHidden } from '../../components/nutrition/onboarding/state';
-import { dominantMacro, timeLabel, useNutrition, ZERO, type LoggedItem, type MealState } from '../../lib/nutritionPlan';
+import { dominantMacro, useNutrition, ZERO, type LoggedItem, type MealState } from '../../lib/nutritionPlan';
 import { FoodSheet } from '../../components/nutrition/FoodSheet';
 import { swapServings } from '../../lib/quickParse';
-import { daysBetween, localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
+import { localDateStr, parseLocalDate, shiftDays } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { undoable } from '../../lib/dialogs';
 import { useWater } from '../../lib/water';
@@ -29,7 +34,7 @@ import { useKitchen } from '../../lib/kitchen';
 import { fromPlanned, logSized, sizedLabel, sumSized } from '../../lib/nutritionAi';
 import { useWinFeedback } from '../../components/winFeedback';
 import { SplitHeader } from '../../components/SplitHeader';
-import { RADIUS, TYPE, SPACE, SIZE, partColors, TEXT_SCALE_CAP } from '../../lib/theme';
+import { TYPE, SPACE, SIZE, partColors, TEXT_SCALE_CAP } from '../../lib/theme';
 import { PartScope, useTheme } from '../../lib/ThemeContext';
 import { Backdrop } from '../../components/Backdrop';
 import { MOTION } from '../../lib/motion';
@@ -37,6 +42,7 @@ import { QuickLogSheet } from '../../components/nutrition/QuickLogSheet';
 import { FirstOpenAsk } from '../../components/FirstOpenAsk';
 import { PaceUpdateNote } from '../../components/nutrition/PaceUpdateNote';
 
+const MACRO_WORD = { P: 'protein', C: 'carbs', F: 'fat' } as const;
 // The Food page wears food amber (E20: the domain owns its colour).
 export default function NutritionToday() {
   return (
@@ -61,7 +67,7 @@ function NutritionTodayInner() {
     if (startDate) setViewDate(startDate);
   }, [startDate]);
   // Log food opens the one Quick log sheet here, on the day being viewed (on a meal, from an empty meal row).
-  const [logging, setLogging] = useState<{ meal?: string } | null>(null);
+  const [logging, setLogging] = useState<{ meal?: string }>({});
   // The logged meal whose full picture is open (by id, so it follows the live data).
   const [shown, setShown] = useState<string | null>(null);
   // A logged food being swapped through search (E11, MealSheet's "Search every food"): its meal reopens after.
@@ -92,29 +98,12 @@ function NutritionTodayInner() {
     return () => sub.remove();
   }, []);
   const n = useNutrition(viewDate);
-  const { targets, eaten, meals, expectedCal, paced } = n;
+  const { targets, eaten, meals } = n;
   const past = !n.isToday;
   const dateLine = parseLocalDate(viewDate).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
-  const dayWord = !past ? 'today' : daysBetween(viewDate, todayStr) === 1 ? 'yesterday' : parseLocalDate(viewDate).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   const [onboarded] = useNutritionOnboarded();
   const [cardHidden, setCardHidden] = useOnboardingCardHidden();
 
-  // ── Calories ──
-  const diff = eaten.cal - expectedCal;
-  const paceWord =
-    eaten.cal >= targets.cal && targets.cal > 0
-      ? eaten.cal > targets.cal * 1.05
-        ? 'Over target'
-        : 'Target hit'
-      : past
-        ? 'Under target'
-        : diff < -60
-          ? paced ? 'Behind' : 'First day'
-          : diff > 150
-            ? 'Ahead'
-            : 'On pace';
-  // Behind / over in red: amber is food's own colour now, so it can't also be the warning (E21/E22).
-  const paceColor = paceWord === 'Behind' || paceWord === 'Over target' ? A.red : k.white;
   const doneLabels = meals.filter((m) => m.items.length > 0).map((m) => m.label);
   const loggedLine = doneLabels.length ? `${doneLabels.join(' · ')} logged` : 'Nothing logged yet';
 
@@ -127,9 +116,6 @@ function NutritionTodayInner() {
   const nextMeal = !past
     ? meals.find((m) => m.items.length === 0 && (m.status === 'now' || m.status === 'next')) ?? meals.find((m) => m.items.length === 0 && m.status !== 'missed')
     : undefined;
-  // The meal the clock says it is, when it already has food: a second plate goes there ("Still eating?").
-  const clockNow = !past ? currentMeal(meals, true) : undefined;
-  const stillEating = clockNow && nextMeal && clockNow.id !== nextMeal.id && clockNow.items.length > 0 ? clockNow : undefined;
   const foodColor = partColors(accentKey).food;
   const shownMeal = shown ? meals.find((m) => m.id === shown && m.items.length > 0) : undefined;
   // Its last food stepped to zero: the sheet closes for good, so a later log to that meal
@@ -155,9 +141,25 @@ function NutritionTodayInner() {
   const w = useWater();
   // A past day is judged by the goal it had (rest or training), not today's (C3 #17).
   const pastWater = past ? { oz: w.history[viewDate], goalOz: w.goalFor(viewDate) } : undefined;
-  const logWater = (oz: number) => {
-    w.log(oz);
-    haptic('success');
+  const pour = usePour(w.totalOz);
+  const oz = past ? pastWater?.oz ?? 0 : w.totalOz;
+  const goalOz = past ? pastWater?.goalOz ?? 0 : w.goalOz;
+  const steps = (w.plan.buttons ?? []).map((b) => b.oz).filter((x) => x > 0);
+  const water = waterFace(oz, goalOz, w.plan.units, steps.length ? Math.min(...steps) : 8);
+  const toGo = Math.round((water.goal - water.n) * 10) / 10;
+  const calLeft = Math.round(targets.cal - eaten.cal);
+  const calLine = !n.hasTargets ? `${Math.round(eaten.cal).toLocaleString()} cal` : past ? `${Math.round(eaten.cal).toLocaleString()} cal` : calLeft > 0 ? `${calLeft.toLocaleString()} cal left` : calLeft < -0.05 * targets.cal ? `${(-calLeft).toLocaleString()} cal over` : 'Goal hit';
+  const behind = n.hasTargets && !past ? plateOf(eaten, targets)?.behind : null;
+  const page = usePageHand([
+    // The dinner plate and the bottle fill as the day goes, each over the one number that's left.
+    { ...foodFace(meals, eaten, targets, n.hasTargets), art: { f: n.hasTargets && targets.cal > 0 ? eaten.cal / targets.cal : doneLabels.length / Math.max(1, meals.length), line: calLine } },
+    // A past day's water can't be logged, so its card doesn't offer to.
+    { ...water, art: { f: goalOz > 0 ? oz / goalOz : 0, line: water.n >= water.goal || water.done ? 'Goal hit' : `${toGo} ${w.plan.units === 'ml' ? 'L' : 'oz'} left` }, label: past && !water.done ? 'See water' : water.label, instead: past ? () => router.push('/more/water') : undefined, onHold: () => router.push('/more/water') },
+  ]);
+  /** Every way to log food here is the Q card, opened on that meal. */
+  const logFood = (meal?: string) => {
+    setLogging({ meal });
+    fromCard('food', () => {});
   };
 
   const dayArrow = (dir: 'l' | 'r') => {
@@ -183,21 +185,8 @@ function NutritionTodayInner() {
   // ── Food Today (L2 option A, E22): the Q and J cards held at the top, the meals below ──
   const mealList = meals.length > 0 ? (
     <View style={{ gap: SPACE.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 2 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: foodColor }}>{past ? `Meals · ${dayWord}` : "Today's meals"}</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...MONO_TEXT, color: A.muted }}>{doneLabels.length} of {meals.length}</Text>
-      </View>
-      {/* A logged meal opens its full picture (MealSheet); an empty one opens Quick log on it. The next one is outlined. */}
-      {meals.map((m) => (
-        <MealRow key={m.id} meal={m} hasTargets={n.hasTargets} next={m.id === nextMeal?.id ? foodColor : undefined} onPress={() => (m.items.length ? setShown(m.id) : setLogging({ meal: m.id }))} />
-      ))}
-      {stillEating && (
-        <Pressable onPress={() => setLogging({ meal: stillEating.id })} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
-            Still eating? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: foodColor }}>Add to {stillEating.label.toLowerCase()}</Text>
-          </Text>
-        </Pressable>
-      )}
+      {/* A plate with food opens its full picture (MealSheet); an empty one opens Quick log on it. */}
+      <MealPlates meals={meals} nextId={nextMeal?.id} color={foodColor} onPick={(m) => (m.items.length ? setShown(m.id) : logFood(m.id))} />
       {/* Planned for the up-next meal (Plan the week): log it in one tap, or change it in Quick log */}
       {up && plannedUp.length > 0 && (
         <View style={{ gap: SPACE.sm, paddingTop: SPACE.xs }}>
@@ -206,16 +195,12 @@ function NutritionTodayInner() {
           </Text>
           <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
             <Btn label="Log the plan" kind="color" color={foodColor} textColor={inkOn(foodColor)} size="lg" flex={1} onPress={logPlan} />
-            <Btn label="Change it" size="lg" flex={1} onPress={() => setLogging({ meal: up.id })} />
+            <Btn label="Change it" size="lg" flex={1} onPress={() => logFood(up.id)} />
           </View>
         </View>
       )}
     </View>
-  ) : (
-    <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-      <Btn label="Log food" size="lg" flex={1} left={<Icon name="edit" size={15} color={foodColor} strokeWidth={2.4} />} onPress={() => setLogging({})} />
-    </View>
-  );
+  ) : null;
   // Fine-tune, one quiet line under the meals (C58). Gone once the builder is done or past days; Plan › Goals keeps it.
   const fineTuneLine = n.hasTargets && !onboarded && !cardHidden && !past && (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.xs }}>
@@ -260,19 +245,11 @@ function NutritionTodayInner() {
         />
         {/* E6: setup no longer asks food level; Food asks once. */}
         <FirstOpenAsk ask="food" />
-        <HandPair
-          eaten={eaten}
-          targets={targets}
-          hasTargets={n.hasTargets}
-          kicker={n.hasTargets ? paceWord : 'Calories'}
-          kickerColor={n.hasTargets ? paceColor : A.muted}
-          onOpenDay={() => (n.items.length ? setDayOpen(true) : setLogging({}))}
-          onMacro={() => setLogging({ meal: nextMeal?.id ?? clockNow?.id })}
-          w={w}
-          pastWater={pastWater}
-          onLog={logWater}
-          onOpenWater={() => router.push('/more/water')}
-        />
+        {/* The Q and J cards, as on Home: a tap opens Quick log or Water in place (12-26). A past day's water is only read. */}
+        <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: -SPACE.lg }}>
+          {page.hand('food')}
+          {page.hand('water')}
+        </View>
         {/* D6: once, for people whose target moved with the body-weight pace. */}
         {!past && <PaceUpdateNote color={foodColor} changed={n.paceChanged} oldCal={n.oldCal} newCal={targets.cal} phase={n.plan.phase} onAccept={n.acceptPace} />}
 
@@ -286,6 +263,13 @@ function NutritionTodayInner() {
         )}
 
         {mealList}
+        {/* The one thing still short today; a tap opens every macro and nutrient. */}
+        {n.items.length > 0 && (
+          <Pressable onPress={() => setDayOpen(true)} feel="dim" accessibilityRole="button" accessibilityLabel={`${behind ? `${behind.g} grams of ${MACRO_WORD[behind.k]} to go. ` : ''}Open the day's nutrients`} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>{behind ? `${behind.g}g ${MACRO_WORD[behind.k]} to go` : 'All nutrients'}</Text>
+            <Chev size={14} color={A.muted} />
+          </Pressable>
+        )}
         {fineTuneLine}
       </ScrollView>
     </View>
@@ -299,7 +283,7 @@ function NutritionTodayInner() {
           setShown(null);
           // iOS drops a Modal presented while another is still sliding away: wait for this one to go.
           if (addTimer.current) clearTimeout(addTimer.current);
-          addTimer.current = setTimeout(() => setLogging({ meal: id }), MOTION.duration.page);
+          addTimer.current = setTimeout(() => logFood(id), MOTION.duration.page);
         }}
         setServings={n.setServings}
         restoreLog={n.restoreLog}
@@ -340,45 +324,9 @@ function NutritionTodayInner() {
         }}
       />
     )}
-    {logging && <QuickLogSheet date={past ? viewDate : undefined} meal={logging.meal} onClose={() => setLogging(null)} />}
+    {page.ghost}
+    {page.open === 'food' && <QuickLogSheet above={page.above()} date={past ? viewDate : undefined} meal={logging.meal} onClose={() => page.close(() => setLogging({}))} />}
+    {page.open === 'water' && <WaterLite above={page.above({ level: pour.level, amp: pour.amp, goalOz: w.goalOz, units: w.plan.units })} pour={pour} onClose={() => page.close()} />}
     </View>
-  );
-}
-
-/** One meal on the page (D5): its first food's sticker or an empty ring, the foods or its time, cal. */
-function MealRow({ meal: m, hasTargets, onPress, next }: { meal: MealState; hasTargets: boolean; onPress: () => void; next?: string }) {
-  const k = useKit();
-  const logged = m.items.length > 0;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={logged ? `${m.label}, ${round(m.eaten.cal)} calories, open` : `${m.label}, nothing yet, log food`}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 60, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: k.tile, ...(next ? { borderWidth: 1.5, borderColor: next, backgroundColor: k.card } : null) }}
-    >
-      <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-        {logged ? (
-          <Sticker id={stickerFor(m.items[0].food, m.items[0].macro)} size={40} />
-        ) : (
-          next ? (
-          <View style={{ width: 30, height: 30, borderRadius: RADIUS.pill, borderWidth: 1.5, borderColor: next, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={14} color={next} strokeWidth={2.6} /></View>
-        ) : (
-          <View style={{ width: 30, height: 30, borderRadius: RADIUS.pill, borderWidth: 1.5, borderStyle: 'dashed', borderColor: k.line }} />
-        )
-        )}
-      </View>
-      <View style={{ flex: 1, gap: 1 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, ...BOLD, color: k.white }} numberOfLines={1}>{m.label}</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, ...BOLD, color: next && !logged ? next : A.muted }} numberOfLines={1}>
-          {logged ? m.items.map((i) => i.food.name).join(' · ') : next ? `Up next · ${timeLabel(m.time)} · tap to log` : `${timeLabel(m.time)} · nothing yet`}
-        </Text>
-      </View>
-      {hasTargets ? (
-        <Fraction value={round(m.eaten.cal)} goal={round(m.target.cal)} color={logged ? k.white : A.muted} size={13} />
-      ) : (
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...MONO_TEXT, color: logged ? k.white : A.muted }}>{round(m.eaten.cal)}</Text>
-      )}
-      <Chev size={13} color={A.muted} />
-    </Pressable>
   );
 }
