@@ -13,6 +13,7 @@ type Totals = { cal: number; p: number; c: number; f: number };
 const r0 = (v: number) => Math.round(v);
 
 export function DayStrip({ eaten, targets, hasTargets, kicker, kickerColor, onOpen }: { eaten: Totals; targets: Totals; hasTargets: boolean; kicker: string; kickerColor: string; /** Nothing logged yet: there is no day to open. */ onOpen?: () => void }) {
+  'use no memo'; // partColors reads the live theme, which the compiler can't see: cached, it kept Dark's colour on Paper
   const k = useKit();
   const { accentKey } = useTheme();
   const food = partColors(accentKey).food;

@@ -163,9 +163,11 @@ function NutritionTodayInner() {
   const oz = past ? pastWater?.oz ?? 0 : w.totalOz;
   const goalOz = past ? pastWater?.goalOz ?? 0 : w.goalOz;
   const steps = (w.plan.buttons ?? []).map((b) => b.oz).filter((x) => x > 0);
+  const water = waterFace(oz, goalOz, w.plan.units, steps.length ? Math.min(...steps) : 8);
   const page = usePageHand([
     foodFace(meals, eaten, targets, n.hasTargets),
-    { ...waterFace(oz, goalOz, w.plan.units, steps.length ? Math.min(...steps) : 8), instead: past ? () => router.push('/more/water') : undefined, onHold: () => router.push('/more/water') },
+    // A past day's water can't be logged, so its card doesn't offer to.
+    { ...water, label: past && !water.done ? 'See water' : water.label, instead: past ? () => router.push('/more/water') : undefined, onHold: () => router.push('/more/water') },
   ]);
   /** Every way to log food here is the Q card, opened on that meal. */
   const logFood = (meal?: string) => {
@@ -342,6 +344,7 @@ function NutritionTodayInner() {
         }}
       />
     )}
+    {page.ghost}
     {page.open === 'food' && <QuickLogSheet above={page.above()} date={past ? viewDate : undefined} meal={logging.meal} onClose={() => page.close(() => setLogging({}))} />}
     {page.open === 'water' && <WaterLite above={page.above({ level: pour.level, amp: pour.amp, goalOz: w.goalOz, units: w.plan.units })} pour={pour} onClose={() => page.close()} />}
     </View>

@@ -2,7 +2,7 @@
 // opens in place from the card. Each card stands alone, so two of them never make a "Royal hand" here.
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { quadClose, quadFlush } from './QuadCard';
+import { QuadGhost, quadClose, quadFlush, quadTap } from './QuadCard';
 import { PlayedCard, TodayHand, type CardRect, type HandKey, type HandPart, type PlayedPour } from './TodayHand';
 
 /** A card in a single row of the Hand. */
@@ -16,7 +16,7 @@ export type PageCard = Omit<HandPart, 'onTap' | 'onHold'> & {
 const noop = () => {};
 
 /** `hand(key)` draws the card; `open` says which logger is up, and `above` is what it grows from. The page draws
- *  the logger beside its scroll view, never inside it. */
+ *  the logger, and `ghost` under it, beside its scroll view, never inside it. */
 export function usePageHand(cards: PageCard[]) {
   const [at, setAt] = useState<{ key: HandKey; rect: CardRect } | null>(null);
   const hand = (key: HandKey) => {
@@ -28,11 +28,11 @@ export function usePageHand(cards: PageCard[]) {
         <TodayHand
           parts={[{ ...face, onTap: instead ?? noop, onHold: onHold ?? noop }]}
           day={0}
-          active={at?.key === key ? key : null}
+          dealt
           onPlayRect={(_, rect, then) => {
             quadFlush();
-            if (!instead) setAt({ key, rect });
-            then();
+            if (instead) then();
+            else quadTap({ ...face, onTap: noop, onHold: noop }, rect, () => setAt({ key, rect }));
             return true;
           }}
         />
@@ -41,5 +41,5 @@ export function usePageHand(cards: PageCard[]) {
   };
   const part = at && cards.find((x) => x.key === at.key);
   const above = (pour?: PlayedPour) => (at && part ? <PlayedCard still part={{ ...part, onTap: noop, onHold: noop }} rect={at.rect} pour={pour} /> : undefined);
-  return { hand, open: at?.key ?? null, above, close: (then: () => void = noop) => quadClose(() => { setAt(null); then(); }) };
+  return { hand, ghost: <QuadGhost />, open: at?.key ?? null, above, close: (then: () => void = noop) => quadClose(() => { setAt(null); then(); }) };
 }

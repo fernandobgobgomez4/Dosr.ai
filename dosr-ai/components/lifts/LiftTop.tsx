@@ -18,6 +18,7 @@ import { localDateStr } from '../../lib/dates';
 const SHOWN = 5;
 
 export function LiftTop({ card, g }: { card: React.ReactNode; g: ReturnType<typeof useGymToday> }) {
+  'use no memo'; // partColors reads the live theme, which the compiler can't see: cached, it kept Dark's colour on Paper
   const { colors, accentKey } = useTheme();
   const color = partColors(accentKey).lift;
   const { gymPlan, customExercises } = useGymSetup();

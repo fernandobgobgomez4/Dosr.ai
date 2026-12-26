@@ -16,7 +16,7 @@ import { useProfile, type Pillar } from '../lib/profile';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { useGymSetup } from '../lib/AppDataContext';
-import { isUntouched, planFromAnswers, type HomeGear } from '../lib/gymPlan';
+import { isStarter, isUntouched, planFromAnswers, type HomeGear } from '../lib/gymPlan';
 import { track } from '../lib/analytics';
 import { haptic } from '../lib/haptics';
 import { fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
@@ -73,9 +73,11 @@ export function FirstOpenAsk({ ask }: { ask: Ask }) {
     // A plan nobody has chosen yet (onboarding's seed) is rebuilt for where they lift; a chosen one only learns the level.
     const days = gymPlan.days.map((on, i) => (on ? i : -1)).filter((d) => d >= 0);
     // Days they never picked stay unpicked: the default six are not saved as their choice (E2).
-    if (isUntouched(gymPlan) && where === 'home')
+    // The starter stays a starter, made from what they own at home, even once trained.
+    if ((isUntouched(gymPlan) || isStarter(gymPlan)) && where === 'home')
       setGymPlan((g) => {
         const home = planFromAnswers(days, 'home', gear, level ?? undefined);
+        if (isStarter(g)) return { ...g, split: home.split, lifts: home.lifts, level: level ?? g.level, lastDone: null, starter: true, updatedAt: new Date().toISOString() };
         return g.daysChosen ? home : { ...home, daysChosen: g.daysChosen, updatedAt: new Date().toISOString() }; // stamped now, so a new phone's default never replaces it
       });
     else if (level != null && gymPlan.level == null) setGymPlan((g) => ({ ...g, level }));

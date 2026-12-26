@@ -625,6 +625,7 @@ export function ProgressScreen() {
         />
       )}
     </SafeAreaView>
+    {page.ghost}
     {page.open === 'lift' && <GymStartSheet above={page.above()} onClose={() => page.close()} oneLift={firstOne} />}
     </View>
   );
