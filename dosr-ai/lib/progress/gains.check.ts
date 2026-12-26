@@ -6,6 +6,7 @@ import { daysBetween, localDateStr, parseLocalDate } from '../dates';
 import type { Protocol, ProtocolItem } from '../AppDataContext';
 import type { LiftSession } from '../lifts';
 import { doseGain, foodGain, headline, pairLabels, readText, trainingGains, waterGain, weightRead, type Gain, type Read } from './gainsMath';
+import { dosesOnSchedule } from './dosePlan'; // what score.ts scores with
 
 let failed = 0;
 const ok = (name: string, got: unknown, want: unknown) => { const g = JSON.stringify(got), w = JSON.stringify(want); console.log(`${g === w ? 'ok  ' : 'FAIL'} ${name} ${g === w ? `(${g})` : `(got ${g}, want ${w})`}`); if (g !== w) failed++; };
@@ -44,16 +45,18 @@ const RealDate = Date;
 const at = (d: string) => { const now = parseLocalDate(d).getTime() + 20 * 3600e3; globalThis.Date = class extends RealDate { constructor(...a: unknown[]) { super(...((a.length ? a : [now]) as [number])); } static now() { return now; } } as DateConstructor; };
 for (const freq of ['Daily', '2x daily', '3x daily', 'AM daily', 'Every other day', '3x weekly', '2x weekly', 'Weekly', 'Bi-weekly', { type: 'weekday', days: ['tue', 'sat'] }, { type: 'interval', hoursBetween: 12 }] as ProtocolItem['freq'][]) {
   const plan = [stack(ago(100), [{ freq }])];
-  let doses: Dose[] = []; const missed: string[] = [];
+  let doses: Dose[] = []; const missed: string[] = [], scores = new Set<number | null>();
   for (let n = 100; n >= 0; n--) {
     at(ago(n));
     getScheduledToday(plan, doses).forEach((s) => { doses = [...doses, ...log([ago(n)], 'A', s.perDay ?? 1)]; });
     const g = doseGain(doses, plan, ago(n));
     // The first week still holds days to come; after it, every number shown is full.
     if (n <= 93) [g?.then, g?.now].forEach((r) => { if (r && r.v !== r.of) missed.push(`day ${101 - n}: ${r.v} of ${r.of}`); });
+    scores.add(dosesOnSchedule(doses, plan, ago(n)));
   }
   globalThis.Date = RealDate;
   ok(`Home's due list followed for 100 days, ${typeof freq === 'string' ? freq : freq.type}`, missed, []);
+  ok('  its score is 100% every day', [...scores].filter((x) => x !== null), [1]);
 }
 
 // ── More than planned ──
@@ -72,6 +75,19 @@ ok('a stack that ran its 6 weeks', pair(doseGain(log(range(S, 15)), [stack(ago(S
 const over = doseGain(log(range(100, 45)), [stack(ago(100), [{ freq: 'Daily' }], { weeks: 8 })], TODAY);
 ok('a finished cycle shows its last stretch, dated', [...pair(over), over?.now?.date], ['28 of 28', '28 of 28', ago(45)]);
 ok('off weeks of a cycle are not misses', pair(doseGain(log(range(S, 0, (k) => k % 28 < 14)), [stack(ago(S), [{ freq: 'Daily' }], { cycleOnWeeks: 2, cycleOffWeeks: 2 })], TODAY)), ['14 of 14', '14 of 14']);
+
+// ── "Doses on schedule" (score.ts) is the shelf's own count ──
+const agree = (name: string, doses: Dose[], plan: Protocol[], want: number) => ok(`score and shelf agree: ${name}`, [dosesOnSchedule(doses, plan, TODAY), doseGain(doses, plan, TODAY)?.now?.f], [want, want]);
+const daily = [stack(ago(S), [{ freq: 'Daily' }])];
+agree('misses every fourth day', log(range(S, 0, (k) => k % 4 !== 1)), daily, 21 / 28);
+agree('weekly, one of four missed', log([S, 49, 42, 35, 28, 14, 7].map(ago)), [stack(ago(S), [{ freq: 'Weekly' }])], 3 / 4);
+agree('2x daily, evenings missed', log(range(S, 0)), [stack(ago(S), [{ freq: '2x daily' }])], 1 / 2);
+agree('a compound added two weeks ago', [...log(range(S, 0)), ...log(range(14, 0), 'B')], [stack(ago(S), [{ freq: 'Daily' }, { compound: 'B', freq: 'Daily' }])], 1);
+agree('a cycle that ended two weeks ago', log(range(S, 15)), [stack(ago(S), [{ freq: 'Daily' }], { weeks: 6 })], 1);
+agree("today's dose still to come", log(range(S, 1)), daily, 1);
+ok('score: a cycle long over has none', dosesOnSchedule(log(range(100, 45)), [stack(ago(100), [{ freq: 'Daily' }], { weeks: 8 })], TODAY), null);
+ok('score: a new user', [dosesOnSchedule([], daily, TODAY), dosesOnSchedule([], [stack(ago(3), [{ freq: 'Daily', startDate: ago(3) }])], TODAY), dosesOnSchedule(log([TODAY]), [stack(TODAY, [{ freq: 'Daily' }])], TODAY)], [null, null, 1]);
+ok('score: nothing taken in four weeks', dosesOnSchedule(log(range(S, 40)), daily, TODAY), 0);
 
 // ── Evening in the US: 8:30 pm on day N is already N+1 in UTC ──
 const evening = new Date(2026, 10, 30, 20, 30).toISOString();
