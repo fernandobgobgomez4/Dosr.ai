@@ -93,12 +93,15 @@ export async function rescheduleWaterNudges({
   goalOz,
   plan,
   paused = false,
+  paced = true,
 }: {
   totalOz: number;
   goalOz: number;
   plan: WaterPlan;
   /** Gym Mode is running: nothing until it ends (D37). */
   paused?: boolean;
+  /** False on their first day of water: the nudge still comes, but never says behind (E2). */
+  paced?: boolean;
 }) {
   const mine = ++generation;
   await cancelWaterNudges();
@@ -121,7 +124,7 @@ export async function rescheduleWaterNudges({
         identifier: `${WATER_ID_PREFIX}${day}-${i}`,
         content: oneAway
           ? { title: `Your Jack is one ${step.name} from flipping`, body: 'One more and the card turns.' }
-          : { title: 'Water', body: waterLine(fmt(s.behindOz, plan.units), i) },
+          : { title: 'Water', body: paced ? waterLine(fmt(s.behindOz, plan.units), i) : 'Time for a glass.' },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: s.at, channelId: ANDROID_CHANNEL_ID },
       });
     }

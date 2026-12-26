@@ -21,19 +21,21 @@ export function PlanStrip() {
   const days = gymPlan.daysChosen ? gymPlan.days.filter(Boolean).length : 0;
   const t = nutrition.hasTargets ? nutrition.targets : null;
   const compounds = protocols.reduce((n, p) => n + p.items.length, 0);
-  const water = fmtWater(waterHook.goalRest, waterHook.plan.units);
+  // Today's goal, as the J card behind the sheet shows it (a lift just logged adds to it, E2).
+  const water = fmtWater(waterHook.goalOz, waterHook.plan.units);
+  const waterWhen = waterHook.goalOz !== waterHook.goalRest ? 'today' : 'a day';
   const live = {
     cells: [
       { k: 'K', v: days ? `${days}×` : '—', l: days ? 'a week' : 'add later', c: pc.lift },
       { k: 'Q', v: t ? Math.round(t.cal).toLocaleString() : '—', l: t ? 'kcal a day' : 'set later', c: pc.food },
-      { k: 'J', v: water, l: 'a day', c: pc.water },
+      { k: 'J', v: water, l: waterWhen, c: pc.water },
       { k: 'A', v: compounds ? String(compounds) : '—', l: compounds ? (compounds === 1 ? 'compound' : 'compounds') : 'add later', c: pc.dose },
     ],
     label: [
       'Your plan:',
       days ? `lift ${days} ${days === 1 ? 'day' : 'days'} a week,` : 'lifting to add later,',
       t ? `${Math.round(t.cal)} calories a day,` : 'food targets to set later,',
-      `${water} of water a day,`,
+      `${water} of water ${waterWhen},`,
       compounds ? `${compounds} ${compounds === 1 ? 'compound' : 'compounds'}.` : 'compounds to add later.',
     ].join(' '),
   };

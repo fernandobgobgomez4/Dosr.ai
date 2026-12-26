@@ -173,6 +173,9 @@ const SEEDED_AT = new Date(1).toISOString();
 /** Nobody has chosen this plan yet: the bare default or the onboarding seed. */
 export const isUntouched = (plan: GymPlan) => plan.updatedAt <= SEEDED_AT;
 
+/** Onboarding's days may replace this plan: untouched, or only the home day the "Where do you lift?" question built. */
+export const canReseed = (plan: GymPlan) => isUntouched(plan) || (plan.split === 'home' && !plan.daysChosen && !plan.lastDone && !plan.lastWorkout);
+
 /** The starting plan from onboarding (first-run inspection #2): the "Best fit" split for the days
  * they tapped (1 day = Full body, 7 = PPL) on those weekdays. Home only: a home full-body day
  * built from the equipment they have (none = bodyweight) and their lifting level. */
@@ -225,6 +228,11 @@ const weekdayOf = (d: Date) => (d.getDay() + 6) % 7;
  * after a workout or an edit stamps the plan. */
 // A plan still exactly as onboarding seeded it counts too (plans saved before the flag existed).
 const hasRestDays = (plan: GymPlan) => (plan.daysChosen === true || plan.updatedAt === SEEDED_AT) && plan.days.some(Boolean) && !plan.days.every(Boolean);
+
+/** They told us "no lift days yet" and never lifted: the default six-day plan isn't theirs, so no screen
+ * shows it. Until they log a lift or set up a split, lifting is a plain "Log lift" (Home, Tracked lifts). */
+export const noLiftPlan = (plan: GymPlan, live: boolean, lifts: number): boolean =>
+  !live && !plan.daysChosen && !plan.lastDone && !plan.lastWorkout && lifts === 0;
 
 /** Today (or `date`) is one of the plan's off weekdays (Fernando 12-03: one rule, so the K card and
  * Today's plan agree). The workout served on a lifting day is still the next one in order. */

@@ -1,5 +1,5 @@
 // The week strip agrees with Home (E1, 12-26): run with `npx sucrase-node lib/gymPlan.check.ts`.
-import { nextDay, weekStrip, withSplit, type GymPlan } from './gymPlan';
+import { nextDay, noLiftPlan, weekStrip, withSplit, type GymPlan } from './gymPlan';
 let failed = 0;
 const ok = (name: string, got: unknown, want: unknown) => { const g = JSON.stringify(got), w = JSON.stringify(want); console.log(`${g === w ? 'ok  ' : 'FAIL'} ${name} ${g === w ? '' : `(got ${g}, want ${w})`}`); if (g !== w) failed++; };
 const T = true, F = false;
@@ -23,5 +23,7 @@ ok('a new split saved on a Tuesday starts today', weekStrip(withSplit(plan({ spl
 ok('the same split with new days keeps its place', weekStrip(withSplit(plan({ lastDone: 'upper' }), 'ul', [F, T, F, T, F, F, F]), tue)[1], 'lower');
 const pushed = plan({ split: 'ppl', lastDone: 'push', lastWorkout: { date: '2026-12-21', day: 'push', lifts: [], done: [] } });
 ok('split changed after today\'s workout: today keeps it, tomorrow starts the new split', weekStrip(withSplit(pushed, 'ul', [T, T, F, T, T, F, F]), mon).slice(0, 4), ['push', 'upper', 'rest', 'lower']);
+ok('no lift days picked, nothing lifted: no plan of theirs', noLiftPlan(plan({ daysChosen: undefined }), false, 0), true);
+ok('one lift logged, a split saved or a live workout: a plan', [noLiftPlan(plan({ daysChosen: undefined }), false, 1), noLiftPlan(plan({}), false, 0), noLiftPlan(plan({ daysChosen: undefined }), true, 0)], [false, false, false]);
 ok('empty custom split', weekStrip(plan({ split: 'custom', custom: [] }), mon), Array(7).fill('rest'));
 if (failed) throw new Error(`${failed} failed`);
