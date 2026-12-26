@@ -142,7 +142,6 @@ export function KumaShove({ lean, side, on, children }: { lean: Lean; side: 1 | 
 type Spot = { k: HandKey; lean: Lean; side: 1 | -1; w: number; h: number; room: number; /** The lit card is bigger and raised. */ lit: boolean };
 
 const visits: Record<HandKey, number> = { dose: 0, lift: 0, food: 0, water: 0 };
-const PICK = null as Look | null;
 /** He ducks behind the card to change pose, so it never snaps in view. */
 const DUCK_MS = 150;
 const SEEN_MS = 3200;
@@ -167,7 +166,7 @@ export function KumaHead({ k, lean, side, w, h, room, lit, happy, gift, on, onPr
   // His turn is taken when he really leans out (he's still hidden then), not when he's put behind a card.
   useEffect(() => {
     if (!on || turned.current) return;
-    const next = PICK ?? AT[k][visits[k] % AT[k].length];
+    const next = AT[k][visits[k] % AT[k].length];
     setTurn(next);
     setShown(next);
     // It counts once he's been seen: the tour (or a tap) cutting him off early leaves the turn for next time.
