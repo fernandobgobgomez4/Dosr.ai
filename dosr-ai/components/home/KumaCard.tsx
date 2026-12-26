@@ -143,7 +143,7 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
       onClose={back}
       onLeave={onLeave}
       above={<KumaSpot rect={rect} />}
-      footer={view === 'report' ? <Btn label={reason ? 'Send report' : 'Pick a reason'} onPress={report} kind="primary" size="xl" disabled={!reason} /> : view === 'suits' || chat.consentNeeded ? undefined : chat.off ? <KumaChatOff onTurnOn={chat.turnOn} /> : (
+      footer={view === 'report' ? <Btn label={reason ? 'Send report' : 'Pick a reason'} onPress={report} kind="primary" size="xl" disabled={!reason} /> : view === 'suits' || chat.consentNeeded ? undefined : chat.off ? <KumaChatOff onTurnOn={chat.turnOn} /> : !chat.ready ? <View style={{ minHeight: 52 }} /> : (
         <>
         {entitlementsKnown && !isPro && chat.used > 0 && (
           <Pressable disabled={!chat.capped} onPress={() => presentPaywall()} accessibilityRole={chat.capped ? 'button' : undefined} hitSlop={{ top: 12, bottom: 4 }} style={{ alignItems: 'center' }}>

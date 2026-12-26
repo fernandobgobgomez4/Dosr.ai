@@ -136,7 +136,7 @@ export default function AssistantScreen() {
   const { width: winW, height: winH } = useWindowDimensions();
   // Opened by tapping the panda: he takes off and pulls this screen up behind him.
   // Consent, the daily limit, the history and the replies live in the hook, shared with Home's Kuma card.
-  const { messages, thinking, send: ask, off, turnOn, consentNeeded, acceptConsent, dismissConsent, used, limit, capped, removeMessage, suggestions } = useKumaChat();
+  const { messages, thinking, send: ask, off, ready, turnOn, consentNeeded, acceptConsent, dismissConsent, used, limit, capped, removeMessage, suggestions } = useKumaChat();
   const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
 
   const [draft, setDraft] = useState('');
@@ -407,7 +407,7 @@ export default function AssistantScreen() {
         </ScrollView>
 
         {/* ── Suggestion chips — hide once the user has sent anything ── */}
-        {messages.length <= 1 && !off && (
+        {messages.length <= 1 && !off && ready && (
           <View
             style={{
               paddingHorizontal: SPACE.lg,
@@ -503,7 +503,7 @@ export default function AssistantScreen() {
             backgroundColor: colors.bg,
           }}
         >
-          {off ? <View style={{ flex: 1 }}><KumaChatOff onTurnOn={turnOn} /></View> : <>
+          {off ? <View style={{ flex: 1 }}><KumaChatOff onTurnOn={turnOn} /></View> : !ready ? <View style={{ minHeight: 52 }} /> : <>
           <AppTextInput
             maxLength={2000}
             value={draft}

@@ -1,7 +1,7 @@
 // "Ask first", and the off switch (Settings, Account), for everything that goes to Anthropic through our server:
 // the food AI, Kuma's chat and lab photo scans (D7, D9). One answer per feature, per account, under dosr_, so
 // deleting the account wipes it. The lock is at each feature's one route to the server, whatever a screen does:
-// call() in lib/nutritionAi.ts, getCloudCoachReply() in lib/useKumaChat.ts, scanBloodworkPhoto() in lib/scanBloodwork.ts.
+// call() in lib/nutritionAi.ts, getCloudCoachReply() in lib/coachCloud.ts, scanBloodworkPhoto() in lib/scanBloodwork.ts.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 import { scopedKey } from './localUserId';

@@ -1,5 +1,5 @@
-// npx sucrase-node lib/foodAi.check.ts: no food AI request or lab scan leaves the phone before its own yes, or once turned off (D7, D9). No network:
-// supabase, storage and the session are stubs, the code under test is the real lib/nutritionAi.ts and lib/scanBloodwork.ts.
+// npx sucrase-node lib/foodAi.check.ts: no food AI request, lab scan or message to Kuma leaves the phone before its own yes, or once turned off (D7, D9). No network:
+// supabase, storage and the session are stubs, the code under test is the real lib/nutritionAi.ts, lib/scanBloodwork.ts and lib/coachCloud.ts.
 import Module from 'module';
 
 const saved = new Map<string, unknown>();
@@ -17,6 +17,8 @@ const stubs: Record<string, unknown> = {
   './quickParse': { parseQuickLog: () => [] },
   './bloodworkPanels': { ALL_MARKERS: [] },
   './numericField': {},
+  './analytics': { track: () => {} },
+  './dates': { localDateStr: () => '', deviceTimeZone: () => '' },
   './foods': { portionMult: () => 1 },
 };
 type Load = (request: string, ...rest: unknown[]) => unknown;
@@ -75,6 +77,17 @@ const main = async () => {
   saved.set('bloodworkScanConsent:A', true);
   await scan('A', 'x');
   is('lab scan: its own yes sends it', sent, ['scan-bloodwork']);
+  // Kuma's chat: the same.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- after the stubs are in place
+  const { getCloudCoachReply } = require('./coachCloud') as typeof import('./coachCloud');
+  const kuma = (uid: string) => getCloudCoachReply(uid, 'hi', {} as Parameters<typeof getCloudCoachReply>[2], []);
+  sent.length = 0;
+  saved.set('aiCoachConsent:_none', true).set('aiCoachConsent:A', false);
+  await kuma('A'); await kuma('B'); await kuma('');
+  is("Kuma: off, another account or signed out sends nothing, and the other two's yes don't count", sent, []);
+  saved.set('aiCoachConsent:A', true);
+  await kuma('A');
+  is('Kuma: his own yes sends it', sent, ['coach-reply']);
   process.exit(failed ? 1 : 0);
 };
 void main();
