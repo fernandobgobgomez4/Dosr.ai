@@ -416,7 +416,7 @@ export default function HomeScreen() {
   const dayName = new Date().toLocaleDateString(undefined, { weekday: 'long' });
   const line = cameWithoutCompounds
     ? profile.focus[0] === 'lift'
-      ? liftSessions.some((x) => x.date === localDateStr()) ? 'Lift logged. Nice.' : "Let's get a lift in."
+      ? liftSessions.some((x) => x.date === localDateStr() && !x.cardio) ? 'Lift logged. Nice.' : "Let's get a lift in."
       : "Let's eat on pace today."
     : noStack
     ? "Let's set up your first stack."
