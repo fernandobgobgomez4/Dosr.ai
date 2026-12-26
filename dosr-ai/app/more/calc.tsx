@@ -28,7 +28,7 @@ import { SYRINGES, fmtReading, readingOf } from '../../lib/syringes';
 import { blendDraw, mgText, plain, solveVial, type VialInputs } from '../../lib/vialMath';
 import { MyVials } from '../../components/MyVials';
 import { SaveVialSheet, type VialDraft } from '../../components/SaveVialSheet';
-import { useVials } from '../../lib/useVials';
+import { settleMixes, useVials } from '../../lib/useVials';
 import { decimalInput, parseNum } from '../../lib/numericField';
 import { useOnAccent } from '../../components/nutrition/kit';
 import { occurrenceKey } from '../../lib/listKeys';
@@ -295,7 +295,7 @@ function Mixes({ presets, canSave, onPick, onDelete, onSave }: { presets: Preset
     borderWidth: 1,
     borderColor: sel ? colors.emLine : colors.border,
     borderRadius: RADIUS.md,
-    minHeight: 40,
+    minHeight: 44,
     paddingLeft: SPACE.md,
     paddingRight: SPACE.sm,
     flexDirection: 'row' as const,
@@ -310,7 +310,7 @@ function Mixes({ presets, canSave, onPick, onDelete, onSave }: { presets: Preset
         {presets.map((p, i) => (
           <Pressable key={occurrenceKey(presets, i, (x) => x.name)} onPress={() => { haptic('light'); onPick(p); }} accessibilityRole="button" accessibilityLabel={`Use ${p.name}`} style={chip(false)}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...label, color: colors.ink }}>{p.name}</Text>
-            <Pressable onPress={() => onDelete(i)} hitSlop={8} accessibilityLabel={`Delete ${p.name}`} style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onPress={() => onDelete(i)} hitSlop={13} accessibilityRole="button" accessibilityLabel={`Delete ${p.name}`} style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="x" size={11} color={colors.muted} />
             </Pressable>
           </Pressable>
@@ -457,7 +457,7 @@ function BlendCalc({ onSaveVial, cost, setCost }: { onSaveVial: (d: VialDraft) =
               }}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: SPACE.lg, borderRadius: RADIUS.md, borderWidth: on ? 2 : 1, borderColor: on ? colors.em : colors.border, backgroundColor: colors.card }}
+              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: SPACE.lg, borderRadius: RADIUS.md, borderWidth: on ? 2 : 1, borderColor: on ? colors.em : colors.border, backgroundColor: colors.card }}
             >
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.ink, fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold }}>{name}</Text>
             </Pressable>
@@ -471,7 +471,7 @@ function BlendCalc({ onSaveVial, cost, setCost }: { onSaveVial: (d: VialDraft) =
         amountUnits={['mg']}
         amountLabel={first || 'First compound'}
         doseLabel={first ? `${first} dose` : 'Its dose'}
-        patch={(p) => edit((c) => ({ ...c, bac: p.volume ?? c.bac, dose: p.dose ?? c.dose, doseUnit: p.doseUnit ?? c.doseUnit, comps: p.amount === undefined ? c.comps : c.comps.map((x, i) => (i ? x : { ...x, mg: p.amount! })) }))}
+        patch={(p) => edit((c) => ({ ...c, name: p.amount === undefined ? c.name : '', bac: p.volume ?? c.bac, dose: p.dose ?? c.dose, doseUnit: p.doseUnit ?? c.doseUnit, comps: p.amount === undefined ? c.comps : c.comps.map((x, i) => (i ? x : { ...x, mg: p.amount! })) }))}
       />
 
       {/* What's in it, and what one draw brings of each */}
@@ -897,7 +897,7 @@ function PremixCalc({ cost, setCost, onSaveVial }: { onSaveVial: (d: VialDraft) 
             onPress={() => { haptic('light'); patch({ amount: x.conc, amountUnit: x.concUnit, volume: x.vialSize, ...(p.doseUnit === 'IU' ? { doseUnit: 'mg' } : null) }); }}
             accessibilityRole="button"
             accessibilityLabel={`${x.l} vial, ${x.conc} ${x.concUnit} per mL, ${x.vialSize} mL`}
-            style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}
+            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: SPACE.md, borderRadius: RADIUS.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}
           >
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.ink, fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold }}>{x.l}</Text>
           </Pressable>
@@ -968,7 +968,8 @@ function Calc() {
   // report 9/30: saved presets vanished on navigating away). Scoped keys, so
   // account deletion wipes them with the rest of this user's local data.
   const { userId } = useLocalUserId();
-  const [presets, setPresets] = usePersistentState<Preset[]>(scopedKey('reconPresets', userId), []);
+  const [presets, setPresetsRaw] = usePersistentState<Preset[]>(scopedKey('reconPresets', userId), []);
+  const setPresets = (fn: (p: Preset[]) => Preset[]) => setPresetsRaw((p) => settleMixes(userId, p, fn(p)));
   const [cost, setCost] = usePersistentState<CostInputs>(scopedKey('calcCost', userId), COST_DEFAULT);
 
   const go = (m: Mode) => {

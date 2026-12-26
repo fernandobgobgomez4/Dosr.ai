@@ -25,12 +25,6 @@ export function daysBetween(from: string, to: string): number {
   const at = (d: string) => { const [y, m, day] = d.split('-').map(Number); return Date.UTC(y, m - 1, day); };
   return Math.max(0, Math.round((at(to) - at(from)) / 86_400_000));
 }
-/** An open vial that still holds doses past its 28 days at the pace it's used. */
-export function outlivesMix(v: Vial, today: string): boolean {
-  if (!v.opened || v.emptied || !(v.everyDays > 0)) return false;
-  const age = daysBetween(v.opened, today);
-  return age < MIXED_DAYS && age + (left(v) - 1) * v.everyDays >= MIXED_DAYS;
-}
 const HORIZON_DAYS = 366;
 
 export type Vial = {
@@ -68,6 +62,8 @@ export type Vial = {
   mod?: number;
   /** Keys of the logged doses drawn from this vial (doseKey), so deleting a log gives its dose back. */
   drew?: string[];
+  /** Keys given back since (newest last), so another phone's older copy can't draw them again. */
+  undrew?: string[];
 };
 
 /**
@@ -78,6 +74,9 @@ export type Vial = {
 export const doseKey = (d: { id: number }) => `id:${d.id}`;
 /** The pre-11-19 key (date|time|amount): only for finding doses logged before then. */
 export const legacyDoseKey = (d: { date: string; time?: string; amount?: string }) => `${d.date}|${d.time ?? ''}|${d.amount ?? ''}`;
+
+/** The dose as it reads: a blend's is everything in one draw, not its first compound's. */
+export const doseText = (v: Pick<Vial, 'dose' | 'doseUnit' | 'blend'>) => `${v.dose} ${v.doseUnit}${v.blend ? ' total' : ''}`;
 
 export const left = (v: Vial) => Math.max(0, v.per - v.taken);
 
@@ -259,6 +258,19 @@ export function runway(
   const diff = out ? Math.round((parseDay(out) - parseDay(today)) / 86_400_000) : null;
   const status = n === 0 ? 'red' : diff !== null && diff <= RESTOCK_DAYS ? 'amber' : 'ok';
   return { left: n, out, days: diff, status };
+}
+
+/**
+ * An open vial whose last dose falls after its 28 days, on the same days the restock date uses: the stack's
+ * schedule when the compound is in one. Doses still in the vials drawn before it come first.
+ */
+export function outlivesMix(v: Vial, vials: Vial[], protocols: Protocol[], doses: Dose[], today = localDateStr()): boolean {
+  if (!v.opened || v.emptied || left(v) < 1 || daysBetween(v.opened, today) >= MIXED_DAYS) return false;
+  const order = drawOrder(vials, v.compound);
+  const before = order.slice(0, Math.max(0, order.findIndex((x) => x.id === v.id))).reduce((n, x) => n + left(x), 0);
+  const count = Math.ceil((before + left(v)) / dosesUsedByStack(v, v.compound, protocols));
+  const last = upcomingDoseDays(v.compound, protocols, doses, v.everyDays, count, today)[count - 1];
+  return !last || daysBetween(v.opened, last) >= MIXED_DAYS;
 }
 
 /** Vial doses one scheduled dose uses: the stack's dose for this compound against the vial's (1 if none or no match). */

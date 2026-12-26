@@ -2,10 +2,11 @@
 // components/VialCloudSync.tsx does the sending. Checked in lib/vialShelf.check.ts.
 //   · every change stamps its vial (`mod`), so the newer copy of the same vial wins
 //   · a removed vial leaves its id and the moment behind (`gone`), so an old copy can't bring it back
-//   · saved mixes have no id: they join by name
+//   · doses drawn on both phones are both kept (`drew`), and a dose given back stays given back (`undrew`)
+//   · saved mixes join by name and what's in them, and leave the same mark behind when deleted
 import type { Vial } from './vials';
 
-export type Mix = { name: string; compound?: string; vialSize: string; vialUnit: string; bac: string; dose: string; doseUnit: string };
+export type Mix = { name: string; compound?: string; vialSize: string; vialUnit: string; bac: string; dose: string; doseUnit: string; /** When it was saved (ms). */ at?: number };
 export type Shelf = { vials: Vial[]; gone: Record<string, number>; mixes: Mix[] };
 export const EMPTY_SHELF: Shelf = { vials: [], gone: {}, mixes: [] };
 
@@ -13,12 +14,57 @@ const USED_KEPT = 60; // empty vials sent to the account, newest first
 const GONE_KEPT = 200;
 const at = (v: Vial) => v.mod ?? v.createdAt ?? 0;
 
-/** Stamp what changed between two versions of the shelf, and name what left it. */
-export function stampVials(prev: Vial[], next: Vial[], now = Date.now()): { vials: Vial[]; left: string[]; back: string[] } {
+export const mixKey = (m: Mix) => `mix:${[m.name, m.compound ?? '', m.vialSize, m.vialUnit, m.bac, m.dose, m.doseUnit].join('|')}`;
+
+const count = (keys: string[] | undefined) => {
+  const n = new Map<string, number>();
+  for (const k of keys ?? []) n.set(k, (n.get(k) ?? 0) + 1);
+  return n;
+};
+/** The keys given back between two versions of one vial, on top of those it already remembers. */
+function undrewOf(was: Vial, v: Vial): string[] | undefined {
+  const has = new Set(v.drew ?? []);
+  const lost = [...new Set(was.drew ?? [])].filter((k) => !has.has(k));
+  const all = [...(v.undrew ?? []).filter((k) => !has.has(k) && !lost.includes(k)), ...lost].slice(-100);
+  return all.length ? all : undefined;
+}
+
+/** Stamp what changed between two versions of the shelf, and name what left it (with the moment that outranks its last change). */
+export function stampVials(prev: Vial[], next: Vial[], now = Date.now()): { vials: Vial[]; left: Record<string, number>; back: string[] } {
   const was = new Map(prev.map((v) => [v.id, v]));
-  const vials = next.map((v) => (was.get(v.id) === v ? v : { ...v, mod: Math.max(now, (was.get(v.id)?.mod ?? 0) + 1) }));
+  const vials = next.map((v) => {
+    const old = was.get(v.id);
+    if (old === v) return v;
+    return { ...v, mod: Math.max(now, (old?.mod ?? v.mod ?? 0) + 1), undrew: old ? undrewOf(old, v) : v.undrew };
+  });
   const has = new Set(next.map((v) => v.id));
-  return { vials, left: prev.filter((v) => !has.has(v.id)).map((v) => v.id), back: next.filter((v) => !was.has(v.id)).map((v) => v.id) };
+  return {
+    vials,
+    left: Object.fromEntries(prev.filter((v) => !has.has(v.id)).map((v) => [v.id, Math.max(now, at(v) + 1)])),
+    back: next.filter((v) => !was.has(v.id)).map((v) => v.id),
+  };
+}
+/** The same for saved mixes. */
+export function stampMixes(prev: Mix[], next: Mix[], now = Date.now()): { mixes: Mix[]; left: Record<string, number>; back: string[] } {
+  const was = new Set(prev.map(mixKey));
+  const has = new Set(next.map(mixKey));
+  return {
+    mixes: next.map((m) => (was.has(mixKey(m)) ? m : { ...m, at: Math.max(now, (m.at ?? 0) + 1) })),
+    left: Object.fromEntries(prev.filter((m) => !has.has(mixKey(m))).map((m) => [mixKey(m), Math.max(now, (m.at ?? 0) + 1)])),
+    back: next.map(mixKey).filter((k) => !was.has(k)),
+  };
+}
+
+/** Two copies of one vial: the newer one, plus any dose only the older one saw. */
+function joinVial(a: Vial, b: Vial): Vial {
+  const [v, old] = at(b) > at(a) ? [b, a] : [a, b];
+  const mine = count(v.drew);
+  const back = new Set(v.undrew ?? []);
+  const extra: string[] = [];
+  for (const [k, n] of count(old.drew)) if (!back.has(k)) for (let i = mine.get(k) ?? 0; i < n; i++) extra.push(k);
+  if (!extra.length) return v;
+  const taken = Math.min(v.per, v.taken + extra.length);
+  return { ...v, taken, drew: [...(v.drew ?? []), ...extra].slice(-400), opened: v.opened ?? old.opened, emptied: v.emptied ?? old.emptied, mod: at(v) + 1 };
 }
 
 export function mergeShelf(phone: Shelf, cloud: Shelf): Shelf {
@@ -27,13 +73,21 @@ export function mergeShelf(phone: Shelf, cloud: Shelf): Shelf {
   const best = new Map<string, Vial>();
   for (const v of [...phone.vials, ...cloud.vials]) {
     const mine = best.get(v.id);
-    if (!mine || at(v) > at(mine)) best.set(v.id, v);
+    best.set(v.id, mine ? joinVial(mine, v) : v);
   }
   const vials = [...best.values()].filter((v) => !((gone[v.id] ?? -1) >= at(v))).sort((a, b) => a.createdAt - b.createdAt);
-  // A vial put back after its removal is no longer gone.
+  const mixes = new Map<string, Mix>();
+  for (const m of [...phone.mixes, ...cloud.mixes]) {
+    const k = mixKey(m);
+    const mine = mixes.get(k);
+    if (!mine) mixes.set(k, m);
+    else if ((m.at ?? 0) > (mine.at ?? 0)) mixes.set(k, { ...mine, at: m.at });
+  }
+  for (const [k, m] of mixes) if ((gone[k] ?? -1) >= (m.at ?? 0)) mixes.delete(k);
+  // Put back after its removal: no longer gone.
   for (const v of vials) delete gone[v.id];
-  const names = new Set(phone.mixes.map((m) => m.name));
-  return { vials, gone, mixes: [...phone.mixes, ...cloud.mixes.filter((m) => !names.has(m.name))] };
+  for (const k of mixes.keys()) delete gone[k];
+  return { vials, gone, mixes: [...mixes.values()] };
 }
 
 /** What goes up: everything in use, and only the newest of the long tail. */
@@ -65,5 +119,6 @@ export function reviveShelf(raw: unknown): Shelf {
 /** Same shelf, whatever order the database handed its keys back in. */
 export function shelfKey(s: Shelf): string {
   const sorted = (v: unknown): unknown => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter((e) => e[1] !== undefined).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, x]) => [k, sorted(x)])) : v);
-  return JSON.stringify(sorted(s));
+  // Two phones can hold the same mixes in a different order: that isn't a change either.
+  return JSON.stringify(sorted({ ...s, mixes: [...s.mixes].sort((a, b) => (mixKey(a) < mixKey(b) ? -1 : 1)) }));
 }

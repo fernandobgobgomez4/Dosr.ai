@@ -105,9 +105,16 @@ export function vialArt({ tint, level, sealed, powder, cap, doses = 0, small }: 
 export const SYRINGE_ZERO = 154;
 /** How long the printed scale is: smaller syringes are shorter, as in the hand. */
 export const scaleLength = (s: SyringeSpec) => (s.id === 'u50' ? 510 : s.id === 'u30' ? 438 : 602);
+const numberEvery = (s: SyringeSpec) => (s.perMl ? (s.cap === 100 ? 20 : 10) : s.cap === 1 ? 0.2 : 1);
+/** How many small lines from one long line to the next: always a whole number, and every printed number has one. */
+export function longEvery(s: SyringeSpec): number {
+  const whole = (v: number) => Math.abs(v / s.step - Math.round(v / s.step)) < 1e-6;
+  const want = s.perMl ? (s.cap >= 50 ? 10 : 5) : s.cap === 1 ? 0.1 : s.cap === 3 ? 0.5 : 1;
+  return Math.max(1, Math.round((whole(want) ? want : numberEvery(s)) / s.step));
+}
 /** Numbers along the scale. */
 export function scaleNumbers(s: SyringeSpec): { at: number; text: string }[] {
-  const every = s.perMl ? (s.cap === 100 ? 20 : 10) : s.cap === 1 ? 0.2 : 1;
+  const every = numberEvery(s);
   return Array.from({ length: Math.round(s.cap / every) + 1 }, (_, i) => ({ at: (i * every) / s.cap, text: String(+(i * every).toFixed(1)) }));
 }
 const halfHeight = (s: SyringeSpec) => 46 + (s.id === '5ml' ? 17 : s.id === '3ml' ? 10 : 0);
@@ -121,7 +128,7 @@ export function syringeBody(s: SyringeSpec, tint: string): { back: Shape; front:
   const k = -h + 6;
   const bottom = h - 6;
   const steps = Math.round(s.cap / s.step);
-  const major = Math.max(1, Math.round((s.perMl ? (s.id === 'u100' ? 10 : s.id === 'u50' ? 10 : 5) : s.cap === 1 ? 0.1 : s.cap === 3 ? 0.5 : 1) / s.step));
+  const major = longEvery(s);
   const ticks = ['', '', ''];
   for (let i = 0; i <= steps; i++) {
     const rank = i === steps || i % major === 0 ? 2 : (i * 2) % major === 0 ? 1 : 0;

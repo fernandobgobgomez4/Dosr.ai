@@ -14,7 +14,7 @@ import type { Protocol } from './AppDataContext';
 import type { Dose } from './streak';
 import { RESTOCK_DAYS, newVialId, returnDose, returnLoggedDose, runway, shelfCompounds, takeDose, type Vial } from './vials';
 import { useReminderSetting } from './reminderSettings';
-import { stampVials } from './vialShelf';
+import { stampMixes, stampVials, type Mix } from './vialShelf';
 
 /** Every restock reminder id starts with this, so the dose reminder's cancel leaves them alone. */
 export const VIAL_ID_PREFIX = PREFIX.vial;
@@ -34,7 +34,7 @@ async function cancelRestockReminders() {
 }
 
 let generation = 0;
-async function planRestockReminders(vials: Vial[], protocols: Protocol[], doses: Dose[], discreet = false) {
+export async function planRestockReminders(vials: Vial[], protocols: Protocol[], doses: Dose[], discreet = false) {
   const mine = ++generation;
   await cancelRestockReminders();
   if (!(await hasNotificationPermission()) || mine !== generation) return;
@@ -62,21 +62,29 @@ async function planRestockReminders(vials: Vial[], protocols: Protocol[], doses:
   }
 }
 
+function noteGone(userId: string, went: Record<string, number>, back: string[]) {
+  if (!Object.keys(went).length && !back.length) return;
+  updatePersistentValue<Record<string, number>>(
+    scopedKey('vialsGone', userId),
+    (g) => {
+      const out = { ...(g ?? {}), ...went };
+      for (const id of back) delete out[id];
+      return out;
+    },
+    {},
+  );
+}
 /** Every change passes here: it stamps the vials that changed, and notes the ones that left or came back. */
 function settle(userId: string, prev: Vial[], next: Vial[]): Vial[] {
-  const { vials, left: went, back } = stampVials(prev, next);
-  if (went.length || back.length)
-    updatePersistentValue<Record<string, number>>(
-      scopedKey('vialsGone', userId),
-      (g) => {
-        const out = { ...(g ?? {}) };
-        for (const id of back) delete out[id];
-        for (const id of went) out[id] = Date.now();
-        return out;
-      },
-      {},
-    );
-  return vials;
+  const s = stampVials(prev, next);
+  noteGone(userId, s.left, s.back);
+  return s.vials;
+}
+/** The same for the calculator's saved mixes. */
+export function settleMixes<M extends Mix>(userId: string, prev: M[], next: M[]): M[] {
+  const s = stampMixes(prev, next);
+  noteGone(userId, s.left, s.back);
+  return s.mixes as M[];
 }
 
 export function useVials() {

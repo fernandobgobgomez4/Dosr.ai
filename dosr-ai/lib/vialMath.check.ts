@@ -1,6 +1,7 @@
 // Checks for lib/vialMath.ts. Run: npx sucrase-node lib/vialMath.check.ts. Not shipped.
 import { SYRINGES, fmtReading, withMarks } from './syringes';
 import { blendDraw, doseUnitFor, solveVial, vialSteps, waterChoices, type VialInputs } from './vialMath';
+import { longEvery, scaleNumbers } from './vialArt';
 
 let fails = 0;
 const ok = (cond: boolean, msg: string) => { if (!cond) { fails++; console.log('FAIL', msg); } else console.log('ok  ', msg); };
@@ -58,5 +59,11 @@ ok(solveVial(q({ amount: '', volume: '' }), U).next === 'amount' && solveVial(q(
 }
 ok(vialSteps(q({ amount: '10', dose: '250', doseUnit: 'mcg' }), U).join(' | ') === '10 mg ÷ 2 mL = 5 mg per mL | 250 mcg = 0.25 mg | 0.25 mg ÷ 5 mg per mL = 0.05 mL | 0.05 mL × 100 units per mL = 5 units', 'the working reads right');
 ok(blendDraw([{ n: 'A', mg: '50' }, { n: 'B', mg: '10' }, { n: '', mg: '' }], 2, 0.08).map((x) => +x.mg.toFixed(6)).join() === '2,0.4', 'a blend: 2 mg of the first brings 0.4 mg of the second');
+for (const base of SYRINGES)
+  for (const s of [base, withMarks(base, base.alt)]) {
+    const steps = s.cap / s.step;
+    ok(scaleNumbers(s).every((n) => { const i = n.at * steps; return Math.abs(i - Math.round(i)) < 1e-6 && (Math.round(i) % longEvery(s) === 0 || Math.round(i) === Math.round(steps)); }), `${s.name}, ${s.step} marks: every printed number has a long line`);
+  }
+ok(vialSteps({ form: 'powder', amount: '5', amountUnit: 'mg', volume: '1', dose: '0.0004', doseUnit: 'mg' }, SYRINGES[0]).every((l) => !l.startsWith('0 ')), 'the working never prints a tiny dose as 0');
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);

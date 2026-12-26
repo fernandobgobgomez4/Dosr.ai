@@ -102,7 +102,7 @@ export function vialSteps(q: VialInputs, s: SyringeSpec): string[] {
   const out: string[] = [];
   if (q.form === 'powder') out.push(`${plain(parseNum(q.amount))} ${u} ÷ ${plain(parseNum(q.volume))} mL = ${plain(a.perMl)} ${u} per mL`);
   const dose = toBase(parseNum(q.dose), q.doseUnit) / toBase(1, u);
-  if (u !== q.doseUnit) out.push(`${plain(parseNum(q.dose))} ${q.doseUnit} = ${plain(dose, 6)} ${u}`);
+  if (u !== q.doseUnit) out.push(`${plain(parseNum(q.dose), 6)} ${q.doseUnit} = ${plain(dose, 6)} ${u}`);
   out.push(`${plain(dose, 6)} ${u} ÷ ${plain(a.perMl)} ${u} per mL = ${plain(a.ml, 4)} mL`);
   if (s.perMl) out.push(`${plain(a.ml, 4)} mL × ${s.perMl} units per mL = ${fmtReading(s, a.reading)} units`);
   return out;

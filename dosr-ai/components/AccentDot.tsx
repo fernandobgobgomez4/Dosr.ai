@@ -60,6 +60,11 @@ const CHARACTER: Record<string, Character> = {
   mulberry: { period: 3800, lift: 4, swell: 1.04, easing: EASE_IN_OUT },
   lime: { period: 2400, lift: 3.2, tilt: 4, easing: Easing.inOut(Easing.quad) },
   azure: { period: 2800, lift: 3.4, easing: Easing.inOut(Easing.quad) },
+  // 1.1.2. Raspberry: a warm swell. Peach: slow and soft. Yellow: quick, a small tilt. Purple: a wide drift.
+  raspberry: { period: 3800, lift: 4, swell: 1.04, easing: EASE_IN_OUT },
+  peach: { period: 4400, lift: 4.2, sway: 2.2, easing: EASE_IN_OUT },
+  yellow: { period: 2600, lift: 3.4, tilt: 4, easing: Easing.inOut(Easing.quad) },
+  purple: { period: 5000, lift: 4.5, sway: 3, easing: EASE_IN_OUT },
   coral: { period: 4400, lift: 4.2, sway: 2.2, easing: EASE_IN_OUT },
   // drifts: slower and wider, with a little sideways sway. Dreamy.
   violet: { period: 5200, lift: 4.5, sway: 3.3, easing: EASE_IN_OUT },

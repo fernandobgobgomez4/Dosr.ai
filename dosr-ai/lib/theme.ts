@@ -218,11 +218,12 @@ export const ACCENTS: Record<string, Accent> = {
   lime: { name: 'Lime', base: '#8cff2b', hi: '#b8ff7c', rgb: '140,255,43', glow: 'rgba(140,255,43,0.35)', dim: 'rgba(140,255,43,0.12)', line: 'rgba(140,255,43,0.30)' },
   azure: { name: 'Blue', base: '#4a6cff', hi: '#8fa4ff', rgb: '74,108,255', glow: 'rgba(74,108,255,0.35)', dim: 'rgba(74,108,255,0.12)', line: 'rgba(74,108,255,0.30)' },
   coral: { name: 'Coral', base: '#ff6b5a', hi: '#ff978c', rgb: '255,107,90', glow: 'rgba(255,107,90,0.35)', dim: 'rgba(255,107,90,0.12)', line: 'rgba(255,107,90,0.30)' },
+  // The 1.1.2 six (his pick 12-26, accent colors lab): Blue (the azure key), Raspberry, Peach, Yellow, Lime,
+  // Purple. Each sits ≥0.085 (OKLab) from every Hand colour; the first tries at red and orange sat on Lift and Food.
+  raspberry: { name: 'Raspberry', base: '#ff2d95', hi: '#ff85c1', rgb: '255,45,149', glow: 'rgba(255,45,149,0.35)', dim: 'rgba(255,45,149,0.12)', line: 'rgba(255,45,149,0.30)' },
+  peach: { name: 'Peach', base: '#ffc09a', hi: '#ffd9c2', rgb: '255,192,154', glow: 'rgba(255,192,154,0.35)', dim: 'rgba(255,192,154,0.12)', line: 'rgba(255,192,154,0.30)' },
   yellow: { name: 'Yellow', base: '#ffe81a', hi: '#fff171', rgb: '255,232,26', glow: 'rgba(255,232,26,0.35)', dim: 'rgba(255,232,26,0.12)', line: 'rgba(255,232,26,0.30)' },
-  orange: { name: 'Orange', base: '#ff7a45', hi: '#ffad8c', rgb: '255,122,69', glow: 'rgba(255,122,69,0.35)', dim: 'rgba(255,122,69,0.12)', line: 'rgba(255,122,69,0.30)' },
-  red: { name: 'Red', base: '#ff1f58', hi: '#ff75a2', rgb: '255,31,88', glow: 'rgba(255,31,88,0.35)', dim: 'rgba(255,31,88,0.12)', line: 'rgba(255,31,88,0.30)' },
   purple: { name: 'Purple', base: '#b04dff', hi: '#ce91ff', rgb: '176,77,255', glow: 'rgba(176,77,255,0.35)', dim: 'rgba(176,77,255,0.12)', line: 'rgba(176,77,255,0.30)' },
-  mint: { name: 'Mint', base: '#5eead4', hi: '#99f6e4', rgb: '94,234,212', glow: 'rgba(94,234,212,0.35)', dim: 'rgba(94,234,212,0.12)', line: 'rgba(94,234,212,0.30)' },
   steel:    { name: 'Steel',    base: '#94a3b8', hi: '#cbd5e1', rgb: '148,163,184', glow: 'rgba(148,163,184,0.35)', dim: 'rgba(148,163,184,0.12)', line: 'rgba(148,163,184,0.30)' },
 };
 
@@ -240,7 +241,11 @@ export const ACCENTS_PAPER: Partial<Record<AccentKey, Accent>> = {
   petrol: paperAccent('Petrol', '#0b7591'),
   mulberry: paperAccent('Mulberry', '#be185d'),
   lime: paperAccent('Lime', '#3f6212'), // C102: olive, the lab's #4d7c0f missed 4.5:1 on cardHi
-  azure: paperAccent('Azure', '#1a64c4'),
+  azure: paperAccent('Blue', '#2f49c9'),
+  raspberry: paperAccent('Raspberry', '#b4115f'),
+  peach: paperAccent('Peach', '#94472a'),
+  yellow: paperAccent('Yellow', '#6b5900'),
+  purple: paperAccent('Purple', '#7a22c9'),
   coral: paperAccent('Coral', '#b8402f'),
   violet: paperAccent('Violet', '#6d28d9'),
 };
@@ -262,9 +267,9 @@ export function onAccentFor(fill: string, p: Palette): string {
   return contrastRatio(fill, '#ffffff') > contrastRatio(fill, dark) ? '#ffffff' : dark;
 }
 
-/** The accents a user can pick, in picker order: THE one list (E20; the final 1.1 set, E27).
+/** The accents a user can pick, in picker order: THE one list (E20; Petrol, the one everybody starts on, plus his six for 1.1.2).
  *  Change it here only. Emerald, Crimson, Amber and Cyan are domain colours now, not accents. */
-export const PICKABLE_ACCENTS = ['petrol', 'mulberry', 'lime', 'azure', 'coral', 'violet'] as const;
+export const PICKABLE_ACCENTS = ['petrol', 'azure', 'raspberry', 'peach', 'yellow', 'lime', 'purple'] as const;
 /** New users, and anyone whose stored accent isn't pickable and has no move below. */
 export const DEFAULT_ACCENT = 'petrol';
 export const isPickableAccent = (k: string): boolean => (PICKABLE_ACCENTS as readonly string[]).includes(k);
@@ -272,13 +277,13 @@ export const isPickableAccent = (k: string): boolean => (PICKABLE_ACCENTS as rea
  *  moves to its nearest new colour; the pre-1.1 ones (Emerald, Cyan, Amber, Crimson, Steel) go to the
  *  default as before: every old cloud row reads 'emerald', so mapping it to a colour would hand a fresh
  *  sign-in that colour instead of the default. */
-const ACCENT_MOVES: Partial<Record<AccentKey, AccentKey>> = { platinum: 'petrol', bone: 'petrol', ink: 'azure', rosegold: 'coral', orchid: 'mulberry' };
+const ACCENT_MOVES: Partial<Record<AccentKey, AccentKey>> = { platinum: 'petrol', bone: 'petrol', ink: 'azure', rosegold: 'peach', orchid: 'raspberry', mulberry: 'raspberry', coral: 'peach', violet: 'purple' };
 /** The pickable accent a stored or cloud value lands on. */
 export const pickableAccent = (k: AccentKey): AccentKey => (isPickableAccent(k) ? k : ACCENT_MOVES[k] ?? DEFAULT_ACCENT);
 /** What the cloud's old `accent` column gets, so a phone still on an older build reads a value it knows
  *  (E21): Violet existed before; every newer accent reads as Emerald there. A new pick only needs an
  *  entry here if an old build already knew it. */
-const LEGACY_ACCENT: Partial<Record<AccentKey, AccentKey>> = { violet: 'violet' };
+const LEGACY_ACCENT: Partial<Record<AccentKey, AccentKey>> = { violet: 'violet', purple: 'violet' };
 export const legacyAccent = (k: AccentKey): AccentKey => LEGACY_ACCENT[k] ?? 'emerald';
 
 export type Theme = {
@@ -448,9 +453,13 @@ const MUTED_ACCENT_DARK: Record<AccentKey, string> = {
   orchid: '#c567b6',
   petrol: '#0c8ca8',
   mulberry: '#be3c86',
-  lime: '#8bc42d',
-  azure: '#3286d9',
+  lime: '#77d42a',
   coral: '#d95b4c',
+  azure: '#435fd9',
+  raspberry: '#d62a7f',
+  peach: '#d6a284',
+  yellow: '#d6c31c',
+  purple: '#9543d8',
 };
 export const MUTED_ACCENT: Record<AccentKey, string> = liveLookup(MUTED_ACCENT_DARK, (dark, k) => (isPaperLook() ? readableAccent(k) : dark));
 

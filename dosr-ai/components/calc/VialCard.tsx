@@ -94,7 +94,7 @@ type BoxRef = React.ComponentRef<typeof AppTextInput>;
 type BoxProps = { label: string; value: string; unit: string; units?: string[]; onUnit?: (u: string) => void; onChange: (v: string) => void; optional?: boolean; flex: number; input: React.RefObject<BoxRef | null> };
 function Box({ label, value, unit, units, onUnit, onChange, optional, flex, input }: BoxProps) {
   const { colors } = useTheme();
-  const can = !!units && units.length > 1 && !!onUnit;
+  const can = !!units && !!onUnit && (units.length > 1 || !units.includes(unit));
   return (
     <FocusBox style={{ flex, minWidth: 0, minHeight: 66, borderRadius: RADIUS.md, borderWidth: 1, borderColor: colors.borderHi, backgroundColor: colors.bg }}>
       <Pressable feel="none" accessible={false} onPress={() => input.current?.focus()} style={{ flex: 1, paddingHorizontal: SPACE.md, paddingTop: SPACE.sm, paddingBottom: SPACE.xs }}>
@@ -200,7 +200,7 @@ export function Pick<T extends string>({ options, value, onChange }: { options: 
       {options.map((o) => {
         const on = o.id === value;
         return (
-          <Pressable key={o.id} onPress={() => { haptic('light'); onChange(o.id); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.sm, backgroundColor: on ? colors.em : 'transparent' }}>
+          <Pressable key={o.id} onPress={() => { haptic('light'); onChange(o.id); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.sm, backgroundColor: on ? colors.em : 'transparent' }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: on ? ink : colors.mutedHi }}>{o.label}</Text>
           </Pressable>
         );
@@ -271,6 +271,8 @@ export function VialCard({ q, patch, syr, amountLabel, doseLabel = 'Dose', amoun
   const amount = useRef<BoxRef>(null);
   const volume = useRef<BoxRef>(null);
   const dose = useRef<BoxRef>(null);
+  // The mass unit the dose had before the vial went to IU: cycling back must not turn 2.5 mg into 2.5 mcg.
+  const massUnit = useRef<string | null>(null);
   const powder = q.form === 'powder';
   const a = solveVial(q, spec);
   const waters = powder ? waterChoices(q, spec) : [];
@@ -289,7 +291,7 @@ export function VialCard({ q, patch, syr, amountLabel, doseLabel = 'Dose', amoun
             flex={150} input={amount} label={amountLabel ?? (powder ? 'In the vial' : 'Strength')}
             value={q.amount} unit={powder ? q.amountUnit : `${q.amountUnit}/mL`} units={powder ? mass : mass.map((u) => `${u}/mL`)}
             onChange={(v) => patch({ amount: v })}
-            onUnit={(u) => { const amountUnit = u.replace('/mL', ''); patch({ amountUnit, doseUnit: doseUnitFor(amountUnit, q.doseUnit) }); }}
+            onUnit={(u) => { const amountUnit = u.replace('/mL', ''); if (q.doseUnit !== 'IU') massUnit.current = q.doseUnit; patch({ amountUnit, doseUnit: amountUnit !== 'IU' && q.doseUnit === 'IU' && massUnit.current ? massUnit.current : doseUnitFor(amountUnit, q.doseUnit) }); }}
           />
           <View style={{ flex: 208, minWidth: 0 }}><Answer q={q} spec={spec} a={a} onNext={(f) => { haptic('light'); if (f === 'volume' && waters.length) setOpen('mix'); (f === 'amount' ? amount : f === 'volume' ? volume : dose).current?.focus(); }} /></View>
         </View>
