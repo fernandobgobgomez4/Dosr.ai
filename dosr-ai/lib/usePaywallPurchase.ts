@@ -119,12 +119,12 @@ export function usePaywallPurchase({ visible, onClose, creatorCode }: { visible:
     : null;
   const trialDays = trialPhrase ? introDays : null;
   // Per plan (D7): which plans carry a free trial, and its length (the annual one first).
-  const trialOn = { annual: hasAnnual && freeIntroDays(annualPkg?.product.introPrice) > 0, monthly: hasMonthly && freeIntroDays(monthlyPkg?.product.introPrice) > 0 };
+  const trialOn = { annual: hasAnnual && freeIntroDays(annualPkg?.product.introPrice) > 0 && eligible(annualId), monthly: hasMonthly && freeIntroDays(monthlyPkg?.product.introPrice) > 0 && eligible(monthlyId) };
   const offerDays = freeIntroDays(annualPkg?.product.introPrice) || freeIntroDays(monthlyPkg?.product.introPrice) || null;
-  // For opening on the trial steps without a flash: a free intro exists and the
-  // store hasn't said no (yet). Anything that charges or promises uses trialDays.
-  const sid = selectedPkg?.product.identifier;
-  const trialLikely = !!introDays && (Platform.OS !== 'ios' || !sid || iosEligible[sid] !== false);
+  // For the trial steps, without a flash: a free intro exists on either plan (so picking the plan without one
+  // changes nothing on the way) and the store hasn't said no (yet). Anything that charges or promises uses trialDays.
+  const maybe = (id?: string) => Platform.OS !== 'ios' || !id || iosEligible[id] !== false;
+  const trialLikely = (freeIntroDays(annualPkg?.product.introPrice) > 0 && maybe(annualId)) || (freeIntroDays(monthlyPkg?.product.introPrice) > 0 && maybe(monthlyId));
 
   // Success is the entitlement going active — close and let the app react. Going active while
   // the sheet is up (a restore, or the store's listener beating purchase()) arms the Pro
