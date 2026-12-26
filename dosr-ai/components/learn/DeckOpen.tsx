@@ -45,7 +45,7 @@ export function DeckOpen({ f, guided, shelf, stateOf }: { f: LearnFamily; guided
   return (
     <View style={{ gap: SPACE.xl }}>
       <View style={{ borderRadius: RADIUS.lg, borderWidth: 1, borderColor: `${tint}73`, backgroundColor: mixColor(colors.card, tint, 0.18), overflow: 'hidden', padding: SPACE.lg }}>
-        <Image source={DECK_ART[f.id]} style={{ position: 'absolute', right: 0, top: -14, width: 150, height: 225 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+        <Image source={DECK_ART[f.id]} style={{ position: 'absolute', right: SPACE.sm, top: -SPACE.sm, width: 112, height: 168 }} resizeMode="contain" accessibilityIgnoresInvertColors />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.black, fontSize: SIZE.xl, color: tint }}>{f.rank}</Text>
           <Pip k={f.id} size={16} filled color={tint} />

@@ -16,10 +16,10 @@ import { outfitArt } from '../../lib/kumaArt';
 import type { HandKey } from './TodayHand';
 
 type Pose = { art: number; /** Eyes shut. */ shut?: number; /** width / height */ ar: number; /** Height, in heads. */ tall: number; /** How far his middle sits past the card's edge, in heads. */ x: number; /** His middle, down the card. */ y: number; tilt: number };
-const WAVE: Pose = { art: require('../../assets/mascot/lean-wave.png'), ar: 246 / 257, tall: 1.55, x: 0.06, y: 0.3, tilt: 8 };
+const WAVE: Pose = { art: require('../../assets/mascot/lean-wave.png'), ar: 246 / 257, tall: 1.72, x: 0.34, y: 0.36, tilt: 6 };
 const LOOKS = {
   a: { art: require('../../assets/mascot/lean-body.png'), shut: require('../../assets/mascot/lean-body-blink.png'), ar: 330 / 415, tall: 1.69, x: 0.13, y: 0.305, tilt: 27 },
-  b: { art: require('../../assets/mascot/lean-flex.png'), ar: 274 / 287, tall: 1.56, x: 0.08, y: 0.31, tilt: 35 },
+  b: { art: require('../../assets/mascot/lean-flex.png'), ar: 274 / 287, tall: 1.76, x: 0.36, y: 0.36, tilt: 12 },
   c: WAVE,
   // Whole body, doing what the card is for (build 55). They stand straighter, so less of him is behind the card.
   sip: { art: require('../../assets/mascot/lean-sip.png'), ar: 257 / 295, tall: 1.8, x: 0.34, y: 0.4, tilt: 7 },
