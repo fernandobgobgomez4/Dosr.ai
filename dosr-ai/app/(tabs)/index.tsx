@@ -1039,7 +1039,7 @@ export default function HomeScreen() {
     : kumaKey === 'dose' ? (next ? `${next.compound} is next.` : looseDose ? 'Dose logged. Nice.' : partDone ? 'All doses done. Nice.'
       : noStack || unscheduled || kumaHold ? 'Took a dose? Log it here.' : 'No dose due today.')
     : kumaKey === 'lift' ? (partDone ? (kumaPart.label === 'Cardio' ? 'Cardio done. Nice.' : 'Lift logged. Strong.') : gymToday.endedToday ? 'Workout done. Nice.'
-      : liftRest && !kumaHold ? 'Rest day. That counts too.' : sameW ? `${sameW} last time. Same again?` : 'Any lift counts. Log one?')
+      : liftRest && !kumaHold ? 'Rest day. That counts too.' : sameW ? `${sameW} last time. Same again?` : gymToday.starter && asksLift ? 'Your starter day is ready.' : 'Any lift counts. Log one?')
     : kumaKey === 'food' ? (partDone ? 'Every meal logged. Nice.' : nextMeal && nextMeal.status !== 'missed' && firstLogDone ? `What's for ${nextMeal.label.toLowerCase()}?` : 'What did you eat today?')
     : partDone ? 'Water goal hit. Nice.' : `${fmtWater(Math.max(0, water.goalOz - water.totalOz), water.plan.units)} to go. Take a sip?`;
   // His three answers from your own log, short and with something to do. Anything typed goes to the coach.

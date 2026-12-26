@@ -5,7 +5,7 @@
 //         → [You] your week (days + the rest of the day) → male or female → age and height → name
 //         → [Your plan] building your plan → Your plan → the first log → the Pro sheet (soft) → Save your plan → Home
 // The first log (E3, C133, 12-18; lab S5CcXSrVF4hkmkgSv8G2hS option A): Your plan's button logs the lead
-// card ("Log today's dose", "Log your first meal", "Log your first set", "Log a glass") with Home's own
+// card ("Log today's dose", "Log your first meal", "Open your starter day", "Log a glass") with Home's own
 // sheets, over the plan. The card fills, NEXT UP moves on, and the Pro sheet opens once, after it
 // ("Keep all of it", the after_first_log placement), then Continue goes on. "Later" skips: the old order
 // (the after-plan sheet). A log made signed out joins the account at Save your plan's claim
@@ -71,7 +71,7 @@ import {
 import { AUTO_MAX_OZ } from '../lib/waterGoal';
 import { autoGoal, fmt as fmtWater, toUnit, useWater } from '../lib/water';
 import {
-  canReseed, isRestDay, isStarter, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
+  canReseed, dayName, isRestDay, isStarter, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
   type GymPlan,
 } from '../lib/gymPlan';
 import { localDateStr, parseLocalDate } from '../lib/dates';
@@ -109,7 +109,10 @@ import { useSheetComing } from '../lib/sheetComing';
 import { useAutoPaywallBudget } from '../lib/autoPaywall';
 import type { Dose } from '../lib/streak';
 import { QuickLogSheet } from '../components/nutrition/QuickLogSheet';
-import { LiftLogSheet } from '../components/home/HandSheets';
+import { GymStartSheet } from '../components/gym/GymStartSheet';
+import { useGymToday } from '../components/gym/GymMode';
+import { gymState, openGym, useGymBusy, useGymLive } from '../lib/gymSession';
+import { liftFace } from '../components/home/handParts';
 import { WaterLite } from '../components/home/lite/WaterLite';
 import { usePour } from '../components/water/pour';
 import { useRecordDose } from '../lib/useRecordDose';
@@ -336,7 +339,8 @@ type Defaulted = { goal?: boolean; day?: boolean; days?: boolean };
 
 // Your plan's button is the first log itself (E3, C133, lab S5CcXSrVF4hkmkgSv8G2hS option A), worded
 // for the lead card. "Later" under it skips, honestly, and Your plan goes on as before.
-const FIRST_CTA: Record<HandKey, string> = { dose: 'Log today\u2019s dose', food: 'Log your first meal', lift: 'Log your first set', water: 'Log a glass' };
+// Lift opens a whole day, as Home's K does, so its words name that day.
+const FIRST_CTA: Record<Exclude<HandKey, 'lift'>, string> = { dose: 'Log today\u2019s dose', food: 'Log your first meal', water: 'Log a glass' };
 
 export default function Onboarding() {
   const { colors, accentKey } = useTheme();
@@ -1112,8 +1116,8 @@ export default function Onboarding() {
   // The lead card (and the button's colour), START HERE: compounds → Dose, lose fat → Food, else
   // Lift (focusOf orders them that way). <TheDeal> below holds the data hooks, so the questions never run them.
   const partColor = handColors(accentKey);
-  // E6: no lift days after the save → the lead moves on (to Food) instead of a Lift card that says none.
-  const firstKey: HandKey = firstKeyOf(shownLiftDays ? lead : lead.filter((p) => p !== 'lift').length ? lead.filter((p) => p !== 'lift') : ['food']);
+  // No lift days picked is no reason to lead with something else: the starter day is ready (12-26).
+  const firstKey: HandKey = firstKeyOf(lead);
 
   // ── Shared bits ────────────────────────────────────────────────────────────
   // Regular Geist on the type ladder, sentence case, no small mono labels (his 12-17 call: they read "ancient").
@@ -1729,11 +1733,14 @@ export default function Onboarding() {
     );
   }
 
+  const gymLive = useGymLive();
+  const gymBusy = useGymBusy();
   const ctaLabel =
     step === 'intro' ? 'Build my plan'
       : step === 'name' ? 'Build my plan'
         : step === 'building' ? 'See my plan'
-            : step === 'done' && firstLog !== 'done' ? FIRST_CTA[firstKey]
+            : step === 'done' && gymLive ? 'Back to your workout'
+            : step === 'done' && firstLog !== 'done' ? (firstKey === 'lift' ? `Open your ${dayName(gymPlan, nextDay(gymPlan) ?? 'full').toLowerCase()} day` : FIRST_CTA[firstKey])
             : 'Continue';
   // An email sign-up waiting on its link has no account to buy on yet: its Pro sheet waits for its
   // first Home with a session (app/_layout.tsx), as before, even after a first log here.
@@ -1769,18 +1776,31 @@ export default function Onboarding() {
     if (localId) show();
     else void markSignedOutRun().then(show, show);
   };
+  const settleFirstLog = (logged?: boolean) => {
+    setLogSource(null);
+    const did = logged || latestCount.current > logCount.current;
+    if (did) {
+      track('onboarding_first_log', { card: firstKey });
+      // Water has no moment of its own: its sheet opens as the pour settles.
+      if (firstKey === 'water' && proOffer.firstLogSince > 0) proOffer.offer(MOTION.duration.base, 'after_first_log');
+    }
+    setFirstLog((f) => (did ? 'done' : f === 'open' ? '' : f));
+  };
   const closeFirstLog = (logged?: boolean) => quadClose(() => {
     setTimeout(() => {
-      setLogSource(null);
-      const did = logged || latestCount.current > logCount.current;
-      if (did) {
-        track('onboarding_first_log', { card: firstKey });
-        // Water has no moment of its own: its sheet opens as the pour settles.
-        if (firstKey === 'water' && proOffer.firstLogSince > 0) proOffer.offer(MOTION.duration.base, 'after_first_log');
-      }
-      setFirstLog((f) => (did ? 'done' : f === 'open' ? '' : f));
+      // Start opened Gym Mode over the plan: its sets are counted when the workout is over.
+      if (gymState().workout) setFirstLog('');
+      else settleFirstLog(logged);
     }, 60);
   });
+  // A workout started here is over (its summary closed too): the first log, if a set went in.
+  const settleRef = useRef(settleFirstLog);
+  settleRef.current = settleFirstLog;
+  const wasGym = useRef(false);
+  useEffect(() => {
+    if (step === 'done' && !gymBusy && wasGym.current) settleRef.current();
+    wasGym.current = gymBusy;
+  }, [gymBusy, step]);
   // The card they start with, where it sits on Your plan.
   const [played, setPlayed] = useState<{ part: HandPart; rect: CardRect } | null>(null);
   const playedCard = played?.part.key === firstKey ? <PlayedCard part={played.part} rect={played.rect} still /> : undefined;
@@ -1804,6 +1824,7 @@ export default function Onboarding() {
   function onCta() {
     if (!ready || tooSoon()) return;
     if (step === 'done') {
+      if (gymLive) return openGym();
       if (firstLog !== 'done') return openFirstLog();
       return onCtaPlan();
     }
@@ -1836,7 +1857,7 @@ export default function Onboarding() {
           }
         : step === 'goal' || step === 'weight' || step === 'fact' || step === 'dose' || step === 'dose-pick' || step === 'dose-often' || step === 'week'
           ? { l: 'Skip, use defaults', go: skipToPlan }
-          : step === 'done' && firstLog !== 'done'
+          : step === 'done' && firstLog !== 'done' && !gymLive
             ? { l: 'Later', go: () => { if (!ready || tooSoon() || after !== '') return; track('onboarding_first_log_skipped', { card: firstKey }); onCtaPlan(); } }
             : null;
   // Your plan's button is their first log, in the lead card's colour.
@@ -2001,7 +2022,7 @@ export default function Onboarding() {
         />
       )}
       {firstLog === 'open' && firstKey === 'food' && <QuickLogSheet inFlow above={playedCard} onClose={() => closeFirstLog()} />}
-      {firstLog === 'open' && firstKey === 'lift' && <LiftLogSheet compact above={playedCard} startExerciseId={firstPlanLift(gymPlan) ?? undefined} onClose={() => closeFirstLog()} />}
+      {firstLog === 'open' && firstKey === 'lift' && <GymStartSheet above={playedCard} oneLift={firstPlanLift(gymPlan) ?? undefined} onClose={() => closeFirstLog()} />}
       {firstLog === 'open' && firstKey === 'water' && <WaterLite above={playedCard} onClose={() => closeFirstLog()} pour={pour} />}
       {saveOpen && (
         <SavePlanSheet
@@ -2086,6 +2107,8 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
 }) {
   const { colors, accentKey } = useTheme();
   const { gymPlan } = useGymSetup();
+  const gym = useGymToday();
+  const { liftSessions } = useLiftSessions();
   const nutrition = useNutrition();
   const water = useWater();
   const [open, setOpen] = useState<HandKey | null>(null);
@@ -2095,21 +2118,19 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
   const liftFirst = liftDayLifts.length ? LIFT_EXERCISES.find((e) => e.id === firstPlanLift(gymPlan)) : undefined;
   const lifts = focus.includes('lift');
   // The lift days the save leaves (onboarding works them out once, for Building and the K card too).
-  const days = liftDays;
+  // A split set up from this card (12-26) counts too.
+  const starter = isStarter(gymPlan);
+  const [cameStarter] = useState(starter);
+  const days = liftDays || (cameStarter && !starter ? gymPlan.days.filter(Boolean).length : 0);
   // Their food targets: the ones they already had, else the plan's (the numbers onboarding just saved).
   const food: DayTargets | null = nutrition.hasTargets ? nutrition.targets : planTargets;
   const units = water.plan.units;
   // An off weekday reads Rest with nothing to finish, as Home does, unless a lift is their first log.
   const liftRest = lifts && !!days && isRestDay(gymPlan) && (firstKey !== 'lift' || logged === 'lift');
-  // No split picked: Home opens on the starter day, so the card counts its lifts here too.
-  const starter = isStarter(gymPlan);
-  const liftGoal = lifts && (days || starter) && !liftRest ? liftDayLifts.length : 0;
   const parts: HandPart[] = [
     { key: 'dose', label: 'Dose', n: 0, goal: 0, pips: 1, filled: 0, onTap: noop, onHold: noop },
-    {
-      key: 'lift', label: liftRest && logged !== 'lift' ? 'Rest' : 'Lift', n: 0, goal: liftGoal,
-      pips: Math.max(1, Math.min(liftGoal, 8)), filled: 0, onTap: noop, onHold: noop,
-    },
+    // Home's own count, so the two agree. No split picked = the starter day's lifts.
+    { ...liftFace(gym, liftSessions ?? [], localDateStr(), { asks: lifts && (!!days || starter), rest: liftRest }), live: false /* START HERE sits where the LIVE tag would */, onTap: noop, onHold: noop },
     nutrition.meals.length
       ? {
           key: 'food', label: 'Food', n: 0, goal: nutrition.meals.length, pips: Math.min(nutrition.meals.length, 8), filled: 0, onTap: noop, onHold: noop,
@@ -2123,8 +2144,8 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
       goal: units === 'ml' ? Math.round(toUnit(water.goalOz, 'ml') / 100) / 10 : Math.round(water.goalOz),
     },
   ];
-  // The logged card counts its log, as Home's card does.
-  if (logged) {
+  // The logged card counts its log, as Home's card does (the lift card's count is already its own).
+  if (logged && logged !== 'lift') {
     const i = parts.findIndex((p) => p.key === logged);
     const p = parts[i];
     parts[i] = logged === 'water'
