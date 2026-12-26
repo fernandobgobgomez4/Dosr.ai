@@ -1,6 +1,6 @@
 // Kuma leans out from behind the card you should log next (his pick 12-26: "behind the card").
-// One whole drawing of him, never cut parts: the card itself hides the rest. He peeks first, then leans out with
-// a wave, and the card tips a hair as he pushes past it.
+// One whole drawing of him, never cut parts: the card itself hides the rest. In a suit, it's the suit's drawing.
+// He peeks first, then leans out, and the card tips a hair as he pushes past it.
 // He moves from card to card at random (his 12-26 ask); the headline above the Hand is him talking about
 // the card he's at. A tap on him opens his card (KumaCard). Suits show there and on his hops.
 import React, { useEffect, useRef, useState } from 'react';
@@ -14,6 +14,8 @@ import { inkOn } from '../nutrition/kit';
 import { KUMA_COLOR, RADIUS, SPACE } from '../../lib/theme';
 import { Icon } from '../Icon';
 import { quadP } from './quadMotion';
+import { useKumaWearing } from '../KumaCloset';
+import { outfitArt } from '../../lib/kumaArt';
 import type { HandKey } from './TodayHand';
 
 type Pose = { art: number; /** Eyes shut. */ shut?: number; /** width / height */ ar: number; /** Height, in heads. */ tall: number; /** How far his middle sits past the card's edge, in heads. */ x: number; /** His middle, down the card. */ y: number; tilt: number };
@@ -23,7 +25,12 @@ const LOOKS = {
   b: { art: require('../../assets/mascot/lean-flex.png'), ar: 274 / 287, tall: 1.56, x: 0.08, y: 0.31, tilt: 35 },
   c: WAVE,
 } satisfies Record<string, Pose>;
-const LOOK: keyof typeof LOOKS = 'a';
+type Look = keyof typeof LOOKS;
+/** He takes them in turn, a new one at each card (his 12-26 ask): waves hello first, then sneaks a look, then flexes. */
+const TURNS: Look[] = ['c', 'a', 'b'];
+/** In a suit he's one drawing per suit, so the turn shows in how he leans: rocking, sneaking, or standing taller. */
+const SUIT_TILT: Record<Look, number> = { a: 27, b: 14, c: 20 };
+const suitPose = (art: number, look: Look): Pose => ({ art, ar: 333 / 400, tall: 1.73, x: 0.13, y: 0.305, tilt: SUIT_TILT[look] });
 /** How wide his head is drawn. */
 const HEAD_MAX = 71;
 const headOf = (room: number) => Math.min(HEAD_MAX, Math.round(room * 1.29));
@@ -32,8 +39,6 @@ const ROOM_MIN = 38;
 /** The Hand deals itself in first. */
 const AFTER_DEAL_MS = 1050;
 const NEXT_MS = 260;
-const PEEK_MS = 300;
-const LOOK_MS = 420;
 
 export const kumaRoom = (winW: number, w: number, gap: number) => (winW - (2 * w + gap)) / 2 >= ROOM_MIN;
 
@@ -67,7 +72,7 @@ export function useKumaCard(keys: HandKey[], hold: HandKey | null, on: boolean):
     return () => clearTimeout(t);
   }, [on, hold, calm, at, list]);
   if (hold && keys.includes(hold)) return hold;
-  return at && keys.includes(at) ? at : keys[0] ?? null;
+  return at && (keys.includes(at) ? at : keys[0] ?? null); // nowhere until he's picked a card
 }
 
 /** out: 0 hidden behind the card, 0.42 a peek, 1 leaning out. */
@@ -90,8 +95,8 @@ export function useKumaLean(on: boolean, happyN: number): Lean {
       return;
     }
     out.value = withDelay(wait, withSequence(
-      withTiming(0.42, { duration: PEEK_MS, easing: Easing.out(Easing.cubic) }), // ears and one eye
-      withTiming(0.38, { duration: LOOK_MS }), // looks
+      withTiming(0.42, { duration: 300, easing: Easing.out(Easing.cubic) }), // ears and one eye
+      withTiming(0.38, { duration: 420 }), // looks
       withSpring(1, MOTION.character.kumaLean),
     ));
   }, [on, calm, out]);
@@ -114,55 +119,56 @@ export function KumaTip({ lean, side, children }: { lean: Lean; side: 1 | -1; ch
 
 type Spot = { lean: Lean; side: 1 | -1; w: number; h: number; room: number; /** The lit card is bigger and raised. */ lit: boolean };
 
-/** He says hello with a wave: the first time he comes out, then now and then. */
 let visits = 0;
-const WAVE_MS = 1900;
 /** He ducks behind the card to change pose, so it never snaps in view. */
 const DUCK_MS = 150;
+const SEEN_MS = 3200;
 
 export function KumaHead({ lean, side, w, h, room, lit, happy, gift, on, onPress }: Spot & { happy: boolean; gift: boolean; /** Leaning out, on screen: his small moves run. */ on: boolean; onPress: () => void }) {
   const calm = useCalmMotion();
   const edge = lit ? Math.round(w * 0.06) : 0;
   const S = headOf(room - edge);
-  const [waving, setWaving] = useState(false);
-  const [posed, setPosed] = useState(false); // the wave drawing is up
-  const greeted = useRef(false);
+  const suit = outfitArt(useKumaWearing(), 'lean');
+  const [turn, setTurn] = useState<Look>('c');
+  const [shown, setShown] = useState<Look>('c');
+  const turned = useRef(false);
   const duck = useSharedValue(0);
   const breathe = useSharedValue(0);
   const blink = useSharedValue(0);
   const glance = useSharedValue(0);
   const wag = useSharedValue(0);
-  const wave = waving || happy;
-  const look: Pose = LOOKS[LOOK];
-  const pose = posed ? WAVE : look;
+  const want: Look = happy ? 'c' : turn;
+  const pose: Pose = suit ? suitPose(suit, shown) : LOOKS[shown];
   const H = Math.round(S * pose.tall);
   const W = Math.round(H * pose.ar);
-  // Counted when he really leans out, not when he's put behind a card, and timed from when he's fully out.
+  // His turn is taken when he really leans out (he's still hidden then), not when he's put behind a card.
   useEffect(() => {
-    if (!on || calm || greeted.current) return;
-    greeted.current = true;
-    const n = visits++;
-    if (n % 3) return;
-    setWaving(true);
-    const t = setTimeout(() => setWaving(false), (n ? NEXT_MS : AFTER_DEAL_MS) + PEEK_MS + LOOK_MS + WAVE_MS);
-    return () => {
-      clearTimeout(t);
-      setWaving(false);
-    };
-  }, [on, calm]);
-  useEffect(() => {
-    if (wave === posed) return;
-    if (!calm) duck.value = withSequence(withTiming(1, { duration: DUCK_MS, easing: Easing.in(Easing.quad) }), withDelay(40, withSpring(0, MOTION.character.kumaLean)));
-    const t = setTimeout(() => setPosed(wave), calm ? 0 : DUCK_MS + 10);
+    if (!on || turned.current) return;
+    const next = TURNS[visits % TURNS.length];
+    setTurn(next);
+    setShown(next);
+    // It counts once he's been seen: the tour (or a tap) cutting him off early leaves the turn for next time.
+    const t = setTimeout(() => {
+      turned.current = true;
+      visits++;
+    }, SEEN_MS);
     return () => clearTimeout(t);
-  }, [wave, posed, calm, duck]);
+  }, [on]);
   useEffect(() => {
-    if (!wave || calm || !on) return;
-    wag.value = withRepeat(withSequence(withTiming(1, { duration: 170, easing: Easing.inOut(Easing.quad) }), withTiming(-1, { duration: 170, easing: Easing.inOut(Easing.quad) })), -1, true);
+    if (want === shown) return;
+    if (!calm) duck.value = withSequence(withTiming(1, { duration: DUCK_MS, easing: Easing.in(Easing.quad) }), withDelay(40, withSpring(0, MOTION.character.kumaLean)));
+    const t = setTimeout(() => setShown(want), calm ? 0 : DUCK_MS + 10);
+    return () => clearTimeout(t);
+  }, [want, shown, calm, duck]);
+  // The wave: a few wags, a rest, again. Nonstop only while he's cheering a log.
+  useEffect(() => {
+    if (shown !== 'c' || calm || !on) return;
+    const to = (v: number) => withTiming(v, { duration: 170, easing: Easing.inOut(Easing.quad) });
+    wag.value = withRepeat(withSequence(withDelay(happy ? 0 : 900, to(1)), to(-1), to(1), to(-1), to(1), to(-1), to(0), withDelay(happy ? 0 : 5200, withTiming(0, { duration: 1 }))), -1);
     return () => {
       stopLoop(wag, 0);
     };
-  }, [wave, calm, on, wag]);
+  }, [shown, happy, calm, on, wag]);
   useEffect(() => {
     if (calm || !on) {
       stopLoop(breathe, 0);

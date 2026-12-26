@@ -35,9 +35,25 @@ const PEEK: Partial<Record<OutfitId, number>> = {
   caped: require('../assets/mascot/kuma-caped-peek.webp'),
 };
 
+/** Leaning out from behind a card on Home: the same drawing, mirrored (his tail on the outside), 333 x 400. */
+const LEAN: Record<OutfitId, number> = {
+  rookie: require('../assets/mascot/kuma-rookie-lean.webp'),
+  field: require('../assets/mascot/kuma-field-lean.webp'),
+  coach: require('../assets/mascot/kuma-coach-lean.webp'),
+  photo: require('../assets/mascot/kuma-photo-lean.webp'),
+  iron: require('../assets/mascot/kuma-iron-lean.webp'),
+  podium: require('../assets/mascot/kuma-podium-lean.webp'),
+  lab: require('../assets/mascot/kuma-lab-lean.webp'),
+  midnight: require('../assets/mascot/kuma-midnight-lean.webp'),
+  dojo: require('../assets/mascot/kuma-dojo-lean.webp'),
+  astro: require('../assets/mascot/kuma-astro-lean.webp'),
+  nightshift: require('../assets/mascot/kuma-nightshift-lean.webp'),
+  caped: require('../assets/mascot/kuma-caped-lean.webp'),
+};
+
 /** An outfit's art for one hero slot, or null (plain pose) when nothing is worn or the slot has no art:
  *  an outfit with no peek crop keeps the plain peek. */
 export function outfitArt(id: OutfitId | null | undefined, slot: ArtSlot): number | null {
   if (!id) return null;
-  return (slot === 'peek' ? PEEK[id] : ART[id]) ?? null;
+  return (slot === 'peek' ? PEEK[id] : slot === 'lean' ? LEAN[id] : ART[id]) ?? null;
 }

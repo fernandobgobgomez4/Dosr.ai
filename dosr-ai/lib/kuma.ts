@@ -119,7 +119,8 @@ export const UNLOCKS: Record<UnlockId, { how: string; need: (s: KumaStats) => [n
 // Originals (1024 PNG) in vault WIKI/Dosr-AI/labs/kuma/art/. The image imports live in lib/kumaArt.ts
 // (outfitArt), so this file stays plain data the node checks can load.
 // A missing file = null = the plain pose (proud.png stands in, lit in the outfit's colour).
-export type ArtSlot = 'proud' | 'peek' | 'avatar';
+//   lean     behind a card on Home (kuma-<id>-lean.webp: the full-body image cropped and mirrored)
+export type ArtSlot = 'proud' | 'peek' | 'avatar' | 'lean';
 export type Outfit = {
   id: OutfitId;
   name: string;
