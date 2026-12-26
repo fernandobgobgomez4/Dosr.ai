@@ -28,9 +28,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { haptic } from '../lib/haptics';
-import { useAppData } from '../lib/AppDataContext';
 import { usePersistentState } from '../lib/storage';
-import { useLiftSessions, useFoodLogs, useDoses } from '../lib/AppDataContext';
+import { useAppData, useLiftSessions, useFoodLogs, useDoses } from '../lib/AppDataContext';
 import { useWater } from '../lib/water';
 import { useNutrition } from '../lib/nutritionPlan';
 import { localDateStr } from '../lib/dates';
