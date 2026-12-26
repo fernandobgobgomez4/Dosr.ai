@@ -3,7 +3,7 @@
 // Shape: a full circle of 7 dark SVG wedges (#13131a bodies) around a dark
 // centre hub. Each tool's colour shows only as a thin neon outline + glow on its
 // wedge, matching the web build (src/App.jsx RadialMoreMenu). Clockwise from top:
-// You · Calc · Pins · Lifts · Compounds · Labs · Nutrition (12-09).
+// Settings · Calc · Pins · Lifts · Compounds · Labs · Nutrition (12-09).
 // (AI Coach is NOT on the wheel — the corner mascot opens it, like the web.)
 //
 // Interaction (the gesture itself lives on the More tab button — see
@@ -60,9 +60,9 @@ export type WheelItem = { route: string; l: string; c: string; ic: IconName; acc
 // sits one tap inside Pins), so the dial has 7 wedges.
 export const WHEEL_ITEMS: WheelItem[] = [
   // C190 (12-20): the look stays; only the colours move. Each domain owns its colour (C47): Lifts wears
-  // Lift red, Labs Violet (blue/cyan is Water's), You the user's own accent, History a neutral. The wheel is
+  // Lift red, Labs Violet (blue/cyan is Water's), Settings the user's own accent, History a neutral. The wheel is
   // dark in every look (dark scrim, #13131a wedges), so its colours come from the Dark palette, never the live look.
-  { route: 'profile',  l: 'You',      c: DARK_PALETTE.em, accent: true, ic: 'user' },
+  { route: 'settings', l: 'Settings', c: DARK_PALETTE.em, accent: true, ic: 'gear' }, // was You (build 55: one page)
   { route: 'calc',     l: 'Vials',    c: DARK_PALETTE.green, ic: 'calc' },
   { route: 'history',  l: 'History',  c: DARK_PALETTE.ink, ic: 'body' },
   { route: 'training', l: 'Lifts',    c: DARK_PALETTE.red, ic: 'activity' },
@@ -239,7 +239,7 @@ export function MoreWheelProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const open = useCallback(() => {
-    // The You wedge's Invite card reads a saved status: load it while the wheel is up (D24).
+    // The Settings wedge's Invite card reads a saved status: load it while the wheel is up (D24).
     if (INVITES_ENABLED) warmReferralStatus();
     cancelPendingClose();
     openedAtRef.current = Date.now();
@@ -275,8 +275,8 @@ export function MoreWheelProvider({ children }: { children: React.ReactNode }) {
 // ── Overlay (the drag lives on the More button; once a tap has left it open, its scrim takes taps) ──
 export function MoreWheelOverlay() {
   const { colors, accentKey } = useTheme();
-  // You wears the user's accent in its Dark shade (the wheel is dark in every look), which only the theme
-  // context knows (C190). A Violet accent would match Labs, so You goes neutral then.
+  // Settings wears the user's accent in its Dark shade (the wheel is dark in every look), which only the theme
+  // context knows (C190). A Violet accent would match Labs, so Settings goes neutral then.
   const tintOf = (it: WheelItem) => (it.accent ? (accentKey === 'violet' ? DARK_PALETTE.mutedHi : (ACCENTS[accentKey] ?? ACCENTS[DEFAULT_ACCENT]).hi) : it.c);
   const { active, hot, close, setHot } = useMoreWheel();
   const go = useWheelGo();

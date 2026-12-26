@@ -25,7 +25,6 @@ import { useLessonReadDates } from '../../lib/learn/progress';
 import { trackHabit } from '../../lib/habitEvents';
 import { STREAK_TIERS, streakTier } from '../../lib/streak';
 import { localDateStr } from '../../lib/dates';
-import { useReminderSetting } from '../../lib/reminderSettings';
 import { photoAddedDay } from '../../lib/lifts';
 import { useOnAccent } from '../nutrition/kit';
 
@@ -62,7 +61,6 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
   const { userId } = useLocalUserId();
   const [hidden, setHidden] = usePersistentState<boolean>(scopedKey('habitCardHidden', userId), false);
   const [sealedFor, setSealedFor, sealHydrated] = usePersistentState<string | null>(scopedKey('habitSealedFor', userId), null);
-  const [anchor] = useReminderSetting('reminderAnchor', userId);
   const today = localDateStr();
   const since = localDateStr(new Date(openedAt));
   const lessonDays = useLessonReadDates(); // a finished lesson seals the day too (F1, 12-05)
@@ -122,8 +120,7 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
 
   if (hidden) return null;
   const idea = HABIT_WEEKS[week];
-  // Week 2's idea is the anchor: link to it only if they haven't picked one.
-  const action = idea.action === 'anchor' && anchor ? undefined : idea.action;
+  const action = idea.action;
 
   const now = new Date();
   const evening = !loggedToday && now.getHours() >= 20;
@@ -244,7 +241,7 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
           action
             ? () => {
                 haptic('light');
-                router.push((action === 'anchor' ? '/more/settings' : '/progress') as never);
+                router.push('/progress' as never);
               }
             : undefined
         }
@@ -261,7 +258,7 @@ function HabitWeekCard({ week, openedAt, onLog }: { week: number; openedAt: stri
         </View>
         {action && (
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.go, { color: colors.em }]}>
-            {action === 'anchor' ? 'Set it ›' : 'Open ›'}
+            Open ›
           </Text>
         )}
       </Pressable>

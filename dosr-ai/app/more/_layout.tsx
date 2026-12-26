@@ -71,7 +71,7 @@ export default function MoreLayout() {
         <Stack.Screen name="nutrition-onboarding" options={{ headerShown: false }} />
         <Stack.Screen name="assistant" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ headerShown: false }} />
-        {/* 11-05 wheel rework: You (Profile) and Lifts draw their own headers. */}
+        {/* Profile only forwards to Settings (build 55); Lifts draws its own header. */}
         <Stack.Screen name="profile" options={{ headerShown: false }} />
         <Stack.Screen name="training" options={{ headerShown: false }} />
         <Stack.Screen name="blade" options={{ headerShown: false }} />

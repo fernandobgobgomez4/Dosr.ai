@@ -17,6 +17,7 @@ export type ProtocolTemplate = {
   category: string;
   /** The commonly used length, for the "Commonly used" chip only. null = used ongoing. */
   studiedWeeks: number | null;
+  /** One short plain line (build 55): what it is, never what it does for you. */
   desc: string;
   items: ProtocolTemplateItem[];
 };
@@ -27,7 +28,7 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     name: 'TRT Base',
     category: 'Hormone replacement',
     studiedWeeks: null,
-    desc: 'A commonly discussed TRT layout: testosterone with HCG, and an AI kept on standby.',
+    desc: 'Testosterone replacement basics.',
     items: [
       { compound: 'Testosterone Cypionate', dose: '', studiedFreq: '2x weekly' },
       { compound: 'HCG', dose: '', studiedFreq: '2x weekly' },
@@ -39,7 +40,7 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     name: 'Peptide Healing Stack',
     category: 'Recovery',
     studiedWeeks: 6,
-    desc: 'BPC-157 + TB-500, as commonly discussed for tendon, ligament and gut recovery.',
+    desc: 'Two peptides people use for recovery.',
     items: [
       { compound: 'BPC-157', dose: '', studiedFreq: '2x daily' },
       { compound: 'TB-500', dose: '', studiedFreq: '2x weekly' },
@@ -50,7 +51,7 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     name: 'GLP-1 Weight Loss',
     category: 'Body composition',
     studiedWeeks: null, // ongoing: weight-management use is continuous (STEP 1 ran 68 weeks); 16 was only the titration ramp
-    desc: 'Semaglutide on a titrated schedule, as in the STEP trials.',
+    desc: 'Semaglutide, B12 and creatine.',
     items: [
       { compound: 'Semaglutide', dose: '', studiedFreq: 'Weekly (titrated)' },
       { compound: 'Vitamin B12', dose: '', studiedFreq: 'Weekly' },
@@ -62,7 +63,7 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     name: 'Longevity Stack',
     category: 'Longevity',
     studiedWeeks: null,
-    desc: 'A commonly discussed longevity layout with sleep and mitochondrial support.',
+    desc: 'Four compounds people use for longevity.',
     items: [
       { compound: 'Rapamycin', dose: '', studiedFreq: 'Weekly' },
       { compound: 'Metformin', dose: '', studiedFreq: '2x daily' },
@@ -75,7 +76,7 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     name: 'GH Pulse Stack',
     category: 'Performance',
     studiedWeeks: 12,
-    desc: 'Ipamorelin + CJC-1295 no DAC, commonly described 3x daily for GH pulses.',
+    desc: 'Two peptides often run together.',
     items: [
       { compound: 'Ipamorelin', dose: '', studiedFreq: '3x daily' },
       { compound: 'CJC-1295 no DAC', dose: '', studiedFreq: '3x daily' },
@@ -86,7 +87,7 @@ export const PROTOCOL_TEMPLATES: ProtocolTemplate[] = [
     name: 'Recomp',
     category: 'Body composition',
     studiedWeeks: 8,
-    desc: 'A commonly discussed mild SARM/peptide recomposition layout.',
+    desc: 'Two compounds, one of them a SARM.',
     items: [
       { compound: 'Ostarine (MK-2866)', dose: '', studiedFreq: 'Daily' },
       { compound: 'MK-677', dose: '', studiedFreq: 'Daily' },

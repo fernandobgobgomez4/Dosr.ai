@@ -293,10 +293,10 @@ function onboardingRows(focus: Pillar[], food: boolean, cal: number): { rows: Pr
   const stacks: ProRow = { icon: 'vial', suit: 'dose', title: 'Stacks without a cap', line: 'Free holds 2 stacks and 5 custom compounds.' };
   const labs: ProRow = { icon: 'droplet', suit: 'dose', title: 'Bloodwork', line: 'Log your draws and scan lab sheets in seconds.' };
   const photo: ProRow = { icon: 'spark', suit: 'food', title: 'Photo logs, 10 a day', line: 'Snap a meal, get the foods. Free has 1 a day.' };
-  if (hasFood && hasCmpd) return { rows: [coach, fill, labs], also: 'Also included: Progress, photo logs, unlimited stacks, week plans, accent colors and CSV export.' };
-  if (hasFood) return { rows: [coach, fill, week], also: 'Also included: Progress, 10 photo logs and 10 recipe drop-ins a day, accent colors and CSV export.' };
-  if (hasCmpd) return { rows: [coach, stacks, labs], also: 'Also included: Progress, AI meal plans, photo logs, accent colors and CSV export.' };
-  return { rows: [coach, photo, labs], also: 'Also included: Progress, AI meal plans, unlimited stacks, accent colors and CSV export.' };
+  if (hasFood && hasCmpd) return { rows: [coach, fill, labs], also: 'Also included: Progress, photo logs, unlimited stacks, week plans, accent colors and data export.' };
+  if (hasFood) return { rows: [coach, fill, week], also: 'Also included: Progress, 10 photo logs and 10 recipe drop-ins a day, accent colors and data export.' };
+  if (hasCmpd) return { rows: [coach, stacks, labs], also: 'Also included: Progress, AI meal plans, photo logs, accent colors and data export.' };
+  return { rows: [coach, photo, labs], also: 'Also included: Progress, AI meal plans, unlimited stacks, accent colors and data export.' };
 }
 
 // The grouped list the trial flow uses: one surface, hairlines, the coach the only lit icon.

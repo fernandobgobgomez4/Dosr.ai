@@ -1,4 +1,4 @@
-// Invite friends card on the You screen (11-08, lab "DOSR-AI Invite Card Lab",
+// Invite friends card on the Settings page (11-08, lab "DOSR-AI Invite Card Lab",
 // layout A adapted to Fernando's reward call: every friend who joins with your
 // code and logs their first dose = 2 weeks of Pro, up to 12 friends).
 //
@@ -56,8 +56,8 @@ function shortDate(iso: string): string {
 const referralStatusKey = (userId: string) => scopedKey('referralStatus', userId);
 
 /**
- * Loads the saved status into memory ahead of the You page (D24: the More wheel calls it on open, the
- * invite link before it opens You), so the card is there on first paint instead of after a storage
+ * Loads the saved status into memory ahead of the Settings page (D24: the More wheel calls it on open, the
+ * invite link before it opens Settings), so the card is there on first paint instead of after a storage
  * read. Local only, no network.
  */
 export function warmReferralStatus() {
