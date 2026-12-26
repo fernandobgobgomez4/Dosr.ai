@@ -148,7 +148,7 @@ function NutritionTodayInner() {
   const water = waterFace(oz, goalOz, w.plan.units, steps.length ? Math.min(...steps) : 8);
   const toGo = Math.round((water.goal - water.n) * 10) / 10;
   const calLeft = Math.round(targets.cal - eaten.cal);
-  const calLine = !n.hasTargets ? `${Math.round(eaten.cal).toLocaleString()} cal` : past ? `${Math.round(eaten.cal).toLocaleString()} cal` : calLeft > 0 ? `${calLeft.toLocaleString()} left` : calLeft < -0.05 * targets.cal ? `${(-calLeft).toLocaleString()} over` : 'Goal hit';
+  const calLine = !n.hasTargets ? `${Math.round(eaten.cal).toLocaleString()} cal` : past ? `${Math.round(eaten.cal).toLocaleString()} cal` : calLeft > 0 ? `${calLeft.toLocaleString()} cal left` : calLeft < -0.05 * targets.cal ? `${(-calLeft).toLocaleString()} cal over` : 'Goal hit';
   const behind = n.hasTargets && !past ? plateOf(eaten, targets)?.behind : null;
   const page = usePageHand([
     // The dinner plate and the bottle fill as the day goes, each over the one number that's left.
