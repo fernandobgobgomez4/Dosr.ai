@@ -236,7 +236,16 @@ function LogModalInner({
   const [screen, setScreen] = useState<'form' | 'compounds' | 'map' | 'math'>('form');
   const [own, setOwn] = useState<string | null>(null); // the name they're adding as their own
   const { addCustomCompound } = useStack();
-  const { isPro, presentPaywall } = useRevenueCat();
+  const { isPro, presentPaywall, paywallVisible, welcomeVisible } = useRevenueCat();
+  // In its own window (no Hand behind it) the card steps aside for the paywall: iOS drops a second
+  // window opened over the first. It comes back once the paywall is gone, with everything typed.
+  const [aside, setAside] = useState(false);
+  const covered = paywallVisible || welcomeVisible;
+  useEffect(() => {
+    if (!aside || covered) return;
+    const t = setTimeout(() => setAside(false), MODAL_HANDOFF_MS * 2);
+    return () => clearTimeout(t);
+  }, [aside, covered]);
   const [more, setMore] = useState(false);
   const [mapH, setMapH] = useState(226);
   const [mapOn, setMapOn] = useState(false); // the map is the heavy part: it draws once the card has landed
@@ -501,7 +510,11 @@ function LogModalInner({
     if (!name) return;
     Keyboard.dismiss();
     if (!isPro && customCompounds.length >= FREE_CUSTOM_COMPOUND_LIMIT) {
-      void presentPaywall();
+      if (above) presentPaywall();
+      else {
+        setAside(true);
+        setTimeout(() => presentPaywall(), MODAL_HANDOFF_MS);
+      }
       return;
     }
     setOwn(name);
@@ -880,6 +893,7 @@ function LogModalInner({
   const bodyH = Math.max(230, Math.min(440, gapY > 0 ? ((mapH - 80) * 200) / gapY : 440));
   const spotY = ((spots.ask && spots.other ? (spots.ask.y + spots.other.y) / 2 : (spots.ask ?? spots.other)?.y) ?? 80) * (bodyH / 200);
   const bodyTop = bodyH <= mapH ? (mapH - bodyH) / 2 : -Math.max(0, Math.min(bodyH - mapH, spotY - mapH / 2));
+  if (aside) return null;
   if (!done && screen !== 'map') {
     const of = (name: string) => allCompounds.find((x) => x.name === name) ?? ({ name, cat: '', cls: '', route: 'SubQ', custom: true } as unknown as Compound);
     if (screen === 'math') {
