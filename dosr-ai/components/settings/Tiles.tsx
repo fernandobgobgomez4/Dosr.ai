@@ -74,7 +74,7 @@ export function SettingTile({ icon, art, label, value, on, open, wide, pro, onPr
         {pro ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em }}>Pro</Text> : null}
       </View>
       <View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} adjustsFontSizeToFit style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.ink }}>{label}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={label.includes(' ') ? 2 : 1} adjustsFontSizeToFit style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: colors.ink }}>{label}</Text>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: SIZE.xs, fontFamily: fonts.medium, color: on ? colors.em : colors.mutedHi, marginTop: 2 }}>{value}</Text>
       </View>
     </Pressable>

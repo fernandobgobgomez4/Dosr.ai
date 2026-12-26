@@ -1,5 +1,6 @@
 // The Lifts page top (12-26): the K card from Home, and the lift that's up next as its own drawing, loaded with
-// the weight of last time. The day's other lifts are inside the card, one tap away: this page shows, it doesn't list.
+// the weight of last time. The day's other lifts are inside the card, one tap away: this page shows, it doesn't list
+// (before the first log, FirstDay lists them below).
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';

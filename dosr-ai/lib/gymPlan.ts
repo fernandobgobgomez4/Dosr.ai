@@ -263,18 +263,21 @@ const sameLifts = (a: PlanLift[], b: PlanLift[]) => a.length === b.length && a.e
 const LEVELS = [undefined, 0, 1, 2] as const;
 const GEAR: HomeGear[][] = [[], ['weights'], ['bar'], ['weights', 'bar']];
 
+/** The equipment an unedited home day was made with; undefined once they changed it. */
+const madeWith = (rows: PlanLift[], sets: HomeGear[][]) => sets.find((s) => LEVELS.some((l) => sameLifts(homeDay(s, l), rows)));
+
 /** A new lifting level. A home starter day is rebuilt for it, unless they changed its lifts. What they own
  * is only on the phone, so on a new one it is read back from the day itself. */
 export function withLevel(plan: GymPlan, level: 0 | 1 | 2, gear: HomeGear[]): GymPlan {
   const now = plan.lifts.home;
   const sets = gear.length ? [gear] : GEAR;
-  const own = !now ? gear : sets.find((s) => LEVELS.some((l) => sameLifts(homeDay(s, l), now)));
+  const own = !now ? gear : madeWith(now, sets);
   const ours = plan.split === 'home' && isStarter(plan) && own;
   return { ...plan, level, ...(ours ? { lifts: { ...plan.lifts, home: homeDay(ours, level) } } : {}) };
 }
 
 /** The starter has no weekdays, and it is the whole body every time: the day after most of it was trained is a rest day.
- * A new level or new equipment swaps the lifts, so a day nobody edited is checked as every version of itself. */
+ * A new level swaps the lifts, so a day nobody edited is also checked as it was at the other levels, for the same equipment. */
 export function starterRests(plan: GymPlan, sessions: LiftSession[], date: Date = new Date()): boolean {
   const day = isStarter(plan) ? nextDay(plan) : null;
   if (!day) return false;
@@ -282,8 +285,8 @@ export function starterRests(plan: GymPlan, sessions: LiftSession[], date: Date 
   const trained = new Set(sessions.filter((s) => s.date === before && s.sets.length > 0).map((s) => s.exerciseId));
   if (!trained.size) return false;
   const now = liftsFor(plan, day);
-  const versions = plan.split === 'home' ? GEAR.flatMap((g) => LEVELS.map((l) => homeDay(g, l))) : LEVELS.map((l) => templateFor(day, l));
-  const days = versions.some((v) => sameLifts(v, now)) ? versions : [now];
+  const own = plan.split === 'home' ? madeWith(now, GEAR) : undefined;
+  const days = own ? LEVELS.map((l) => homeDay(own, l)) : [now]; // the gym starter is the same at every level
   return days.some((rows) => {
     const ids = [...new Set(rows.map((p) => p.exerciseId))];
     const did = ids.filter((id) => trained.has(id)).length;
