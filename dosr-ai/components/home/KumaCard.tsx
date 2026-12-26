@@ -4,14 +4,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, LinearTransition, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Ellipse } from 'react-native-svg';
 import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { AppTextInput } from '../Input';
 import { PANDA_IMG } from '../Panda';
 import { takeAnnouncedOutfit, useKumaCloset } from '../KumaCloset';
 import { kumaCardOpened } from '../Mascot';
-import { inkOn } from '../nutrition/kit';
+import { Btn, inkOn } from '../nutrition/kit';
+import { track, type CoachReportReason } from '../../lib/analytics';
 import { QuadCard } from './QuadCard';
 import { handColors, Pip, type CardRect, type HandKey } from './TodayHand';
 import { useTheme } from '../../lib/ThemeContext';
@@ -19,7 +20,7 @@ import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useKumaChat, type KumaSendResult } from '../../lib/useKumaChat';
 import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
 import { useCelebrate } from '../Celebration';
-import { CoachReportSheet } from '../CoachReportSheet';
+import { CoachReportFields } from '../CoachReportSheet';
 import { KumaConsent } from '../KumaConsent';
 import { outfitArt } from '../../lib/kumaArt';
 import { KUMA_COLOR, KUMA_STAGE, OUTFITS, UNLOCKS, type OutfitId } from '../../lib/kuma';
@@ -37,7 +38,7 @@ export function KumaSpot(_: { rect: CardRect }) {
   return null;
 }
 
-type View_ = 'ask' | 'answer' | 'suits';
+type View_ = 'ask' | 'answer' | 'suits' | 'report';
 
 export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect; asks: KumaAsk[]; ctx: CoachContext; onClose: () => void; onLeave: () => void }) {
   const { colors, accentKey } = useTheme();
@@ -62,23 +63,42 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
   const celebrate = useCelebrate();
   const [live, setLive] = useState(false);
   const [reporting, setReporting] = useState<string | null>(null);
+  const [reason, setReason] = useState<CoachReportReason | null>(null);
+  const [hide, setHide] = useState(true);
+  const report = () => {
+    if (!reporting || !reason) return;
+    haptic('success');
+    track('coach_report', { reply: reporting, reason });
+    if (hide) chat.removeMessage(reporting);
+    setReporting(null);
+    setReason(null);
+    if (hide) setLive(false);
+    setView(hide ? 'ask' : 'answer');
+    celebrate({ level: 'toast', icon: 'check', title: 'Report sent', body: hide ? 'Thanks. That reply is hidden.' : 'Thanks. It helps us fix Kuma.' });
+  };
   const lastAsk = chat.messages.map((m) => m.role).lastIndexOf('user');
   const reply = live && !chat.thinking && lastAsk >= 0 ? chat.messages.slice(lastAsk + 1).find((m) => m.role === 'assistant') : undefined;
   const saidQ = live ? chat.messages[lastAsk]?.text ?? '' : asked;
   const said = live ? reply?.text ?? null : answer;
-  const type = (sending: Promise<KumaSendResult>) => {
-    setLive(true);
-    void sending.then((r) => {
+  // The words on their way out. The card only turns to the answer once THEY went out (not consent, not the limit).
+  const [sending, setSending] = useState<string | null>(null);
+  const go = (text: string, how: () => Promise<KumaSendResult>) => {
+    if (!text || chat.thinking) return;
+    setSending(text);
+    void how().then((r) => {
+      setSending(null);
       if (r === 'sent') setCheer((n) => n + 1);
-      else setLive(false);
     });
   };
-  // It went out: his thinking face, and the box is theirs again.
+  const type = () => go(draft.trim(), () => chat.send(draft));
+  const lastText = chat.messages[lastAsk]?.text;
   useEffect(() => {
-    if (!live || !chat.thinking) return;
+    if (!sending || !chat.thinking || lastText !== sending) return;
+    if (timer.current) clearTimeout(timer.current);
+    setLive(true);
     setDraft('');
     setView('answer');
-  }, [live, chat.thinking]);
+  }, [sending, chat.thinking, lastText]);
   const [sel, setSel] = useState<OutfitId | null>(fresh ?? closet.wearing);
 
   const ask = (q: string) => {
@@ -98,6 +118,7 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
   const back = () => {
     if (chat.consentNeeded) return chat.dismissConsent();
     if (view === 'ask') return onClose();
+    if (view === 'report') return setView('answer');
     if (timer.current) clearTimeout(timer.current);
     setLive(false);
     setSel(closet.wearing);
@@ -118,7 +139,7 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
       onClose={back}
       onLeave={onLeave}
       above={<KumaSpot rect={rect} />}
-      footer={view === 'suits' || chat.consentNeeded ? undefined : (
+      footer={view === 'report' ? <Btn label={reason ? 'Send report' : 'Pick a reason'} onPress={report} kind="primary" size="xl" disabled={!reason} /> : view === 'suits' || chat.consentNeeded ? undefined : (
         <>
         {entitlementsKnown && !isPro && chat.used > 0 && (
           <Pressable disabled={!chat.capped} onPress={() => presentPaywall()} accessibilityRole={chat.capped ? 'button' : undefined} hitSlop={{ top: 12, bottom: 4 }} style={{ alignItems: 'center' }}>
@@ -132,14 +153,14 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
             focusRing={false}
             value={draft}
             onChangeText={setDraft}
-            onSubmitEditing={() => type(chat.send(draft))}
+            onSubmitEditing={type}
             placeholder="Ask anything"
             placeholderTextColor={colors.mutedHi}
             returnKeyType="send"
             maxLength={2000}
             style={{ flex: 1, minWidth: 0, fontSize: SIZE.md, fontFamily: fonts.medium, color: colors.ink, paddingVertical: SPACE.md }}
           />
-          <Pressable disabled={!draft.trim() || chat.thinking} onPress={() => type(chat.send(draft))} accessibilityRole="button" accessibilityLabel="Send" style={{ width: 44, height: 44, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', backgroundColor: draft.trim() ? KUMA_COLOR : 'transparent' }}>
+          <Pressable disabled={!draft.trim() || chat.thinking} onPress={type} accessibilityRole="button" accessibilityLabel="Send" style={{ width: 44, height: 44, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', backgroundColor: draft.trim() ? KUMA_COLOR : 'transparent' }}>
             <Icon name="send" size={16} color={draft.trim() ? inkOn(KUMA_COLOR) : colors.muted} strokeWidth={2.4} />
           </Pressable>
         </View>
@@ -148,13 +169,13 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
     >
       <Stage
         art={outfitArt(shown, 'proud') ?? PANDA_IMG.proud}
-        height={chat.consentNeeded ? (short ? 88 : 150) : view === 'answer' ? (short ? 132 : 176) : undefined}
+        height={chat.consentNeeded || view === 'report' ? (short ? 88 : 150) : view === 'answer' ? (short ? 132 : 176) : undefined}
         cheer={cheer}
         thinking={view === 'answer' && said === null}
         onSuits={view === 'ask' && !chat.consentNeeded ? () => { haptic('tick'); setSel(closet.wearing); setView('suits'); } : undefined}
         onClose={back}
       />
-      {chat.consentNeeded && <View style={{ paddingTop: SPACE.sm }}><KumaConsent onAgree={() => type(chat.acceptConsent())} onDismiss={chat.dismissConsent} /></View>}
+      {chat.consentNeeded && <View style={{ paddingTop: SPACE.sm }}><KumaConsent onAgree={() => go(draft.trim(), chat.acceptConsent)} onDismiss={chat.dismissConsent} /></View>}
       {!chat.consentNeeded && view === 'answer' && (
         <View style={{ gap: SPACE.sm, paddingTop: SPACE.xs }}>
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: KUMA_COLOR }}>{saidQ}</Text>
@@ -166,7 +187,7 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, lineHeight: 17, fontFamily: fonts.regular, color: colors.mutedHi }}>
                     {reply.local ? "Kuma couldn't be reached, so this came from your phone. " : reply.basis ? `${reply.basis.replace(/\.$/, '')}. ` : ''}{EDUCATIONAL_DISCLAIMER}
                   </Text>
-                  <Pressable onPress={() => { haptic('light'); setReporting(reply.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Report this reply" style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+                  <Pressable onPress={() => { haptic('light'); setReporting(reply.id); setView('report'); }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Report this reply" style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
                     <Icon name="flag" size={13} color={colors.mutedHi} strokeWidth={2} />
                   </Pressable>
                 </View>
@@ -189,6 +210,7 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
           ))}
         </View>
       )}
+      {view === 'report' && <CoachReportFields reason={reason} onReason={setReason} hide={hide} onHide={() => setHide((h) => !h)} />}
       {!chat.consentNeeded && view === 'suits' && (
         <View style={{ gap: SPACE.md }}>
           <View style={{ alignItems: 'center', gap: 2 }}>
@@ -223,22 +245,6 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: ctaOn ? inkOn(KUMA_COLOR) : colors.mutedHi }}>{cta}</Text>
           </Pressable>
         </View>
-      )}
-      {reporting && (
-        <CoachReportSheet
-          replyId={reporting}
-          onClose={() => setReporting(null)}
-          onSent={(hide) => {
-            const id = reporting;
-            setReporting(null);
-            if (hide && id) {
-              chat.removeMessage(id);
-              setLive(false);
-              setView('ask');
-            }
-            celebrate({ level: 'toast', icon: 'check', title: 'Report sent', body: hide ? 'Thanks. That reply is hidden.' : 'Thanks. It helps us fix Kuma.' });
-          }}
-        />
       )}
     </QuadCard>
   );
@@ -297,8 +303,7 @@ function Stage({ art, height, cheer, thinking, onSuits, onClose }: { art: number
         <>
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', bottom: 3, width: sw, height: 20 }, shadow]}>
             <Svg width={sw} height={20}>
-              <Defs><RadialGradient id="kuma-floor" cx="50%" cy="50%" rx="50%" ry="50%"><Stop offset="0" stopColor={KUMA_STAGE.shadow} stopOpacity={0.95} /><Stop offset="0.55" stopColor={KUMA_STAGE.shadow} stopOpacity={0.6} /><Stop offset="1" stopColor={KUMA_STAGE.shadow} stopOpacity={0} /></RadialGradient></Defs>
-              <Ellipse cx={sw / 2} cy={10} rx={sw / 2} ry={10} fill="url(#kuma-floor)" />
+              {[[1, 0.3], [0.8, 0.35], [0.58, 0.45]].map(([k, o]) => <Ellipse key={k} cx={sw / 2} cy={10} rx={(sw / 2) * k} ry={9 * k} fill={KUMA_STAGE.shadow} opacity={o} />)}
             </Svg>
           </Animated.View>
           <Pressable feel="none" onPress={() => { haptic('light'); playSound('pop'); setPoke((n) => n + 1); }} accessibilityLabel="Kuma" style={{ marginBottom: SPACE.xs }}>

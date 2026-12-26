@@ -283,6 +283,14 @@ const cardSubs = new Set<() => void>();
 export function kumaCardOpened() {
   cardSubs.forEach((f) => f());
 }
+/** His welcome gift is waiting: whoever draws him on Home shows a spark. */
+let giftNow = false;
+const giftSubs = new Set<() => void>();
+const subscribeGift = (f: () => void) => {
+  giftSubs.add(f);
+  return () => void giftSubs.delete(f);
+};
+export const useKumaGift = () => useSyncExternalStore(subscribeGift, () => giftNow, () => giftNow);
 export function setKumaLeans(on: boolean) {
   if (kumaLeansNow === on) return;
   kumaLeansNow = on;
@@ -424,6 +432,10 @@ export function MascotCorner() {
     return () => clearTimeout(t);
   }, [giftWaiting]);
   const gift = giftWaiting && giftReady;
+  useEffect(() => {
+    giftNow = gift;
+    giftSubs.forEach((f) => f());
+  }, [gift]);
   // The same jobs a corner tap does, when his card on Home is what opened.
   const onCard = useRef(() => {});
   onCard.current = () => {

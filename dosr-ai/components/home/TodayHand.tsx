@@ -19,7 +19,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { QuadAway } from './quadMotion';
-import { KumaHead, KumaPaw, KumaTip, kumaRoom, useKumaLean } from './KumaLean';
+import { KumaHead, KumaTip, kumaRoom, useKumaLean } from './KumaLean';
 import { sprung } from '../../lib/motionAnims';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -561,7 +561,7 @@ type TodayHandProps = {
   /** Home hands this in to re-measure the tour's 'home:lit' hole on scroll and per step. */
   litMeasure?: React.MutableRefObject<(() => void) | null>;
   /** Kuma, leaning out from behind this card (12-26). `happy`: he just saw you log. */
-  kuma?: { key: HandKey; happy: boolean; happyN: number; onPress: (rect: CardRect) => void } | null;
+  kuma?: { key: HandKey; happy: boolean; happyN: number; /** A welcome gift waits: a small spark on him. */ gift: boolean; onPress: (rect: CardRect) => void } | null;
 };
 
 export type HandLit = { key: HandKey; tag: string; quietOthers: boolean };
@@ -732,13 +732,12 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
             return (
               // Same tree with and without him, so a card never remounts (and never deals in again) when he moves.
               <View key={p.key} style={{ width: w, height: h, zIndex: his ? 1 : 2 }}>
-                {his && <KumaHead {...spot} happy={kuma.happy} onPress={() => rowRef.current?.measureInWindow((x, y, rw) => {
+                {his && <KumaHead {...spot} on={focused && active == null} gift={kuma.gift} happy={kuma.happy} onPress={() => rowRef.current?.measureInWindow((x, y, rw) => {
                   const cx = x + (rw - (2 * w + gap)) / 2 + (i % 2) * (w + gap);
                   const cy = y + padTop + Math.floor(i / 2) * (h + rowGap);
                   kuma.onPress({ x: side > 0 ? cx + w - 8 : cx - 48, y: cy + h * 0.09, w: 56, h: h * 0.6, grid, c: i % 2, r: Math.floor(i / 2), top: y + padTop });
                 })} />}
                 <KumaTipOr on={his} lean={lean} side={side}>{cell}</KumaTipOr>
-                {his && <KumaPaw {...spot} />}
               </View>
             );
           })}

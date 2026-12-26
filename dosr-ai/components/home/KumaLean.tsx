@@ -1,6 +1,6 @@
 // Kuma leans out from behind the card you should log next (his pick 12-26: "behind the card").
-// He stands behind it, whole (his peek face on his proud body), with one paw over its edge and the card's
-// shadow on him. He peeks first, grabs the edge, then leans out, and the card tips a hair as he pulls on it.
+// One whole drawing of him, never cut parts: the card itself hides the rest. He peeks first, then leans out with
+// a wave, and the card tips a hair as he pushes past it.
 // He moves from card to card at random (his 12-26 ask); the headline above the Hand is him talking about
 // the card he's at. A tap on him opens his card (KumaCard). Suits show there and on his hops.
 import React, { useEffect, useRef, useState } from 'react';
@@ -10,15 +10,21 @@ import { Pressable } from '../Pressable';
 import { haptic } from '../../lib/haptics';
 import { MOTION } from '../../lib/motion';
 import { useCalmMotion, stopLoop } from '../../lib/useCalmMotion';
-import { SPACE } from '../../lib/theme';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { inkOn } from '../nutrition/kit';
+import { KUMA_COLOR, SPACE } from '../../lib/theme';
+import { Icon } from '../Icon';
 import { quadP } from './quadMotion';
 import type { HandKey } from './TodayHand';
 
-const BODY = require('../../assets/mascot/lean-body.png');
-const BLINK = require('../../assets/mascot/lean-body-blink.png');
-const PAW = require('../../assets/mascot/lean-paw.png');
-/** His head's width; the whole of him is drawn to it (the art is 1.36 heads wide, 1.7 tall). */
+type Pose = { art: number; /** Eyes shut. */ shut?: number; /** width / height */ ar: number; /** Height, in heads. */ tall: number; /** How far his middle sits past the card's edge, in heads. */ x: number; /** His middle, down the card. */ y: number; tilt: number };
+const WAVE: Pose = { art: require('../../assets/mascot/lean-wave.png'), ar: 246 / 257, tall: 1.55, x: 0.06, y: 0.3, tilt: 8 };
+const LOOKS = {
+  a: { art: require('../../assets/mascot/lean-body.png'), shut: require('../../assets/mascot/lean-body-blink.png'), ar: 330 / 415, tall: 1.69, x: 0.14, y: 0.305, tilt: 24 },
+  b: { art: require('../../assets/mascot/lean-flex.png'), ar: 274 / 287, tall: 1.56, x: 0.1, y: 0.31, tilt: 30 },
+  c: WAVE,
+} satisfies Record<string, Pose>;
+const LOOK: keyof typeof LOOKS = 'a';
+/** How wide his head is drawn. */
 const HEAD_MAX = 71;
 const headOf = (room: number) => Math.min(HEAD_MAX, Math.round(room * 1.29));
 /** Beside the card he needs this much screen, or he stays in his corner (a 320 phone). */
@@ -29,7 +35,7 @@ const AFTER_DEAL_MS = 1050;
 export const kumaRoom = (winW: number, w: number, gap: number) => (winW - (2 * w + gap)) / 2 >= ROOM_MIN;
 
 /** Where he is: a random card, then another every so often. `hold` keeps him at one (the first log). */
-const STAY_MS = [9000, 15000];
+const STAY_MS = [25000, 45000];
 export function useKumaCard(keys: HandKey[], hold: HandKey | null, on: boolean): HandKey | null {
   const calm = useCalmMotion();
   const list = keys.join();
@@ -61,26 +67,23 @@ export function useKumaCard(keys: HandKey[], hold: HandKey | null, on: boolean):
   return at && keys.includes(at) ? at : keys[0] ?? null;
 }
 
-/** out: 0 hidden behind the card, 0.42 a peek, 1 leaning out. paw: 0..1 its grip. */
-export type Lean = { out: SharedValue<number>; paw: SharedValue<number>; hop: SharedValue<number> };
+/** out: 0 hidden behind the card, 0.42 a peek, 1 leaning out. */
+export type Lean = { out: SharedValue<number>; hop: SharedValue<number> };
 
 export function useKumaLean(on: boolean, happyN: number): Lean {
   const calm = useCalmMotion();
   const out = useSharedValue(0);
-  const paw = useSharedValue(0);
   const hop = useSharedValue(0);
   const first = useRef(true);
   useEffect(() => {
     if (!on) {
       out.value = withTiming(0, { duration: MOTION.duration.fast, easing: Easing.in(Easing.quad) });
-      paw.value = withTiming(0, { duration: MOTION.duration.fast });
       return;
     }
     const wait = first.current ? AFTER_DEAL_MS : 260;
     first.current = false;
     if (calm) {
       out.value = withTiming(1, { duration: 200 });
-      paw.value = withTiming(1, { duration: 200 });
       return;
     }
     out.value = withDelay(wait, withSequence(
@@ -88,13 +91,12 @@ export function useKumaLean(on: boolean, happyN: number): Lean {
       withTiming(0.38, { duration: 420 }), // looks
       withSpring(1, MOTION.character.kumaLean),
     ));
-    paw.value = withDelay(wait + 520, withSpring(1, MOTION.character.kumaGrip));
-  }, [on, calm, out, paw]);
+  }, [on, calm, out]);
   useEffect(() => {
     if (!happyN || calm) return;
     hop.value = withSequence(withTiming(1, { duration: 130, easing: Easing.out(Easing.quad) }), withSpring(0, MOTION.character.hop), withDelay(80, withTiming(1, { duration: 120 })), withSpring(0, MOTION.character.hop));
   }, [happyN, calm, hop]);
-  return { out, paw, hop };
+  return { out, hop };
 }
 
 /** The card he's holding tips toward its other side as he pulls himself out. */
@@ -109,16 +111,38 @@ export function KumaTip({ lean, side, children }: { lean: Lean; side: 1 | -1; ch
 
 type Spot = { lean: Lean; side: 1 | -1; w: number; h: number; room: number; /** The lit card is bigger and raised. */ lit: boolean };
 
-export function KumaHead({ lean, side, w, h, room, lit, happy, onPress }: Spot & { happy: boolean; onPress: () => void }) {
+/** He says hello with a wave: the first time he comes out, then now and then. */
+let visits = 0;
+const WAVE_MS = 1500;
+
+export function KumaHead({ lean, side, w, h, room, lit, happy, gift, on, onPress }: Spot & { happy: boolean; gift: boolean; /** Out and on screen: his small moves run. */ on: boolean; onPress: () => void }) {
   const calm = useCalmMotion();
   const S = headOf(room);
-  const W = Math.round(S * 1.36);
-  const H = Math.round(S * 1.702);
+  const [hello] = useState(() => !calm && visits++ % 3 === 0);
+  const [waving, setWaving] = useState(hello);
   const breathe = useSharedValue(0);
   const blink = useSharedValue(0);
   const glance = useSharedValue(0);
+  const wag = useSharedValue(0);
+  const wave = waving || happy;
+  const look: Pose = LOOKS[LOOK];
+  const pose = wave ? WAVE : look;
+  const H = Math.round(S * pose.tall);
+  const W = Math.round(H * pose.ar);
   useEffect(() => {
-    if (calm) {
+    if (!waving || !on) return;
+    const t = setTimeout(() => setWaving(false), AFTER_DEAL_MS + WAVE_MS);
+    return () => clearTimeout(t);
+  }, [waving, on]);
+  useEffect(() => {
+    if (!wave || calm || !on) return;
+    wag.value = withRepeat(withSequence(withTiming(1, { duration: 170, easing: Easing.inOut(Easing.quad) }), withTiming(-1, { duration: 170, easing: Easing.inOut(Easing.quad) })), -1, true);
+    return () => {
+      stopLoop(wag, 0);
+    };
+  }, [wave, calm, on, wag]);
+  useEffect(() => {
+    if (calm || !on) {
       stopLoop(breathe, 0);
       stopLoop(blink, 0);
       stopLoop(glance, 0);
@@ -128,66 +152,43 @@ export function KumaHead({ lean, side, w, h, room, lit, happy, onPress }: Spot &
     blink.value = withRepeat(withSequence(withDelay(3700, withTiming(1, { duration: 1 })), withDelay(120, withTiming(0, { duration: 1 })), withDelay(160, withTiming(1, { duration: 1 })), withDelay(100, withTiming(0, { duration: 1 }))), -1);
     // Now and then he looks down at the card, then back at you.
     glance.value = withRepeat(withSequence(withDelay(5200, withSpring(1, MOTION.character.kumaLean)), withDelay(900, withSpring(0, MOTION.character.kumaLean))), -1);
-  }, [calm, breathe, blink, glance]);
+  }, [calm, on, breathe, blink, glance]);
   const edge = lit ? Math.round(w * 0.06) : 0;
   const rise = lit ? 14 : 0;
+  const { x: px, tilt } = pose;
   const body = useAnimatedStyle(() => {
     const o = lean.out.value;
-    const x = interpolate(o, [0, 0.42, 1], [-S * 1.05, -S * 0.42, S * 0.12], Extrapolation.EXTEND);
     return {
       opacity: interpolate(quadP.value, [0, 0.35], [1, 0], Extrapolation.CLAMP) * (o < 0.02 ? 0 : 1),
       transform: [
-        { translateX: x - glance.value * 3 },
-        { translateY: -1.6 * breathe.value - 9 * lean.hop.value + 4 * (1 - o) },
-        { rotate: `${interpolate(o, [0, 0.42, 1], [0, 3, 10], Extrapolation.EXTEND) - 5 * glance.value + 3 * lean.hop.value}deg` },
+        { translateX: interpolate(o, [0, 0.42, 1], [-S * 1.05, -S * 0.42, S * px], Extrapolation.EXTEND) - glance.value * 2 },
+        { translateY: -1.6 * breathe.value - 7 * lean.hop.value + 4 * (1 - o) },
+        { rotate: `${interpolate(o, [0, 0.42, 1], [tilt * 0.3, tilt * 0.55, tilt], Extrapolation.EXTEND) - 4 * glance.value + 3 * lean.hop.value + 3 * wag.value}deg` },
         { scaleY: 1 + 0.012 * breathe.value },
       ],
     };
-  });
+  }, [S, px, tilt]);
   const shade = useAnimatedStyle(() => ({ opacity: interpolate(quadP.value, [0, 0.35], [1, 0], Extrapolation.CLAMP) * Math.min(1, lean.out.value * 2) }));
-  const open = useAnimatedStyle(() => ({ opacity: happy || blink.value > 0.5 ? 0 : 1 }));
-  const shut = useAnimatedStyle(() => ({ opacity: happy || blink.value > 0.5 ? 1 : 0 }));
+  const open = useAnimatedStyle(() => ({ opacity: blink.value > 0.5 ? 0 : 1 }));
+  const shut = useAnimatedStyle(() => ({ opacity: blink.value > 0.5 ? 1 : 0 }));
   return (
     // Mirrored as a whole for the left column, so there is one drawing and one set of moves.
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, side < 0 ? { transform: [{ scaleX: -1 }] } : null]}>
-      <Animated.View style={[{ position: 'absolute', left: w + edge - W / 2, top: Math.round(h * 0.09) - rise, width: W, height: H, transformOrigin: '40% 100%' }, body]}>
-        <Pressable feel="none" onPress={() => { haptic('light'); onPress(); }} accessibilityRole="button" accessibilityLabel="Kuma. Ask him anything" style={{ width: W, height: H }}>
-          <Animated.View style={[StyleSheet.absoluteFill, open]}><Image source={BODY} style={{ width: W, height: H }} resizeMode="contain" /></Animated.View>
-          <Animated.View style={[StyleSheet.absoluteFill, shut]}><Image source={BLINK} style={{ width: W, height: H }} resizeMode="contain" /></Animated.View>
+      <Animated.View style={[{ position: 'absolute', left: w + edge - W / 2, top: Math.round(h * pose.y - H / 2) - rise, width: W, height: H }, body]}>
+        <Pressable feel="none" onPress={() => { haptic('light'); onPress(); }} accessibilityRole="button" accessibilityLabel={gift ? 'Kuma has a gift for you. Tap to open it' : 'Kuma. Ask him anything'} style={{ width: W, height: H }}>
+          <Animated.View style={[StyleSheet.absoluteFill, pose.shut ? open : null]}><Image source={pose.art} style={{ width: W, height: H }} resizeMode="contain" /></Animated.View>
+          {pose.shut ? <Animated.View style={[StyleSheet.absoluteFill, shut]}><Image source={pose.shut} style={{ width: W, height: H }} resizeMode="contain" /></Animated.View> : null}
         </Pressable>
       </Animated.View>
-      {/* The card's shadow on him, so he reads as behind it. On the dark page beside him it can't be seen. */}
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: w + edge - 6, top: SPACE.lg - rise, width: 22, height: h - SPACE.xl }, shade]}>
-        <Svg width={22} height={h - SPACE.xl}>
-          <Defs><LinearGradient id="kuma-shadow" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#000" stopOpacity={0.62} /><Stop offset="1" stopColor="#000" stopOpacity={0} /></LinearGradient></Defs>
-          <Rect width={22} height={h - SPACE.xl} fill="url(#kuma-shadow)" />
-        </Svg>
+      {/* The card's shadow on him, so he reads as behind it. */}
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: w + edge, top: SPACE.lg - rise, height: h - SPACE.xl, flexDirection: 'row' }, shade]}>
+        {[0.26, 0.15, 0.07].map((o) => <View key={o} style={{ width: 2, opacity: o, backgroundColor: '#000' /* a shadow */ }} />)}
       </Animated.View>
-    </View>
-  );
-}
-
-export function KumaPaw({ lean, side, w, h, room, lit }: Spot) {
-  const S = headOf(room);
-  const pw = Math.round(S * 0.24);
-  const ph = Math.round(S * 0.365);
-  const edge = lit ? Math.round(w * 0.06) : 0;
-  const style = useAnimatedStyle(() => ({
-    opacity: interpolate(quadP.value, [0, 0.2], [1, 0], Extrapolation.CLAMP) * Math.min(1, lean.paw.value * 4),
-    transform: [
-      { translateX: (1 - lean.paw.value) * 14 - 4 * Math.max(0, lean.out.value - 0.4) / 0.6 },
-      { translateY: -2 * lean.hop.value },
-      { rotate: `${-6 + (1 - lean.paw.value) * 24}deg` },
-      { scale: 0.7 + 0.3 * lean.paw.value },
-    ],
-  }));
-  return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 4 }, side < 0 ? { transform: [{ scaleX: -1 }] } : null]}>
-      <Animated.View style={[{ position: 'absolute', left: w + edge - pw * 0.7, top: Math.round(h * 0.09) + S * 1.02 - (lit ? 14 : 0), width: pw, height: ph }, style]}>
-        {/* Its own small shadow on the card. */}
-        <Image testID="paw-shadow" source={PAW} style={{ position: 'absolute', left: -1, top: 2, width: pw, height: ph, tintColor: '#000', opacity: 0.4 }} resizeMode="contain" />
-        <Image source={PAW} style={{ width: pw, height: ph }} resizeMode="contain" />
-      </Animated.View>
+      {gift && (
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: w + edge + S * 0.42, top: h * pose.y + S * 0.62 - rise, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: KUMA_COLOR }, shade]}>
+          <Icon name="spark" size={12} color={inkOn(KUMA_COLOR)} strokeWidth={2.4} />
+        </Animated.View>
+      )}
     </View>
   );
 }

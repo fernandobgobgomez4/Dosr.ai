@@ -10,6 +10,25 @@ import { SIZE, SPACE } from '../lib/theme';
 import { track, type CoachReportReason } from '../lib/analytics';
 import { haptic } from '../lib/haptics';
 
+/** The reasons and the hide switch: in the chat page's sheet, or inside Kuma's card on Home. */
+export function CoachReportFields({ reason, onReason, hide, onHide }: { reason: CoachReportReason | null; onReason: (r: CoachReportReason) => void; hide: boolean; onHide: () => void }) {
+  const k = useKit();
+  return (
+    <>
+      {REASONS.map((r) => (
+        <OptionCard key={r.id} title={r.title} sub={r.sub} on={reason === r.id} onPress={() => onReason(r.id)} />
+      ))}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingHorizontal: SPACE.xs }}>
+        <Text style={{ flex: 1, fontSize: SIZE.md, ...BOLD, color: k.white }}>Hide this reply</Text>
+        <Toggle on={hide} onToggle={onHide} label="Hide this reply" />
+      </View>
+      <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted, paddingHorizontal: SPACE.xs }}>
+        Reports help us fix Kuma. If a reply is about your health, check it with a professional.
+      </Text>
+    </>
+  );
+}
+
 const REASONS: { id: CoachReportReason; title: string; sub: string }[] = [
   { id: 'unsafe', title: 'Wrong or unsafe', sub: 'A mistake, or advice that could hurt someone' },
   { id: 'offensive', title: 'Offensive', sub: 'Rude, hateful or inappropriate' },
@@ -26,7 +45,6 @@ export function CoachReportSheet({
   /** Called after the report is recorded; `hide` = the user asked to hide this reply. */
   onSent: (hide: boolean) => void;
 }) {
-  const k = useKit();
   const sheetH = useSheetHandle(); // sending falls the sheet away, then the toast (E5 confirm moments)
   const [reason, setReason] = useState<CoachReportReason | null>(null);
   const [hide, setHide] = useState(true);
@@ -45,16 +63,7 @@ export function CoachReportSheet({
       footer={<Btn label={reason ? 'Send report' : 'Pick a reason'} onPress={send} kind="primary" size="xl" disabled={!reason} />}
     >
       <SheetTitle title="Report this reply" sub="We get the reason, never your chat." onClose={onClose} />
-      {REASONS.map((r) => (
-        <OptionCard key={r.id} title={r.title} sub={r.sub} on={reason === r.id} onPress={() => setReason(r.id)} />
-      ))}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingHorizontal: SPACE.xs }}>
-        <Text style={{ flex: 1, fontSize: SIZE.md, ...BOLD, color: k.white }}>Hide this reply</Text>
-        <Toggle on={hide} onToggle={() => setHide((h) => !h)} label="Hide this reply" />
-      </View>
-      <Text style={{ fontSize: SIZE.xs, ...BOLD, color: A.muted, paddingHorizontal: SPACE.xs }}>
-        Reports help us fix Kuma. If a reply is about your health, check it with a professional.
-      </Text>
+      <CoachReportFields reason={reason} onReason={setReason} hide={hide} onHide={() => setHide((h) => !h)} />
     </Sheet>
   );
 }

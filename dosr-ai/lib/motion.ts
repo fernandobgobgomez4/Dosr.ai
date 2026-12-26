@@ -51,7 +51,6 @@ export const MOTION = {
     // The four-quadrant Hand: a card opening to its logger. ~2% past, then settles.
     // Kuma leaning out from behind a card (12-26): a soft overshoot, and a quick grab at its edge.
     kumaLean: { damping: 13, stiffness: 130, mass: 0.9 },
-    kumaGrip: { damping: 12, stiffness: 320, mass: 0.6 },
     // Kuma jumping up onto an open card, and landing in his own.
     kumaJump: { damping: 11, stiffness: 190, mass: 0.8 },
     quadOpen: { damping: 21, stiffness: 240, mass: 0.9 },
