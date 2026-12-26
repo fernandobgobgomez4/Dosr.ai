@@ -2,7 +2,7 @@
 // hour / minute / AM-PM steppers, so users pick a time instead of typing it.
 // Operates on 24h "HH:MM" strings (what dose logs store); displays 12h.
 // Fully custom (no native picker dependency), styled to match DatePickerField.
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Modal, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
@@ -51,6 +51,7 @@ export function TimePickerField({
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const [open, setOpen] = useState(false);
+  const told = useRef(false); // onOpen fires once per open, when it's laid out
   const { h, m } = parse(value);
 
   const commit = (h24: number, mm: number) => {
@@ -164,7 +165,7 @@ export function TimePickerField({
         onPress={() => {
           haptic('tick');
           setOpen((o) => !(inline && o));
-          if (!open) onOpen?.();
+          told.current = false;
         }}
         style={{
           flexDirection: 'row',
@@ -186,7 +187,7 @@ export function TimePickerField({
         <Icon name="chevD" size={12} color={colors.mutedHi} />
       </Pressable>
 
-      {open && inline ? <View style={{ paddingTop: SPACE.lg }}>{body}</View> : null}
+      {open && inline ? <View onLayout={() => { if (told.current) return; told.current = true; onOpen?.(); }} style={{ paddingTop: SPACE.lg }}>{body}</View> : null}
       {open && !inline && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable

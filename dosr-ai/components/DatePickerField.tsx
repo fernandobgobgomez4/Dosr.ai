@@ -8,7 +8,7 @@
 //   including Expo Go), styled to match the app's CalendarView.
 // - Uses LOCAL date formatting (not toISOString) so picking a day never shifts
 //   by one in positive-UTC timezones.
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Modal, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
@@ -68,6 +68,7 @@ export function DatePickerField({
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
   const [open, setOpen] = useState(false);
+  const told = useRef(false); // onOpen fires once per open, when it's laid out
   const sel = parseYmd(value);
   const [shown, setShown] = useState<{ y: number; m: number }>({ y: sel.y, m: sel.m });
   const isEmpty = !value;
@@ -76,8 +77,8 @@ export function DatePickerField({
     const s = parseYmd(value);
     setShown({ y: s.y, m: s.m }); // re-center on the current value each open
     haptic('tick');
+    told.current = false;
     setOpen(true);
-    onOpen?.();
   };
 
   const first = new Date(shown.y, shown.m, 1).getDay();
@@ -271,7 +272,7 @@ export function DatePickerField({
         )}
       </Pressable>
 
-      {open && inline ? <View style={{ paddingTop: SPACE.lg }}>{body}</View> : null}
+      {open && inline ? <View onLayout={() => { if (told.current) return; told.current = true; onOpen?.(); }} style={{ paddingTop: SPACE.lg }}>{body}</View> : null}
       {open && !inline && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable

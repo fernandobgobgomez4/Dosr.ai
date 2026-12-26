@@ -269,11 +269,8 @@ export function QuickLogSheet({
 
   // What the card shows: the list, or one of its own views (a number = the row being swapped).
   const [panel, setPanel] = useState<'scan' | 'snap' | 'label' | number | null>(null);
-  const [missed, setMissed] = useState({ code: '', why: '' }); // the barcode the label form is for
-  const closePanel = () => {
-    setPanel(null);
-    setMissed({ code: '', why: '' });
-  };
+  const [missed, setMissed] = useState(''); // the barcode the label form is for
+  const closePanel = () => setPanel(null);
   const openPanel = (p: 'scan' | 'snap' | number) => {
     Keyboard.dismiss();
     if (voice.listening) voice.stop();
@@ -288,7 +285,10 @@ export function QuickLogSheet({
 
   // The picture being read stays in the camera's box until its foods are in the text.
   const [photo, setPhoto] = useState<string | null>(null);
+  const reading = useRef(false);
   const readPhoto = async (uri: string) => {
+    if (reading.current) return; // one photo at a time, however it came in
+    reading.current = true;
     setSnap('busy');
     setPhoto(uri);
     try {
@@ -314,6 +314,7 @@ export function QuickLogSheet({
     } catch {
       setSnap({ error: 'Something went wrong with that photo. Try again, or type it.' });
     } finally {
+      reading.current = false;
       setPhoto(null);
       // Back to the list, unless they already left the camera for something else.
       setPanel((p) => (p === 'snap' ? null : p));
@@ -527,18 +528,15 @@ export function QuickLogSheet({
       <ScanView
         onFound={addScanned}
         onType={closePanel}
-        onLabel={(code, why) => {
-          setMissed({ code, why });
+        onLabel={(code) => {
+          setMissed(code);
           setPanel('label');
         }}
-        resume={missed.code}
-        resumeError={missed.why}
       />
     ) : panel === 'label' ? (
       <LabelFoodForm
         bare
-        code={missed.code}
-        onBack={() => setPanel('scan')}
+        code={missed}
         onSave={(food) => {
           kitchen.keepFood(food); // tied to the barcode, so the next scan finds it
           addScanned(food);

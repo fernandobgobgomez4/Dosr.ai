@@ -21,6 +21,7 @@ import { haptic } from '../../lib/haptics';
 import { FOOD_DB, portionMult, portionOf, servGrams, type Food } from '../../lib/foods';
 import { searchFoods, type FoodSourceId } from '../../lib/foodSearch';
 import { LabelFoodForm } from './LabelFoodForm';
+import { ScanView } from './CardCamera';
 import { BARCODE_TYPES, useBarcodeLookup } from './useBarcodeLookup';
 import { foodCheck } from '../../lib/foodCheck';
 import { rankLocal } from '../../lib/quickParse';
@@ -203,6 +204,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
     setScan(false);
     setLabelCode(null);
     setResumeCode('');
+    setQ(''); // the scanned food shows on its own, not under a search it didn't match
     setScanned(food);
     setFull(true);
     if (pickOnly) onAdd(food, portionMult(food));
@@ -213,6 +215,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   if (labelCode !== null) {
     return frame(
         <LabelFoodForm
+          bare={inCard}
           code={labelCode}
           onBack={() => {
             setResumeCode(labelCode);
@@ -230,6 +233,8 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
   }
 
   // ── Scan ──
+  // In a card: the card's own scanner, with no second title or back arrow.
+  if (scan && inCard) return <ScanView onFound={pickFound} onType={() => setScan(false)} onLabel={setLabelCode} />;
   if (scan) {
     return frame(
         <Scanner

@@ -133,6 +133,7 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
   // The room left once the keyboard has taken its share.
   const [room, setRoom] = useState(0);
   const [closing, setClosing] = useState(false);
+  const trail = useRef<Trail>([]);
   // Its own window never touches the Hand behind it.
   const own = useSharedValue(0);
   const p = inline ? quadP : own;
@@ -289,7 +290,7 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
               <Icon name="x" size={18} color={colors.mutedHi} strokeWidth={2.6} />
             </Pressable>
           </View>
-          <Body key={view} scrollRef={scrollRef}>{children}</Body>
+          <Body key={view} view={view} trail={trail} scrollRef={scrollRef}>{children}</Body>
           {footer ? <View style={{ padding: SPACE.lg, paddingTop: SPACE.md, gap: SPACE.sm, borderTopWidth: 1, borderTopColor: `${color}2e` }}>{footer}</View> : null}
         </Animated.View>
         {part && r ? (
@@ -304,8 +305,11 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
   );
 }
 
-/** The card's scroll. A focused field (and the rows it makes) stays above the keyboard. */
-function Body({ scrollRef, children }: { scrollRef?: React.Ref<Animated.ScrollView>; children: React.ReactNode }) {
+type Trail = { view?: string; y: number }[];
+
+/** The card's scroll. Stepping into a view starts at its top; stepping back lands where you were (`trail`:
+ *  the views gone through, each with its scroll). A focused field (and the rows it makes) stays above the keyboard. */
+function Body({ view, trail, scrollRef, children }: { view?: string; trail: React.RefObject<Trail>; scrollRef?: React.Ref<Animated.ScrollView>; children: React.ReactNode }) {
   const own = useRef<Animated.ScrollView | null>(null);
   const box = useRef<View | null>(null);
   const y = useSharedValue(0);
@@ -317,9 +321,30 @@ function Body({ scrollRef, children }: { scrollRef?: React.Ref<Animated.ScrollVi
     else if (scrollRef) (scrollRef as React.MutableRefObject<Animated.ScrollView | null>).current = node;
   }, [scrollRef]);
   const offset = useCallback(() => y.value, [y]);
+  const backTo = useRef(0);
+  const at = useRef(0); // the last scroll seen here, for the way back
+  useLayoutEffect(() => {
+    const t = trail.current;
+    const i = t.findIndex((x) => x.view === view);
+    if (i >= 0) t.length = i + 1; // a step back: what was opened from here is forgotten
+    else t.push({ view, y: 0 });
+    const me = t[t.length - 1];
+    backTo.current = me.y;
+    at.current = me.y;
+    return () => {
+      me.y = at.current;
+    };
+  }, [view, trail]);
+  useEffect(() => {
+    if (!backTo.current || !viewH || contentH <= viewH) return;
+    own.current?.scrollTo({ y: Math.min(backTo.current, contentH - viewH), animated: false });
+    if (contentH - viewH >= backTo.current) backTo.current = 0;
+  }, [contentH, viewH]);
   useKeepFocusVisible(own as React.RefObject<Animated.ScrollView | null>, box, offset, contentH, viewH);
+  const keep = useCallback((v: number) => { at.current = v; }, []);
   const onScroll = useAnimatedScrollHandler((e) => {
     y.value = e.contentOffset.y;
+    runOnJS(keep)(e.contentOffset.y);
   });
   return (
     <View ref={box} collapsable={false} style={{ flex: 1 }}>
@@ -327,6 +352,7 @@ function Body({ scrollRef, children }: { scrollRef?: React.Ref<Animated.ScrollVi
         ref={ref}
         onScroll={onScroll}
         scrollEventThrottle={16}
+        onScrollBeginDrag={() => { backTo.current = 0; }}
         onContentSizeChange={(_w, h) => setContentH(h)}
         onLayout={(e) => setViewH(e.nativeEvent.layout.height)}
         keyboardShouldPersistTaps="handled"
