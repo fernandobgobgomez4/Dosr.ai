@@ -25,7 +25,6 @@ import { notice } from '../../lib/dialogs';
 import { HEALTH_NAME, connectHealth, disconnectHealth, healthAvailable, useHealth } from '../../lib/health';
 import { Icon } from '../../components/Icon';
 import { ENTITLEMENT_ID, useRevenueCat } from '../../lib/RevenueCatContext';
-import { trialEndDay } from '../../lib/proTrial';
 import { usePanda } from '../../components/Panda';
 import { useOnAccent } from '../../components/nutrition/kit';
 import { CARD_DEPTH } from '../../lib/depth';
@@ -221,7 +220,7 @@ export default function SettingsScreen() {
                 else presentPaywall();
               }}
               accessibilityRole="button"
-              accessibilityLabel={isPaid ? 'Manage subscription' : trial ? `Keep Pro. Free until ${trialEndDay(trial)}, no payment set up. See plans` : 'Get Pro'}
+              accessibilityLabel={isPaid ? 'Manage subscription' : trial ? `Keep Pro. Free for ${trial.daysLeft} more ${trial.daysLeft === 1 ? 'day' : 'days'}, no payment set up. See plans` : 'Get Pro'}
               style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: SPACE.lg, borderRadius: RADIUS.md, backgroundColor: isPaid ? colors.sub : colors.em }}
             >
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.extrabold, color: isPaid ? colors.ink : onAccent }}>{isPaid ? 'Manage' : trial ? 'Keep Pro' : 'Get Pro'}</Text>

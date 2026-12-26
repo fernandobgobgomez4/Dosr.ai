@@ -1484,7 +1484,7 @@ function StacksInner() {
     [customCompounds, router],
   );
 
-  // + builds your own; the templates are on this page already.
+  // + builds your own; the templates are on the page behind it (in the Stacks fold once they run one).
   const openNew = () => {
     haptic('light');
     if (stackCapBlocked()) return;

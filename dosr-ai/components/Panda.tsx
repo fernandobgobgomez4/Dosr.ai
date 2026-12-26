@@ -148,7 +148,7 @@ export const usePanda = () => useContext(Ctx);
 
 export function PandaProvider({ children }: { children: React.ReactNode }) {
   // Quiet Kuma (12-26): one switch over his two old ones. Either old one set = quiet, everywhere (his
-  // tips check the same pair, components/Mascot.tsx); setCalm writes both, so they never disagree again.
+  // tips check the same pair, components/Mascot.tsx); setCalm writes both.
   const { mascotChatter, setMascotChatter } = useAppData();
   const [calmSaved, setCalmSaved] = usePersistentState<boolean>('mascotCalm', false);
   const calm = calmSaved || !mascotChatter;
@@ -250,7 +250,7 @@ export function PandaProvider({ children }: { children: React.ReactNode }) {
     [calm, playNext, say],
   );
   const dress = useCallback(() => {
-    if (calm || queue.current.length >= 2) return; // calm: the line still shows, no pop
+    if (calm || queue.current.length >= 2) return; // quiet: no pop
     queue.current.push({ r: { kind: 'pop', steps: [{ pose: 'proud', ms: 2600 }] }, sound: 'chime' });
     if (!busy.current) playNext();
   }, [calm, playNext]);

@@ -23,7 +23,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useTheme } from '../../lib/ThemeContext';
 import { CARD_DEPTH } from '../../lib/depth';
-import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useAppData, useFoodLogs, useLiftSessions, useDoses, useStack, useBodyLogs, useGymSetup, useFoodSetup } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
@@ -243,7 +243,6 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
   // E6 / C110: an anonymous account ("Not now" on Save your plan) is warned before it signs out.
   const anon = useIsAnonymous();
   const [accountOpen, setAccountOpen] = useState(false);
-  const [dataOpen, setDataOpen] = useState(false); // Y1: Your data opens in place
   // The sheet stays up while the sign-out runs, and a second tap does nothing (S1).
   const [signingOut, setSigningOut] = useState(false);
   const signingOutRef = useRef(false);
@@ -514,21 +513,16 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
     <>
         <Group>
           <SettingRow title="Account" open={accountOpen} onPress={() => { haptic('light'); setAccountOpen((o) => !o); }} />
-          {accountOpen && <SettingRow title="Privacy" open={dataOpen} onPress={() => { haptic('light'); setDataOpen((o) => !o); }} />}
-          {accountOpen && dataOpen && (
-            <View style={{ paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, gap: SPACE.sm }}>
-              {/* The privacy promise (competitor research #6, 11-03). Every line here must stay true: rows
-                  are owner-only (RLS, audited 11-03), there are no ad/tracking SDKs, AI features go to
-                  Anthropic only to answer. */}
-              {['Only you can read your logs.', 'Never sold. Never shared with advertisers.', 'AI features send our AI provider only what they need to answer you.'].map((line) => (
-                <View key={line} style={{ flexDirection: 'row', gap: SPACE.sm }}>
-                  <Icon name="shield" size={13} color={colors.em} />
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, flex: 1, lineHeight: 18, color: colors.text }}>{line}</Text>
-                </View>
-              ))}
+          {accountOpen && (
+            // The privacy promise (competitor research #6, 11-03), in one line. It must stay true: rows are
+            // owner-only (RLS, audited 11-03), no ad or tracking SDKs. What AI features send is said, and
+            // agreed to, where they start (KumaConsent, BloodworkUploadSheet).
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg }}>
+              <Icon name="shield" size={13} color={colors.em} />
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, fontFamily: fonts.medium, color: colors.mutedHi }}>Only you can read your logs. Never sold.</Text>
             </View>
           )}
-          {accountOpen && dataOpen && <SettingRow title="Privacy policy" onPress={() => { haptic('light'); void Linking.openURL(PRIVACY_URL); }} />}
+          {accountOpen && <SettingRow title="Privacy policy" onPress={() => { haptic('light'); void Linking.openURL(PRIVACY_URL); }} />}
           {accountOpen && <SettingRow title="Export my data" value={exportBusy ? 'Preparing…' : undefined} onPress={() => void exportLogsJson()} />}
           {accountOpen && <SettingRow title="Retake tutorial" onPress={() => tutorial.start()} />}
           {accountOpen && <SettingRow title="Send feedback" onPress={() => void sendFeedback()} />}
