@@ -7,6 +7,7 @@
 // Until then every call returns null and the UI falls back to photo-guided
 // manual entry — so the feature degrades gracefully instead of erroring.
 import { supabase } from './supabase';
+import { aiAllowed } from './aiConsent';
 import { ALL_MARKERS } from './bloodworkPanels';
 import { parseNum } from './numericField';
 
@@ -66,13 +67,15 @@ function coerce(raw: unknown): Record<string, ScannedValue> {
  * Scan a bloodwork photo. `base64` is the raw image data (no data: prefix).
  * Returns { source:'ocr', values } on success, or { source:'unavailable' }
  * when the proxy isn't deployed / errors / finds nothing — caller falls back to
- * manual entry. Never throws.
+ * manual entry. Never throws. The one route to scan-bloodwork: without this account's yes nothing is sent.
  */
 export async function scanBloodworkPhoto(
+  uid: string,
   base64: string,
   mime: string = 'image/jpeg',
 ): Promise<ScanResult> {
   try {
+    if (!(await aiAllowed('bloodworkScanConsent', uid))) return { source: 'unavailable', values: {} };
     const { data, error } = await supabase.functions.invoke('scan-bloodwork', {
       // shape 2 = return { value, unit, low, high } per result (E10). Apps without it (1.0.7/1.0.8 binaries) get
       // bare numbers, the shape their coerce reads.

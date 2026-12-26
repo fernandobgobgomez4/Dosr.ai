@@ -6,6 +6,7 @@
 // (`consentNeeded`) and the screen shows components/KumaConsent.tsx.
 import { useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { aiAllowed, type AiAnswer } from './aiConsent';
 import { track } from './analytics';
 import { useAppData, useBodyLogs, useDoses, useFoodLogs, useFoodSetup, useGymSetup, useLiftSessions, usePrefs, useStack } from './AppDataContext';
 import { buildCoachReply, buildCoachSuggestions, coachGreeting, type CoachContext, type CoachSuggestion } from './coachReply';
@@ -30,7 +31,11 @@ export type KumaChat = {
   thinking: boolean;
   /** Clear your text box on 'sent' only: on 'consent' and 'limit' they keep what they typed. */
   send: (text: string) => Promise<KumaSendResult>;
-  /** A message sent from THIS screen waits for consent: show <KumaConsent>. */
+  /** Turned off in Settings: show <KumaChatOff> in place of the text box. Never asked isn't off. */
+  off: boolean;
+  /** Opens the consent question again; "I Agree" turns the chat back on. */
+  turnOn: () => void;
+  /** A message sent from THIS screen waits for consent, or turnOn was tapped: show <KumaConsent>. */
   consentNeeded: boolean;
   /** "I Agree": records it and sends the message that waited. */
   acceptConsent: () => Promise<KumaSendResult>;
@@ -59,10 +64,11 @@ const ownWeights = (ws: { date: string; kg: number; source?: string }[]) => ws.f
  * Ask the coach-reply Edge Function (server-side Anthropic). The reply, or null on any failure: the caller then
  * answers on-device. Never throws.
  *
- * ⚠️ Only call this once the user has granted aiCoachConsent: it sends the message, the history and the full
- * CoachContext to a third party.
+ * ⚠️ It sends the message, the history and the full CoachContext to a third party, so it's locked here: without
+ * this account's yes (aiCoachConsent), or once it's turned off in Settings, nothing is sent.
  */
-async function getCloudCoachReply(text: string, ctx: CoachContext, history: KumaTurn[]): Promise<string | null> {
+async function getCloudCoachReply(uid: string, text: string, ctx: CoachContext, history: KumaTurn[]): Promise<string | null> {
+  if (!(await aiAllowed('aiCoachConsent', uid))) return null;
   try {
     const { data, error } = await supabase.functions.invoke('coach-reply', {
       // The function runs on an always-UTC server, so it can't derive the user's
@@ -137,7 +143,9 @@ export function useKumaChat(): KumaChat {
   const { isPro, entitlementsKnown, presentPaywall } = useRevenueCat();
   // Stored per account under dosr_, so deleting the account wipes it and a re-created one is asked again.
   const consentKey = scopedKey('aiCoachConsent', uid);
-  const [granted, setGranted, consentLoaded] = usePersistentState<boolean>(consentKey, false);
+  const [granted, setGranted, consentLoaded] = usePersistentState<AiAnswer>(consentKey, null);
+  const off = !!uid && consentLoaded && granted === false;
+  const [turningOn, setTurningOn] = useState(false);
   const today = useToday();
   const owner = useId();
 
@@ -181,7 +189,7 @@ export function useKumaChat(): KumaChat {
     seed,
     reply: async (text, history) => {
       // On any failure the on-device reply answers, so there is never an error bubble or an empty reply.
-      const cloud = await getCloudCoachReply(text, ctx, history);
+      const cloud = await getCloudCoachReply(uid, text, ctx, history);
       return { text: cloud ?? buildCoachReply(text, ctx), ...(cloud === null ? { local: true } : {}), basis: basisOf(ctx) };
     },
     onSent: () => haptic('light'),
@@ -193,14 +201,23 @@ export function useKumaChat(): KumaChat {
     messages,
     thinking: state.thinking,
     // Not loaded yet: read it first, so someone who already agreed isn't asked again.
-    send: async (text) => chat.send(uid, text, consentLoaded ? granted : await readPersistentValue(consentKey, false), how),
-    consentNeeded: state.waiting[owner] !== undefined && !(consentLoaded && granted),
+    send: async (text) => chat.send(uid, text, (consentLoaded ? granted : await readPersistentValue<AiAnswer>(consentKey, null)) === true, how),
+    off,
+    turnOn: () => {
+      haptic('light');
+      setTurningOn(true);
+    },
+    consentNeeded: (state.waiting[owner] !== undefined || (off && turningOn)) && !(consentLoaded && granted),
     acceptConsent: () => {
       haptic('success');
       setGranted(true);
+      setTurningOn(false);
       return chat.accept(uid, how);
     },
-    dismissConsent: () => chat.dismiss(uid, owner),
+    dismissConsent: () => {
+      setTurningOn(false);
+      chat.dismiss(uid, owner);
+    },
     used,
     limit: FREE_DAILY_LIMIT,
     capped: entitlementsKnown && !isPro && used >= FREE_DAILY_LIMIT,

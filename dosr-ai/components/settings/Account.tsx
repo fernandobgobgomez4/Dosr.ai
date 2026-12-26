@@ -55,6 +55,9 @@ import { Btn } from '../nutrition/kit';
 import { FoodAiConsent } from '../nutrition/FoodAiConsent';
 import { Toggle } from '../Toggle';
 import { useFoodAiAsk } from '../../lib/foodAiConsent';
+import { useAiAsk } from '../../lib/aiConsent';
+import { KumaConsent } from '../KumaConsent';
+import { LabScanConsent } from '../LabScanConsent';
 import { currentAppVersion } from '../../lib/appRelease';
 import * as Updates from 'expo-updates';
 import * as Application from 'expo-application';
@@ -247,7 +250,12 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
   // E6 / C110: an anonymous account ("Not now" on Save your plan) is warned before it signs out.
   const anon = useIsAnonymous();
   const [accountOpen, setAccountOpen] = useState(false);
-  const foodAi = useFoodAiAsk(); // the off switch for the food AI (D7)
+  // The off switches for what goes to our AI provider (D7, D9). On again = the feature's own question.
+  const aiSwitches = [
+    { title: 'Kuma chat', ask: useAiAsk('aiCoachConsent', 'Kuma chat'), Consent: KumaConsent },
+    { title: 'Food AI', ask: useFoodAiAsk(), Consent: FoodAiConsent },
+    { title: 'Lab scans', ask: useAiAsk('bloodworkScanConsent', 'Lab scans'), Consent: LabScanConsent },
+  ];
   // The sheet stays up while the sign-out runs, and a second tap does nothing (S1).
   const [signingOut, setSigningOut] = useState(false);
   const signingOutRef = useRef(false);
@@ -523,7 +531,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
           {accountOpen && (
             // The privacy promise (competitor research #6, 11-03). Every line must stay true: rows are
             // owner-only (RLS, audited 11-03), no ad or tracking SDKs, AI features go to Anthropic only to
-            // answer. Each asks first where it starts: KumaConsent, BloodworkUploadSheet, FoodAiConsent.
+            // answer. Each asks first where it starts: KumaConsent, LabScanConsent, FoodAiConsent.
             <View style={{ gap: SPACE.sm, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg }}>
               {['Only you can read your logs. Never sold.', 'AI features (Kuma, food photos, recipes, meal plans, lab scans) send only what they need to our AI provider.'].map((line) => (
                 <View key={line} style={{ flexDirection: 'row', gap: SPACE.sm }}>
@@ -533,16 +541,18 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
               ))}
             </View>
           )}
-          {accountOpen && (foodAi.available || foodAi.allowed) && (
-            <SettingRow title="Food AI">
-              <Toggle label="Food AI" on={foodAi.allowed} onToggle={() => (foodAi.allowed ? foodAi.turnOff() : foodAi.asking ? foodAi.dismiss() : foodAi.ask(() => {}))} />
-            </SettingRow>
-          )}
-          {accountOpen && foodAi.asking && (
-            <View style={{ padding: SPACE.lg }}>
-              <FoodAiConsent onAgree={foodAi.agree} onDismiss={foodAi.dismiss} />
-            </View>
-          )}
+          {accountOpen && aiSwitches.map(({ title, ask, Consent }) => ask.available && (
+            <React.Fragment key={title}>
+              <SettingRow title={title}>
+                <Toggle label={title} on={ask.allowed} onToggle={() => (ask.allowed ? ask.turnOff() : ask.asking ? ask.dismiss() : ask.ask(() => {}))} />
+              </SettingRow>
+              {ask.asking && (
+                <View style={{ padding: SPACE.lg }}>
+                  <Consent onAgree={ask.agree} onDismiss={ask.dismiss} />
+                </View>
+              )}
+            </React.Fragment>
+          ))}
           {accountOpen && <SettingRow title="Privacy policy" onPress={() => { haptic('light'); void Linking.openURL(PRIVACY_URL); }} />}
           {accountOpen && <SettingRow title="Export my data" value={exportBusy ? 'Preparing…' : entitlementsKnown && !isPro ? 'Pro' : undefined} onPress={() => void exportLogsJson()} />}
           {accountOpen && <SettingRow title="Retake tutorial" onPress={() => tutorial.start()} />}

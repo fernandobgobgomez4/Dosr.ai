@@ -1,11 +1,11 @@
-// npx sucrase-node lib/foodAi.check.ts: no food AI request leaves the phone before the yes (D7). No network:
-// supabase, storage and the session are stubs, the code under test is the real lib/nutritionAi.ts.
+// npx sucrase-node lib/foodAi.check.ts: no food AI request or lab scan leaves the phone before its own yes, or once turned off (D7, D9). No network:
+// supabase, storage and the session are stubs, the code under test is the real lib/nutritionAi.ts and lib/scanBloodwork.ts.
 import Module from 'module';
 
 const saved = new Map<string, unknown>();
 const sent: string[] = [];
 const stubs: Record<string, unknown> = {
-  './supabase': { supabase: { functions: { invoke: async (_: string, o: { body: { task: string } }) => { sent.push(o.body.task); return { data: { items: [], ingredients: [], steps: [], meals: [], days: [] }, error: null }; } } } },
+  './supabase': { supabase: { functions: { invoke: async (fn: string, o: { body: { task?: string } }) => { sent.push(o.body.task ?? fn); return { data: { items: [], ingredients: [], steps: [], meals: [], days: [] }, error: null }; } } } },
   './storage': { readPersistentValue: async (k: string, initial: unknown) => (saved.has(k) ? saved.get(k) : initial), usePersistentState: () => [] },
   './haptics': {},
   './SessionContext': {},
@@ -15,6 +15,8 @@ const stubs: Record<string, unknown> = {
   './nutritionPlan': { MACROS: [{ k: 'p' }, { k: 'c' }, { k: 'f' }], ZERO: { cal: 0, p: 0, c: 0, f: 0 } },
   './kitchen': { SHELVES: [], starterFoods: () => [], recipeTotals: () => ({}) },
   './quickParse': { parseQuickLog: () => [] },
+  './bloodworkPanels': { ALL_MARKERS: [] },
+  './numericField': {},
   './foods': { portionMult: () => 1 },
 };
 type Load = (request: string, ...rest: unknown[]) => unknown;
@@ -63,6 +65,16 @@ const main = async () => {
     saved.set('foodAiConsent:A', odd);
     is(`a damaged answer (${JSON.stringify(odd)}) isn't a yes`, [await reasons('A'), sent], [six('no_consent'), []]);
   }
+  // Lab photo scans: the same lock, on their own answer.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- after the stubs are in place
+  const { scanBloodworkPhoto: scan } = require('./scanBloodwork') as typeof import('./scanBloodwork');
+  saved.clear();
+  saved.set('foodAiConsent:A', true).set('aiCoachConsent:A', true).set('bloodworkScanConsent:_none', true).set('bloodworkScanConsent:A', false);
+  await scan('A', 'x'); await scan('B', 'x'); await scan('', 'x');
+  is("lab scan: off, another account or signed out sends nothing, and the other two's yes don't count", sent, []);
+  saved.set('bloodworkScanConsent:A', true);
+  await scan('A', 'x');
+  is('lab scan: its own yes sends it', sent, ['scan-bloodwork']);
   process.exit(failed ? 1 : 0);
 };
 void main();
