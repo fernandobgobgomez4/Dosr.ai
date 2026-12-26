@@ -19,8 +19,8 @@ import type { HandKey } from './TodayHand';
 type Pose = { art: number; /** Eyes shut. */ shut?: number; /** width / height */ ar: number; /** Height, in heads. */ tall: number; /** How far his middle sits past the card's edge, in heads. */ x: number; /** His middle, down the card. */ y: number; tilt: number };
 const WAVE: Pose = { art: require('../../assets/mascot/lean-wave.png'), ar: 246 / 257, tall: 1.55, x: 0.06, y: 0.3, tilt: 8 };
 const LOOKS = {
-  a: { art: require('../../assets/mascot/lean-body.png'), shut: require('../../assets/mascot/lean-body-blink.png'), ar: 330 / 415, tall: 1.69, x: 0.14, y: 0.305, tilt: 24 },
-  b: { art: require('../../assets/mascot/lean-flex.png'), ar: 274 / 287, tall: 1.56, x: 0.1, y: 0.31, tilt: 30 },
+  a: { art: require('../../assets/mascot/lean-body.png'), shut: require('../../assets/mascot/lean-body-blink.png'), ar: 330 / 415, tall: 1.69, x: 0.13, y: 0.305, tilt: 27 },
+  b: { art: require('../../assets/mascot/lean-flex.png'), ar: 274 / 287, tall: 1.56, x: 0.08, y: 0.31, tilt: 35 },
   c: WAVE,
 } satisfies Record<string, Pose>;
 const LOOK: keyof typeof LOOKS = 'a';
@@ -117,7 +117,8 @@ const WAVE_MS = 1500;
 
 export function KumaHead({ lean, side, w, h, room, lit, happy, gift, on, onPress }: Spot & { happy: boolean; gift: boolean; /** Out and on screen: his small moves run. */ on: boolean; onPress: () => void }) {
   const calm = useCalmMotion();
-  const S = headOf(room);
+  const edge = lit ? Math.round(w * 0.06) : 0;
+  const S = headOf(room - edge);
   const [hello] = useState(() => !calm && visits++ % 3 === 0);
   const [waving, setWaving] = useState(hello);
   const breathe = useSharedValue(0);
@@ -153,7 +154,6 @@ export function KumaHead({ lean, side, w, h, room, lit, happy, gift, on, onPress
     // Now and then he looks down at the card, then back at you.
     glance.value = withRepeat(withSequence(withDelay(5200, withSpring(1, MOTION.character.kumaLean)), withDelay(900, withSpring(0, MOTION.character.kumaLean))), -1);
   }, [calm, on, breathe, blink, glance]);
-  const edge = lit ? Math.round(w * 0.06) : 0;
   const rise = lit ? 14 : 0;
   const { x: px, tilt } = pose;
   const body = useAnimatedStyle(() => {
@@ -168,7 +168,7 @@ export function KumaHead({ lean, side, w, h, room, lit, happy, gift, on, onPress
       ],
     };
   }, [S, px, tilt]);
-  const shade = useAnimatedStyle(() => ({ opacity: interpolate(quadP.value, [0, 0.35], [1, 0], Extrapolation.CLAMP) * Math.min(1, lean.out.value * 2) }));
+  const seen = useAnimatedStyle(() => ({ opacity: interpolate(quadP.value, [0, 0.35], [1, 0], Extrapolation.CLAMP) * Math.min(1, lean.out.value * 2) }));
   const open = useAnimatedStyle(() => ({ opacity: blink.value > 0.5 ? 0 : 1 }));
   const shut = useAnimatedStyle(() => ({ opacity: blink.value > 0.5 ? 1 : 0 }));
   return (
@@ -180,12 +180,8 @@ export function KumaHead({ lean, side, w, h, room, lit, happy, gift, on, onPress
           {pose.shut ? <Animated.View style={[StyleSheet.absoluteFill, shut]}><Image source={pose.shut} style={{ width: W, height: H }} resizeMode="contain" /></Animated.View> : null}
         </Pressable>
       </Animated.View>
-      {/* The card's shadow on him, so he reads as behind it. */}
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: w + edge, top: SPACE.lg - rise, height: h - SPACE.xl, flexDirection: 'row' }, shade]}>
-        {[0.26, 0.15, 0.07].map((o) => <View key={o} style={{ width: 2, opacity: o, backgroundColor: '#000' /* a shadow */ }} />)}
-      </Animated.View>
       {gift && (
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: w + edge + S * 0.42, top: h * pose.y + S * 0.62 - rise, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: KUMA_COLOR }, shade]}>
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: w + edge + SPACE.sm, top: h * pose.y + S * 0.72 - rise, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: KUMA_COLOR }, seen]}>
           <Icon name="spark" size={12} color={inkOn(KUMA_COLOR)} strokeWidth={2.4} />
         </Animated.View>
       )}
