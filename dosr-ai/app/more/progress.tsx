@@ -33,7 +33,7 @@ import {
 import { useLiftSessions, useGymSetup, usePrefs } from '../../lib/AppDataContext';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { LogLiftSheet } from '../../components/lifts/LogLiftSheet';
-import { ThisWeekHero, TrackedPreviewCard } from '../../components/lifts/LiftsOverview';
+import { LiftShelf, TrainingWall } from '../../components/lifts/LiftShelf';
 import { LiftTop } from '../../components/lifts/LiftTop';
 import { useGymToday } from '../../components/gym/GymMode';
 import { liftAsks, liftFace, oneLift } from '../../components/home/handParts';
@@ -440,27 +440,12 @@ export function ProgressScreen() {
               {/* The K card, as on Home: a tap opens the lift logger in place (12-26). */}
               <LiftTop card={page.hand('lift')} g={gym} onPick={pickLift} />
 
-              {/* This week (under the K card): volume, the training calendar, streak, latest PR */}
-              <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(0)}>
-                <ThisWeekHero
-                  sessions={liftSessions}
-                  exercises={allLiftExercises}
-                  toDisplay={toDisplay}
-                  unit={weightUnit}
-                  onOpenLift={(id) => router.push({ pathname: '/more/lift', params: { id } })}
-                />
-              </Animated.View>
-
-              {/* Tracked lifts: three most recent, opens the full list */}
-              <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(110)}>
-                <TrackedPreviewCard
-                  sessions={liftSessions}
-                  exercises={allLiftExercises}
-                  toDisplay={toDisplay}
-                  unit={weightUnit}
-                  onOpenList={() => router.push('/more/lifts')}
-                />
-              </Animated.View>
+              {liftSessions.length > 0 && (
+                <Animated.View entering={FadeInDown.duration(MOTION.duration.base)} style={{ gap: SPACE.lg, marginTop: SPACE.sm }}>
+                  <LiftShelf onOpen={(id) => router.push(id === 'cardio' ? '/more/lifts' : { pathname: '/more/lift', params: { id } })} onAll={() => router.push('/more/lifts')} />
+                  <TrainingWall />
+                </Animated.View>
+              )}
 
               {/* The rep-max calculator is stashed (E19, his call 12-15): hidden, code kept. */}
               {SHOW_REP_MAX && (

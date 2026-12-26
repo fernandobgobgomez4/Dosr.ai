@@ -1,56 +1,47 @@
-// The Lifts page top (12-26): the K card from Home, and the day it opens on beside it. The card opens the lift
-// logger in place; a lift opens it to start on that one. It took over from the big K panel (D6 K1) and the Log a lift / Log cardio buttons:
-// all of that is inside the card.
+// The Lifts page top (12-26): the K card from Home, and the lift that's up next as its own drawing, loaded with
+// the weight of last time. The day's other lifts are inside the card, one tap away: this page shows, it doesn't list.
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Pressable } from '../Pressable';
-import { Icon } from '../Icon';
+import { ArtLift } from '../parts/PartArt';
 import { useTheme } from '../../lib/ThemeContext';
-import { fonts, partColors, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
+import { fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useGymSetup, useLiftSessions, usePrefs } from '../../lib/AppDataContext';
 import type { useGymToday } from '../gym/GymMode';
-import { dayName, lastTop, liftsFor } from '../../lib/gymPlan';
+import { lastTop, liftsFor } from '../../lib/gymPlan';
 import { LIFT_EXERCISES } from '../../lib/lifts';
-import { roundWeight } from '../../lib/plates';
+import { plateUnit, roundWeight } from '../../lib/plates';
+import { liftDrawing } from '../../lib/progress/gainsMath';
 import { localDateStr } from '../../lib/dates';
 
-const SHOWN = 5;
-
-export function LiftTop({ card, g, onPick }: { card: React.ReactNode; onPick: (id: string) => void; g: ReturnType<typeof useGymToday> }) {
-  'use no memo'; // partColors reads the live theme, which the compiler can't see: cached, it kept Dark's colour on Paper
-  const { colors, accentKey } = useTheme();
-  const color = partColors(accentKey).lift;
-  const { gymPlan, customExercises } = useGymSetup();
+export function LiftTop({ card, g, onPick }: { card: React.ReactNode; /** The drawing was tapped: open the card on this lift. */ onPick: (id: string) => void; g: ReturnType<typeof useGymToday> }) {
+  const { colors } = useTheme();
+  const [w, setW] = React.useState(0);
+  const { gymPlan, customExercises, machineSetups } = useGymSetup();
   const { unitSystem } = usePrefs();
   const { liftSessions } = useLiftSessions();
-  const nameOf = (id: string) => [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === id)?.l ?? id;
-  const planned = g.day ? liftsFor(gymPlan, g.day) : [];
-  const next = g.lifts.find((id) => !g.doneIds.includes(id));
+  const unit = plateUnit(unitSystem);
+  const next = g.lifts.find((id) => !g.doneIds.includes(id)) ?? g.lifts[0];
+  const ex = [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === next);
   const last = next ? lastTop(liftSessions, next, localDateStr())?.top : undefined;
-  const unit = unitSystem === 'imperial' ? 'lb' : 'kg';
-  const lastLine = last ? `Last ${last.weight > 0 ? `${roundWeight(unit === 'lb' ? last.weight * 2.20462 : last.weight, unit)} ${unit}` : 'body'} × ${last.reps}` : null;
-  const day = g.day ? `${dayName(gymPlan, g.day)} day` : 'Lift';
-  const more = g.lifts.length - SHOWN;
+  const planned = g.day ? liftsFor(gymPlan, g.day).find((p) => p.exerciseId === next) : undefined;
+  const reps = !!last && !(last.weight > 0);
+  const v = last ? (reps ? last.reps : roundWeight(unit === 'lb' ? last.weight * 2.20462 : last.weight, unit)) : 0;
+  const { art, platesAt } = liftDrawing(ex, next ?? '', next ? machineSetups[next] : undefined, unit, reps);
+  // Never done: the bar with one plate a side, and what the plan asks for.
+  const plates = v ? platesAt(v) : art.kind === 'bar' || art.kind === 'pile' ? [unit === 'lb' ? 45 : 20] : [];
+  const line = last ? (reps ? `${last.reps} reps` : `${v} × ${last.reps}`) : planned ? `${planned.sets} × ${planned.reps}` : '';
   return (
-    <View style={{ flexDirection: 'row', gap: SPACE.lg }}>
+    <View style={{ flexDirection: 'row', gap: SPACE.md, alignItems: 'center' }}>
       {card}
-      <View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[TYPE.kicker, { color, marginBottom: SPACE.xs }]}>{g.rest ? `Rest · next ${day}` : day}</Text>
-        {g.lifts.slice(0, SHOWN).map((id, i) => {
-          const done = g.doneIds.includes(id);
-          const p = planned.find((x) => x.exerciseId === id);
-          const lead = id === next;
-          return (
-            <Pressable key={`${id}${i}`} onPress={() => onPick(id)} feel="dim" hitSlop={{ top: 4, bottom: 4 }} accessibilityRole="button" accessibilityLabel={`${nameOf(id)}${p ? `, ${p.sets} sets of ${p.reps}` : ''}${done ? ', done' : ''}`} style={{ minHeight: 36, justifyContent: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flex: 1, fontSize: lead ? SIZE.md : SIZE.sm, fontFamily: lead ? fonts.extrabold : fonts.semibold, color: lead ? colors.ink : colors.mutedHi }}>{nameOf(id)}</Text>
-                {done ? <Icon name="check" size={13} color={color} strokeWidth={3} /> : p ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, color: lead ? colors.ink : colors.mutedHi }}>{p.sets}×{p.reps}</Text> : null}
-              </View>
-              {lead && lastLine ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{lastLine}</Text> : null}
-            </Pressable>
-          );
-        })}
-        {more > 0 ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.semibold, color: colors.mutedHi }}>+{more} more</Text> : null}
+      <View style={{ flex: 1, minWidth: 0 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        {next && w > 0 ? (
+          <Pressable onPress={() => onPick(next)} feel="dim" accessibilityRole="button" accessibilityLabel={`${ex?.l ?? next}${line ? `, ${line.replace('×', 'for')}` : ''}, start with it`} style={{ alignItems: 'center', gap: SPACE.xs }}>
+            <ArtLift w={Math.min(150, Math.round(w * 0.86))} art={art} v={v || (unit === 'lb' ? 40 : 20)} plates={plates} max={v * 1.6 || (unit === 'lb' ? 120 : 60)} unit={unit} />
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.ink }}>{ex?.l ?? next}</Text>
+            {line ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: colors.mutedHi }}>{line}</Text> : null}
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
