@@ -46,7 +46,7 @@ export function KingTop({ onLift }: { onLift?: (exerciseId: string, day: DayKey 
     const p = planned.find((x) => x.exerciseId === id);
     return { exerciseId: id, sets: p?.sets ?? 3, reps: p?.reps ?? 10 };
   });
-  if (!plan.length || noLiftPlan(gymPlan, g.live, liftSessions.length)) return null;
+  if (!plan.length || noLiftPlan(gymPlan, g.live)) return null;
 
   const nameOf = (id: string) => exs.find((e) => e.id === id)?.l ?? id;
   const sets = g.live ? g.totalSets : plan.reduce((n, p) => n + p.sets, 0); // live: Gym Mode's own count (swaps, added sets)

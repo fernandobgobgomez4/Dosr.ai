@@ -317,7 +317,7 @@ export function cardPlanFrom(input: {
   // The same one rule as the K card and Today's plan (12-03): no rest days in the plan = every day.
   const liftOn = (d: Date) => !isRestDay(plan, d);
   // No plan of theirs yet: the reminder names no session (E2, as Home and Tracked lifts).
-  const day = noLiftPlan(plan, false, input.has.lift ? 1 : 0) ? null : nextDay(plan);
+  const day = noLiftPlan(plan, false) ? null : nextDay(plan);
   const firstId = day ? liftsFor(plan, day)[0]?.exerciseId : undefined;
   const first = firstId ? ([...LIFT_EXERCISES, ...(input.customExercises ?? [])].find((e) => e.id === firstId)?.l ?? null) : null;
   const lessonById = new Map(input.lessons.map((l) => [l.id, l]));

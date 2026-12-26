@@ -1,11 +1,11 @@
-// The K card's sheet (lab round 7): today's planned day from your split, Start Gym Mode, or log
-// one quick lift with the lite logger as before. The plan can be edited right here, without
-// starting the clock.
-import React, { useRef, useState } from 'react';
+// The K card, open: today's planned day from your split, Start Gym Mode, one quick lift, cardio, or the
+// split. The plan can be edited right here, without starting the clock.
+import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Btn } from '../nutrition/kit';
 import { Icon } from '../Icon';
-import { QuadCard } from '../home/QuadCard';
+import { QuadCard, QuadStay } from '../home/QuadCard';
+import { LiftLogSheet } from '../home/HandSheets';
 import { useTheme, PartScope } from '../../lib/ThemeContext';
 import { fonts, partColors, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useLiftSessions, useGymSetup } from '../../lib/AppDataContext';
@@ -19,11 +19,14 @@ import { daysBetween, localDateStr, parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { flushPersistentWrites } from '../../lib/storage';
 import { track } from '../../lib/analytics';
+import { holdLiteLift } from '../../lib/liteLift';
+import { cardioName, isCardio } from '../../lib/cardio';
+import { removeHealthWorkout } from '../../lib/health';
 import { CardioSheet } from '../lifts/CardioSheet';
 
 /** focus + forDay (E13): a lift tapped on the Lifts page, on the day the page shows (after a workout ended today
  *  that is today's day, not the next one in the split); Start Gym Mode opens on it. */
-function GymStartSheetInner({ above, onClose, onLogOne, focus, forDay }: { above?: React.ReactNode; onClose: () => void; onLogOne: () => void; focus?: string; forDay?: DayKey | null }) {
+function GymStartSheetInner({ above, onClose, onLogOne, oneLift, focus, forDay }: { above?: React.ReactNode; onClose: () => void; /** One lift somewhere else (the Lifts page's own logger). Without it, One lift opens in this card. */ onLogOne?: () => void; /** The lift One lift opens on. */ oneLift?: string; focus?: string; forDay?: DayKey | null }) {
   const { colors, accentKey } = useTheme();
   const { gymPlan, setGymPlan, customExercises } = useGymSetup();
   const { setLiftSessions, liftSessions } = useLiftSessions();
@@ -34,12 +37,13 @@ function GymStartSheetInner({ above, onClose, onLogOne, focus, forDay }: { above
   const [openLift, setOpenLift] = useState<string | null>(null);
   const [dayRepeat, setDayRepeat] = useState<string[]>([]); // the sessions Repeat wrote, so it can undo them
   const [adding, setAdding] = useState(false);
-  const [split, setSplit] = useState(false);
-  // D19: Log cardio swaps this sheet for the cardio one (like the split setup); a log closes both.
-  const [cardio, setCardio] = useState(false);
+  // One card, and you stay in it (E3): cardio, the split and one lift are views inside it, and X steps back here.
+  const [view, setView] = useState<'cardio' | 'split' | 'one' | null>(null);
+  // Where the day was scrolled to, for the way back from a view.
+  const dayScroll = useRef(0);
+  // A first workout or PR is celebrated once the card is closed, never on top of it.
+  useEffect(() => holdLiteLift(), []);
   const day = forDay ?? nextDay(gymPlan);
-  if (split) return <SplitSetupSheet onClose={() => setSplit(false)} />;
-  if (cardio) return <CardioSheet onClose={() => setCardio(false)} onDone={onClose} />;
   if (!day) return null;
   const lifts = liftsFor(gymPlan, day);
   const today = localDateStr();
@@ -87,15 +91,36 @@ function GymStartSheetInner({ above, onClose, onLogOne, focus, forDay }: { above
     setOpenLift(null);
     back();
   };
-  return (
+  // Today's cardio, beside the lifts: done already, a tap takes it back. It counts as cardio, never as a lift (D19).
+  const cardio = liftSessions.filter((x) => x.date === today).filter(isCardio);
+  const dropCardio = (id: string) => {
+    haptic('light');
+    setLiftSessions((prev) => prev.filter((x) => x.id !== id));
+    flushPersistentWrites();
+    void removeHealthWorkout(id);
+  };
+  const cardioRows = cardio.length ? (
+    <View>
+      {cardio.map((x) => (
+        <Pressable key={x.id} onPress={() => dropCardio(x.id)} feel="dim" accessibilityRole="button" accessibilityLabel={`${cardioName(x.cardio.kind)}, ${x.cardio.min} minutes logged. Undo`} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingRight: SPACE.sm }}>
+          <View style={{ width: 36, marginRight: -SPACE.sm /* the names line up with the lifts' */, alignItems: 'center' }}><Icon name="check" size={16} color={liftColor} strokeWidth={3} /></View>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flex: 1, fontSize: SIZE.lg, fontFamily: fonts.bold, color: colors.ink, letterSpacing: -0.3 }}>{cardioName(x.cardio.kind)}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.mono, color: colors.mutedHi }}>{x.cardio.min} min</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.extrabold, color: colors.ink }}>Undo</Text>
+        </Pressable>
+      ))}
+    </View>
+  ) : null;
+  const home = () => setView(null);
+  const inside = view === 'cardio' ? <CardioSheet card onClose={home} onDone={() => { dayScroll.current = 0; home(); }} /> : view === 'split' ? <SplitSetupSheet card onClose={home} /> : view === 'one' ? <LiftLogSheet compact startExerciseId={oneLift} onClose={home} /> : (
     <QuadCard
+      key={at ? 'swap' : adding ? 'add' : 'day'}
       card="lift"
+      keepScroll={picking ? undefined : dayScroll}
       title={at ? `Swap ${nameOf(at.exerciseId)}` : adding ? 'Add a lift' : `${dayName(gymPlan, day)} day`}
       onTitle={picking ? undefined : () => setEditing((e) => !e)}
       titleOpen={editing}
-      above={above}
       onClose={picking ? back : onClose}
-      onLeave={onClose}
       footer={
         picking ? (
           <Btn label={adding ? 'Done adding' : 'Back'} size="xl" onPress={back} />
@@ -105,25 +130,28 @@ function GymStartSheetInner({ above, onClose, onLogOne, focus, forDay }: { above
           <>
             <Btn kind="primary" size="xl" label="Start" style={{ height: 56 }} onPress={() => { onClose(); start(day, lead); }} />
             <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-              <Btn label="One lift" size="md" flex={1} onPress={onLogOne} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} />
-              <Btn label="Cardio" size="md" flex={1} onPress={() => setCardio(true)} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} />
+              <Btn label="One lift" size="md" flex={1} onPress={onLogOne ?? (() => setView('one'))} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} />
+              <Btn label="Cardio" size="md" flex={1} onPress={() => setView('cardio')} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} />
             </View>
           </>
         )
       }
     >
       {picking ? (
-        <LiftPickerList exclude={lifts.map((p) => p.exerciseId)} prefer={at ? [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === at.exerciseId)?.muscle : undefined} like={at ? nameOf(at.exerciseId) : undefined} actionLabel={at ? 'Swap' : 'Add'} onPick={(e) => (at ? swapTo(e.id) : addLift(e.id))} />
+        <LiftPickerList filters exclude={lifts.map((p) => p.exerciseId)} prefer={at ? [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === at.exerciseId)?.muscle : undefined} like={at ? nameOf(at.exerciseId) : undefined} actionLabel={at ? 'Swap' : 'Add'} onPick={(e) => (at ? swapTo(e.id) : addLift(e.id))} />
       ) : editing ? (
-        <PlanEditor day={day} onAdd={() => setAdding(true)} onSplit={() => setSplit(true)} />
+        <PlanEditor day={day} onAdd={() => setAdding(true)} onSplit={() => setView('split')} onSwap={setSwapAt} />
       ) : (
         <>
           {openLift ? null : repeatRow}
+          {/* Above the lifts, so it is in sight on a small phone right after the log. */}
+          {openLift ? null : cardioRows}
           <PlanEditor day={day} onAdd={() => setAdding(true)} quad={{ open: openLift, setOpen: setOpenLift, done: isDone, onSwap: setSwapAt }} />
         </>
       )}
     </QuadCard>
   );
+  return <QuadStay card="lift" above={above} onClose={onClose}>{inside}</QuadStay>;
 }
 
 /** The start sheet wears lift red (C47, E20). */
