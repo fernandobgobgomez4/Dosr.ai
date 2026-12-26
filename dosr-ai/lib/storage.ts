@@ -106,6 +106,13 @@ export function clearPersistentCache() {
   wipeGen += 1;
   pendingWrites.clear();
   valueCache.clear();
+  wipeListeners.forEach((l) => l());
+}
+
+// State kept outside this file (lib/useKumaChat.ts) that must be forgotten in the same wipe.
+const wipeListeners: (() => void)[] = [];
+export function onPersistentWipe(fn: () => void) {
+  wipeListeners.push(fn);
 }
 
 // Forget a few keys entirely: cache, any queued write, and the disk copy. For a bucket nobody

@@ -27,8 +27,7 @@
 //   • conversation history
 //
 // DO NOT wire the Anthropic call without the consent gate in place first.
-// (Consent gate belongs at the top of `send()` in app/more/assistant.tsx,
-// before any data leaves the device. See the v-next AI-consent task.)
+// (The consent gate is `send()` in lib/useKumaChat.ts, before any data leaves the device.)
 // -----------------------------------------------------------------------------
 
 import type { Dose } from './streak';

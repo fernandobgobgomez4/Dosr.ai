@@ -16,6 +16,11 @@ import { QuadCard } from './QuadCard';
 import { handColors, Pip, type CardRect, type HandKey } from './TodayHand';
 import { useTheme } from '../../lib/ThemeContext';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { useKumaChat, type KumaSendResult } from '../../lib/useKumaChat';
+import { EDUCATIONAL_DISCLAIMER } from '../../lib/disclaimers';
+import { useCelebrate } from '../Celebration';
+import { CoachReportSheet } from '../CoachReportSheet';
+import { KumaConsent } from '../KumaConsent';
 import { outfitArt } from '../../lib/kumaArt';
 import { KUMA_COLOR, KUMA_STAGE, OUTFITS, UNLOCKS, type OutfitId } from '../../lib/kuma';
 import { buildCoachReply, type CoachContext } from '../../lib/coachReply';
@@ -26,7 +31,7 @@ import { stopLoop, useCalmMotion } from '../../lib/useCalmMotion';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 
 /** A question on his card: the words, and whose colour its dot takes. */
-export type KumaAsk = { q: string; key: HandKey | null; /** His answer from your log; without one the coach answers. */ a?: string };
+export type KumaAsk = { q: string; key: HandKey | null; /** His answer from your log; without one the phone answers. */ a?: string };
 /** Where the card grows from: his spot beside the card he was holding. */
 export function KumaSpot(_: { rect: CardRect }) {
   return null;
@@ -50,14 +55,37 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   const { closet, wear, proOpen } = useKumaCloset();
-  const { presentPaywall } = useRevenueCat();
+  const { presentPaywall, isPro, entitlementsKnown } = useRevenueCat();
+  // What they type goes to the same chat as his page: same consent, daily limit and history. The three
+  // questions above it answer from the phone, free and at once.
+  const chat = useKumaChat();
+  const celebrate = useCelebrate();
+  const [live, setLive] = useState(false);
+  const [reporting, setReporting] = useState<string | null>(null);
+  const lastAsk = chat.messages.map((m) => m.role).lastIndexOf('user');
+  const reply = live && !chat.thinking && lastAsk >= 0 ? chat.messages.slice(lastAsk + 1).find((m) => m.role === 'assistant') : undefined;
+  const saidQ = live ? chat.messages[lastAsk]?.text ?? '' : asked;
+  const said = live ? reply?.text ?? null : answer;
+  const type = (sending: Promise<KumaSendResult>) => {
+    setLive(true);
+    void sending.then((r) => {
+      if (r === 'sent') setCheer((n) => n + 1);
+      else setLive(false);
+    });
+  };
+  // It went out: his thinking face, and the box is theirs again.
+  useEffect(() => {
+    if (!live || !chat.thinking) return;
+    setDraft('');
+    setView('answer');
+  }, [live, chat.thinking]);
   const [sel, setSel] = useState<OutfitId | null>(fresh ?? closet.wearing);
 
   const ask = (q: string) => {
     const text = q.trim();
     if (!text) return;
     haptic('light');
-    setDraft('');
+    setLive(false);
     setAsked(text);
     setAnswer(null);
     setView('answer');
@@ -68,8 +96,10 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
   };
   // X and Android's back step out of an inner view first (stay in the card).
   const back = () => {
+    if (chat.consentNeeded) return chat.dismissConsent();
     if (view === 'ask') return onClose();
     if (timer.current) clearTimeout(timer.current);
+    setLive(false);
     setSel(closet.wearing);
     setView('ask');
   };
@@ -88,47 +118,67 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
       onClose={back}
       onLeave={onLeave}
       above={<KumaSpot rect={rect} />}
-      footer={view === 'suits' ? undefined : (
+      footer={view === 'suits' || chat.consentNeeded ? undefined : (
+        <>
+        {entitlementsKnown && !isPro && chat.used > 0 && (
+          <Pressable disabled={!chat.capped} onPress={() => presentPaywall()} accessibilityRole={chat.capped ? 'button' : undefined} hitSlop={{ top: 12, bottom: 4 }} style={{ alignItems: 'center' }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: chat.capped ? fonts.bold : fonts.medium, color: chat.capped ? KUMA_COLOR : colors.mutedHi }}>
+              {Math.min(chat.used, chat.limit)} of {chat.limit} free today{chat.capped ? ' · See Pro' : ''}
+            </Text>
+          </Pressable>
+        )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, backgroundColor: colors.bg, borderRadius: RADIUS.lg, paddingLeft: SPACE.lg, paddingRight: SPACE.xs, minHeight: 52 }}>
           <AppTextInput
             focusRing={false}
             value={draft}
             onChangeText={setDraft}
-            onSubmitEditing={() => ask(draft)}
+            onSubmitEditing={() => type(chat.send(draft))}
             placeholder="Ask anything"
             placeholderTextColor={colors.mutedHi}
             returnKeyType="send"
             maxLength={2000}
             style={{ flex: 1, minWidth: 0, fontSize: SIZE.md, fontFamily: fonts.medium, color: colors.ink, paddingVertical: SPACE.md }}
           />
-          <Pressable disabled={!draft.trim()} onPress={() => ask(draft)} accessibilityRole="button" accessibilityLabel="Send" style={{ width: 44, height: 44, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', backgroundColor: draft.trim() ? KUMA_COLOR : 'transparent' }}>
+          <Pressable disabled={!draft.trim() || chat.thinking} onPress={() => type(chat.send(draft))} accessibilityRole="button" accessibilityLabel="Send" style={{ width: 44, height: 44, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', backgroundColor: draft.trim() ? KUMA_COLOR : 'transparent' }}>
             <Icon name="send" size={16} color={draft.trim() ? inkOn(KUMA_COLOR) : colors.muted} strokeWidth={2.4} />
           </Pressable>
         </View>
+        </>
       )}
     >
       <Stage
         art={outfitArt(shown, 'proud') ?? PANDA_IMG.proud}
-        small={view === 'answer'}
+        small={view === 'answer' || chat.consentNeeded}
         cheer={cheer}
-        thinking={view === 'answer' && answer === null}
-        onSuits={view === 'ask' ? () => { haptic('tick'); setSel(closet.wearing); setView('suits'); } : undefined}
+        thinking={view === 'answer' && said === null}
+        onSuits={view === 'ask' && !chat.consentNeeded ? () => { haptic('tick'); setSel(closet.wearing); setView('suits'); } : undefined}
         onClose={back}
       />
-      {view === 'answer' && (
+      {chat.consentNeeded && <View style={{ paddingTop: SPACE.sm }}><KumaConsent onAgree={() => type(chat.acceptConsent())} onDismiss={chat.dismissConsent} /></View>}
+      {!chat.consentNeeded && view === 'answer' && (
         <View style={{ gap: SPACE.sm, paddingTop: SPACE.xs }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: KUMA_COLOR }}>{asked}</Text>
-          {answer === null ? <Dots /> : (
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.semibold, color: KUMA_COLOR }}>{saidQ}</Text>
+          {said === null ? <Dots /> : (
             <Animated.View entering={FadeIn.duration(MOTION.duration.base)}>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityLiveRegion="polite" style={{ fontSize: SIZE.lg, lineHeight: 25, fontFamily: fonts.semibold, color: colors.ink }}>{answer}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityLiveRegion="polite" style={{ fontSize: SIZE.lg, lineHeight: 25, fontFamily: fonts.semibold, color: colors.ink }}>{said}</Text>
+              {live && reply && (
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.sm, marginTop: SPACE.sm }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, lineHeight: 17, fontFamily: fonts.regular, color: colors.mutedHi }}>
+                    {reply.local ? "Kuma couldn't be reached, so this came from your phone. " : reply.basis ? `${reply.basis.replace(/\.$/, '')}. ` : ''}{EDUCATIONAL_DISCLAIMER}
+                  </Text>
+                  <Pressable onPress={() => { haptic('light'); setReporting(reply.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Report this reply" style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name="flag" size={13} color={colors.mutedHi} strokeWidth={2} />
+                  </Pressable>
+                </View>
+              )}
             </Animated.View>
           )}
         </View>
       )}
-      {(view === 'ask' || (view === 'answer' && answer !== null)) && (
+      {!chat.consentNeeded && (view === 'ask' || (view === 'answer' && said !== null)) && (
         // After an answer the other questions stay in reach, at the bottom.
         <View style={{ marginTop: view === 'answer' ? 'auto' : 0 }}>
-          {asks.filter((a) => view === 'ask' || a.q !== asked).map((a, i) => (
+          {asks.filter((a) => view === 'ask' || a.q !== saidQ).map((a, i) => (
             <Animated.View key={a.q} entering={FadeInDown.delay((view === 'ask' ? 260 : 60) + i * 70).duration(MOTION.duration.base)}>
               <Pressable onPress={() => ask(a.q)} accessibilityRole="button" style={{ minHeight: short ? 46 : 54, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
                 <View style={{ width: 20, alignItems: 'center' }}>{a.key ? <Pip k={a.key} size={16} filled color={palette[a.key]} /> : <Icon name="msg" size={16} color={KUMA_COLOR} strokeWidth={2.4} />}</View>
@@ -139,7 +189,7 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
           ))}
         </View>
       )}
-      {view === 'suits' && (
+      {!chat.consentNeeded && view === 'suits' && (
         <View style={{ gap: SPACE.md }}>
           <View style={{ alignItems: 'center', gap: 2 }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.4 }}>{outfit?.name ?? 'Just Kuma'}</Text>
@@ -173,6 +223,22 @@ export function KumaCard({ rect, asks, ctx, onClose, onLeave }: { rect: CardRect
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: ctaOn ? inkOn(KUMA_COLOR) : colors.mutedHi }}>{cta}</Text>
           </Pressable>
         </View>
+      )}
+      {reporting && (
+        <CoachReportSheet
+          replyId={reporting}
+          onClose={() => setReporting(null)}
+          onSent={(hide) => {
+            const id = reporting;
+            setReporting(null);
+            if (hide && id) {
+              chat.removeMessage(id);
+              setLive(false);
+              setView('ask');
+            }
+            celebrate({ level: 'toast', icon: 'check', title: 'Report sent', body: hide ? 'Thanks. That reply is hidden.' : 'Thanks. It helps us fix Kuma.' });
+          }}
+        />
       )}
     </QuadCard>
   );
