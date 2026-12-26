@@ -640,7 +640,7 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
       banner.value = withTiming(0, { duration: 200 });
     }
     shownRoyal.current = royal;
-  }, [royal, focused, calm, banner]);
+  }, [royal, focused, calm, dealt, banner]);
   const bannerStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, banner.value),
     transform: [{ scale: 1.8 - 0.8 * banner.value }],

@@ -214,7 +214,7 @@ function CardFace({ part, rect, T, sx, sy, p, color, held, shared }: { part: Han
   }, [sx, rect.w]);
   const print = useAnimatedStyle(() => ({
     // It stays until the logger is up, then one gives way to the other: never an empty card.
-    opacity: held ? Math.max(shared ? 1 - quadIn.value : 0, interpolate(p.value, [0.15, 0.55], [1, 0], Extrapolation.CLAMP)) : 1,
+    opacity: held ? Math.max(shared ? 1 - 2.2 * quadIn.value : 0, interpolate(p.value, [0.15, 0.55], [1, 0], Extrapolation.CLAMP)) : 1,
     transform: [{ scaleX: z / sx }, { scaleY: (z / sx) * (interpolate(p.value, [0, 1], [sx, 1]) / interpolate(p.value, [0, 1], [sy, 1])) }],
   }), [sx, sy, z, held, shared]);
   const mid = { position: 'absolute' as const, left: (T.w - w) / 2, top: (T.h - h) / 2, width: w, height: h };
@@ -236,8 +236,10 @@ let owner: GhostHost | null = null; // who draws the ghost now
 let ghostTimer: ReturnType<typeof setTimeout> | null = null;
 /** Nobody took over (a tap that opened nothing): the card goes back to its place. */
 const GHOST_MS = 1500;
+/** The glide is 97% there by now. */
+const BUILD_MS = 200;
 /** Both are drawn this long as one takes over. */
-const HANDOVER_MS = 60;
+const HANDOVER_MS = 32;
 const dropGhost = () => {
   if (ghostTimer) clearTimeout(ghostTimer);
   ghostTimer = null;
@@ -262,7 +264,7 @@ export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
     }
     homeFrame = f;
     host.set(g);
-    // Building the logger is the heavy part: it waits until the card has arrived.
+    // Building the logger is the heavy part: it waits until the card has all but arrived.
     setTimeout(() => {
       if (ghost !== g) return;
       ghostTimer = setTimeout(() => {
@@ -272,7 +274,7 @@ export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
         dropGhost();
       }, GHOST_MS);
       then();
-    }, OPEN.duration + 40);
+    }, BUILD_MS);
   });
 }
 
@@ -473,7 +475,7 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
   // Its inside is never squashed with the card: it keeps its shape and the card closes over it.
   const inside = useAnimatedStyle(() => {
     const k = interpolate(p.value, [0, 1], [sx, 1]) / interpolate(p.value, [0, 1], [sy, 1]);
-    const up = inline ? quadIn.value : 1;
+    const up = inline ? Math.max(0, (quadIn.value - 0.3) / 0.7) : 1; // the face goes first, so the two never read as a double
     return { opacity: Math.min(up, interpolate(p.value, [0.5, 0.92], [0, 1], Extrapolation.CLAMP)), transform: [{ translateY: 10 * (1 - up) }, { scaleY: k }] };
   }, [inline, sx, sy]);
 
