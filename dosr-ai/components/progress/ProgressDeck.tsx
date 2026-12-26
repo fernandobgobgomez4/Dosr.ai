@@ -273,9 +273,9 @@ function CardFace({ P, c, w }: { P: Prog; c: CardData; w: number }) {
         {!!c.status && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.xs, color: c.color }}>{c.status.toUpperCase()}</Text>}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: SPACE.sm, marginTop: SPACE.sm }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: 56 /* own geometry: the card's score, its one hero */, lineHeight: 60, ...BOLD, color: c.score == null ? A.muted : kit.white, letterSpacing: -2 }}>{c.score == null ? '—' : c.score}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: c.score == null ? SIZE.xl : 56 /* own geometry: the card's score, its one hero */, lineHeight: 60, ...BOLD, color: c.score == null ? A.muted : kit.white, letterSpacing: c.score == null ? -0.5 : -2 }}>{c.score == null ? 'Nothing yet' : c.score}</Text>
         <View style={{ paddingBottom: 8, flex: 1 }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: A.muted }}>{c.score == null ? 'not tracked yet' : c.pctScore ? '% on time' : '/100'}</Text>
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontFamily: fonts.mono, fontSize: SIZE.sm, color: A.muted }}>{c.score == null ? '' : c.pctScore ? '% on time' : '/100'}</Text>
           {c.score != null && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: c.delta && c.delta > 0 ? c.color : A.muted }}>{arrow(c.delta, c.pctScore ? ' pts' : '')}</Text>}
         </View>
         {photo && (

@@ -57,7 +57,8 @@ import { roundWeight } from '../../lib/plates';
 import { InSheet } from './InSheet';
 import { CardioSheet } from '../lifts/CardioSheet';
 
-import { canUndoSet, UNDO_SET_MS, useGymActions } from './useGymActions';
+import { canUndoSet, REPS_MAX, SETS_MAX, UNDO_SET_MS, useGymActions } from './useGymActions';
+import { NumberDial } from './NumberDial';
 import { SplitSetupSheet } from './SplitSetup';
 import { useSheetView } from '../../lib/analytics';
 
@@ -719,7 +720,7 @@ function SwapSheet({ w, enter, onClose, onPickOwn }: { w: GymWorkout; enter: boo
 /** Search every lift: swap the one on screen, or add to today. */
 /** onCardio (D19): a Cardio row on top that opens the cardio logger. Cardio stays out of the lift list itself:
  *  it is minutes, not sets, so it can't run as a Gym Mode lift. */
-export function LiftPickerList({ exclude, prefer, actionLabel, onPick, onCardio }: { exclude: string[]; prefer?: string; actionLabel: string; onPick: (ex: LiftExercise) => void; onCardio?: () => void }) {
+export function LiftPickerList({ exclude, prefer, like, actionLabel, onPick, onCardio }: { exclude: string[]; prefer?: string; /** The lift being swapped out: the same kind (another Row, another Press) comes first. */ like?: string; actionLabel: string; onPick: (ex: LiftExercise) => void; onCardio?: () => void }) {
   const { colors } = useTheme();
   const { customExercises } = useGymSetup();
   const { liftSessions } = useLiftSessions();
@@ -728,12 +729,14 @@ export function LiftPickerList({ exclude, prefer, actionLabel, onPick, onCardio 
   const logged = useMemo(() => new Set(liftSessions.map((s) => s.exerciseId)), [liftSessions]);
   const list = useMemo(() => {
     const n = q.trim().toLowerCase();
+    const kind = like?.replace(/ \(.*\)$/, '').split(' ').pop()?.toLowerCase();
+    const same = (e: LiftExercise) => Number(!!kind && e.muscle === prefer && e.l.toLowerCase().includes(kind));
     return all
       .filter((e) => !exclude.includes(e.id) && e.muscle !== 'Cardio' && (!n || e.l.toLowerCase().includes(n) || e.muscle.toLowerCase().includes(n)))
-      .sort((a, b) => Number(b.muscle === prefer) - Number(a.muscle === prefer) || Number(logged.has(b.id)) - Number(logged.has(a.id)) || a.l.localeCompare(b.l))
+      .sort((a, b) => same(b) - same(a) || Number(b.muscle === prefer) - Number(a.muscle === prefer) || Number(logged.has(b.id)) - Number(logged.has(a.id)) || a.l.localeCompare(b.l))
       .slice(0, 30);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, exclude, prefer, logged, customExercises]);
+  }, [q, exclude, prefer, like, logged, customExercises]);
   return (
     <>
       <AppTextInput
@@ -758,7 +761,7 @@ export function LiftPickerList({ exclude, prefer, actionLabel, onPick, onCardio 
           <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 /* own geometry: tight list row */, paddingVertical: 10 /* own geometry: tight list row */, paddingHorizontal: SPACE.md, borderTopWidth: k ? 1 : 0, borderTopColor: colors.border }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.extrabold, color: colors.white }}>{e.l}</Text>
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{e.muscle} · {LIFT_EQUIP_LABEL[e.equip] ?? e.equip}{logged.has(e.id) ? ' · logged before' : ''}</Text>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi, marginTop: 1 }}>{e.muscle} · {LIFT_EQUIP_LABEL[e.equip] ?? e.equip}{logged.has(e.id) ? ' · logged' : ''}</Text>
             </View>
             <Btn label={actionLabel} size="sm" onPress={() => onPick(e)} />
           </View>
@@ -821,7 +824,9 @@ function PlanSheet({ w, hidden, enter, onClose, onEnd, onAdd, onSplit }: { w: Gy
 // `table` (E26, L7 "Ledger", the Lifts page's Edit day): one line per lift with Sets and Reps as numbers in
 // columns; tap a number and one control docks under the list (quick picks + − and +). Same drag, remove,
 // add and live-workout rules as the stepper rows Gym Mode's Plan keeps.
-export function PlanEditor({ day, live, onAdd, onSplit, table }: { day: DayKey; live?: GymWorkout | null; onAdd: () => void; onSplit?: () => void; table?: boolean }) {
+/** quad: the Hand's K card. One line a lift (grip, name, sets × reps); tapped, it opens in place to pick sets and reps. */
+export type QuadPlan = { open: string | null; setOpen: (k: string | null) => void; done: (id: string) => boolean; onSwap: (index: number) => void };
+export function PlanEditor({ day, live, onAdd, onSplit, table, quad }: { day: DayKey; live?: GymWorkout | null; onAdd: () => void; onSplit?: () => void; table?: boolean; quad?: QuadPlan }) {
   const { colors, accentKey } = useTheme();
   const lift = partColors(accentKey).lift;
   const { gymPlan } = useGymSetup();
@@ -829,6 +834,8 @@ export function PlanEditor({ day, live, onAdd, onSplit, table }: { day: DayKey; 
   const { shown, unit } = useUnits();
   // Drag to reorder from the grip on the left. Live workout = today only; planner = the plan.
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  const openRow = quad?.open ?? null;
+  const setOpenRow = (k: string | null) => quad?.setOpen(k);
   const dy = useSharedValue(0);
   // Each row's measured height (rows differ: a finished row has no steppers, steppers can wrap), and
   // the dragged row's height, which is how far its neighbours slide (E19).
@@ -894,8 +901,8 @@ export function PlanEditor({ day, live, onAdd, onSplit, table }: { day: DayKey; 
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.mono, color: colors.mutedHi }}>{splitName(gymPlan)}{gymPlan.pending ? ' · new split next time' : ''} · Edit ›</Text>
         </Pressable>
       )}
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>{rows.length} lifts · {rows.reduce((t, r) => t + r.sets, 0)} sets · drag ≡ to reorder</Text>
-      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
+      {!quad && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { color: colors.mutedHi }]}>{rows.length} lifts · {rows.reduce((t, r) => t + r.sets, 0)} sets · drag ≡ to reorder</Text>}
+      <View style={quad ? { flex: 1 } : { borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
         {table && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.sm, paddingRight: SPACE.sm, paddingLeft: 48 /* own geometry: past the grip column */, borderBottomWidth: 1, borderBottomColor: colors.border }}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[TYPE.kicker, { flex: 1, color: colors.muted }]}>Lift</Text>
@@ -927,6 +934,38 @@ export function PlanEditor({ day, live, onAdd, onSplit, table }: { day: DayKey; 
           ) : (
             <View style={{ width: 34, marginLeft: 2 }} />
           );
+          if (quad) {
+            const isOpen = openRow === rowKey;
+            const dial = (what: 'sets' | 'reps') => (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ width: 40, fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.text }}>{what === 'sets' ? 'Sets' : 'Reps'}</Text>
+                <NumberDial value={r[what]} min={1} max={what === 'sets' ? SETS_MAX : REPS_MAX} color={lift} bg={colors.cardHi} label={`${name}: ${what}`} onChange={(v) => setTo(k, day, what, v)} />
+              </View>
+            );
+            return (
+              <DragRow key={rowKey} active={drag?.from === k} shift={shift} dy={dy} dragH={dragH} settling={settling} onLayoutH={(h) => { heightsJs.current[k] = h; heights.value = heightsJs.current.slice(0, rows.length); }} style={{ flexGrow: 1, justifyContent: 'center' /* the rows share the spare height, so the drag's measured heights add up */, borderRadius: RADIUS.md, backgroundColor: drag?.from === k || isOpen ? colors.cardHi : 'transparent', paddingRight: SPACE.sm, paddingBottom: isOpen ? SPACE.sm : 0 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
+                  {grip}
+                  <Pressable onPress={() => { haptic('tick'); setOpenRow(isOpen ? null : rowKey); }} accessibilityRole="button" accessibilityLabel={`${name}, ${r.sets} sets of ${r.reps}. Change`} accessibilityState={{ expanded: isOpen }} feel="dim" style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flex: 1, fontSize: SIZE.lg, fontFamily: fonts.bold, color: colors.ink, letterSpacing: -0.3 }}>{name}</Text>
+                    {quad.done(r.id) ? <Icon name="check" size={16} color={lift} strokeWidth={3} /> : null}
+                    {/* Sets × reps as numbers: 3 or 12 sets read the same way (his 12-25). */}
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ minWidth: 74, textAlign: 'right', fontSize: SIZE.lg, fontFamily: fonts.mono, fontWeight: '700', color: colors.ink }}><Text style={{ color: lift }}>{r.sets}</Text><Text style={{ color: colors.mutedHi }}> × </Text>{r.reps}</Text>
+                  </Pressable>
+                </View>
+                {isOpen ? (
+                  <View style={{ gap: SPACE.sm, paddingLeft: SPACE.md, paddingVertical: SPACE.xs }}>
+                    {dial('sets')}
+                    {dial('reps')}
+                    <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
+                      <Btn label="Swap" size="md" flex={1} onPress={() => quad.onSwap(k)} />
+                      {removable ? <Btn label="Remove" size="md" flex={1} onPress={() => { haptic('tick'); setOpenRow(null); removeLift(k, day); }} /> : null}
+                    </View>
+                  </View>
+                ) : null}
+              </DragRow>
+            );
+          }
           if (table) {
             const on = (what: 'sets' | 'reps') => focus?.key === rowKey && focus.what === what;
             return (
@@ -984,7 +1023,7 @@ export function PlanEditor({ day, live, onAdd, onSplit, table }: { day: DayKey; 
       </View>
       {table && <DockedPick rows={rows} focus={focus} rowKeys={rows.map((r, k) => `${r.id}:${rows.slice(0, k).filter((x) => x.id === r.id).length}`)} names={rows.map((r) => all.find((e) => e.id === r.id)?.l ?? r.id)} lift={lift}
         onStep={(k, what, d) => (what === 'sets' ? setCount(k, day, d) : setReps(k, day, d))} onTo={(k, what, v) => setTo(k, day, what, v)} />}
-      <Btn label="Add a lift" onPress={onAdd} left={<Icon name="plus" size={14} color={colors.white} strokeWidth={2.6} />} />
+      {!quad && <Btn label="Add a lift" onPress={onAdd} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} />}
     </>
   );
 }
@@ -1278,9 +1317,10 @@ export function useGymToday() {
     : ended
       ? ended.done
       : lifts.filter((id) => liftSessions.some((s) => s.date === ds && s.exerciseId === id));
-  // An off weekday is a rest day (Fernando 12-03), unless a workout runs or ran today or a plan lift is logged. The day stays
+  // An off weekday is a rest day (Fernando 12-03), unless a workout runs or ran today. One lift logged on it
+  // is a bonus and the day stays a rest day (Home's K card shows it 1 of 1, as Your plan does). `day` stays
   // the next one in order, so Gym Mode can still start it from the K card.
-  const rest = !w && !ended && doneIds.length === 0 && isRestDay(gymPlan, today);
+  const rest = !w && !ended && isRestDay(gymPlan, today);
   return { day, rest, live: !!w, endedToday: !!ended, lifts, doneIds, currentLift: w?.currentLift, currentSet: w ? w.currentSet : -1, setsOf: w?.setsOf ?? 0, doneSets: w?.doneSets ?? 0, totalSets: w?.totalSets ?? 0 };
 }
 

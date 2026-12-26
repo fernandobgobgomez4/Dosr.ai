@@ -1,0 +1,338 @@
+// The four-quadrant Hand, opened (his pick 12-25, 1.1.2). A tapped card grows from its own corner to fill the
+// block between the header and the tab bar, with its logger already inside it. Every quick log is this one
+// card: on Home and on onboarding's Your plan it grows out of the card you tapped (`above`); from any other
+// screen (the Food page, Sites, My vials, a reminder) the same card opens over that screen in its own window.
+//
+// One shared value (quadP) drives everything: the card, the other three stepping aside, the shade over Home.
+// It can't get stuck on screen:
+//   - closing takes touches off the whole layer at once, so Home works while it shrinks;
+//   - the close finishes once, by the animation's end or by a timer, whichever is first;
+//   - tapping another card, leaving the screen or leaving the app finishes a close (or the open card) at once.
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AppState, BackHandler, Dimensions, Modal, Platform, StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, Extrapolation, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { useIsFocused } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable } from '../Pressable';
+import { Icon } from '../Icon';
+import { SheetRoot } from '../SheetDrag';
+import { KeyboardGap, SheetKeyboard, useKeepFocusVisible, useSheetKeyboard } from '../SheetKeyboard';
+import { useTheme } from '../../lib/ThemeContext';
+import { fonts, mixColor, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
+import { setQuadAsk } from './quadAsk';
+import { MOTION } from '../../lib/motion';
+import { kumaHold } from '../../lib/kumaTuck';
+import { liteSheetMounted } from '../../lib/liteSheetOpen';
+import { PlayedCard, Pip, handColors, type CardRect, type HandKey, type HandPart } from './TodayHand';
+import { quadCell, quadKey, quadOver, quadP } from './quadMotion';
+
+const OPEN = MOTION.character.quadOpen;
+const CLOSE_MS = MOTION.duration.nav;
+const MIN_H = 560;
+const HEADER_H = 60; // the logo row always stays
+const TOP_MAX = 170; // a banner over the Hand never squeezes the card: it starts here at the latest
+const RANK: Record<HandKey, string> = { dose: 'A', lift: 'K', food: 'Q', water: 'J' };
+
+type Live = { close: (then: () => void) => void; flush: () => void; ask: () => void };
+let live: Live | null = null;
+let settledOpen = false;
+/** The screen wraps every logger's onClose in this: the card shrinks back first, then the logger is let go. */
+export const quadClose = (then: () => void) => (live ? live.close(then) : then());
+/** Finish whatever is closing right now (a new card was tapped). */
+export const quadFlush = () => live?.flush();
+/** Ask the open card to close (the Home tab). True when there was one. */
+setQuadAsk(() => {
+  if (!live) return false;
+  live.ask();
+  return true;
+});
+
+/** What sits around the Hand steps out while a card is open, so the screen's own background shows around it. */
+export function QuadFade({ children, covered }: { children: React.ReactNode; covered?: boolean }) {
+  const style = useAnimatedStyle(() => ({ opacity: covered && !quadOver.value ? 1 : interpolate(quadP.value, [0, 0.45], [1, 0], Extrapolation.CLAMP) }));
+  return <Animated.View style={[{ gap: SPACE.md }, style]}>{children}</Animated.View>;
+}
+
+export type QuadCardProps = {
+  /** Whose card it is: its rank, suit and colour. */
+  card: HandKey;
+  title: string;
+  /** Tapping the title folds the extras out (a chevron shows). */
+  onTitle?: () => void;
+  titleOpen?: boolean;
+  onClose: () => void;
+  /** The screen was left with the card open: close outright (a card with a sub-screen steps back on onClose). */
+  onLeave?: () => void;
+  footer?: React.ReactNode;
+  /** The tapped card (PlayedCard): it grows from there. Without it, the card opens in its own window. */
+  above?: React.ReactNode;
+  /** A full-cover layer over the card's contents. */
+  overlay?: React.ReactNode;
+  scrollRef?: React.Ref<Animated.ScrollView>;
+  children: React.ReactNode;
+};
+
+export function QuadCard(props: QuadCardProps) {
+  const { colors } = useTheme();
+  // Automatic sheets (ReminderAsk) wait while a card is open, as for every sheet.
+  useEffect(() => liteSheetMounted(), []);
+  if (props.above) return <Host overlay={props.overlay}><Card {...props} inline /></Host>;
+  return (
+    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={props.onClose}>
+      <SheetRoot>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} />
+        <Host overlay={props.overlay}><Card {...props} /></Host>
+      </SheetRoot>
+    </Modal>
+  );
+}
+
+type Frame = { x: number; y: number; W: number; H: number; gap: number };
+const FrameCtx = React.createContext<Frame | null>(null);
+
+/** The room the card has: where this layer sits in the window, and how much of the screen is already under it
+ *  (Home's tab bar), so the keyboard only takes what it really covers. */
+function Host({ children, overlay }: { children: React.ReactNode; overlay?: React.ReactNode }) {
+  const ref = useRef<View>(null);
+  const [f, setF] = useState<Frame | null>(null);
+  return (
+    <View
+      ref={ref}
+      collapsable={false}
+      pointerEvents="box-none"
+      style={StyleSheet.absoluteFill}
+      onLayout={() => ref.current?.measureInWindow((x, y, W, H) => {
+        // The whole screen on Android (edge to edge), the window elsewhere. Measured once, with no keyboard up.
+        const screenH = Dimensions.get(Platform.OS === 'android' ? 'screen' : 'window').height;
+        setF((p) => p && p.W === W && p.H >= H ? p : { x, y, W, H, gap: Math.max(0, Math.round(screenH - y - H)) });
+      })}
+    >
+      <SheetKeyboard gap={f?.gap ?? 0} pointerEvents="box-none">
+        <FrameCtx.Provider value={f}>{children}</FrameCtx.Provider>
+      </SheetKeyboard>
+      {/* Beside the card, not in it: it makes its own room for the keyboard. */}
+      {overlay ? <KeyboardGap.Provider value={f?.gap ?? 0}>{overlay}</KeyboardGap.Provider> : null}
+    </View>
+  );
+}
+
+function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, above, scrollRef, inline, children }: QuadCardProps & { inline?: boolean }) {
+  const { colors, accentKey } = useTheme();
+  const reduced = useReducedMotion();
+  const focused = useIsFocused();
+  const insets = useSafeAreaInsets();
+  const frame = React.useContext(FrameCtx);
+  const { open: typing } = useSheetKeyboard();
+  const props = (above as React.ReactElement<{ part: HandPart; rect: CardRect }> | undefined)?.props;
+  const [first] = useState(props); // where it was tapped; the screen may re-render under it
+  const part = props?.part ?? first?.part;
+  const color = handColors(accentKey)[key];
+  const face = mixColor(colors.cardHi, color, 0.06);
+  // The room left once the keyboard has taken its share.
+  const [room, setRoom] = useState(0);
+  const [closing, setClosing] = useState(false);
+  // Its own window never touches the Hand behind it.
+  const own = useSharedValue(0);
+  const p = inline ? quadP : own;
+
+  const W = frame?.W ?? 390;
+  const H = room || frame?.H || 760;
+  const r = first && frame ? { ...first.rect, x: first.rect.x - frame.x, y: first.rect.y - frame.y } : undefined;
+  // Where it starts: the Hand's own top row, or higher when a banner or a short phone would squeeze it.
+  // While you type it takes all the height there is.
+  // Over Your plan (its own shade) it takes the height there is; on Home it covers the Hand and no more.
+  const handTop = r && !first?.rect.grid ? insets.top + SPACE.xl : r ? (first?.rect.top ?? first!.rect.y) - (frame?.y ?? 0) : insets.top + TOP_MAX;
+  const foot = SPACE.md + (frame && frame.gap < insets.bottom ? insets.bottom - frame.gap : 0);
+  const top = typing ? insets.top + SPACE.sm : Math.max(insets.top + (first?.rect.grid ? HEADER_H : SPACE.md), Math.min(insets.top + TOP_MAX, handTop, H - foot - MIN_H));
+  const over = handTop - top > 6;
+  const [resumed] = useState(!!inline && settledOpen); // a logger swapped inside an open card: no second entrance
+
+  const askRef = useRef(onClose);
+  askRef.current = onClose;
+  const leaveRef = useRef(onLeave ?? onClose);
+  leaveRef.current = onLeave ?? onClose;
+  const st = useRef({ dead: false, then: null as null | (() => void), timer: null as null | ReturnType<typeof setTimeout> });
+  const finish = useCallback(() => {
+    const s = st.current;
+    if (s.timer) clearTimeout(s.timer);
+    s.timer = null;
+    const then = s.then;
+    s.then = null;
+    if (s.dead || !then) return;
+    quadP.value = 0;
+    quadKey.value = '';
+    then();
+  }, []);
+  useLayoutEffect(() => {
+    if (!inline) return;
+    const s = st.current;
+    // A tab you leave is frozen: this cleans up, and runs again when you come back. Whatever kept the card
+    // from closing on the way out, it closes now; an open card never waits for you half drawn.
+    if (s.dead) setTimeout(() => { leaveRef.current(); finish(); }, 0);
+    s.dead = false;
+    const me: Live = {
+      close: (then) => {
+        if (s.then) return; // already closing: a second tap changes nothing
+        s.then = then;
+        settledOpen = false;
+        setClosing(true);
+        kumaHold(false);
+        quadP.value = withTiming(0, { duration: reduced ? 1 : CLOSE_MS, easing: Easing.out(Easing.cubic) }, () => runOnJS(finish)());
+        s.timer = setTimeout(finish, CLOSE_MS + 160);
+      },
+      flush: finish,
+      ask: () => askRef.current(),
+    };
+    live = me;
+    return () => {
+      s.dead = true;
+      if (s.timer) clearTimeout(s.timer);
+      if (live === me) {
+        live = null;
+        settledOpen = false;
+        quadP.value = 0;
+        quadKey.value = '';
+        kumaHold(false);
+      }
+    };
+  }, [finish, reduced, inline]);
+
+  const ready = !!frame;
+  const openedOver = useRef(false);
+  if (!ready) openedOver.current = over;
+  useEffect(() => {
+    if (!ready) return;
+    const go = reduced ? withTiming(1, { duration: 1 }) : withSpring(1, OPEN);
+    if (!inline) {
+      own.value = go;
+      return;
+    }
+    quadCell.value = { c: first?.rect.c ?? 0, r: first?.rect.r ?? 0 };
+    quadKey.value = key;
+    kumaHold(true);
+    settledOpen = true;
+    if (resumed) quadP.value = 1;
+    else {
+      quadP.value = 0;
+      quadP.value = go;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the entrance: once, when the room is known
+  }, [ready]);
+  useEffect(() => {
+    if (inline && ready) quadOver.value = over ? 1 : 0;
+  }, [inline, ready, over]);
+  // Another tab, or out of the app mid-close: done at once, nothing left on screen.
+  useEffect(() => {
+    if (!inline || focused) return;
+    leaveRef.current();
+    finish();
+  }, [inline, focused, finish]);
+  // Layout effect: a frozen tab must let go of Android's back button.
+  useLayoutEffect(() => {
+    if (!inline) return;
+    const a = AppState.addEventListener('change', (x) => { if (x !== 'active') finish(); });
+    const b = BackHandler.addEventListener('hardwareBackPress', () => {
+      askRef.current();
+      return true;
+    });
+    return () => {
+      a.remove();
+      b.remove();
+    };
+  }, [finish, inline]);
+
+  const T = { x: SPACE.lg, y: top, w: W - 2 * SPACE.lg, h: Math.max(0, H - foot - top) };
+  // Without a tapped card it settles in from a touch smaller, in place.
+  const c = r ?? { x: T.x + T.w * 0.04, y: T.y + T.h * 0.04 + SPACE.lg, w: T.w * 0.92, h: T.h * 0.92 };
+  const sx = c.w / T.w;
+  const sy = T.h ? c.h / T.h : 1;
+  const tx = c.x + c.w / 2 - (T.x + T.w / 2);
+  const ty = c.y + c.h / 2 - (T.y + T.h / 2);
+  const cardR = r ? Math.max(8, Math.round(c.w * 0.12)) : RADIUS.sheet;
+
+  const shell = useAnimatedStyle(() => {
+    const v = p.value;
+    const k = interpolate(v, [0, 1], [sx, 1]);
+    return {
+      opacity: ready ? 1 : 0,
+      borderRadius: interpolate(v, [0, 1], [cardR, RADIUS.sheet], Extrapolation.CLAMP) / Math.min(1, k),
+      borderWidth: 1.5 / Math.min(1, k),
+      transform: [{ translateX: interpolate(v, [0, 1], [tx, 0]) }, { translateY: interpolate(v, [0, 1], [ty, 0]) }, { scaleX: k }, { scaleY: interpolate(v, [0, 1], [sy, 1]) }],
+    };
+  }, [ready, sx, sy, tx, ty, cardR]);
+  // The card's own face fades as the logger comes up through it: never an empty box.
+  const faceStyle = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0.02, 0.4], [1, 0], Extrapolation.CLAMP) }));
+  const inside = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0.12, 0.6], [0, 1], Extrapolation.CLAMP) }));
+
+  // Over a screen that doesn't fade its own things out (Your plan), it brings its own shade.
+  const shade = useAnimatedStyle(() => ({ opacity: interpolate(p.value, [0, 0.6], [0, 1], Extrapolation.CLAMP) }));
+
+  return (
+    <View testID="quad" accessibilityViewIsModal pointerEvents={closing ? 'none' : 'auto'} style={{ flex: 1 }} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+      {inline && !first?.rect.grid ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, shade]} /> : null}
+      <Pressable accessibilityLabel="Close" feel="none" onPress={onClose} style={StyleSheet.absoluteFill}><View /></Pressable>
+      <Animated.View style={[{ position: 'absolute', left: T.x, top: T.y, width: T.w, height: T.h, backgroundColor: face, borderColor: color, overflow: 'hidden' }, shell]}>
+        <Animated.View style={[{ flex: 1 }, inside]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingLeft: SPACE.lg, paddingRight: SPACE.md, paddingTop: SPACE.md, paddingBottom: SPACE.sm }}>
+            <View style={{ alignItems: 'center' }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xxl, lineHeight: 30, fontFamily: fonts.extrabold, color }}>{RANK[key]}</Text>
+              <Pip k={key} size={14} filled color={color} />
+            </View>
+            <Pressable disabled={!onTitle} onPress={onTitle} accessibilityRole={onTitle ? 'button' : undefined} accessibilityState={onTitle ? { expanded: !!titleOpen } : undefined} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: 44 }}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xl, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.6, flexShrink: 1 }}>{title}</Text>
+              {onTitle ? <View style={{ transform: [{ rotate: titleOpen ? '180deg' : '0deg' }] }}><Icon name="chevD" size={16} color={colors.mutedHi} /></View> : null}
+            </Pressable>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close card" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="x" size={18} color={colors.mutedHi} strokeWidth={2.6} />
+            </Pressable>
+          </View>
+          <Body scrollRef={scrollRef}>{children}</Body>
+          {footer ? <View style={{ padding: SPACE.lg, paddingTop: SPACE.md, gap: SPACE.sm, borderTopWidth: 1, borderTopColor: `${color}2e` }}>{footer}</View> : null}
+        </Animated.View>
+        {part && r ? (
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }, faceStyle]}>
+            <View style={{ width: r.w, height: r.h, transform: [{ scaleX: 1 / sx }, { scaleY: 1 / sy }] }}>
+              <PlayedCard still part={part} rect={{ x: 0, y: 0, w: r.w, h: r.h }} />
+            </View>
+          </Animated.View>
+        ) : null}
+      </Animated.View>
+    </View>
+  );
+}
+
+/** The card's scroll. A focused field (and the rows it makes) stays above the keyboard. */
+function Body({ scrollRef, children }: { scrollRef?: React.Ref<Animated.ScrollView>; children: React.ReactNode }) {
+  const own = useRef<Animated.ScrollView | null>(null);
+  const box = useRef<View | null>(null);
+  const y = useSharedValue(0);
+  const [contentH, setContentH] = useState(0);
+  const [viewH, setViewH] = useState(0);
+  const ref = useCallback((node: Animated.ScrollView | null) => {
+    own.current = node;
+    if (typeof scrollRef === 'function') scrollRef(node);
+    else if (scrollRef) (scrollRef as React.MutableRefObject<Animated.ScrollView | null>).current = node;
+  }, [scrollRef]);
+  const offset = useCallback(() => y.value, [y]);
+  useKeepFocusVisible(own as React.RefObject<Animated.ScrollView | null>, box, offset, contentH, viewH);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    y.value = e.contentOffset.y;
+  });
+  return (
+    <View ref={box} collapsable={false} style={{ flex: 1 }}>
+      <Animated.ScrollView
+        ref={ref}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        onContentSizeChange={(_w, h) => setContentH(h)}
+        onLayout={(e) => setViewH(e.nativeEvent.layout.height)}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: SPACE.lg, paddingTop: SPACE.sm, paddingBottom: SPACE.lg, gap: SPACE.md }}
+      >
+        {children}
+      </Animated.ScrollView>
+    </View>
+  );
+}

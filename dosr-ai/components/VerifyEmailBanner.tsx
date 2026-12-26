@@ -56,7 +56,7 @@ export function VerifyEmailBanner() {
     ? `We sent a link to ${sessionEmail}. Tap it to confirm your account.`
     : knowsAddress
       ? 'Confirm your email to back up your logs and unlock Kuma.'
-      : "Your account isn't confirmed yet — your logs are only on this phone. Tap to send a new confirmation link.";
+      : 'Until then your logs are only on this phone. Tap for a new link.';
 
   // (c) has no address to resend to, so the whole banner is the affordance:
   // it routes to the screen that collects one.

@@ -18,6 +18,7 @@
 // with nothing lit, the whole hand).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
+import { QuadAway } from './quadMotion';
 import { sprung } from '../../lib/motionAnims';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -99,6 +100,7 @@ const FLIP_IN = { duration: 600, easing: Easing.bezier(0.3, 1.3, 0.5, 1) };
 /** A card number: whole, or one decimal when it has one (water in litres). */
 const num = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1));
 const TILT: Record<number, number[]> = { 1: [0], 2: [-4, 4], 3: [-6, 0, 6], 4: [-7, -2.5, 2.5, 7] };
+const FLAT = [0, 0, 0, 0]; // two by two, the cards sit straight
 
 /** Text on a part-colour fill, by contrast (E9; was by name): on Dark the same answer as before, dark
  *  ink on every part and white on Crimson (on Midnight and Light too); on Paper white on its dark part colours. */
@@ -228,11 +230,39 @@ type CardProps = {
   onTagWidth?: (w: number) => void;
 };
 
-export type CardRect = { x: number; y: number; w: number; h: number };
+/** c, r = its cell; top = the top of the Hand; grid = the Hand is two by two (Home). */
+export type CardRect = { x: number; y: number; w: number; h: number; c?: number; r?: number; top?: number; grid?: boolean };
+
+/** The cards on screen that open a logger, by key: a button elsewhere ("Log food" on Next up) opens the same card. */
+const reach = new Map<HandKey, ((then: () => void) => void)[]>(); // newest last: Your plan can sit over Home
+/** Take that card's place on screen (as a tap does), then run `then`. With no such card, just `then`. */
+export function fromCard(key: HandKey, then: () => void) {
+  const go = reach.get(key)?.at(-1);
+  if (go) go(then);
+  else then();
+}
 
 function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, intro, onTagWidth }: CardProps) {
   const lit = litTag != null;
   const selfRef = useRef<View | null>(null);
+  const place = useRef<(then: () => void) => void>((then) => then());
+  place.current = (then) => {
+    const node = selfRef.current;
+    if (!node || !onPlayRect) return then();
+    node.measureInWindow((x, y, mw, mh) => {
+      onPlayRect(part.key, { x, y, w: mw || w, h: mh || h });
+      then();
+    });
+  };
+  const reachable = !!onPlayRect;
+  useEffect(() => {
+    if (!reachable) return;
+    const go = (then: () => void) => place.current(then);
+    reach.set(part.key, [...(reach.get(part.key) ?? []), go]);
+    return () => {
+      reach.set(part.key, (reach.get(part.key) ?? []).filter((x) => x !== go));
+    };
+  }, [reachable, part.key]);
   const { colors } = useTheme();
   const done = part.goal > 0 && (part.done ?? part.n >= part.goal);
   const near = !done && part.pips > 1 && part.filled === part.pips - 1;
@@ -386,12 +416,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         disabled={still}
         onPress={() => {
           haptic('light');
-          const node = selfRef.current;
-          if (node && onPlayRect) node.measureInWindow((x, y, mw, mh) => {
-            onPlayRect(part.key, { x, y, w: mw || w, h: mh || h });
-            part.onTap();
-          });
-          else part.onTap();
+          place.current(part.onTap);
         }}
         onLongPress={() => {
           haptic('medium');
@@ -528,13 +553,15 @@ type TodayHandProps = {
   /** Onboarding's questions (C197): each card turns face up the moment its answer is in, with Home's
    *  flip and shine, and all four shine when the last one lands. No deal and no "Royal hand" banner. */
   intro?: boolean;
+  /** Two by two, the cards you log from (Home, Your plan). Without it: one row (onboarding's questions, the paywall). */
+  grid?: boolean;
   /** Home hands this in to re-measure the tour's 'home:lit' hole on scroll and per step. */
   litMeasure?: React.MutableRefObject<(() => void) | null>;
 };
 
 export type HandLit = { key: HandKey; tag: string; quietOthers: boolean };
 
-export function TodayHand({ parts, day, active = null, pulse = null, sealed = [], onPlayRect, lit = null, still = false, intro = false, litMeasure }: TodayHandProps) {
+export function TodayHand({ parts, day, active = null, pulse = null, sealed = [], onPlayRect, lit = null, still = false, intro = false, litMeasure, grid = false }: TodayHandProps) {
   const { colors, accentKey } = useTheme();
   const focused = useIsFocused();
   const calm = useCalmMotion();
@@ -574,10 +601,13 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
   }));
 
   const n = cards.length;
-  const w = width ? Math.min(112, Math.floor((Math.min(width, 360) - (n - 1) * SPACE.sm) / n)) : 0;
+  const gap = grid ? SPACE.lg : SPACE.sm;
+  const w = !width ? 0 : grid ? Math.min(132, Math.floor((width - gap) / 2)) : Math.min(112, Math.floor((Math.min(width, 360) - (n - 1) * gap) / n));
   const h = Math.round(w * 1.5);
-  const tilts = TILT[n] ?? TILT[4];
+  const tilts = grid ? FLAT : TILT[n] ?? TILT[4];
   const litIndex = lit ? cards.findIndex((p) => p.key === lit.key) : -1;
+  // Two by two, a lit card in the bottom row needs room for its tag, clear of the label on the card above.
+  const rowGap = grid && litIndex >= 2 ? gap + SPACE.xl : gap;
   const litTilt = litIndex >= 0 ? tilts[litIndex] : 0;
   const padTop = litIndex >= 0 ? LIT_HEADROOM : SPACE.lg;
 
@@ -593,7 +623,22 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
       return;
     }
     row.measureInWindow((x, y, rw) => {
-      const total = n * w + (n - 1) * SPACE.sm;
+      if (grid) {
+        // Two by two: the hole is that card's own cell, or the whole block when nothing is lit.
+        const cols = Math.min(2, n);
+        const rows = Math.ceil(n / 2);
+        const gridW = cols * w + (cols - 1) * gap;
+        if (litIndex < 0) {
+          registerTourTarget('home:lit', { x: x + (rw - gridW) / 2 - SPACE.sm, y: y + padTop - SPACE.sm, width: gridW + 2 * SPACE.sm, height: rows * h + (rows - 1) * rowGap + 2 * SPACE.sm, radius: RADIUS.lg });
+          return;
+        }
+        const row0 = Math.floor(litIndex / 2);
+        const alone = n % 2 === 1 && litIndex === n - 1;
+        const cx = alone ? x + (rw - w) / 2 : x + (rw - gridW) / 2 + (litIndex % 2) * (w + gap);
+        registerTourTarget('home:lit', litFootprint(cx, y + padTop + row0 * (h + rowGap), w, h, 0, tagW.current, Math.max(8, Math.round(w * 0.12))));
+        return;
+      }
+      const total = n * w + (n - 1) * gap;
       if (litIndex < 0) {
         // Nothing lit (after week 1, "Retake tutorial"): the hole wraps the whole hand. The fan
         // tilts and drops the outer cards a little, so the rect takes the tallest tilt's drop.
@@ -601,10 +646,10 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
         registerTourTarget('home:lit', { x: x + (rw - total) / 2 - SPACE.xs, y: y + padTop - SPACE.xs, width: total + SPACE.sm, height: h + drop + SPACE.sm, radius: RADIUS.md });
         return;
       }
-      const left = x + (rw - total) / 2 + litIndex * (w + SPACE.sm);
+      const left = x + (rw - total) / 2 + litIndex * (w + gap);
       registerTourTarget('home:lit', litFootprint(left, y + padTop, w, h, litTilt, tagW.current, Math.max(8, Math.round(w * 0.12))));
     });
-  }, [litIndex, litTilt, w, h, n, padTop, tilts]);
+  }, [litIndex, litTilt, w, h, n, padTop, tilts, grid, gap, rowGap]);
   useEffect(() => {
     if (!litMeasure) return;
     litMeasure.current = measureLit;
@@ -626,6 +671,8 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
     [litMeasure, measureLit],
   );
 
+  // A card's own cell, and the top of the block: the open card starts there, whichever one was tapped.
+  const cellRect = (rect: CardRect, i: number): CardRect => (grid ? { ...rect, grid, c: i % 2, r: Math.floor(i / 2), top: rect.y - Math.floor(i / 2) * (h + rowGap) } : rect);
   if (!cards.length) return null;
 
   return (
@@ -634,33 +681,36 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
         ref={rowRef}
         collapsable={false}
         onLayout={litMeasure ? measureLit : undefined}
-        style={{ flexDirection: 'row', justifyContent: 'center', gap: SPACE.sm, paddingTop: padTop, paddingBottom: SPACE.sm, minHeight: h + 20 }}
+        style={{ flexDirection: 'row', justifyContent: 'center', gap, paddingTop: padTop, paddingBottom: SPACE.sm, minHeight: h + 20, ...(grid ? { flexWrap: 'wrap', rowGap } : null) }}
       >
         {w > 0 &&
-          cards.map((p, i) => (
-            <HandCard
-              key={p.key}
-              part={p}
-              color={palette[p.key]}
-              w={w}
-              h={h}
-              tilt={tilts[i]}
-              index={i}
-              royal={royal}
-              royalWave={wave}
-              focused={focused}
-              calm={calm}
-              playing={active === p.key}
-              dimmed={active != null && active !== p.key}
-              pulseN={pulse?.key === p.key ? pulse.n : 0}
-              onPlayRect={onPlayRect}
-              litTag={i === litIndex && lit ? lit.tag : null}
-              quiet={!!lit?.quietOthers && litIndex >= 0 && i !== litIndex}
-              still={still || intro}
-              intro={intro}
-              onTagWidth={i === litIndex ? onTagWidth : undefined}
-            />
-          ))}
+          cards.map((p, i) => {
+            const el = (
+              <HandCard
+                key={p.key}
+                part={p}
+                color={palette[p.key]}
+                w={w}
+                h={h}
+                tilt={tilts[i]}
+                index={i}
+                royal={royal}
+                royalWave={wave}
+                focused={focused}
+                calm={calm}
+                playing={active === p.key}
+                dimmed={active != null && active !== p.key}
+                pulseN={pulse?.key === p.key ? pulse.n : 0}
+                onPlayRect={onPlayRect && ((key, rect) => onPlayRect(key, cellRect(rect, i)))}
+                litTag={i === litIndex && lit ? lit.tag : null}
+                quiet={!!lit?.quietOthers && litIndex >= 0 && i !== litIndex}
+                still={still || intro}
+                intro={intro}
+                onTagWidth={i === litIndex ? onTagWidth : undefined}
+              />
+            );
+            return grid ? <QuadAway key={p.key} k={p.key} c={i % 2} r={Math.floor(i / 2)}>{el}</QuadAway> : el;
+          })}
       </View>
       <Animated.View pointerEvents="none" style={[{ alignItems: 'center', height: royal && !intro ? 44 : 0, justifyContent: 'center' }, bannerStyle]}>
         {royal && !intro && (
@@ -725,14 +775,14 @@ function DueWord({ word, color, size }: { word: string; color: string; size: num
 export type PlayedPour = { level: SharedValue<number>; amp: SharedValue<number>; goalOz: number; units: 'oz' | 'ml' };
 
 /** The card you played, drawn inside a sheet's layer at its spot in the hand, risen and lit above the shade. */
-export function PlayedCard({ part, rect, pour }: { part: HandPart; rect: CardRect; pour?: PlayedPour }) {
+export function PlayedCard({ part, rect, pour, still }: { part: HandPart; rect: CardRect; pour?: PlayedPour; /** As it sits in the Hand, no lift. */ still?: boolean }) {
   const { colors, accentKey } = useTheme();
   const calm = useCalmMotion();
   const color = handColors(accentKey)[part.key];
   const rise = useSharedValue(0);
   useEffect(() => {
-    rise.value = withSpring(1, MOTION.character.handRise);
-  }, [rise]);
+    if (!still) rise.value = withSpring(1, MOTION.character.handRise);
+  }, [rise, still]);
   const style = useAnimatedStyle(() => ({
     transform: [{ translateY: -18 * rise.value }, { scale: 1 + 0.08 * rise.value }],
   }));

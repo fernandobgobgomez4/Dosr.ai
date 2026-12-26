@@ -70,6 +70,8 @@ export type NutritionPlan = {
   meals: PlanMeal[];
   /** When you train. Pre/post-workout meals follow it; on a rest day they turn off. Unset = they always run at their own time. */
   training?: Training;
+  /** Your usual, set by hand per plan meal (Quick log). Here, not in a key of its own, so it syncs with the plan. */
+  usuals?: Record<string, { foodId: string; servings: number }[]>;
 };
 
 /** days: 0 = Sunday … 6 = Saturday. time: HH:MM the session usually starts. */
@@ -581,7 +583,8 @@ export function useNutrition(dateArg?: string) {
   /** Save the plan and write its day targets to the synced goals, so the coach and the cloud see them. */
   const savePlan = useCallback(
     (next: NutritionPlan, own?: Pick<Goals, 'cal' | 'p' | 'c' | 'f'>) => {
-      setPlan(next);
+      // A usual set in Quick log stays, whoever rebuilt the plan.
+      setPlan((p) => (next.usuals || !p.usuals ? next : { ...next, usuals: p.usuals }));
       // A plan saved with no goal weight means none (E23): drop the onboarding copy so it isn't shown again.
       if (next.goalWeightKg == null && profileGoal != null) setProfile((p) => ({ ...p, goalWeightKg: null }));
       const t = own ?? dayTargets(next, demographics, nutritionGoals);
@@ -592,10 +595,17 @@ export function useNutrition(dateArg?: string) {
     [setPlan, setNutritionGoals, demographics, nutritionGoals, setFoodPlanBuilt, profileGoal, setProfile],
   );
 
+  /** Quick log's "Your usual" for one plan meal. Only the plan's own field: targets don't move. */
+  const saveUsual = useCallback(
+    (meal: string, items: { foodId: string; servings: number }[]) => setPlan((p) => ({ ...p, usuals: { ...p.usuals, [meal]: items } })),
+    [setPlan],
+  );
+
   return {
     date,
     isToday,
     plan,
+    saveUsual,
     /** The saved plan has loaded (until then `meals` are the default plan's). */
     planReady,
     savePlan,

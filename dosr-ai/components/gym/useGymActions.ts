@@ -51,7 +51,8 @@ type LastDone = {
 };
 let lastDone: LastDone | null = null;
 /** The planner's reps stepper tops out here (E19). */
-const REPS_MAX = 30;
+export const REPS_MAX = 100;
+export const SETS_MAX = 20;
 
 export const UNDO_SET_MS = 5000;
 export const canUndoSet = () => !!lastDone && Date.now() - lastDone.at < UNDO_SET_MS && gymState().workout?.id === lastDone.workoutId;
@@ -434,7 +435,7 @@ export function useGymActions() {
         const list = liftsFor(cur, day);
         const at = id ? list.findIndex((p) => p.exerciseId === id) : index;
         if (at < 0) return cur;
-        const sets = Math.max(1, Math.min(8, list[at].sets + delta));
+        const sets = Math.max(1, Math.min(SETS_MAX, list[at].sets + delta));
         return { ...cur, lifts: { ...cur.lifts, [day]: list.map((p, k) => (k === at ? { ...p, sets } : p)) }, updatedAt: new Date().toISOString() };
       });
     },
@@ -488,7 +489,7 @@ export function useGymActions() {
         id = L.exerciseId;
         if (what === 'sets') {
           const done = L.sets.filter((x) => x.done).length;
-          const n = Math.max(done + 1, 1, Math.min(8, value));
+          const n = Math.max(done + 1, 1, Math.min(SETS_MAX, value));
           planValue = n;
           if (n !== L.sets.length) {
             updateWorkout((cur) => ({
@@ -515,7 +516,7 @@ export function useGymActions() {
         const list = liftsFor(cur, day);
         const at = id ? list.findIndex((p) => p.exerciseId === id) : index;
         if (at < 0) return cur;
-        const v = what === 'sets' ? Math.max(1, Math.min(8, planValue)) : Math.max(1, Math.min(REPS_MAX, planValue));
+        const v = what === 'sets' ? Math.max(1, Math.min(SETS_MAX, planValue)) : Math.max(1, Math.min(REPS_MAX, planValue));
         if (v === list[at][what]) return cur;
         return { ...cur, lifts: { ...cur.lifts, [day]: list.map((p, k) => (k === at ? { ...p, [what]: v } : p)) }, updatedAt: new Date().toISOString() };
       });

@@ -3,23 +3,26 @@
 // recent compounds up top, the dose as last time, and the injection site built
 // in — a small body map beside a short ranked list, already on the next site in
 // the rotation. A normal log is open, glance, save.
+import { QuadCard } from './home/QuadCard';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { Ask, CompoundAbout, CompoundTile } from './home/DoseQuad';
+import { COMMON_COMPOUNDS } from '../lib/compoundPlain';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
   Keyboard,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { Pressable } from './Pressable';
-import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from './SheetDrag';
-import { KeyboardRoom, SheetKeyboard } from './SheetKeyboard';
-import { PartScope, useNeutralTheme, useTheme } from '../lib/ThemeContext';
+import { PartScope, useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
-import { fonts, RADIUS, SIZE, SHEET_FOOT, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
-import { LIBRARY, CATEGORIES, ROUTES, type Compound } from '../lib/compounds';
+import { MOTION } from '../lib/motion';
+import { fonts, mixColor, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../lib/theme';
+import { LIBRARY, ROUTES, type Compound } from '../lib/compounds';
 import { useRouter } from 'expo-router';
 import { goTab } from '../lib/navigation';
 import { useVials } from '../lib/useVials';
@@ -153,7 +156,6 @@ function LogModalInner({
   above?: React.ReactNode;
 }) {
   useSheetView('log_dose');
-  const neutral = useNeutralTheme(); // a unit pick is chrome: the user's accent, not the dose colour (E20)
   const { colors } = useTheme();
   const onAccent = useOnAccent();
   const router = useRouter();
@@ -228,9 +230,10 @@ function LogModalInner({
   const { streak, streakWith } = useStreak();
   const [extended, setExtended] = useState(false);
   const [screen, setScreen] = useState<'form' | 'compounds' | 'map'>('form');
-  const formShown = screen === 'form';
-  // The form's last height on screen, so it keeps the same scroll frame while hidden.
-  const [formH, setFormH] = useState<number | undefined>(undefined);
+  const [more, setMore] = useState(false);
+  const [mapH, setMapH] = useState(226);
+  const [mapOn, setMapOn] = useState(false); // the map is the heavy part: it draws once the card has landed
+  useEffect(() => { const t = setTimeout(() => setMapOn(true), 330); return () => clearTimeout(t); }, []);
   const [search, setSearch] = useState('');
   const [routeOpen, setRouteOpen] = useState(false);
   const [whenOpen, setWhenOpen] = useState(false);
@@ -298,6 +301,18 @@ function LogModalInner({
   }, [rotation, siteLogs, routeSites, statuses, f.peptide, f.route, ranked]);
   const siteId = !takesSite ? undefined : siteTouched ? f.siteId : next?.id;
   const site = siteId ? INJECTION_SITES.find((s) => s.id === siteId) : undefined;
+  // Two spots on the small body: the suggested one (a "?") and the last one they used on that side.
+  const spots = useMemo(() => {
+    const at = (id: string) => statuses[id]?.last?.date ?? '';
+    const used = routeSites.filter((x) => at(x.id) && x.id !== next?.id && (!next || x.view === next.view)).sort((x, y) => at(y.id).localeCompare(at(x.id)))[0];
+    const ask = next ? routeSites.find((x) => x.id === next.id) : undefined;
+    const picked = siteTouched && f.siteId ? routeSites.find((x) => x.id === f.siteId) : undefined;
+    // A spot picked on the full map replaces the used one.
+    const other = picked && picked.id !== ask?.id ? picked : used;
+    return { ask: ask && (!picked || picked.view === ask.view) ? ask : undefined, other };
+  }, [routeSites, statuses, next, siteTouched, f.siteId]);
+  const [unitOpen, setUnitOpen] = useState(false);
+  const [about, setAbout] = useState(false); // "What is it?"
   // Only an injection draws from a vial.
   const fromVial = takesSite && f.peptide ? nextVial(vials, f.peptide) : undefined;
   // How many of the vial's doses this amount is (C8 #12): 500 mcg from a 250 mcg vial takes 2.
@@ -374,6 +389,14 @@ function LogModalInner({
     if (f.peptide && !out.some((o) => o.name === f.peptide)) out.unshift({ name: f.peptide, sub: '' }); // the outline already says it's picked (L2 D5)
     return out;
   }, [lastDoses, stackPicks, f.peptide]);
+
+  // On the card: the compound it opened on first, then the rest, in an order that doesn't move under a tap.
+  const lead = useRef((parsedPrefill as { peptide?: string }).peptide ?? '');
+  const [picksW, setPicksW] = useState(0);
+  const shownPicks = useMemo(() => {
+    const first = quickPicks.find((q) => q.name === lead.current) ?? quickPicks.find((q) => q.name === f.peptide && !lastDoses.has(q.name) && !stackPicks.some((s) => s.compound === q.name));
+    return first ? [first, ...quickPicks.filter((q) => q !== first)] : quickPicks;
+  }, [quickPicks, f.peptide, lastDoses, stackPicks]);
 
   /** Pick a compound: the dose as last time, else as set in a stack. */
   const pickCompound = (name: string) => {
@@ -506,8 +529,6 @@ function LogModalInner({
 
   // Closing just closes: a dose log is a few taps, so no "Discard?" prompt
   // (11-08, his call). A sub-screen (site picker) steps back to the form first.
-  // Swiping the sheet down closes it outright, from any screen (Alex 1.0.5).
-  const drag = useSheetDrag(closeNow);
   const requestClose = () => {
     if (screen !== 'form') {
       setScreen('form');
@@ -519,12 +540,6 @@ function LogModalInner({
   const whenDay = parseLocalDate(f.date);
   const whenLabel =
     f.date === today ? 'Now' : whenDay.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  // Today needs no subtitle: the When chip already says "Now · 9:41 AM" (L2 D1). Only a back-dated dose says so.
-  const subtitle = f.date === today ? '' : `Back-dated · ${whenDay.toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  })}`;
   const time12 = (() => {
     const [h, m] = f.time.split(':').map(Number);
     if (isNaN(h) || isNaN(m)) return f.time;
@@ -534,143 +549,9 @@ function LogModalInner({
   const pick = mapPick ? INJECTION_SITES.find((s) => s.id === mapPick) : undefined;
   const pickStat = pick ? statuses[pick.id] : undefined;
 
-  return (
-    <Modal visible transparent animationType={above ? 'fade' : 'slide'} statusBarTranslucent={!!above} onRequestClose={requestClose}>
-      <SheetRoot>
-      {/* The keyboard lifts the sheet on iOS and Android, and the form may grow to full height (SheetKeyboard, 12-08). */}
-      <SheetKeyboard>
-        <Pressable style={[styles.backdrop, { backgroundColor: colors.scrim }]} onPress={requestClose}>
-          {above}
-          <KeyboardRoom closedMax={screen !== 'form' ? '100%' : '86%'} style={[screen !== 'form' ? styles.sheetTall : null, drag.style]}>
-          <Pressable
-            style={[
-              styles.sheet,
-              screen === 'form' && styles.sheetShrink,
-              screen !== 'form' && { flex: 1, paddingBottom: SPACE.lg },
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <SheetGrip drag={drag} color={colors.border} style={{ marginHorizontal: -16, marginTop: -12, marginBottom: SPACE.sm }} />
-
-            {screen === 'compounds' && (
-              <View style={{ flex: 1 }}>
-                <View style={styles.pickerHeader}>
-                  <Pressable
-                    onPress={() => setScreen('form')}
-                    hitSlop={8}
-                    style={[styles.pickerBack, { backgroundColor: colors.sub, borderColor: colors.border }]}
-                  >
-                    <Icon name="chevL" size={18} color={colors.mutedHi} />
-                  </Pressable>
-                  <FocusBox
-                    style={[styles.searchBox, { backgroundColor: colors.bg, borderColor: colors.border }]}
-                  >
-                    <Icon name="search" size={16} color={colors.mutedHi} />
-                    <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                      maxLength={80}
-                      autoFocus
-                      value={search}
-                      onChangeText={setSearch}
-                      placeholder="Search compounds…"
-                      placeholderTextColor={colors.muted}
-                      style={[styles.searchInput, { color: colors.white }]}
-                    />
-                    {!!search && (
-                      <Pressable onPress={() => setSearch('')} hitSlop={8}>
-                        <Icon name="x" size={14} color={colors.muted} />
-                      </Pressable>
-                    )}
-                  </FocusBox>
-                </View>
-                <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: SPACE.md }}>
-                {!search && stackPicks.length > 0 && (
-                  <>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sectionLabel, { color: colors.mutedHi }]}>From your stacks</Text>
-                    {stackPicks.map((it, i) => (
-                      <Pressable
-                        key={`${it.stackName}-${it.compound}-${i}`}
-                        onPress={() => pickCompound(it.compound)}
-                        style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
-                      >
-                        <View style={[styles.dot, { backgroundColor: colors.em }]} />
-                        <View style={{ flex: 1 }}>
-                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowName, { color: colors.white }]}>{it.compound}</Text>
-                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowMeta, { color: colors.mutedHi }]}>{it.stackName}</Text>
-                        </View>
-                        {!!it.dose && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowDose, { color: colors.em }]}>{it.dose}</Text>}
-                      </Pressable>
-                    ))}
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.sectionLabel, { color: colors.mutedHi }]}>Full library</Text>
-                  </>
-                )}
-                {filtered.map((c: any) => {
-                  const meta = CATEGORIES.find((cat) => cat.id === c.cat);
-                  const dot = c.custom ? colors.violet : meta?.c || colors.muted;
-                  return (
-                    <Pressable
-                      key={c.id}
-                      onPress={() => pickCompound(c.name)}
-                      style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
-                    >
-                      <View style={[styles.dot, { backgroundColor: dot }]} />
-                      <View style={{ flex: 1 }}>
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowName, { color: colors.white }]}>{c.name}</Text>
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowMeta, { color: colors.mutedHi }]}>
-                          {/* Empty parts are dropped, so a custom compound never shows "Other ·  · mg" (E14). */}
-                          {[meta?.l || c.cat, c.cls, c.unit].filter(Boolean).join(' · ')}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-                {filtered.length === 0 && (
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.empty, { color: colors.muted }]}>
-                    No compounds match &quot;{search}&quot;
-                  </Text>
-                )}
-                {filtered.length === 0 && !!search.trim() && !inFlow && (
-                  <Pressable
-                    onPress={addAsOwn}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Add ${search.trim()} as your own compound`}
-                    style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
-                  >
-                    <Icon name="plus" size={16} color={colors.violet} strokeWidth={2.6} />
-                    <View style={{ flex: 1 }}>
-                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.rowName, { color: colors.white }]}>Add as your own compound</Text>
-                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.rowMeta, { color: colors.mutedHi }]}>{search.trim()}</Text>
-                    </View>
-                    <Icon name="chevR" size={14} color={colors.mutedHi} />
-                  </Pressable>
-                )}
-                {!search.trim() && filtered.length < allCompounds.length ? (
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.empty, { color: colors.muted }]}>
-                    Search to see all {allCompounds.length} compounds
-                  </Text>
-                ) : null}
-              </ScrollView>
-            </View>
-          )}
-          {screen === 'map' && (
-            // ── Full body map: tap a dot, see its last use, use it ──────────────
+  // The full body map: tap a dot, see its last use, use it.
+  const mapView = (
             <View style={{ flex: 1 }}>
-              <View style={styles.pickerHeader}>
-                <Pressable
-                  onPress={() => setScreen('form')}
-                  hitSlop={8}
-                  style={[styles.pickerBack, { backgroundColor: colors.sub, borderColor: colors.border }]}
-                >
-                  <Icon name="chevL" size={18} color={colors.mutedHi} />
-                </Pressable>
-                <View style={{ flex: 1 }}>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Pick a site</Text>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.subtitle, { color: colors.mutedHi }]}>
-                    {f.route}
-                    {f.peptide ? ` · ${f.peptide}` : ''}
-                  </Text>
-                </View>
-              </View>
               <Seg value={fullView} onChange={setFullView} />
               <View style={[styles.bigMap, { backgroundColor: colors.bg, borderColor: colors.border }]}>
                 <BodyMap
@@ -719,24 +600,9 @@ function LogModalInner({
                   Tap a dot to see when you last used it.
                 </Text>
               )}
-              <View style={{ flex: 1 }} />
-              {/* The kit button, like the sheet's own Save (L2 D14): one sheet, one button. */}
-              <Btn
-                kind="primary"
-                size="xl"
-                lines={1}
-                style={{ marginTop: SPACE.lg }}
-                disabled={!mapPick}
-                onPress={() => {
-                  if (!mapPick) return;
-                  chooseSite(mapPick);
-                  setScreen('form');
-                }}
-                label={mapPick ? 'Use this site' : 'Pick a spot on the map'}
-              />
             </View>
-          )}
-          {done ? (
+  );
+  const doneView = (
             <View style={styles.doneWrap}>
               <View style={styles.confetti} pointerEvents="none">
                 <Sparkles count={20} duration={1800} colors={[colors.em, colors.emHi, colors.amber, colors.cyan]} />
@@ -771,33 +637,10 @@ function LogModalInner({
                 </View>
               ) : null}
             </View>
-          ) : (
-            // The form stays mounted while the compound search or the full body map shows (remount
-            // audit #2): unmounting it dropped its scroll, so after "Full body map" → "Use this site"
-            // the form came back at the top with the picked site out of view. Hidden, it keeps its last
-            // laid-out size (not display: 'none', which zeroes the scroll's size and clamps its offset).
-            <View
-              onLayout={formShown ? (e) => setFormH(e.nativeEvent.layout.height) : undefined}
-              pointerEvents={formShown ? 'auto' : 'none'}
-              accessibilityElementsHidden={!formShown}
-              importantForAccessibility={formShown ? 'auto' : 'no-hide-descendants'}
-              style={formShown ? styles.formShown : [styles.formHidden, { height: formH }]}
-            >
-            <SheetScroll drag={drag} keyboardShouldPersistTaps="handled" style={{ maxHeight: 620 }}>
-              <View style={styles.header}>
-                <View>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.title, { color: colors.white }]}>Log Dose</Text>
-                  {!!subtitle && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.subtitle, { color: colors.mutedHi }]}>{subtitle}</Text>}
-                </View>
-                <Pressable
-                  onPress={requestClose}
-                  hitSlop={6}
-                  style={[styles.closeX, { backgroundColor: colors.sub, borderColor: colors.border }]}
-                >
-                  <Icon name="x" size={14} color={colors.muted} />
-                </Pressable>
-              </View>
-
+  );
+  // Everything else a dose can carry (route, time, note, vial math), behind the card's title.
+  const moreView = (
+    <View>
               {presetTiles.length > 0 && (
                 <View style={styles.presetGrid}>
                   {presetTiles.map((t) => {
@@ -825,95 +668,6 @@ function LogModalInner({
                   })}
                 </View>
               )}
-
-              {/* Compound — recent and stack picks, Search for the rest.
-                  Wraps, never scrolls sideways ("annoying and buggy", 11-03). */}
-              <View style={[styles.chips, styles.chipsWrap]}>
-                {quickPicks.map((q) => {
-                  const on = f.peptide === q.name;
-                  return (
-                    <Pressable
-                      key={q.name}
-                      onPress={() => pickCompound(q.name)}
-                      style={[
-                        styles.chip,
-                        styles.chipFill,
-                        { backgroundColor: on ? colors.emDim : colors.card, borderColor: on ? colors.em : colors.border },
-                      ]}
-                    >
-                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipName, { color: on ? colors.white : colors.text }]} numberOfLines={1}>
-                        {q.name}
-                      </Text>
-                      {!!q.sub && <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipSub, { color: colors.mutedHi }]}>{q.sub}</Text>}
-                    </Pressable>
-                  );
-                })}
-                <Pressable
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    setScreen('compounds');
-                  }}
-                  style={[styles.chip, styles.chipSearch, styles.chipFill, { backgroundColor: colors.card, borderColor: colors.border }]}
-                >
-                  <Icon name="search" size={13} color={colors.mutedHi} />
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.chipName, { color: colors.text }]}>
-                    {quickPicks.length ? 'Search' : 'Pick a compound'}
-                  </Text>
-                </Pressable>
-              </View>
-
-              {/* Dose amount + unit */}
-              <View style={styles.doseRow}>
-                <View style={[styles.doseField, { backgroundColor: colors.bg, borderColor: doseLocked ? colors.emLine : colors.border }]}>
-                  {doseLocked && (
-                    <Pressable
-                      onPress={() => {
-                        haptic('light');
-                        setDoseLocked(false);
-                        setDoseHint('change it once');
-                      }}
-                      accessibilityLabel="Dose locked from your vial. Tap to change it once."
-                      style={styles.lockOverlay}
-                      feel="none"
-                    >
-                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doseInput, { color: colors.white }]}>{f.amount}</Text>
-                      <Icon name="lock" size={14} color={colors.em} />
-                    </Pressable>
-                  )}
-                  <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP}
-                    editable={!doseLocked}
-                    maxLength={8}
-                    value={f.amount}
-                    onChangeText={(v) => {
-                      setDoseHint('');
-                      // A typed comma is the decimal point ("0,25" = 0.25), saved as a dot.
-                      set('amount')(commaToDot(v));
-                    }}
-                    placeholder="0"
-                    placeholderTextColor={colors.muted}
-                    keyboardType="decimal-pad"
-                    style={[styles.doseInput, { color: colors.white }]}
-                  />
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.doseHint, { color: colors.mutedHi }]}>
-                    {doseLocked ? 'Dose' /* the lock icon and the vial line say where it comes from */ : `Dose${doseHint ? ` · ${doseHint}` : ''}`}
-                  </Text>
-                </View>
-                <View style={[styles.unitGroup, { backgroundColor: colors.bg, borderColor: colors.border }]}>
-                  {UNITS.map((u) => {
-                    const active = f.unit === u;
-                    return (
-                      <Pressable
-                        key={u}
-                        onPress={() => !doseLocked && setF((p) => ({ ...p, unit: u }))}
-                        hitSlop={4}
-                        style={[styles.unitPill, active && { backgroundColor: neutral.colors.em }]}
-                      >
-                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.unitText, { color: active ? inkOn(neutral.colors.em) : colors.mutedHi }]}>{u}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
 
               {/* The calculator's other door (the first is the More wheel):
                   the moment you need it is mid-log, wondering what to draw.
@@ -1101,81 +855,177 @@ function LogModalInner({
 
               {/* The Dose home's next lesson, last and quiet (Learn families B, 12-05) */}
               <FamilyLessonRow family="dose" onLeave={closeNow} style={{ marginTop: SPACE.md }} />
-            </SheetScroll>
-            {/* Save pinned under the scroll, like the lite loggers' footer (C1 #6): always in
-                reach, and above the keyboard (the sheet shrinks, the scroll gives way). */}
-            <View style={styles.footer}>
-              <Btn
-                kind="primary"
-                size="xl"
-                lines={1}
-                onPress={save}
-                disabled={!canSave}
-                left={canSave ? <Icon name="check" size={15} color={onAccent} strokeWidth={3} /> : undefined}
-                label={!f.peptide ? 'Pick a compound first' : !amountOk ? 'Enter a dose' : site ? `Save dose · ${shortName(site)}` : 'Save dose'}
-              />
+    </View>
+  );
+  // The body is a close-up on the two spots (both always in the window), not a small whole figure.
+  const gapY = spots.ask && spots.other ? Math.abs(spots.ask.y - spots.other.y) : 0;
+  const bodyH = Math.max(230, Math.min(440, gapY > 0 ? ((mapH - 80) * 200) / gapY : 440));
+  const spotY = ((spots.ask && spots.other ? (spots.ask.y + spots.other.y) / 2 : (spots.ask ?? spots.other)?.y) ?? 80) * (bodyH / 200);
+  const bodyTop = bodyH <= mapH ? (mapH - bodyH) / 2 : -Math.max(0, Math.min(bodyH - mapH, spotY - mapH / 2));
+  if (!done && screen !== 'map') {
+    const of = (name: string) => allCompounds.find((x) => x.name === name) ?? ({ name, cat: '', cls: '', route: 'SubQ', custom: true } as unknown as Compound);
+    const picking = screen === 'compounds' || (!f.peptide && !quickPicks.length);
+    if (picking) {
+      // What are you logging? Vials to tap, the search under your thumb, the whole Library behind it.
+      const mine = quickPicks.map((q) => q.name);
+      // Yours first, all of them (your own compounds too), then the common ones up to eight.
+      const yours = [...new Set([...mine, ...customCompounds.map((c) => c.name)])];
+      const tiles = [...yours, ...COMMON_COMPOUNDS.filter((n) => !yours.includes(n))].slice(0, Math.max(8, yours.length));
+      return (
+        <QuadCard card="dose" onLeave={closeNow} title="What did you take?" onClose={requestClose} above={above}>
+          <FocusBox style={[styles.searchBox, { flex: 0, minHeight: 48, borderRadius: RADIUS.lg, backgroundColor: colors.bg, borderColor: colors.border }]}>
+            <Icon name="search" size={16} color={colors.mutedHi} />
+            <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP} maxLength={80} value={search} onChangeText={setSearch} placeholder={`Search ${allCompounds.length} compounds`} placeholderTextColor={colors.muted} style={[styles.searchInput, { color: colors.ink }]} />
+            {search ? <Pressable onPress={() => setSearch('')} accessibilityLabel="Clear search" hitSlop={12}><Icon name="x" size={14} color={colors.mutedHi} /></Pressable> : null}
+          </FocusBox>
+          {search.trim() ? (
+            <View style={{ gap: SPACE.sm }}>
+              {filtered.slice(0, 12).map((x) => <View key={x.id} style={{ flexDirection: 'row' }}><CompoundTile c={x as Compound} vial={nextVial(vials, x.name)} onPress={() => pickCompound(x.name)} /></View>)}
+              {!filtered.length && !inFlow ? <Btn label={`Add "${search.trim()}"`} size="md" onPress={addAsOwn} left={<Icon name="plus" size={14} color={colors.ink} strokeWidth={2.6} />} /> : null}
             </View>
-            </View>
+          ) : (
+            tiles.flatMap((_, i) => (i % 2 ? [] : [i])).map((r) => (
+              <View key={r} style={{ flexGrow: 1, flexDirection: 'row', gap: SPACE.sm }}>
+                {tiles.slice(r, r + 2).map((n) => <CompoundTile key={n} big c={of(n)} vial={nextVial(vials, n)} on={f.peptide === n} onPress={() => pickCompound(n)} />)}
+              </View>
+            ))
           )}
-          </Pressable>
-          </KeyboardRoom>
-        </Pressable>
-      </SheetKeyboard>
-      </SheetRoot>
-    </Modal>
+        </QuadCard>
+      );
+    }
+    if (about && f.peptide) {
+      return (
+        <QuadCard card="dose" onLeave={closeNow} title={f.peptide} onClose={() => setAbout(false)} above={above} footer={<Btn kind="primary" size="xl" label="Back to my dose" onPress={() => setAbout(false)} />}>
+          <CompoundAbout c={of(f.peptide)} vial={nextVial(vials, f.peptide)} onMore={inFlow ? undefined : () => { closeNow(); setTimeout(() => goTab('/library', { compound: f.peptide }), MODAL_HANDOFF_MS); }} />
+        </QuadCard>
+      );
+    }
+    // What, how much, where. Route, time, note and vial math wait behind the title.
+    const face = mixColor(colors.cardHi, colors.em, 0.06);
+    return (
+      <QuadCard card="dose" onLeave={closeNow} title={f.date === today ? 'Dose' : `Dose · ${whenLabel}`} onTitle={() => { setUnitOpen(false); setMore((m) => !m); }} titleOpen={more} onClose={requestClose} above={above} footer={(
+        // The button always says the next step.
+        <Btn kind="primary" size="xl" lines={1} onPress={save} disabled={!canSave} left={canSave ? <Icon name="check" size={15} color={onAccent} strokeWidth={3} /> : undefined} label={!f.peptide ? 'Pick a compound' : !amountOk ? 'Type how much' : 'Log dose'} />
+      )}>
+        {more ? moreView : (
+          <>
+            <Ask q="What" right={f.peptide ? 'What is it?' : undefined} label={`What is ${f.peptide}?`} onRight={() => { haptic('light'); setAbout(true); }} />
+            <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: -SPACE.xs }}>
+{shownPicks.length <= 2 ? shownPicks.map((q) => <CompoundTile key={q.name} c={of(q.name)} vial={nextVial(vials, q.name)} on={f.peptide === q.name} onPress={() => pickCompound(q.name)} />) : (
+                // Three or more: they slide, the third one peeking so it's clear there's more.
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ gap: SPACE.sm }} onLayout={(e) => setPicksW(e.nativeEvent.layout.width)}>
+                  {picksW > 0 ? shownPicks.map((q) => <View key={q.name} style={{ width: Math.round(picksW * 0.45), flexDirection: 'row' }}><CompoundTile c={of(q.name)} vial={nextVial(vials, q.name)} on={f.peptide === q.name} onPress={() => pickCompound(q.name)} /></View>) : <View style={{ height: 68 }} />}
+                </ScrollView>
+              )}
+              <Pressable onPress={() => { setUnitOpen(false); setScreen('compounds'); }} accessibilityRole="button" accessibilityLabel="Another compound" style={{ width: 48, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderColor: colors.border }}>
+                <Icon name="plus" size={18} color={colors.text} strokeWidth={2.6} />
+              </Pressable>
+            </View>
+            <Ask q="How much" right={amountOk ? doseHint || undefined : undefined} />
+            <View style={{ zIndex: 5, marginTop: -SPACE.xs }}>
+              {unitOpen ? <Pressable feel="none" accessibilityLabel="Close units" onPress={() => setUnitOpen(false)} style={{ position: 'absolute', left: -400, right: -400, top: -900, height: 2400 }}><View /></Pressable> : null}
+              <View style={{ flexDirection: 'row', alignItems: 'stretch', height: 60, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, overflow: 'hidden' }}>
+                <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP} editable={!doseLocked} maxLength={8} value={f.amount} onFocus={() => setUnitOpen(false)} onChangeText={(v) => { setDoseHint(''); set('amount')(commaToDot(v)); }} placeholder="0" placeholderTextColor={colors.muted} keyboardType="decimal-pad" accessibilityLabel="Dose" style={{ flex: 1, minWidth: 0, fontSize: SIZE.xxl, fontFamily: fonts.mono, color: colors.ink, paddingHorizontal: SPACE.lg, paddingVertical: 0 }} />
+                {doseLocked ? <Pressable feel="none" onPress={() => { haptic('light'); setDoseLocked(false); setDoseHint('change it once'); }} accessibilityRole="button" accessibilityLabel={`${f.amount} ${f.unit}, locked from your vial. Tap to change it once`} style={StyleSheet.absoluteFill}><View /></Pressable> : null}
+                {/* Tap to open, tap again (or anywhere else) to close with nothing changed. */}
+                <Pressable disabled={doseLocked} onPress={() => { haptic('tick'); Keyboard.dismiss(); setUnitOpen((o) => !o); }} accessibilityRole="button" accessibilityLabel={`Unit, ${f.unit}. Change`} accessibilityState={{ expanded: unitOpen }} style={{ minWidth: 104, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm, paddingHorizontal: SPACE.md, borderLeftWidth: 1, borderLeftColor: colors.border, backgroundColor: unitOpen ? colors.emDim : 'transparent' }}>
+                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xl, fontFamily: fonts.bold, color: colors.em }}>{f.unit}</Text>
+                  {doseLocked ? <Icon name="lock" size={14} color={colors.mutedHi} /> : <Svg width={12} height={9} viewBox="0 0 14 10" style={{ transform: [{ rotate: unitOpen ? '180deg' : '0deg' }] }}><Path d="M1.5 1h11a1 1 0 0 1 .8 1.6l-5.5 6.8a1 1 0 0 1-1.6 0L.7 2.6A1 1 0 0 1 1.5 1z" fill={colors.em} /></Svg>}
+                </Pressable>
+              </View>
+              {unitOpen ? (
+                // Over the map, so nothing under it moves.
+                <Animated.View entering={FadeIn.duration(MOTION.duration.fast)} style={{ position: 'absolute', left: 0, right: 0, top: 64, flexDirection: 'row', gap: SPACE.xs, padding: SPACE.xs, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: colors.emLine, backgroundColor: colors.surface }}>
+                  {UNITS.map((u) => {
+                    const on = f.unit === u;
+                    return (
+                      <Pressable key={u} onPress={() => { haptic('tick'); setF((p) => ({ ...p, unit: u })); setUnitOpen(false); }} accessibilityRole="button" accessibilityLabel={u} accessibilityState={{ selected: on }} style={{ flex: 1, height: 44, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.em : 'transparent' }}>
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontFamily: fonts.bold, color: on ? inkOn(colors.em) : colors.text }}>{u}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </Animated.View>
+              ) : null}
+            </View>
+            {takesSite ? (
+              <>
+                <Ask q="Where" strong right={site ? shortName(site) : 'Pick a spot'} label={`Site: ${site ? shortName(site) : 'none'}. Open the full body map`} onRight={openFullMap} />
+                <Pressable onPress={openFullMap} accessibilityLabel="Open the full body map" feel="dim" style={{ flex: 1, minHeight: 112, marginTop: -SPACE.sm, overflow: 'hidden' }} onLayout={(e) => setMapH(e.nativeEvent.layout.height)}>
+                  <View style={{ position: 'absolute', alignSelf: 'center', top: bodyTop, height: bodyH, width: bodyH / 2 }}>
+                    {mapOn ? (
+                      <Animated.View entering={FadeIn.duration(160)} style={StyleSheet.absoluteFill}>
+                        <BodyMap view={(spots.ask ?? spots.other ?? site)?.view ?? miniView} gender={gender} sites={[spots.other, spots.ask].filter((x) => !!x)} statuses={statuses} selectedId={siteId ?? null} height={bodyH} />
+                        {[spots.other, spots.ask].map((x) => {
+                          if (!x) return null;
+                          const mate = x === spots.ask ? spots.other : spots.ask;
+                          const u = bodyH / 200;
+                          const asks = x === spots.ask && !(siteTouched && siteId === x.id);
+                          const side = mate && Math.abs(x.x - mate.x) > 6 ? (x.x < mate.x ? -1 : 1) : x.x <= 50 ? -1 : 1;
+                          // 48 square, pushed away from the other spot along the wider gap, so the two never share a tap.
+                          const dx = mate ? (x.x - mate.x) * u : 99;
+                          const dy = mate ? (x.y - mate.y) * u : 99;
+                          const near = Math.abs(dx) < 48 && Math.abs(dy) < 48;
+                          const push = (d: number) => (d > 0 ? -d / 2 : -48 - d / 2); // the box starts (or ends) half-way between them
+                          const byX = Math.abs(dx) > Math.abs(dy);
+                          const ox = near && byX ? push(dx) : -24;
+                          const oy = near && !byX ? push(dy) : -24;
+                          return (
+                            <Pressable key={x.id} onPress={() => chooseSite(x.id)} accessibilityRole="button" accessibilityLabel={`${shortName(x)}${asks ? ', suggested' : ''}`} accessibilityState={{ selected: siteId === x.id }} style={{ position: 'absolute', left: x.x * u + ox, top: x.y * u + oy, width: 48, height: 48 }}>
+                              {asks ? <Text maxFontSizeMultiplier={1} style={{ position: 'absolute', top: -oy - 15, ...(side < 0 ? { right: 48 + ox + 14 } : { left: -ox + 14 }), fontSize: SIZE.xxl, lineHeight: 30, fontFamily: fonts.extrabold, color: colors.em }}>?</Text> : <View />}
+                            </Pressable>
+                          );
+                        })}
+                      </Animated.View>
+                    ) : null}
+                  </View>
+                  {bodyH > mapH ? (
+                    <Svg pointerEvents="none" width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 10 100" style={StyleSheet.absoluteFill}>
+                      <Defs>
+                        <LinearGradient id="bodyT" x1="0" x2="0" y1="0" y2="1"><Stop offset="0" stopColor={face} stopOpacity={1} /><Stop offset="1" stopColor={face} stopOpacity={0} /></LinearGradient>
+                        <LinearGradient id="bodyB" x1="0" x2="0" y1="0" y2="1"><Stop offset="0" stopColor={face} stopOpacity={0} /><Stop offset="1" stopColor={face} stopOpacity={1} /></LinearGradient>
+                      </Defs>
+                      <Rect x={0} y={0} width={10} height={18} fill="url(#bodyT)" />
+                      <Rect x={0} y={82} width={10} height={18} fill="url(#bodyB)" />
+                    </Svg>
+                  ) : null}
+                </Pressable>
+              </>
+            ) : null}
+          </>
+        )}
+      </QuadCard>
+    );
+  }
+  if (done) return <QuadCard card="dose" onLeave={closeNow} title="Logged" onClose={requestClose} above={above}><View style={{ flex: 1, justifyContent: 'center' }}>{doneView}</View></QuadCard>;
+  return (
+    <QuadCard card="dose" onLeave={closeNow} title="Where" onClose={requestClose} above={above} footer={(
+      <Btn
+        kind="primary"
+        size="xl"
+        lines={1}
+        disabled={!mapPick}
+        onPress={() => {
+          if (!mapPick) return;
+          chooseSite(mapPick);
+          setScreen('form');
+        }}
+        label={mapPick ? 'Use this site' : 'Pick a spot on the map'}
+      />
+    )}>
+      {mapView}
+    </QuadCard>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end' }, // + colors.scrim where it renders (E9)
-  sheet: { borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderWidth: 1, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: SHEET_FOOT },
-  // Picker and map: a tall sheet so search stays pinned at the top and a long
-  // list of compounds is visible above the keyboard (SheetKeyboard lifts it
-  // clear).
-  sheetTall: { height: '88%' },
-  // The form: capped like LiteSheet (86%) and allowed to shrink, so with the keyboard up the
-  // scroll gives way and the pinned Save stays on screen above it.
-  sheetShrink: { flexShrink: 1 },
-  formShown: { flexShrink: 1 },
-  // Hidden form: out of the flow, same width as the sheet's content (inside its padding), invisible.
-  formHidden: { position: 'absolute', top: 0, left: SPACE.lg, right: SPACE.lg, opacity: 0 },
-  footer: { paddingTop: SPACE.sm },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACE.md },
-  title: { ...TYPE.sheetTitle },
-  subtitle: { fontSize: SIZE.sm, marginTop: 1, fontFamily: fonts.regular },
-  closeX: { width: 40, height: 40, borderRadius: RADIUS.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  pickerHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginBottom: SPACE.lg },
-  pickerBack: { width: 40, height: 44, borderRadius: RADIUS.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, minHeight: 44 },
   searchInput: { flex: 1, paddingVertical: SPACE.md, fontSize: SIZE.md, fontFamily: fonts.regular },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.md, marginBottom: SPACE.sm },
-  dot: { width: 7, height: 7, borderRadius: 3.5 },
-  rowName: { fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.bold },
-  rowMeta: { fontSize: SIZE.xs, marginTop: 2, fontFamily: fonts.regular },
-  rowDose: { fontSize: SIZE.sm, fontFamily: fonts.mono, fontWeight: '700' }, // a dose never shrinks: 11.5 goes up to 13
-  sectionLabel: { ...TYPE.kicker, marginTop: SPACE.sm, marginBottom: SPACE.sm },
-  empty: { padding: SPACE.xl, textAlign: 'center', fontSize: SIZE.sm, fontFamily: fonts.regular },
-  chips: { gap: SPACE.sm, paddingRight: SPACE.xs },
-  chip: { borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, minHeight: 44, justifyContent: 'center', maxWidth: 170 },
-  chipSearch: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm },
   chipName: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
   chipSub: { fontSize: SIZE.xs, marginTop: 1, fontFamily: fonts.regular },
-  doseRow: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.md },
-  doseField: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm },
-  doseInput: { fontSize: SIZE.xl, fontWeight: '700', paddingVertical: 2, fontFamily: fonts.mono, letterSpacing: -0.5 },
-  doseHint: { fontSize: SIZE.xs, fontFamily: fonts.regular },
-  unitGroup: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.xs },
-  unitPill: { borderRadius: RADIUS.sm, paddingHorizontal: SPACE.sm, justifyContent: 'center', minWidth: 30, alignItems: 'center' },
-  unitText: { fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold },
   presetGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginBottom: SPACE.md },
   // flexGrow: a lone tile (or the odd last one) fills the row, no dead half.
   presetTile: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, gap: 2 },
   presetDose: { fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, letterSpacing: -0.5 }, // a dose never shrinks
-  // A View, not the old sideways ScrollView: it needs the row itself, or the
-  // picks stack down the left edge (11-09). Tiles grow to fill each row.
-  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
-  chipFill: { flexGrow: 1, flexBasis: '30%', maxWidth: undefined },
-  lockOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: 14 /* own geometry: 14 lines the locked number up with the input's */ },
   fromVial: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md, marginTop: SPACE.md },
   vialCount: { fontSize: SIZE.md, fontWeight: '700', fontFamily: fonts.mono },
   calcLink: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, alignSelf: 'flex-start', marginTop: SPACE.md },

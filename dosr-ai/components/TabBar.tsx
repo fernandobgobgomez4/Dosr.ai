@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, usePathname } from 'expo-router';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
+import { quadAsk } from './home/quadAsk';
 import { useTheme } from '../lib/ThemeContext';
 import { haptic } from '../lib/haptics';
 import { SPACE, fonts } from '../lib/theme';
@@ -351,6 +352,7 @@ export function TabBar() {
           'home',
           () => {
             haptic('light');
+            if (activeName === 'index' && quadAsk()) return; // Home closes the open card
             if (activeName !== 'index') goTab('/');
           },
           activeName === 'index',
@@ -405,10 +407,11 @@ export function TabBar() {
               alignItems: 'center',
               justifyContent: 'flex-start',
               gap: SPACE.xs,
-              paddingTop: 2,
+              paddingTop: 0,
             }}
           >
-            <View style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}>
+            {/* Sits a little proud of the bar, so "Dial" lines up with the other four labels. */}
+            <View style={{ width: 38, height: 38, marginTop: -7 /* own geometry: the dial's lift over the bar */, alignItems: 'center', justifyContent: 'center' }}>
               {/* green glow halo (brighter while the wheel is open) */}
               <View
                 style={{

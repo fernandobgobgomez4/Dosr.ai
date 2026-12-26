@@ -45,7 +45,12 @@ const HIDE = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
  * as before. While the keyboard is up it pads its bottom by exactly the part of the keyboard that
  * covers it, and tells the sheet (useSheetKeyboard) how much room there is.
  */
-export function SheetKeyboard({ children, style, pointerEvents }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; pointerEvents?: 'box-none' | 'auto' }) {
+/** The same `gap`, for a layer drawn over an open Hand card (Add exercise), which doesn't know what it sits on. */
+export const KeyboardGap = createContext(0);
+
+export function SheetKeyboard({ children, style, pointerEvents, gap: own }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; pointerEvents?: 'box-none' | 'auto'; /** What already sits under it (Home's tab bar): the keyboard covers that first. */ gap?: number }) {
+  const around = useContext(KeyboardGap);
+  const gap = own ?? around;
   const insets = useSafeAreaInsets();
   const [kb, setKb] = useState(0);
   const [h, setH] = useState(0);
@@ -81,7 +86,7 @@ export function SheetKeyboard({ children, style, pointerEvents }: { children: Re
   // did resize took its share already (shrunk).
   const full = kb;
   const shrunk = kb && base.current ? Math.max(0, base.current - h) : 0;
-  const pad = kb ? Math.max(0, full - shrunk) : 0;
+  const pad = kb ? Math.max(0, full - shrunk - gap) : 0;
   const open = kb > 0;
   const room = open && h ? Math.max(0, h - pad - insets.top - SPACE.sm) : null;
   const value = useMemo(() => ({ open, room }), [open, room]);

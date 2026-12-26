@@ -1,19 +1,17 @@
-// Water, lite: the Home J card's sheet. A1 "One tap" (water lab, Fernando's pick 12-08, D5): the day's
-// total counting up with the pour and the pace said under it, a full-width cyan + Glass key, Cup /
-// Bottle / Other beside it as numbers (no vessel drawings, no status pill, no bar), and an Undo
-// line that rises under them for the last drink logged here. Each tap logs straight away.
-// Water wears its part colour (Cyan; Violet for a Cyan-accent user).
-import React, { useCallback } from 'react';
-import { View } from 'react-native';
+// The J card, opened: the drop filling with the day, the total under it, and a full-width + Glass key with
+// Cup / Bottle / Other beside it. Each tap logs straight away; Undo rises for the last drink logged here.
+// The pace shows only when you're behind. Water wears its part colour (Cyan; Violet for a Cyan-accent user).
+import React, { useCallback, useState } from 'react';
+import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Btn } from '../../nutrition/kit';
-import { useDrinkPress, type Pour } from '../../water/pour';
-import { OneTapKeys, PourTotal, UndoLine, useDrinksHere } from '../../water/WaterJack';
-import { LiteSheet } from '../LiteSheet';
-import { FamilyLessonRow } from '../../learn/FamilyLessonRow';
+import { PourCount, useDrinkPress, type Pour } from '../../water/pour';
+import { OneTapKeys, UndoLine, paceOf, useDrinksHere } from '../../water/WaterJack';
+import { QuadCard } from '../QuadCard';
+import { DropFaceLive } from '../HandFaces';
+import { A } from '../../nutrition/kit';
 import { haptic } from '../../../lib/haptics';
-import { SPACE } from '../../../lib/theme';
-import { fmt, useWater } from '../../../lib/water';
+import { fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../../../lib/theme';
+import { toUnit, useWater } from '../../../lib/water';
 
 /** `pour` is Home's (the played J card above the sheet fills from the same level). */
 export function WaterLite({ onClose, above, pour }: { onClose: () => void; above?: React.ReactNode; pour: Pour }) {
@@ -32,46 +30,24 @@ export function WaterLite({ onClose, above, pour }: { onClose: () => void; above
   // M2 (12-03): the level leaves as the finger lands; the drink is saved on the tap.
   const pressFor = useDrinkPress(pour, drink);
 
+  const [dropH, setDropH] = useState(0);
+  const pace = paceOf(w);
+  // The drop, the number, the keys. Pace shows only when you're behind, and never before the first drink you ever log.
+  const everDrank = w.totalOz > 0 || Object.keys(w.history).length > 0;
+  const d = Math.max(0, Math.min(230, dropH));
   return (
-    <LiteSheet
-      look="kit"
-      title="Water"
-      sub="Tap what you drank"
-      onClose={onClose}
-      above={above}
-      footer={
-        // The kit button, like Log Dose and Food (L2: one primary button across the loggers).
-        <Btn
-          kind="primary"
-          size="xl"
-          lines={1}
-          onPress={onClose}
-          label={here.added.length ? `Done · +${fmt(here.added.reduce((s, e) => s + e.oz, 0), u)}` : 'Done'}
-        />
-      }
-    >
-      <View style={{ gap: SPACE.lg }}>
-        <PourTotal w={w} pour={pour} />
-        <OneTapKeys
-          plan={w.plan}
-          press={pressFor}
-          otherLabel="Other amount ›"
-          onOther={() => {
-            onClose();
-            setTimeout(() => router.push('/more/water' as never), 300);
-          }}
-        />
-        <UndoLine
-          added={here.added}
-          units={u}
-          onUndo={(t) => {
-            haptic('light');
-            here.undo(t);
-          }}
-        />
+    <QuadCard card="water" title="Water" onClose={onClose} above={above} footer={<OneTapKeys plan={w.plan} press={pressFor} otherLabel="Other amount" onOther={() => { onClose(); setTimeout(() => router.push('/more/water' as never), 300); }} />}>
+      <View style={{ flex: 1, minHeight: 100, alignItems: 'center', justifyContent: 'center' }} onLayout={(e) => setDropH(e.nativeEvent.layout.height)}>
+        {d > 0 && <View style={{ position: 'absolute' }}><DropFaceLive width={d} height={d} level={pour.level} amp={pour.amp} goalOz={w.goalOz} color={A.water} /></View>}
       </View>
-      {/* The Water / Recover home's next lesson, last and quiet (Learn families B, 12-05) */}
-      <FamilyLessonRow family="water" onLeave={onClose} />
-    </LiteSheet>
+      <View style={{ alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SPACE.xs }}>
+          <PourCount level={pour.level} initialOz={w.totalOz} units={u} style={{ fontSize: SIZE.display, fontFamily: fonts.mono, color: A.water, letterSpacing: -2, lineHeight: 46 }} />
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.lg, fontFamily: fonts.mono, color: A.muted }}>/{toUnit(w.goalOz, u).toLocaleString()} {u}</Text>
+        </View>
+        {pace.behind && everDrank ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.bold, color: A.amber }}>{pace.lead}</Text> : null}
+      </View>
+      {here.added.length ? <UndoLine added={here.added} units={u} onUndo={(t) => { haptic('light'); here.undo(t); }} /> : null}
+    </QuadCard>
   );
 }
