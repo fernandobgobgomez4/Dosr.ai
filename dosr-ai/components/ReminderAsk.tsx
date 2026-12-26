@@ -100,6 +100,8 @@ const hhmm = (d: Date) => {
   const h = Math.floor(m / 60) % 24;
   return `${String(h).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
+/** The time the ask offers: when they logged, or 9:00 AM for a late-night or early log (9 PM to 7 AM, E2). */
+const suggested = (d: Date) => (d.getHours() >= 21 || d.getHours() < 7 ? '09:00' : hhmm(d));
 const label12 = (t: string) => {
   const [h, m] = t.split(':').map(Number);
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
@@ -185,7 +187,7 @@ export function ReminderAsk() {
     const at = takePaywallGrant();
     if (at == null || asked || enabled) return;
     pending.current = null;
-    const t = hhmm(new Date(at));
+    const t = suggested(new Date(at));
     setTime(t);
     setAsked(true);
     setEnabled(true);
@@ -201,7 +203,7 @@ export function ReminderAsk() {
       pending.current = null;
       setKind(askKindFor(planKindsRef.current));
       setWithLessons(lessonDays(planKindsRef.current, profile.openedAt, protocols, doses, gymPlan));
-      setPicked(hhmm(new Date()));
+      setPicked(suggested(new Date()));
       setOpen(true);
     }, AFTER_LOG_MS);
     return () => clearTimeout(t);

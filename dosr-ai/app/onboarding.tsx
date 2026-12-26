@@ -71,7 +71,7 @@ import {
 import { AUTO_MAX_OZ } from '../lib/waterGoal';
 import { autoGoal, fmt as fmtWater, toUnit, useWater } from '../lib/water';
 import {
-  isRestDay, isUntouched, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
+  canReseed, isRestDay, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
   type GymPlan,
 } from '../lib/gymPlan';
 import { localDateStr, parseLocalDate } from '../lib/dates';
@@ -772,7 +772,7 @@ export default function Onboarding() {
   // The save replaces the plan only when days are picked and the plan isn't one they shaped; every
   // other plan stays. A kept plan counts its days only when its days were chosen (daysChosen, the rule
   // PlanStrip, hasRestDays and the closet use): the app's own default plan is none.
-  const replacesPlan = trainingDays.length > 0 && (!localId || isUntouched(gymPlan));
+  const replacesPlan = trainingDays.length > 0 && (!localId || canReseed(gymPlan));
   const liftKept = !replacesPlan;
   // Signed out, a plan left by an earlier killed run is never carried to the account, so it isn't shown.
   const shownLiftDays = replacesPlan ? trainingDays.length : localId && gymPlan.daysChosen ? gymPlan.days.filter(Boolean).length : 0;
@@ -823,7 +823,7 @@ export default function Onboarding() {
       firstOpenAsks: true,
     }));
     // Gym Mode starts on DOSR's split for their days, unless they already have a plan they shaped.
-    if (trainingDays.length) setGymPlan((p) => (fresh || isUntouched(p) ? planFromAnswers(trainingDays, null, [], profile.level?.lift, chosenSplit) : p));
+    if (trainingDays.length) setGymPlan((p) => (fresh || canReseed(p) ? planFromAnswers(trainingDays, null, [], profile.level?.lift, chosenSplit) : p));
     // Their food targets, from the plan (replaces the 9-screen builder in onboarding, 12-05). Written
     // as the builder's savePlan does (plan + the synced goals), minus the "builder done" flag, so
     // Food still offers "Fine-tune your meals". Targets they already have are left alone.

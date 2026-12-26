@@ -150,7 +150,7 @@ export default function WaterScreen() {
             <Text style={{ fontSize: SIZE.md, ...BOLD, color: k.white }}>Today&apos;s pace</Text>
             <Text style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted, flexShrink: 1, textAlign: 'right' }}>~{toUnit(goalOz / hoursAwake, u)} {u} an hour while awake</Text>
           </View>
-          <PaceChart entries={entries.map((e) => ({ t: e.t, oz: entryOz(e, plan) }))} goalOz={goalOz} start={day.start} end={day.end} now={now} units={u} />
+          <PaceChart entries={entries.map((e) => ({ t: e.t, oz: entryOz(e, plan) }))} goalOz={goalOz} start={day.start} end={day.end} now={now} units={u} paced={w.paced} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             {/* own geometry: three labels share this row */}
             <Text style={{ fontSize: 12, ...BOLD, color: A.muted }}>Wake {shortClock(shape.wake, DEFAULT_WAKE)}</Text>
@@ -309,7 +309,7 @@ export default function WaterScreen() {
 }
 
 /** The day's pace (canvas "Today's pace"): the target staircase, drinks per hour, the running total, now. */
-function PaceChart({ entries, goalOz, start, end, now, units }: { entries: { t: number; oz: number }[]; goalOz: number; start: number; end: number; now: Date; units: 'oz' | 'ml' }) {
+function PaceChart({ entries, goalOz, start, end, now, units, paced }: { entries: { t: number; oz: number }[]; goalOz: number; start: number; end: number; now: Date; units: 'oz' | 'ml'; paced: boolean }) {
   const k = useKit();
   const W = 326, H = 110, top = 4, base = 100;
   const n = Math.max(1, Math.ceil(end - start));
@@ -365,7 +365,7 @@ function PaceChart({ entries, goalOz, start, end, now, units }: { entries: { t: 
           <SvgText x={nx} y={10.5} textAnchor="middle" fontSize={9.5} fontFamily={fonts.extrabold} fill={A.ink}>
             now
           </SvgText>
-          {short >= 2 && endPt && (
+          {paced && short >= 2 && endPt && (
             <>
               <Line x1={endPt[0]} y1={endPt[1]} x2={endPt[0]} y2={yAt(expected)} stroke={A.water} strokeWidth={3} strokeLinecap="round" strokeDasharray="2 4" />
               <Rect x={tagX} y={yAt(expected) - 9} width={58} height={18} rx={9} fill={k.tile} stroke={k.line} strokeWidth={2} />
@@ -388,7 +388,7 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
   const k = useKit();
   const sheetH = useSheetHandle(); // logging falls the sheet away (E5 confirm moments)
   const w = useWater();
-  const { plan, setPlan, totalOz, goalOz, expected } = w;
+  const { plan, setPlan, totalOz, goalOz, expected, paced } = w;
   const [units, setUnits] = useState(plan.units);
   const last = plan.lastCustomOz ?? 16;
   const [text, setTextRaw] = useState(String(toUnit(last, plan.units)));
@@ -471,7 +471,7 @@ function CustomSheet({ onClose }: { onClose: () => void }) {
           {pace > 0 && pace < 1 && <View style={{ position: 'absolute', left: `${pace * 100}%`, top: 0, bottom: 0, width: 3, marginLeft: -1.5, borderRadius: 2, backgroundColor: A.white }} />}
         </View>
         <Text style={{ fontSize: SIZE.sm, ...BOLD, color: ahead >= 0 ? k.accent : A.muted }}>
-          {after >= goalOz ? 'This hits today’s goal' : ahead >= 0 ? `This puts you ${fmt(ahead, plan.units)} ahead of pace` : `Still ${fmt(-ahead, plan.units)} behind pace after this`}
+          {after >= goalOz ? 'This hits today’s goal' : ahead >= 0 ? `This puts you ${fmt(ahead, plan.units)} ahead of pace` : !paced ? `${fmt(after, plan.units)} of ${fmt(goalOz, plan.units)} today` : `Still ${fmt(-ahead, plan.units)} behind pace after this`}
         </Text>
       </View>
 

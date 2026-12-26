@@ -346,17 +346,20 @@ export function useWater() {
     [writeEntries],
   );
 
+  // Nobody is behind before their second day of water: the pace counts from an earlier day with a drink in it (E2).
+  const paced = Object.entries(history).some(([d, oz]) => d < today && oz > 0);
+
   // Nudges follow the numbers: every change re-plans the rest of today. Gym Mode holds them
   // (D37): none while a workout runs; ending it re-plans.
   const gymLive = useGymSelector(selGymLive);
   useEffect(() => {
-    void rescheduleWaterNudges({ totalOz, goalOz, plan, paused: gymLive });
-  }, [totalOz, goalOz, plan, gymLive]);
+    void rescheduleWaterNudges({ totalOz, goalOz, plan, paused: gymLive, paced });
+  }, [totalOz, goalOz, plan, gymLive, paced]);
 
   const now = new Date();
   const expected = expectedBy(now, goalOz, plan);
-  const behindOz = Math.max(0, expected - totalOz);
+  const behindOz = paced ? Math.max(0, expected - totalOz) : 0;
   const lastDrink = entries.length ? entries[entries.length - 1] : null;
 
-  return { plan, setPlan, entries, totalOz, goalOz, goalTraining, goalRest, liftedToday, trainingToday, goalFor, auto, expected, behindOz, lastDrink, history, log, remove, today };
+  return { plan, setPlan, entries, totalOz, goalOz, goalTraining, goalRest, liftedToday, trainingToday, goalFor, auto, expected, paced, behindOz, lastDrink, history, log, remove, today };
 }

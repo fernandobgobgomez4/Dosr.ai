@@ -219,6 +219,8 @@ type CardProps = {
   pulseN: number;
   /** Where the card sits on screen when it's played, so a sheet can draw it lifted above its shade. */
   onPlayRect?: (key: HandKey, rect: CardRect) => void;
+  /** In one row, an end card's tag lines up with the card's outer edge, so it never runs off a small phone (E2). */
+  tagEdge?: 'left' | 'right';
   /** The lit card: raised, ringed, with this tag above it. */
   litTag: string | null;
   /** Another card is lit and this one steps back (before the first log). */
@@ -242,7 +244,7 @@ export function fromCard(key: HandKey, then: () => void) {
   else then();
 }
 
-function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, intro, onTagWidth }: CardProps) {
+function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, intro, onTagWidth, tagEdge }: CardProps) {
   const lit = litTag != null;
   const selfRef = useRef<View | null>(null);
   const place = useRef<(then: () => void) => void>((then) => then());
@@ -513,7 +515,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         </View>
       )}
       {tagText.current ? (
-        <Animated.View pointerEvents="none" style={[styles.tagWrap, { top: -(TAG_H + TAG_GAP) }, tagStyle]}>
+        <Animated.View pointerEvents="none" style={[styles.tagWrap, tagEdge === 'left' ? { left: 0, alignItems: 'flex-start' } : tagEdge === 'right' ? { right: 0, alignItems: 'flex-end' } : null, { top: -(TAG_H + TAG_GAP) }, tagStyle]}>
           <View onLayout={(e) => onTagWidth?.(e.nativeEvent.layout.width)} style={[styles.tag, { backgroundColor: partFill(color) }]}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.tagText, { color: onPartColor(partFill(color)) }]}>
               {tagText.current}
@@ -707,6 +709,7 @@ export function TodayHand({ parts, day, active = null, pulse = null, sealed = []
                 still={still || intro}
                 intro={intro}
                 onTagWidth={i === litIndex ? onTagWidth : undefined}
+                tagEdge={grid ? undefined : i === 0 ? 'left' : i === cards.length - 1 ? 'right' : undefined}
               />
             );
             return grid ? <QuadAway key={p.key} k={p.key} c={i % 2} r={Math.floor(i / 2)}>{el}</QuadAway> : el;

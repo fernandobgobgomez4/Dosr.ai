@@ -72,7 +72,12 @@ export function FirstOpenAsk({ ask }: { ask: Ask }) {
     setProfile((p) => ({ ...p, level: level != null ? { ...p.level, lift: level } : p.level, trainsAt: where, homeGear: gear }));
     // A plan nobody has chosen yet (onboarding's seed) is rebuilt for where they lift; a chosen one only learns the level.
     const days = gymPlan.days.map((on, i) => (on ? i : -1)).filter((d) => d >= 0);
-    if (isUntouched(gymPlan) && where === 'home') setGymPlan(planFromAnswers(days, 'home', gear, level ?? undefined));
+    // Days they never picked stay unpicked: the default six are not saved as their choice (E2).
+    if (isUntouched(gymPlan) && where === 'home')
+      setGymPlan((g) => {
+        const home = planFromAnswers(days, 'home', gear, level ?? undefined);
+        return g.daysChosen ? home : { ...home, daysChosen: g.daysChosen, updatedAt: new Date().toISOString() }; // stamped now, so a new phone's default never replaces it
+      });
     else if (level != null && gymPlan.level == null) setGymPlan((g) => ({ ...g, level }));
     track('first_open_ask', { ask: 'where', result: 'answered' });
   };
