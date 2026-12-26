@@ -518,7 +518,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
             // owner-only (RLS, audited 11-03), no ad or tracking SDKs, AI features go to Anthropic only to
             // answer. Keep the AI line: Kuma and lab scans ask where they start, the food AI doesn't.
             <View style={{ gap: SPACE.sm, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg }}>
-              {['Only you can read your logs. Never sold.', 'Kuma, food photos, AI meal plans and lab scans send only what they need to our AI provider.'].map((line) => (
+              {['Only you can read your logs. Never sold.', 'AI features (Kuma, food photos, recipes, meal plans, lab scans) send only what they need to our AI provider.'].map((line) => (
                 <View key={line} style={{ flexDirection: 'row', gap: SPACE.sm }}>
                   <Icon name="shield" size={13} color={colors.em} />
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, fontFamily: fonts.medium, color: colors.mutedHi }}>{line}</Text>
