@@ -24,6 +24,8 @@ import { MACROS, addTotals, dominantMacro, timeLabel, useNutrition, type MealSta
 import { useKitchen } from '../../lib/kitchen';
 import { aboutMe, useSavedAnswers } from '../../components/nutrition/onboarding/state';
 import { aiFail, fillToday, logSized, sizedLabel, sumSized, type FillOptions, type Sized } from '../../lib/nutritionAi';
+import { useFoodAiAsk } from '../../lib/foodAiConsent';
+import { FoodAiAskSheet } from '../../components/nutrition/FoodAiConsent';
 import { fonts, RADIUS, SPACE, SIZE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { Backdrop } from '../../components/Backdrop';
 
@@ -71,17 +73,21 @@ export default function FillScreen() {
   const ctx = { recent: n.recentFoods, favorites: n.favorites, kitchen, find: kitchen.find };
   const colorOf = (m: MealState) => (m.kind === 'post' ? MACROS[0].color : m.kind === 'pre' ? MACROS[1].color : m.kind === 'snack' ? k.line : A.gray);
 
-  const run = async (only?: string[]) => {
+  const foodAi = useFoodAiAsk();
+  const run = (only?: string[]) => {
     // Plates are sized to THEIR targets: without them, the plan comes first (11-18).
     if (!n.hasTargets) {
       // T4: the walkthrough says why, and goes back here when it's done (what's typed in Fill stays).
       router.push({ pathname: '/more/nutrition-onboarding', params: { then: 'fill', back: '1' } });
       return;
     }
-    if (!isPro) return presentPaywall();
+    if (!isPro) return void presentPaywall();
+    foodAi.ask(() => void build(only)); // the first food AI use asks (D7)
+  };
+  const build = async (only?: string[]) => {
     if (only) setSwapping(only[0]);
     else setState('busy');
-    const r = await fillToday(n.meals, ctx, { from, keep, notes: [notes.trim(), aboutMe(savedAnswers)].filter(Boolean).join('. '), only: only ?? chosen.map((m) => m.id) });
+    const r = await fillToday(foodAi.uid, n.meals, ctx, { from, keep, notes: [notes.trim(), aboutMe(savedAnswers)].filter(Boolean).join('. '), only: only ?? chosen.map((m) => m.id) });
     setSwapping(null);
     if (!r.ok) {
       const f = aiFail(r.reason, isPro);
@@ -245,6 +251,7 @@ export default function FillScreen() {
           </View>
         </Footer>
       </SafeAreaView>
+      <FoodAiAskSheet ask={foodAi} />
       </View>
     );
   }
@@ -342,6 +349,7 @@ export default function FillScreen() {
         </Text>
       </Footer>
     </SafeAreaView>
+    <FoodAiAskSheet ask={foodAi} />
     </View>
   );
 }

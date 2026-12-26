@@ -5,7 +5,7 @@
 // list by itself. "Snap kitchen" photographs your fridge or shelf: the AI names
 // what it sees, the food list matches it, and it goes on the shelves.
 // ?shelf=protein|carbs|fats|veg opens straight on a list.
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useHasTargets } from '../../lib/nutritionPlan';
 import {
   Keyboard,
@@ -31,6 +31,8 @@ import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useFoodLogs } from '../../lib/AppDataContext';
 import { MACROS, ZERO, useNutrition, type Macro } from '../../lib/nutritionPlan';
 import { aiFail, photoToText } from '../../lib/nutritionAi';
+import { useFoodAiAsk } from '../../lib/foodAiConsent';
+import { FoodAiConsent } from '../../components/nutrition/FoodAiConsent';
 import { parseQuickLog } from '../../lib/quickParse';
 import { SHELVES, starterFoods, useKitchen, type PantryItem, type Shelf, type Stock } from '../../lib/kitchen';
 
@@ -86,6 +88,8 @@ export default function PantryScreen() {
     win.small({ title: `${basics.length} basics on your shelves`, body: 'Tap one to mark it low or out', icon: 'check' });
   };
 
+  const foodAi = useFoodAiAsk(); // asked before the camera opens (D7)
+  const page = useRef<ScrollView>(null);
   // Snap kitchen: the photo AI names the foods, the food list matches them, they go on the shelves.
   const snapKitchen = async () => {
     haptic('light');
@@ -99,7 +103,7 @@ export default function PantryScreen() {
       if (!res || res.canceled || !res.assets?.[0]) return;
       setSnap('busy');
       const small = await ImageManipulator.manipulateAsync(res.assets[0].uri, [{ resize: { width: 1024 } }], { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG, base64: true });
-      const r = await photoToText(small.base64 ?? '', 'image/jpeg');
+      const r = await photoToText(foodAi.uid, small.base64 ?? '', 'image/jpeg');
       if (!r.ok) {
         const f = aiFail(r.reason, isPro);
         return setSnap({ msg: f.text, paywall: f.paywall });
@@ -144,7 +148,11 @@ export default function PantryScreen() {
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']} accessibilityElementsHidden={!!list} importantForAccessibility={list ? 'no-hide-descendants' : 'auto'}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 130 /* own geometry: scroll-end clearance */, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={page}
+        // The question sits near the end and makes the page taller: bring all of it above the footer.
+        onContentSizeChange={() => { if (foodAi.asking) page.current?.scrollToEnd({ animated: true }); }}
+        automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20 /* own geometry: screen gutter */, paddingTop: SPACE.md, paddingBottom: 130 /* own geometry: scroll-end clearance */, gap: SPACE.md }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <IconBtn name="chevL" label="Back" onPress={() => router.back()} iconSize={16} />
           <View style={{ alignItems: 'center', gap: 2 }}>
@@ -272,9 +280,15 @@ export default function PantryScreen() {
           Swipe a shelf for more · tap: have → <Text style={{ color: A.amber }}>low</Text> → out · hold to remove · &quot;see all&quot; opens the list
         </Text>
 
+        {foodAi.asking ? (
+          // In place of the button they tapped, brought into view: no sheet for the camera to fight with.
+          <View style={{ backgroundColor: k.card, borderWidth: 2, borderColor: k.line, borderRadius: RADIUS.lg, padding: SPACE.lg }}>
+            <FoodAiConsent onAgree={foodAi.agree} onDismiss={foodAi.dismiss} />
+          </View>
+        ) : (
         <View style={{ flexDirection: 'row', gap: SPACE.md, marginTop: SPACE.sm }}>
           {[
-            { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ShutterLoader size={16} /> : <FrameIcon color={k.white} />, on: snapKitchen },
+            { l: snap === 'busy' ? 'Looking…' : 'Snap kitchen', icon: snap === 'busy' ? <ShutterLoader size={16} /> : <FrameIcon color={k.white} />, on: () => foodAi.ask(() => void snapKitchen()) },
           ].map((b) => (
             <View key={b.l} style={{ flex: 1 }}>
               <Btn label={b.l} onPress={b.on} size="xl" left={b.icon} style={{ height: 52 }} disabled={snap === 'busy'} />
@@ -287,6 +301,7 @@ export default function PantryScreen() {
             </Svg>
           </IconBtn>
         </View>
+        )}
         {typeof snap === 'object' && (
           <View style={{ gap: SPACE.sm }}>
             <Text style={{ fontSize: SIZE.sm, ...BOLD, color: k.text, textAlign: 'center' }}>{snap.msg}</Text>

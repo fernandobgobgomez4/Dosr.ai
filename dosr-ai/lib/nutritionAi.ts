@@ -9,12 +9,13 @@
 //
 // The model only picks; sizeMeal() below does every gram, against the targets.
 import { supabase } from './supabase';
+import { foodAiAllowed } from './foodAiConsent';
 import { portionMult, type Food } from './foods';
 import { MACROS, ZERO, addTotals, dominantMacro, totalsOf, type Macro, type MealKind, type MealState, type Totals } from './nutritionPlan';
 import { recipeTotals, starterFoods, SHELVES, type Kitchen, type PlannedEntry, type Recipe } from './kitchen';
 import { parseQuickLog } from './quickParse';
 
-export type AiFail = 'pro_required' | 'free_limit' | 'daily_limit' | 'too_large' | 'unavailable' | 'no_recipe';
+export type AiFail = 'pro_required' | 'free_limit' | 'daily_limit' | 'too_large' | 'unavailable' | 'no_recipe' | 'no_consent';
 type AiResult<T> = { ok: true; data: T } | { ok: false; reason: AiFail };
 
 export const AI_FAIL_TEXT: Record<AiFail, string> = {
@@ -24,6 +25,7 @@ export const AI_FAIL_TEXT: Record<AiFail, string> = {
   too_large: 'That photo is too big. Try another.',
   unavailable: "Couldn't reach the AI right now. Try again in a bit.",
   no_recipe: "Couldn't find a recipe there. Paste the ingredients, or try a screenshot.",
+  no_consent: 'Food AI is off. Turn it on in Settings, under Account.',
 };
 
 /**
@@ -37,8 +39,10 @@ export function aiFail(reason: AiFail, isPaid: boolean): { text: string; paywall
   return { text: AI_FAIL_TEXT[reason], paywall: upsell };
 }
 
-async function call<T>(body: Record<string, unknown>): Promise<AiResult<T>> {
+/** The only way to the food AI. `uid` = who said yes: without it nothing leaves the phone (lib/foodAi.check.ts). */
+async function call<T>(uid: string, body: Record<string, unknown>): Promise<AiResult<T>> {
   try {
+    if (!(await foodAiAllowed(uid))) return { ok: false, reason: 'no_consent' };
     const { data, error } = await supabase.functions.invoke('nutrition-ai', { body, timeout: 45_000 }); // no endless 'Looking…' on a dead connection
     if (error) {
       console.warn('[nutritionAi] function error:', error.message);
@@ -56,8 +60,8 @@ async function call<T>(body: Record<string, unknown>): Promise<AiResult<T>> {
 
 // ── Photo ────────────────────────────────────────────────────────────────────
 /** What's on the plate, as a Quick log line. Empty string = no food seen. */
-export async function photoToText(base64: string, mime = 'image/jpeg'): Promise<AiResult<string>> {
-  const r = await call<{ items: { name: string; grams: number }[] }>({ task: 'photo', image: base64, mime });
+export async function photoToText(uid: string, base64: string, mime = 'image/jpeg'): Promise<AiResult<string>> {
+  const r = await call<{ items: { name: string; grams: number }[] }>(uid, { task: 'photo', image: base64, mime });
   if (!r.ok) return r;
   // USDA-style names carry their own commas ("chicken breast, cooked"); Quick log splits items on
   // commas, so fold each name into one phrase before joining. "and" / "with" are left to split on
@@ -78,8 +82,8 @@ export type RecipeSource = { url: string } | { text: string } | { image: string;
  * with grams; the matching to foods happens here, one ingredient at a time, with the same parser
  * Quick log uses. Ingredients it can't match come back with food: null so the user can pick one.
  */
-export async function recipeFrom(src: RecipeSource, extra: Food[] = []): Promise<AiResult<DroppedRecipe>> {
-  const r = await call<{ name: string; servings: number; ingredients: { name: string; grams: number }[]; steps: string[] }>({ task: 'recipe', ...src });
+export async function recipeFrom(uid: string, src: RecipeSource, extra: Food[] = []): Promise<AiResult<DroppedRecipe>> {
+  const r = await call<{ name: string; servings: number; ingredients: { name: string; grams: number }[]; steps: string[] }>(uid, { task: 'recipe', ...src });
   if (!r.ok) return r;
   const clean = (name: string) => name.replace(/\s*[,;]\s*/g, ' ').replace(/\s+/g, ' ').trim();
   const lines = (r.data.ingredients ?? []).map((i) => {
@@ -224,7 +228,7 @@ function pantryFoods(ctx: Ctx): Food[] {
   return out;
 }
 
-export async function fillToday(meals: MealState[], ctx: Ctx, opts: FillOptions = {}): Promise<AiResult<Record<string, Sized[]>>> {
+export async function fillToday(uid: string, meals: MealState[], ctx: Ctx, opts: FillOptions = {}): Promise<AiResult<Record<string, Sized[]>>> {
   let open = meals.filter((m) => m.status !== 'done' && m.target.cal - m.eaten.cal > 80);
   if (opts.only) open = open.filter((m) => opts.only!.includes(m.id));
   if (!open.length) return { ok: true, data: {} };
@@ -234,7 +238,7 @@ export async function fillToday(meals: MealState[], ctx: Ctx, opts: FillOptions 
   const foods = stock.length >= 4
     ? stock.map((f) => ({ id: f.id, name: f.name, serv: f.serv, cal: Math.round(f.cal), p: f.p, c: f.c, f: f.f }))
     : menuFoods(ctx.recent, ctx.favorites, ctx.kitchen, ctx.find);
-  const r = await call<{ meals: { mealId: string; picks: AiPick[] }[] }>({
+  const r = await call<{ meals: { mealId: string; picks: AiPick[] }[] }>(uid, {
     task: 'fill',
     meals: open.map((m) => ({ id: m.id, label: m.label, time: m.time, kind: m.kind, target: left(m) })),
     foods,
@@ -269,6 +273,7 @@ export type WeekOptions = {
   variety?: 'same' | 'mix' | 'new';
 };
 export async function planDays(
+  uid: string,
   days: WeekDay[],
   style: 'meal prep' | 'quick' | 'variety',
   notes: string,
@@ -277,7 +282,7 @@ export async function planDays(
 ): Promise<AiResult<Record<string, Record<string, Sized[]>>>> {
   const dayNotes: Record<string, string> = {};
   for (const d of days) if (d.note) dayNotes[d.date] = d.note;
-  const r = await call<{ days: { date: string; meals: { mealId: string; picks: AiPick[] }[] }[] }>({
+  const r = await call<{ days: { date: string; meals: { mealId: string; picks: AiPick[] }[] }[] }>(uid, {
     task: 'week',
     days: days.map((d) => ({ date: d.date, meals: d.meals.map((m) => ({ ...m, target: { cal: Math.round(m.target.cal), p: Math.round(m.target.p), c: Math.round(m.target.c), f: Math.round(m.target.f) } })) })),
     style,

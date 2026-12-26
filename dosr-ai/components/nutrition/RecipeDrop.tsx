@@ -16,6 +16,9 @@ import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { useFoodSetup } from '../../lib/AppDataContext';
 import { aiFail, recipeFrom, type DroppedRecipe, type RecipeSource } from '../../lib/nutritionAi';
 
+import { useFoodAiAsk } from '../../lib/foodAiConsent';
+import { FoodAiConsent } from './FoodAiConsent';
+
 const isLink = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
 // D17: a Reel / TikTok / Short. The server reads its caption; a video with no written recipe says so.
 // Same hosts as VIDEO_HOST in supabase/functions/nutrition-ai.
@@ -30,10 +33,12 @@ export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (
   const [err, setErr] = useState<{ text: string; paywall: boolean } | null>(null);
   const [got, setGot] = useState<DroppedRecipe | null>(null);
 
+  const foodAi = useFoodAiAsk(); // asked in this sheet, before the first link, text or picture is read (D7)
+
   const run = async (src: RecipeSource) => {
     setBusy(true);
     setErr(null);
-    const r = await recipeFrom(src, nutritionCustomFoods);
+    const r = await recipeFrom(foodAi.uid, src, nutritionCustomFoods);
     setBusy(false);
     if (!r.ok) {
       if (r.reason === 'no_recipe' && 'url' in src && isVideoLink(src.url)) {
@@ -52,7 +57,7 @@ export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (
     const s = input.trim();
     if (!s) return;
     haptic('light');
-    void run(isLink(s) ? { url: s } : { text: s });
+    foodAi.ask(() => void run(isLink(s) ? { url: s } : { text: s }));
   };
 
   const screenshot = async () => {
@@ -84,7 +89,8 @@ export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (
     <Sheet onClose={onClose} top="full">
       <SheetTitle title={got ? got.name : 'Drop in a recipe'} sub={got ? `Serves ${got.servings} · ${matched.length} of ${got.lines.length} matched` : 'A link, the recipe text, or a screenshot'} onClose={onClose} />
 
-      {!got && (
+      {!got && foodAi.asking && <FoodAiConsent onAgree={foodAi.agree} onDismiss={foodAi.dismiss} />}
+      {!got && !foodAi.asking && (
         <>
           <AppTextInput
             focusRing={false}
@@ -103,7 +109,7 @@ export function RecipeDrop({ onClose, onSave }: { onClose: () => void; onSave: (
             </View>
           ) : (
             <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-              <Btn label="Screenshot" onPress={() => void screenshot()} kind="secondary" size="lg" flex={1} left={<Icon name="camera" size={16} color={k.white} />} />
+              <Btn label="Screenshot" onPress={() => foodAi.ask(() => void screenshot())} kind="secondary" size="lg" flex={1} left={<Icon name="camera" size={16} color={k.white} />} />
               <Btn label={isLink(input) ? 'Read the link' : 'Read it'} onPress={read} kind="primary" size="lg" flex={1.3} disabled={!input.trim()} />
             </View>
           )}

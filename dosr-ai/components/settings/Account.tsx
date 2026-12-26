@@ -51,6 +51,9 @@ import { EMPTY_PROFILE, type Profile as OnboardingProfile } from '../../lib/prof
 import { EMPTY_KITCHEN, KITCHEN_KEY, type Kitchen } from '../../lib/kitchen';
 import { type SiteRotation } from '../../lib/siteRotation';
 import { Btn } from '../nutrition/kit';
+import { FoodAiConsent } from '../nutrition/FoodAiConsent';
+import { Toggle } from '../Toggle';
+import { useFoodAiAsk } from '../../lib/foodAiConsent';
 import { currentAppVersion } from '../../lib/appRelease';
 import * as Updates from 'expo-updates';
 import * as Application from 'expo-application';
@@ -243,6 +246,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
   // E6 / C110: an anonymous account ("Not now" on Save your plan) is warned before it signs out.
   const anon = useIsAnonymous();
   const [accountOpen, setAccountOpen] = useState(false);
+  const foodAi = useFoodAiAsk(); // the off switch for the food AI (D7)
   // The sheet stays up while the sign-out runs, and a second tap does nothing (S1).
   const [signingOut, setSigningOut] = useState(false);
   const signingOutRef = useRef(false);
@@ -516,7 +520,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
           {accountOpen && (
             // The privacy promise (competitor research #6, 11-03). Every line must stay true: rows are
             // owner-only (RLS, audited 11-03), no ad or tracking SDKs, AI features go to Anthropic only to
-            // answer. Keep the AI line: Kuma and lab scans ask where they start, the food AI doesn't.
+            // answer. Each asks first where it starts: KumaConsent, BloodworkUploadSheet, FoodAiConsent.
             <View style={{ gap: SPACE.sm, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg }}>
               {['Only you can read your logs. Never sold.', 'AI features (Kuma, food photos, recipes, meal plans, lab scans) send only what they need to our AI provider.'].map((line) => (
                 <View key={line} style={{ flexDirection: 'row', gap: SPACE.sm }}>
@@ -524,6 +528,16 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
                   <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.xs, fontFamily: fonts.medium, color: colors.mutedHi }}>{line}</Text>
                 </View>
               ))}
+            </View>
+          )}
+          {accountOpen && (
+            <SettingRow title="Food AI">
+              <Toggle label="Food AI" on={foodAi.allowed} onToggle={() => (foodAi.allowed ? foodAi.turnOff() : foodAi.asking ? foodAi.dismiss() : foodAi.ask(() => {}))} />
+            </SettingRow>
+          )}
+          {accountOpen && foodAi.asking && (
+            <View style={{ padding: SPACE.lg }}>
+              <FoodAiConsent onAgree={foodAi.agree} onDismiss={foodAi.dismiss} />
             </View>
           )}
           {accountOpen && <SettingRow title="Privacy policy" onPress={() => { haptic('light'); void Linking.openURL(PRIVACY_URL); }} />}
