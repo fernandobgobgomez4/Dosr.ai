@@ -53,6 +53,7 @@ export function DatePickerField({
   placeholder,
   onClear,
   inline,
+  onOpen,
 }: {
   value: string;
   onChange: (date: string) => void;
@@ -61,6 +62,7 @@ export function DatePickerField({
   onClear?: () => void;
   /** Opens in place, under its field, instead of over a dimmed screen (inside an open card). */
   inline?: boolean;
+  onOpen?: () => void;
 }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -73,6 +75,7 @@ export function DatePickerField({
     setShown({ y: s.y, m: s.m }); // re-center on the current value each open
     haptic('tick');
     setOpen(true);
+    onOpen?.();
   };
 
   const first = new Date(shown.y, shown.m, 1).getDay();

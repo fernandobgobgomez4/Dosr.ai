@@ -128,6 +128,7 @@ export function SnapView({ photo, onPhoto, onLibrary, onType }: { photo: string 
 export function ScanView({ onFound, onType, onLabel, resume, resumeError }: { onFound: (food: Food) => void; onType: () => void; onLabel: (code: string, why: string) => void; resume?: string; resumeError?: string }) {
   const k = useKit();
   const { granted, denied, off, request } = useCamera();
+  const [broken, setBroken] = useState(false); // the camera itself wouldn't start
   // Backed out while a code was being looked up: a late answer adds nothing.
   const here = useRef(true);
   useEffect(() => {
@@ -142,13 +143,14 @@ export function ScanView({ onFound, onType, onLabel, resume, resumeError }: { on
       {denied ? (
         <CameraOff off={off} line={off ? 'Camera is off for DOSR-AI. Turn it on in Settings, or type the number.' : 'DOSR-AI needs the camera to read barcodes.'} onAllow={() => void request()} />
       ) : (
-        <CameraBox height={200} barcodeScannerSettings={{ barcodeTypes: BARCODE_TYPES }} onBarcodeScanned={(r) => b.onScanned(r.data)}>
+        <CameraBox height={200} onMountError={() => setBroken(true)} barcodeScannerSettings={{ barcodeTypes: BARCODE_TYPES }} onBarcodeScanned={(r) => b.onScanned(r.data)}>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
             {granted ? <View style={{ width: '72%', height: 90, borderWidth: 3, borderColor: CAMERA.ink, borderRadius: RADIUS.lg }} /> : null}
           </View>
           {b.busy ? <Status text="Looking it up…" /> : null}
         </CameraBox>
       )}
+      {broken && !b.error ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 18, ...BOLD, color: k.text }}>The camera didn&apos;t start. Type the number, or type the food.</Text> : null}
       {b.error ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} accessibilityLiveRegion="polite" style={{ fontSize: SIZE.sm, lineHeight: 18, ...BOLD, color: k.text }}>{b.error}</Text> : null}
       {b.notFound ? <Btn label="Add it from the label" kind="primary" size="lg" onPress={() => { haptic('light'); onLabel(b.missed.current, b.error); }} /> : null}
       <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
@@ -156,15 +158,15 @@ export function ScanView({ onFound, onType, onLabel, resume, resumeError }: { on
           maxLength={14}
           value={b.code}
           onChangeText={b.type}
-          placeholder="Or type the number"
+          placeholder="Barcode number"
           placeholderTextColor={A.muted}
           keyboardType="number-pad"
           accessibilityLabel="Barcode number"
-          style={{ flex: 1, height: 46, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 1, borderColor: b.code ? k.accent : k.line, color: k.white, fontSize: SIZE.md, paddingHorizontal: SPACE.md, ...(b.code ? MONO : BOLD) }}
+          style={{ flex: 1, minWidth: 0, height: 46, borderRadius: RADIUS.lg, backgroundColor: k.tile, borderWidth: 1, borderColor: b.code ? k.accent : k.line, color: k.white, fontSize: SIZE.md, paddingHorizontal: SPACE.md, ...(b.code ? MONO : BOLD) }}
         />
         <Btn label={b.busy ? '…' : 'Look up'} onPress={() => void b.look(b.code)} disabled={!b.code.trim() || b.busy} size="lg" style={{ width: 96 }} />
       </View>
-      {b.error || denied ? <Btn label="Type the food instead" size="lg" onPress={onType} /> : null}
+      {b.error || denied || broken ? <Btn label="Type the food instead" size="lg" onPress={onType} /> : null}
     </>
   );
 }

@@ -238,6 +238,10 @@ function LogModalInner({
   const [routeOpen, setRouteOpen] = useState(false);
   const [whenOpen, setWhenOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  // The date and time open in place, low in the card: it scrolls them up into view.
+  const moreScroll = useRef<Animated.ScrollView>(null);
+  const whenAt = useRef({ row: 0, fields: 0, time: 0 });
+  const showWhen = (to: 'row' | 'time') => setTimeout(() => moreScroll.current?.scrollTo({ y: to === 'row' ? whenAt.current.row : whenAt.current.fields + whenAt.current.time, animated: true }), 80);
   const [miniView, setMiniView] = useState<'front' | 'back'>(prefillSite?.view ?? 'front');
   const [fullView, setFullView] = useState<'front' | 'back'>('front');
   const [mapPick, setMapPick] = useState<string | null>(null);
@@ -799,9 +803,9 @@ function LogModalInner({
               )}
 
               {/* When + note — folded until tapped */}
-              <View style={styles.whenRow}>
+              <View style={styles.whenRow} onLayout={(e) => { whenAt.current.row = e.nativeEvent.layout.y; }}>
                 <Pressable
-                  onPress={() => setWhenOpen((o) => !o)}
+                  onPress={() => { if (!whenOpen) showWhen('row'); setWhenOpen((o) => !o); }}
                   style={[styles.whenBtn, { backgroundColor: colors.card, borderColor: whenOpen ? colors.em : colors.border }]}
                 >
                   <Icon name="clock" size={14} color={colors.em} />
@@ -820,14 +824,14 @@ function LogModalInner({
                 </Pressable>
               </View>
               {whenOpen && (
-                <View>
+                <View onLayout={(e) => { whenAt.current.fields = e.nativeEvent.layout.y; }}>
                   <View>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { color: colors.mutedHi }]}>DATE</Text>
-                    <DatePickerField value={f.date} onChange={setWhen('date')} inline />
+                    <DatePickerField value={f.date} onChange={setWhen('date')} inline onOpen={() => showWhen('row')} />
                   </View>
-                  <View>
+                  <View onLayout={(e) => { whenAt.current.time = e.nativeEvent.layout.y; }}>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { color: colors.mutedHi }]}>TIME</Text>
-                    <TimePickerField value={f.time} onChange={setWhen('time')} inline />
+                    <TimePickerField value={f.time} onChange={setWhen('time')} inline onOpen={() => showWhen('time')} />
                   </View>
                 </View>
               )}
@@ -903,7 +907,7 @@ function LogModalInner({
     // What, how much, where. Route, time, note and vial math wait behind the title.
     const face = mixColor(colors.cardHi, colors.em, 0.06);
     return (
-      <QuadCard card="dose" onLeave={closeNow} title={f.date === today ? 'Dose' : `Dose · ${whenLabel}`} view={more ? 'more' : 'form'} onTitle={() => { Keyboard.dismiss(); setUnitOpen(false); setMore((m) => !m); }} titleOpen={more} onClose={requestClose} above={above} footer={(
+      <QuadCard card="dose" onLeave={closeNow} title={f.date === today ? 'Dose' : `Dose · ${whenLabel}`} view={more ? 'more' : 'form'} scrollRef={moreScroll} onTitle={() => { Keyboard.dismiss(); setUnitOpen(false); setMore((m) => !m); }} titleOpen={more} onClose={requestClose} above={above} footer={(
         // The button always says the next step.
         <Btn kind="primary" size="xl" lines={1} onPress={save} disabled={!canSave} left={canSave ? <Icon name="check" size={15} color={onAccent} strokeWidth={3} /> : undefined} label={!f.peptide ? 'Pick a compound' : !amountOk ? 'Type how much' : 'Log dose'} />
       )}>

@@ -38,6 +38,7 @@ export function TimePickerField({
   onChange,
   notAfterNow,
   inline,
+  onOpen,
 }: {
   value: string;
   onChange: (time: string) => void;
@@ -45,6 +46,7 @@ export function TimePickerField({
   notAfterNow?: boolean;
   /** Opens in place, under its field, instead of over a dimmed screen (inside an open card). */
   inline?: boolean;
+  onOpen?: () => void;
 }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
@@ -162,6 +164,7 @@ export function TimePickerField({
         onPress={() => {
           haptic('tick');
           setOpen((o) => !(inline && o));
+          if (!open) onOpen?.();
         }}
         style={{
           flexDirection: 'row',

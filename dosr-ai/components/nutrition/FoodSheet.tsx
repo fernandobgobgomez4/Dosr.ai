@@ -293,7 +293,7 @@ export function FoodSheet({ mealLabel, macro: initialMacro, target, eaten, recen
           }}
           placeholder={`Search ${m.l.toLowerCase()}`}
           placeholderTextColor={A.muted}
-          style={{ flex: 1, color: k.white, fontSize: SIZE.md, ...BOLD }}
+          style={{ flex: 1, minWidth: 0, color: k.white, fontSize: SIZE.md, ...BOLD }}
         />
         {!!q && (
           <Pressable onPress={() => setQ('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
@@ -718,12 +718,12 @@ function SizeCard({
 
       {g1 ? (
         <View style={{ gap: SPACE.sm }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <Text style={{ fontSize: SIZE.xl, ...MONO, color: k.white, letterSpacing: -0.6 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: SPACE.sm }}>
+            <Text numberOfLines={1} style={{ flexShrink: 0, fontSize: SIZE.xl, ...MONO, color: k.white, letterSpacing: -0.6 }}>
               {r0(grams!)}
               <Text style={{ fontSize: SIZE.sm, color: A.muted, ...BOLD }}> g</Text>
             </Text>
-            <Text style={{ fontSize: SIZE.xs, ...MONO, color: A.muted }}>
+            <Text style={{ flexShrink: 1, fontSize: SIZE.xs, ...MONO, color: A.muted, textAlign: 'right' }}>
               {r0(food.cal * servings)} cal · <Text style={{ color: FILL() }}>{r0(food[macro] * servings)} g {m.l.toLowerCase()}</Text> · {r0(food[others.k] * servings)} g {others.l.toLowerCase()}
             </Text>
           </View>
