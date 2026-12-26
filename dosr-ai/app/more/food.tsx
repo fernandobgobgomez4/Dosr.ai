@@ -92,7 +92,7 @@ function NutritionTodayInner() {
     return () => sub.remove();
   }, []);
   const n = useNutrition(viewDate);
-  const { targets, eaten, meals, expectedCal } = n;
+  const { targets, eaten, meals, expectedCal, paced } = n;
   const past = !n.isToday;
   const dateLine = parseLocalDate(viewDate).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
   const dayWord = !past ? 'today' : daysBetween(viewDate, todayStr) === 1 ? 'yesterday' : parseLocalDate(viewDate).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
@@ -109,7 +109,7 @@ function NutritionTodayInner() {
       : past
         ? 'Under target'
         : diff < -60
-          ? 'Behind'
+          ? paced ? 'Behind' : 'First day'
           : diff > 150
             ? 'Ahead'
             : 'On pace';

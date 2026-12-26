@@ -238,6 +238,11 @@ function LogModalInner({
   const [routeOpen, setRouteOpen] = useState(false);
   const [whenOpen, setWhenOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  // The date and time open in place, low in the card: it scrolls them up into view.
+  const moreScroll = useRef<Animated.ScrollView>(null);
+  const moreAt = useRef(0); // where the extras were, for the way back from the body map
+  const whenAt = useRef({ row: 0, fields: 0, time: 0 });
+  const showWhen = (to: 'row' | 'fields' | 'time') => setTimeout(() => moreScroll.current?.scrollTo({ y: to === 'time' ? whenAt.current.fields + whenAt.current.time : whenAt.current[to], animated: true }), 80);
   const [miniView, setMiniView] = useState<'front' | 'back'>(prefillSite?.view ?? 'front');
   const [fullView, setFullView] = useState<'front' | 'back'>('front');
   const [mapPick, setMapPick] = useState<string | null>(null);
@@ -551,7 +556,7 @@ function LogModalInner({
 
   // The full body map: tap a dot, see its last use, use it.
   const mapView = (
-            <View style={{ flex: 1 }}>
+            <View style={styles.end}>
               <Seg value={fullView} onChange={setFullView} />
               <View style={[styles.bigMap, { backgroundColor: colors.bg, borderColor: colors.border }]}>
                 <BodyMap
@@ -640,7 +645,7 @@ function LogModalInner({
   );
   // Everything else a dose can carry (route, time, note, vial math), behind the card's title.
   const moreView = (
-    <View>
+    <View style={styles.end}>
               {presetTiles.length > 0 && (
                 <View style={styles.presetGrid}>
                   {presetTiles.map((t) => {
@@ -799,9 +804,9 @@ function LogModalInner({
               )}
 
               {/* When + note — folded until tapped */}
-              <View style={styles.whenRow}>
+              <View style={styles.whenRow} onLayout={(e) => { whenAt.current.row = e.nativeEvent.layout.y; }}>
                 <Pressable
-                  onPress={() => setWhenOpen((o) => !o)}
+                  onPress={() => { if (!whenOpen) showWhen('row'); setWhenOpen((o) => !o); }}
                   style={[styles.whenBtn, { backgroundColor: colors.card, borderColor: whenOpen ? colors.em : colors.border }]}
                 >
                   <Icon name="clock" size={14} color={colors.em} />
@@ -820,14 +825,14 @@ function LogModalInner({
                 </Pressable>
               </View>
               {whenOpen && (
-                <View style={styles.dtRow}>
-                  <View style={{ flex: 1 }}>
+                <View onLayout={(e) => { whenAt.current.fields = e.nativeEvent.layout.y; }}>
+                  <View>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { color: colors.mutedHi }]}>DATE</Text>
-                    <DatePickerField value={f.date} onChange={setWhen('date')} />
+                    <DatePickerField value={f.date} onChange={setWhen('date')} inPlace onOpen={() => showWhen('fields')} />
                   </View>
-                  <View style={{ flex: 1 }}>
+                  <View onLayout={(e) => { whenAt.current.time = e.nativeEvent.layout.y; }}>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { color: colors.mutedHi }]}>TIME</Text>
-                    <TimePickerField value={f.time} onChange={setWhen('time')} />
+                    <TimePickerField value={f.time} onChange={setWhen('time')} inPlace onOpen={() => showWhen('time')} />
                   </View>
                 </View>
               )}
@@ -872,7 +877,7 @@ function LogModalInner({
       const yours = [...new Set([...mine, ...customCompounds.map((c) => c.name)])];
       const tiles = [...yours, ...COMMON_COMPOUNDS.filter((n) => !yours.includes(n))].slice(0, Math.max(8, yours.length));
       return (
-        <QuadCard card="dose" onLeave={closeNow} title="What did you take?" onClose={requestClose} above={above}>
+        <QuadCard card="dose" onLeave={closeNow} title="What did you take?" view="compounds" onClose={requestClose} above={above}>
           <FocusBox style={[styles.searchBox, { flex: 0, minHeight: 48, borderRadius: RADIUS.lg, backgroundColor: colors.bg, borderColor: colors.border }]}>
             <Icon name="search" size={16} color={colors.mutedHi} />
             <AppTextInput maxFontSizeMultiplier={TEXT_SCALE_CAP} maxLength={80} value={search} onChangeText={setSearch} placeholder={`Search ${allCompounds.length} compounds`} placeholderTextColor={colors.muted} style={[styles.searchInput, { color: colors.ink }]} />
@@ -895,7 +900,7 @@ function LogModalInner({
     }
     if (about && f.peptide) {
       return (
-        <QuadCard card="dose" onLeave={closeNow} title={f.peptide} onClose={() => setAbout(false)} above={above} footer={<Btn kind="primary" size="xl" label="Back to my dose" onPress={() => setAbout(false)} />}>
+        <QuadCard card="dose" onLeave={closeNow} title={f.peptide} view="about" onClose={() => setAbout(false)} above={above} footer={<Btn kind="primary" size="xl" label="Back to my dose" onPress={() => setAbout(false)} />}>
           <CompoundAbout c={of(f.peptide)} vial={nextVial(vials, f.peptide)} onMore={inFlow ? undefined : () => { closeNow(); setTimeout(() => goTab('/library', { compound: f.peptide }), MODAL_HANDOFF_MS); }} />
         </QuadCard>
       );
@@ -903,7 +908,7 @@ function LogModalInner({
     // What, how much, where. Route, time, note and vial math wait behind the title.
     const face = mixColor(colors.cardHi, colors.em, 0.06);
     return (
-      <QuadCard card="dose" onLeave={closeNow} title={f.date === today ? 'Dose' : `Dose · ${whenLabel}`} onTitle={() => { setUnitOpen(false); setMore((m) => !m); }} titleOpen={more} onClose={requestClose} above={above} footer={(
+      <QuadCard card="dose" onLeave={closeNow} title={f.date === today ? 'Dose' : `Dose · ${whenLabel}`} view={more ? 'more' : 'form'} scrollRef={moreScroll} keepScroll={more ? moreAt : undefined} onTitle={() => { moreAt.current = 0; Keyboard.dismiss(); setUnitOpen(false); setMore((m) => !m); }} titleOpen={more} onClose={requestClose} above={above} footer={(
         // The button always says the next step.
         <Btn kind="primary" size="xl" lines={1} onPress={save} disabled={!canSave} left={canSave ? <Icon name="check" size={15} color={onAccent} strokeWidth={3} /> : undefined} label={!f.peptide ? 'Pick a compound' : !amountOk ? 'Type how much' : 'Log dose'} />
       )}>
@@ -996,9 +1001,9 @@ function LogModalInner({
       </QuadCard>
     );
   }
-  if (done) return <QuadCard card="dose" onLeave={closeNow} title="Logged" onClose={requestClose} above={above}><View style={{ flex: 1, justifyContent: 'center' }}>{doneView}</View></QuadCard>;
+  if (done) return <QuadCard card="dose" onLeave={closeNow} title="Logged" view="done" onClose={requestClose} above={above}><View style={{ flex: 1, justifyContent: 'center' }}>{doneView}</View></QuadCard>;
   return (
-    <QuadCard card="dose" onLeave={closeNow} title="Where" onClose={requestClose} above={above} footer={(
+    <QuadCard card="dose" onLeave={closeNow} title="Where" view="map" onClose={requestClose} above={above} footer={(
       <Btn
         kind="primary"
         size="xl"
@@ -1043,6 +1048,8 @@ const styles = StyleSheet.create({
   seg: { flexDirection: 'row', gap: SPACE.xs, borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.xs },
   segItem: { flex: 1, borderRadius: RADIUS.sm, paddingVertical: SPACE.md, alignItems: 'center', minHeight: 40, justifyContent: 'center' },
   segText: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
+  // Room under the last row, so the end of the list is clearly the end.
+  end: { paddingBottom: SPACE.xl },
   siteList: { flex: 1, minWidth: 0, gap: SPACE.xs },
   siteRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.sm, minHeight: 44 },
   siteDot: { width: 9, height: 9, borderRadius: 4.5 },
@@ -1061,7 +1068,6 @@ const styles = StyleSheet.create({
   whenBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.sm, borderWidth: 1, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, minHeight: 46 },
   whenText: { fontSize: SIZE.sm, fontWeight: '700', fontFamily: fonts.bold },
   label: { ...TYPE.kicker, marginBottom: SPACE.sm, marginTop: SPACE.md },
-  dtRow: { flexDirection: 'row', gap: SPACE.sm },
   notes: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.md, fontSize: SIZE.sm, minHeight: 56, textAlignVertical: 'top', fontFamily: fonts.regular, marginTop: SPACE.sm },
   skip: { alignItems: 'center', paddingTop: SPACE.md, paddingBottom: 2 },
   skipText: { fontSize: SIZE.sm, fontFamily: fonts.regular },

@@ -8,7 +8,7 @@
 //   including Expo Go), styled to match the app's CalendarView.
 // - Uses LOCAL date formatting (not toISOString) so picking a day never shifts
 //   by one in positive-UTC timezones.
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Modal, Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { useTheme } from '../lib/ThemeContext';
@@ -53,6 +53,7 @@ export function DatePickerField({
   placeholder,
   onClear,
   inPlace,
+  onOpen,
 }: {
   value: string;
   onChange: (date: string) => void;
@@ -61,9 +62,12 @@ export function DatePickerField({
   onClear?: () => void;
   /** Opens under the field instead of over the screen: inside an open Hand card nothing covers it (E3). */
   inPlace?: boolean;
+  /** In place only: fires once it's laid out, so the card can scroll it into view. */
+  onOpen?: () => void;
 }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
+  const told = useRef(false); // onOpen fires once per open
   const sel = parseYmd(value);
   const [shown, setShown] = useState<{ y: number; m: number }>({ y: sel.y, m: sel.m });
   const isEmpty = !value;
@@ -72,6 +76,7 @@ export function DatePickerField({
     const s = parseYmd(value);
     setShown({ y: s.y, m: s.m }); // re-center on the current value each open
     haptic('tick');
+    told.current = false;
     setOpen(true);
   };
 
@@ -266,7 +271,7 @@ export function DatePickerField({
         )}
       </Pressable>
 
-      {open && inPlace && <View style={{ paddingTop: SPACE.md }}>{calendar}</View>}
+      {open && inPlace && <View onLayout={() => { if (told.current) return; told.current = true; onOpen?.(); }} style={{ paddingTop: SPACE.md }}>{calendar}</View>}
       {open && !inPlace && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable
