@@ -414,6 +414,13 @@ export function partAccent(part: PartKey): Accent {
   return isPaperLook() ? paperAccent(a.name, PART_COLORS_PAPER[part]) : a;
 }
 
+/** The part drawings (components/parts/PartArt, cut from the Learn deck art). Their inks come from the art
+ *  itself, and the ground under them is dark on every look: the cream lines vanish on a pale card. */
+export const PART_ART = {
+  ink: '#2b161a', cream: '#f1d2d4', rice: '#f4deb6',
+  dose: ACCENTS.emerald.base, lift: '#ef4444', food: ACCENTS.amber.base, water: ACCENTS.cyan.base,
+} as const;
+
 /** The colour each part wears for this user's accent. */
 export function partColors(accentKey?: AccentKey): Record<PartKey, string> {
   const a = partAccents(accentKey);

@@ -75,6 +75,7 @@ export default function MoreLayout() {
         <Stack.Screen name="profile" options={{ headerShown: false }} />
         <Stack.Screen name="training" options={{ headerShown: false }} />
         <Stack.Screen name="blade" options={{ headerShown: false }} />
+        <Stack.Screen name="progress-area" options={{ headerShown: false }} />
         <Stack.Screen name="progress-timeline" options={{ headerShown: false }} />
         <Stack.Screen name="progress-photos" options={{ headerShown: false }} />
         <Stack.Screen name="progress-share" options={{ headerShown: false }} />

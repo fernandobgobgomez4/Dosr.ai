@@ -17,7 +17,7 @@ import { notice } from '../../lib/dialogs';
 import { usePrefs } from '../../lib/AppDataContext';
 import { dayOffset } from '../../lib/progress/useProgress';
 import { trendSeries } from '../../lib/progress/score';
-import { NAME, useDeck, type CardData } from '../../components/progress/ProgressDeck';
+import { NAME, useDeck, type CardData } from '../../lib/progress/areas';
 import { DosrLogo, DosrWordmark } from '../../components/Brand';
 
 type Capture = (ref: React.RefObject<View | null>, opts: { format: 'png'; quality: number }) => Promise<string>;
