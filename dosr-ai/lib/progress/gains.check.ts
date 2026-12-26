@@ -89,6 +89,26 @@ ok('score: a cycle long over has none', dosesOnSchedule(log(range(100, 45)), [st
 ok('score: a new user', [dosesOnSchedule([], daily, TODAY), dosesOnSchedule([], [stack(ago(3), [{ freq: 'Daily', startDate: ago(3) }])], TODAY), dosesOnSchedule(log([TODAY]), [stack(TODAY, [{ freq: 'Daily' }])], TODAY)], [null, null, 1]);
 ok('score: nothing taken in four weeks', dosesOnSchedule(log(range(S, 40)), daily, TODAY), 0);
 
+// ── Stopped while the plan still runs: a zero, not the last good month ──
+const both = (doses: Dose[], plan: Protocol[]) => { const g = doseGain(doses, plan, TODAY); return [t(g, g?.now), dosesOnSchedule(doses, plan, TODAY)]; };
+ok('daily, stopped 40 days ago', both(log(range(100, 40)), [stack(ago(100), [{ freq: 'Daily' }])]), ['0 of 28', 0]);
+ok('daily, stopped 8 days ago on day 41', both(log(range(40, 8)), [stack(ago(40), [{ freq: 'Daily' }])]), ['0 of 7', 21 / 28]);
+ok('off weeks now: the last stretch, not a zero', both(log(range(84, 29)), [stack(ago(84), [{ freq: 'Daily' }], { cycleOnWeeks: 8, cycleOffWeeks: 4 })]), ['28 of 28', null]);
+ok('day 9, nothing logged since the first week', pair(doseGain(log(range(8, 2)), [stack(ago(8), [{ freq: 'Daily' }])], TODAY)), ['7 of 7', null]);
+
+// ── In the stack, never logged ──
+const never = [{ freq: 'Daily' }, { compound: 'B', freq: 'Daily' }];
+ok('never logged: due from the stack start', both(log(range(S, 0)), [stack(ago(S), never)]), ['28 of 56', 0.5]);
+ok('never logged: due from the day the stack was made', both(log(range(S, 0)), [stack(undefined, never, { id: new Date(2026, 9, 31, 21).getTime() })]), ['28 of 56', 0.5]);
+ok('never logged, no date stored: not counted', both(log(range(S, 0)), [stack(undefined, never)]), ['28 of 28', 1]);
+
+// ── Monthly: always a reading once a dose has been planned ──
+const month = [stack(ago(100), [{ freq: 'Monthly' }])];
+const gaps: number[] = [];
+for (let n = 100; n >= 0; n--) if (dosesOnSchedule(log([100, 70, 40, 10].map(ago)), month, ago(n)) !== 1) gaps.push(101 - n);
+ok('monthly, every dose taken: 100% on each of 101 days', gaps, []);
+ok('monthly, day 30', dosesOnSchedule(log([ago(29)]), [stack(ago(29), [{ freq: 'Monthly' }])], TODAY), 1);
+
 // ── Evening in the US: 8:30 pm on day N is already N+1 in UTC ──
 const evening = new Date(2026, 10, 30, 20, 30).toISOString();
 ok('the stored start is the next UTC day', evening.slice(0, 10), '2026-12-01');
@@ -141,7 +161,10 @@ const cardio = trainingGains(range(27, 0, (k) => k % 7 === 0 || k % 7 === 3).map
 ok('cardio only: minutes a week', [cardio.length, cardio[0].name, cardio[0].unit, ...pair(cardio[0])], [1, 'Cardio a week', 'min', '40', '90']);
 const c1 = trainingGains([run(TODAY, 25)], gym, 'lb', TODAY)[0];
 ok('cardio only, day 1', [c1.name, c1.then.v, c1.now, pairLabels(c1, TODAY)], ['Cardio this week', 25, null, ['Today', 'Next week']]);
-ok('lifts and cardio: the lifts lead', trainingGains([...press, run(ago(1), 30)], gym, 'lb', TODAY).map((g) => g.id), ['bench']);
+const lead = (xs: LiftSession[]) => trainingGains(xs, gym, 'lb', TODAY).map((g) => g.id);
+ok('lifts and cardio this week: the lifts lead', lead([...press, run(ago(1), 30)]), ['bench', 'cardio']);
+ok('one old lift, cardio since: cardio leads', lead([lift(ago(60), 135), run(ago(20), 30), run(ago(1), 30)]), ['cardio', 'bench']);
+ok('both long ago: the later one leads', lead([lift(ago(40), 135), run(ago(60), 30)]), ['bench', 'cardio']);
 
 // ── A new user ──
 ok('nothing logged', [doseGain([], [], TODAY), doseGain([], [stack(TODAY, [{ freq: 'Daily' }])], TODAY), foodGain([], 150, TODAY), water({}, 0), trainingGains([], gym, 'lb', TODAY), weightRead([], 'lb')], [null, null, null, null, [], null]);

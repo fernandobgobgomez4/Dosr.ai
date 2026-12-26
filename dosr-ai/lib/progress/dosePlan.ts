@@ -22,12 +22,13 @@ type Planned = { name: string; begins: string; ends: string; gap: number | null;
 const nameOf = (s: string | undefined) => (s || '').toLowerCase().trim();
 
 /** The stack items a dose can be planned by. The app doesn't store when a compound joined a stack, so one
- *  without its own start date counts from its first logged dose in that stack: earlier days are not misses. */
+ *  without its own start date counts from its first logged dose in that stack: earlier days are not misses.
+ *  Never logged = from the stack's own start, as Home keeps it due; no start stored = not counted. */
 function plannedItems(protocols: Protocol[], days: Map<string, string[]>): Planned[] {
   return (protocols || []).flatMap((stack) => (stack.items || []).flatMap((it): Planned[] => {
     const name = nameOf(it.compound);
     const born = bornDay(stack);
-    const begins = dayOf(it.startDate) || days.get(name)?.find((d) => d >= born);
+    const begins = dayOf(it.startDate) || (days.get(name)?.find((d) => d >= born) ?? born);
     if (!begins) return [];
     // As on Home: the item's own end date, else the stack's last week.
     const ends = dayOf(it.endDate) || (stack.weeks && stack.startDate ? dayOffset(dayOf(stack.startDate), stack.weeks * 7 - 1) : '9999-12-31');
@@ -80,14 +81,19 @@ export function dosePlan(doses: Dose[], protocols: Protocol[], today: string) {
   const days = new Map([...perDay].map(([n, m]) => [n, [...m.keys()]]));
   const items = plannedItems(protocols, days);
   const counted = all.filter((x) => items.some((i) => i.name === x.n && x.d >= i.begins && x.d <= i.ends)).map((x) => x.d);
-  return { all, counted, count: (from: string, to: string) => countPlan(items, perDay, days, from, to) };
+  const active = (day: string) => items.some((x) => day >= x.begins && day <= x.ends && !cycleDay(x.stack, day)?.rest);
+  return { all, counted, active, count: (from: string, to: string) => countPlan(items, perDay, days, from, to) };
 }
 
 /** Share of planned doses taken over the last 28 full days (null with no schedule, or none of it logged yet).
  *  The Doses shelf's own count (gainsMath.ts); score.ts reads it. Today joins once it is all there is: a dose due tonight isn't a miss. */
 export function dosesOnSchedule(doses: Dose[], protocols: Protocol[], today: string): number | null {
-  const { counted, count } = dosePlan(doses, protocols, today);
+  const { counted, count, active } = dosePlan(doses, protocols, today);
   if (!counted.length) return null;
-  const { taken, planned } = counted[0] < today ? count(dayOffset(today, -28), dayOffset(today, -1)) : count(today, today);
+  const end = dayOffset(today, -1);
+  let r = counted[0] < today ? count(dayOffset(today, -28), end) : count(today, today);
+  // A monthly dose can fall between two 28-day windows: while its plan runs, its last planned dose counts.
+  if (!r.planned && active(end)) r = count(dayOffset(today, -30), end);
+  const { taken, planned } = r;
   return planned ? taken / planned : null;
 }

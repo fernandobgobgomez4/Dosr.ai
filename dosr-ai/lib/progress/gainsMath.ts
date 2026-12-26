@@ -87,7 +87,7 @@ export function liftGains(lifts: ScoreInput['lifts'], gym: Gym, unit: PlateUnit,
   return out.sort((a, b) => Number(a.unit === 'reps') - Number(b.unit === 'reps') || moved(b) - moved(a));
 }
 
-/** Someone who only logs cardio: minutes a week, drawn on a stopwatch filled against their best stretch. */
+/** Cardio: minutes a week, drawn on a stopwatch filled against their best stretch. */
 export function cardioGain(lifts: ScoreInput['lifts'], today: string): LiftGain | null {
   const xs = lifts.flatMap((s) => (s.cardio && s.cardio.min > 0 ? [{ d: dayOf(s.date), min: s.cardio.min }] : [])).filter((x) => x.d && x.d <= today).sort((a, b) => (a.d < b.d ? -1 : 1));
   if (!xs.length) return null;
@@ -98,11 +98,16 @@ export function cardioGain(lifts: ScoreInput['lifts'], today: string): LiftGain 
   }, true)!;
   return { ...g, id: 'cardio', art: { kind: 'cardio' }, max: Math.max(...[g.then, g.now, ...g.steps].map((r) => r?.v ?? 0)) };
 }
-/** The Training readings: the lifts, or the cardio when there are no lifts. */
+/** Lifts lead while one was logged this recently; after that, whichever was logged last does. */
+const LIFTS_LEAD_DAYS = 14;
+/** The Training readings, the one the shelf leads with first: the lifts and the cardio, each when logged. */
 export function trainingGains(lifts: ScoreInput['lifts'], gym: Gym, unit: PlateUnit, today: string): LiftGain[] {
   const out = liftGains(lifts, gym, unit, today);
-  const cardio = out.length ? null : cardioGain(lifts, today);
-  return cardio ? [cardio] : out;
+  const cardio = cardioGain(lifts, today);
+  if (!cardio) return out;
+  const last = (is: (s: ScoreInput['lifts'][number]) => boolean) => lifts.reduce((m, s) => { const d = dayOf(s.date); return is(s) && d <= today && d > m ? d : m; }, '');
+  const lift = last((s) => s.sets.length > 0), ran = last((s) => !!s.cardio && s.cardio.min > 0);
+  return lift && (daysBetween(lift, today) < LIFTS_LEAD_DAYS || lift >= ran) ? [...out, cardio] : [cardio, ...out];
 }
 
 export function doseGain(doses: ScoreInput['doses'], protocols: ScoreInput['protocols'], today: string): Gain | null {
@@ -111,7 +116,9 @@ export function doseGain(doses: ScoreInput['doses'], protocols: ScoreInput['prot
   if (counted.length && daysBetween(all[0].d, counted[0]) <= 14) {
     const g = shape('dose', 'Doses taken', '', counted, today, (from, to) => {
       const { taken, planned } = count(from, to);
-      return taken ? { v: taken, of: planned, f: taken / planned, plates: [], date: to } : null; // none taken = nothing to show, never a zero
+      // Planned and none taken is a real zero once the stretch is over: someone who stopped sees "0 of 28", not
+      // their last good month. Nothing planned (off weeks, a finished cycle) has no reading.
+      return taken || (planned && to < today) ? { v: taken, of: planned, f: taken / planned, plates: [], date: to } : null;
     }, true);
     if (g) return g;
   }
