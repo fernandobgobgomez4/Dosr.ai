@@ -406,36 +406,26 @@ export function StackCard({
   );
 }
 
-// ── Templates: one card, a plain row each ───────────────────────────────────
-export function TemplateRow({ t, first, onPress }: { t: ProtocolTemplate; first?: boolean; onPress: () => void }) {
-  const { colors } = useTheme();
-  const n = t.items.length;
-  return (
-    <Pressable
-      onPress={onPress}
-      feel="dim"
-      accessibilityRole="button"
-      accessibilityLabel={`Template: ${t.name}`}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}
-    >
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ ...TYPE.rowTitle, fontSize: SIZE.sm, color: colors.ink }}>{t.name}</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ fontSize: SIZE.xs, lineHeight: 15, fontFamily: fonts.regular, color: colors.mutedHi }}>{t.desc}</Text>
-      </View>
-      <View style={{ alignItems: 'flex-end', gap: 2 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowSub, color: colors.muted }}>{n} compound{n === 1 ? '' : 's'}</Text>
-      </View>
-      <Icon name="chevR" size={13} color={colors.muted} />
-    </Pressable>
-  );
-}
-
+// ── Templates: a short card each (build 55): the name and one plain line. A tap opens what's in it. ──
 export function TemplateList({ templates, onPick }: { templates: ProtocolTemplate[]; onPick: (t: ProtocolTemplate) => void }) {
+  const { colors } = useTheme();
   const depth = useDepth();
   return (
-    <View style={[{ borderWidth: 1, borderRadius: RADIUS.lg, overflow: 'hidden' }, depth.card]}>
-      {templates.map((t, i) => (
-        <TemplateRow key={t.id} t={t} first={i === 0} onPress={() => onPick(t)} />
+    <View style={{ gap: SPACE.sm }}>
+      {templates.map((t) => (
+        <Pressable
+          key={t.id}
+          onPress={() => onPick(t)}
+          accessibilityRole="button"
+          accessibilityLabel={`${t.name} template. ${t.desc} See what’s in it`}
+          style={[{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 60, paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, borderWidth: 1, borderRadius: RADIUS.lg }, depth.card, { borderColor: colors.border }]}
+        >
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.ink }}>{t.name}</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.mutedHi }}>{t.desc}</Text>
+          </View>
+          <Icon name="chevR" size={13} color={colors.muted} />
+        </Pressable>
       ))}
     </View>
   );

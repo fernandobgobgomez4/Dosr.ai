@@ -21,7 +21,7 @@ import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/them
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import type { Protocol } from '../../lib/AppDataContext';
 import type { ProtocolTemplate } from '../../lib/protocolTemplates';
-import { TemplateRow } from './StackViews';
+import { TemplateList } from './StackViews';
 
 import { AppTextInput } from '../Input';
 function Sheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode }) {
@@ -84,14 +84,10 @@ export function NewStackSheet({
 }) {
   const { colors } = useTheme();
   return (
-    <Sheet title="New stack" sub="A stack is the compounds you run together, on a schedule." onClose={onClose}>
-      <ActionRow strong icon="plus" label="Build your own" sub="Pick compounds, schedule and length" onPress={onBuild} />
-      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi, marginTop: SPACE.md }}>Or start from a template</Text>
-      <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: colors.card }}>
-        {templates.map((t, i) => (
-          <TemplateRow key={t.id} t={t} first={i === 0} onPress={() => onTemplate(t)} />
-        ))}
-      </View>
+    <Sheet title="New stack" sub="Compounds you run together." onClose={onClose}>
+      <ActionRow strong icon="plus" label="Build your own" onPress={onBuild} />
+      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi, marginTop: SPACE.md }}>Or use a template</Text>
+      <TemplateList templates={templates} onPick={onTemplate} />
     </Sheet>
   );
 }

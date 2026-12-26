@@ -56,7 +56,7 @@ function shortDate(iso: string): string {
 const referralStatusKey = (userId: string) => scopedKey('referralStatus', userId);
 
 /**
- * Loads the saved status into memory ahead of the You page (D24: the More wheel calls it on open, the
+ * Loads the saved status into memory ahead of the Settings page (D24: the More wheel calls it on open, the
  * invite link before it opens You), so the card is there on first paint instead of after a storage
  * read. Local only, no network.
  */

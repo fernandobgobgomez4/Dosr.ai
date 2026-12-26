@@ -7,7 +7,7 @@
 //
 // What's lost: an anonymous account has no way back in. Sign out, delete the app, or change phones
 // without saving it, and it's gone (the server keeps the orphan until Supabase's anonymous cleanup).
-// Sign-out warns first (app/more/profile.tsx); Settings and a Home card a week in offer to save it.
+// Sign-out warns first (components/settings/Account.tsx); Settings and a Home card a week in offer to save it.
 //
 // Dashboard (his steps): Authentication → Sign In / Providers → "Allow anonymous sign-ins" ON, and
 // "Allow manual linking" ON (linkIdentity needs it); Rate limits → anonymous sign-ins 30 an hour per IP.

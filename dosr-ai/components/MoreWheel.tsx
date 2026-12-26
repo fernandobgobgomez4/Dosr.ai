@@ -60,9 +60,9 @@ export type WheelItem = { route: string; l: string; c: string; ic: IconName; acc
 // sits one tap inside Pins), so the dial has 7 wedges.
 export const WHEEL_ITEMS: WheelItem[] = [
   // C190 (12-20): the look stays; only the colours move. Each domain owns its colour (C47): Lifts wears
-  // Lift red, Labs Violet (blue/cyan is Water's), You the user's own accent, History a neutral. The wheel is
+  // Lift red, Labs Violet (blue/cyan is Water's), Settings the user's own accent, History a neutral. The wheel is
   // dark in every look (dark scrim, #13131a wedges), so its colours come from the Dark palette, never the live look.
-  { route: 'profile',  l: 'You',      c: DARK_PALETTE.em, accent: true, ic: 'user' },
+  { route: 'settings', l: 'Settings', c: DARK_PALETTE.em, accent: true, ic: 'gear' }, // was You (build 55: one page)
   { route: 'calc',     l: 'Vials',    c: DARK_PALETTE.green, ic: 'calc' },
   { route: 'history',  l: 'History',  c: DARK_PALETTE.ink, ic: 'body' },
   { route: 'training', l: 'Lifts',    c: DARK_PALETTE.red, ic: 'activity' },
@@ -239,7 +239,7 @@ export function MoreWheelProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const open = useCallback(() => {
-    // The You wedge's Invite card reads a saved status: load it while the wheel is up (D24).
+    // The Settings wedge's Invite card reads a saved status: load it while the wheel is up (D24).
     if (INVITES_ENABLED) warmReferralStatus();
     cancelPendingClose();
     openedAtRef.current = Date.now();

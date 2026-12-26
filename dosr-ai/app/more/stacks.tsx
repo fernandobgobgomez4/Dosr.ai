@@ -457,7 +457,7 @@ function FreqChips({ value, onChange }: { value: string; onChange: (v: string) =
   );
 }
 
-// ── Template preview sheet ───────────────────────────────────────────────────
+// ── Template sheet: what's in it first, then how often (build 55) ───────────
 function TemplatePreviewSheet({
   template,
   onClose,
@@ -469,7 +469,12 @@ function TemplatePreviewSheet({
   onAdopt: (freqs: string[], weeks: number | undefined) => void;
 }) {
   const { colors } = useTheme();
+  const { customCompounds } = useStack();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
+  // A tap on a template shows what's in it, nothing to fill in; "Use this template" asks how often.
+  const [step, setStep] = useState<'look' | 'set'>('look');
+  const looking = step === 'look';
+  const scroller = useRef<ScrollView>(null);
   // E8 (C114): nothing prefilled. Each field starts empty; "Commonly used: …" fills it on a tap. Not
   // "Studies used": these values carry no per-template source (verifier, 12-17), so the chip claims no study.
   const [freqs, setFreqs] = useState<string[]>(() => template.items.map(() => ''));
@@ -506,7 +511,7 @@ function TemplatePreviewSheet({
             maxHeight: '85%',
           }}
         >
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}>
+          <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: SPACE.xl, paddingHorizontal: 20 /* own geometry: screen gutter */, paddingBottom: 28 /* own geometry: scroll-end clearance */ }}>
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: SPACE.lg }} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACE.sm, gap: SPACE.md }}>
               <View style={{ flex: 1 }}>
@@ -514,7 +519,7 @@ function TemplatePreviewSheet({
                   {template.name}
                 </Text>
                 <Text style={{ fontSize: SIZE.sm, color: colors.mutedHi, marginTop: SPACE.xs, fontFamily: fonts.regular, lineHeight: 16.7 }}>
-                  {template.desc}
+                  {looking ? template.desc : 'You choose how often. Your dose comes after.'}
                 </Text>
               </View>
               <Pressable
@@ -534,39 +539,21 @@ function TemplatePreviewSheet({
                 <Icon name="x" size={13} color={colors.muted} />
               </Pressable>
             </View>
-            <View style={{ flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.md, marginBottom: SPACE.lg, flexWrap: 'wrap' }}>
-              <View
-                style={{
-                  backgroundColor: colors.emDim,
-                  borderWidth: 1,
-                  borderColor: colors.emLine,
-                  paddingVertical: SPACE.xs,
-                  paddingHorizontal: SPACE.sm,
-                  borderRadius: 5,
-                }}
-              >
-                <Text style={{ fontSize: SIZE.xs, color: colors.em, fontWeight: '700', fontFamily: fonts.bold, letterSpacing: 0.57, textTransform: 'uppercase' }}>
-                  {template.category}
-                </Text>
+            {looking ? (
+              <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, marginTop: SPACE.md, marginBottom: SPACE.lg }}>
+                {template.items.map((it, i) => {
+                  const kind = findCompound(it.compound, customCompounds)?.cls; // what it is, from its Library page
+                  return (
+                    <View key={it.compound} style={{ paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, gap: 2, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
+                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.ink }}>{it.compound}</Text>
+                      {kind ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: fonts.regular, color: colors.mutedHi }}>{kind}</Text> : null}
+                    </View>
+                  );
+                })}
               </View>
-            </View>
-            <Text
-              style={{
-                fontSize: SIZE.xs,
-                color: colors.mutedHi,
-                fontWeight: '700',
-                fontFamily: fonts.bold,
-                letterSpacing: 1,
-                textTransform: 'uppercase',
-                marginBottom: SPACE.sm,
-              }}
-            >
-              Compounds
-            </Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, lineHeight: 19, color: colors.mutedHi, fontFamily: fonts.regular, marginBottom: SPACE.md }}>
-              You choose how often and how long. Tap what’s commonly used to fill it in, or pick your own. Your dose comes after.
-            </Text>
-            <View style={{ gap: SPACE.md, marginBottom: SPACE.lg }}>
+            ) : (
+            <>
+            <View style={{ gap: SPACE.md, marginTop: SPACE.sm, marginBottom: SPACE.lg }}>
               {template.items.map((it, i) => ( // index key: static list (template items)
                 <View
                   key={i}
@@ -609,17 +596,25 @@ function TemplatePreviewSheet({
                 style={IS}
               />
             </View>
+            </>
+            )}
             <Bounce
               onPress={() => {
+                if (looking) {
+                  haptic('light');
+                  setStep('set');
+                  scroller.current?.scrollTo({ y: 0, animated: false });
+                  return;
+                }
                 if (!ready) return;
                 onAdopt(freqs, weeks ? parseInt(weeks, 10) || undefined : undefined);
               }}
-              disabled={!ready}
+              disabled={!looking && !ready}
               haptic={null}
-              style={{ backgroundColor: ready ? colors.em : colors.sub, paddingVertical: SPACE.lg, minHeight: 52, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' }}
+              style={{ backgroundColor: looking || ready ? colors.em : colors.sub, paddingVertical: SPACE.lg, minHeight: 52, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: ready ? onAccent : colors.mutedHi, letterSpacing: -0.13 }}>
-                {ready ? 'Adopt this template' : 'Choose how often for each'}
+              <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: looking || ready ? onAccent : colors.mutedHi, letterSpacing: -0.13 }}>
+                {looking ? 'Use this template' : ready ? 'Add to my compounds' : 'Choose how often for each'}
               </Text>
             </Bounce>
           </ScrollView>
@@ -1553,10 +1548,10 @@ function StacksInner() {
               <Mascot pose="idle" size={84} />
             </View>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.rowTitle, color: colors.ink, textAlign: 'center' }}>
-              Add your first compound: one on its own, or a whole stack.
+              Add your first compound
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.body, color: colors.mutedHi, textAlign: 'center' }}>
-              Build it yourself, or start from a template below.
+              Build your own, or pick a template.
             </Text>
             <Pressable
               onPress={openNew}
