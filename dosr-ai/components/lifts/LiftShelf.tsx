@@ -51,7 +51,10 @@ export function LiftShelf({ onOpen, onAll }: { onOpen: (id: string) => void; onA
   const { liftSessions } = useLiftSessions();
   const unit = plateUnit(unitSystem);
   const [w, setW] = useState(0);
-  const { lifts, pr } = useMemo(() => ({ lifts: liftGains(liftSessions, gym, unit, localDateStr()), pr: latestPr(summarise(liftSessions))?.exerciseId }), [liftSessions, gym, unit]);
+  const { lifts, pr } = useMemo(() => {
+    const best = latestPr(summarise(liftSessions))?.exerciseId;
+    return { lifts: liftGains(liftSessions, gym, unit, localDateStr(), best), pr: best };
+  }, [liftSessions, gym, unit]);
   if (!lifts.length) return null;
   const tile = Math.floor((w - 2 * SPACE.sm) / (lifts.length > 2 ? 2.6 : 2));
   const sorted = [...lifts].sort((a, b) => Number(b.id === pr) - Number(a.id === pr));
@@ -62,7 +65,7 @@ export function LiftShelf({ onOpen, onAll }: { onOpen: (id: string) => void; onA
         <Icon name="chevR" size={16} color={colors.mutedHi} />
       </Pressable>
       {w > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SPACE.sm }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -SPACE.lg }} contentContainerStyle={{ gap: SPACE.sm, paddingHorizontal: SPACE.lg }}>
           {sorted.map((l) => {
             const r = l.now ?? l.then;
             return (

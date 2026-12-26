@@ -116,9 +116,6 @@ function NutritionTodayInner() {
   const nextMeal = !past
     ? meals.find((m) => m.items.length === 0 && (m.status === 'now' || m.status === 'next')) ?? meals.find((m) => m.items.length === 0 && m.status !== 'missed')
     : undefined;
-  // The meal the clock says it is, when it already has food: a second plate goes there ("Still eating?").
-  const clockNow = !past ? currentMeal(meals, true) : undefined;
-  const stillEating = clockNow && nextMeal && clockNow.id !== nextMeal.id && clockNow.items.length > 0 ? clockNow : undefined;
   const foodColor = partColors(accentKey).food;
   const shownMeal = shown ? meals.find((m) => m.id === shown && m.items.length > 0) : undefined;
   // Its last food stepped to zero: the sheet closes for good, so a later log to that meal
@@ -190,13 +187,6 @@ function NutritionTodayInner() {
     <View style={{ gap: SPACE.sm }}>
       {/* A plate with food opens its full picture (MealSheet); an empty one opens Quick log on it. */}
       <MealPlates meals={meals} nextId={nextMeal?.id} color={foodColor} onPick={(m) => (m.items.length ? setShown(m.id) : logFood(m.id))} />
-      {stillEating && (
-        <Pressable onPress={() => logFood(stillEating.id)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, ...BOLD, color: A.muted }}>
-            Still eating? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: foodColor }}>Add to {stillEating.label.toLowerCase()}</Text>
-          </Text>
-        </Pressable>
-      )}
       {/* Planned for the up-next meal (Plan the week): log it in one tap, or change it in Quick log */}
       {up && plannedUp.length > 0 && (
         <View style={{ gap: SPACE.sm, paddingTop: SPACE.xs }}>

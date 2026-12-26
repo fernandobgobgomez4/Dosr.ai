@@ -220,7 +220,7 @@ export const ACCENTS: Record<string, Accent> = {
   coral: { name: 'Coral', base: '#ff6b5a', hi: '#ff978c', rgb: '255,107,90', glow: 'rgba(255,107,90,0.35)', dim: 'rgba(255,107,90,0.12)', line: 'rgba(255,107,90,0.30)' },
   yellow: { name: 'Yellow', base: '#ffe81a', hi: '#fff171', rgb: '255,232,26', glow: 'rgba(255,232,26,0.35)', dim: 'rgba(255,232,26,0.12)', line: 'rgba(255,232,26,0.30)' },
   orange: { name: 'Orange', base: '#ff7a45', hi: '#ffad8c', rgb: '255,122,69', glow: 'rgba(255,122,69,0.35)', dim: 'rgba(255,122,69,0.12)', line: 'rgba(255,122,69,0.30)' },
-  red: { name: 'Red', base: '#ff2169', hi: '#ff75a2', rgb: '255,33,105', glow: 'rgba(255,33,105,0.35)', dim: 'rgba(255,33,105,0.12)', line: 'rgba(255,33,105,0.30)' },
+  red: { name: 'Red', base: '#ff1f58', hi: '#ff75a2', rgb: '255,31,88', glow: 'rgba(255,31,88,0.35)', dim: 'rgba(255,31,88,0.12)', line: 'rgba(255,31,88,0.30)' },
   purple: { name: 'Purple', base: '#b04dff', hi: '#ce91ff', rgb: '176,77,255', glow: 'rgba(176,77,255,0.35)', dim: 'rgba(176,77,255,0.12)', line: 'rgba(176,77,255,0.30)' },
   mint: { name: 'Mint', base: '#5eead4', hi: '#99f6e4', rgb: '94,234,212', glow: 'rgba(94,234,212,0.35)', dim: 'rgba(94,234,212,0.12)', line: 'rgba(94,234,212,0.30)' },
   steel:    { name: 'Steel',    base: '#94a3b8', hi: '#cbd5e1', rgb: '148,163,184', glow: 'rgba(148,163,184,0.35)', dim: 'rgba(148,163,184,0.12)', line: 'rgba(148,163,184,0.30)' },

@@ -428,9 +428,9 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   const radius = Math.max(8, Math.round(w * 0.12));
   const rankSize = Math.round(w * 0.19);
   const cornerIcon = Math.round(w * 0.11);
-  const labelSize = Math.max(9, Math.round(w * 0.105));
-  const numSize = Math.max(12, Math.round(w * 0.17));
-  const drawn = part.art ? (part.key === 'water' ? <ArtBottle w={Math.round(h * 0.235)} f={part.art.f} /> : <ArtPlate w={Math.round(w * 0.78)} f={part.art.f} />) : null;
+  const labelSize = Math.max(9, Math.round(w * (part.art ? 0.085 : 0.105)));
+  const numSize = Math.max(12, Math.round(w * (part.art ? 0.125 : 0.17)));
+  const drawn = part.art ? (part.key === 'water' ? <ArtBottle w={Math.round(h * 0.225)} f={part.art.f} /> : <ArtPlate w={Math.round(w * 0.74)} f={part.art.f} />) : null;
   const cols = part.pips === 1 ? 1 : part.pips <= 3 ? 1 : part.pips <= 8 ? 2 : 3;
   const rows = Math.ceil(part.pips / cols);
   const pipSize = part.pips === 1 ? Math.round(w * 0.42) : Math.round(Math.min(w * 0.19, (h * 0.5) / rows - 3));
@@ -481,7 +481,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         >
           {bare ? null : frame(shownFilled > 0 && !near ? `${color}2e` : colors.border)}
           {edge ? null : corner}
-          {edge ? null : <><View style={[styles.pips, { top: Math.round(h * 0.17), height: Math.round(h * 0.54) }]}>
+          {edge ? null : <><View style={[styles.pips, { top: Math.round(h * (part.art ? 0.13 : 0.17)), height: Math.round(h * 0.54) }]}>
             {drawn ?? (part.plate ? (
               <PlateFace size={Math.min(Math.round(w * 0.76), Math.round(h * 0.54))} plate={part.plate.plate} behind={part.plate.behind} />
             ) : part.drop != null ? (
@@ -522,7 +522,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
           <Animated.View pointerEvents="none" style={[styles.foil, { left: w * 0.3, width: w * 0.3, height: h * 1.6, top: -h * 0.3, backgroundColor: 'rgba(255,255,255,0.22)' }, shineStyle]} />
           {bare ? null : frame(`${color}73`)}
           {edge ? null : corner}
-          {edge ? null : <>{drawn ? <View style={[styles.pips, { top: Math.round(h * 0.17), height: Math.round(h * 0.54) }]}>{drawn}</View> : <><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, { top: Math.round(h * 0.11), fontSize: Math.round(w * 0.6), lineHeight: Math.round(w * 0.66), color }]}>
+          {edge ? null : <>{drawn ? <View style={[styles.pips, { top: Math.round(h * 0.13), height: Math.round(h * 0.54) }]}>{drawn}</View> : <><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, { top: Math.round(h * 0.11), fontSize: Math.round(w * 0.6), lineHeight: Math.round(w * 0.66), color }]}>
             {RANK[part.key]}
           </Text>
           <View style={[styles.backIcon, { top: Math.round(h * 0.54) }]}>

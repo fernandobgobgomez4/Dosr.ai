@@ -341,6 +341,7 @@ export function ProgressScreen() {
   const { setLiftSessions, liftSessions } = useLiftSessions();
 
   const [editingSession, setEditingSession] = useState<LiftSession | null>(null);
+  const [showPast, setShowPast] = useState(false); // folded: the page shows, the numbers are one tap in
   const [showAllSessions, setShowAllSessions] = useState(false);
   // The K card on top is Home's: same count, same logger, opened in place.
   const gym = useGymToday();
@@ -369,7 +370,6 @@ export function ProgressScreen() {
   // a lookup falls back to its raw `cu_<timestamp>` id and shows up as that.
   const allLiftExercises = [...LIFT_EXERCISES, ...customExercises];
 
-  const kicker = { ...TYPE.kicker, color: colors.mutedHi };
 
   return (
     // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
@@ -457,8 +457,11 @@ export function ProgressScreen() {
               {/* Recent sessions */}
               {liftSessions.length > 0 && (
                 <Animated.View entering={FadeInDown.duration(MOTION.duration.base).delay(220)}>
-                  <Text style={[kicker, { marginBottom: SPACE.sm, textAlign: 'center' }]}>Recent sessions</Text>
-                  <View style={{ gap: SPACE.xs }}>
+                  <Pressable onPress={() => { haptic('tick'); setShowPast((v) => !v); }} feel="dim" accessibilityRole="button" accessibilityState={{ expanded: showPast }} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={{ fontSize: SIZE.lg, fontFamily: fonts.extrabold, color: colors.ink }}>Past sessions</Text>
+                    <View style={{ transform: [{ rotate: showPast ? '90deg' : '0deg' }] }}><Icon name="chevR" size={16} color={colors.mutedHi} /></View>
+                  </Pressable>
+                  {showPast && <View style={{ gap: SPACE.xs }}>
                     {[...liftSessions]
                       .sort((a, b) => b.date.localeCompare(a.date))
                       .slice(0, showAllSessions ? undefined : 3) // 3 (11-09): Tracked Lifts holds the rest
@@ -582,8 +585,8 @@ export function ProgressScreen() {
                           </Animated.View>
                         );
                       })}
-                  </View>
-                  {liftSessions.length > 3 && (
+                  </View>}
+                  {showPast && liftSessions.length > 3 && (
                     <Pressable
                       onPress={() => {
                         haptic('tick');

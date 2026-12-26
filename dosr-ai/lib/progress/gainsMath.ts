@@ -68,11 +68,11 @@ function shape(part: HistoryPart, name: string, unit: string, logged: string[], 
 
 // ── The four parts, each a pure read of its own data ─────────────────────────
 type Gym = Pick<ReturnType<typeof useGymSetup>, 'customExercises' | 'machineSetups'>;
-export function liftGains(lifts: ScoreInput['lifts'], gym: Gym, unit: PlateUnit, today: string): LiftGain[] {
+export function liftGains(lifts: ScoreInput['lifts'], gym: Gym, unit: PlateUnit, today: string, /** This lift is always one of them. */ lead?: string): LiftGain[] {
   const show = (kg: number) => roundWeight(unit === 'lb' ? kg * LB : kg, unit);
   const known = new Map([...LIFT_EXERCISES, ...gym.customExercises].map((e) => [e.id, e]));
   // The five trained most, by the weight on them; body-weight lifts (counted in reps) come after.
-  const all = [...summarise(lifts).values()].sort((a, b) => b.points.length - a.points.length || b.delta - a.delta);
+  const all = [...summarise(lifts).values()].sort((a, b) => Number(b.exerciseId === lead) - Number(a.exerciseId === lead) || b.points.length - a.points.length || b.delta - a.delta);
   const out = all.slice(0, 5).map((s): LiftGain => {
     const setup = gym.machineSetups[s.exerciseId];
     const ex = known.get(s.exerciseId);
