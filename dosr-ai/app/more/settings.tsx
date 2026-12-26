@@ -617,7 +617,7 @@ export default function SettingsScreen() {
               padding: SPACE.lg,
             }}
           >
-            {/* Two rows of three, so every name fits on one line (E24) */}
+            {/* Four, then three: no accent left alone on a row */}
             <View style={{ gap: SPACE.sm }}>
               {accentRows(PICKABLE_ACCENTS as readonly AccentKey[]).map((row, r) => (
                 <View key={r} style={{ flexDirection: 'row', gap: SPACE.sm }}>

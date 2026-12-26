@@ -83,6 +83,18 @@ ok(daysBetween('2026-12-26', '2026-12-26') === 0 && daysBetween('2026-12-26', '2
   ok(B.s.vials[0].taken === 1 && B.s.vials[0].drew?.join() === 'id:1', 'deleting that log gives its dose back, on both');
   B.change((x) => x.filter((y) => y.id !== 'b')); B.sync(); A.change(draw('id:3')); A.sync(); B.sync();
   ok(ids(A.s) === 'a' && ids(B.s) === 'a', 'a vial removed on one phone goes on both, and stays gone');
+  {
+    let c: Shelf = EMPTY_SHELF;
+    const P = new Phone(); const Q = new Phone();
+    const go = (x: Phone) => { x.s = mergeShelf(x.s, c); c = reviveShelf(JSON.parse(JSON.stringify(trimShelf(x.s)))); };
+    P.change(() => [v('z', { per: 10, taken: 8 })]); P.change(draw('id:9')); go(P); go(Q);
+    Q.change(draw('id:10')); P.change((x) => returnDoseByKey(x, 'id:9')); go(Q); go(P); go(Q);
+    ok(P.s.vials[0].taken === 9 && !P.s.vials[0].emptied && !Q.s.vials[0].emptied, 'last dose on one phone, one given back on the other: still one left, not marked empty');
+    P.change(() => [v('y', { per: 10, taken: 8 })]); go(P); go(Q);
+    P.change(draw('id:11')); Q.change(draw('id:12')); go(P); go(Q); go(P);
+    const [p, q2] = [P, Q].map((x) => x.s.vials.find((y) => y.id === 'y')!);
+    ok(p.taken === 10 && !!p.emptied && p.emptied === q2.emptied, 'the last two doses on two phones: empty on both, same day');
+  }
   const m = (p: Partial<Mix> = {}): Mix => ({ name: 'M', vialSize: '10', vialUnit: 'mg', bac: '2', dose: '250', doseUnit: 'mcg', ...p });
   A.mix((x) => [...x, m()]); B.mix((x) => [...x, m({ dose: '500' })]); A.sync(); B.sync(); A.sync();
   ok(A.s.mixes.length === 2 && B.s.mixes.length === 2, 'two mixes with one name and different doses are both kept');

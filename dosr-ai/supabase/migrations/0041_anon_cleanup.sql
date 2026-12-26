@@ -1,3 +1,4 @@
+-- If this is run again after 0043, run 0043 again too: it adds the vials rule to anon_cleanup_candidates.
 -- Empty anonymous accounts are deleted after 30 days (D4, his calls C18 + C20 = 30 days, 12-22).
 --
 -- "Not now" on Save your plan makes an anonymous account (lib/anonAuth.ts, 12-17). Most people who

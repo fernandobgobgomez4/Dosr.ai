@@ -4,6 +4,7 @@
 //   · a removed vial leaves its id and the moment behind (`gone`), so an old copy can't bring it back
 //   · doses drawn on both phones are both kept (`drew`), and a dose given back stays given back (`undrew`)
 //   · saved mixes join by name and what's in them, and leave the same mark behind when deleted
+import { localDateStr } from './dates';
 import type { Vial } from './vials';
 
 export type Mix = { name: string; compound?: string; vialSize: string; vialUnit: string; bac: string; dose: string; doseUnit: string; /** When it was saved (ms). */ at?: number };
@@ -64,7 +65,9 @@ function joinVial(a: Vial, b: Vial): Vial {
   for (const [k, n] of count(old.drew)) if (!back.has(k)) for (let i = mine.get(k) ?? 0; i < n; i++) extra.push(k);
   if (!extra.length) return v;
   const taken = Math.min(v.per, v.taken + extra.length);
-  return { ...v, taken, drew: [...(v.drew ?? []), ...extra].slice(-400), opened: v.opened ?? old.opened, emptied: v.emptied ?? old.emptied, mod: at(v) + 1 };
+  // Empty or not follows the joined count, not either phone's mark. The day comes from the vial itself, so both phones agree on it.
+  const emptied = taken >= v.per ? v.emptied ?? old.emptied ?? localDateStr(new Date(at(v))) : undefined;
+  return { ...v, taken, drew: [...(v.drew ?? []), ...extra].slice(-400), opened: v.opened ?? old.opened, emptied, mod: at(v) + 1 };
 }
 
 export function mergeShelf(phone: Shelf, cloud: Shelf): Shelf {

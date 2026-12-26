@@ -22,6 +22,7 @@ import type { Vial } from '../lib/vials';
 const TAG = 'vialShelf';
 const PUSH_AFTER_MS = 1500;
 const FRONT_EVERY_MS = 30_000;
+const GIVE_UP_MS = 20_000;
 const NO_VIALS: Vial[] = [];
 const NONE_GONE: Record<string, number> = {};
 const NO_MIXES: Mix[] = [];
@@ -70,11 +71,14 @@ export function VialCloudSync() {
     if (!ready) return;
     const ask = `${uid}|${front}|${retry}`;
     if (body === settled.current && ask === lastAsk.current) return;
-    const run = async () => {
-      const gen = syncGen();
+    const run = async (gen: number) => {
+      if (gen !== syncGen()) return; // the account changed while this one waited its turn
+      // A request that never answers must not block the ones behind it.
+      const stop = new AbortController();
+      const late = setTimeout(() => stop.abort(), GIVE_UP_MS);
       const fail = (e: unknown) => { if (readFor.current === uid) noteSync(TAG, false, e, gen); };
       try {
-        const { data, error } = await supabase.from('user_settings').select('vial_shelf').eq('user_id', uid).maybeSingle();
+        const { data, error } = await supabase.from('user_settings').select('vial_shelf').eq('user_id', uid).abortSignal(stop.signal).maybeSingle();
         if (gen !== syncGen()) return;
         if (error) return fail(error);
         const cloud = reviveShelf((data as { vial_shelf?: unknown } | null)?.vial_shelf);
@@ -94,7 +98,7 @@ export function VialCloudSync() {
           if (first) noteSettled(TAG, key);
           else noteSync(TAG, true, undefined, gen);
         } else {
-          const up = await supabase.from('user_settings').upsert({ user_id: uid, vial_shelf: send, updated_at: new Date().toISOString() });
+          const up = await supabase.from('user_settings').upsert({ user_id: uid, vial_shelf: send, updated_at: new Date().toISOString() }).abortSignal(stop.signal);
           if (gen !== syncGen()) return;
           if (up.error) return fail(up.error);
           noteSync(TAG, true, undefined, gen);
@@ -102,11 +106,14 @@ export function VialCloudSync() {
         settled.current = key;
       } catch (e) {
         fail(e);
+      } finally {
+        clearTimeout(late);
       }
     };
     const t = setTimeout(() => {
       lastAsk.current = ask;
-      queue.current = queue.current.then(run); // one at a time, so an older shelf never lands last
+      const gen = syncGen();
+      queue.current = queue.current.then(() => run(gen)); // one at a time, so an older shelf never lands last
     }, readFor.current === uid ? PUSH_AFTER_MS : 0);
     return () => clearTimeout(t);
   }, [ready, uid, body, front, retry]);
