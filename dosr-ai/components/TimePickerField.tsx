@@ -37,11 +37,14 @@ export function TimePickerField({
   value,
   onChange,
   notAfterNow,
+  inline,
 }: {
   value: string;
   onChange: (time: string) => void;
   /** Today-only logs (water "Earlier…"): a step past the current time stops at now. */
   notAfterNow?: boolean;
+  /** Opens in place, under its field, instead of over a dimmed screen (inside an open card). */
+  inline?: boolean;
 }) {
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills, by contrast (E14)
@@ -97,12 +100,68 @@ export function TimePickerField({
     </Pressable>
   );
 
+  const body = (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACE.lg }}>
+        <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink }}>
+          {fmt12(h, m)}
+        </Text>
+        <Pressable
+          onPress={setNow}
+          hitSlop={6}
+          style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}
+        >
+          <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Now</Text>
+        </Pressable>
+      </View>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md }}>
+        {/* Hour */}
+        <View style={{ alignItems: 'center', gap: SPACE.sm }}>
+          {stepperBtn('+', () => stepH(1))}
+          <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.ink, minWidth: 36, textAlign: 'center' }}>
+            {h % 12 || 12}
+          </Text>
+          {stepperBtn('−', () => stepH(-1))}
+        </View>
+        <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.mutedHi, marginBottom: 2 }}>:</Text>
+        {/* Minute (5-min steps) */}
+        <View style={{ alignItems: 'center', gap: SPACE.sm }}>
+          {stepperBtn('+', () => stepM(5))}
+          <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.ink, minWidth: 36, textAlign: 'center' }}>
+            {pad(m)}
+          </Text>
+          {stepperBtn('−', () => stepM(-5))}
+        </View>
+        {/* AM/PM */}
+        <Pressable
+          onPress={toggleAmPm}
+          hitSlop={6}
+          style={{ marginLeft: SPACE.xs, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}
+        >
+          <Text style={{ fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink }}>
+            {h >= 12 ? 'PM' : 'AM'}
+          </Text>
+        </Pressable>
+      </View>
+
+      <Pressable
+        onPress={() => setOpen(false)}
+        style={{ marginTop: SPACE.lg, backgroundColor: colors.em, borderRadius: RADIUS.md, paddingVertical: SPACE.lg, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.13 }}>
+          Done
+        </Text>
+      </Pressable>
+    </>
+  );
+
   return (
     <>
       <Pressable
         onPress={() => {
           haptic('tick');
-          setOpen(true);
+          setOpen((o) => !(inline && o));
         }}
         style={{
           flexDirection: 'row',
@@ -124,7 +183,8 @@ export function TimePickerField({
         <Icon name="chevD" size={12} color={colors.mutedHi} />
       </Pressable>
 
-      {open && (
+      {open && inline ? <View style={{ paddingTop: SPACE.lg }}>{body}</View> : null}
+      {open && !inline && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable
             style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', paddingHorizontal: 32 /* own geometry: above the scale */ }}
@@ -134,57 +194,7 @@ export function TimePickerField({
               onPress={(e) => e.stopPropagation()}
               style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, padding: SPACE.lg }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACE.lg }}>
-                <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink }}>
-                  {fmt12(h, m)}
-                </Text>
-                <Pressable
-                  onPress={setNow}
-                  hitSlop={6}
-                  style={{ backgroundColor: colors.emDim, borderWidth: 1, borderColor: colors.emLine, borderRadius: RADIUS.sm, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}
-                >
-                  <Text style={{ fontSize: SIZE.xs, fontWeight: '700', fontFamily: fonts.bold, color: colors.em }}>Now</Text>
-                </Pressable>
-              </View>
-
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACE.md }}>
-                {/* Hour */}
-                <View style={{ alignItems: 'center', gap: SPACE.sm }}>
-                  {stepperBtn('+', () => stepH(1))}
-                  <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.ink, minWidth: 36, textAlign: 'center' }}>
-                    {h % 12 || 12}
-                  </Text>
-                  {stepperBtn('−', () => stepH(-1))}
-                </View>
-                <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.mutedHi, marginBottom: 2 }}>:</Text>
-                {/* Minute (5-min steps) */}
-                <View style={{ alignItems: 'center', gap: SPACE.sm }}>
-                  {stepperBtn('+', () => stepM(5))}
-                  <Text style={{ fontSize: SIZE.xl, fontWeight: '800', fontFamily: fonts.mono, color: colors.ink, minWidth: 36, textAlign: 'center' }}>
-                    {pad(m)}
-                  </Text>
-                  {stepperBtn('−', () => stepM(-5))}
-                </View>
-                {/* AM/PM */}
-                <Pressable
-                  onPress={toggleAmPm}
-                  hitSlop={6}
-                  style={{ marginLeft: SPACE.xs, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.md }}
-                >
-                  <Text style={{ fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink }}>
-                    {h >= 12 ? 'PM' : 'AM'}
-                  </Text>
-                </Pressable>
-              </View>
-
-              <Pressable
-                onPress={() => setOpen(false)}
-                style={{ marginTop: SPACE.lg, backgroundColor: colors.em, borderRadius: RADIUS.md, paddingVertical: SPACE.lg, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Text style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.extrabold, color: onAccent, letterSpacing: -0.13 }}>
-                  Done
-                </Text>
-              </Pressable>
+              {body}
             </Pressable>
           </Pressable>
         </Modal>

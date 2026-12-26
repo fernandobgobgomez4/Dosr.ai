@@ -8,14 +8,13 @@
 // Blade and the lesson (through app/more/quick-log.tsx).
 // Matching runs on the phone (lib/quickParse.ts). Snap it sends a photo to the AI, which
 // only NAMES the foods and guesses grams; that comes back as a line of text and goes
-// through the same matcher, so the user sees and fixes it like anything typed. Scan opens
-// the food panel's barcode scanner and ADDS the food to the list, keeping what's typed.
-// Say it (11-10): the mic dictates into the same text box (lib/voice.ts).
-// The camera, the scanner and the swap panel are their own presented views: iOS won't
-// present one over this sheet, so the sheet steps aside a beat first and comes back after.
-// Its state lives here, above the sheet, so nothing typed is lost on the way.
+// through the same matcher, so the user sees and fixes it like anything typed. A scan ADDS the
+// food to the list, keeping what's typed. Say it (11-10): the mic dictates into the box (lib/voice.ts).
+// Once the card is open you stay in it (Fernando + Alex, 12-26): the camera, the scanner, the label
+// form and the swap are views inside this card (`panel`), never a sheet over it. X or Android's back
+// inside one goes back to the list; everything typed lives here, above them, so nothing is lost.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Text, View, useWindowDimensions } from 'react-native';
+import { Keyboard, Linking, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -25,6 +24,8 @@ import { ShutterLoader } from '../ShutterLoader';
 import { A, BOLD, Btn, MONO, NoteBox, Tag, round, useKit } from './kit';
 import { Sticker, stickerFor } from './plate';
 import { FoodSheet } from './FoodSheet';
+import { ScanView, SnapView } from './CardCamera';
+import { LabelFoodForm } from './LabelFoodForm';
 import { amountLabel, stepOf } from './amount';
 import { VoiceButton, VoiceStatus } from './VoiceButton';
 import { QuadCard } from '../home/QuadCard';
@@ -60,8 +61,6 @@ function behindMacro(eaten?: Totals, target?: Totals): Macro {
   return b ? (b.k.toLowerCase() as Macro) : 'p';
 }
 
-// iOS won't present a Modal while another is still dismissing (Home uses the same beat).
-const MODAL_HANDOFF_MS = 450;
 // Items added from the scanner or the Recent row sit after the parsed chunks, keyed from 1000 up so
 // the per-index edits apply to both the same way. Each one keeps its own number for life, so
 // taking one off never shifts another's edits.
@@ -268,25 +267,17 @@ export function QuickLogSheet({
   }, [meal, n.date, nutritionLogs, findFood, setUsuals]);
   const hasUsual = !!meal && ((setUsuals?.[meal] ?? []).some((x) => findFood(x.foodId)) || !!usualFor(meal, n.date, nutritionLogs, n.findFood));
 
-  // The sheet steps aside for the camera, the scanner and the swap panel, then comes back.
-  const [shown, setShown] = useState(true);
-  const [panel, setPanel] = useState<'scan' | number | null>(null);
-  const beat = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (beat.current) clearTimeout(beat.current);
-  }, []);
-  const stepAside = (then: () => void) => {
-    setShown(false);
-    if (beat.current) clearTimeout(beat.current);
-    beat.current = setTimeout(then, MODAL_HANDOFF_MS);
-  };
-  const comeBack = () => {
-    if (beat.current) clearTimeout(beat.current);
-    beat.current = setTimeout(() => setShown(true), MODAL_HANDOFF_MS);
-  };
+  // What the card shows: the list, or one of its own views (a number = the row being swapped).
+  const [panel, setPanel] = useState<'scan' | 'snap' | 'label' | number | null>(null);
+  const [missed, setMissed] = useState({ code: '', why: '' }); // the barcode the label form is for
   const closePanel = () => {
     setPanel(null);
-    comeBack();
+    setMissed({ code: '', why: '' });
+  };
+  const openPanel = (p: 'scan' | 'snap' | number) => {
+    Keyboard.dismiss();
+    if (voice.listening) voice.stop();
+    setPanel(p);
   };
 
   const [snap, setSnap] = useState<'idle' | 'busy' | { error: string; paywall?: boolean; settings?: boolean } | 'done'>('idle');
@@ -295,25 +286,14 @@ export function QuickLogSheet({
     setTextKeep(t.slice(0, 1000));
   });
 
-  // Camera first; no camera permission falls back to the photo library.
-  const runSnap = async () => {
+  // The picture being read stays in the camera's box until its foods are in the text.
+  const [photo, setPhoto] = useState<string | null>(null);
+  const readPhoto = async (uri: string) => {
+    setSnap('busy');
+    setPhoto(uri);
     try {
-      const cam = await ImagePicker.requestCameraPermissionsAsync();
-      const res = cam.granted
-        ? await ImagePicker.launchCameraAsync({ quality: 0.7, mediaTypes: ['images'] })
-        : (await ImagePicker.requestMediaLibraryPermissionsAsync()).granted
-          ? await ImagePicker.launchImageLibraryAsync({ quality: 0.7, mediaTypes: ['images'] })
-          : null;
-      comeBack();
-      // No camera and no photo access: say so (it used to do nothing, a dead button).
-      if (!res) {
-        setSnap({ error: "DOSR-AI can't reach your camera or photos. Turn access on in Settings, or type it.", settings: true });
-        return;
-      }
-      if (res.canceled || !res.assets?.[0]) return;
-      setSnap('busy');
       // 1024 px wide is plenty to tell rice from quinoa, and keeps the upload small.
-      const small = await ImageManipulator.manipulateAsync(res.assets[0].uri, [{ resize: { width: 1024 } }], {
+      const small = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1024 } }], {
         compress: 0.7,
         format: ImageManipulator.SaveFormat.JPEG,
         base64: true,
@@ -332,15 +312,38 @@ export function QuickLogSheet({
       setTextKeep(textNow.current.trim() ? `${textNow.current.trim()}, ${r.data}` : r.data);
       setSnap('done');
     } catch {
-      comeBack();
       setSnap({ error: 'Something went wrong with that photo. Try again, or type it.' });
+    } finally {
+      setPhoto(null);
+      // Back to the list, unless they already left the camera for something else.
+      setPanel((p) => (p === 'snap' ? null : p));
+    }
+  };
+  // The phone's own photo picker opens as itself.
+  const picking = useRef(false);
+  const pickPhoto = async () => {
+    if (picking.current) return;
+    picking.current = true;
+    try {
+      if (!(await ImagePicker.requestMediaLibraryPermissionsAsync()).granted) {
+        setSnap({ error: "DOSR-AI can't reach your photos. Turn access on in Settings, or type it.", settings: true });
+        setPanel(null);
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, mediaTypes: ['images'] });
+      if (!res.canceled && res.assets?.[0]) void readPhoto(res.assets[0].uri);
+    } catch {
+      setSnap({ error: 'Something went wrong with that photo. Try again, or type it.' });
+      setPanel(null);
+    } finally {
+      picking.current = false;
     }
   };
   const snapIt = () => {
     if (snap === 'busy') return; // one photo at a time
-    // A new try starts clean: an old "can't reach your camera" goes once access is back.
+    // A new try starts clean: an old "can't reach your photos" goes once access is back.
     setSnap((s) => (typeof s === 'object' ? 'idle' : s));
-    stepAside(() => void runSnap());
+    openPanel('snap');
   };
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- parseOnce reads the same two inputs
@@ -488,6 +491,11 @@ export function QuickLogSheet({
     setOpenRow(null);
   };
 
+  // A scanned food lands on the list at one portion; its row's + and − size it.
+  const addScanned = (food: Food) => {
+    addExtra(food, portionMult(food));
+    closePanel();
+  };
   const swapItem = typeof panel === 'number' ? items.find((x) => x.i === panel) : undefined;
   const itemCount = `${items.length} item${items.length === 1 ? '' : 's'}`;
   // Someone with no foods yet still gets four to tap.
@@ -503,25 +511,74 @@ export function QuickLogSheet({
               {snap === 'busy' ? <ShutterLoader size={16} /> : <SnapIcon color={k.white} />}
             </ModeSquare>
             {voice.available && <VoiceButton listening={voice.listening} onPress={() => (voice.listening ? voice.stop() : void voice.start(text))} />}
-            <ModeSquare label="Scan a barcode" onPress={() => stepAside(() => setPanel('scan'))}>
+            <ModeSquare label="Scan a barcode" onPress={() => openPanel('scan')}>
               <ScanIcon color={k.white} />
             </ModeSquare>
           </View>
   );
+  const listTitle = settingUsual ? `Your usual ${target?.label.toLowerCase() ?? ''}`.trim() : n.isToday ? 'Quick log' : parseLocalDate(n.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const title = panel === 'snap' ? 'Snap it' : panel === 'scan' ? 'Scan a barcode' : panel === 'label' ? 'From the label' : typeof panel === 'number' ? (swapItem?.food ? 'Swap it' : 'Pick a food') : listTitle;
+  // A view inside the card steps back to the list; the list closes the card.
+  const back = panel !== null ? closePanel : settingUsual ? () => { setSettingUsual(false); setExtras([]); setTextKeep(''); } : onClose;
+  const view =
+    panel === 'snap' ? (
+      <SnapView photo={photo} onPhoto={(uri) => void readPhoto(uri)} onLibrary={() => void pickPhoto()} onType={closePanel} />
+    ) : panel === 'scan' ? (
+      <ScanView
+        onFound={addScanned}
+        onType={closePanel}
+        onLabel={(code, why) => {
+          setMissed({ code, why });
+          setPanel('label');
+        }}
+        resume={missed.code}
+        resumeError={missed.why}
+      />
+    ) : panel === 'label' ? (
+      <LabelFoodForm
+        bare
+        code={missed.code}
+        onBack={() => setPanel('scan')}
+        onSave={(food) => {
+          kitchen.keepFood(food); // tied to the barcode, so the next scan finds it
+          addScanned(food);
+        }}
+      />
+    ) : typeof panel === 'number' ? (
+      <FoodSheet
+        inCard
+        mealLabel={target?.label ?? 'Meal'}
+        macro={swapItem?.food ? dominantMacro(swapItem.food) : behindMacro(target?.eaten, n.hasTargets ? target?.target : undefined)}
+        target={n.hasTargets ? target?.target ?? ZERO : ZERO}
+        eaten={target?.eaten ?? ZERO}
+        recent={n.recentFoods}
+        favorites={n.favorites}
+        addLabel="Use this"
+        query={swapItem && swapItem.i < EXTRA_BASE ? swapItem.phrase || swapItem.text : undefined}
+        // A pick from search keeps the amount, as a swap does: "200 g ground turkey" opens at 200 g, not one portion (E7).
+        sizeOf={swapItem ? (f) => sizeAlt(swapItem, f).servings : undefined}
+        onClose={closePanel}
+        onAdd={(food, servings) => {
+          setEdits((e) => ({ ...e, [panel]: { food, servings, guessedSize: false, unsure: false, stepped: true } }));
+          closePanel();
+        }}
+      />
+    ) : null;
   return (
-    <>
-      {shown && (
-        <QuadCard
-          card="food"
-          title={settingUsual ? `Your usual ${target?.label.toLowerCase() ?? ''}`.trim() : n.isToday ? 'Quick log' : parseLocalDate(n.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
-          onClose={settingUsual ? () => { setSettingUsual(false); setExtras([]); setTextKeep(''); } : onClose}
-          onLeave={onClose}
-          above={above}
-          footer={
-            // No footer until there's something to log (no empty band at the bottom).
-            matched.length > 0 ? <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} /> : undefined
-          }
-        >
+    <QuadCard
+      card="food"
+      view={String(panel)}
+      title={title}
+      onClose={back}
+      onLeave={onClose}
+      above={above}
+      footer={
+        // No footer until there's something to log (no empty band at the bottom), nor under a view of its own.
+        panel === null && matched.length > 0 ? <Btn label={logLabel} kind="primary" size="xl" onPress={logAll} /> : undefined
+      }
+    >
+      {view ?? (
+        <>
           {/* which meal: the A1 tab rail (12-08) */}
           <MealRail meals={n.meals} meal={meal} onPick={setMeal} />
 
@@ -622,7 +679,7 @@ export function QuickLogSheet({
                         />
                       )}
                       <Pressable
-                        onPress={() => (food ? setOpenRow((o) => (o === x.i ? null : x.i)) : stepAside(() => setPanel(x.i)))}
+                        onPress={() => (food ? setOpenRow((o) => (o === x.i ? null : x.i)) : openPanel(x.i))}
                         accessibilityRole="button"
                         accessibilityState={food ? { expanded: open } : undefined}
                         accessibilityLabel={food ? `${label?.said ? `${label.said}, matched to ` : ''}${food.name}${x.unsure ? ', a best guess' : ''}. Show other matches` : `Pick a food for ${x.text}`}
@@ -690,7 +747,7 @@ export function QuickLogSheet({
                         onPick={(a) => swapTo(x, a)}
                         onSearch={() => {
                           setOpenRow(null);
-                          stepAside(() => setPanel(x.i));
+                          openPanel(x.i);
                         }}
                       />
                     )}
@@ -728,46 +785,8 @@ export function QuickLogSheet({
               )}
             </>
           )}
-        </QuadCard>
+        </>
       )}
-
-      {typeof panel === 'number' && (
-        <FoodSheet
-          mealLabel={target?.label ?? 'Meal'}
-          macro={swapItem?.food ? dominantMacro(swapItem.food) : behindMacro(target?.eaten, n.hasTargets ? target?.target : undefined)}
-          target={n.hasTargets ? target?.target ?? ZERO : ZERO}
-          eaten={target?.eaten ?? ZERO}
-          recent={n.recentFoods}
-          favorites={n.favorites}
-          addLabel="Use this"
-          query={swapItem && swapItem.i < EXTRA_BASE ? swapItem.phrase || swapItem.text : undefined}
-          // A pick from search keeps the amount, as a swap does: "200 g ground turkey" opens at 200 g, not one portion (E7).
-          sizeOf={swapItem ? (f) => sizeAlt(swapItem, f).servings : undefined}
-          onClose={closePanel}
-          onAdd={(food, servings) => {
-            setEdits((e) => ({ ...e, [panel]: { food, servings, guessedSize: false, unsure: false, stepped: true } }));
-            closePanel();
-          }}
-        />
-      )}
-      {panel === 'scan' && (
-        <FoodSheet
-          mealLabel={target?.label ?? 'Meal'}
-          macro={behindMacro(target?.eaten, n.hasTargets ? target?.target : undefined)}
-          target={n.hasTargets ? target?.target ?? ZERO : ZERO}
-          eaten={target?.eaten ?? ZERO}
-          recent={n.recentFoods}
-          favorites={n.favorites}
-          startOnScan
-          addLabel="Add to the list"
-          onClose={closePanel}
-          onAdd={(food, servings) => {
-            haptic('success');
-            addExtra(food, servings);
-            closePanel();
-          }}
-        />
-      )}
-    </>
+    </QuadCard>
   );
 }

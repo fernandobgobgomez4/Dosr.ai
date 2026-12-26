@@ -69,6 +69,8 @@ export type QuadCardProps = {
   /** A full-cover layer over the card's contents. */
   overlay?: React.ReactNode;
   scrollRef?: React.Ref<Animated.ScrollView>;
+  /** Which sub-screen is inside: a new one starts at its own top, with the keyboard down and a scroll measured for it. */
+  view?: string;
   children: React.ReactNode;
 };
 
@@ -116,7 +118,7 @@ function Host({ children, overlay }: { children: React.ReactNode; overlay?: Reac
   );
 }
 
-function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, above, scrollRef, inline, children }: QuadCardProps & { inline?: boolean }) {
+function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, above, scrollRef, view, inline, children }: QuadCardProps & { inline?: boolean }) {
   const { colors, accentKey } = useTheme();
   const reduced = useReducedMotion();
   const focused = useIsFocused();
@@ -286,7 +288,7 @@ function Card({ card: key, title, onTitle, titleOpen, onClose, onLeave, footer, 
               <Icon name="x" size={18} color={colors.mutedHi} strokeWidth={2.6} />
             </Pressable>
           </View>
-          <Body scrollRef={scrollRef}>{children}</Body>
+          <Body key={view} scrollRef={scrollRef}>{children}</Body>
           {footer ? <View style={{ padding: SPACE.lg, paddingTop: SPACE.md, gap: SPACE.sm, borderTopWidth: 1, borderTopColor: `${color}2e` }}>{footer}</View> : null}
         </Animated.View>
         {part && r ? (
