@@ -71,7 +71,7 @@ import {
 import { AUTO_MAX_OZ } from '../lib/waterGoal';
 import { autoGoal, fmt as fmtWater, toUnit, useWater } from '../lib/water';
 import {
-  canReseed, isRestDay, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
+  canReseed, isRestDay, isStarter, liftsFor, nextDay, planFromAnswers, splitName, timesPerWeek,
   type GymPlan,
 } from '../lib/gymPlan';
 import { localDateStr, parseLocalDate } from '../lib/dates';
@@ -2101,7 +2101,9 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
   const units = water.plan.units;
   // An off weekday reads Rest with nothing to finish, as Home does, unless a lift is their first log.
   const liftRest = lifts && !!days && isRestDay(gymPlan) && (firstKey !== 'lift' || logged === 'lift');
-  const liftGoal = lifts && days && !liftRest ? liftDayLifts.length : 0;
+  // No split picked: Home opens on the starter day, so the card counts its lifts here too.
+  const starter = isStarter(gymPlan);
+  const liftGoal = lifts && (days || starter) && !liftRest ? liftDayLifts.length : 0;
   const parts: HandPart[] = [
     { key: 'dose', label: 'Dose', n: 0, goal: 0, pips: 1, filled: 0, onTap: noop, onHold: noop },
     {
@@ -2137,7 +2139,7 @@ function TheDeal({ base, focus, stack, liftDays, firstKey, weightKg, avgWeight, 
   const [waterNum, ...waterUnit] = fmtWater(water.goalOz, units).split(' ');
   const tiles: Record<HandKey, [string, string]> = {
     dose: stack.length ? [String(stack.length), stack.length === 1 ? stack[0] : 'in your stack'] : ['—', 'No stack yet'],
-    lift: lifts && days ? [String(days), 'lift days a week'] : ['—', 'No lift days yet'],
+    lift: lifts && days ? [String(days), 'lift days a week'] : starter ? [String(liftDayLifts.length), 'lifts · starter day'] : ['—', 'No lift days yet'],
     food: food ? [n0(food.cal), `kcal · ${n0(food.p)} g protein`] : ['—', 'Set on Food'],
     water: [waterNum, `${waterUnit.join(' ')} ${water.goalOz !== water.goalRest ? 'today, a lift day' : 'a day'}`],
   };

@@ -28,6 +28,7 @@ import {
   scheduleBpReminder,
   cancelSnooze,
 } from '../lib/notifications';
+import { starterRests } from '../lib/gymPlan';
 import { CHECK_IN_COPY, NO_STACK_COPY, cardPlanFrom, openOn, planReminders } from '../lib/reminderPlan';
 import { pinLessonFor } from '../lib/firstWeek';
 import { useProfile } from '../lib/profile';
@@ -314,7 +315,7 @@ function ReminderRearm() {
     food: (nutritionLogs || []).some((l) => l.date === today),
     water: water.totalOz > 0,
   };
-  const cardKey = JSON.stringify([profile.focus, profile.openedAt, has, doneToday, gymPlan.days, gymPlan.daysChosen, gymPlan.split, gymPlan.lastDone, gymPlan.updatedAt]);
+  const cardKey = JSON.stringify([profile.focus, profile.openedAt, has, doneToday, gymPlan.days, gymPlan.daysChosen, gymPlan.split, gymPlan.lastDone, gymPlan.updatedAt, starterRests(gymPlan, liftSessions)]);
   // The old device-level reminder keys move into the signed-in account's own, once (C9 #3).
   useClaimFlatReminderKeys(rid, ridReady);
 
@@ -372,6 +373,7 @@ function ReminderRearm() {
         focus: profile.focus,
         openedAt: profile.openedAt,
         gymPlan,
+        liftSessions,
         has,
         doneToday,
         customExercises,
