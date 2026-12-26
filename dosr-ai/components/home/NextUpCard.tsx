@@ -34,16 +34,6 @@ export type NextUp = {
   key?: HandKey;
 };
 
-/** Lab, build 55: which of the two looks Next up wears. */
-const LOOK = 'A' as 'A' | 'B';
-/** The number that matters on it ("202.5 lb × 8", "36 oz", "8:00 AM"), for the big line in B. */
-function heroOf(item: NextUp): { big: string; small: string[] } | null {
-  const bits = [...item.title.split(' · '), ...(item.sub ?? '').split(' · ')].filter(Boolean);
-  const i = bits.findIndex((b) => /\d.*×/.test(b));
-  const k = i >= 0 ? i : bits.findIndex((b) => /^[\d.,]+ ?(oz|ml|l|kcal|mg|mcg|iu|units)\b/i.test(b));
-  return k < 0 ? null : { big: bits[k], small: bits.filter((_, n) => n !== k) };
-}
-
 export function NextUpCard({
   item,
   onStacks,
@@ -89,7 +79,6 @@ export function NextUpCard({
         size={alt ? 'xl' : 'lg'}
       />
     ) : null;
-  const hero = heroOf(item);
   const c = item.color;
   if (!restock && item.key) {
     const top = (
@@ -107,19 +96,7 @@ export function NextUpCard({
     );
     const box = { borderColor: `${c}59`, backgroundColor: mixColor(colors.cardHi, c, 0.06), padding: SPACE.lg };
     const go = item.cta && item.onPress ? <Btn label={item.cta} onPress={item.onPress} kind="color" color={partFill(c)} textColor={onPartColor(partFill(c))} size="xl" lines={1} /> : null;
-    if (LOOK === 'B' && hero) {
-      return (
-        <View style={[styles.card, box]}>
-          {top}
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontSize: SIZE.display, lineHeight: 46, fontFamily: fonts.semibold, letterSpacing: -1.4, color: colors.ink, fontVariant: ['tabular-nums'], marginTop: SPACE.sm }}>{hero.big}</Text>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.md, fontFamily: fonts.medium, color: colors.mutedHi, marginBottom: SPACE.md }}>{hero.small.join(' · ')}</Text>
-          {guide ? <View style={{ marginBottom: SPACE.md }}><WeekBar day={week} color={c} /></View> : null}
-          {go}
-          {children}
-        </View>
-      );
-    }
-    if (LOOK === 'A' && !guide) {
+    if (!guide) {
       return (
         <View style={[styles.card, box]}>
           {top}
