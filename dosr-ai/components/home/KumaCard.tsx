@@ -301,7 +301,7 @@ function Stage({ art, height, cheer, thinking, onSuits, onClose }: { art: number
               <Ellipse cx={sw / 2} cy={10} rx={sw / 2} ry={10} fill="url(#kuma-floor)" />
             </Svg>
           </Animated.View>
-          <Pressable feel="none" onPress={() => { haptic('light'); playSound('pop'); setPoke((n) => n + 1); }} accessibilityLabel="Kuma" style={{ marginBottom: 6 }}>
+          <Pressable feel="none" onPress={() => { haptic('light'); playSound('pop'); setPoke((n) => n + 1); }} accessibilityLabel="Kuma" style={{ marginBottom: SPACE.xs }}>
             <Animated.Image source={art} style={[{ width: size, height: size, transformOrigin: '50% 96%' }, st]} resizeMode="contain" />
           </Pressable>
         </>
@@ -321,7 +321,7 @@ function Stage({ art, height, cheer, thinking, onSuits, onClose }: { art: number
 function Dots() {
   const { colors } = useTheme();
   const ids = useMemo(() => [0, 1, 2], []);
-  return <View accessibilityLabel="Kuma is thinking" style={{ flexDirection: 'row', gap: 6, height: 25, alignItems: 'center' }}>{ids.map((i) => <Dot key={i} i={i} color={colors.mutedHi} />)}</View>;
+  return <View accessibilityLabel="Kuma is thinking" style={{ flexDirection: 'row', gap: SPACE.sm, height: 25, alignItems: 'center' }}>{ids.map((i) => <Dot key={i} i={i} color={colors.mutedHi} />)}</View>;
 }
 function Dot({ i, color }: { i: number; color: string }) {
   const v = useSharedValue(0.3);

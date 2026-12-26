@@ -159,8 +159,8 @@ export function KumaHead({ lean, side, w, h, room, lit, happy, onPress }: Spot &
       {/* The card's shadow on him, so he reads as behind it. On the dark page beside him it can't be seen. */}
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: w + edge - 6, top: SPACE.lg - rise, width: 22, height: h - SPACE.xl }, shade]}>
         <Svg width={22} height={h - SPACE.xl}>
-          <Defs><LinearGradient id="kuma-shade" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#000" stopOpacity={0.62} /><Stop offset="1" stopColor="#000" stopOpacity={0} /></LinearGradient></Defs>
-          <Rect width={22} height={h - SPACE.xl} fill="url(#kuma-shade)" />
+          <Defs><LinearGradient id="kuma-shadow" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#000" stopOpacity={0.62} /><Stop offset="1" stopColor="#000" stopOpacity={0} /></LinearGradient></Defs>
+          <Rect width={22} height={h - SPACE.xl} fill="url(#kuma-shadow)" />
         </Svg>
       </Animated.View>
     </View>
@@ -185,7 +185,7 @@ export function KumaPaw({ lean, side, w, h, room, lit }: Spot) {
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 4 }, side < 0 ? { transform: [{ scaleX: -1 }] } : null]}>
       <Animated.View style={[{ position: 'absolute', left: w + edge - pw * 0.7, top: Math.round(h * 0.09) + S * 1.02 - (lit ? 14 : 0), width: pw, height: ph }, style]}>
         {/* Its own small shadow on the card. */}
-        <Image source={PAW} style={{ position: 'absolute', left: -1, top: 2, width: pw, height: ph, tintColor: '#000', opacity: 0.4 }} resizeMode="contain" />
+        <Image testID="paw-shadow" source={PAW} style={{ position: 'absolute', left: -1, top: 2, width: pw, height: ph, tintColor: '#000', opacity: 0.4 }} resizeMode="contain" />
         <Image source={PAW} style={{ width: pw, height: ph }} resizeMode="contain" />
       </Animated.View>
     </View>

@@ -92,10 +92,7 @@ export const REACTION_LINES: Record<KumaReaction, string[]> = {
 //   - the rules are data: swap a rule here and nothing else changes.
 // The E30 ids (hoodie, bottle…) never shipped in a store build; `closetOf` still maps them, so a
 // test phone that had them keeps what it earned.
-/** His own colour, for his card (12-26): the orange of his fur, clear of the four part colours. */
-export const KUMA_COLOR = '#f2702a';
-/** The stage in his card: a deep burnt orange, so his dark body and every suit stand clear of it. */
-export const KUMA_STAGE = { bg: '#8f2f12', word: '#a83c18', ink: '#fff1e6', shadow: '#2e0b03' };
+export { KUMA_COLOR, KUMA_STAGE } from './theme';
 export type OutfitId = 'rookie' | 'field' | 'coach' | 'photo' | 'iron' | 'podium' | 'lab' | 'midnight' | 'dojo' | 'astro' | 'nightshift' | 'caped';
 /** What the vault counts. `joined` = the welcome gift was opened (1 once, for good). */
 export type KumaStats = { joined: number; logs: number; plan: number; photos: number; streak: number; prs: number };

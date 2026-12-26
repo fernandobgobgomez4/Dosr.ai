@@ -474,3 +474,8 @@ export type Palette = typeof C;
 // accessibility sizes (up to 3.1x) are held there, which is where fixed-size
 // buttons, the paywall and the calculator's boxes overflow.
 export const TEXT_SCALE_CAP = 1.35;
+
+/** His own colour, for his card (12-26): the orange of his fur, clear of the four part colours. */
+export const KUMA_COLOR = '#f2702a';
+/** The stage in his card: a deep burnt orange, so his dark body and every suit stand clear of it. */
+export const KUMA_STAGE = { bg: '#8f2f12', word: '#a83c18', ink: '#fff1e6', shadow: '#2e0b03' };
