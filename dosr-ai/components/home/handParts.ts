@@ -5,7 +5,7 @@ import type { useGymToday } from '../gym/GymMode';
 import { cardioMinutesOn } from '../../lib/cardio';
 import { liftCount } from '../../lib/gymPlan';
 import type { LiftExercise, LiftSession } from '../../lib/lifts';
-import { planNext } from '../../lib/nextLift';
+import type { Plan } from '../../lib/nextLift';
 import { mealLogged, type MealState } from '../../lib/nutritionPlan';
 import { toUnit } from '../../lib/water';
 import { plateOf } from './HandFaces';
@@ -29,9 +29,8 @@ export function liftFace(g: GymDay, sessions: LiftSession[], today: string, { as
   return card('Lift', ...liftCount({ starter: g.starter, live: g.live, done: g.doneIds.length, total: g.lifts.length, lifted, asks }));
 }
 
-/** The lift "One lift" opens on: the day's next one. The starter isn't their list, so there their own history goes first. */
-export function oneLift(g: GymDay, sessions: LiftSession[], all: LiftExercise[], today: string): LiftExercise | undefined {
-  const plan = planNext(sessions, all, today);
+/** The lift "One lift" opens on: the day's next one. The starter isn't their list, so there their own history (`plan`, from planNext) goes first. */
+export function oneLift(g: GymDay, plan: Plan | null, all: LiftExercise[]): LiftExercise | undefined {
   const theirs = plan?.lifts.find((l) => !l.doneToday)?.ex;
   const id = g.lifts.find((x) => !g.doneIds.includes(x));
   const planned = id ? all.find((e) => e.id === id) : undefined;

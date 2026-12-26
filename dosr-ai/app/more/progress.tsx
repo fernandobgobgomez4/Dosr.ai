@@ -3,7 +3,7 @@
 // in C6; the Progress tab owns them.)
 // Ported fresh from the web build's ProgressScreen (App.jsx.txt:16782) plus
 // its RepMaxCalc, LogLiftModal and CustomExerciseModal.
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { listLayout } from '../../lib/motionAnims';
 import { ScrollView, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
@@ -42,6 +42,7 @@ import { useGymActions } from '../../components/gym/useGymActions';
 import { usePageHand } from '../../components/home/pageHand';
 import { openGym } from '../../lib/gymSession';
 import { useProfile } from '../../lib/profile';
+import { planNext } from '../../lib/nextLift';
 import { useToday } from '../../lib/useToday';
 import { GymStartSheet } from '../../components/gym/GymStartSheet';
 import { cardioLine } from '../../lib/cardio';
@@ -347,6 +348,7 @@ export function ProgressScreen() {
   const [profile] = useProfile();
   const page = usePageHand([{ ...liftFace(gym, liftSessions, today, { asks: liftAsks(gym, profile.focus, liftSessions) }), instead: gym.live ? openGym : undefined }]);
   const { jumpTo } = useGymActions();
+  const liftPlan = useMemo(() => planNext(liftSessions, [...LIFT_EXERCISES, ...customExercises], today), [liftSessions, customExercises, today]);
   // A lift tapped beside the card (E13): Start opens on it, on the day shown here; mid-workout it jumps there.
   const [focus, setFocus] = useState<string>();
   const pickLift = (id: string) => {
@@ -635,7 +637,7 @@ export function ProgressScreen() {
       )}
     </SafeAreaView>
     {page.ghost}
-    {page.open === 'lift' && <GymStartSheet above={page.above()} onClose={() => page.close(() => setFocus(undefined))} focus={focus} forDay={focus ? gym.day : undefined} oneLift={oneLift(gym, liftSessions, allLiftExercises, today)?.id} />}
+    {page.open === 'lift' && <GymStartSheet above={page.above()} onClose={() => page.close(() => setFocus(undefined))} focus={focus} forDay={focus ? gym.day : undefined} oneLift={oneLift(gym, liftPlan, allLiftExercises)?.id} />}
     </View>
   );
 }

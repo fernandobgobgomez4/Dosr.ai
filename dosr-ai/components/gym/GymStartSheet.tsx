@@ -48,13 +48,14 @@ function GymStartSheetInner({ above, onClose, oneLift, focus, forDay }: { above?
   const lifts = liftsFor(gymPlan, day);
   const today = localDateStr();
   const nameOf = (id: string) => [...LIFT_EXERCISES, ...customExercises].find((e) => e.id === id)?.l ?? id;
-  const lead = focus && lifts.some((p) => p.exerciseId === focus) ? focus : undefined;
   const liftColor = partColors(accentKey).lift;
   // Today's lifts. Drag to reorder, tap one to pick sets and reps, Repeat logs last time's sets.
   const at = swapAt != null ? lifts[swapAt] : undefined;
   const picking = adding || !!at;
   const back = () => { setAdding(false); setSwapAt(null); };
   const isDone = (id: string) => liftSessions.some((x) => x.exerciseId === id && x.date === today && x.sets.length > 0);
+  // A lift already logged today isn't in the workout Start opens, so it can't lead it.
+  const lead = focus && lifts.some((p) => p.exerciseId === focus) && !isDone(focus) ? focus : undefined;
   // Repeat is for the whole day: every lift you haven't logged today, with last time's sets, in one tap.
   const again = lifts.filter((p, i) => lifts.findIndex((x) => x.exerciseId === p.exerciseId) === i && !isDone(p.exerciseId) && lastTop(liftSessions, p.exerciseId, today));
   const lastDay = lifts.map((p) => lastTop(liftSessions, p.exerciseId, today)?.session.date ?? '').sort().pop();
