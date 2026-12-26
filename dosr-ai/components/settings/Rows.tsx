@@ -33,10 +33,10 @@ export function Group({ title, children }: { title?: string; children: React.Rea
  * fit on one line. With `onPress` it's a button: `value` at the right, then a chevron (`open` turns it
  * into a fold), or red with no chevron for `danger`.
  */
-export function SettingRow({ title, sub, value, open, danger, strong, onPress, children }: { title: string; sub?: string; value?: string; open?: boolean; danger?: boolean; /** In the accent: the one row that sells or saves something. */ strong?: boolean; onPress?: () => void; children?: React.ReactNode }) {
+export function SettingRow({ title, sub, value, open, danger, strong, wrap, onPress, children }: { title: string; sub?: string; value?: string; open?: boolean; danger?: boolean; /** In the accent: the one row that sells or saves something. */ strong?: boolean; /** A wide control: drops under its name when the two don't fit. A toggle never does. */ wrap?: boolean; onPress?: () => void; children?: React.ReactNode }) {
   const { colors } = useTheme();
   const ink = danger ? colors.red : strong ? colors.em : colors.text;
-  const box = { flexDirection: 'row', flexWrap: children ? 'wrap' : 'nowrap', alignItems: 'center', alignContent: 'center', columnGap: SPACE.md, rowGap: SPACE.sm, minHeight: 52, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.lg } as const;
+  const box = { flexDirection: 'row', flexWrap: wrap ? 'wrap' : 'nowrap', alignItems: 'center', alignContent: 'center', columnGap: SPACE.md, rowGap: SPACE.sm, minHeight: 52, paddingVertical: SPACE.sm, paddingHorizontal: SPACE.lg } as const;
   const words = (
     <View style={{ flexGrow: 1, flexShrink: 1, gap: 2 }}>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontFamily: strong ? fonts.bold : fonts.semibold, color: ink }}>{title}</Text>

@@ -84,7 +84,7 @@ async function call(body: Record<string, unknown>): Promise<{ status: ReferralSt
 // A friend counts when the server sees their dose log, and the reward is
 // granted by the next call to the referrals function from EITHER account. So a
 // new account pings once its doses reach the cloud: the referrer's 2 weeks
-// land within seconds instead of whenever someone next opens the You screen.
+// land within seconds instead of whenever someone next opens Settings.
 // Only for accounts in their first 14 days (3 to enter a code, then time to
 // confirm the email and log), at most every 10 minutes. Fire and forget.
 const PING_ACCOUNT_DAYS = 14;

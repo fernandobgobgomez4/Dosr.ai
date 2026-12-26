@@ -498,7 +498,8 @@ function TemplatePreviewSheet({
     </Pressable>
   );
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    // Android back steps from "how often" to what's in it (choices kept), then closes.
+    <Modal visible transparent animationType="slide" onRequestClose={() => (looking ? onClose() : setStep('look'))}>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View

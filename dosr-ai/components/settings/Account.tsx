@@ -571,7 +571,7 @@ export function AccountGroup({ onSaveFirst }: { /** Opens Save your progress, fr
   return (
     <>
         <Group title="Account">
-          <SettingRow title="Data and privacy" open={dataOpen} onPress={() => { haptic('light'); setDataOpen((o) => !o); }} />
+          <SettingRow title="Data and privacy" value={dataOpen ? undefined : 'Export'} open={dataOpen} onPress={() => { haptic('light'); setDataOpen((o) => !o); }} />
           {dataOpen && (
             <View style={{ paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg, gap: SPACE.sm }}>
               {/* The privacy promise (competitor research #6, 11-03). Every line here must stay true: rows

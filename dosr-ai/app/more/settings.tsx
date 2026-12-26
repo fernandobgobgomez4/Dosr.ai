@@ -247,7 +247,7 @@ export default function SettingsScreen() {
         )}
 
         <Group title="App">
-          <SettingRow title="Units">
+          <SettingRow wrap title="Units">
             <Choice
               label="Units"
               options={UNITS}
@@ -261,7 +261,7 @@ export default function SettingsScreen() {
               }}
             />
           </SettingRow>
-          <SettingRow title="Lifting level">
+          <SettingRow wrap title="Lifting level">
             <Choice
               label="Lifting level"
               options={LEVELS}
@@ -277,7 +277,7 @@ export default function SettingsScreen() {
               }}
             />
           </SettingRow>
-          <SettingRow title="Look">
+          <SettingRow wrap title="Look">
             <Choice label="Look" options={PICKABLE_THEMES.map((k) => ({ id: k, l: k === 'dark' ? 'Dark' : THEMES[k].name }))} value={themeKey} onChange={pickTheme} />
           </SettingRow>
           <SettingRow title="Accent" value={ACCENTS[accentKey]?.name} open={accentOpen} onPress={() => { haptic('light'); setAccentOpen((o) => !o); }} />
@@ -322,7 +322,7 @@ export default function SettingsScreen() {
             <Toggle on={reminderEnabled} onToggle={handleToggleReminder} label="Daily reminder" />
           </SettingRow>
           {reminderEnabled && (
-            <SettingRow title="Time">
+            <SettingRow wrap title="Time">
               <View style={{ flexGrow: 1 }}>
                 <TimePickerField value={reminderTime} onChange={handleTimeChange} />
               </View>

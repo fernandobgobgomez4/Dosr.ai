@@ -3,7 +3,7 @@
 // Shape: a full circle of 7 dark SVG wedges (#13131a bodies) around a dark
 // centre hub. Each tool's colour shows only as a thin neon outline + glow on its
 // wedge, matching the web build (src/App.jsx RadialMoreMenu). Clockwise from top:
-// You · Calc · Pins · Lifts · Compounds · Labs · Nutrition (12-09).
+// Settings · Calc · Pins · Lifts · Compounds · Labs · Nutrition (12-09).
 // (AI Coach is NOT on the wheel — the corner mascot opens it, like the web.)
 //
 // Interaction (the gesture itself lives on the More tab button — see
@@ -275,8 +275,8 @@ export function MoreWheelProvider({ children }: { children: React.ReactNode }) {
 // ── Overlay (the drag lives on the More button; once a tap has left it open, its scrim takes taps) ──
 export function MoreWheelOverlay() {
   const { colors, accentKey } = useTheme();
-  // You wears the user's accent in its Dark shade (the wheel is dark in every look), which only the theme
-  // context knows (C190). A Violet accent would match Labs, so You goes neutral then.
+  // Settings wears the user's accent in its Dark shade (the wheel is dark in every look), which only the theme
+  // context knows (C190). A Violet accent would match Labs, so Settings goes neutral then.
   const tintOf = (it: WheelItem) => (it.accent ? (accentKey === 'violet' ? DARK_PALETTE.mutedHi : (ACCENTS[accentKey] ?? ACCENTS[DEFAULT_ACCENT]).hi) : it.c);
   const { active, hot, close, setHot } = useMoreWheel();
   const go = useWheelGo();
