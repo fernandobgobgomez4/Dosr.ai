@@ -20,7 +20,7 @@ export default function GuideScreen() {
   const close = () => (router.canGoBack() ? router.back() : router.replace('/social'));
 
   return (
-    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // colors.bg paints Light (Backdrop draws nothing there); on Dark Premium the fixed
     // Obsidian backdrop sits over it, outside the guide's ScrollView, like the lesson screens.
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Backdrop />

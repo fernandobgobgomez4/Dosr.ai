@@ -10,7 +10,7 @@ import { useTheme } from '../../lib/ThemeContext';
 export default function ProgressTab() {
   const { colors } = useTheme();
   return (
-    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // colors.bg paints Light (Backdrop draws nothing there); on Dark Premium the fixed
     // Obsidian backdrop sits over it, outside ProgressHome's ScrollView, so it never scrolls or
     // re-renders with it. ProgressHome's own SafeAreaView is transparent so this shows through.
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

@@ -19,7 +19,7 @@ export function TileRow({ children }: { children: React.ReactNode }) {
 
 export function SettingTile({ icon, art, label, value, on, open, pro, onPress }: {
   icon: IconName;
-  /** Kuma's own face in the disc, in place of the icon. */
+  /** Kuma's own face, in place of the icon. */
   art?: ImageSourcePropType;
   label: string;
   value: string;
@@ -50,7 +50,7 @@ export function SettingTile({ icon, art, label, value, on, open, pro, onPress }:
         minHeight: 64,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: SPACE.md,
+        gap: SPACE.sm,
         padding: SPACE.md,
         borderRadius: RADIUS.lg,
         borderWidth: 1,
@@ -58,10 +58,10 @@ export function SettingTile({ icon, art, label, value, on, open, pro, onPress }:
         backgroundColor: colors.card,
       }}
     >
-      {art ? <Image source={art} style={{ width: ICON + 6, height: ICON + 6, margin: -3 }} resizeMode="contain" accessibilityIgnoresInvertColors /> : <Icon name={icon} size={ICON} color={on ? colors.em : colors.ink} strokeWidth={2} />}
+      {art ? <Image source={art} style={{ width: ICON, height: ICON, transform: [{ scale: 1.3 }] }} resizeMode="contain" accessibilityIgnoresInvertColors /> : <Icon name={icon} size={ICON} color={on ? colors.em : colors.ink} strokeWidth={2} />}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: SIZE.md, lineHeight: 20, fontFamily: fonts.bold, color: colors.ink, letterSpacing: -0.2 }}>{label}</Text>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.medium, color: on ? colors.em : colors.mutedHi }}>{value}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={label.includes(' ') ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.65} style={{ fontSize: SIZE.md, lineHeight: 20, fontFamily: fonts.bold, color: colors.ink, letterSpacing: -0.2 }}>{label}</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={{ fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.medium, color: on ? colors.em : colors.mutedHi }}>{value}</Text>
       </View>
       {pro ? <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.em, alignSelf: 'flex-start' }}>Pro</Text> : null}
       {opens && <Icon name={open ? 'chevD' : 'chevR'} size={13} color={colors.muted} strokeWidth={2} />}

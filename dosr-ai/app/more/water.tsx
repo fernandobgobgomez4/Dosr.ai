@@ -112,7 +112,7 @@ export default function WaterScreen() {
   const manual = plan.goalMode === 'manual';
 
   return (
-    // k.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    // k.bg paints Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>

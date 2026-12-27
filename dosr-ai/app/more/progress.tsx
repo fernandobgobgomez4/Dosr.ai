@@ -373,7 +373,7 @@ export function ProgressScreen() {
 
 
   return (
-    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // colors.bg paints Light (Backdrop draws nothing there); on Dark Premium the fixed
     // Obsidian backdrop sits over it, outside the ScrollView, so it never scrolls or re-renders with it.
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />

@@ -148,7 +148,7 @@ function FirstDosePaywallSheet({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={() => (at > 0 ? back() : onClose())}>
-      {/* colors.bg paints Midnight / Light (Backdrop draws nothing there). On Dark Premium this is
+      {/* colors.bg paints Light (Backdrop draws nothing there). On Dark Premium this is
           one of the big moments, so it gets Iris, the full DOSR-AI mark as dark glass. Low: the
           onboarding hero card carries the shutter mark and the reminder step shows the app icon in
           the upper half, so the big mark sits behind the lower half instead of stacking off-register.

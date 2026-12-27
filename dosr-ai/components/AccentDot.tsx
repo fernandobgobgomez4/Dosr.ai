@@ -139,6 +139,7 @@ export const AccentDot = React.memo(function AccentDot({
   const stage = 44 * k;
 
   const markStyle = useAnimatedStyle(() => {
+    if (bare) return { transform: [] };
     const y = -c.lift * k * t.value;
     const x = c.sway ? interpolate(t.value, [0, 0.5, 1], [-c.sway * k * 0.45, c.sway * k * 0.3, c.sway * k * 0.55]) : 0;
     const transform: ({ translateY: number } | { translateX: number } | { rotate: string } | { scale: number })[] = [

@@ -11,14 +11,14 @@ import { MOTION } from '../../lib/motion';
 import { fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 
 const BOX = 33; // own geometry: one line of SIZE.xxl
-/** A letter's width at size 1, on the wide side, so a line never runs past the edge. */
-const LETTER = 0.55;
+/** A line's width at size 1, on the wide side, so it never runs past the edge. */
+const widthOf = (s: string) => [...s].reduce((sum, ch) => sum + (ch === ' ' ? 0.3 : /[A-Z0-9]/.test(ch) ? 0.66 : /[^a-z.,'?!:-]/.test(ch) ? 0.8 : 0.55), 0);
 
 export function Headline({ text, onPress, aside = 0 }: { text: string; onPress?: () => void; /** Room at the right for Kuma while he stands on the open card. */ aside?: number }) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const scale = Math.min(PixelRatio.getFontScale(), TEXT_SCALE_CAP);
-  const fits = Math.floor((width - 2 * SPACE.lg - aside) / (Math.max(1, text.length) * LETTER * scale));
+  const fits = Math.floor((width - 2 * SPACE.lg - aside) / (Math.max(1, widthOf(text)) * scale));
   const one = fits >= SIZE.lg;
   return (
     <View style={{ height: BOX * scale, marginTop: SPACE.xs, paddingRight: aside, justifyContent: 'center' }}>

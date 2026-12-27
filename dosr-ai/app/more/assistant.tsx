@@ -195,7 +195,7 @@ export default function AssistantScreen() {
 
   return (
     <PandaTakeoff active={KUMA_ENTRANCE === 'takeoff' && from === 'panda'}>
-    {/* colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the thread. The input bar stays opaque (colors.bg). */}
+    {/* colors.bg paints Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the thread. The input bar stays opaque (colors.bg). */}
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>

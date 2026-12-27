@@ -199,7 +199,7 @@ export default function WeekScreen() {
   })();
 
   return (
-    // k.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView. The kit Footer stays opaque (k.bg).
+    // k.bg paints Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView. The kit Footer stays opaque (k.bg).
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
