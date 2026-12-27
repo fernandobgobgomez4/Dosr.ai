@@ -19,7 +19,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { QuadAway, quadKey } from './quadMotion';
-import { KumaHead, kumaRoom, useKumaLean } from './KumaLean';
+import { KUMA_IN_MS, KumaHead, kumaRoom, useKumaLean } from './KumaLean';
 import { sprung } from '../../lib/motionAnims';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -617,7 +617,7 @@ type TodayHandProps = {
   big?: boolean;
   /** Home hands this in to re-measure the tour's 'home:lit' hole on scroll and per step. */
   litMeasure?: React.MutableRefObject<(() => void) | null>;
-  /** Kuma, leaning out from behind this card (12-26). `happy`: he just saw you log. */
+  /** Kuma, standing by this card (12-26). `happy`: he just saw you log. */
   kuma?: { key: HandKey; happy: boolean; happyN: number; /** A welcome gift waits: his label says so. */ gift: boolean; onPress: (rect: CardRect) => void } | null;
 };
 
@@ -691,7 +691,7 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
   const lean = useKumaLean(kumaIn && kumaMet, kuma?.happyN ?? 0);
   useEffect(() => {
     if (kumaCell === kumaAt) return;
-    const t = setTimeout(() => setKumaCell(kumaAt), 200);
+    const t = setTimeout(() => setKumaCell(kumaAt), KUMA_IN_MS + 20);
     return () => clearTimeout(t);
   }, [kumaAt, kumaCell]);
   const litIndex = lit ? cards.findIndex((p) => p.key === lit.key) : -1;
@@ -811,7 +811,7 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
                 {his && <KumaHead {...spot} on={kumaOut} gift={kuma.gift} happy={kuma.happy} onPress={() => rowRef.current?.measureInWindow((x, y, rw) => {
                   const cx = x + (rw - (2 * w + gap)) / 2 + (i % 2) * (w + gap);
                   const cy = y + padTop + Math.floor(i / 2) * (h + rowGap);
-                  kuma.onPress({ x: side > 0 ? cx + w - 8 : cx - 48, y: cy + h * 0.09, w: 56, h: h * 0.6, grid, c: i % 2, r: Math.floor(i / 2), top: y + padTop });
+                  kuma.onPress({ x: side > 0 ? cx + w - 8 : cx - 48, y: cy + h * 0.55, w: 56, h: h * 0.4, grid, c: i % 2, r: Math.floor(i / 2), top: y + padTop });
                 })} />}
                 {cell}
               </View>
