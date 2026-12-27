@@ -95,6 +95,7 @@ import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { enterApp, goTab } from '../lib/navigation';
 import { forgetSignedOutPlan } from '../lib/signedOutPlan';
+import { HELD_STACK_KEY, type HeldStack } from '../lib/stackMerge';
 import { Ruler } from '../components/onboarding/Ruler';
 import { NamePop } from '../components/onboarding/NamePop';
 import { KumaGuide, KUMA_ROOM } from '../components/onboarding/KumaGuide';
@@ -260,6 +261,8 @@ const GOAL_NAME: Record<GoalDirection, string> = { fat: 'Lose fat', muscle: 'Bui
 const hasStack1Items = (p: { name: string; items?: unknown[] }) => p.name === 'Stack 1' && Array.isArray(p.items) && p.items.length > 0;
 // The food plan's phase for each goal (lib/nutritionPlan PHASES): the same math the food builder runs.
 const PHASE_OF: Record<GoalDirection, Phase> = { fat: 'cut', muscle: 'leanbulk', both: 'recomp', maintain: 'maintain' };
+/** How long the claim waits for the account's own data before it goes on without it. */
+const ACCOUNT_WAIT_MS = 8000;
 const WEEKDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /**
@@ -354,7 +357,7 @@ export default function Onboarding() {
   // Food targets they already have (a plan built, or their own goals) are never overwritten.
   const hadTargets = useHasTargets();
   const { setOnboarded } = useOnboarded();
-  const { session, profileReady } = useSession();
+  const { session, profileReady, accountDataReady, stacksReady } = useSession();
   const [pendingEmail] = usePendingEmail();
   const [, setPendingFirstStep] = usePendingFirstStep();
   const proOffer = useOnboardingPaywall();
@@ -463,7 +466,7 @@ export default function Onboarding() {
   };
   // Per local user (lib/localUserId: same id before and after an email confirm), so a
   // half-finished draft never restores into another account on this phone.
-  const { userId: localId, hydrated: localIdHydrated } = useLocalUserId();
+  const { userId: localId, hydrated: localIdHydrated, signedIn } = useLocalUserId();
   const [draft, setDraft, draftHydrated0] = usePersistentState<Draft | null>(scopedKey('onboardingDraft', localId), null);
   // This run's first log on Your plan: when its card first opened, which card, on which lift days, and whether
   // it was counted. On disk, so a workout started here survives an app kill. Lapses after a day, as the run mark does.
@@ -805,8 +808,10 @@ export default function Onboarding() {
   useEffect(() => {
     if (!localId) runPlan.current = keepsRunPlan ? gymPlan : null;
   }, [localId, keepsRunPlan, gymPlan]);
-  const save = useCallback(() => {
+  // `holdStack`: the account's own stacks haven't arrived, so this one waits for them (lib/SessionContext).
+  const save = useCallback((holdStack = false) => {
     if (savedFor.current === localId) return;
+    const joined = savedFor.current === ''; // saved signed out first: this is the claim
     savedFor.current = localId;
     if (!unitsAtSave.current) unitsAtSave.current = unitSystem;
     finished.current = true;
@@ -884,7 +889,8 @@ export default function Onboarding() {
       const items = stack.map((compound) => ({ compound, dose: firstDose.current?.compound === compound ? firstDose.current.dose : '', freq: freqs[compound] ?? '' }));
       const empty = fresh ? undefined : protocols.find((p) => p.name === 'Stack 1');
       // Refilled, it starts as a new one would ("Ongoing", no length, cycle or goal left from before).
-      if (empty) updateProtocol(empty.id, { items, startDate: new Date().toISOString(), weeks: undefined, cycleOnWeeks: undefined, cycleOffWeeks: undefined, goal: undefined });
+      if (holdStack) updatePersistentValue<HeldStack | null>(scopedKey(HELD_STACK_KEY, localId), () => ({ id: Date.now(), name: 'Stack 1', items, startDate: new Date().toISOString(), joined }) as HeldStack, null);
+      else if (empty) updateProtocol(empty.id, { items, startDate: new Date().toISOString(), weeks: undefined, cycleOnWeeks: undefined, cycleOffWeeks: undefined, goal: undefined });
       else addProtocol({ name: 'Stack 1', items, startDate: new Date().toISOString() });
       stack.forEach((c) => {
         if (freqs[c]) track('schedule_set', { source: 'onboarding', freq: freqId(freqs[c]) });
@@ -991,9 +997,13 @@ export default function Onboarding() {
 
   // Reaching Your plan saves it, once (signed out, into the signed-out bucket). The save onto an
   // account is the claim effect's, after that account's data has loaded.
+  // Already on an account whose stacks haven't arrived (D10): everything else is saved now and the stack goes
+  // in when they do, so an older account never gets a second Stack 1.
+  const inSession = !(signedIn && !session); // the session is a moment behind the id
+  const stacksHere = stacksReady && inSession;
   useEffect(() => {
-    if (step === 'done' && savedFor.current === null) save();
-  }, [step, save]);
+    if (step === 'done' && savedFor.current === null && dataHydrated && draftHydrated) save(!!localId && !stacksHere);
+  }, [step, save, dataHydrated, draftHydrated, stacksHere, localId]);
 
   // Back on onboarding signed out (sign-in's "Create one" returns to this same screen): the
   // intro's link stopped draft writes, so they start again.
@@ -1086,10 +1096,21 @@ export default function Onboarding() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [after, paywallVisible, hasAccount]);
   // The account landed: wait for its own data (and its profile pull) to load, then put the plan
-  // on it and forget the signed-out copy. Runs once per account (savedFor).
+  // on it and forget the signed-out copy. Runs once per account (savedFor). On a bad connection the wait ends
+  // after a few seconds (D10): they carry on, and only the stack waits for the account's own.
+  const landed = accountDataReady && inSession && !(session && !profileReady);
+  const [waitedOut, setWaitedOut] = useState(false);
+  useEffect(() => {
+    if (!claiming || !localId || landed) return;
+    const t = setTimeout(() => setWaitedOut(true), ACCOUNT_WAIT_MS);
+    return () => {
+      clearTimeout(t);
+      setWaitedOut(false);
+    };
+  }, [claiming, localId, landed]);
   useEffect(() => {
     if (!claiming || !localId || savedFor.current === localId) return;
-    if (!dataHydrated || !draftHydrated || (session && !profileReady)) return;
+    if (!dataHydrated || !draftHydrated || !(landed || waitedOut)) return;
     // An account that already finished onboarding wins (his 12-06 call): its data stays as it is,
     // the answers from this run are dropped, and they land on Home. Older accounts may lack the
     // server flag, so any body or stack already on the account counts too. (Not the phone's own
@@ -1116,14 +1137,14 @@ export default function Onboarding() {
       setUnitSystem(unitsAtSave.current);
       return;
     }
-    save();
+    save(!stacksHere);
     forgetSignedOutPlan();
     setSaveOpen(false);
     setClaiming(false);
     exitDeal();
     // exitDeal changes identity every render; the inputs that matter are listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [claiming, localId, dataHydrated, draftHydrated, session, profileReady, demographics, protocols.length, unitSystem, save]);
+  }, [claiming, localId, dataHydrated, draftHydrated, landed, waitedOut, stacksHere, session, demographics, protocols.length, unitSystem, save]);
 
   // ── The last screen: the shutter finale, then their hand (Your plan) ───────
   const [finale, setFinale] = useState(false);

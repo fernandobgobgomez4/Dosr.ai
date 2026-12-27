@@ -171,7 +171,10 @@ export function noteSync(tag: string, ok: boolean, error?: unknown, startedGen =
 // (noteSettled: the cloud copy won, nothing is left to send), so an old time never counts against a
 // later, fresh failure. Known limit: a log table whose launch pull fails (offline) never pushes, so
 // it can't fail and the chip can't show for it until the pull succeeds; that was true before too.
-const SINCE_KEY = 'dosr.syncSince.v1';
+// One record per account (D10): signing out used to delete it, so signing back in lost the wait. The key ends
+// in the account's id, so another account never reads it and delete-account's wipe takes it.
+const OLD_SINCE_KEY = 'dosr.syncSince.v1'; // one shared record, before D10
+const sinceKey = (id: string) => `dosr_syncSince:${id}`;
 type StoredSince = { owner: string; since: Record<string, number> };
 let owner: string | null = null;
 /** Start times read back from the phone, for tables that haven't failed again yet this launch. */
@@ -182,14 +185,28 @@ const cleared = new Set<string>();
 function saveSince() {
   if (!owner) return;
   const rec: StoredSince = { owner, since: Object.fromEntries([...restored, ...since]) };
-  AsyncStorage.setItem(SINCE_KEY, JSON.stringify(rec)).catch(() => {});
+  AsyncStorage.setItem(sinceKey(owner), JSON.stringify(rec)).catch(() => {});
 }
 
 /** Settles once the stored times for this account are read back. */
 let loaded: Promise<void> = Promise.resolve();
 
 function loadSince(forOwner: string, forGen: number) {
-  loaded = AsyncStorage.getItem(SINCE_KEY)
+  loaded = AsyncStorage.getItem(sinceKey(forOwner))
+    .then(async (raw) => {
+      const old = await AsyncStorage.getItem(OLD_SINCE_KEY);
+      if (!old) return raw;
+      // Move it under its own account's key, once.
+      let from: string | undefined;
+      try {
+        from = (JSON.parse(old) as StoredSince | null)?.owner;
+      } catch {
+        // Unreadable: just removed, below.
+      }
+      if (from && (await AsyncStorage.getItem(sinceKey(from))) == null) await AsyncStorage.setItem(sinceKey(from), old);
+      await AsyncStorage.removeItem(OLD_SINCE_KEY);
+      return raw ?? (from === forOwner ? old : null);
+    })
     .then((raw) => {
       if (gen !== forGen || !raw) return;
       const rec = JSON.parse(raw) as StoredSince;
@@ -252,11 +269,9 @@ function getNotice(): SyncNotice {
 /** Forget everything (sign-out / account switch): another user's failures aren't yours.
  *  `userId` = the account now signed in (null when signed out): its stored 12 h clock is read back. */
 export function resetSyncHealth(userId: string | null = null) {
-  const prev = owner;
   owner = userId;
   restored.clear();
   cleared.clear();
-  if (prev && prev !== userId) AsyncStorage.removeItem(SINCE_KEY).catch(() => {});
   gen += 1;
   fails.clear();
   kinds.clear();

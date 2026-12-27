@@ -164,6 +164,17 @@ export function updatePersistentValue<T>(key: string, fn: (prev: T) => T, initia
   queueWrite(storageKey, next);
 }
 
+/** The newest value of a loaded key, also one no render has shown yet. `shown` when the key isn't loaded. */
+export function newestValue<T>(key: string, shown: T): T {
+  return valueCache.has(PREFIX + key) ? (valueCache.get(PREFIX + key) as T) : shown;
+}
+/** False when `shown` (a value from a render) has already been replaced: a newer render is on its way. */
+export function isNewestValue(key: string, shown: unknown): boolean {
+  const now = newestValue(key, shown);
+  // Two mounted copies of a key nothing was saved under each hold their own empty value.
+  return now === shown || JSON.stringify(now) === JSON.stringify(shown);
+}
+
 /**
  * Read a persisted key once, outside any component: the shared cache if a mounted instance (or an
  * earlier read) has it, else one AsyncStorage read. The value is cached, so a hook mounting later
@@ -227,6 +238,13 @@ export function usePersistentState<T>(
   // This instance's own broadcast listener, so a write can skip notifying
   // itself (it has already set its own state).
   const listenerRef = useRef<((v: T) => void) | null>(null);
+  // Bumped when a key change settles without any state changing (below), so the render that reads
+  // the refs runs again.
+  const [, redraw] = useState(0);
+  // Updaters called before this key's saved value was read ("add this stack" in the first moments).
+  // Saved as they resolve on the placeholder, they would replace the whole list on disk. They wait
+  // for the read instead, and run on the real value (D10).
+  const earlyRef = useRef<{ key: string; fns: ((prev: T) => T)[] }>({ key: storageKey, fns: [] });
 
   // ── Subscribe to peer writes ───────────────────────────────────────────────
   useEffect(() => {
@@ -269,6 +287,9 @@ export function usePersistentState<T>(
       dirtyRef.current = false;
       setValue(cached);
       setHydrated(true);
+      // Same value and already hydrated (two accounts that both hold null, 0 or ''): React skips both
+      // sets, and the return below would go on reporting this key as "not loaded" (#116).
+      redraw((n) => n + 1);
       return;
     }
 
@@ -285,9 +306,24 @@ export function usePersistentState<T>(
       setHydrated(false);
     }
 
+    if (earlyRef.current.key !== storageKey) earlyRef.current = { key: storageKey, fns: [] };
+    const early = earlyRef.current;
+    // Run what waited, on the value just read (or a peer's newer one), and save it. Also when this
+    // instance has moved to another key meanwhile: the change belongs to this one.
+    const settleEarly = (read: T) => {
+      const fns = early.fns.splice(0);
+      if (!fns.length) return false;
+      let next = valueCache.has(storageKey) ? (valueCache.get(storageKey) as T) : read;
+      for (const fn of fns) next = fn(next);
+      valueCache.set(storageKey, next);
+      subscribers.get(storageKey)?.forEach((notify) => (notify as unknown as (v: T) => void)(next));
+      queueWrite(storageKey, next);
+      return true;
+    };
+
     AsyncStorage.getItem(storageKey)
       .then((raw) => {
-        if (!active || dirtyRef.current) return;
+        if (!early.fns.length && (!active || dirtyRef.current)) return;
         let next = initialRef.current;
         if (raw != null) {
           try {
@@ -296,6 +332,7 @@ export function usePersistentState<T>(
             // Corrupt payload — keep the initial value.
           }
         }
+        if (settleEarly(next)) return;
         valueRef.current = next;
         valueCache.set(storageKey, next);
         setValue(next);
@@ -304,6 +341,7 @@ export function usePersistentState<T>(
         // Per-key finally: every hydrated flag resolves even when the read
         // fails, so one slow or broken key can never strand a gate waiting on
         // it.
+        settleEarly(initialRef.current); // the read itself failed: what waited is still saved
         if (!active) return;
         hydratedRef.current = true;
         hydratedKeyRef.current = storageKey;
@@ -320,8 +358,26 @@ export function usePersistentState<T>(
     (next) => {
       // Resolve a functional updater HERE, against the ref — exactly once —
       // rather than inside setValue's updater.
-      const resolved =
-        typeof next === 'function' ? (next as (prev: T) => T)(valueRef.current) : next;
+      let resolved: T;
+      if (typeof next !== 'function') {
+        if (earlyRef.current.key === storageKey) earlyRef.current.fns.length = 0; // a whole new value: nothing before it matters
+        resolved = next;
+      } else if (!enabled || hydratedKeyRef.current === storageKey) {
+        resolved = (next as (prev: T) => T)(valueRef.current);
+      } else if (valueCache.has(storageKey)) {
+        // This key is loaded, this instance just hasn't caught up: never resolve on the last key's value.
+        resolved = (next as (prev: T) => T)(valueCache.get(storageKey) as T);
+      } else {
+        // Not read yet: show the change now, save it once the saved value is in (earlyRef).
+        const fn = next as (prev: T) => T;
+        const fresh = earlyRef.current.key !== storageKey;
+        if (fresh) earlyRef.current = { key: storageKey, fns: [] };
+        const shown = fn(fresh || (hydratedKeyRef.current && hydratedKeyRef.current !== storageKey && !earlyRef.current.fns.length) ? initialRef.current : valueRef.current);
+        earlyRef.current.fns.push(fn);
+        valueRef.current = shown;
+        setValue(shown);
+        return;
+      }
 
       valueRef.current = resolved;
       dirtyRef.current = true;

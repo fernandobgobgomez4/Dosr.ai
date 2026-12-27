@@ -71,8 +71,8 @@ if (code.length) {
 }
 
 // 2b. Logic checks: plain-node scripts on mocked data, same answer every run. A FAIL line blocks.
-// (navigation = goTab's branch choice, sweep 11-29 #1; interactions = the safety lines, sweep #2; kumaChat = consent, daily limit, account switch, E5; foodAi = nothing sent before the yes, D7.)
-const CHECKS = ['lib/navigation.check.ts', 'lib/interactions.check.ts', 'lib/theme.check.ts', 'lib/activation.check.ts', 'lib/readAll.check.ts', 'lib/gymPlan.check.ts', 'lib/progress/gains.check.ts', 'lib/stackRows.check.ts', 'lib/stackMerge.check.ts', 'lib/kumaChat.check.ts', 'lib/foodAi.check.ts', 'lib/vialMath.check.ts', 'lib/vialShelf.check.ts'];
+// (navigation = goTab's branch choice, sweep 11-29 #1; interactions = the safety lines, sweep #2; kumaChat = consent, daily limit, account switch, E5; foodAi = nothing sent before the yes, D7; syncMarks = two phones, deletes and offline edits, D10.)
+const CHECKS = ['lib/navigation.check.ts', 'lib/interactions.check.ts', 'lib/theme.check.ts', 'lib/activation.check.ts', 'lib/readAll.check.ts', 'lib/gymPlan.check.ts', 'lib/progress/gains.check.ts', 'lib/stackRows.check.ts', 'lib/stackMerge.check.ts', 'lib/syncMarks.check.ts', 'lib/kumaChat.check.ts', 'lib/foodAi.check.ts', 'lib/vialMath.check.ts', 'lib/vialShelf.check.ts'];
 for (const f of CHECKS) {
   if (!existsSync(f)) fail(`GATE ERROR: check script ${f} missing`);
   const r = spawnSync('npx', ['sucrase-node', f], { encoding: 'utf8', shell: true, maxBuffer: 64 << 20 });
@@ -88,7 +88,7 @@ for (const f of CHECKS) {
 const RULES = [
   { id: 'raw-textinput', block: true, re: /<TextInput\b/, why: 'every field goes through AppTextInput (components/Input.tsx)', skip: /components\/Input\.tsx$/ },
   // Pure black/white: wrong on Paper, so a new one blocks (D5); fills use colors.onAccent, shadows are exempt.
-  { id: 'hex-colour', block: true, re: /['"`]#(?!(?:000|fff|000000|ffffff)['"`])[0-9a-fA-F]{3,8}['"`]/i, why: 'colours come from lib/theme.ts C (no new greys)', skip: /lib\/theme(\.check)?\.ts$|targets\/|\.json$/ },
+  { id: 'hex-colour', block: true, re: /['"`]#(?!(?:000|fff|000000|ffffff)['"`])[0-9a-fA-F]{3,8}['"`]/i, why: 'colours come from lib/theme.ts C (no new greys)', skip: /lib\/theme(\.check)?\.ts$|targets\/|scripts\/sync-rig\/|\.json$/ },
   // D5 batch 1 (12-17): white/black written out is wrong on Paper. On a fill, use colors.onAccent, or mark it `// on-fill`.
   { id: 'black-white', block: true, re: /['"`]#(?:000|fff|000000|ffffff)['"`]/i, test: (m) => !/onAccent|inkOn|shadow|\/\/ on-fill/i.test(m.input), why: 'use colors.ink / colors.bg, or colors.onAccent on a fill (a real fill-only literal ends `// on-fill`)', skip: /lib\/theme(\.check)?\.ts$|targets\/|\.json$/ },
   { id: 'colors-white', block: true, re: /\bcolors\.white\b/, why: 'colors.white is the old name: colors.ink for text, colors.onAccent for text on a fill (D5)' },

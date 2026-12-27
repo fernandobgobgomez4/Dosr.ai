@@ -121,7 +121,7 @@ type AppDataAll = {
   editDose: (id: number, patch: Partial<Dose>) => void;
 
   protocols: Protocol[];
-  setProtocols: (p: Protocol[]) => void; // whole-array replace, for cloud hydration
+  setProtocols: React.Dispatch<React.SetStateAction<Protocol[]>>; // whole-array replace or a merge against the latest, for cloud hydration
   addProtocol: (p: Omit<Protocol, 'id'> & { id?: number }) => void;
   removeProtocol: (id: number) => void;
   updateProtocol: (id: number, patch: Partial<Protocol>) => void;
@@ -130,7 +130,7 @@ type AppDataAll = {
   reorderProtocol: (id: number, direction: -1 | 1) => void;
 
   customCompounds: CustomCompound[];
-  setCustomCompounds: (c: CustomCompound[]) => void; // whole-array replace, for cloud hydration
+  setCustomCompounds: React.Dispatch<React.SetStateAction<CustomCompound[]>>; // same
   addCustomCompound: (c: Omit<CustomCompound, 'id'> & { id?: number }) => void;
   removeCustomCompound: (id: number) => void;
 
@@ -150,7 +150,7 @@ type AppDataAll = {
   addSymptomEntry: (e: SymptomEntry) => void;
   clearSymptomEntries: () => void;
   customSymptoms: CustomSymptom[];
-  setCustomSymptoms: (c: CustomSymptom[]) => void; // whole-array replace, for cloud hydration
+  setCustomSymptoms: React.Dispatch<React.SetStateAction<CustomSymptom[]>>; // same
   addCustomSymptom: (c: CustomSymptom) => void;
 
   userName: string;
@@ -294,7 +294,7 @@ const GymSetupContext = createContext<GymSetupValue | null>(null);
 export type PrefsValue = Pick<
   AppDataAll,
   'unitSystem' | 'setUnitSystem' | 'hydrated'
->;
+> & { dataOwner: string }; // the account whose lists these are ('' = the signed-out bucket), in step with `hydrated`
 const PrefsContext = createContext<PrefsValue | null>(null);
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
@@ -337,18 +337,18 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [customSymptoms, setCustomSymptoms, customSymptomsHydrated] = usePersistentState<
     CustomSymptom[]
   >(k('customSymptoms'), []);
-  const [userName, setUserName] = usePersistentState<string>(k('userName'), '');
-  const [username, setUsername] = usePersistentState<string>(k('username'), '');
-  const [usernameLastChanged, setUsernameLastChanged] = usePersistentState<number>(
+  const [userName, setUserName, userNameHydrated] = usePersistentState<string>(k('userName'), '');
+  const [username, setUsername, usernameHydrated] = usePersistentState<string>(k('username'), '');
+  const [usernameLastChanged, setUsernameLastChanged, usernameLastChangedHydrated] = usePersistentState<number>(
     k('usernameLastChanged'),
     0,
   );
-  const [nickname, setNickname] = usePersistentState<string>(k('nickname'), '');
-  const [bio, setBio] = usePersistentState<string>(k('bio'), '');
-  const [profilePic, setProfilePic] = usePersistentState<string>(k('profilePic'), '');
+  const [nickname, setNickname, nicknameHydrated] = usePersistentState<string>(k('nickname'), '');
+  const [bio, setBio, bioHydrated] = usePersistentState<string>(k('bio'), '');
+  const [profilePic, setProfilePic, profilePicHydrated] = usePersistentState<string>(k('profilePic'), '');
   const [followersCount, setFollowersCount] = usePersistentState<number>(k('followersCount'), 0);
   const [followingCount, setFollowingCount] = usePersistentState<number>(k('followingCount'), 0);
-  const [homeSections, setHomeSections] = usePersistentState<HomeSection[]>(
+  const [homeSections, setHomeSections, homeSectionsHydrated] = usePersistentState<HomeSection[]>(
     k('homeSections'),
     HOME_SECTIONS_DEFAULT,
   );
@@ -456,6 +456,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     k('mascotChatter'),
     true,
   );
+
+  // The name, photo and Home layout too: sync compares them with what's saved (lib/syncMarks.ts), and a
+  // value still loading would read as one they just changed.
+  const profileHydrated =
+    userNameHydrated && usernameHydrated && usernameLastChangedHydrated && nicknameHydrated && bioHydrated && profilePicHydrated && homeSectionsHydrated;
 
   // ── Dose actions ───────────────────────────────────────────────────────────
   // TODO: the web addDose also fired streak-milestone celebrations + mascot
@@ -745,7 +750,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         mascotChatterHydrated &&
         socialFriendsHydrated &&
         socialThreadsHydrated &&
-        gymPlanHydrated,
+        gymPlanHydrated &&
+        profileHydrated,
     }),
     [
       userIdHydrated,
@@ -855,6 +861,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       socialFriendsHydrated,
       socialThreadsHydrated,
       gymPlanHydrated,
+      profileHydrated,
     ],
   );
 
@@ -871,7 +878,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const bodyLogsValue = useMemo<BodyLogsValue>(() => ({ weights, setWeights, symptomEntries, setSymptomEntries, addSymptomEntry, progressPhotos, setProgressPhotos }), [weights, setWeights, symptomEntries, setSymptomEntries, addSymptomEntry, progressPhotos, setProgressPhotos]);
   const gymSetupValue = useMemo<GymSetupValue>(() => ({ gymPlan, setGymPlan, customExercises, setCustomExercises, machineSetups, setMachineSetups }), [gymPlan, setGymPlan, customExercises, setCustomExercises, machineSetups, setMachineSetups]);
   const dataReady = value.hydrated;
-  const prefsValue = useMemo<PrefsValue>(() => ({ unitSystem, setUnitSystem, hydrated: dataReady }), [unitSystem, setUnitSystem, dataReady]);
+  const prefsValue = useMemo<PrefsValue>(() => ({ unitSystem, setUnitSystem, hydrated: dataReady, dataOwner: userId }), [unitSystem, setUnitSystem, dataReady, userId]);
 
   return (
     <AppDataContext.Provider value={value}>

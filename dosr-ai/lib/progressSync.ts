@@ -18,6 +18,7 @@
 // caller SKIPS pushing and never wipes the cloud.
 import { supabase } from './supabase';
 import { pushChanged, swapRows, readAll } from './syncRows';
+import { touchedIds } from './syncMarks';
 import { uploadImage } from './storageUploads';
 import type { WeightEntry, LiftSession, CustomExercise, LiftSet, ProgressPhoto } from './lifts';
 import { reviveCardio } from './cardio';
@@ -60,8 +61,9 @@ export async function pullWeights(userId: string): Promise<WeightEntry[] | null>
   return [...byDate.values()];
 }
 
-// Insert the new set first, then delete the old rows by id (lib/syncRows.ts swapRows).
-export async function pushWeights(userId: string, weights: WeightEntry[]): Promise<boolean> {
+// The days that changed since `prev`: insert the new rows first, then delete the old ones (lib/syncRows.ts swapRows).
+// `known` = every date this phone knows of (lib/syncMarks.ts).
+export async function pushWeights(userId: string, weights: WeightEntry[], prev: WeightEntry[] | null, known: Set<string>): Promise<boolean> {
   const withSource = await hasSourceCol();
   const rows = weights.map((w) => ({
     user_id: userId,
@@ -69,7 +71,7 @@ export async function pushWeights(userId: string, weights: WeightEntry[]): Promi
     weight_kg: typeof w.kg === 'number' ? w.kg : null,
     ...(withSource ? { source: w.source ?? null } : {}),
   }));
-  return swapRows('weight_entries', userId, rows, '[progressSync] weights');
+  return swapRows('weight_entries', userId, rows, '[progressSync] weights', { col: 'entry_date', touched: touchedIds(prev, weights, (w) => w.date), known });
 }
 
 // ── Lift sessions ─────────────────────────────────────────────────────────────
