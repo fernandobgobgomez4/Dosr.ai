@@ -26,7 +26,7 @@ const TIPS: Record<string, string> = {
   '/more/food': 'Snap it, scan it or type it like a text. I do the math.',
   '/more/training': 'Your next lift up top, then your best lifts and the days you trained.',
   '/more/stacks': 'Every compound you run, your next dose up top and your last pins under it.',
-  '/more/calc': 'Pick a compound and a strength, and I turn it into units on your syringe.',
+  '/more/calc': 'Tell me about your vial and your dose, and I show the units on your syringe.',
 };
 
 // Snap it needs an account (D8), so nobody without one reads about it.

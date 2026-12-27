@@ -36,9 +36,10 @@ const SUIT_TILT: Partial<Record<Look, number>> = { a: 12, b: 7, c: 9 };
 const suitPose = (art: number, look: Look): Pose => ({ art, ar: 333 / 400, tall: 1.8, x: 0.38, y: 0.38, tilt: SUIT_TILT[look] ?? 9 });
 /** How wide his head is drawn. */
 const HEAD_MAX = 71;
-/** Of the room beside the cards: his body is wider than his head, and part of it is behind the card. */
-const HEAD_FIT = 1.02;
-const headOf = (room: number) => Math.min(HEAD_MAX, Math.round(room * HEAD_FIT));
+/** As big as this pose can be with all of him on screen: his middle sits `x` past the card, half his width past that. */
+const headOf = (room: number, p: Pose) => Math.min(HEAD_MAX, Math.floor(room / ((p.x + (p.tall * p.ar) / 2) * LEAN_SPREAD)));
+/** Leaning and waving, he reaches a little wider than he stands. */
+const LEAN_SPREAD = 1.04;
 /** Beside the card he needs this much screen, or he stays in his corner (a 320 phone). */
 const ROOM_MIN = 38;
 /** The Hand deals itself in first. */
@@ -129,7 +130,6 @@ const SEEN_MS = 3200;
 export function KumaHead({ k, lean, side, w, h, room, lit, happy, gift, on, onPress }: Spot & { happy: boolean; gift: boolean; /** Leaning out, on screen: his small moves run. */ on: boolean; onPress: () => void }) {
   const calm = useCalmMotion();
   const edge = lit ? Math.round(w * 0.06) : 0;
-  const S = headOf(room - edge);
   const suit = outfitArt(useKumaWearing(), 'lean');
   const [turn, setTurn] = useState<Look>('c');
   const [shown, setShown] = useState<Look>('c');
@@ -141,6 +141,7 @@ export function KumaHead({ k, lean, side, w, h, room, lit, happy, gift, on, onPr
   const wag = useSharedValue(0);
   const want: Look = happy ? 'c' : turn;
   const pose: Pose = suit ? suitPose(suit, shown) : LOOKS[shown];
+  const S = headOf(room - edge, pose);
   const H = Math.round(S * pose.tall);
   const W = Math.round(H * pose.ar);
   // His turn is taken when he really leans out (he's still hidden then), not when he's put behind a card.
