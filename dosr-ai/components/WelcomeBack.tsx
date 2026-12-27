@@ -26,7 +26,7 @@ import { useLiftSessions, useFoodLogs, useDoses, usePrefs } from '../lib/AppData
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
-import { isTouring } from '../lib/tourFlags';
+import { isTouring, useHoldsTour } from '../lib/tourFlags';
 import { useAutoPaywallBudget } from '../lib/autoPaywall';
 import { useProfile } from '../lib/profile';
 import { useStreak } from '../lib/useStreak';
@@ -61,6 +61,7 @@ export function WelcomeBack() {
   const { userId, hydrated: userHydrated } = useLocalUserId();
   const [seenFor, setSeenFor, seenHydrated] = usePersistentState<string | null>(scopedKey('welcomeBackFor', userId), null);
   const [open, setOpen] = useState(false);
+  useHoldsTour(open);
 
   const info = useMemo(() => {
     const dates = [

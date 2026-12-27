@@ -45,6 +45,7 @@ import ShareCard from './ShareCard';
 import { SyringeStrip, useLastDraw } from './SyringeBody';
 import { AccentDot, accentRows } from './AccentDot';
 import { useTheme } from '../lib/ThemeContext';
+import { useHoldsTour } from '../lib/tourFlags';
 import { inkOn, useOnAccent } from './nutrition/kit';
 import { useOpenMount } from '../lib/useOpenMount';
 import { CARD_DEPTH, heroGlow } from '../lib/depth';
@@ -114,6 +115,7 @@ export default function ProWelcome(props: { visible: boolean; onClose: () => voi
 }
 
 function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  useHoldsTour(visible);
   const insets = useSafeAreaInsets();
   const { colors, accentKey, setAccentKey, themeKey, setThemeKey } = useTheme();
   const onAccent = useOnAccent(); // ink on an accent fill: white on Crimson (C4 #21)

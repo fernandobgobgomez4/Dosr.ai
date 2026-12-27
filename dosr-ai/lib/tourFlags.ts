@@ -22,18 +22,20 @@ function subscribe(cb: () => void): () => void {
 
 export const useTouring = (): boolean => useSyncExternalStore(subscribe, isTouring, isTouring);
 
-// The other way round: a sheet is up, so the tour waits. Every sheet built on SheetRoot counts itself in,
-// so one that Home doesn't know about (it keeps its own open state) still puts the tour away.
+// The other way round: a sheet is up, so the tour waits. Every sheet built on SheetRoot counts itself in
+// (the few on a bare Modal call it themselves), so one that Home doesn't know about (it keeps its own open state) still puts the tour away.
 let sheets = 0;
-export function useHoldsTour(): void {
+/** `up` false = mounted but not showing. */
+export function useHoldsTour(up = true): void {
   useEffect(() => {
+    if (!up) return;
     sheets += 1;
     for (const l of [...listeners]) l();
     return () => {
       sheets -= 1;
       for (const l of [...listeners]) l();
     };
-  }, []);
+  }, [up]);
 }
 const isHeld = (): boolean => sheets > 0;
 export const useTourHeld = (): boolean => useSyncExternalStore(subscribe, isHeld, isHeld);

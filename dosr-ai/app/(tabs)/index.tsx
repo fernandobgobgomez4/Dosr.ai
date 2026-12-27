@@ -1092,6 +1092,12 @@ export default function HomeScreen() {
     else if (tourClear) tourSeen.current = true;
     else if (tourSeen.current) tourPause(tourDid);
   }, [touring, tourClear, tourDid, tourPause]);
+  // A one-tap log (Next up) opens nothing, so the note that asks for a log moves on by itself.
+  const hadLog = useRef(firstLogDone);
+  useEffect(() => {
+    if (firstLogDone && !hadLog.current) tourPause('log');
+    hadLog.current = firstLogDone;
+  }, [firstLogDone, tourPause]);
   // "Retake tutorial" shows the Hand first. Coming back to the tour never moves the page under a finger.
   useEffect(() => {
     if (tourRuns) scrollRef.current?.scrollTo({ y: 0, animated: true });

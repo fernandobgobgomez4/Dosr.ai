@@ -11,6 +11,7 @@ import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useTheme } from '../../lib/ThemeContext';
 import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP, type Palette } from '../../lib/theme';
+import { useHoldsTour } from '../../lib/tourFlags';
 import { haptic } from '../../lib/haptics';
 import { localDateStr, parseLocalDate } from '../../lib/dates';
 import { BP_TONE, bpCategory, useBloodPressure, type BPEntry } from '../../lib/bloodPressure';
@@ -34,6 +35,7 @@ export function AASFocusCard({ mode, onLogBP }: { mode: Mode; onLogBP: () => voi
   const hctVal = useLatestMarkers(HCT_IDS).hct;
   const sex = useFoodSetup().demographics?.gender ?? undefined;
   const [sheet, setSheet] = useState<'labs' | 'phase' | 'red' | 'mood' | null>(null);
+  useHoldsTour(!!sheet);
   const { cur, labs, years, suggestion } = mode;
   const pc = PHASE_COLOR[cur.phase];
 

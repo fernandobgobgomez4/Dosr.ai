@@ -24,7 +24,7 @@ import { useLiftSessions, useFoodLogs, useDoses, useStack, useGymSetup, usePrefs
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
-import { isTouring, useTouring } from '../lib/tourFlags';
+import { isTouring, useHoldsTour, useTouring } from '../lib/tourFlags';
 import { requestNotificationPermission, takePaywallGrant } from '../lib/notifications';
 import { useCelebrate } from './Celebration';
 import { useReminderSetting } from '../lib/reminderSettings';
@@ -127,6 +127,7 @@ export function ReminderAsk() {
   const ready = hydrated && userHydrated && askedHydrated && enabledHydrated;
 
   const [open, setOpen] = useState(false);
+  useHoldsTour(open);
   const [time, setPicked] = useState('09:00');
   const [kind, setKind] = useState<AskKind>('dose');
   const [withLessons, setWithLessons] = useState(false);

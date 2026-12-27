@@ -5,14 +5,15 @@ import { useDoses, useFoodLogs, useLiftSessions, usePrefs } from './AppDataConte
 import { setLoggedBefore, trackLogAdded } from './analytics';
 import { scopedKey, useLocalUserId } from './localUserId';
 import { useSession } from './SessionContext';
-import { usePersistentState } from './storage';
+import { updatePersistentValue, usePersistentState } from './storage';
 import { EMPTY_WATER_DAY, WATER_KEYS, type WaterDay, type WaterHistory } from './water';
 
 // Same rule as MilestoneMoments: every log id carries the moment it was made, so a log only
 // counts when it was made on this phone after launch settled. Logs pulled down from the
 // account (sign-in, coming back to the app) are history, not the user logging.
 const SETTLE_MS = 4000;
-/** An account made this recently is new. */
+/** An account made this recently is new. (Signed in on a second phone that same day, before its logs land,
+ *  it could send a second first: rare enough to live with.) */
 const NEW_MS = 24 * 3600 * 1000;
 const madeAt = (id: string | number) => Number(/\d{13}/.exec(String(id))?.[0] ?? 0);
 
@@ -63,5 +64,9 @@ export function LogEvents() {
     setLoggedBefore(logged);
     if (logged !== flag) setFlag(logged);
   }, [known, any, flag, userId, created, setFlag]);
+  // Whoever was signed out here has an account now: the next person to start on this phone starts clean.
+  useEffect(() => {
+    if (userId) updatePersistentValue<boolean | null>(scopedKey('everLogged', ''), () => null, null);
+  }, [userId]);
   return null;
 }
