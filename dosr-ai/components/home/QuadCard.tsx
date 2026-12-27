@@ -40,13 +40,13 @@ const HEADER_H = 60; // the logo row always stays
 const TOP_MAX = 170; // a banner over the Hand never squeezes the card: it starts here at the latest
 const RANK: Record<HandKey, string> = { dose: 'A', lift: 'K', food: 'Q', water: 'J' };
 
-type Live = { close: (then: () => void) => void; flush: () => void; ask: () => void };
+type Live = { close: (then: () => void) => void; flush: () => boolean; ask: () => void };
 let live: Live | null = null;
 let settledOpen = false;
 /** The screen wraps every logger's onClose in this: the card shrinks back first, then the logger is let go. */
 export const quadClose = (then: () => void) => (live ? live.close(then) : then());
-/** Finish whatever is closing right now (a new card was tapped). */
-export const quadFlush = () => live?.flush();
+/** Finish whatever is closing right now (a new card was tapped). True when something was. */
+export const quadFlush = () => !!live?.flush();
 /** Ask the open card to close (the Home tab). True when there was one. */
 setQuadAsk(() => {
   if (!live) return false;
@@ -407,7 +407,11 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
         kumaHold(false);
         s.timer = setTimeout(finish, CLOSE_MS + 160);
       },
-      flush: finish,
+      flush: () => {
+        const was = !!s.then;
+        finish();
+        return was;
+      },
       ask: () => homeRef.current(),
     };
     live = me;
