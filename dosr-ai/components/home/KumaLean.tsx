@@ -25,7 +25,7 @@ const LOOKS = {
   sip: { art: require('../../assets/mascot/lean-sip.png'), ar: 257 / 295, hide: 0.19 },
   eat: { art: require('../../assets/mascot/lean-eat.png'), ar: 252 / 265, hide: 0.12 },
   proud: { art: require('../../assets/mascot/lean-proud.png'), ar: 248 / 295, hide: 0.19 },
-  belly: { art: require('../../assets/mascot/lean-belly.png'), ar: 266 / 295, hide: 0.19 },
+  belly: { art: require('../../assets/mascot/lean-belly.png'), ar: 266 / 295, hide: 0.14 },
   shrug: { art: require('../../assets/mascot/lean-shrug.png'), ar: 263 / 295, hide: 0.2 },
 } satisfies Record<string, Pose>;
 type Look = keyof typeof LOOKS;
