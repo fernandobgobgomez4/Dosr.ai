@@ -10,8 +10,8 @@
 //   - tapping another card, leaving the screen or leaving the app finishes a close (or the open card) at once.
 //
 // A tap answers at once (his 12-26 ask): QuadGhost, one light card with the tapped card's own drawing, starts
-// growing on the next frame. The logger is built only once it has arrived (building it on the way froze the
-// motion), and comes up inside it. Closing runs the other way and lands on the same drawing.
+// growing on the next frame. The logger is built late in that glide, never before it has started (that
+// froze the motion), and comes up inside it. Closing runs the other way and lands on the same drawing.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Dimensions, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Extrapolation, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -226,16 +226,18 @@ function CardFace({ part, rect, T, sx, sy, p, color, held, shared }: { part: Han
   );
 }
 
-type Ghost = { part: HandPart; rect: CardRect };
+type Ghost = { part: HandPart; rect: CardRect; /** One per tap: every tap starts its own glide. */ n: number };
+let taps = 0;
 let ghost: Ghost | null = null;
 type GhostHost = { set: (g: Ghost | null) => void; node: View | null };
 /** Every mounted QuadGhost, newest last: a page pushed over Home takes the taps, and gives them back when it goes. */
 let hosts: GhostHost[] = [];
 let owner: GhostHost | null = null; // who draws the ghost now
 let ghostTimer: ReturnType<typeof setTimeout> | null = null;
+let onGlide: (() => void) | null = null;
 /** Nobody took over (a tap that opened nothing): the card goes back to its place. */
 const GHOST_MS = 1500;
-/** The glide is some 90% there by now, and the logger lands as it settles: later, and the card's big face just sits there. */
+/** Into the glide: most of the way there, and the logger lands as it settles: later, and the card's big face just sits there. */
 const BUILD_MS = 120;
 /** Both are drawn this long as one takes over. */
 const HANDOVER_MS = 32;
@@ -254,7 +256,7 @@ export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
   // A card is open already (a reminder tapped with one up): the logger swaps inside it, with no second entrance.
   const host = hosts.at(-1);
   if (settledOpen || !host?.node) return then();
-  const g = { part, rect };
+  const g = { part, rect, n: ++taps };
   ghost = g;
   owner = host;
   measureFrame(host.node, (f) => {
@@ -264,9 +266,9 @@ export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
       return then();
     }
     homeFrame = f;
-    host.set(g);
-    // Building the logger is the heavy part: it waits until the card has all but arrived.
-    setTimeout(() => {
+    // Building the logger is the heavy part: it waits until the card has all but arrived. Counted from the
+    // glide's own first step, so a slow phone never builds before the card has moved.
+    onGlide = () => setTimeout(() => {
       if (ghost !== g) return;
       ghostTimer = setTimeout(() => {
         if (ghost !== g) return;
@@ -276,6 +278,7 @@ export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
       }, GHOST_MS);
       then();
     }, BUILD_MS);
+    host.set(g);
   });
 }
 
@@ -302,7 +305,7 @@ export function QuadGhost() {
   }, [reduced]);
   return (
     <View ref={ref} collapsable={false} pointerEvents={g ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>
-      {g && homeFrame ? <GhostCard {...g} frame={homeFrame} /> : null}
+      {g && homeFrame ? <GhostCard key={g.n} {...g} frame={homeFrame} /> : null}
     </View>
   );
 }
@@ -318,7 +321,7 @@ function GhostCard({ part, rect, frame }: Ghost & { frame: Frame }) {
     quadP.value = 0;
     quadKey.value = part.key;
     // Two frames in: it is on screen by then, so the glide is seen from its first step.
-    let f = requestAnimationFrame(() => { f = requestAnimationFrame(() => { quadP.value = withTiming(1, OPEN); }); });
+    let f = requestAnimationFrame(() => { f = requestAnimationFrame(() => { quadP.value = withTiming(1, OPEN); onGlide?.(); onGlide = null; }); });
     return () => cancelAnimationFrame(f);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the entrance: once per tap
   }, []);
