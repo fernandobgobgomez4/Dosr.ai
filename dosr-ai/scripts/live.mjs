@@ -34,7 +34,7 @@ const easHome = (async () => {
 })();
 async function eas(...args) {
   const bin = easBin();
-  const out = bin && (await run(process.execPath, [bin, ...args, '--json', '--non-interactive'], await easHome));
+  const out = bin && (await run(process.execPath, [bin, ...args, '--json', ...(args[0] === 'update:view' ? [] : ['--non-interactive'])], await easHome));
   try { return JSON.parse(out); } catch { return null; }
 }
 const page = async (url) => {
@@ -56,35 +56,47 @@ const newest = (list) => [...(list ?? [])].sort((a, b) => String(b.completedAt).
 async function builds(platform) {
   const l = await eas('build:list', '--platform', platform, '--status', 'finished', '--build-profile', 'production', '--limit', '30');
   return l && newest(l).map((b) => ({
-    version: b.appVersion, build: b.appBuildVersion, commit: b.gitCommitHash, date: b.completedAt?.slice(0, 10),
+    version: b.appVersion, build: b.appBuildVersion, commit: b.gitCommitHash, date: b.completedAt?.slice(0, 10), started: b.createdAt,
     runtime: b.runtime?.version ?? b.runtimeVersion ?? null,
   }));
 }
 async function otas() {
   const l = await eas('update:list', '--branch', 'production', '--limit', '15');
-  if (!l) return null;
-  return Promise.all((l.currentPage ?? []).slice(0, 8).map(async (u) => {
-    const d = (await eas('update:view', u.group))?.[0];
-    return { group: u.group.slice(0, 8), platforms: u.platforms, runtime: u.runtimeVersion, commit: d?.gitCommitHash ?? null, date: d?.createdAt?.slice(0, 10) ?? '?', message: u.message.replace(/^"|" \(.*$/g, '') };
-  }));
+  return l && (l.currentPage ?? []).map((u) => ({ group: u.group, platforms: u.platforms, runtime: u.runtimeVersion, rollback: !!u.isRollBackToEmbedded, message: u.message.replace(/^"|" \(.*$/g, '') }));
 }
-const reaches = (o, p) => o.platforms.includes(p) && !!o.commit;
-const has = async (commit, inside) => !!inside && (await git('merge-base', '--is-ancestor', commit, inside)) !== null;
+/** true / false, or null when git can't tell (a commit that isn't on this PC). */
+const has = (commit, inside) => new Promise((res) => execFile('git', ['merge-base', '--is-ancestor', commit, inside], { cwd: REPO, windowsHide: true }, (e) => res(!e ? true : e.code === 1 ? false : null)));
+
+/** What a phone on this build runs. Pure, so live.check.mjs can test it. update = the newest one for this build's runtime. */
+export function running(build, updates, update) {
+  if (!build) return { commit: null, sure: false, text: 'not checked' };
+  if (!updates) return { commit: build.commit, sure: false, text: 'not checked' };
+  if (!update) return { commit: build.commit, sure: true, text: 'none in the last 15 updates' };
+  if (update.rollback) return { commit: build.commit, sure: true, text: 'rolled back to the build itself' };
+  if (!update.commit || !update.created) return { commit: build.commit, sure: false, text: `not checked (there is one: "${update.message}")` };
+  if (update.created < build.started) return { commit: build.commit, sure: true, text: 'none newer than the build' };
+  return { commit: update.commit, sure: true, text: `${update.created.slice(0, 10)} "${update.message}"` };
+}
 
 /** The build people download today: the newest finished build of the version the store shows. */
 const liveBuild = (list, store) => (store && list?.find((b) => b.version === store.version)) || null;
 
 const NAMES = { ios: 'iPhone', android: 'Android' };
 async function facts() {
-  await git('fetch', '-q', 'origin');
+  if ((await git('fetch', '-q', 'origin')) === null) console.log('Could not reach GitHub: the git facts below may be old.\n');
   const [store, ios, android, ota] = await Promise.all([stores(), builds('ios'), builds('android'), otas()]);
-  return { store, list: { ios, android }, ota };
-}
-/** Everything a phone on the live store version can be running: that build, plus the newest update made for it. */
-function onPhones(f, p) {
-  const build = liveBuild(f.list[p], f.store[p]);
-  const update = build && f.ota?.find((o) => reaches(o, p) && o.runtime === build.runtime);
-  return { build, update, commit: update?.commit ?? build?.commit ?? null };
+  const f = { store, list: { ios, android }, phones: {} };
+  await Promise.all(['ios', 'android'].map(async (p) => {
+    const build = liveBuild(f.list[p], store[p]);
+    let update = build && ota?.find((o) => o.platforms.includes(p) && o.runtime === build.runtime);
+    if (update && !update.rollback) {
+      const d = (await eas('update:view', update.group))?.find?.((x) => x.platform === p);
+      update = { ...update, commit: d?.gitCommitHash ?? null, created: d?.createdAt ?? null };
+    }
+    f.phones[p] = { build, ...running(build, ota, update) };
+  }));
+  if (!store.ios || !store.android || !ios || !android || !ota) process.exitCode = 2;
+  return f;
 }
 
 async function overview() {
@@ -92,15 +104,16 @@ async function overview() {
   const head = await git('log', '-1', '--format=%h %ad %s', '--date=short', TRUNK);
   console.log(`Trunk (integration): ${head ?? 'not checked'}\n`);
   for (const p of ['ios', 'android']) {
-    const s = f.store[p], { build, update, commit } = onPhones(f, p), top = f.list[p]?.[0];
+    const s = f.store[p], { build, commit, sure, text } = f.phones[p], top = f.list[p]?.[0];
     console.log(NAMES[p]);
-    console.log(`  Live in the store:  ${s ? s.version + (s.date ? ` (since ${s.date})` : '') : 'not checked'}${build ? `, build ${build.build} from ${build.commit.slice(0, 8)}` : ''}`);
-    console.log(`  Update on top:      ${!f.ota ? 'not checked' : update ? `${update.date} "${update.message}"` : build ? 'none in the last 8' : 'not checked'}`);
+    console.log(`  Live in the store:  ${s ? s.version + (s.date ? ` (since ${s.date})` : '') : 'not checked'}${build ? `, probably build ${build.build} from ${build.commit.slice(0, 8)} (the newest ${build.version} build)` : ''}`);
+    console.log(`  Update on top:      ${text}`);
     console.log(`  Newest store build: ${top ? `${top.version} build ${top.build} from ${top.commit.slice(0, 8)} (${top.date})` : 'not checked'}`);
     if (top && s && top.version !== s.version) console.log(`  ${top.version} is not in the store yet. In review or not sent? Not checked: only App Store Connect / Play Console know.`);
-    if (commit) {
+    if (!commit || !sure) console.log('  Built, not on phones: not checked');
+    else {
       const n = await git('rev-list', '--count', '--no-merges', `${commit}..${TRUNK}`, '--', 'dosr-ai');
-      console.log(`  Built, not on phones: ${n ?? '?'} app changes in integration`);
+      console.log(`  Built, not on phones: ${n === null ? "not checked, that update's commit isn't on this PC" : `${n} app changes in integration`}`);
       for (const l of ((await git('log', '--merges', '--first-parent', '-12', '--format=    %ad %s', '--date=short', `${commit}..${TRUNK}`)) || '').split('\n').filter(Boolean)) console.log(`    ${l.trim().slice(0, 126)}`);
     }
     console.log('');
@@ -113,18 +126,22 @@ async function overview() {
 }
 
 async function one(ref) {
-  await git('fetch', '-q', 'origin');
+  const f = await facts();
   const commit = (await git('rev-parse', '--verify', '-q', `origin/${ref}^{commit}`)) ?? (await git('rev-parse', '--verify', '-q', `${ref}^{commit}`));
   if (!commit) { console.log(`No branch or commit called ${ref}.`); process.exitCode = 2; return; }
-  const f = await facts();
+  const ahead = Number(await git('rev-list', '--count', `origin/${ref}..refs/heads/${ref}`)) || 0;
   console.log(`${ref} = ${await git('log', '-1', '--format=%h %ad %s', '--date=short', commit)}`);
   console.log(`  Pushed:  ${(await git('branch', '-r', '--contains', commit)) ? 'yes' : 'NO, only on this PC'}`);
+  if (ahead) console.log(`  ALSO: ${ahead} newer commits on this PC are not pushed; the lines below are about the pushed one.`);
   console.log(`  Merged into integration: ${(await has(commit, TRUNK)) ? 'yes' : 'NO'}`);
   for (const p of ['ios', 'android']) {
-    const { build, commit: live } = onPhones(f, p);
+    const { build, commit: live, sure } = f.phones[p];
+    const on = live ? await has(commit, live) : null;
+    // The build has it and nothing newer is known: say so only when we know what runs on top.
+    const phone = !build || !sure || on === null ? 'on phones: not checked' : on ? 'LIVE on phones' : 'not on phones';
     let first = null;
     for (const b of [...(f.list[p] ?? [])].reverse()) if (await has(commit, b.commit)) { first = b; break; }
-    console.log(`  ${NAMES[p]}: ${first ? `in store build ${first.version} (${first.build})` : f.list[p] ? 'in no store build' : 'builds not checked'}; ${!build ? 'on phones: not checked' : (await has(commit, live)) ? 'LIVE on phones' : 'not on phones'}`);
+    console.log(`  ${NAMES[p]}: ${first ? `in store build ${first.version} (${first.build})` : f.list[p] ? 'in no store build' : 'builds not checked'}; ${phone}`);
   }
   console.log('  (A squash merge makes a new commit, so check the merge commit if a branch looks unmerged.)');
 }
@@ -134,14 +151,20 @@ const DOCS = ['CLAUDE.md', 'docs/workflow.md', 'docs/roadmap.md', 'docs/open-bug
 /** Pure, so live.check.mjs can test it. real = { ios, android, prices: string[] } ; missing values are skipped, never guessed. */
 export function staleClaims(text, real, today = new Date()) {
   const out = [];
+  let past = false; // under a heading that says it is history, old facts are fine
   text.split('\n').forEach((line, i) => {
     const say = (why) => out.push({ line: i + 1, why, text: line.trim().slice(0, 110) });
-    if (/\bwas\b|\bold\b|superseded|retired|used to/i.test(line) && !/live/i.test(line)) return; // history is allowed to be old
-    for (const m of line.matchAll(/(\d+\.\d+(?:\.\d+)?)\*{0,2} live\b/g)) {
-      const want = /android|play/i.test(line) ? [real.android] : /\bios\b|iphone/i.test(line) ? [real.ios] : [real.ios, real.android];
-      if (want.every(Boolean) && !want.includes(m[1])) say(`says ${m[1]} is live; the store has ${[...new Set(want)].join(' / ')}`);
+    if (/^#{1,6} /.test(line)) past = /history|superseded|retired|archive/i.test(line);
+    if (past || /superseded|used to be|\bwas (live|\$)|\$[\d.]+[^.]* (until|before) /i.test(line)) return;
+    const V = String.raw`(\d+\.\d+\.\d+)`;
+    for (const re of [new RegExp(V + String.raw`\*{0,2} (?:is |are )?\(?live\b(?! version)`, 'gi'), new RegExp(String.raw`\blive(?: version)?(?: is|:) \*{0,2}` + V, 'gi')]) {
+      for (const m of line.matchAll(re)) {
+        const a = /android|play/i.test(line), b = /\bios\b|iphone|app store/i.test(line);
+        const want = a && !b ? [real.android] : b && !a ? [real.ios] : [real.ios, real.android];
+        if (want.every(Boolean) && !want.includes(m[1])) say(`says ${m[1]} is live; the store has ${[...new Set(want)].join(' / ')}`);
+      }
     }
-    if (real.prices?.length) for (const m of line.matchAll(/\$(\d+\.\d\d) ?\/ ?(mo|month|yr|year)/g)) if (!real.prices.includes(m[1])) say(`says $${m[1]}; the live prices are ${real.prices.map((p) => '$' + p).join(' and ')} (US)`);
+    if (real.prices?.length) for (const m of line.matchAll(/\$(\d+\.\d\d) ?(?:\/|per |an? )(?:mo|month|yr|year)\b/g)) if (!real.prices.includes(m[1])) say(`says $${m[1]}; the live prices are ${real.prices.map((p) => '$' + p).join(' and ')} (US)`);
     if (/trunk (is|=|branch:?) *[*`]*(main|master)\b/i.test(line)) say('the trunk is integration');
     const d = line.match(/last updated \**(\d{4}-\d\d-\d\d)/i);
     if (d && (today - new Date(d[1])) / 864e5 > 21) say(`last updated ${d[1]}, ${Math.floor((today - new Date(d[1])) / 864e5)} days ago`);

@@ -7,7 +7,10 @@
 > home for work. This file keeps the reasoning underneath it — the activation evidence, the
 > pricing decision and its revisit trigger, and store/money state.
 
-## 🎯 What to work on next — ranked (app/ops lane)
+## 🎯 Work list from September (history, 1.0.2 days)
+
+**Don't work from this list.** What to do next is the improvement tracker and the vault's `WIKI/Queue.md`; what is live is
+`node scripts/live.mjs`. Kept for the reasoning only.
 
 0. **Ship the two merged fixes by OTA.** ✅ **1.0.2 is live on both stores** (confirmed by Fernando
    9/14), so the audience is real and `integration`'s fingerprint already matches both 1.0.2

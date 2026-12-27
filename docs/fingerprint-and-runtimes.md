@@ -9,6 +9,9 @@
 
 ## ⚠️ THE FINGERPRINT SITUATION (read before ANY production `eas update`)
 
+**The rule still holds; the table below is September's (history).** An update reaches only installs whose runtime matches exactly.
+For which build is live now and what runs on it, use `node scripts/live.mjs`.
+
 **Rewritten 9/13 — the dance is no longer the default path.** `runtimeVersion.policy: fingerprint`
 means any native-affecting change forks a new runtime, and an `eas update` reaches only installs
 whose fingerprint matches **exactly**. The 1.0.2 pair added two runtimes without retiring the four
