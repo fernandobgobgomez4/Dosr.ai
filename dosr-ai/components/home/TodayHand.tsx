@@ -118,6 +118,7 @@ const LIT_RAISE = 10;
 const PRESS_DIP = 2;
 const PRESS_SHADE = 0.18;
 const LIT_SCALE = 1.12;
+const LIVE_INK = '#fff'; // on-fill: the LIVE badge's words, on its colour
 // Own geometry: the tag is a fixed-height pill so the tour hole can wrap it exactly.
 const TAG_H = 20;
 const TAG_GAP = SPACE.xs;
@@ -241,6 +242,8 @@ type CardProps = {
   flat?: 'edge' | 'print';
   /** The flying one is lit. */
   litLook?: boolean;
+  /** The flying copy: drawn this many times larger than the resting card, then scaled down to it. */
+  big?: number;
   /** Already on the table (a page's own cards): no deal, and new data shows without a celebration. */
   dealt?: boolean;
 };
@@ -257,7 +260,11 @@ export function fromCard(key: HandKey, then: () => void) {
   else then();
 }
 
-function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, intro, onTagWidth, tagEdge, flat, litLook, dealt }: CardProps) {
+function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, intro, onTagWidth, tagEdge, flat, litLook, dealt, big = 1 }: CardProps) {
+  /** Every size below is the resting card's own, times `big`: the flying copy is drawn larger, so growing hardly stretches it. */
+  const u = (n: number) => n * big;
+  const w0 = w / big;
+  const h0 = h / big;
   const lit = litTag != null || !!litLook;
   // The flying one is a picture: nothing in it takes a touch from the logger behind it.
   const Tap = (flat ? View : Pressable) as typeof Pressable;
@@ -416,11 +423,12 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   const tagStyle = useAnimatedStyle(() => ({ opacity: litV.value * tagIn.value }));
   const front = useAnimatedStyle(() => ({
     opacity: flip.value < 0.5 ? 1 : 0,
-    transform: [{ perspective: 800 }, { rotateY: `${flip.value * 180}deg` }],
+    // 3D only while it turns: a card at rest is drawn plainly, so nothing can soften it.
+    transform: flip.value === 0 ? [] : [{ perspective: 800 }, { rotateY: `${flip.value * 180}deg` }],
   }));
   const back = useAnimatedStyle(() => ({
     opacity: flip.value >= 0.5 ? 1 : 0,
-    transform: [{ perspective: 800 }, { rotateY: `${180 + flip.value * 180}deg` }],
+    transform: flip.value === 1 ? [] : [{ perspective: 800 }, { rotateY: `${180 + flip.value * 180}deg` }],
   }));
   const shineStyle = useAnimatedStyle(() => ({
     opacity: shine.value > -1 && shine.value < 1 ? 1 : 0,
@@ -435,17 +443,21 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   const pressShade = useAnimatedStyle(() => ({ opacity: PRESS_SHADE * press.value }));
 
   // Own geometry (ladder B exception): the card's corners, rank, label and count scale with the card's width.
-  const radius = Math.max(8, Math.round(w * 0.12));
-  const rankSize = Math.round(w * 0.19);
-  const cornerIcon = Math.round(w * 0.11);
-  const labelSize = Math.max(9, Math.round(w * (part.art ? 0.085 : 0.105)));
-  const numSize = Math.max(12, Math.round(w * (part.art ? 0.125 : 0.17)));
-  const drawn = part.art ? (part.key === 'water' ? <ArtBottle w={Math.round(h * 0.225)} f={part.art.f} /> : <ArtPlate w={Math.round(w * 0.74)} f={part.art.f} />) : null;
+  const radius = u(Math.max(8, Math.round(w0 * 0.12)));
+  const rankSize = u(Math.round(w0 * 0.19));
+  const cornerIcon = u(Math.round(w0 * 0.11));
+  const labelSize = Math.max(9, Math.round(w0 * (part.art ? 0.085 : 0.105)));
+  const numStyle = waitingNum(Math.max(12, Math.round(w0 * (part.art ? 0.125 : 0.17))));
+  const numLook = big === 1 ? numStyle : { ...numStyle, fontSize: u(numStyle.fontSize), letterSpacing: u(numStyle.letterSpacing) };
+  const labelLook = big === 1 ? null : { letterSpacing: u(1.3), marginTop: u(2) };
+  const line = big === 1 ? null : { borderWidth: u(1) };
+  const drawn = part.art ? (part.key === 'water' ? <ArtBottle w={u(Math.round(h0 * 0.225))} f={part.art.f} /> : <ArtPlate w={u(Math.round(w0 * 0.74))} f={part.art.f} />) : null;
   const cols = part.pips === 1 ? 1 : part.pips <= 3 ? 1 : part.pips <= 8 ? 2 : 3;
   const rows = Math.ceil(part.pips / cols);
-  const pipSize = part.pips === 1 ? Math.round(w * 0.42) : Math.round(Math.min(w * 0.19, (h * 0.5) / rows - 3));
+  const pipSize = part.pips === 1 ? Math.round(w0 * 0.42) : Math.round(Math.min(w0 * 0.19, (h0 * 0.5) / rows - 3));
+  const pipGap = u(Math.round(pipSize * 0.45));
   const corner = (
-    <View style={[styles.corner, { top: 6, left: 7 }]}>
+    <View style={[styles.corner, { top: u(6), left: u(7) }]}>
       <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: rankSize, lineHeight: rankSize * 1.05, fontFamily: fonts.extrabold, color }}>{RANK[part.key]}</Text>
       <Pip k={part.key} size={cornerIcon} filled color={color} />
     </View>
@@ -487,40 +499,41 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
             },
             // The lit card wears the live card's ring (Gym Mode), in its own colour.
             part.live || lit ? { boxShadow: `0px 0px 28px ${color}2e, inset 0px 1px 0px ${color}1f` } : null,
-            lit ? { borderWidth: 1.5 } : null,
+            line,
+            lit ? { borderWidth: u(1.5) } : null,
             bare,
           ]}
         >
           {bare ? null : frame(shownFilled > 0 && !near ? `${color}2e` : colors.border)}
           {edge ? null : corner}
-          {edge ? null : <><View style={[styles.pips, { top: Math.round(h * (part.art ? 0.13 : 0.17)), height: Math.round(h * 0.54) }]}>
+          {edge ? null : <><View style={[styles.pips, { top: u(Math.round(h0 * (part.art ? 0.13 : 0.17))), height: u(Math.round(h0 * 0.54)) }]}>
             {drawn ?? (part.plate ? (
-              <PlateFace size={Math.min(Math.round(w * 0.76), Math.round(h * 0.54))} plate={part.plate.plate} behind={part.plate.behind} />
+              <PlateFace size={u(Math.min(Math.round(w0 * 0.76), Math.round(h0 * 0.54)))} plate={part.plate.plate} behind={part.plate.behind} />
             ) : part.drop != null ? (
-              <DropFace width={Math.round(w * 0.69)} height={Math.round(h * 0.5)} frac={part.drop} color={color} />
+              <DropFace width={u(Math.round(w0 * 0.69))} height={u(Math.round(h0 * 0.5))} frac={part.drop} color={color} />
             ) : (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: cols * pipSize + (cols - 1) * Math.round(pipSize * 0.45), columnGap: Math.round(pipSize * 0.45), rowGap: Math.max(2, Math.round(pipSize * 0.22)), justifyContent: 'center' }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: cols * u(pipSize) + (cols - 1) * pipGap, columnGap: pipGap, rowGap: u(Math.max(2, Math.round(pipSize * 0.22))), justifyContent: 'center' }}>
               {Array.from({ length: part.pips }, (_, i) => { // index key: static list (pips); the f/e suffix replays the pop on fill, on purpose
                 const on = i < shownFilled;
                 const pop = on && popFrom != null && i >= popFrom;
                 return (
                   <Animated.View key={`${i}${on ? 'f' : 'e'}`} entering={pop && !calm ? sprung(ZoomIn.springify(), MOTION.character.handDeal) : undefined}>
-                    <Pip k={part.key} size={pipSize} filled={on} color={color} soft />
+                    <Pip k={part.key} size={u(pipSize)} filled={on} color={color} soft />
                   </Animated.View>
                 );
               })}
             </View>
             ))}
           </View>
-          <View style={[styles.readout, { bottom: Math.round(h * 0.08) }]}>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ ...waitingNum(numSize), color: colors.ink }}>
+          <View style={[styles.readout, { bottom: u(Math.round(h0 * 0.08)) }]}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ ...numLook, color: colors.ink }}>
               {part.art ? part.art.line : intro ? '—' : part.goal > 0 ? num(part.n) : '—'}
               {part.goal > 0 && !intro && !part.art && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
             </Text>
             {part.due && !part.live && !near ? (
-              <DueWord word={part.due} color={color} size={labelSize} />
+              <DueWord word={part.due} color={color} size={labelSize} big={big} />
             ) : (
-              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={part.live || near || intro || !logLabel(part.label) ? [styles.label, { fontSize: labelSize, color }] : [styles.waitLabel, { fontSize: Math.round(labelSize * 1.15), color }]}>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={part.live || near || intro || !logLabel(part.label) ? [styles.label, { fontSize: u(labelSize), color }, labelLook] : [styles.waitLabel, { fontSize: u(Math.round(labelSize * 1.15)), marginTop: u(2), color }]}>
                 {part.live ? 'Gym Mode' : near ? '1 to flip' : intro ? part.label : (logLabel(part.label) ?? part.label)}
               </Text>
             )}
@@ -528,26 +541,26 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         </Animated.View>
 
         {/* Face up: its royal face, tinted in its colour, with a foil band. */}
-        <Animated.View style={[styles.face, back, { borderRadius: radius, backgroundColor: colors.card, borderColor: color }, bare]}>
+        <Animated.View style={[styles.face, back, { borderRadius: radius, backgroundColor: colors.card, borderColor: color }, line, bare]}>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `${color}2b` }, bare]} />
           <View pointerEvents="none" style={[styles.foil, bare && styles.off, { left: w * 0.25, width: w * 0.22, height: h * 1.6, top: -h * 0.3, backgroundColor: 'rgba(255,255,255,0.05)' }]} />
           <Animated.View pointerEvents="none" style={[styles.foil, { left: w * 0.3, width: w * 0.3, height: h * 1.6, top: -h * 0.3, backgroundColor: 'rgba(255,255,255,0.22)' }, shineStyle]} />
           {bare ? null : frame(`${color}73`)}
           {edge ? null : corner}
-          {edge ? null : <>{drawn ? <View style={[styles.pips, { top: Math.round(h * 0.13), height: Math.round(h * 0.54) }]}>{drawn}</View> : <><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, { top: Math.round(h * 0.11), fontSize: Math.round(w * 0.6), lineHeight: Math.round(w * 0.66), color }]}>
+          {edge ? null : <>{drawn ? <View style={[styles.pips, { top: u(Math.round(h0 * 0.13)), height: u(Math.round(h0 * 0.54)) }]}>{drawn}</View> : <><Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.bigRank, { top: u(Math.round(h0 * 0.11)), fontSize: u(Math.round(w0 * 0.6)), lineHeight: u(Math.round(w0 * 0.66)), letterSpacing: u(-2), color }]}>
             {RANK[part.key]}
           </Text>
-          <View style={[styles.backIcon, { top: Math.round(h * 0.54) }]}>
-            <Pip k={part.key} size={Math.round(w * 0.19)} filled color={color} />
+          <View style={[styles.backIcon, { top: u(Math.round(h0 * 0.54)) }]}>
+            <Pip k={part.key} size={u(Math.round(w0 * 0.19))} filled color={color} />
           </View></>}
-          <View style={[styles.readout, { bottom: Math.round(h * 0.09) }]}>
+          <View style={[styles.readout, { bottom: u(Math.round(h0 * 0.09)) }]}>
             {/* C188 (his yes 12-20): the done face counts in the waiting face's type, so the number doesn't change font on the flip. */}
             {/* Onboarding's answers ("Build muscle", "Retatrutide") are words, not counts: they may shrink further to fit. */}
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={intro && part.face ? 0.5 : 0.8} style={{ ...waitingNum(numSize), color: colors.ink, ...(intro && part.face ? { paddingHorizontal: 4 } : null) }}>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={intro && part.face ? 0.5 : 0.8} style={{ ...numLook, color: colors.ink, ...(intro && part.face ? { paddingHorizontal: 4 } : null) }}>
               {part.art ? part.art.line : intro && part.face ? part.face : num(part.goal)}
               {!(intro && part.face) && !part.art && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
             </Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color: colors.white }]}>{part.label} ✓</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: u(labelSize), color: colors.ink }, labelLook]}>{part.label} ✓</Text>
           </View></>}
         </Animated.View>
         {flat ? null : (
@@ -563,9 +576,9 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         </Animated.View>
       </Tap>
       {part.live && !done && (
-        <View pointerEvents="none" style={{ position: 'absolute', top: -8, right: -6, zIndex: 5, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: partFill(color) }}>
-          <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff' }} />
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, fontFamily: fonts.black, color: '#fff', letterSpacing: 0.8 }}>LIVE</Text>
+        <View pointerEvents="none" style={{ position: 'absolute', top: u(-8), right: u(-6), zIndex: 5, flexDirection: 'row', alignItems: 'center', gap: u(SPACE.xs), paddingVertical: u(SPACE.xs), paddingHorizontal: u(SPACE.sm), borderRadius: u(RADIUS.sm), backgroundColor: partFill(color) }}>
+          <View style={{ width: u(5), height: u(5), borderRadius: u(3), backgroundColor: LIVE_INK }} />
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: u(SIZE.xs), fontFamily: fonts.black, color: LIVE_INK, letterSpacing: u(0.8) }}>LIVE</Text>
         </View>
       )}
       {tagText.current ? (
@@ -625,9 +638,9 @@ export type HandLit = { key: HandKey; tag: string; quietOthers: boolean };
 
 /** A card of the 2x2 as it sits there, for the card that grows out of it and lands back on it: the very same
  *  drawing, so nothing changes when one takes over from the other. */
-export function FlyingFace({ part, w, h, lit, only }: { part: HandPart; w: number; h: number; lit: boolean; only: 'edge' | 'print' }) {
+export function FlyingFace({ part, w, h, lit, only, big = 1 }: { part: HandPart; w: number; h: number; lit: boolean; only: 'edge' | 'print'; /** Drawn this many times larger (w and h are the resting card's). */ big?: number }) {
   const { accentKey } = useTheme();
-  return <HandCard part={part} color={handColors(accentKey)[part.key]} w={w} h={h} tilt={0} index={0} royal={false} royalWave={0} focused calm playing={false} dimmed={false} pulseN={0} litTag={null} quiet={false} still intro={false} flat={only} litLook={lit} />;
+  return <HandCard part={part} color={handColors(accentKey)[part.key]} w={w * big} h={h * big} big={big} tilt={0} index={0} royal={false} royalWave={0} focused calm playing={false} dimmed={false} pulseN={0} litTag={null} quiet={false} still intro={false} flat={only} litLook={lit} />;
 }
 
 export function TodayHand({ parts: partsNow, day, active = null, pulse = null, sealed = [], onPlayRect, lit: litNow = null, still = false, intro = false, litMeasure, grid = false, dealt = false, big = false, kuma = null }: TodayHandProps) {
@@ -852,13 +865,13 @@ const styles = StyleSheet.create({
 });
 
 /** The due word on a card's label line (D2): it reads as different from a plain label at a glance. */
-function DueWord({ word, color, size }: { word: string; color: string; size: number }) {
+function DueWord({ word, color, size, big }: { word: string; color: string; size: number; big: number }) {
   const { colors } = useTheme();
-  const text = { fontSize: size, fontFamily: fonts.black, letterSpacing: 0.9 };
+  const text = { fontSize: size * big, fontFamily: fonts.black, letterSpacing: 0.9 * big };
   if (DUE_LOOK === 'chip') {
     const fill = partFill(color);
     return (
-      <View style={[styles.dueChip, { backgroundColor: fill }]}>
+      <View style={[styles.dueChip, { backgroundColor: fill }, big === 1 ? null : { marginTop: 2 * big, paddingHorizontal: SPACE.xs * big, paddingVertical: big, borderRadius: RADIUS.sm * big }]}>
         <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.label, text, { marginTop: 0, color: onPartColor(fill) }]}>{word}</Text>
       </View>
     );

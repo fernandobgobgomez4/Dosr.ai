@@ -404,8 +404,8 @@ function PandaWatcher({ onEvent, onSulk }: { onEvent: (e: MascotEvent, opts?: { 
 }
 
 // ── The figure ──────────────────────────────────────────────────────────────
-// E3: the strip his corner peek takes above the tab bar (his peek is PEEK_W x 0.95). Home's scroll
-// stops above it, so on Home he never sits on a control, in any state or at any scroll position.
+// E3: the strip his corner peek takes above the tab bar (his peek is PEEK_W x 0.95). Home's list ends
+// with this much room, so at rest he never sits on a control; while it scrolls he tucks away (lib/kumaTuck).
 export const KUMA_LANE = Math.ceil(PEEK_W * 0.95);
 const POP_H = 128;
 

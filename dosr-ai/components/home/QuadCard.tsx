@@ -13,7 +13,7 @@
 // growing on the next frame. The logger is built late in that glide, never before it has started (that
 // froze the motion), and comes up inside it. Closing runs the other way and lands on the same drawing.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Dimensions, Modal, Platform, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Dimensions, Modal, PixelRatio, Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Extrapolation, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -214,14 +214,14 @@ function CardFace({ part, rect, T, sx, sy, p, color, held, shared }: { part: Han
   const print = useAnimatedStyle(() => ({
     // It stays until the logger is up, then one gives way to the other: never an empty card.
     opacity: held ? Math.max(shared ? 1 - 2.2 * quadIn.value : 0, interpolate(p.value, [0.15, 0.55], [1, 0], Extrapolation.CLAMP)) : 1,
-    transform: [{ scaleX: z / sx }, { scaleY: (z / sx) * (interpolate(p.value, [0, 1], [sx, 1]) / interpolate(p.value, [0, 1], [sy, 1])) }],
+    transform: [{ scaleX: z / sx / BIG }, { scaleY: (z / sx / BIG) * (interpolate(p.value, [0, 1], [sx, 1]) / interpolate(p.value, [0, 1], [sy, 1])) }],
   }), [sx, sy, z, held, shared]);
-  const mid = { position: 'absolute' as const, left: (T.w - w) / 2, top: (T.h - h) / 2, width: w, height: h };
+  const at = (k: number) => ({ position: 'absolute' as const, left: (T.w - w * k) / 2, top: (T.h - h * k) / 2, width: w * k, height: h * k });
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
       <Animated.View style={[StyleSheet.absoluteFill, { borderColor: color }, line]} />
-      <Animated.View style={[mid, { transform: [{ scaleX: z / sx }, { scaleY: z / sy }] }, edge]}><FlyingFace part={part} w={w} h={h} lit={z > 1} only="edge" /></Animated.View>
-      <Animated.View style={[mid, print]}><FlyingFace part={part} w={w} h={h} lit={z > 1} only="print" /></Animated.View>
+      <Animated.View style={[at(1), { transform: [{ scaleX: z / sx }, { scaleY: z / sy }] }, edge]}><FlyingFace part={part} w={w} h={h} lit={z > 1} only="edge" /></Animated.View>
+      <Animated.View style={[at(BIG), print]}><FlyingFace part={part} w={w} h={h} lit={z > 1} only="print" big={BIG} /></Animated.View>
     </View>
   );
 }
@@ -241,6 +241,9 @@ const GHOST_MS = 1500;
 const BUILD_MS = 120;
 /** Both are drawn this long as one takes over. */
 const HANDOVER_MS = 32;
+/** The flying card's print is drawn this many times larger than the card in the Hand. At 1 the open card blew it up
+ *  almost three times, and a finished card's big letter looked pixelated (Fernando 12-26). */
+const BIG = Platform.OS === 'android' && PixelRatio.getFontScale() > 1 ? 1 : 2; // Android grows big text less than small, so it wouldn't line up
 /** The face gives way to the logger. */
 const FACE_OUT_MS = 110;
 const dropGhost = () => {
