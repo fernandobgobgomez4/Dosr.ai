@@ -372,7 +372,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
     lift.value = withDelay(delay, withSequence(withTiming(-16, { duration: 240 }), withSpring(0, MOTION.character.handDeal)));
     shine.value = -1;
     shine.value = withDelay(delay, withTiming(1, { duration: 800 }));
-    const t = setTimeout(() => setBurst((b) => b + 1), delay);
+    const t = setTimeout(() => { if (shown.current.done) setBurst((b) => b + 1); }, delay); // not if it was just turned back
     return () => clearTimeout(t);
   }, [royalWave, calm, index, lift, shine]);
 

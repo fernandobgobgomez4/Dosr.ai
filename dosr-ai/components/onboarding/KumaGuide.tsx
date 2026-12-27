@@ -37,6 +37,12 @@ export const KUMA_ROOM = Math.ceil(
   Math.max(PROUD + 4, KUMA_PEEK_H / 2 + BUBBLE_LINES * 17 * TEXT_SCALE_CAP + SPACE.sm * 2 + 2) - SPACE.sm,
 );
 
+/** The welcome's own: he's never full body there and his line is short (two lines, three at the largest text),
+ *  so a 320 phone still has room for him. */
+export const KUMA_ROOM_INTRO = Math.ceil(
+  Math.max(KUMA_PEEK_H + OVERSHOOT, KUMA_PEEK_H / 2 + 3 * 17 * TEXT_SCALE_CAP + SPACE.sm * 2 + 2) - SPACE.sm,
+);
+
 /** `leaveAfter` (Your plan): a visit, not a stay. He says his line and ducks away after that many ms,
  *  so he never sits over the plan while it's read. Onboarding keys the visit by step, so it remounts
  *  (and rises fresh) on the way in and on the way back out. */

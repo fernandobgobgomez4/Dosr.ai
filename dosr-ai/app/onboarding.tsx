@@ -98,7 +98,7 @@ import { forgetSignedOutPlan } from '../lib/signedOutPlan';
 import { Ruler } from '../components/onboarding/Ruler';
 import { NamePop } from '../components/onboarding/NamePop';
 import { IntroHand, useIntroGrid } from '../components/onboarding/IntroHand';
-import { KumaGuide, KUMA_ROOM } from '../components/onboarding/KumaGuide';
+import { KumaGuide, KUMA_ROOM, KUMA_ROOM_INTRO } from '../components/onboarding/KumaGuide';
 import { onboardingLine } from '../lib/kuma';
 import { SavePlanSheet } from '../components/onboarding/SavePlanSheet';
 // The first log on Your plan (E3, C133): the Hand's own sheets, as Home opens them.
@@ -145,7 +145,6 @@ function stepsFor(direction: GoalDirection | null, doses: boolean, stackLen: num
 }
 const order = (s: Step) => ALL_STEPS.indexOf(s);
 
-// Counted from the catalog and the 3D export, so they never drift (C4 #36).
 const DAYS_QUIP = [
   '', 'Once is a start.', "Twice a week works. There's a lesson on it.", 'Three days. Classic.',
   'Four days. Serious.', 'Five days. You live there.', 'Six days. Recovery matters too.', "Seven? We'll talk about rest.",
@@ -1723,7 +1722,9 @@ export default function Onboarding() {
   // ── Frame ──────────────────────────────────────────────────────────────────
   const screenKey = step;
   const kumaInHand = step === 'intro' && introGrid; // the welcome's 2x2: he leans out beside a card instead
-  const kuma = onboardingLine({ step, name, direction: step === 'goal' ? chosen : direction, days: trainingDays.length, doses, sex });
+  // Behind Continue on the welcome's 2x2, he keeps the first question's line: no new bubble as he ducks away.
+  const says: Step = kumaInHand ? 'goal' : step;
+  const kuma = onboardingLine({ step: says, name, direction: says === 'goal' ? chosen : direction, days: trainingDays.length, doses, sex });
   // The new screen mounts under the lifted-away one's fade: bring it back before it's drawn.
   useLayoutEffect(() => {
     away.value = 0;
@@ -1939,7 +1940,7 @@ export default function Onboarding() {
           ref={scrollRef}
           style={{ flex: 1 }}
           // Room under the last answer for the peeking panda and its bubble, so neither sits on it.
-          contentContainerStyle={[s.body, { paddingBottom: (kumaInHand ? 0 : KUMA_ROOM) + SPACE.sm }]}
+          contentContainerStyle={[s.body, { paddingBottom: (kumaInHand ? 0 : step === 'intro' ? KUMA_ROOM_INTRO : KUMA_ROOM) + SPACE.sm }]}
           // The panda only peeks when the answers end above it (that padding included): on a small
           // phone with a long screen it skips the visit rather than sit on an answer.
           onLayout={(e) => {
@@ -1994,7 +1995,7 @@ export default function Onboarding() {
               every phone (home-bar inset included) and up with the keyboard (run-through 12-07).
               He steps off where answers run under him (the measured fit, and always on the compound
               picker, whose list sits where he stands). On Your plan it's a short visit (2.2 s). */}
-          {!kumaInHand && <KumaGuide key={step === 'done' ? 'visit' : 'guide'} {...kuma} fits={step === 'done' || (peekFits === screenKey && step !== 'dose-pick')} leaveAfter={step === 'done' ? 2200 : undefined} reduced={reduced} />}
+          <KumaGuide key={step === 'done' ? 'visit' : 'guide'} {...kuma} fits={step === 'done' || (!kumaInHand && peekFits === screenKey && step !== 'dose-pick')} leaveAfter={step === 'done' ? 2200 : undefined} reduced={reduced} />
           {/* Not ready = grey (secondary), not a half-faded green that still reads as "go" (run-through 12-07). */}
           <Btn
             label={ctaLabel}
