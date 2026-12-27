@@ -56,7 +56,7 @@ import { Backdrop } from '../components/Backdrop';
 import { Pressable } from '../components/Pressable';
 import { Icon } from '../components/Icon';
 import { PillarArt } from '../components/onboarding/PillarArt';
-import { ShutterFinale, ShutterOpen, ShutterWatermark } from '../components/onboarding/Shutter';
+import { ShutterFinale, ShutterWatermark } from '../components/onboarding/Shutter';
 import { ShutterFill } from '../components/onboarding/ShutterFill';
 import { DosrLogo } from '../components/Brand';
 import { quadClose } from '../components/home/QuadCard';
@@ -85,7 +85,7 @@ import { useProfile, type GoalDirection, type Pillar } from '../lib/profile';
 import { TEXT_RULES, applyRule, type TextRule } from '../lib/textRules';
 import { LIBRARY } from '../lib/compounds';
 import { LIFT_EXERCISES } from '../lib/lifts';
-import { firstPlanLift, liftAnim } from '../lib/liftAnim';
+import { firstPlanLift } from '../lib/liftAnim';
 import { NO_CUT_LINE, isUnderweight, type ActivityId, type Demographics, type GoalId } from '../lib/demographics';
 import { fonts, mixColor, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { haptic } from '../lib/haptics';
@@ -97,6 +97,7 @@ import { enterApp, goTab } from '../lib/navigation';
 import { forgetSignedOutPlan } from '../lib/signedOutPlan';
 import { Ruler } from '../components/onboarding/Ruler';
 import { NamePop } from '../components/onboarding/NamePop';
+import { IntroHand, useIntroGrid } from '../components/onboarding/IntroHand';
 import { KumaGuide, KUMA_ROOM } from '../components/onboarding/KumaGuide';
 import { onboardingLine } from '../lib/kuma';
 import { SavePlanSheet } from '../components/onboarding/SavePlanSheet';
@@ -145,8 +146,6 @@ function stepsFor(direction: GoalDirection | null, doses: boolean, stackLen: num
 const order = (s: Step) => ALL_STEPS.indexOf(s);
 
 // Counted from the catalog and the 3D export, so they never drift (C4 #36).
-const LIFT_COUNT = LIFT_EXERCISES.filter((e) => e.id !== 'cardio_other').length; // the Library's own count
-const LIFT_3D_COUNT = LIFT_EXERCISES.filter((e) => liftAnim(e.id)).length;
 const DAYS_QUIP = [
   '', 'Once is a start.', "Twice a week works. There's a lesson on it.", 'Three days. Classic.',
   'Four days. Serious.', 'Five days. You live there.', 'Six days. Recovery matters too.', "Seven? We'll talk about rest.",
@@ -346,6 +345,7 @@ export default function Onboarding() {
   const { colors, accentKey } = useTheme();
   const router = useRouter();
   const reduced = useReducedMotion();
+  const introGrid = useIntroGrid();
   const { nickname, setNickname, setUserName, setDemographics } = useAppData();
   const { protocols, setProtocols, addProtocol, updateProtocol, customCompounds, setCustomCompounds, addCustomCompound } = useStack();
   const { setGymPlan, gymPlan } = useGymSetup();
@@ -1258,20 +1258,9 @@ export default function Onboarding() {
       case 'intro':
         return (
           <>
-            <View style={{ marginTop: SPACE.lg, marginBottom: SPACE.xl }}>
-              <ShutterOpen size={92} reduced={reduced} />
-            </View>
-            {title(<>One app for your {em('training')}, your {em('food')} and your {em('stack')}.</>)}
-            <View style={s.ticker}>
-              {[[String(LIFT_COUNT), 'lifts'], [String(LIFT_3D_COUNT), 'in 3D'], [String(LIBRARY.length), 'compounds']].map(([n, l]) => (
-                <View key={l} style={[s.tick, { borderColor: colors.border }]}>
-                  <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.tickText, { color: colors.mutedHi }]}>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.white, fontFamily: fonts.bold }}>{n}</Text> {l}
-                  </Text>
-                </View>
-              ))}
-            </View>
-            {sub('About a minute of taps builds your plan: training, food and anything you dose.')}
+            <View style={{ marginTop: SPACE.sm }}>{title('Dose. Lift. Eat. Drink.')}</View>
+            {sub('One card each. Tap it, it’s logged.')}
+            <IntroHand grid={introGrid} />
           </>
         );
       case 'goal': {
@@ -1733,6 +1722,7 @@ export default function Onboarding() {
 
   // ── Frame ──────────────────────────────────────────────────────────────────
   const screenKey = step;
+  const kumaInHand = step === 'intro' && introGrid; // the welcome's 2x2: he leans out beside a card instead
   const kuma = onboardingLine({ step, name, direction: step === 'goal' ? chosen : direction, days: trainingDays.length, doses, sex });
   // The new screen mounts under the lifted-away one's fade: bring it back before it's drawn.
   useLayoutEffect(() => {
@@ -1922,6 +1912,8 @@ export default function Onboarding() {
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel="Back"
+            accessibilityElementsHidden={step === 'intro' || step === 'done'}
+            importantForAccessibility={step === 'intro' || step === 'done' ? 'no-hide-descendants' : 'auto'}
             style={{ minWidth: 56, minHeight: 44, justifyContent: 'center', opacity: step === 'intro' || step === 'done' ? 0 : 1 }}
           >
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.headText, { color: colors.mutedHi }]}>Back</Text>
@@ -1938,7 +1930,7 @@ export default function Onboarding() {
             </View>
           ) : (
             // C215 (his pick A, 12-20): Your plan's mark at 2x, the same as store shot 2.
-            <View style={s.prog}>{step !== 'intro' && <DosrLogo size={step === 'done' ? 60 : 30} accent={colors.em} />}</View>
+            <View style={s.prog}><DosrLogo size={step === 'done' ? 60 : 30} accent={colors.em} /></View>
           )}
           <View style={{ minWidth: 56 }} />
         </View>
@@ -1947,7 +1939,7 @@ export default function Onboarding() {
           ref={scrollRef}
           style={{ flex: 1 }}
           // Room under the last answer for the peeking panda and its bubble, so neither sits on it.
-          contentContainerStyle={[s.body, { paddingBottom: KUMA_ROOM + SPACE.sm }]}
+          contentContainerStyle={[s.body, { paddingBottom: (kumaInHand ? 0 : KUMA_ROOM) + SPACE.sm }]}
           // The panda only peeks when the answers end above it (that padding included): on a small
           // phone with a long screen it skips the visit rather than sit on an answer.
           onLayout={(e) => {
@@ -2002,7 +1994,7 @@ export default function Onboarding() {
               every phone (home-bar inset included) and up with the keyboard (run-through 12-07).
               He steps off where answers run under him (the measured fit, and always on the compound
               picker, whose list sits where he stands). On Your plan it's a short visit (2.2 s). */}
-          <KumaGuide key={step === 'done' ? 'visit' : 'guide'} {...kuma} fits={step === 'done' || (peekFits === screenKey && step !== 'dose-pick')} leaveAfter={step === 'done' ? 2200 : undefined} reduced={reduced} />
+          {!kumaInHand && <KumaGuide key={step === 'done' ? 'visit' : 'guide'} {...kuma} fits={step === 'done' || (peekFits === screenKey && step !== 'dose-pick')} leaveAfter={step === 'done' ? 2200 : undefined} reduced={reduced} />}
           {/* Not ready = grey (secondary), not a half-faded green that still reads as "go" (run-through 12-07). */}
           <Btn
             label={ctaLabel}
@@ -2432,9 +2424,6 @@ const s = StyleSheet.create({
   note: { fontSize: SIZE.sm, lineHeight: 20, fontFamily: fonts.regular, paddingTop: SPACE.md },
   quip: { fontSize: SIZE.sm, lineHeight: 20, fontFamily: fonts.medium, minHeight: 20, marginBottom: SPACE.lg },
   field: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACE.lg, fontSize: SIZE.lg, fontFamily: fonts.regular },
-  ticker: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginTop: SPACE.sm, marginBottom: SPACE.lg },
-  tick: { borderWidth: 1, borderRadius: RADIUS.sm, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm },
-  tickText: { fontSize: SIZE.sm, fontFamily: fonts.regular },
   opt: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, borderWidth: 1, borderRadius: RADIUS.lg, paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg, minHeight: 76 },
   optTitle: { fontSize: SIZE.lg, fontFamily: fonts.bold },
   optSub: { fontSize: SIZE.sm, lineHeight: 18, fontFamily: fonts.regular },

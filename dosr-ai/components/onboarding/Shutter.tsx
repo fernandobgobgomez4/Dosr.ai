@@ -47,23 +47,6 @@ export function ShutterMark({ size, lit, core = true }: { size: number; lit: num
   );
 }
 
-/** The welcome screen's mark: opens once from a small twisted state. */
-export function ShutterOpen({ size, reduced }: { size: number; reduced: boolean }) {
-  const t = useSharedValue(reduced ? 1 : 0);
-  useEffect(() => {
-    if (!reduced) t.value = withTiming(1, { duration: 1100, easing: Easing.bezier(0.5, 0, 0.2, 1) });
-  }, [reduced, t]);
-  const style = useAnimatedStyle(() => ({
-    opacity: t.value,
-    transform: [{ rotate: `${(1 - t.value) * -120}deg` }, { scale: 0.2 + 0.8 * t.value }],
-  }));
-  return (
-    <Animated.View style={[{ width: size, height: size }, style]}>
-      <ShutterMark size={size} lit={6} />
-    </Animated.View>
-  );
-}
-
 const WM = 600;
 export function ShutterWatermark({ lit, step, visible }: { lit: number; step: number; visible: boolean }) {
   const { colors } = useTheme();

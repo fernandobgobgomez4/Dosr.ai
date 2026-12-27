@@ -46,6 +46,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { MilestoneMoments } from '../components/MilestoneMoments';
 import { ScreenViews } from '../lib/analytics';
 import { LogEvents } from '../lib/logEvents';
+import { setSplashGone } from '../lib/splashGone';
 import { ActivationEvents, NotificationOpens } from '../lib/activation';
 import { TrialReminderWatcher } from '../lib/trialReminder';
 import { ReminderAsk } from '../components/ReminderAsk';
@@ -475,6 +476,9 @@ function RootLayout() {
   const [splashMin, setSplashMin] = useState(false);
   const [gateDecided, setGateDecided] = useState(false);
   const splashDone = splashMin && gateDecided;
+  useEffect(() => {
+    if (splashDone) setSplashGone();
+  }, [splashDone]);
   const endSplash = useCallback(() => setSplashMin(true), []);
   const decide = useCallback(() => setGateDecided(true), []);
   useEffect(() => {
