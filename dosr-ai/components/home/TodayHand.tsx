@@ -118,6 +118,7 @@ const LIT_RAISE = 10;
 const PRESS_DIP = 2;
 const PRESS_SHADE = 0.18;
 const LIT_SCALE = 1.12;
+const LIVE_INK = '#fff'; // on-fill: the LIVE badge's words, on its colour
 // Own geometry: the tag is a fixed-height pill so the tour hole can wrap it exactly.
 const TAG_H = 20;
 const TAG_GAP = SPACE.xs;
@@ -260,7 +261,7 @@ export function fromCard(key: HandKey, then: () => void) {
 }
 
 function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, intro, onTagWidth, tagEdge, flat, litLook, dealt, big = 1 }: CardProps) {
-  /** Every size below is the resting card's own, times `big`: the flying copy is drawn larger, so growing never blurs it. */
+  /** Every size below is the resting card's own, times `big`: the flying copy is drawn larger, so growing hardly stretches it. */
   const u = (n: number) => n * big;
   const w0 = w / big;
   const h0 = h / big;
@@ -422,7 +423,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
   const tagStyle = useAnimatedStyle(() => ({ opacity: litV.value * tagIn.value }));
   const front = useAnimatedStyle(() => ({
     opacity: flip.value < 0.5 ? 1 : 0,
-    // 3D only while it turns: iOS draws a card with depth as a flat picture first, and it blurs when it grows.
+    // 3D only while it turns: a card at rest is drawn plainly, so nothing can soften it.
     transform: flip.value === 0 ? [] : [{ perspective: 800 }, { rotateY: `${flip.value * 180}deg` }],
   }));
   const back = useAnimatedStyle(() => ({
@@ -559,7 +560,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
               {part.art ? part.art.line : intro && part.face ? part.face : num(part.goal)}
               {!(intro && part.face) && !part.art && <Text style={{ color: colors.mutedHi, fontWeight: '500' }}>/{num(part.goal)}</Text>}
             </Text>
-            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: u(labelSize), color: colors.white }, labelLook]}>{part.label} ✓</Text>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: u(labelSize), color: colors.ink }, labelLook]}>{part.label} ✓</Text>
           </View></>}
         </Animated.View>
         {flat ? null : (
@@ -576,8 +577,8 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
       </Tap>
       {part.live && !done && (
         <View pointerEvents="none" style={{ position: 'absolute', top: u(-8), right: u(-6), zIndex: 5, flexDirection: 'row', alignItems: 'center', gap: u(SPACE.xs), paddingVertical: u(SPACE.xs), paddingHorizontal: u(SPACE.sm), borderRadius: u(RADIUS.sm), backgroundColor: partFill(color) }}>
-          <View style={{ width: u(5), height: u(5), borderRadius: u(3), backgroundColor: '#fff' }} />
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: u(SIZE.xs), fontFamily: fonts.black, color: '#fff', letterSpacing: u(0.8) }}>LIVE</Text>
+          <View style={{ width: u(5), height: u(5), borderRadius: u(3), backgroundColor: LIVE_INK }} />
+          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: u(SIZE.xs), fontFamily: fonts.black, color: LIVE_INK, letterSpacing: u(0.8) }}>LIVE</Text>
         </View>
       )}
       {tagText.current ? (

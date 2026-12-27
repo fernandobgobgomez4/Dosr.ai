@@ -13,7 +13,7 @@
 // growing on the next frame. The logger is built late in that glide, never before it has started (that
 // froze the motion), and comes up inside it. Closing runs the other way and lands on the same drawing.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Dimensions, Modal, Platform, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Dimensions, Modal, PixelRatio, Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Extrapolation, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -243,7 +243,7 @@ const BUILD_MS = 120;
 const HANDOVER_MS = 32;
 /** The flying card's print is drawn this many times larger than the card in the Hand. At 1 the open card blew it up
  *  almost three times, and a finished card's big letter looked pixelated (Fernando 12-26). */
-const BIG = 2;
+const BIG = Platform.OS === 'android' && PixelRatio.getFontScale() > 1 ? 1 : 2; // Android grows big text less than small, so it wouldn't line up
 /** The face gives way to the logger. */
 const FACE_OUT_MS = 110;
 const dropGhost = () => {
