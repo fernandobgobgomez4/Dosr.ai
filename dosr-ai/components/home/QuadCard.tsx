@@ -10,8 +10,8 @@
 //   - tapping another card, leaving the screen or leaving the app finishes a close (or the open card) at once.
 //
 // A tap answers at once (his 12-26 ask): QuadGhost, one light card with the tapped card's own drawing, starts
-// growing on the next frame. The logger is built only once it has arrived (building it on the way froze the
-// motion), and comes up inside it. Closing runs the other way and lands on the same drawing.
+// growing on the next frame. The logger is built late in that glide, never before it has started (that
+// froze the motion), and comes up inside it. Closing runs the other way and lands on the same drawing.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Dimensions, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Extrapolation, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -40,13 +40,13 @@ const HEADER_H = 60; // the logo row always stays
 const TOP_MAX = 170; // a banner over the Hand never squeezes the card: it starts here at the latest
 const RANK: Record<HandKey, string> = { dose: 'A', lift: 'K', food: 'Q', water: 'J' };
 
-type Live = { close: (then: () => void) => void; flush: () => void; ask: () => void };
+type Live = { close: (then: () => void) => void; flush: () => boolean; ask: () => void };
 let live: Live | null = null;
 let settledOpen = false;
 /** The screen wraps every logger's onClose in this: the card shrinks back first, then the logger is let go. */
 export const quadClose = (then: () => void) => (live ? live.close(then) : then());
-/** Finish whatever is closing right now (a new card was tapped). */
-export const quadFlush = () => live?.flush();
+/** Finish whatever is closing right now (a new card was tapped). True when something was. */
+export const quadFlush = () => !!live?.flush();
 /** Ask the open card to close (the Home tab). True when there was one. */
 setQuadAsk(() => {
   if (!live) return false;
@@ -169,7 +169,7 @@ function Host({ children, overlay, start }: { children: React.ReactNode; overlay
 }
 
 /** The one card shape both the ghost and the real card draw, so one can take over from the other unseen. */
-function useShell({ rect, frame, H, typing, p, ready, taken }: { rect?: CardRect; frame: Frame | null; H: number; typing: boolean; p: SharedValue<number>; ready: boolean; /** Taking over from the ghost: unseen until its first frame is where the ghost is. */ taken?: boolean }) {
+function useShell({ rect, frame, H, typing, p, ready, taken, gone }: { rect?: CardRect; frame: Frame | null; H: number; typing: boolean; p: SharedValue<number>; ready: boolean; /** Taking over from the ghost: unseen until its first frame is where the ghost is. */ taken?: boolean; /** 1 = landed: the card in the Hand has taken over. */ gone?: SharedValue<number> }) {
   const insets = useSafeAreaInsets();
   const W = frame?.W ?? 390;
   const r = rect && frame ? { ...rect, x: rect.x - frame.x, y: rect.y - frame.y } : undefined;
@@ -187,17 +187,16 @@ function useShell({ rect, frame, H, typing, p, ready, taken }: { rect?: CardRect
   const sy = T.h ? c.h / T.h : 1;
   const tx = c.x + c.w / 2 - (T.x + T.w / 2);
   const ty = c.y + c.h / 2 - (T.y + T.h / 2);
-  const rot = rect?.rot ?? 0; // the card Kuma leans on straightens as it grows, and tips back as it lands
   const cardR = r ? Math.max(8, Math.round(c.w * 0.12)) : RADIUS.sheet;
   const shell = useAnimatedStyle(() => {
     const v = p.value;
     const k = interpolate(v, [0, 1], [sx, 1]);
     return {
-      opacity: ready && !(taken && quadIn.value === 0) ? 1 : 0,
+      opacity: ready && !(taken && quadIn.value === 0) && !gone?.value ? 1 : 0,
       borderRadius: interpolate(v, [0, 1], [cardR, RADIUS.sheet], Extrapolation.CLAMP) / Math.min(1, k),
-      transform: [{ translateX: interpolate(v, [0, 1], [tx, 0]) }, { translateY: interpolate(v, [0, 1], [ty, 0]) }, { rotate: `${interpolate(v, [0, 1], [rot, 0], Extrapolation.CLAMP)}deg` }, { scaleX: k }, { scaleY: interpolate(v, [0, 1], [sy, 1]) }],
+      transform: [{ translateX: interpolate(v, [0, 1], [tx, 0]) }, { translateY: interpolate(v, [0, 1], [ty, 0]) }, { scaleX: k }, { scaleY: interpolate(v, [0, 1], [sy, 1]) }],
     };
-  }, [ready, taken, sx, sy, tx, ty, cardR, rot]);
+  }, [ready, taken, gone, sx, sy, tx, ty, cardR]);
   return { T, r, sx, sy, over, shell };
 }
 
@@ -227,19 +226,23 @@ function CardFace({ part, rect, T, sx, sy, p, color, held, shared }: { part: Han
   );
 }
 
-type Ghost = { part: HandPart; rect: CardRect };
+type Ghost = { part: HandPart; rect: CardRect; /** One per tap: every tap starts its own glide. */ n: number };
+let taps = 0;
 let ghost: Ghost | null = null;
 type GhostHost = { set: (g: Ghost | null) => void; node: View | null };
 /** Every mounted QuadGhost, newest last: a page pushed over Home takes the taps, and gives them back when it goes. */
 let hosts: GhostHost[] = [];
 let owner: GhostHost | null = null; // who draws the ghost now
 let ghostTimer: ReturnType<typeof setTimeout> | null = null;
+let onGlide: (() => void) | null = null;
 /** Nobody took over (a tap that opened nothing): the card goes back to its place. */
 const GHOST_MS = 1500;
-/** The glide is 97% there by now. */
-const BUILD_MS = 200;
+/** Into the glide: most of the way there, and the logger lands as it settles: later, and the card's big face just sits there. */
+const BUILD_MS = 120;
 /** Both are drawn this long as one takes over. */
 const HANDOVER_MS = 32;
+/** The face gives way to the logger. */
+const FACE_OUT_MS = 110;
 const dropGhost = () => {
   if (ghostTimer) clearTimeout(ghostTimer);
   ghostTimer = null;
@@ -253,7 +256,7 @@ export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
   // A card is open already (a reminder tapped with one up): the logger swaps inside it, with no second entrance.
   const host = hosts.at(-1);
   if (settledOpen || !host?.node) return then();
-  const g = { part, rect };
+  const g = { part, rect, n: ++taps };
   ghost = g;
   owner = host;
   measureFrame(host.node, (f) => {
@@ -263,9 +266,9 @@ export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
       return then();
     }
     homeFrame = f;
-    host.set(g);
-    // Building the logger is the heavy part: it waits until the card has all but arrived.
-    setTimeout(() => {
+    // Building the logger is the heavy part: it waits until the card has all but arrived. Counted from the
+    // glide's own first step, so a slow phone never builds before the card has moved.
+    onGlide = () => setTimeout(() => {
       if (ghost !== g) return;
       ghostTimer = setTimeout(() => {
         if (ghost !== g) return;
@@ -275,6 +278,7 @@ export function quadTap(part: HandPart, rect: CardRect, then: () => void) {
       }, GHOST_MS);
       then();
     }, BUILD_MS);
+    host.set(g);
   });
 }
 
@@ -301,7 +305,7 @@ export function QuadGhost() {
   }, [reduced]);
   return (
     <View ref={ref} collapsable={false} pointerEvents={g ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>
-      {g && homeFrame ? <GhostCard {...g} frame={homeFrame} /> : null}
+      {g && homeFrame ? <GhostCard key={g.n} {...g} frame={homeFrame} /> : null}
     </View>
   );
 }
@@ -317,7 +321,7 @@ function GhostCard({ part, rect, frame }: Ghost & { frame: Frame }) {
     quadP.value = 0;
     quadKey.value = part.key;
     // Two frames in: it is on screen by then, so the glide is seen from its first step.
-    let f = requestAnimationFrame(() => { f = requestAnimationFrame(() => { quadP.value = withTiming(1, OPEN); }); });
+    let f = requestAnimationFrame(() => { f = requestAnimationFrame(() => { quadP.value = withTiming(1, OPEN); onGlide?.(); onGlide = null; }); });
     return () => cancelAnimationFrame(f);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the entrance: once per tap
   }, []);
@@ -351,11 +355,12 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
   // Its own window never touches the Hand behind it.
   const own = useSharedValue(0);
   const p = inline ? quadP : own;
+  const gone = useSharedValue(0);
 
   // The ghost is already on its way: this card takes over its motion.
   const [taken] = useState(!!inline && !!ghost);
   const ready = !!frame;
-  const { T, r, sx, sy, over, shell } = useShell({ rect: first?.rect, frame, H: room || frame?.H || 760, typing, p, ready, taken });
+  const { T, r, sx, sy, over, shell } = useShell({ rect: first?.rect, frame, H: room || frame?.H || 760, typing, p, ready, taken, gone });
   const [resumed] = useState(!!inline && settledOpen); // a logger swapped inside an open card: no second entrance
 
   const askRef = useRef(onClose);
@@ -388,12 +393,25 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
         if (s.then) return; // already closing: a second tap changes nothing
         s.then = then;
         settledOpen = false;
+        // The motion first, so nothing below can hold up its first frame.
+        quadP.value = withTiming(0, { duration: reduced ? 1 : CLOSE_MS, easing: Easing.out(Easing.cubic) }, (landed) => {
+          // Landed: the card in the Hand shows in this very frame. Waiting for the screen to let the logger go
+          // left this one frozen on top of it for a moment ("a slight hard lock", his 12-26 words).
+          if (landed) {
+            gone.value = 1;
+            quadKey.value = '';
+          }
+          runOnJS(finish)();
+        });
         setClosing(true);
         kumaHold(false);
-        quadP.value = withTiming(0, { duration: reduced ? 1 : CLOSE_MS, easing: Easing.out(Easing.cubic) }, () => runOnJS(finish)());
         s.timer = setTimeout(finish, CLOSE_MS + 160);
       },
-      flush: finish,
+      flush: () => {
+        const was = !!s.then;
+        finish();
+        return was;
+      },
       ask: () => homeRef.current(),
     };
     live = me;
@@ -411,7 +429,7 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
         kumaHold(false);
       }
     };
-  }, [finish, reduced, inline]);
+  }, [finish, reduced, inline, gone]);
 
   useEffect(() => {
     if (!ready) return;
@@ -424,7 +442,7 @@ function Card({ card: key, onClose, onLeave, onHome, above, inline, children }: 
       kumaHold(true);
       settledOpen = true;
       // A hair above 0 puts this card on screen under the ghost; its logger comes up once the ghost is gone.
-      quadIn.value = withSequence(withTiming(0.001, { duration: 1 }), withDelay(HANDOVER_MS, withTiming(1, { duration: MOTION.duration.fast })));
+      quadIn.value = withSequence(withTiming(0.001, { duration: 1 }), withDelay(HANDOVER_MS, withTiming(1, { duration: FACE_OUT_MS })));
       // The same shape is drawn on top by then, so it leaves unseen.
       // Only its own: another card may have been tapped by the time this one is gone.
       const mine = ghost;

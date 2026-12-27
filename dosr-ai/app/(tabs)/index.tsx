@@ -596,6 +596,7 @@ export default function HomeScreen() {
   // Kuma's own card (12-26): it grows from his spot beside the card he's holding.
   const { weights } = useBodyLogs();
   const [kumaRect, setKumaRect] = useState<CardRect | null>(null);
+  const [kumaN, setKumaN] = useState(0); // tapped again while his card is closing, it's a new card
   // Where the played card sits, so its sheet can draw it lifted above the shade.
   const [playRect, setPlayRect] = useState<{ key: HandKey; rect: CardRect } | null>(null);
   // Gym Mode (components/gym): the K card plays today's day, theirs or the starter; One lift is a view inside it.
@@ -1213,7 +1214,7 @@ export default function HomeScreen() {
           }}
           lit={lit}
           active={kumaRect ? 'kuma' : playing}
-          kuma={leans && kumaKey ? { key: kumaKey, gift: kumaGift, happy: !!reacting, happyN: panda?.playId ?? 0, onPress: (rect) => { if (isTourEventsActive()) return; quadFlush(); setKumaRect(rect); } } : null}
+          kuma={leans && kumaKey ? { key: kumaKey, gift: kumaGift, happy: !!reacting, happyN: panda?.playId ?? 0, onPress: (rect) => { if (isTourEventsActive()) return; if (quadFlush()) setKumaN((n) => n + 1); setKumaRect(rect); } } : null}
           litMeasure={litMeasureRef}
         />}
         <QuadFade>
@@ -1309,6 +1310,7 @@ export default function HomeScreen() {
       <QuadGhost />
       {kumaRect && (
         <KumaCard
+          key={kumaN}
           rect={kumaRect}
           asks={kumaAsks}
           ctx={{
