@@ -1,5 +1,5 @@
-// Three-way merge for the nutrition v2 docs (plan, water, kitchen), plus keepLocalFields (end of file)
-// for the food-log / custom-food pulls.
+// Three-way merge for the nutrition v2 docs (plan, water, kitchen), plus keepLocalFields for the
+// food-log / custom-food pulls and merge3Rows for the synced lists (end of file).
 //
 // `base` is the last version this device and the cloud agreed on (what the cloud held after the
 // last pull, or what the last successful push sent). Against it a pull can tell what changed
@@ -76,4 +76,65 @@ export function keepLocalFields<T extends { id: string }>(local: T[], merged: T[
     return { ...x, ...add };
   });
   return { list, filled };
+}
+
+// ── Synced lists (from fix/two-device-deletes-3, 11-19; edits and recorded deletes added D10, 12-27) ──
+// `seen` = ids this phone last knew to be in the cloud, `edited` / `gone` = changed / deleted here and
+// not sent yet (lib/syncMarks.ts). Per id:
+//   both sides           edited here -> this phone's copy; else the cloud's (through `combine`)
+//   only on this phone   its delete is recorded in the cloud, it was seen there and not edited here
+//                        -> dropped; anything else -> kept, and uploaded
+//   only in the cloud    gone -> left out, and the push deletes it; else -> added
+// A row missing on one side with no recorded delete is never treated as deleted.
+export type Merge3Opts<T> = {
+  key: (x: T) => string;
+  /** One row from this phone's copy and the cloud's when it wasn't edited here (default: the cloud's).
+   *  Returning `local` itself means this phone's copy is ahead and must be sent. */
+  combine?: (local: T, cloud: T) => T;
+  /** The same for a row edited here (default: this phone's). */
+  combineEdited?: (local: T, cloud: T) => T;
+  /** Ids the cloud has a recorded delete for. */
+  deletedThere?: Set<string>;
+};
+
+export function merge3Rows<T>(
+  local: T[],
+  cloud: T[],
+  marks: { seen?: string[]; edited: string[]; gone: string[] },
+  { key, combine = (_l, c) => c, combineEdited = (l) => l, deletedThere }: Merge3Opts<T>,
+): { merged: T[]; snap: string; toSend: boolean } {
+  const byId = new Map(cloud.map((x) => [key(x), x]));
+  const here = new Set(local.map(key));
+  const seen = new Set(marks.seen);
+  const edited = new Set(marks.edited);
+  const gone = new Set(marks.gone);
+  const agreed = new Map<string, T>(); // rows both sides now hold the same
+  let toSend = false;
+  const merged: T[] = [];
+  for (const l of local) {
+    const k = key(l);
+    const c = byId.get(k);
+    if (c === undefined) {
+      if (deletedThere?.has(k) && seen.has(k) && !edited.has(k)) continue;
+      toSend = true;
+      merged.push(l);
+      continue;
+    }
+    const row = edited.has(k) ? combineEdited(l, c) : combine(l, c);
+    merged.push(row);
+    if ((edited.has(k) || row === l) && !same(row, c)) toSend = true;
+    else agreed.set(k, row);
+  }
+  for (const c of cloud) {
+    const k = key(c);
+    if (here.has(k)) continue;
+    if (gone.has(k)) toSend = true;
+    else {
+      merged.push(c);
+      agreed.set(k, c);
+    }
+  }
+  // What the push compares with: the cloud's rows, so it sends and deletes exactly the difference;
+  // the merge itself when there is nothing to send.
+  return { merged, snap: JSON.stringify(toSend ? cloud.map((c) => agreed.get(key(c)) ?? c) : merged), toSend };
 }

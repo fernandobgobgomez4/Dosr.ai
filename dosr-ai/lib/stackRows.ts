@@ -33,7 +33,11 @@ function toDateOnly(s?: string): string | null {
   return m ? m[0] : null;
 }
 
-export function stackRows(userId: string, protocols: Protocol[], metaOf: (name: string) => { id: string | null; cat: string | null }): Record<string, unknown>[] {
+/** A compound's own dates and dose steps (0044). '' = cleared on purpose, null = never set (or an older app's
+ *  row), so a phone that still holds a value isn't wiped by a row that never knew it. */
+const kept = (v: unknown): string | null => (v === null ? '' : typeof v === 'string' ? v : null);
+
+export function stackRows(userId: string, protocols: Protocol[], metaOf: (name: string) => { id: string | null; cat: string | null }, withItemPlan = false): Record<string, unknown>[] {
   const rows: Record<string, unknown>[] = [];
   for (const p of protocols) {
     const items = Array.isArray(p.items) ? p.items : [];
@@ -60,6 +64,7 @@ export function stackRows(userId: string, protocols: Protocol[], metaOf: (name: 
         is_active: true,
         notes: null,
         started_at: toDateOnly(p.startDate),
+        ...(withItemPlan ? { item_start: kept(item.startDate), item_end: kept(item.endDate), dose_steps: kept(item.titration) } : {}),
       });
     });
   }

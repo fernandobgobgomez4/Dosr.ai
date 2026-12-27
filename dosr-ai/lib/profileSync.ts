@@ -79,9 +79,9 @@ export type CloudProfile = {
 // the columns that DO exist. `*` returns whatever columns are present, and we
 // read each field defensively — a missing column just yields its default.
 //
-// Returns null only when there's genuinely no row (new user) or a real error
-// (RLS / network), and logs the error so it's not swallowed.
-export async function pullProfile(userId: string): Promise<CloudProfile | null> {
+// Returns null when there's genuinely no row (new user) and undefined on a real error (RLS / network), so
+// the caller never sends this phone's copy over one it couldn't read. Logs the error so it's not swallowed.
+export async function pullProfile(userId: string): Promise<CloudProfile | null | undefined> {
   const { data, error } = await supabase
     .from('profiles')
     .select('*')
@@ -89,7 +89,7 @@ export async function pullProfile(userId: string): Promise<CloudProfile | null> 
     .maybeSingle();
   if (error) {
     console.warn('[profileSync] pull failed:', error.message);
-    return null;
+    return undefined;
   }
   if (!data) return null;
   const row = data as Record<string, unknown>;

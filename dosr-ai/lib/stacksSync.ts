@@ -11,6 +11,7 @@
 // truth on read; dose_amount/dose_unit are a parsed, queryable convenience.
 import { supabase } from './supabase';
 import { swapRows } from './syncRows';
+import { touchedIds } from './syncMarks';
 import { stackRows } from './stackRows';
 import { LIBRARY } from './compounds';
 import type { Protocol, ProtocolItem } from './AppDataContext';
@@ -20,6 +21,31 @@ const optStr = (v: unknown): string | undefined =>
   typeof v === 'string' && v ? v : undefined;
 const optNum = (v: unknown): number | undefined =>
   typeof v === 'number' ? v : undefined;
+
+// A compound's own start, end and dose steps (migration 0044). Named in a push only once the columns are
+// known to exist (a pull's rows show it, else one probe), so the app works before the migration runs.
+let planCols: boolean | undefined;
+export const stackPlanColumns = () => planCols;
+/** null = couldn't tell (no connection): the push waits rather than send rows without them. */
+async function hasPlanCols(): Promise<boolean | null> {
+  if (planCols) return true;
+  const { error } = await supabase.from('stacks').select('item_start').limit(1);
+  if (!error) planCols = true;
+  else if (error.code === '42703' || error.code === 'PGRST204') planCols = false;
+  else return null;
+  return planCols;
+}
+// '' = cleared on purpose, so it comes back as null; a null column says nothing and stays undefined.
+const itemPlan = (r: Record<string, unknown>): Partial<ProtocolItem> => {
+  const out: Partial<ProtocolItem> = {};
+  const put = (k: 'startDate' | 'endDate' | 'titration', v: unknown) => {
+    if (typeof v === 'string') out[k] = v || null;
+  };
+  put('startDate', r.item_start);
+  put('endDate', r.item_end);
+  put('titration', r.dose_steps);
+  return out;
+};
 
 function compoundMeta(name: string): { id: string | null; cat: string | null } {
   const found = LIBRARY.find((c) => c.name === name);
@@ -58,6 +84,8 @@ export async function pullStacks(userId: string): Promise<Protocol[] | null> {
     return null;
   }
   const rows = (data ?? []) as Record<string, unknown>[];
+
+  if (rows.length) planCols = 'item_start' in rows[0];
 
   const groups = new Map<string, Record<string, unknown>[]>();
   for (const row of rows) {
@@ -98,6 +126,7 @@ export async function pullStacks(userId: string): Promise<Protocol[] | null> {
         compound: str(r.compound_name),
         dose: optStr(r.dose_raw) ?? rebuilt,
         freq: freqFromText(r.frequency),
+        ...itemPlan(r),
       };
     });
     protocols.push({
@@ -113,10 +142,13 @@ export async function pullStacks(userId: string): Promise<Protocol[] | null> {
   return protocols;
 }
 
-// Replace the user's stack rows with the current local set: insert the new set
+// Replace the rows of the stacks that changed since `prev`: insert the new ones
 // first, then delete the old rows by id (lib/syncRows.ts swapRows), so a crash
 // part-way leaves a duplicate the pull ignores, never a wiped cloud. Returns true
 // only on a fully confirmed write.
-export async function pushStacks(userId: string, protocols: Protocol[]): Promise<boolean> {
-  return swapRows('stacks', userId, stackRows(userId, protocols, compoundMeta), '[stacksSync]');
+// `known` = every stack id this phone knows of (lib/syncMarks.ts).
+export async function pushStacks(userId: string, protocols: Protocol[], prev: Protocol[] | null, known: Set<string>): Promise<boolean> {
+  const plan = await hasPlanCols();
+  if (plan === null) return false;
+  return swapRows('stacks', userId, stackRows(userId, protocols, compoundMeta, plan), '[stacksSync]', { col: 'stack_local_id', touched: touchedIds(prev, protocols, (p) => String(p.id)), known });
 }

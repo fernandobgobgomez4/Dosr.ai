@@ -52,7 +52,8 @@ export function useLocalUserId() {
   }, []);
 
   const userId = sessionUserId || pendingSignupUserId;
-  return { userId, hydrated: sessionLoaded && pendingHydrated };
+  // `signedIn`: the id comes from a session, not an email sign-up still waiting on its link.
+  return { userId, hydrated: sessionLoaded && pendingHydrated, signedIn: !!sessionUserId };
 }
 
 // A namespaced storage key, or a shared "signed out" bucket when no identity

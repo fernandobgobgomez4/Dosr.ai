@@ -68,7 +68,12 @@ export async function pushChanged(table: string, userId: string, next: Row[], pr
 // empty. Now the order is flipped: read the ids already there, insert the new set, then
 // delete only those old ids. A crash part-way leaves a duplicate, never a hole; the next
 // push removes it (it reads every id, both copies) and the pull keeps the newest copy.
-export async function swapRows(table: string, userId: string, rows: Record<string, unknown>[], tag: string): Promise<boolean> {
+//
+// D10: only the items this phone changed or deleted are replaced (`touched`, by the column naming the item).
+// Rewriting the whole table wiped what another phone had just added, undid its edits and brought back what
+// it had deleted. A table still holding rows with no item id (before 0002) is rewritten once, whole, from
+// what this phone knows (`known`), so they all get one.
+export async function swapRows(table: string, userId: string, rows: Record<string, unknown>[], tag: string, item: { col: string; touched: Set<string>; known: Set<string> }): Promise<boolean> {
   const { data, error } = table === 'stacks' // a handful of rows, and its id column isn't in our migrations
     ? await supabase.from(table).select('*').eq('user_id', userId)
     : await readAll(table, userId);
@@ -76,20 +81,25 @@ export async function swapRows(table: string, userId: string, rows: Record<strin
     console.warn(`${tag} push (read ids) failed:`, error.message);
     return false;
   }
-  const old = (data ?? []) as Record<string, unknown>[];
+  const there = (data ?? []) as Record<string, unknown>[];
+  const legacy = there.some((r) => r[item.col] == null);
+  const mine = legacy ? item.known : item.touched;
+  const old = there.filter((r) => r[item.col] == null || mine.has(String(r[item.col])));
+  const put = legacy ? rows : rows.filter((r) => mine.has(String(r[item.col])));
   const ids = old.map((r) => r.id);
   const idsKnown = ids.every((id) => typeof id === 'string' || typeof id === 'number');
 
   if (!idsKnown) {
-    // A table without an id column: no safe way to tell old from new, keep the old order.
-    const del = await supabase.from(table).delete().eq('user_id', userId);
+    // A table without an id column: no safe way to tell old from new, so these items' rows go first.
+    if (legacy) return false; // and no way to name them either: leave the cloud as it is
+    const del = await supabase.from(table).delete().eq('user_id', userId).in(item.col, [...mine]);
     if (del.error) {
       console.warn(`${tag} push (delete) failed:`, del.error.message);
       return false;
     }
   }
-  for (let i = 0; i < rows.length; i += CHUNK) {
-    const { error: insErr } = await supabase.from(table).insert(rows.slice(i, i + CHUNK));
+  for (let i = 0; i < put.length; i += CHUNK) {
+    const { error: insErr } = await supabase.from(table).insert(put.slice(i, i + CHUNK));
     if (insErr) {
       console.warn(`${tag} push (insert) failed:`, insErr.message);
       return false;
