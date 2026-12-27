@@ -22,7 +22,6 @@ import { exitToSignIn } from '../../lib/navigation';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useTheme } from '../../lib/ThemeContext';
-import { CARD_DEPTH } from '../../lib/depth';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP } from '../../lib/theme';
 import { useAppData, useFoodLogs, useLiftSessions, useDoses, useStack, useBodyLogs, useGymSetup, useFoodSetup } from '../../lib/AppDataContext';
 import { localDateStr } from '../../lib/dates';
@@ -180,7 +179,7 @@ export function ProfileCard({ plan, children }: { plan: string; children?: React
     .toUpperCase();
   return (
     <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md, backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.md, padding: SPACE.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderHi, borderRadius: RADIUS.lg }}>
         <Pressable
           onPress={() => { haptic('light'); setShowEdit(true); }}
           accessibilityRole="button"

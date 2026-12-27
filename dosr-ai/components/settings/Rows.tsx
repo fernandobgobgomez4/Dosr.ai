@@ -6,7 +6,6 @@ import { Pressable } from '../Pressable';
 import { Icon } from '../Icon';
 import { useOnAccent } from '../nutrition/kit';
 import { useTheme } from '../../lib/ThemeContext';
-import { CARD_DEPTH } from '../../lib/depth';
 import { fonts, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, TYPE } from '../../lib/theme';
 
 /** One card of rows with a hairline between them. Empty children (a hidden row) leave no line. */
@@ -17,7 +16,7 @@ export function Group({ title, children }: { title?: string; children: React.Rea
   return (
     <View style={{ gap: SPACE.sm }}>
       {title ? <Text accessibilityRole="header" maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ ...TYPE.kicker, color: colors.mutedHi, marginTop: SPACE.sm, marginLeft: SPACE.xs }}>{title}</Text> : null}
-      <View style={{ backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg, overflow: 'hidden' }}>
+      <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderHi, borderRadius: RADIUS.lg, overflow: 'hidden' }}>
         {rows.map((r, i) => (
           <View key={(r as React.ReactElement).key ?? i} style={i ? { borderTopWidth: 1, borderTopColor: colors.sub } : null}>
             {r}

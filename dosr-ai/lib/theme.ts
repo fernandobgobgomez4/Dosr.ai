@@ -165,6 +165,15 @@ export const BACKDROP = {
     // [from, to] per facet gradient, then the accent edge's opacity.
     facets: [['#22222b', '#070709'], ['#191920', '#050507'], ['#050507', '#15151b']],
     edgeOpacity: 0.4,
+    inkEdge: 0.05,
+  },
+  // Midnight (Fernando 12-26): the same cut glass on true black. Each facet falls all the way to black, so its
+  // edges are sharper than Dark's.
+  midnight: {
+    base: '#000000',
+    facets: [['#2b2b36', '#000000'], ['#1e1e27', '#000000'], ['#000000', '#1a1a22']],
+    edgeOpacity: 0.8,
+    inkEdge: 0.14,
   },
   iris: {
     tones: ['#1b1b22', '#101015', '#212129', '#0c0c10', '#17171d'],

@@ -141,13 +141,18 @@ const visits: Record<HandKey, number> = { dose: 0, lift: 0, food: 0, water: 0 };
 const DUCK_MS = 150;
 const SEEN_MS = 3200;
 const SHADOW_H = 9;
+const SHADOW = '#000'; // on-fill: a shadow, black in every theme
 const TURNED = { transform: [{ scaleX: -1 }] };
 
-export function KumaHead({ k, lean, side, w, h, room, lit, happy, gift, on, onPress }: Spot & { happy: boolean; gift: boolean; /** Leaning out, on screen: his small moves run. */ on: boolean; onPress: () => void }) {
+export function KumaHead({ k, lean, side, w, h, room, lit, happy, gift, on, onPress }: Spot & { happy: boolean; gift: boolean; /** Standing there, on screen: his small moves run. */ on: boolean; onPress: () => void }) {
   const calm = useCalmMotion();
   const suit = outfitArt(useKumaWearing(), 'lean');
-  const [turn, setTurn] = useState<Look>('c');
-  const [shown, setShown] = useState<Look>('c');
+  // His pose here, picked as he's put behind the card: he never swaps it in view.
+  const [turn] = useState<Look>(() => {
+    const next = AT[k][visits[k] % AT[k].length];
+    return next;
+  });
+  const [shown, setShown] = useState<Look>(turn);
   const turned = useRef(false);
   const duck = useSharedValue(0);
   const breathe = useSharedValue(0);
@@ -160,12 +165,9 @@ export function KumaHead({ k, lean, side, w, h, room, lit, happy, gift, on, onPr
   // As big as this pose can be with all of him on screen.
   const W = Math.floor(Math.min((room - edge - EDGE) / (1 - pose.hide), h * TALL_MAX * pose.ar));
   const H = Math.round(W / pose.ar);
-  // His turn is taken when he really leans out (he's still hidden then), not when he's put behind a card.
+  // His turn counts once he's really out, not when he's put behind a card.
   useEffect(() => {
     if (!on || turned.current) return;
-    const next = AT[k][visits[k] % AT[k].length];
-    setTurn(next);
-    setShown(next);
     // It counts once he's been seen: the tour (or a tap) cutting him off early leaves the turn for next time.
     const t = setTimeout(() => {
       turned.current = true;
@@ -175,7 +177,7 @@ export function KumaHead({ k, lean, side, w, h, room, lit, happy, gift, on, onPr
   }, [on, k]);
   useEffect(() => {
     if (want === shown) return;
-    if (!calm) duck.value = withSequence(withTiming(1, { duration: DUCK_MS, easing: Easing.in(Easing.quad) }), withDelay(40, withTiming(0, { duration: 300, easing: Easing.out(Easing.quad) })));
+    if (!calm) duck.value = withSequence(withTiming(1, { duration: DUCK_MS, easing: Easing.in(Easing.quad) }), withDelay(90, withTiming(0, { duration: 300, easing: Easing.out(Easing.quad) })));
     const t = setTimeout(() => setShown(want), calm ? 0 : DUCK_MS + 10);
     return () => clearTimeout(t);
   }, [want, shown, calm, duck]);
@@ -222,7 +224,7 @@ export function KumaHead({ k, lean, side, w, h, room, lit, happy, gift, on, onPr
     const o = calm ? 1 : lean.out.value;
     const at = hops(o);
     const x = at.x * (1 - duck.value);
-    const up = Math.min(1, (-at.y + 7 * lean.hop.value + 8 * Math.abs(wag.value)) / 12);
+    const up = Math.max(0, Math.min(1, (-at.y + 7 * lean.hop.value + 8 * Math.abs(wag.value)) / 12));
     return {
       opacity: interpolate(quadP.value, [0, 0.35], [1, 0], Extrapolation.CLAMP) * (calm ? lean.out.value : x < 0.02 ? 0 : 1) * (1 - 0.55 * up),
       transform: [{ translateX: interpolate(x, [0, 1], [-W - 6, -W * hide]) }, { scaleX: 1 - 0.25 * up }],
@@ -235,7 +237,12 @@ export function KumaHead({ k, lean, side, w, h, room, lit, happy, gift, on, onPr
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, side < 0 ? { transform: [{ scaleX: -1 }] } : null]}>
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: w + edge, top: h - FLOOR - SHADOW_H / 2, width: W, height: SHADOW_H }, floor]}>
         <Svg width={W} height={SHADOW_H}>
-          <Defs><RadialGradient id="kumaFloor" cx="50%" cy="50%" rx="50%" ry="50%"><Stop offset="0" stopColor="#000" stopOpacity={0.55} /><Stop offset="1" stopColor="#000" stopOpacity={0} /></RadialGradient></Defs>
+          <Defs>
+            <RadialGradient id="kumaFloor" cx="50%" cy="50%" rx="50%" ry="50%">
+              <Stop offset="0" stopColor={SHADOW} stopOpacity={0.55} />
+              <Stop offset="1" stopColor={SHADOW} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
           <Ellipse cx={W * 0.57} cy={SHADOW_H / 2} rx={W * 0.36} ry={SHADOW_H / 2} fill="url(#kumaFloor)" />
         </Svg>
       </Animated.View>
