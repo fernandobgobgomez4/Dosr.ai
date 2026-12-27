@@ -114,6 +114,9 @@ export function onPartColor(color: string): string {
 
 // The lit card: raised, a touch bigger, its tilt halved, with a pill tag above it (lab To8kv2LXAML2kUFnW1gkEh).
 const LIT_RAISE = 10;
+/** Held down: whole points, so its text stays sharp. */
+const PRESS_DIP = 2;
+const PRESS_SHADE = 0.18;
 const LIT_SCALE = 1.12;
 // Own geometry: the tag is a fixed-height pill so the tour hole can wrap it exactly.
 const TAG_H = 20;
@@ -424,6 +427,13 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
     transform: [{ translateX: shine.value * w * 1.3 }, { rotate: '20deg' }],
   }));
 
+  // Held: it dips and darkens, and nothing in it is scaled or see-through. The app's usual shrink + dim makes
+  // iOS redraw the whole card as a picture, and it looked pixelated under his finger (12-26).
+  const press = useSharedValue(0);
+  const pressTo = (v: number) => { press.value = withTiming(v, { duration: v ? 80 : 120, easing: Easing.out(Easing.quad) }); };
+  const dip = useAnimatedStyle(() => ({ transform: [{ translateY: calm ? 0 : PRESS_DIP * press.value }] }), [calm]);
+  const pressShade = useAnimatedStyle(() => ({ opacity: PRESS_SHADE * press.value }));
+
   // Own geometry (ladder B exception): the card's corners, rank, label and count scale with the card's width.
   const radius = Math.max(8, Math.round(w * 0.12));
   const rankSize = Math.round(w * 0.19);
@@ -446,6 +456,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
     <Animated.View ref={selfRef} collapsable={false} style={[{ width: w, height: h, zIndex: burst || playing ? 3 : lit ? 2 : 1 }, flat ? null : outer]}>
       <Tap
         disabled={still}
+        {...(flat ? null : { feel: 'none' as const, onPressIn: () => pressTo(1), onPressOut: () => pressTo(0) })}
         onPress={() => {
           haptic('light');
           place.current(part.onTap);
@@ -463,6 +474,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         }
         style={{ width: w, height: h }}
       >
+        <Animated.View style={[StyleSheet.absoluteFill, dip]}>
         {/* Face down: plain, its colour creeping into the edge once in play. */}
         <Animated.View
           style={[
@@ -537,6 +549,8 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
             </Text>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color: colors.white }]}>{part.label} ✓</Text>
           </View></>}
+        </Animated.View>
+        {flat ? null : <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: '#000' }, pressShade]} />}
         </Animated.View>
       </Tap>
       {part.live && !done && (
