@@ -16,10 +16,10 @@
 // tagged ("LOG THIS", then "NEXT UP"); the others can step back to half strength. All four always
 // show. The tour's first step spotlights it (tour target 'home:lit': the card, its tag, the raise;
 // with nothing lit, the whole hand).
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { QuadAway, quadKey } from './quadMotion';
-import { KUMA_TIP, KumaHead, KumaTip, kumaRoom, useKumaLean, KumaShove } from './KumaLean';
+import { KumaHead, kumaRoom, useKumaLean } from './KumaLean';
 import { sprung } from '../../lib/motionAnims';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -243,7 +243,7 @@ type CardProps = {
 };
 
 /** c, r = its cell; top = the top of the Hand; grid = the Hand is two by two (Home). */
-export type CardRect = { x: number; y: number; w: number; h: number; c?: number; r?: number; top?: number; grid?: boolean; /** Tipped by Kuma, degrees. */ rot?: number; /** The lit card: it's drawn this much bigger than its own size. */ k?: number };
+export type CardRect = { x: number; y: number; w: number; h: number; c?: number; r?: number; top?: number; grid?: boolean; /** The lit card: it's drawn this much bigger than its own size. */ k?: number };
 
 /** The cards on screen that open a logger, by key: a button elsewhere ("Log food" on Next up) opens the same card. */
 const reach = new Map<HandKey, ((then: () => void) => void)[]>(); // newest last: Your plan can sit over Home
@@ -266,7 +266,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
     const node = selfRef.current;
     if (!node || !onPlayRect) return then();
     node.measureInWindow((x, y, mw, mh) => {
-      // Tipped (Kuma leans on it), what's measured is the box around the card: keep its middle, use its own size.
+      // Tipped in a fan, what's measured is the box around the card: keep its middle, use its own size.
       const k = lit ? LIT_SCALE : 1;
       const bw = mw || w * k;
       const bh = mh || h * k;
@@ -743,7 +743,6 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
 
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <KumaShove lean={lean} side={kumaCell % 2 ? 1 : -1} on={kumaCell >= 0}>
       <View
         ref={rowRef}
         collapsable={false}
@@ -768,7 +767,7 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
                 playing={!grid && active === p.key}
                 dimmed={!grid && active != null && active !== p.key /* two by two, the open card itself moves them (QuadAway) */}
                 pulseN={pulse?.key === p.key ? pulse.n : 0}
-                onPlayRect={onPlayRect && ((key, rect, then) => onPlayRect(key, { ...cellRect(rect, i), k: i === litIndex ? LIT_SCALE : 1, ...(grid && kumaOut && i === kumaCell ? { rot: KUMA_TIP * (i % 2 ? -1 : 1) } : null) }, then))}
+                onPlayRect={onPlayRect && ((key, rect, then) => onPlayRect(key, { ...cellRect(rect, i), k: i === litIndex ? LIT_SCALE : 1 }, then))}
                 litTag={i === litIndex && lit ? lit.tag : null}
                 quiet={!!lit?.quietOthers && litIndex >= 0 && i !== litIndex}
                 still={still || intro}
@@ -791,12 +790,11 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
                   const cy = y + padTop + Math.floor(i / 2) * (h + rowGap);
                   kuma.onPress({ x: side > 0 ? cx + w - 8 : cx - 48, y: cy + h * 0.09, w: 56, h: h * 0.6, grid, c: i % 2, r: Math.floor(i / 2), top: y + padTop });
                 })} />}
-                <KumaTipOr on={his} lean={lean} side={side}>{cell}</KumaTipOr>
+                {cell}
               </View>
             );
           })}
       </View>
-      </KumaShove>
       <Animated.View pointerEvents="none" style={[{ alignItems: 'center', height: royal && !intro ? 44 : 0, justifyContent: 'center' }, bannerStyle]}>
         {royal && !intro && (
           <>
@@ -807,13 +805,6 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
       </Animated.View>
     </View>
   );
-}
-
-/** One wrapper either way, so moving Kuma to another card remounts nothing. */
-function KumaTipOr({ on, lean, side, children }: { on: boolean; lean: ReturnType<typeof useKumaLean>; side: 1 | -1; children: React.ReactNode }) {
-  const still = useSharedValue(0);
-  const flat = useMemo(() => ({ out: still, paw: still, hop: still }), [still]);
-  return <KumaTip lean={on ? lean : flat} side={side}>{children}</KumaTip>;
 }
 
 const styles = StyleSheet.create({

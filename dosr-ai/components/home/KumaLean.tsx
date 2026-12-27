@@ -1,6 +1,6 @@
 // Kuma leans out from behind the card you should log next (his pick 12-26: "behind the card").
 // One whole drawing of him, never cut parts: the card itself hides the rest. In a suit, it's the suit's drawing.
-// He peeks first, then leans out, and the card tips a hair as he pushes past it.
+// He peeks first, then leans out. The cards never move for him (his 12-26 call): he is drawn to fit the space beside them.
 // He moves from card to card at random (his 12-26 ask); the headline above the Hand is him talking about
 // the card he's at. A tap on him opens his card (KumaCard). Suits show there and on his hops.
 import React, { useEffect, useRef, useState } from 'react';
@@ -31,14 +31,14 @@ const LOOKS = {
 type Look = keyof typeof LOOKS;
 /** What he does at each card, in turn: something of that card's own first. */
 const AT: Record<HandKey, Look[]> = { dose: ['proud', 'c', 'shrug'], lift: ['b', 'proud', 'c'], food: ['eat', 'belly', 'c'], water: ['sip', 'c', 'belly'] };
-/** He pushes the Hand this far over as he comes out, so there's room for all of him. */
-export const KUMA_SHOVE = 32;
 /** In a suit he's one drawing per suit, so the turn shows in how he leans: rocking, sneaking, or standing taller. */
 const SUIT_TILT: Partial<Record<Look, number>> = { a: 12, b: 7, c: 9 };
 const suitPose = (art: number, look: Look): Pose => ({ art, ar: 333 / 400, tall: 1.8, x: 0.38, y: 0.38, tilt: SUIT_TILT[look] ?? 9 });
 /** How wide his head is drawn. */
 const HEAD_MAX = 71;
-const headOf = (room: number) => Math.min(HEAD_MAX, Math.round(room * 1.29));
+/** Of the room beside the cards: his body is wider than his head, and part of it is behind the card. */
+const HEAD_FIT = 1.02;
+const headOf = (room: number) => Math.min(HEAD_MAX, Math.round(room * HEAD_FIT));
 /** Beside the card he needs this much screen, or he stays in his corner (a 320 phone). */
 const ROOM_MIN = 38;
 /** The Hand deals itself in first. */
@@ -117,26 +117,6 @@ export function useKumaLean(on: boolean, happyN: number): Lean {
     hop.value = withSequence(withTiming(1, { duration: 130, easing: Easing.out(Easing.quad) }), withSpring(0, MOTION.character.hop), withDelay(80, withTiming(1, { duration: 120 })), withSpring(0, MOTION.character.hop));
   }, [happyN, calm, hop]);
   return { out, hop };
-}
-
-/** How far, in degrees. */
-export const KUMA_TIP = 1.3;
-/** The card he's holding tips toward its other side as he pulls himself out. */
-export function KumaTip({ lean, side, children }: { lean: Lean; side: 1 | -1; children: React.ReactNode }) {
-  const style = useAnimatedStyle(() => {
-    const t = Math.max(0, lean.out.value - 0.4) / 0.6;
-    const q = 1 - Math.min(1, quadP.value * 3);
-    return { transform: [{ translateX: -4 * side * t * q }, { rotate: `${-KUMA_TIP * side * t * q}deg` }] };
-  });
-  return <Animated.View style={[{ transformOrigin: '50% 100%' }, style]}>{children}</Animated.View>;
-}
-
-/** The Hand steps aside for him. It stays there while a card is open, so that card lands where it left. */
-export function KumaShove({ lean, side, on, children }: { lean: Lean; side: 1 | -1; on: boolean; children: React.ReactNode }) {
-  const at = useSharedValue<number>(side);
-  useEffect(() => { if (on) at.value = side; }, [on, side, at]);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateX: -KUMA_SHOVE * at.value * Math.max(0, lean.out.value - 0.2) / 0.8 }] }));
-  return <Animated.View style={style}>{children}</Animated.View>;
 }
 
 type Spot = { k: HandKey; lean: Lean; side: 1 | -1; w: number; h: number; room: number; /** The lit card is bigger and raised. */ lit: boolean };
