@@ -97,9 +97,12 @@ the never-run delete-account test on the same throwaway).
 
 ---
 
-## 💰 Pricing — decision state (8/25)
+## 💰 Pricing — decision state (8/25, history)
 
-**$9.99/mo · $79.99/yr · 1-week free trial** · entitlement `Dosr.ai Pro`.
+**Live now (US, checked 12-27): $12.99/mo with no trial · $49.99/yr with a 7-day free trial.** The rest of this section is the August
+reasoning, kept as history.
+
+Superseded: **$9.99/mo · $79.99/yr · 1-week free trial** · entitlement `Dosr.ai Pro`.
 
 **Weekly ($2.99/wk) considered 8/25 and HELD:** $2.99×52 = $155/yr (+30% vs monthly, ~2× annual) —
 lowers the sticker, not the price; mismatches 8-week-cycle product rhythm; 52 receipts/yr;

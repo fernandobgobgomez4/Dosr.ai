@@ -1,6 +1,6 @@
 # DOSR-AI — agent instructions and current state
 
-_Last updated **2026-11-26** (1.0.6 live, 1.0.7 in progress). The detail lives in `docs/`; nothing was deleted. Paths
+_Last updated **2026-12-27**. For what is live right now, run `node scripts/live.mjs` (from `dosr-ai/`), don't trust a sentence. The detail lives in `docs/`; nothing was deleted. Paths
 are relative to the RN app root `dosr-ai/` unless noted. The working checkout is
 `C:\Users\Fernando\Desktop\dosr-ai-integration` (branch `integration`); `Desktop\dosr-ai\dosr-ai`
 is a separate worktree parked on `feat/nutrition-v2`, so don't build there._
@@ -16,22 +16,28 @@ Fernando instead of quietly picking one.
 > Any `claude/…` path mentioned in `docs/` is a **chat-lane document** (Claude.ai project files),
 > never a repo file. None has ever been tracked here.
 
-## Current state (2026-11-26)
+## Current state (2026-12-27)
 
-**Live on both stores, post-launch, pre-revenue.** Alex owns marketing. Goal now: ready for
-large-scale users, and a **1.0.7 store build** (Fernando 11-25: new installs must get the good first
-run from the store, not wait for an OTA).
+**On both stores, pre-revenue.** Alex owns marketing. Goal now: get new people to their first log (1.1.3).
 
-| Surface | State |
+**Versions, builds, updates and unmerged branches are not written here, because they go out of date.** Ask:
+
+| Run from `dosr-ai/` | It answers |
 |---|---|
-| iOS | **1.0.6 live** (production build 34 from `6875435`, released 11-19). Update nudge row = 1.0.6. Last production OTA: `5930902` era (photo fix group `0bf996a3`, 11-19; first-run + logger polish published after, check `eas update:list`). |
-| Android | **1.0.6 live** (Play production vc 16, managed publishing OFF = goes live on approval). Uploads land in *internal testing* unless you pick production: check the track every release. Android nudge row = Fernando's paste. |
-| `integration` | **`860dd29` (11-25), pushed, on the 1.0.6 fingerprint, so OTA-able.** Unshipped since the last OTA: dose / home / lift / Learn audits, Gym reorder, Plan stages, standard picks, food-search client, Learn claims, sync health. Fernando batches **one OTA at session end**. |
-| 1.0.7 | Store build wanted. Walkthrough = vault `WIKI/Dosr-AI/1.0.7-Walkthrough.md`. Open picks: "Couldn't sync" chip lab `Sxjbs9fACU3kP1DEmdjNcr` (A/B/C). Learn audit items 4, 5, 7, 8, 10 open. `fix/two-device-deletes` pushed, **held unmerged** until his two-phone test. |
-| Migrations | Run through **0033** (`gym_plan`, 11-18). Fernando runs SQL by hand. |
-| Edge functions | **Never ship by OTA.** `supabase functions deploy <name> --project-ref jkyqoatqlfdmfvhnebfj` (his step). **Pending: `food-search`** + `supabase secrets set USDA_API_KEY` (no USDA key was ever set; the client falls back until then). |
-| Analytics | PostHog key set in EAS production env (11-25 checked). Sentry live. |
-| Native test lane | `preview` profile (TestFlight). Apple credentials saved on EAS. |
+| `node scripts/live.mjs` | What each store has, the update on top, the newest build, and what is built but not on phones |
+| `node scripts/live.mjs <branch or commit>` | How far that one change has got: pushed, merged, in a store build, on phones |
+| `node scripts/live.mjs docs` | Which lines in these docs are out of date. Run it when you change a doc |
+
+It can't see App Store Connect or Play Console, so "in review" comes from Fernando or the vault's Work-Log.
+
+| Surface | What to know |
+|---|---|
+| iOS 1.1.2 | Build 60 sent to Apple 12-26, releases by itself when approved. **Nothing merges to `integration` while it is in review unless Fernando says so.** |
+| Android | 1.1.2 waits (Fernando 12-26). Uploads land in *internal testing* unless you pick production: check the track every release. |
+| Migrations | Checked on the live database 12-27: **0040, 0041 and 0042 have run, 0043 has not.** Fernando runs SQL by hand, and every one needs his yes. |
+| Edge functions | **Never ship by OTA.** `supabase functions deploy <name> --project-ref jkyqoatqlfdmfvhnebfj`, with his yes. |
+| Analytics | PostHog project 741722, Sentry live. |
+| Native test lane | `preview` profile (TestFlight); release candidates are `production` builds sent to TestFlight. Apple credentials saved on EAS. |
 
 **How work moves** (task flow, agent roles, release train): [`docs/workflow.md`](docs/workflow.md).
 
@@ -86,8 +92,7 @@ build only · `.env` stays untracked, never commit `.p8`, `service_role` or shar
 
 **Locked, do not relitigate.** Gating and paywall UX · entitlement string `Dosr.ai Pro` ·
 Storage-first deletion order · the coach dosing guardrail · the bloodwork Level-2 reframe · repo
-stays private · pricing $9.99/mo, $79.99/yr, 1-week trial (level is under founder review, the
-structure and entitlement are not) · inline styles, no NativeWind, no gradients.
+stays private · US pricing $12.99/mo with no trial, $49.99/yr with a 7-day trial · inline styles, no NativeWind, no gradients.
 
 **Shipping.** Merging is not shipping — only `eas update` reaches users. **A production OTA is a
 plain `eas update --branch production` from a clean `integration`.** The legacy 1.0.0/1.0.1
@@ -99,7 +104,7 @@ checked by `scripts/gate.mjs` + the verifier, native changes on a `preview` (Tes
 
 **Verify the fingerprint before every production OTA**, rather than trusting this file: compare
 `npx expo-updates fingerprint:generate --platform <ios|android>` against the runtime on the live
-build from `eas build:list`. Compare against the 1.0.6 store builds (iOS build 34, Android vc 16) from `eas build:list`.
+build from `eas build:list`. `node scripts/live.mjs` names the live build and its commit.
 Note the working tree must be clean first — icon and splash assets are `expoConfigExternalFile`
 fingerprint inputs, so an uncommitted icon silently changes the fingerprint and an OTA published
 from that tree reaches nobody.
