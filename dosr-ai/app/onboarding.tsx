@@ -1258,7 +1258,7 @@ export default function Onboarding() {
         return (
           <>
             <View style={{ marginTop: SPACE.sm }}>{title('Dose. Lift. Eat. Drink.')}</View>
-            {sub('One card each. Tap it, it’s logged.')}
+            {sub('One card each. Tap it, log it.')}
             <IntroHand grid={introGrid} />
           </>
         );
