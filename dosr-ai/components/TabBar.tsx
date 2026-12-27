@@ -32,8 +32,6 @@ import {
 } from './MoreWheel';
 import { LEARN_TAB, SOCIAL_ENABLED, SOCIAL_PLACEHOLDER } from '../lib/featureFlags';
 import { goTab } from '../lib/navigation';
-import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
-import { getTourFlags } from '../lib/tourFlags';
 import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
 
 export const TAB_BAR_VISUAL_HEIGHT = 58;
@@ -112,16 +110,11 @@ export function TabBar() {
     [layout],
   );
 
-  // Tour targets (steps 2/3/5 + 12): measured slot rects, never computed
-  // offsets — v1's computed tab positions are one of its confirmed bugs.
+  // The tour's ring goes round the Dial: its measured slot, never a computed offset.
   const moreSlotRef = useRef<View>(null);
-  const learnSlotRef = useRef<View>(null);
   const measureTabTargets = useCallback(() => {
     moreSlotRef.current?.measureInWindow((x, y, w, h) =>
       registerTourTarget('tab:more', { x, y, width: w, height: h }),
-    );
-    learnSlotRef.current?.measureInWindow((x, y, w, h) =>
-      registerTourTarget('tab:learn', { x, y, width: w, height: h }),
     );
   }, []);
   useEffect(() => {
@@ -129,7 +122,6 @@ export function TabBar() {
     return () => {
       registerTourRemeasureHandler('tab', null);
       registerTourTarget('tab:more', null);
-      registerTourTarget('tab:learn', null);
     };
   }, [measureTabTargets]);
 
@@ -140,8 +132,6 @@ export function TabBar() {
       gestureLiveRef.current = true;
       haptic('light');
       wheel.open();
-      // Tour steps 3 + 5 fade the scrim out while the wheel is the focus.
-      emitTourEvent('wheel:opened');
     },
     [wheel],
   );
@@ -178,32 +168,16 @@ export function TabBar() {
       gestureLiveRef.current = false;
       // C170 (12-20): a plain tap on More opens the wheel and leaves it open, so the tools are seen and
       // tapped (it used to open and close at once). A second tap closes it; a drag still picks on release.
-      // The tour keeps tap = close (its steps teach hold-drag-release).
-      if (tapped && !isTourEventsActive()) {
+      if (tapped) {
         wheel.setHot(-1);
         return;
       }
       wheel.close();
-      if (wasLive) emitTourEvent('wheel:closed');
       if (s >= 0) {
         haptic('medium');
-        // Step 2 teaches the wheel without using it: a wedge release counts
-        // as the tap gate and must NOT navigate (the navigation lesson is
-        // steps 3 + 5). Synchronous flag read — no re-render dependency.
-        if (getTourFlags().suppressWheelNav) {
-          emitTourEvent('target:tapped', { id: 'tab:more' });
-          return;
-        }
-        const route = WHEEL_ITEMS[s].route;
         go(s); // push from a tab, replace from a tool (useWheelGo)
-        // Gated tour steps advance on this. The bus hard-no-ops while the
-        // tour is inactive, so this is zero-cost for normal users.
-        emitTourEvent('wheel:released', { route });
-      } else if (wasLive) {
+      } else {
         haptic('soft');
-        // A plain tap — or open-and-release on no wedge — on the More
-        // button: step 2's tap gate. No-op while the tour is inactive.
-        emitTourEvent('target:tapped', { id: 'tab:more' });
       }
     },
     [sectorFor, wheel, go],
@@ -358,24 +332,13 @@ export function TabBar() {
           activeName === 'index',
         )}
         {SLOT_2 && (
-          <View
-            ref={learnSlotRef}
-            collapsable={false}
-            onLayout={measureTabTargets}
-            style={{ flex: 1 }}
-          >
+          <View style={{ flex: 1 }}>
             {tabButton(
               'social',
               SLOT_2.label,
               SLOT_2.icon,
               () => {
                 haptic('light');
-                // Step 12's tap gate — during the tour the tap advances the
-                // step and must not navigate away from the step's route.
-                if (isTourEventsActive()) {
-                  emitTourEvent('target:tapped', { id: 'tab:learn' });
-                  return;
-                }
                 if (activeName !== 'social') goTab('/social');
               },
               activeName === 'social',

@@ -1,97 +1,54 @@
-// components/TourOverlay.tsx — wires scrim + card into the spotlight tour
-// (TOUR_SPEC_V2 §1, §2, §6 stage 4). Replaces InteractiveTutorial.tsx.
+// components/TourOverlay.tsx: the tour. One small note at the top of Home, three of them, a few words each
+// (lib/tourSteps.ts). Rebuilt 12-27 on Fernando's 12-20 notes: too much text, and don't dim the screen.
 //
-// Exactly three things render (spec §1): the scrim with its hole, the caption
-// card docked to one edge, and the chrome inside that card. The overlap rules
-// v1 broke are enforced structurally here:
-//   - the card's dock edge is DERIVED from the hole (§1.2): hole in the top
-//     half → card bottom, hole in the bottom half → card top; no hole → bottom;
-//     wheel steps force top. Card and hole can't share an edge, so they can't
-//     collide.
-//   - a hole that crowds both edges docks the card bottom and shrinks the
-//     hole padding instead of letting them touch (§1.2).
-//   - no hole renders before its target registers a measured rect (§2.4);
-//     2s without one degrades the step to informational — card only, Next
-//     enabled, gate waived (§2.6).
-//   - off-screen / edge-hugging targets are scrolled into view first (§2.5).
-//   - wheel-gate steps (3 + 5) never block touches — the scrim is visual
-//     only for the ENTIRE step, so the More hold·drag·release always reaches
-//     the real screen; while the wheel is up the scrim additionally fades
-//     out and the top-docked card holds the hint (§4).
+// It never gets in the way: nothing is dimmed, nothing is blocked. A card, the Dial, Kuma and Next up all
+// work while a note is up. Doing what the note says counts as reading it, and anything opened on top (a
+// card, a sheet, another tab) puts the tour away until Home is clear again (Home calls pause / autoStart).
+// Left alone, a note goes by itself, so whatever waits for the tour is never held up by someone ignoring it.
 //
-// One mascot on screen, ever (§2.1): lib/tourFlags.ts tells MascotCorner and
-// the Home empty-state to hide while the tour runs; on the corner-mascot step
-// the corner stays and the CARD's jar hides instead.
-//
-// Resume: the live step persists ('tourStep', per account); quitting mid-tour resumes at
-// the same step. 'tourDone' marks completion; Profile's "Retake tutorial"
-// calls useTour().start() to run it again.
-//
-// Auto-start (his 11-28 call, the 3-step tour): Home calls autoStart() once a
-// first-week user is on Home with nothing on top of it (no sheet, no paywall,
-// no workout). Never by itself from here: only Home knows its own sheets.
-
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { View, useWindowDimensions } from 'react-native';
-import { usePathname, useRouter } from 'expo-router';
+// The place in it is kept per account ('tourStep'), so quitting halfway carries on there. 'tourDone' ends it
+// for good; Settings' "Retake tutorial" runs it again.
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Text, View, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import TourScrim from './TourScrim';
-import TourCard from './TourCard';
-import { usePersistentState } from '../lib/storage';
-import { goTab, isTabPath } from '../lib/navigation';
-import { scopedKey, useLocalUserId } from '../lib/localUserId';
+import { Pressable } from './Pressable';
+import { Icon } from './Icon';
+import { Btn } from './nutrition/kit';
+import { useMoreWheel } from './MoreWheel';
+import { track } from '../lib/analytics';
 import { haptic } from '../lib/haptics';
-import { setTourEventsActive, subscribeTourEvents } from '../lib/tourEvents';
-import {
-  registerTourTarget,
-  requestTourRemeasure,
-  requestTourScrollTo,
-  subscribeTourTarget,
-  TOUR_SCROLL_EDGE_PT,
-  TOUR_TARGET_TIMEOUT_MS,
-  type TargetRect,
-} from '../lib/tourTargets';
-import { setTourFlags } from '../lib/tourFlags';
-import { TOUR_STEPS, TOUR_STEP_COUNT, type TourStep } from '../lib/tourSteps';
+import { scopedKey, useLocalUserId } from '../lib/localUserId';
+import { MOTION } from '../lib/motion';
+import { goTab } from '../lib/navigation';
+import { usePersistentState } from '../lib/storage';
+import { RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, fonts } from '../lib/theme';
+import { useTheme } from '../lib/ThemeContext';
+import { setTouring } from '../lib/tourFlags';
+import { TOUR_STEPS, TOUR_STEP_COUNT, type TourDid } from '../lib/tourSteps';
+import { getTourTarget, requestTourRemeasure, subscribeTourTargets, type TargetRect } from '../lib/tourTargets';
 
-// Staleness canary: shows up in the Metro terminal the moment a device runs
-// THIS bundle. Bump the tag when chasing "did my phone actually update?".
-if (__DEV__) console.log('[tour] bundle marker: v7-dockdata-settleholes');
-
-// Crowding rule (§1.2): a hole this close to BOTH edges forces dock-bottom
-// with shrunken padding rather than letting the card overlap it.
-const CROWD_EDGE_PT = 170;
-
-// No hole renders until this long after step entry — the screen has to stop
-// moving before any measurement is worth painting, and validating samples
-// (paired rects, stability windows) kept losing to layouts that are
-// stable-but-wrong while content above the target is still settling. Routed
-// steps get the longer window (navigation transition + screen settle). The
-// scrim stays SOLID, no hole, until the deadline. A slightly late hole is
-// fine; a wrong hole is not.
-const HOLE_SETTLE_MS = 450;
-const HOLE_SETTLE_ROUTED_MS = 800;
+/** A note nobody touches leaves after this long. */
+const IDLE_MS = 20000;
+/** The ring lands once its target has held still this long (Home scrolling, cards dealing in). */
+const STILL_MS = 180;
+const RING_PAD = 4;
 
 type TourValue = {
   active: boolean;
-  step: number; // 1..TOUR_STEP_COUNT while active, 0 otherwise
-  totalSteps: number;
+  /** 1..TOUR_STEP_COUNT while a note is up, else 0. */
+  step: number;
+  /** Put away because something opened on top; it carries on when Home is clear. */
+  paused: boolean;
+  /** Settings' "Retake tutorial". */
   start: () => void;
-  /** Home's first-week auto-start: runs (or resumes) the tour once, unless it's done. */
-  /** `logged`: their first log is already in (made on onboarding's Your plan, E3), so step 1, which
-   *  points them at the card marked LOG THIS, is left out. */
+  /** Home is clear: start it (once per account) or carry on. `logged` = a log is already in, so the note about
+   *  logging is left out. */
   autoStart: (logged?: boolean) => void;
+  /** Something opened over Home. `did` = the thing a note asks for, if that's what opened. */
+  pause: (did?: TourDid | null) => void;
   next: () => void;
-  skipStep: () => void;
-  skip: () => void; // immediate end (no confirm) — confirm lives in the card
+  skip: (how: 'close' | 'idle') => void;
 };
 
 const TourContext = createContext<TourValue | null>(null);
@@ -104,362 +61,217 @@ export function useTour(): TourValue {
 
 export function TourProvider({ children }: { children: React.ReactNode }) {
   const [step, setStep] = useState(0);
-
-  // Per account, like the other first-run flags: a second account on the phone gets its own
-  // tour, and a half-finished one never carries over to another account.
+  const [paused, setPaused] = useState(false);
   const { userId, hydrated: userHydrated } = useLocalUserId();
   const [tourDone, setTourDone, doneHydrated] = usePersistentState<boolean>(scopedKey('tourDone', userId), false);
   const [resumeStep, setResumeStep, resumeHydrated] = usePersistentState<number>(scopedKey('tourStep', userId), 0);
+  const active = step > 0;
 
-  const active = step > 0 && step <= TOUR_STEP_COUNT;
-  const autoStartedRef = useRef(false);
-
-  // Another account: whatever tour was running or started belonged to the last one.
+  // Another account: whatever was running belonged to the last one.
   useEffect(() => {
-    autoStartedRef.current = false;
     setStep(0);
+    setPaused(false);
   }, [userId]);
 
-  // Emit sites are hard no-ops unless this flag is up.
   useEffect(() => {
-    setTourEventsActive(active);
-    return () => setTourEventsActive(false);
+    setTouring(active);
+    return () => setTouring(false);
   }, [active]);
 
-  // One-mascot rule + wheel-nav suppression: surfaces read these flags.
   useEffect(() => {
-    const stepNow = active ? TOUR_STEPS[step - 1] : undefined;
-    const cornerStep = active && stepNow?.target === 'mascot:corner';
-    const suppressWheelNav = active && !!stepNow?.suppressWheelNav;
-    setTourFlags({ active, cornerStep, suppressWheelNav });
-    return () => setTourFlags({ active: false, cornerStep: false, suppressWheelNav: false });
-  }, [active, step]);
+    if (step) setResumeStep(step);
+  }, [step, setResumeStep]);
 
-  // Persist the live step so quitting the app mid-tour resumes in place.
-  useEffect(() => {
-    if (active) setResumeStep(step);
-  }, [active, step, setResumeStep]);
-
-  const finish = useCallback(() => {
+  const end = useCallback(() => {
     setTourDone(true);
     setResumeStep(0);
+    setPaused(false);
     setStep(0);
   }, [setTourDone, setResumeStep]);
+
+  const next = useCallback(() => {
+    if (!step) return;
+    if (step < TOUR_STEP_COUNT) return setStep(step + 1);
+    track('tour_done');
+    end();
+  }, [step, end]);
+
+  // Opening the Dial is the Dial's note: it moves on once the wheel is away.
+  const { active: wheelUp } = useMoreWheel();
+  const usedDial = useRef(false);
+  useEffect(() => {
+    if (wheelUp) usedDial.current = !!step && TOUR_STEPS[step - 1].did === 'dial';
+    else if (usedDial.current) {
+      usedDial.current = false;
+      next();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the wheel coming and going matters
+  }, [wheelUp]);
 
   const value = useMemo<TourValue>(
     () => ({
       active,
       step,
-      totalSteps: TOUR_STEP_COUNT,
+      paused,
       start: () => {
-        autoStartedRef.current = true;
+        track('tour_started', { from: 'settings' });
+        setPaused(false);
         setStep(1);
+        goTab('/');
       },
-      autoStart: (logged?: boolean) => {
-        if (!userHydrated || !doneHydrated || !resumeHydrated || tourDone || autoStartedRef.current || step !== 0) return;
-        autoStartedRef.current = true;
+      autoStart: (logged) => {
+        if (!userHydrated || !doneHydrated || !resumeHydrated || step || (tourDone && !paused)) return;
         const from = resumeStep >= 1 && resumeStep <= TOUR_STEP_COUNT ? resumeStep : 1;
-        setStep(logged && from === 1 ? Math.min(2, TOUR_STEP_COUNT) : from);
+        if (!resumeStep) track('tour_started', { from: 'auto' });
+        setPaused(false);
+        setStep(logged && from === 1 ? 2 : from);
       },
-      next: () => setStep((s) => (s >= TOUR_STEP_COUNT ? (finish(), 0) : s + 1)),
-      skipStep: () => setStep((s) => (s >= TOUR_STEP_COUNT ? (finish(), 0) : s + 1)),
-      skip: finish,
+      pause: (did) => {
+        if (!step) return;
+        const done = did ?? (usedDial.current ? 'dial' : null); // a tool picked on the Dial opened its page
+        usedDial.current = false;
+        const to = TOUR_STEPS[step - 1].did === done ? step + 1 : step;
+        if (to > TOUR_STEP_COUNT) return next();
+        setResumeStep(to);
+        setPaused(true);
+        setStep(0);
+      },
+      next,
+      skip: (how) => {
+        if (!step) return;
+        track('tour_skipped', { step, how });
+        end();
+      },
     }),
-    [active, step, finish, userHydrated, doneHydrated, resumeHydrated, tourDone, resumeStep],
+    [active, step, paused, next, end, userHydrated, doneHydrated, resumeHydrated, tourDone, resumeStep, setResumeStep],
   );
 
   return <TourContext.Provider value={value}>{children}</TourContext.Provider>;
 }
 
-// ── The overlay ──────────────────────────────────────────────────────────────
-
 export function TourOverlay() {
-  const { active, step, next, skipStep, skip } = useTour();
-  const router = useRouter();
-  const pathname = usePathname();
-  const { width: winW, height: winH } = useWindowDimensions();
+  const { step, skip, next } = useTour();
+  const { active: wheelUp } = useMoreWheel();
+  // The wheel is the only thing to look at while it's open.
+  if (!step || wheelUp) return null;
+  return <Note step={step} onNext={next} onSkip={skip} />;
+}
+
+function Note({ step, onNext, onSkip }: { step: number; onNext: () => void; onSkip: (how: 'close' | 'idle') => void }) {
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { body } = TOUR_STEPS[step - 1];
 
-  const stepDef: TourStep | null = active ? TOUR_STEPS[step - 1] : null;
-
-  // Coordinate-space anchor. Targets register measureInWindow rects, and
-  // "window" does not reliably share an origin with this overlay on every
-  // platform (Android's window can exclude the status bar; edge-to-edge and
-  // soft-nav setups shift it again). The overlay measures ITSELF with the
-  // same API and renders every rect relative to its own origin — whatever
-  // global offset exists cancels out. Web: origin is (0,0) and this is a
-  // no-op. Falls back to window dims until the first measure lands.
-  const rootRef = useRef<View>(null);
-  const [origin, setOrigin] = useState({ x: 0, y: 0, w: winW, h: winH });
-  const measureOrigin = useCallback(() => {
-    rootRef.current?.measureInWindow((x, y, w, h) => {
-      if (!Number.isFinite(x) || !Number.isFinite(y) || w <= 0 || h <= 0) return;
-      setOrigin((prev) =>
-        Math.abs(prev.x - x) < 0.5 &&
-        Math.abs(prev.y - y) < 0.5 &&
-        Math.abs(prev.w - w) < 0.5 &&
-        Math.abs(prev.h - h) < 0.5
-          ? prev
-          : { x, y, w, h },
-      );
-    });
-  }, []);
-  const screenW = origin.w;
-  const screenH = origin.h;
-
-  const [holeWin, setHoleWin] = useState<TargetRect | null>(null);
-  // The rect everything downstream consumes — overlay-local space.
-  const hole: TargetRect | null = holeWin
-    ? { x: holeWin.x - origin.x, y: holeWin.y - origin.y, width: holeWin.width, height: holeWin.height, radius: holeWin.radius }
-    : null;
-  const [degraded, setDegraded] = useState(false);
-  const [wheelUp, setWheelUp] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-
-  const pathnameRef = useRef(pathname);
-  pathnameRef.current = pathname;
-  // One scroll request per step — a rect that stays edge-bound after its own
-  // screen scrolled it is as good as it gets; don't loop.
-  const scrolledRef = useRef(false);
-
-  // ── Step entry: reset, navigate, watch the target ──────────────────────────
+  // It drops in once; the words change in place.
+  const inn = useSharedValue(0);
   useEffect(() => {
-    if (!stepDef) return;
-    setHoleWin(null);
-    setDegraded(false);
-    setConfirming(false);
-    setWheelUp(false);
-    scrolledRef.current = false;
-    measureOrigin();
+    inn.value = withSpring(1, MOTION.spring.soft);
+  }, [inn]);
+  const style = useAnimatedStyle(() => ({ opacity: Math.min(1, inn.value), transform: [{ translateY: (1 - inn.value) * -16 }] }));
 
-    const navigated = !!stepDef.route && pathnameRef.current !== stepDef.route;
-    if (navigated && stepDef.route) {
-      // Never replace (it stacked a second copy of the app). goTab: a tab switch inside the tabs,
-      // dismissTo from a screen above them (Profile's Retake tutorial). Every step is a tab route.
-      if (isTabPath(stepDef.route)) goTab(stepDef.route);
-      else router.push(stepDef.route as never);
-    }
-
-    const targetId = stepDef.target;
-    if (!targetId) return;
-
-    // LATE HOLES, NEVER WRONG ONES. No validation of samples — the screen
-    // is simply given a fixed settle window after step entry (longer when
-    // the step navigated), during which the scrim renders solid with no
-    // hole. At the deadline the freshest post-entry rect wins; if none has
-    // arrived yet, the first one after the deadline renders immediately.
-    // The registry cache is never consulted. After the first accepted rect,
-    // samples apply as they come (live scroll/layout tracking corrects any
-    // late shift).
-    let gotFresh = false;
-    let accepted = false;
-    let pendingRect: TargetRect | null = null;
-    let deadlinePassed = false;
-    const acceptRect = (rect: TargetRect) => {
-      accepted = true;
-      pendingRect = null;
-      setHoleWin(rect);
-      setDegraded(false);
-    };
-    const unsub = subscribeTourTarget(targetId, (rect) => {
-      if (!rect) {
-        // Target left the tree — drop the hole and wait out a fresh one.
-        accepted = false;
-        pendingRect = null;
-        setHoleWin(null);
-        return;
-      }
-      gotFresh = true;
-      if (accepted) {
-        setHoleWin(rect);
-        return;
-      }
-      if (deadlinePassed) {
-        acceptRect(rect);
-        return;
-      }
-      pendingRect = rect;
-    });
-    const settleTimer = setTimeout(
-      () => {
-        deadlinePassed = true;
-        if (pendingRect) acceptRect(pendingRect);
-        // The screen may have settled after the last sample arrived —
-        // measure once more at the deadline; the accepted-passthrough
-        // corrects within a frame if anything moved.
-        requestTourRemeasure(targetId);
-      },
-      navigated ? HOLE_SETTLE_ROUTED_MS : HOLE_SETTLE_MS,
-    );
-    // Layout may have shifted since the last onLayout (banner collapse,
-    // async content above the target) — ask the owning surface to re-measure
-    // now and again as entry navigation/transitions settle. Device layouts
-    // settle slower than web, hence the second, late retry.
-    requestTourRemeasure(targetId);
-    const remeasureTimer = setTimeout(() => requestTourRemeasure(targetId), 400);
-    // Mid retry pairs with the 400ms one so a post-transition rect gets its
-    // confirming twin quickly (accept at ~700ms instead of waiting out the
-    // stability window).
-    const remeasureTimerMid = setTimeout(() => requestTourRemeasure(targetId), 700);
-    const remeasureTimerLate = setTimeout(() => requestTourRemeasure(targetId), 1300);
-    // §2.6 — no FRESH measurement in 2s → drop the hole, keep the card,
-    // allow normal advance. Checks the fresh flag, not the cache: a stale
-    // cache entry must not keep a gated step armed with no visible hole.
-    // (A later registration un-degrades via the subscription.)
-    const timer = setTimeout(() => {
-      if (!gotFresh) setDegraded(true);
-    }, TOUR_TARGET_TIMEOUT_MS);
-
+  const idle = useRef(onSkip);
+  idle.current = onSkip;
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(body);
+    let t: ReturnType<typeof setTimeout> | null = null;
+    let live = true;
+    // With a screen reader on it stays until it's answered: reading the page takes longer.
+    void AccessibilityInfo.isScreenReaderEnabled()
+      .catch(() => false)
+      .then((reader) => {
+        if (live && !reader) t = setTimeout(() => idle.current('idle'), IDLE_MS);
+      });
     return () => {
-      unsub();
-      clearTimeout(settleTimer);
-      clearTimeout(timer);
-      clearTimeout(remeasureTimer);
-      clearTimeout(remeasureTimerMid);
-      clearTimeout(remeasureTimerLate);
+      live = false;
+      if (t) clearTimeout(t);
     };
-    // step identity is the real dependency; stepDef derives from it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, active]);
-
-  // ── §2.5 auto-scroll: rect off-screen or within 80pt of an edge ────────────
-  useEffect(() => {
-    if (!stepDef?.target || !hole || scrolledRef.current) return;
-    const offTop = hole.y < insets.top + TOUR_SCROLL_EDGE_PT;
-    const offBottom = hole.y + hole.height > screenH - TOUR_SCROLL_EDGE_PT;
-    const offScreen = hole.y + hole.height < 0 || hole.y > screenH;
-    // Tab-bar and corner targets live at fixed screen positions — "near the
-    // bottom edge" is their home, not a reason to scroll.
-    const scrollable = stepDef.target.startsWith('home:');
-    if (!scrollable) return;
-    if (offScreen || offTop || offBottom) {
-      scrolledRef.current = true;
-      requestTourScrollTo(stepDef.target);
-    }
-  }, [hole, stepDef, insets.top, screenH]);
-
-  // ── Gate + wheel events ─────────────────────────────────────────────────────
-  // A satisfied gate advances IMMEDIATELY — no stamp ceremony. The old 1.1s
-  // linger held the card (and the outgoing step's hole) on screen after the
-  // user had already done the thing.
-  useEffect(() => {
-    if (!stepDef) return;
-    const gate = stepDef.gate;
-    let satisfied = false;
-    return subscribeTourEvents((event, payload) => {
-      if (event === 'wheel:opened') setWheelUp(true);
-      if (event === 'wheel:closed') setWheelUp(false);
-      if (!gate || satisfied || degraded) return;
-      if (event !== gate.event) return;
-      if (gate.match && !gate.match(payload as never)) return;
-      satisfied = true;
-      haptic('success');
-      next();
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, degraded]);
-
-  if (!active || !stepDef) return null;
-
-  // ── Dock rule (§1.2) — declared per step; derived only as fallback ─────────
-  // Every targeted step carries dockOverride (target positions are known a
-  // priori), so the card paints at its final dock on the step's FIRST frame
-  // and never re-docks when the measured rect lands. The derived branch
-  // below remains for no-target and degraded renders.
-  const showHole = !!stepDef.target && !!hole && !degraded;
-  let pad = 8;
-  let dock: 'top' | 'bottom';
-  if (stepDef.dockOverride) {
-    dock = stepDef.dockOverride;
-  } else if (!showHole) {
-    dock = 'bottom';
-  } else {
-    const crowdTop = hole!.y < CROWD_EDGE_PT;
-    const crowdBottom = hole!.y + hole!.height > screenH - CROWD_EDGE_PT;
-    if (crowdTop && crowdBottom) {
-      dock = 'bottom';
-      pad = 4;
-    } else {
-      const holeCenterY = hole!.y + hole!.height / 2;
-      dock = holeCenterY > screenH / 2 ? 'top' : 'bottom';
-    }
-  }
-
-  // Arm aim: from the card's jar toward the hole (stage 6 wiring).
-  const cornerStep = stepDef.target === 'mascot:corner';
-  let pointAt: { x: number; y: number } | null = null;
-  if (showHole && !cornerStep) {
-    const jarX = 16 + 26;
-    const jarY = dock === 'top' ? insets.top + 110 : screenH - Math.max(insets.bottom, 10) - 120;
-    const dx = hole!.x + hole!.width / 2 - jarX;
-    const dy = hole!.y + hole!.height / 2 - jarY;
-    const mag = Math.hypot(dx, dy) || 1;
-    pointAt = { x: dx / mag, y: dy / mag };
-  }
-
-  const gated = !!stepDef.gate && !degraded;
-  // Wheel-gate steps (none in the 3-step tour; kept for gates): the scrim must never block touches — not
-  // merely once the wheel opens. The gate needs a hold·drag·release starting
-  // on the real More button; any pre-open blocker (worst case: the
-  // full-screen one while tab:more hasn't registered) deadlocks the step.
-  const wheelGateStep = stepDef.gate?.event === 'wheel:released';
+  }, [body]);
 
   return (
-    <View
-      ref={rootRef}
-      onLayout={measureOrigin}
-      collapsable={false}
-      style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 1000 }}
-      pointerEvents="box-none"
-    >
-      <TourScrim
-        hole={showHole ? hole : null}
-        // A target that reports its own corner (the lit card) gets a hole of the same shape: its
-        // radius plus the padding, so the cut stays concentric with the card.
-        holeRadius={showHole && hole?.radius != null ? hole.radius + pad : (stepDef.holeRadius ?? 14)}
-        pad={pad}
-        suppressed={wheelUp}
-        blockTouches={!wheelGateStep}
-        onSeated={() => haptic('tick')}
-        width={screenW}
-        height={screenH}
-      />
-      <TourCard
-        // No key: the card's own [dock] effect re-runs the extrude animation
-        // on dock flips. Re-keying remounted the whole card per flip — more
-        // removed subtrees for new-arch to reparent into ghost buttons (see
-        // the content note in TourCard).
-        dock={dock}
-        stepIndex={step - 1}
-        stepCount={TOUR_STEP_COUNT}
-        body={confirming ? 'End the tour here? You can retake it anytime from Settings.' : stepDef.body}
-        pose={confirming ? 'worried' : stepDef.pose}
-        pointAt={pointAt}
-        gated={gated}
-        hint={stepDef.gate?.hint ?? null}
-        hideMascot={cornerStep && !confirming}
-        confirming={confirming}
-        onConfirmEnd={skip}
-        onCancelEnd={() => setConfirming(false)}
-        onNext={() => {
-          haptic('light');
-          next();
-        }}
-        onSkipStep={() => {
-          haptic('light');
-          skipStep();
-        }}
-        onSkipTour={() => {
-          haptic('light');
-          setConfirming(true);
-        }}
-      />
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+      <Ring step={step} />
+      <Animated.View
+        style={[
+          {
+            // Over Home's logo row, so the headline, the Hand and Next up all stay in view.
+            position: 'absolute', left: SPACE.lg, right: SPACE.lg, top: insets.top + SPACE.xs,
+            minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm,
+            paddingLeft: SPACE.lg, paddingRight: SPACE.xs, paddingVertical: SPACE.sm,
+            backgroundColor: colors.cardHi, borderWidth: 1, borderColor: colors.borderHi, borderRadius: RADIUS.lg,
+          },
+          style,
+        ]}
+      >
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ flex: 1, fontSize: SIZE.md, fontFamily: fonts.bold, color: colors.ink }}>{body}</Text>
+        <Btn kind="primary" size="sm" lines={1} label={step === TOUR_STEP_COUNT ? 'Done' : 'Next'} onPress={onNext} />
+        <Pressable
+          onPress={() => {
+            haptic('light');
+            onSkip('close');
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Close the tour"
+          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name="x" size={16} color={colors.mutedHi} strokeWidth={2.4} />
+        </Pressable>
+      </Animated.View>
     </View>
   );
 }
 
-// Dev-only escape hatch used by the test harness: clears a stuck target so
-// degraded-path behaviour can be exercised deliberately.
-export function __clearTourTargetForTest(id: Parameters<typeof registerTourTarget>[0]) {
-  if (__DEV__) registerTourTarget(id, null);
+/** A thin accent ring round what the note is about. It only draws: taps go through to the thing itself. */
+function Ring({ step }: { step: number }) {
+  const { colors } = useTheme();
+  const { targets, radius } = TOUR_STEPS[step - 1];
+  const root = useRef<View>(null);
+  const { width: winW } = useWindowDimensions();
+  const [rect, setRect] = useState<TargetRect | null>(null);
+  const shown = useSharedValue(0);
+
+  useEffect(() => {
+    let still: ReturnType<typeof setTimeout> | null = null;
+    const place = () => {
+      const at = targets.map(getTourTarget).find(Boolean);
+      // Android's window can start below the status bar: this layer measures itself the same way.
+      if (at) root.current?.measureInWindow((x, y) => {
+        setRect({ ...at, x: at.x - (x || 0), y: at.y - (y || 0) });
+        shown.value = withTiming(1, { duration: MOTION.duration.base });
+      });
+    };
+    const moved = () => {
+      shown.value = withTiming(0, { duration: MOTION.duration.fast });
+      if (still) clearTimeout(still);
+      still = setTimeout(place, STILL_MS);
+    };
+    moved();
+    const unsub = subscribeTourTargets(moved);
+    // Measured now, and again as the screen settles.
+    const asks = [0, 450, 1300].map((ms) => setTimeout(() => targets.forEach(requestTourRemeasure), ms));
+    return () => {
+      unsub();
+      asks.forEach(clearTimeout);
+      if (still) clearTimeout(still);
+    };
+  }, [targets, shown]);
+
+  const style = useAnimatedStyle(() => ({ opacity: shown.value }));
+  // Kuma stands at the screen's edge: the ring stays on the screen.
+  const left = rect ? Math.max(2, rect.x - RING_PAD) : 0;
+  const right = rect ? Math.min(winW - 2, rect.x + rect.width + RING_PAD) : 0;
+  return (
+    <View ref={root} collapsable={false} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+      {rect && (
+        <Animated.View
+          style={[
+            {
+              position: 'absolute', left, top: rect.y - RING_PAD, width: right - left, height: rect.height + 2 * RING_PAD,
+              borderRadius: radius, borderWidth: 2, borderColor: colors.em,
+            },
+            style,
+          ]}
+        />
+      )}
+    </View>
+  );
 }

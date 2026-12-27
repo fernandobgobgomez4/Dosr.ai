@@ -20,6 +20,7 @@ import { SheetGrip, SheetRoot, SheetScroll, useSheetDrag } from '../SheetDrag';
 import { KeyboardRoom, SheetKeyboard } from '../SheetKeyboard';
 import { LiteSheet } from '../home/LiteSheet';
 import { useTheme } from '../../lib/ThemeContext';
+import { useLogOpened } from '../../lib/analytics';
 import { Btn, useOnAccent } from '../nutrition/kit';
 import { CARD_DEPTH } from '../../lib/depth';
 import { haptic } from '../../lib/haptics';
@@ -380,6 +381,7 @@ export function LogLiftSheet({
   // Home's played card, drawn lifted over the shade (compact only).
   above?: React.ReactNode;
 }) {
+  useLogOpened('lift', !initial);
   const { colors } = useTheme();
   const onAccent = useOnAccent(); // ink on accent fills: white on Crimson (C2 #8)
   const { weights, setWeights } = useBodyLogs();

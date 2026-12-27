@@ -14,12 +14,11 @@
 //
 // The lit card (first week, his 11-28 brief): one card is raised, ringed in its own colour and
 // tagged ("LOG THIS", then "NEXT UP"); the others can step back to half strength. All four always
-// show. The tour's first step spotlights it (tour target 'home:lit': the card, its tag, the raise;
-// with nothing lit, the whole hand).
+// show. With nothing lit, the tour rings the whole hand ('home:hand').
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { QuadAway, quadKey } from './quadMotion';
-import { KUMA_IN_MS, KumaHead, kumaRoom, useKumaLean } from './KumaLean';
+import { EDGE as KUMA_EDGE, KUMA_IN_MS, KumaHead, TALL_MAX as KUMA_TALL, kumaRoom, useKumaLean } from './KumaLean';
 import { sprung } from '../../lib/motionAnims';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -43,7 +42,7 @@ import { ArtBottle, ArtPlate } from '../parts/PartArt';
 import { DropFace, DropFaceLive, PlateFace, type Behind, type Plate } from './HandFaces';
 import { PourCount } from '../water/pour';
 import { fonts, mixColor, partColors, partFill, RADIUS, SIZE, SPACE, TEXT_SCALE_CAP, type AccentKey, onPartInk } from '../../lib/theme';
-import { registerTourTarget, type TargetRect } from '../../lib/tourTargets';
+import { registerTourTarget } from '../../lib/tourTargets';
 import { haptic } from '../../lib/haptics';
 import { useCalmMotion } from '../../lib/useCalmMotion';
 import { localDateStr } from '../../lib/dates';
@@ -119,39 +118,11 @@ const PRESS_DIP = 2;
 const PRESS_SHADE = 0.18;
 const LIT_SCALE = 1.12;
 const LIVE_INK = '#fff'; // on-fill: the LIVE badge's words, on its colour
-// Own geometry: the tag is a fixed-height pill so the tour hole can wrap it exactly.
+// Own geometry: the tag is a fixed-height pill so the headroom above the row is known.
 const TAG_H = 20;
 const TAG_GAP = SPACE.xs;
 /** Headroom above the row while a card is lit: the raise, the scale and the tag. */
 const LIT_HEADROOM = SPACE.xl + SPACE.lg;
-
-/**
- * The lit card's whole footprint on screen (card + tag, after the raise, scale and tilt), from
- * the card's untransformed spot in the row. The tour cuts its hole around this rect, so the hole
- * never misses the tag. `radius` is the card's corner after the scale.
- */
-function litFootprint(left: number, top: number, w: number, h: number, tilt: number, tagW: number, radius: number): TargetRect {
-  const th = ((tilt / 2) * Math.PI) / 180;
-  const cos = Math.cos(th);
-  const sin = Math.sin(th);
-  const half = Math.max(w, tagW) / 2;
-  const topY = -h / 2 - TAG_H - TAG_GAP;
-  const pts = [[-half, topY], [half, topY], [half, h / 2], [-half, h / 2]].map(([px, py]) => [
-    LIT_SCALE * (px * cos - py * sin),
-    LIT_SCALE * (px * sin + py * cos),
-  ]);
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
-  const cx = left + w / 2;
-  const cy = top + h / 2 - LIT_RAISE;
-  return {
-    x: cx + Math.min(...xs),
-    y: cy + Math.min(...ys),
-    width: Math.max(...xs) - Math.min(...xs),
-    height: Math.max(...ys) - Math.min(...ys),
-    radius: Math.round(radius * LIT_SCALE),
-  };
-}
 
 /** Part colours (11-10, colour lab Rule 1): dose = the user's accent; lift, food and water keep
     one colour on every screen (lib/theme.ts partColors), stepping aside to Violet when the accent takes theirs. */
@@ -237,7 +208,6 @@ type CardProps = {
   still: boolean;
   /** Onboarding's questions (C197): already dealt, plain labels, the answer on the card. */
   intro: boolean;
-  onTagWidth?: (w: number) => void;
   /** The same drawing, flying (QuadCard): only its edges and tint, or only what's printed on it. No moves of its own. */
   flat?: 'edge' | 'print';
   /** The flying one is lit. */
@@ -260,7 +230,7 @@ export function fromCard(key: HandKey, then: () => void) {
   else then();
 }
 
-function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, intro, onTagWidth, tagEdge, flat, litLook, dealt, big = 1 }: CardProps) {
+function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, intro, tagEdge, flat, litLook, dealt, big = 1 }: CardProps) {
   /** Every size below is the resting card's own, times `big`: the flying copy is drawn larger, so growing hardly stretches it. */
   const u = (n: number) => n * big;
   const w0 = w / big;
@@ -583,7 +553,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
       )}
       {tagText.current ? (
         <Animated.View pointerEvents="none" style={[styles.tagWrap, tagEdge === 'left' ? { left: 0, alignItems: 'flex-start' } : tagEdge === 'right' ? { right: 0, alignItems: 'flex-end' } : null, { top: -(TAG_H + TAG_GAP) }, tagStyle]}>
-          <View onLayout={(e) => onTagWidth?.(e.nativeEvent.layout.width)} style={[styles.tag, { backgroundColor: partFill(color) }]}>
+          <View style={[styles.tag, { backgroundColor: partFill(color) }]}>
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={[styles.tagText, { color: onPartColor(partFill(color)) }]}>
               {tagText.current}
             </Text>
@@ -628,7 +598,7 @@ type TodayHandProps = {
   grid?: boolean;
   /** A page's own card: as wide as the room it's given. */
   big?: boolean;
-  /** Home hands this in to re-measure the tour's 'home:lit' hole on scroll and per step. */
+  /** Home hands this in to re-measure the tour's targets here on scroll and per step. */
   litMeasure?: React.MutableRefObject<(() => void) | null>;
   /** Kuma, standing by this card (12-26). `happy`: he just saw you log. */
   kuma?: { key: HandKey; happy: boolean; happyN: number; /** A welcome gift waits: his label says so. */ gift: boolean; onPress: (rect: CardRect) => void } | null;
@@ -710,68 +680,49 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
   const litIndex = lit ? cards.findIndex((p) => p.key === lit.key) : -1;
   // Two by two, a lit card in the bottom row needs room for its tag, clear of the label on the card above.
   const rowGap = grid && litIndex >= 2 ? gap + SPACE.xl : gap;
-  const litTilt = litIndex >= 0 ? tilts[litIndex] : 0;
   const padTop = litIndex >= 0 ? LIT_HEADROOM : SPACE.lg;
 
-  // Tour target 'home:lit'. The row is measured (it never moves with the cards' own animation);
-  // the lit card's spot in it and its raise / scale / tilt are this file's own layout, so the
-  // hole is the card's settled footprint even while it is still dealing in.
+  // What the tour's ring can go round (two by two only): Kuma beside his card, and the whole block when no
+  // card is lit (after week 1, "Retake tutorial"). A lit card is its own pointer. The row is measured, so
+  // the rects are right even while the cards are still dealing in.
   const rowRef = useRef<View>(null);
-  const tagW = useRef(0);
-  const measureLit = useCallback(() => {
+  const kumaRing = kumaIn ? kumaCell : -1;
+  const measureTour = useCallback(() => {
     const row = rowRef.current;
     if (!w || !row || !n) {
-      registerTourTarget('home:lit', null);
+      registerTourTarget('home:hand', null);
+      registerTourTarget('home:kuma', null);
       return;
     }
     row.measureInWindow((x, y, rw) => {
-      if (grid) {
-        // Two by two: the hole is that card's own cell, or the whole block when nothing is lit.
-        const cols = Math.min(2, n);
-        const rows = Math.ceil(n / 2);
-        const gridW = cols * w + (cols - 1) * gap;
-        if (litIndex < 0) {
-          registerTourTarget('home:lit', { x: x + (rw - gridW) / 2 - SPACE.sm, y: y + padTop - SPACE.sm, width: gridW + 2 * SPACE.sm, height: rows * h + (rows - 1) * rowGap + 2 * SPACE.sm, radius: RADIUS.lg });
-          return;
-        }
-        const row0 = Math.floor(litIndex / 2);
-        const alone = n % 2 === 1 && litIndex === n - 1;
-        const cx = alone ? x + (rw - w) / 2 : x + (rw - gridW) / 2 + (litIndex % 2) * (w + gap);
-        registerTourTarget('home:lit', litFootprint(cx, y + padTop + row0 * (h + rowGap), w, h, 0, tagW.current, Math.max(8, Math.round(w * 0.12))));
-        return;
-      }
-      const total = n * w + (n - 1) * gap;
-      if (litIndex < 0) {
-        // Nothing lit (after week 1, "Retake tutorial"): the hole wraps the whole hand. The fan
-        // tilts and drops the outer cards a little, so the rect takes the tallest tilt's drop.
-        const drop = Math.max(...tilts.map((t) => Math.abs(t))) * 1.4;
-        registerTourTarget('home:lit', { x: x + (rw - total) / 2 - SPACE.xs, y: y + padTop - SPACE.xs, width: total + SPACE.sm, height: h + drop + SPACE.sm, radius: RADIUS.md });
-        return;
-      }
-      const left = x + (rw - total) / 2 + litIndex * (w + gap);
-      registerTourTarget('home:lit', litFootprint(left, y + padTop, w, h, litTilt, tagW.current, Math.max(8, Math.round(w * 0.12))));
+      const cols = Math.min(2, n);
+      const rows = Math.ceil(n / 2);
+      const gridW = cols * w + (cols - 1) * gap;
+      const left = x + (rw - gridW) / 2;
+      registerTourTarget('home:hand', litIndex >= 0 ? null : { x: left, y: y + padTop, width: gridW, height: rows * h + (rows - 1) * rowGap });
+      if (kumaRing < 0) return registerTourTarget('home:kuma', null);
+      const right = kumaRing % 2 === 1;
+      const top = y + padTop + Math.floor(kumaRing / 2) * (h + rowGap);
+      // The strip between the card and the screen's edge, about as tall as he stands in it.
+      const edge = right ? left + gridW : left;
+      const room = left - KUMA_EDGE;
+      const tall = Math.min(h * KUMA_TALL, room * 1.4);
+      registerTourTarget('home:kuma', { x: right ? edge : edge - room, y: top + h - tall, width: room, height: tall });
     });
-  }, [litIndex, litTilt, w, h, n, padTop, tilts, grid, gap, rowGap]);
+  }, [litIndex, w, h, n, padTop, gap, rowGap, kumaRing]);
   useEffect(() => {
     if (!litMeasure) return;
-    litMeasure.current = measureLit;
-    measureLit();
-  }, [litMeasure, measureLit]);
+    litMeasure.current = measureTour;
+    measureTour();
+  }, [litMeasure, measureTour]);
   useEffect(() => {
     if (!litMeasure) return;
     return () => {
       litMeasure.current = null;
-      registerTourTarget('home:lit', null);
+      registerTourTarget('home:hand', null);
+      registerTourTarget('home:kuma', null);
     };
   }, [litMeasure]);
-  const onTagWidth = useCallback(
-    (tw: number) => {
-      if (Math.abs(tw - tagW.current) < 0.5) return;
-      tagW.current = tw;
-      if (litMeasure) measureLit();
-    },
-    [litMeasure, measureLit],
-  );
 
   // A card's own cell, and the top of the block: the open card starts there, whichever one was tapped.
   const cellRect = (rect: CardRect, i: number): CardRect => (grid ? { ...rect, grid, c: i % 2, r: Math.floor(i / 2), top: rect.y - Math.floor(i / 2) * (h + rowGap) } : rect);
@@ -782,7 +733,7 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
       <View
         ref={rowRef}
         collapsable={false}
-        onLayout={litMeasure ? measureLit : undefined}
+        onLayout={litMeasure ? measureTour : undefined}
         style={{ flexDirection: 'row', justifyContent: 'center', gap, paddingTop: padTop, paddingBottom: SPACE.sm, minHeight: h + 20, ...(grid ? { flexWrap: 'wrap', rowGap } : null) }}
       >
         {w > 0 &&
@@ -809,7 +760,6 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
                 still={still || intro}
                 intro={intro}
                 dealt={dealt}
-                onTagWidth={i === litIndex ? onTagWidth : undefined}
                 tagEdge={grid ? undefined : i === 0 ? 'left' : i === cards.length - 1 ? 'right' : undefined}
               />
             );

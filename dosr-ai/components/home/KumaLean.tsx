@@ -33,9 +33,9 @@ type Look = keyof typeof LOOKS;
 const AT: Record<HandKey, Look[]> = { dose: ['proud', 'a', 'shrug'], lift: ['b', 'proud', 'a'], food: ['eat', 'belly', 'a'], water: ['sip', 'a', 'belly'] };
 const suitPose = (art: number): Pose => ({ art, ar: 333 / 400, flip: true, hide: 0.16 });
 /** At most this much of the card's height, however wide the phone. */
-const TALL_MAX = 0.5;
+export const TALL_MAX = 0.5;
 /** Clear of the screen's edge. */
-const EDGE = 3;
+export const EDGE = 3;
 /** The floor he stands on, up from the card's bottom edge: its corner is round there. */
 const FLOOR = 8;
 /** Two hops out, and back behind the card. */

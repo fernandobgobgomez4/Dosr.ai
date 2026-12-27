@@ -10,11 +10,13 @@ import { DropFaceLive } from '../HandFaces';
 import { WaterOther } from './WaterOther';
 import { A } from '../../nutrition/kit';
 import { haptic } from '../../../lib/haptics';
+import { useLogOpened } from '../../../lib/analytics';
 import { fonts, SIZE, SPACE, TEXT_SCALE_CAP } from '../../../lib/theme';
 import { toUnit, useWater } from '../../../lib/water';
 
 /** `pour` is Home's (the played J card above the sheet fills from the same level). */
 export function WaterLite({ onClose, above, pour }: { onClose: () => void; above?: React.ReactNode; pour: Pour }) {
+  useLogOpened('water');
   const w = useWater();
   const u = w.plan.units;
   const here = useDrinksHere(w.log, w.remove, w.entries);

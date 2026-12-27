@@ -1,52 +1,23 @@
-// lib/tourFlags.ts — passive tour state for components that must react to the
-// tour without importing the overlay (which would cycle: TourOverlay →
-// TourCard → Mascot → TourOverlay).
-//
-// TourOverlay is the only writer. Consumers:
-//   - Mascot.tsx: hides MascotCorner while the tour runs — EXCEPT on the
-//     corner-mascot step, where the corner is the hole's subject and the
-//     card hides its own jar instead (spec §2.1: one mascot on screen, ever)
-//   - app/(tabs)/index.tsx: hides the Home empty-state mascot during the
-//     tour (same rule) and gates scroll re-measures
-//   - app/(tabs)/library.tsx: gates scroll re-measures + the row-tap emit
-
+// lib/tourFlags.ts: is the tour's note on screen? For the surfaces that wait for it (Pro offers, the
+// reminder ask, first-open tips) without importing the tour itself. components/TourOverlay.tsx is the only writer.
 import { useSyncExternalStore } from 'react';
 
-export type TourFlags = {
-  /** A tour is running (any step). */
-  active: boolean;
-  /** The current step teaches the corner mascot — corner shows, card jar hides. */
-  cornerStep: boolean;
-  /** The current step teaches the wheel without using it (suppressWheelNav): a wedge
-   *  release counts as the tap gate and must NOT navigate. TabBar reads
-   *  this synchronously in endWheel. */
-  suppressWheelNav: boolean;
-};
-
-let flags: TourFlags = { active: false, cornerStep: false, suppressWheelNav: false };
+let active = false;
 const listeners = new Set<() => void>();
 
-export function setTourFlags(next: Partial<TourFlags>): void {
-  const merged = { ...flags, ...next };
-  if (
-    merged.active === flags.active &&
-    merged.cornerStep === flags.cornerStep &&
-    merged.suppressWheelNav === flags.suppressWheelNav
-  )
-    return;
-  flags = merged;
+export function setTouring(next: boolean): void {
+  if (next === active) return;
+  active = next;
   for (const l of [...listeners]) l();
 }
 
-export function getTourFlags(): TourFlags {
-  return flags;
-}
+export const isTouring = (): boolean => active;
 
 function subscribe(cb: () => void): () => void {
   listeners.add(cb);
-  return () => listeners.delete(cb);
+  return () => {
+    listeners.delete(cb);
+  };
 }
 
-export function useTourFlags(): TourFlags {
-  return useSyncExternalStore(subscribe, getTourFlags, getTourFlags);
-}
+export const useTouring = (): boolean => useSyncExternalStore(subscribe, isTouring, isTouring);

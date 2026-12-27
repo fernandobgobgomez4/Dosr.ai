@@ -114,15 +114,21 @@ const CelebrationContext = createContext<CelebrationContextValue>({ celebrate: (
 /** Returns the `celebrate` function — call it with a CelebrationEvent. */
 export const useCelebrate = () => useContext(CelebrationContext).celebrate;
 
+/** A moment that waits for its button is on screen (the tour's note waits for it to go). */
+const CelebrationUpContext = createContext(false);
+export const useCelebrationUp = () => useContext(CelebrationUpContext);
+
 export function CelebrationProvider({ children }: { children: React.ReactNode }) {
   const { queue, celebrate, dismiss } = useCelebrationQueue();
   const value = useMemo(() => ({ celebrate }), [celebrate]);
   return (
     <CelebrationContext.Provider value={value}>
-      <View style={styles.root}>
-        {children}
-        <CelebrationToast queue={queue} dismiss={dismiss} />
-      </View>
+      <CelebrationUpContext.Provider value={queue.some((e) => e.level === 'modal')}>
+        <View style={styles.root}>
+          {children}
+          <CelebrationToast queue={queue} dismiss={dismiss} />
+        </View>
+      </CelebrationUpContext.Provider>
     </CelebrationContext.Provider>
   );
 }

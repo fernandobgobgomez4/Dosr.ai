@@ -26,7 +26,7 @@ import { useLiftSessions, useFoodLogs, useDoses, usePrefs } from '../lib/AppData
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
-import { isTourEventsActive } from '../lib/tourEvents';
+import { isTouring } from '../lib/tourFlags';
 import { useAutoPaywallBudget } from '../lib/autoPaywall';
 import { useProfile } from '../lib/profile';
 import { useStreak } from '../lib/useStreak';
@@ -100,7 +100,7 @@ export function WelcomeBack() {
   useEffect(() => {
     if (!due || covered || open) return;
     const t = setTimeout(() => {
-      if (isTourEventsActive()) return;
+      if (isTouring()) return;
       setSeenFor(info!.last);
       quietReviewThisSession();
       trackHabit('welcome_back', { away: info!.away, best: info!.best.len });

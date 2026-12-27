@@ -66,7 +66,7 @@ import { commaToDot, parseNum } from '../lib/numericField';
 
 import { AppTextInput, FocusBox } from './Input';
 import { Btn, inkOn, useOnAccent } from './nutrition/kit';
-import { useSheetView } from '../lib/analytics';
+import { useLogOpened, useSheetView } from '../lib/analytics';
 const UNITS = ['mcg', 'mg', 'g', 'IU', 'mL'];
 // iOS won't present a Modal while another is still dismissing (Home uses the same beat).
 const MODAL_HANDOFF_MS = 450;
@@ -160,6 +160,7 @@ function LogModalInner({
   above?: React.ReactNode;
 }) {
   useSheetView('log_dose');
+  useLogOpened('dose');
   const { colors } = useTheme();
   const onAccent = useOnAccent();
   const router = useRouter();

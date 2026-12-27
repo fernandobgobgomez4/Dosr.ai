@@ -30,13 +30,8 @@ import { fonts, RADIUS, SIZE, SPACE, TYPE, TEXT_SCALE_CAP } from '../../lib/them
 import { Backdrop } from '../../components/Backdrop';
 import { KUMA_LANE, reactionSteps, usePanda } from '../../components/Panda';
 import { kumaScrolled } from '../../lib/kumaTuck';
-import { isTourEventsActive } from '../../lib/tourEvents';
-import {
-  getTourTarget,
-  registerTourRemeasureHandler,
-  registerTourScrollHandler,
-} from '../../lib/tourTargets';
-import { useTourFlags } from '../../lib/tourFlags';
+import { registerTourRemeasureHandler } from '../../lib/tourTargets';
+import { useTouring } from '../../lib/tourFlags';
 import { useTour } from '../../components/TourOverlay';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { setSheetComing, useSheetComing } from '../../lib/sheetComing';
@@ -61,7 +56,7 @@ import { GuideLesson, GuideRecap } from '../../components/home/FirstWeekGuide';
 import { BUNDLED_LESSONS } from '../../lib/learn/content';
 import { useReviewPrompt } from '../../lib/reviewPrompt';
 import { LogModal, type LogModalPrefill } from '../../components/LogModal';
-import { useCelebrate } from '../../components/Celebration';
+import { useCelebrate, useCelebrationUp } from '../../components/Celebration';
 import { useProfile } from '../../lib/profile';
 import * as Notifications from 'expo-notifications';
 import { VIAL_ID_PREFIX, useVials } from '../../lib/useVials';
@@ -98,7 +93,7 @@ import { timeLabel, useNutrition, mealLogged } from '../../lib/nutritionPlan';
 import { planNext } from '../../lib/nextLift';
 import { LIFT_EXERCISES } from '../../lib/lifts';
 import { HowOftenSheet, firstUnscheduled, freqId, withFreq } from '../../components/stacks/HowOften';
-import { track } from '../../lib/analytics';
+import { logOpenedFromHand, track } from '../../lib/analytics';
 import { Btn, inkOn } from '../../components/nutrition/kit';
 import { usualFor, usualMissing } from '../../lib/usuals';
 import { undoable } from '../../lib/dialogs';
@@ -141,35 +136,20 @@ export default function HomeScreen() {
   const kumaOpen = useRef(false);
   const showFirstDosePaywall = useFirstDosePaywall();
   const celebrate = useCelebrate();
-  const { active: tutorialActive } = useTourFlags();
+  const touring = useTouring();
 
   const [showStreakDetail, setShowStreakDetail] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const [logPrefill, setLogPrefill] = useState<LogModalPrefill>(null);
 
   // ── Tour target wiring ─────────────────────────────────────────────────────
-  // Home's one tour target is the Hand ('home:lit'), which measures itself in TodayHand; Home
-  // only asks it to (on layout, on scroll while the tour runs, per step).
+  // The Hand and Kuma beside it measure themselves in TodayHand; Home only asks them to (on layout,
+  // on scroll while the tour runs, per step).
   const scrollRef = useRef<ScrollView>(null);
-  const scrollYRef = useRef(0);
   const litMeasureRef = useRef<(() => void) | null>(null);
 
   const measureTargets = useCallback(() => {
     litMeasureRef.current?.();
-  }, []);
-
-  // Auto-scroll: the tour asks Home to bring a target into view; the scroll
-  // fires onScroll, which re-measures, which updates the halo.
-  useEffect(() => {
-    registerTourScrollHandler('home', (id) => {
-      const rect = getTourTarget(id);
-      if (!rect || !scrollRef.current) return;
-      scrollRef.current.scrollTo({
-        y: Math.max(0, scrollYRef.current + rect.y - 140),
-        animated: true,
-      });
-    });
-    return () => registerTourScrollHandler('home', null);
   }, []);
 
   // Layout shifts (banner collapse, async sections) stale window rects
@@ -210,8 +190,6 @@ export default function HomeScreen() {
   const pendingScheduled = scheduled.filter((s) => (loggedTodayCount.get(normName(s.compound)) ?? 0) < (s.perDay ?? 1));
 
   const openLog = (prefill: LogModalPrefill = null, tapped = false) => {
-    // Tour non-goal: the tour never creates data, so nothing opens Log Dose while it runs.
-    if (isTourEventsActive()) return;
     const open = () => {
       setKumaRect(null);
       setLogPrefill(prefill);
@@ -452,8 +430,6 @@ export default function HomeScreen() {
   // "Log it" on the reminder: save the next dose without the sheet. The saved dose, or false when
   // quickDose has nothing to save, and the caller opens Log Dose instead.
   const quickLog = (hold = false) => {
-    // The tour never creates data (same rule as openLog).
-    if (isTourEventsActive()) return false;
     const q = quickDose();
     if (!q) return false;
     const { fromVial, ...dose } = q;
@@ -616,14 +592,14 @@ export default function HomeScreen() {
   const endPlay = () => quadClose(endNow);
   /** Any other way in (Next up, a reminder, Fuel's card): the same card opens, from its own place in the Hand. */
   const playFrom = (key: HandKey) => {
-    if (isTourEventsActive()) return;
     quadFlush();
-    fromCard(key, () => play(key));
+    fromCard(key, () => play(key, false));
   };
-  const play = (key: HandKey) => {
+  /** `tapped` = the card itself, not something that opens it for you: log_opened's source. */
+  const play = (key: HandKey, tapped = true) => {
+    if (tapped) logOpenedFromHand();
     setKumaRect(null); // one card at a time
     if (key === 'dose') {
-      // openLog handles the tour's tap gate (and opens nothing while it runs).
       // Nothing due and nothing logged yet (onboarding's stack may have no schedule): open on the
       // stack's first compound, never with an amount we didn't get from them.
       const stackFirst = (protocols || []).flatMap((pr) => pr.items || [])[0];
@@ -637,7 +613,6 @@ export default function HomeScreen() {
       );
       return;
     }
-    if (isTourEventsActive()) return;
     setPlaying(key);
   };
   const doneN = scheduled.length - pendingScheduled.length;
@@ -900,7 +875,7 @@ export default function HomeScreen() {
   const once = () => {
     if (Date.now() - oneTapAt.current < 1500) return false;
     oneTapAt.current = Date.now();
-    return !isTourEventsActive();
+    return true;
   };
   const ago = (d: string) => {
     const days = Math.round((parseLocalDate(todayStr).getTime() - parseLocalDate(d).getTime()) / 86400000);
@@ -967,7 +942,6 @@ export default function HomeScreen() {
           if (!row) return playFrom('lift');
           setLiftSessions((prev) => [...prev, row].sort((a, b) => a.date.localeCompare(b.date)));
           flushPersistentWrites();
-          track('log_added', { kind: 'lift' });
           // One notice per tap: the Undo toast says what was logged.
           haptic('success');
           undoable({ label: `${planFirst.l} logged`, restore: () => setLiftSessions((prev) => prev.filter((x) => x.id !== row.id)) });
@@ -1015,7 +989,7 @@ export default function HomeScreen() {
   // pulls a new user away from it.
   const kumaFocused = useIsFocused();
   const kumaHold = inFirstWeek && !firstLogDone ? firstKey : null;
-  const canLean = profileReady && !gymToday.live && !tutorialActive && handParts.length > 1 && kumaRoom(winW, Math.min(132, Math.floor((winW - 2 * SPACE.lg - SPACE.lg) / 2)), SPACE.lg);
+  const canLean = profileReady && !gymToday.live && handParts.length > 1 && kumaRoom(winW, Math.min(132, Math.floor((winW - 2 * SPACE.lg - SPACE.lg) / 2)), SPACE.lg);
   const kumaKey = useKumaCard(handParts.map((p) => p.key), kumaHold, canLean && kumaFocused && !playing && !kumaRect && !showLog);
   const leans = canLean && !!kumaKey;
   const kumaGift = useKumaGift();
@@ -1085,11 +1059,9 @@ export default function HomeScreen() {
   const lit: HandLit | null =
     litKey && handParts.some((p) => p.key === litKey) ? { key: litKey, tag: firstLogDone ? 'NEXT UP' : 'LOG THIS', quietOthers: !firstLogDone } : null;
 
-  // The 3-step tour (his 11-28 call) starts by itself once: a first-week user on Home with nothing
-  // on top (no sheet, no Pro sheet, no workout) and their hand on screen. A beat later, so a sheet
-  // that's about to open (the first step's Log Dose) wins. A Pro sheet on its way holds it too
-  // (the first-dose sheet after its toast, the email-confirm onboarding sheet): no sheet ever
-  // opens over the tour, and the tour never starts under one.
+  // The tour (three small notes, components/TourOverlay) starts by itself once: a first-week user on Home
+  // with nothing on top (no sheet, no Pro sheet, no workout) and their hand on screen. A beat later, so
+  // whatever is about to open wins; a Pro sheet on its way holds it too. Opening anything puts it away.
   const sheetComing = useSheetComing();
   const { verifyPending: proAfterVerify, firstLogSince: proFirstLogSince, offer: offerPro } = useOnboardingPaywall();
   const pathname = usePathname();
@@ -1098,14 +1070,29 @@ export default function HomeScreen() {
   const homeClear =
     profileReady && pathname === '/' && !paywallVisible && !sheetComing && !proAfterVerify && !gymToday.live && !showLog && !playing && !kumaRect &&
     !bpOpen && !feelFor && !showStreakDetail;
-  const tourAutoStart = tour.autoStart;
+  const { autoStart: tourAutoStart, pause: tourPause, paused: tourPaused, step: tourStep } = tour;
   const hasLit = lit != null;
+  const celebrating = useCelebrationUp();
+  const tourClear = homeClear && !celebrating;
+  // The one Pro offer their first log earned goes first (below); the tour carries on after it.
+  const offerDue = proFirstLogSince > 0 && firstLogDone;
   useEffect(() => {
-    if (!inFirstWeek || !homeClear || !hasLit) return;
+    if (!tourClear || touring || offerDue || !(tourPaused || (inFirstWeek && hasLit))) return;
     // A first log already made (E3: on onboarding's Your plan) skips the step that asks for it.
     const t = setTimeout(() => tourAutoStart(firstLogDone), 1200);
     return () => clearTimeout(t);
-  }, [inFirstWeek, homeClear, hasLit, tourAutoStart, firstLogDone]);
+  }, [inFirstWeek, tourClear, touring, offerDue, tourPaused, hasLit, tourAutoStart, firstLogDone]);
+  // Settings' "Retake tutorial" starts it on the way to Home: it's only put away once Home has been clear.
+  const tourSeen = useRef(false);
+  const tourDid = showLog || playing ? 'log' as const : kumaRect ? 'kuma' as const : null;
+  useEffect(() => {
+    if (!touring) tourSeen.current = false;
+    else if (tourClear) tourSeen.current = true;
+    else if (tourSeen.current) tourPause(tourDid);
+  }, [touring, tourClear, tourDid, tourPause]);
+  useEffect(() => {
+    if (tourStep === 1) scrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, [tourStep]);
 
   // The Pro sheet after their first log (queue #49 B, his 12-03 pick). The dose and the first
   // meal / workout open it themselves at their own beat (useFirstDosePaywall, MilestoneMoments).
@@ -1119,12 +1106,12 @@ export default function HomeScreen() {
   const gymBusy = useGymBusy(); // a workout or its summary still up (rule 12)
   const updateUp = useUpdateCardUp(); // the store-update sheet slides up on launch too
   useEffect(() => {
-    if (!proFirstLogSince || !homeClear || gymBusy || updateUp || tutorialActive || !entitlementsKnown) return;
+    if (!proFirstLogSince || !homeClear || gymBusy || updateUp || touring || !entitlementsKnown) return;
     const placement = proFirstLogged ? 'after_first_log' : Date.now() - proFirstLogSince > FIRST_LOG_WAIT_MS ? 'no_log_48h' : null;
     if (!placement) return;
     const t = setTimeout(() => offerPro(0, placement), PRO_AFTER_LOG_MS);
     return () => clearTimeout(t);
-  }, [proFirstLogSince, proFirstLogged, homeClear, gymBusy, updateUp, tutorialActive, entitlementsKnown, offerPro]);
+  }, [proFirstLogSince, proFirstLogged, homeClear, gymBusy, updateUp, touring, entitlementsKnown, offerPro]);
 
   // Targets move as the cards fill in; re-measure when the data behind them changes.
   useEffect(() => {
@@ -1143,11 +1130,10 @@ export default function HomeScreen() {
         // A card is open over it: a screen reader stays in the card.
         importantForAccessibility={playing || kumaRect ? 'no-hide-descendants' : 'auto'}
         accessibilityElementsHidden={!!playing || !!kumaRect}
-        onScroll={(e: { nativeEvent: { contentOffset: { y: number } } }) => {
-          scrollYRef.current = e.nativeEvent.contentOffset.y;
+        onScroll={() => {
           // Window-space rects go stale as the list scrolls; keep them fresh
           // while the tour runs. Zero work for normal users.
-          if (tutorialActive) measureTargets();
+          if (touring) measureTargets();
           kumaScrolled(); // he tucks away while it scrolls (C175 A)
         }}
         scrollEventThrottle={48}
@@ -1198,14 +1184,14 @@ export default function HomeScreen() {
             quadFlush();
             const go = () => { setPlayRect({ key, rect }); then(); };
             const part = handParts.find((x) => x.key === key);
-            // Nothing opens during the tour, and a workout under way opens Gym Mode, not a card.
-            if (part && !isTourEventsActive() && !(key === 'lift' && gymToday.live)) quadTap(part, rect, go);
+            // A workout under way opens Gym Mode, not a card.
+            if (part && !(key === 'lift' && gymToday.live)) quadTap(part, rect, go);
             else go();
             return true;
           }}
           lit={lit}
           active={kumaRect ? 'kuma' : playing}
-          kuma={leans && kumaKey ? { key: kumaKey, gift: kumaGift, happy: !!reacting, happyN: panda?.playId ?? 0, onPress: (rect) => { if (isTourEventsActive()) return; if (quadFlush()) setKumaN((n) => n + 1); setKumaRect(rect); } } : null}
+          kuma={leans && kumaKey ? { key: kumaKey, gift: kumaGift, happy: !!reacting, happyN: panda?.playId ?? 0, onPress: (rect) => { if (quadFlush()) setKumaN((n) => n + 1); setKumaRect(rect); } } : null}
           litMeasure={litMeasureRef}
         />}
         <QuadFade>

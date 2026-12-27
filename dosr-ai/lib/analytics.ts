@@ -12,7 +12,6 @@ import { Platform } from 'react-native';
 import { useSegments } from 'expo-router';
 import PostHog from 'posthog-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useLiftSessions, useFoodLogs, useDoses, usePrefs } from './AppDataContext';
 
 const KEY = process.env.EXPO_PUBLIC_POSTHOG_KEY;
 const HOST = process.env.EXPO_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com';
@@ -117,7 +116,7 @@ type Events = {
   // How onboarding ended: the first-step card, Go to Home, or the food builder; skipped = header Skip used.
   onboarding_exit: { to: 'first_step' | 'home' | 'account'; skipped: boolean };
   // The first log on Your plan (E3, C133): its sheet opened, a log made, or Later tapped. card = the
-  // lead card (dose, lift, food, water). Water has no log_added kind, so this is its only signal.
+  // lead card (dose, lift, food, water).
   onboarding_first_log_opened: { card: 'dose' | 'lift' | 'food' | 'water' };
   onboarding_first_log: { card: 'dose' | 'lift' | 'food' | 'water' };
   onboarding_first_log_skipped: { card: 'dose' | 'lift' | 'food' | 'water' };
@@ -132,7 +131,18 @@ type Events = {
   // Account created / signed in (C4 #23): which screen, which way in, how it ended. No address, ever.
   auth: { screen: 'sign_up' | 'sign_in' | 'save_plan' | 'save_progress'; method: 'email' | 'apple' | 'google' | 'anonymous'; result: 'ok' | 'cancelled' | 'failed' };
   // source 'onboarding' = made from Your plan's first-log button (E3), so the funnel can see its lift.
-  log_added: { kind: 'dose' | 'lift' | 'meal'; source?: 'onboarding' };
+  // first (E6, 12-27) = this account's first log of any kind, sent once. A drink counts each time one is
+  // logged. Gym Mode sends one lift per set and one for the lift itself, so lifts read high: count people.
+  log_added: { kind: 'dose' | 'lift' | 'meal' | 'water'; source?: 'onboarding'; first?: true };
+  // A logger came up (E6, 12-27), so a log started and dropped can be told from one never tried. source =
+  // the route file pattern it opened on ('home', 'onboarding', 'more/food'), or 'hand' = a card tapped on
+  // Home. Not sent for editing an old log. Gym Mode has gym_mode { start }.
+  log_opened: { kind: 'dose' | 'food' | 'lift' | 'water'; source: string };
+  // The tour (E6, 12-27): started by itself or from Settings (coming back to it isn't a new start), read to
+  // the end, or stopped at a note: closed with its X, or left alone until it went by itself.
+  tour_started: { from: 'auto' | 'settings' };
+  tour_done: undefined;
+  tour_skipped: { step: number; how: 'close' | 'idle' };
   // Profile › Send feedback tapped (the mail app may or may not open).
   feedback_opened: undefined;
   // A coach reply reported (Apple 1.2 / Play AI content): the reply's id (a timestamp) + the reason. Never the text.
@@ -251,47 +261,55 @@ export function setCreatorProperty(code: string) {
 }
 
 // ── log_added ────────────────────────────────────────────────────────────────
-// Same rule as MilestoneMoments: every log id carries the moment it was made, so a log only
-// counts when it was made on this phone after launch settled. Logs pulled down from the
-// account (sign-in, coming back to the app) are history, not the user logging.
-const SETTLE_MS = 4000;
-const madeAt = (id: string | number) => Number(/\d{13}/.exec(String(id))?.[0] ?? 0);
-
 // Where the next logs come from, while a screen other than the app's own log buttons has a log sheet up
-// (onboarding's first log, E3). null = the usual places. The scan below reads it as the log lands.
+// (onboarding's first log, E3). null = the usual places. Read as each log lands.
 let logSource: 'onboarding' | null = null;
 export function setLogSource(s: 'onboarding' | null) {
   logSource = s;
 }
 
-export function useLogEvents() {
-  const { doses } = useDoses();
-  const { hydrated } = usePrefs();
-  const { nutritionLogs } = useFoodLogs();
-  const { liftSessions } = useLiftSessions();
-  const readyAt = useRef(0);
-  const sent = useRef(new Set<string>());
-  useEffect(() => {
-    if (!client) return;
-    const t = setTimeout(() => (readyAt.current = Date.now()), SETTLE_MS);
-    return () => clearTimeout(t);
-  }, []);
+// Has this account logged anything before? null = not known yet, and a first is never claimed on a guess.
+// lib/logEvents keeps it: from the account's own logs, and a flag so deleting a log can't make a second first.
+let loggedBefore: boolean | null = null;
+export function setLoggedBefore(v: boolean | null) {
+  loggedBefore = v;
+}
+export function trackLogAdded(kind: Events['log_added']['kind']) {
+  const first = loggedBefore === false;
+  loggedBefore = true;
+  track('log_added', { kind, ...(logSource ? { source: logSource } : null), ...(first ? { first } : null) });
+}
 
-  const scan = (kind: Events['log_added']['kind'], ids: (string | number)[]) => {
-    if (!client || !hydrated || !readyAt.current) return;
-    for (const id of ids) {
-      const key = `${kind}:${id}`;
-      if (sent.current.has(key) || madeAt(id) < readyAt.current) continue;
-      sent.current.add(key);
-      track('log_added', logSource ? { kind, source: logSource } : { kind });
-    }
+// ── log_opened (E6, 12-27) ───────────────────────────────────────────────────
+// The card tap and its sheet are two moments (the card is measured, then its sheet mounts), so the tap
+// leaves a note that the next logger to mount picks up. It goes stale: a tap can open Gym Mode instead.
+const HAND_MS = 1500;
+let handAt = 0;
+/** One of Home's cards was tapped. */
+export function logOpenedFromHand() {
+  handAt = Date.now();
+}
+// Loggers on screen by kind: one that opens inside another (One lift in the lift card) isn't a second open.
+const loggersUp = new Map<string, number>();
+/** Call at the top of a logger: it counts as opened when it mounts. `on` false = not a new log (an edit). */
+export function useLogOpened(kind: Events['log_opened']['kind'], on = true) {
+  const screen = screenFromSegments(useSegments());
+  const send = () => {
+    const source = Date.now() - handAt < HAND_MS ? 'hand' : screen;
+    handAt = 0;
+    track('log_opened', { kind, source });
   };
-  // Keyed on length: an edit never adds a log, and a delete needs no event.
-  /* eslint-disable react-hooks/exhaustive-deps */
-  useEffect(() => scan('dose', doses.map((d) => d.id)), [doses.length, hydrated]);
-  useEffect(() => scan('lift', liftSessions.map((s) => s.id)), [liftSessions.length, hydrated]);
-  useEffect(() => scan('meal', nutritionLogs.map((l) => l.id)), [nutritionLogs.length, hydrated]);
-  /* eslint-enable react-hooks/exhaustive-deps */
+  const opened = useRef(send);
+  opened.current = send;
+  useEffect(() => {
+    if (!on) return;
+    const up = loggersUp.get(kind) ?? 0;
+    loggersUp.set(kind, up + 1);
+    if (!up) opened.current();
+    return () => {
+      loggersUp.set(kind, (loggersUp.get(kind) ?? 1) - 1);
+    };
+  }, [kind, on]);
 }
 
 // ── Screen views (E6, 12-13) ────────────────────────────────────────────────
@@ -341,10 +359,4 @@ export function useSheetView(name: SheetScreen) {
       setTimeout(sendScreen, 0);
     };
   }, [name]);
-}
-
-/** Mounted once in the root layout, inside AppDataProvider. Renders nothing. */
-export function LogEvents() {
-  useLogEvents();
-  return null;
 }

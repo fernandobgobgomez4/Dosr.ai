@@ -38,10 +38,10 @@ import type { OutfitId } from '../lib/kuma';
 import { useTheme } from '../lib/ThemeContext';
 import { useAppData } from '../lib/AppDataContext';
 import { haptic } from '../lib/haptics';
-import { emitTourEvent, isTourEventsActive } from '../lib/tourEvents';
 import { registerTourRemeasureHandler, registerTourTarget } from '../lib/tourTargets';
 import { KUMA_ENTRANCE, setKumaCorner, takeKumaLanding } from '../lib/flood';
-import { useTourFlags } from '../lib/tourFlags';
+import { isTouring, useTouring } from '../lib/tourFlags';
+import { useTour } from './TourOverlay';
 import { SOCIAL_ENABLED } from '../lib/featureFlags';
 import { fonts, SPACE, TEXT_SCALE_CAP } from '../lib/theme';
 import { Icon } from './Icon';
@@ -360,7 +360,8 @@ export function MascotCorner() {
   const undoUp = useUndo() !== null;
   const router = useRouter();
   const pathname = usePathname();
-  const tour = useTourFlags();
+  const touring = useTouring();
+  const tour = useTour();
   const panda = usePanda();
   // The bubble fills the strip left of him, never wider than its old 240.
   const { width: windowW, height: windowH } = useWindowDimensions();
@@ -388,11 +389,11 @@ export function MascotCorner() {
   // step, where the corner is the hole's subject and the card jar hides.
   // On Home he leans out from behind the card to log next (components/home/KumaLean); the corner is his spot on
   // the other pages, on a phone too narrow for the lean, and for the tour's step about him.
-  const leans = onHome && kumaLeans && !(tour.active && tour.cornerStep);
+  const leans = onHome && kumaLeans;
   const hidden = leans ||
-    HIDDEN_ROUTES.includes(pathname) || CORNER_HIDDEN.includes(pathname) || hiddenByView || keyboard || (tour.active && !tour.cornerStep);
+    HIDDEN_ROUTES.includes(pathname) || CORNER_HIDDEN.includes(pathname) || hiddenByView || keyboard;
 
-  // Tour target (step 11). The corner is absolutely positioned and never
+  // The tour's ring goes round him. The corner is absolutely positioned and never
   // scrolls, so one measurement per layout is enough. All hooks sit above
   // the hidden-route early return (rules of hooks).
   const btnRef = useRef<View>(null);
@@ -441,7 +442,6 @@ export function MascotCorner() {
   // The same jobs a corner tap does, when his card on Home is what opened.
   const onCard = useRef(() => {});
   onCard.current = () => {
-    if (isTourEventsActive()) return;
     dismissBubble();
     if (!coachFound) setCoachFound(true);
     if (!giftWaiting) return;
@@ -455,13 +455,13 @@ export function MascotCorner() {
   }, []);
   const today = localDateStr();
   useEffect(() => {
-    if (!onHome || (hidden && !leans) || !coachFoundHydrated || !hintDayHydrated || coachFound || !firstWeek || (giftWaiting && !leans) || hintDay === today) return;
+    if (!onHome || (hidden && !leans) || !coachFoundHydrated || !hintDayHydrated || coachFound || !firstWeek || (giftWaiting && !leans) || hintDay === today || touring) return; // the tour's own note says it
     const t = setTimeout(() => {
       setHintDay(today);
       say(giftWaiting ? 'Tap me. I got you something.' : 'Tap me anytime. Ask me anything.');
     }, 6000);
     return () => clearTimeout(t);
-  }, [onHome, hidden, leans, coachFoundHydrated, hintDayHydrated, coachFound, firstWeek, giftWaiting, hintDay, today, setHintDay, say]);
+  }, [onHome, hidden, leans, coachFoundHydrated, hintDayHydrated, coachFound, firstWeek, giftWaiting, hintDay, today, touring, setHintDay, say]);
 
   // New in the vault (D11, 12-14; D11b: paid only): accounts that can wear them hear once, on Home, that Night Shift and Caped
   // Kuma are in; the next tap on him or the bubble opens the vault on them. Never on an open that has the
@@ -486,7 +486,7 @@ export function MascotCorner() {
   const graceNoteThisRun = graceActive(graceMark) && graceSeenAtLaunch.current?.seen === false;
   const newsDue =
     onHome && (!hidden || leans) && newsHydrated && !news.told && closetHydrated && closet.welcomed && !giftThisRun.current.gift &&
-    identified && proOpen && graceSeenHydrated && !graceNoteThisRun && !paywallVisible && !welcomeVisible && !gymBusy && !tour.active &&
+    identified && proOpen && graceSeenHydrated && !graceNoteThisRun && !paywallVisible && !welcomeVisible && !gymBusy && !touring &&
     // Every other launch notice waits for these too; and he never talks over his own line (an unlock).
     !liteOpen && !sheetComing && !updateUp && !sheet && !bubble && !hasAnnouncedOutfit();
   // proOpen = the vault's own Pro-outfit check: paid (kept, E2) or the free trial (borrowed, C33). Free
@@ -494,7 +494,7 @@ export function MascotCorner() {
   useEffect(() => {
     if (!newsDue) return;
     const t = setTimeout(() => {
-      if (isTourEventsActive()) return;
+      if (isTouring()) return;
       setNews((prev) => ({ ...prev, told: true }));
       announceOutfit(NEW_OUTFITS[0]);
       say(NEWS_LINE, { urgent: true, pose: 'proud', duration: 6000 });
@@ -522,13 +522,7 @@ export function MascotCorner() {
 
   const onTap = () => {
     haptic('light');
-    // Step 11's gate — any corner tap counts. Hard no-op outside the tour.
-    emitTourEvent('mascot:tapped');
     if (bubble) dismissBubble();
-    // While the tour runs, the tap's job is completing the gate; the tour
-    // owns navigation, so skip the Coach push (no sub-second screen flash,
-    // and the free tier's coach surface is never opened by the tour).
-    if (isTourEventsActive()) return;
     // The welcome gift, one time: he says it and puts the fit on, no sheet.
     if (gift) {
       welcome();
@@ -536,7 +530,7 @@ export function MascotCorner() {
       say(GIFT_LINE, { urgent: true, pose: 'proud', duration: 4500 });
       return;
     }
-    const openCoach = () => { setFocus(takeAnnouncedOutfit()); setSheet(true); };
+    const openCoach = () => { setFocus(takeAnnouncedOutfit()); setSheet(true); tour.pause('kuma'); };
     // Sulking on Home: the sheet opens at once, no shrug (his call 12-16, E28b). The old 900 ms shrug-first wait
     // read as a stutter, and a shrug under the rising sheet was only a sound. He still sulks in the peek.
     openCoach();

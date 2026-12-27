@@ -14,7 +14,7 @@ import { dumbbellStart, stackSteps } from '../../lib/startLoad';
 import { localDateStr } from '../../lib/dates';
 import { startRest, endRest } from '../../lib/restTimer';
 import { haptic } from '../../lib/haptics';
-import { track } from '../../lib/analytics';
+import { track, trackLogAdded } from '../../lib/analytics';
 import { noteWorkoutForHealthAsk, writeHealthWorkout } from '../../lib/health';
 import { useReviewPrompt } from '../../lib/reviewPrompt';
 import { applyPending, lastTop, liftsFor, nextDay, type DayKey, type PlanLift } from '../../lib/gymPlan';
@@ -180,7 +180,7 @@ export function useGymActions() {
       if (liftDone && !finished) next.li = Math.max(0, nextOpenLift(next));
       return next;
     });
-    track('log_added', { kind: 'lift' });
+    trackLogAdded('lift');
     const after = gymState().workout!;
     if (finished) {
       lastDone = null; // the workout is over: its summary is the place to fix things

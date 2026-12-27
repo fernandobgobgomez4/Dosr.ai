@@ -16,6 +16,7 @@ import { JackTop, OneTapKeys, UndoLine, useDrinksHere } from '../../components/w
 import { WaterSettingsBody } from '../../components/water/WaterSettings';
 import { A, BOLD, Btn, Card, IconBtn, MONO, Seg, Sheet, SheetTitle, useKit, useSheetHandle } from '../../components/nutrition/kit';
 import { haptic } from '../../lib/haptics';
+import { useLogOpened } from '../../lib/analytics';
 import { notice, undoable } from '../../lib/dialogs';
 import { NOTIFICATIONS_OFF } from '../../lib/reminderSettings';
 import { localDateStr, shiftDays } from '../../lib/dates';
@@ -385,6 +386,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
 
 /** Log any amount (canvas "Custom amount"). */
 function CustomSheet({ onClose }: { onClose: () => void }) {
+  useLogOpened('water');
   const k = useKit();
   const sheetH = useSheetHandle(); // logging falls the sheet away (E5 confirm moments)
   const w = useWater();

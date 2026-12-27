@@ -12,7 +12,7 @@ import { useSession } from '../lib/SessionContext';
 import { useLiftSessions } from '../lib/AppDataContext';
 import { useProfile } from '../lib/profile';
 import { weekDay } from '../lib/firstWeek';
-import { useTourFlags } from '../lib/tourFlags';
+import { useTouring } from '../lib/tourFlags';
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { useGymBusy } from '../lib/gymSession';
 import { useOnboardingPaywall } from '../lib/useOnboardingPaywall';
@@ -46,7 +46,7 @@ export function FirstOpenTips() {
   const signedIn = !!useSession().session?.user?.id;
   const [seen, setSeen, seenHydrated] = usePersistentState<string[]>(scopedKey('firstOpenTips', userId), []);
   const [profile] = useProfile();
-  const { active: touring } = useTourFlags();
+  const touring = useTouring();
   const { paywallVisible } = useRevenueCat();
   const gymBusy = useGymBusy();
   // A Pro sheet on its way (the food builder's after_food_plan one lands on Food) would cover the

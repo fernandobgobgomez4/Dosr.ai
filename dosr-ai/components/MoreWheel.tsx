@@ -45,7 +45,6 @@ import { Icon, type IconName } from './Icon';
 import { warmReferralStatus } from './InviteCard';
 import { INVITES_ENABLED } from '../lib/featureFlags';
 import { haptic } from '../lib/haptics';
-import { isTourEventsActive } from '../lib/tourEvents';
 
 export type WheelItem = { route: string; l: string; c: string; ic: IconName; accent?: true };
 
@@ -402,18 +401,17 @@ export function MoreWheelOverlay() {
           app. Everything drawn above it is pointerEvents="none" so taps fall
           through to here. It never opens the wheel: More does that. */}
       {/* C170 (12-20): a plain tap on More leaves the wheel open, so a tap on a wedge opens its tool (it
-          lights as the finger lands); a tap anywhere else closes. The tour keeps tap = close. */}
+          lights as the finger lands); a tap anywhere else closes. */}
       <Pressable
         style={StyleSheet.absoluteFill}
         feel="none"
         onPressIn={(e) => {
-          if (isTourEventsActive()) return;
           const s = sectorAt(e.nativeEvent.pageX, e.nativeEvent.pageY, layout);
           if (s >= 0) haptic('tick');
           setHot(s);
         }}
         onPress={(e) => {
-          const s = isTourEventsActive() ? -1 : sectorAt(e.nativeEvent.pageX, e.nativeEvent.pageY, layout);
+          const s = sectorAt(e.nativeEvent.pageX, e.nativeEvent.pageY, layout);
           close();
           if (s >= 0) {
             haptic('medium');

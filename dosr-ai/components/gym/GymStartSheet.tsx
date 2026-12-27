@@ -18,7 +18,7 @@ import { LIFT_EXERCISES } from '../../lib/lifts';
 import { daysBetween, localDateStr, parseLocalDate } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { flushPersistentWrites } from '../../lib/storage';
-import { track } from '../../lib/analytics';
+import { useLogOpened } from '../../lib/analytics';
 import { holdLiteLift } from '../../lib/liteLift';
 import { cardioName, isCardio } from '../../lib/cardio';
 import { removeHealthWorkout } from '../../lib/health';
@@ -27,6 +27,7 @@ import { CardioSheet } from '../lifts/CardioSheet';
 /** focus + forDay (E13): a lift tapped on the Lifts page, on the day the page shows (after a workout ended today
  *  that is today's day, not the next one in the split); Start Gym Mode opens on it. */
 function GymStartSheetInner({ above, onClose, oneLift, focus, forDay }: { above?: React.ReactNode; onClose: () => void; /** The lift One lift opens on. */ oneLift?: string; focus?: string; forDay?: DayKey | null }) {
+  useLogOpened('lift');
   const { colors, accentKey } = useTheme();
   const { gymPlan, setGymPlan, customExercises } = useGymSetup();
   const { setLiftSessions, liftSessions } = useLiftSessions();
@@ -73,7 +74,6 @@ function GymStartSheetInner({ above, onClose, oneLift, focus, forDay }: { above?
       haptic('success');
       setLiftSessions((prev) => [...prev, ...rowsNew].sort((x, y) => x.date.localeCompare(y.date)));
       setDayRepeat(rowsNew.map((x) => x.id));
-      rowsNew.forEach(() => track('log_added', { kind: 'lift' }));
     }
     flushPersistentWrites();
   };

@@ -41,10 +41,11 @@ import { CelebrationProvider } from '../components/Celebration';
 import { MoreWheelProvider, MoreWheelOverlay } from '../components/MoreWheel';
 import { TourProvider, TourOverlay } from '../components/TourOverlay';
 import { FirstOpenTips } from '../components/FirstOpenTips';
-import { useTourFlags } from '../lib/tourFlags';
+import { useTouring } from '../lib/tourFlags';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { MilestoneMoments } from '../components/MilestoneMoments';
-import { LogEvents, ScreenViews } from '../lib/analytics';
+import { ScreenViews } from '../lib/analytics';
+import { LogEvents } from '../lib/logEvents';
 import { ActivationEvents, NotificationOpens } from '../lib/activation';
 import { TrialReminderWatcher } from '../lib/trialReminder';
 import { ReminderAsk } from '../components/ReminderAsk';
@@ -430,7 +431,7 @@ function OnboardingVerifyOffer() {
   const router = useRouter();
   // Rule 12: the Pro sheet waits while a Gym workout is live (C9 #29).
   const gymBusy = useGymBusy();
-  const { active: touring } = useTourFlags();
+  const touring = useTouring();
   const [firstStep, setFirstStep, firstStepHydrated] = usePendingFirstStep();
   const onHome = pathname === '/';
   // After a first step opens, the Pro sheet waits until they LEAVE Home and come back:

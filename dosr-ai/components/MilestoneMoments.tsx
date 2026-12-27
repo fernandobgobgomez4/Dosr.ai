@@ -17,7 +17,7 @@ import { localDateStr } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
-import { isTourEventsActive } from '../lib/tourEvents';
+import { isTouring } from '../lib/tourFlags';
 import { useCelebrate, type MomentArt } from './Celebration';
 import { useAutoPaywallBudget } from '../lib/autoPaywall';
 import { useGymBusy } from '../lib/gymSession';
@@ -100,7 +100,7 @@ export function MilestoneMoments() {
     // and Home opens it once the screen is clear.
     if (firstLogSince > 0) {
       setSeen((s) => ({ done: { ...s.done, [kind]: today } }));
-      if (!isTourEventsActive() && !paywallVisible && !welcomeVisible) offerOnboarding(PAYWALL_AFTER_MS, 'after_first_log');
+      if (!isTouring() && !paywallVisible && !welcomeVisible) offerOnboarding(PAYWALL_AFTER_MS, 'after_first_log');
       return;
     }
     // The first that earned a paywall, and why it didn't get one (PostHog paywall_skipped).
@@ -110,7 +110,7 @@ export function MilestoneMoments() {
         ? 'already_pro'
         : !budget.available
           ? 'daily_budget'
-          : isTourEventsActive()
+          : isTouring()
             ? 'tour'
             : paywallVisible || welcomeVisible
               ? 'sheet_open'

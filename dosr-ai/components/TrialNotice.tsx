@@ -15,7 +15,7 @@ import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
 import { useAutoPaywallBudget } from '../lib/autoPaywall';
 import { useGymBusy } from '../lib/gymSession';
-import { isTourEventsActive } from '../lib/tourEvents';
+import { isTouring } from '../lib/tourFlags';
 import { trialEndDay } from '../lib/proTrial';
 import { track } from '../lib/analytics';
 import { useUpdateCardUp } from './UpdateNudge';
@@ -47,7 +47,7 @@ export function TrialNotice() {
   useEffect(() => {
     if (!due || covered || open) return;
     const t = setTimeout(() => {
-      if (isTourEventsActive()) return;
+      if (isTouring()) return;
       setSeen(true);
       spend();
       track('trial_notice', { action: 'shown' });

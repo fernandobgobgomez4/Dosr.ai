@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from 'react';
 import { Easing, makeMutable, useAnimatedStyle, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
 import { MOTION } from './motion';
-import { isTourEventsActive } from './tourEvents';
+import { isTouring } from './tourFlags';
 
 /** 0 = in his corner, 1 = tucked away. */
 export const kumaTuck = makeMutable(0);
@@ -62,7 +62,7 @@ export function kumaHold(on: boolean) {
 export function kumaScrolled() {
   if (held) return;
   // The tour points at him (step 11) and re-measures while Home scrolls: he stays put while it runs.
-  if (isTourEventsActive()) return;
+  if (isTouring()) return;
   if (!tucked) {
     setTucked(true);
     kumaTuck.value = withTiming(1, { duration: MOTION.duration.fast, easing: Easing.out(Easing.cubic) });

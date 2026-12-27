@@ -24,8 +24,7 @@ import { useLiftSessions, useFoodLogs, useDoses, useStack, useGymSetup, usePrefs
 import { useRevenueCat } from '../lib/RevenueCatContext';
 import { usePersistentState } from '../lib/storage';
 import { scopedKey, useLocalUserId } from '../lib/localUserId';
-import { isTourEventsActive } from '../lib/tourEvents';
-import { useTourFlags } from '../lib/tourFlags';
+import { isTouring, useTouring } from '../lib/tourFlags';
 import { requestNotificationPermission, takePaywallGrant } from '../lib/notifications';
 import { useCelebrate } from './Celebration';
 import { useReminderSetting } from '../lib/reminderSettings';
@@ -139,7 +138,7 @@ export function ReminderAsk() {
   // Before the app itself (a first log on Your plan, then Keep your plan, also a Modal) and during the
   // tour it waits too, and asks a few seconds after they're through (E1).
   const beforeApp = BEFORE_APP.includes(usePathname());
-  const { active: touring } = useTourFlags();
+  const touring = useTouring();
   const covered = paywallVisible || welcomeVisible || gymBusy || liteOpen || sheetComing || beforeApp || touring;
   const coveredRef = useRef(covered);
   coveredRef.current = covered;
@@ -193,7 +192,7 @@ export function ReminderAsk() {
   useEffect(() => {
     if (!pending.current || covered || open) return;
     const t = setTimeout(() => {
-      if (!pending.current || coveredRef.current || isTourEventsActive()) return;
+      if (!pending.current || coveredRef.current || isTouring()) return;
       pending.current = null;
       setKind(askKindFor(planKindsRef.current));
       setWithLessons(lessonDays(planKindsRef.current, profile.openedAt, protocols, doses, gymPlan));

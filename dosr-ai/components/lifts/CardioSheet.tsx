@@ -17,7 +17,7 @@ import { localDateStr } from '../../lib/dates';
 import { removeHealthWorkout, writeHealthCardio } from '../../lib/health';
 import { haptic } from '../../lib/haptics';
 import { flushPersistentWrites } from '../../lib/storage';
-import { track } from '../../lib/analytics';
+import { useLogOpened } from '../../lib/analytics';
 import type { LiftSession } from '../../lib/lifts';
 import {
   CARDIO_KINDS, EFFORTS, HAS_DISTANCE, HAS_INCLINE, cardioEntries, cardioLine, cardioName, cardioSession,
@@ -34,6 +34,7 @@ const parse = (t: string) => {
 
 /** onDone: after a log (defaults to onClose). */
 export function CardioSheet({ card, inline, enter, onClose, onBack, onDone }: { /** Inside the open lift card (E3). */ card?: boolean; inline?: boolean; enter?: boolean; onClose: () => void; onBack?: () => void; onDone?: () => void }) {
+  useLogOpened('lift', !inline); // inline = a workout is running
   const { colors, accentKey } = useTheme();
   const { unitSystem } = usePrefs();
   const { setLiftSessions, liftSessions } = useLiftSessions();
@@ -61,7 +62,6 @@ export function CardioSheet({ card, inline, enter, onClose, onBack, onDone }: { 
   const save = (s: LiftSession) => {
     setLiftSessions((prev) => [...prev, s].sort((a, b) => a.date.localeCompare(b.date)));
     flushPersistentWrites();
-    track('log_added', { kind: 'lift' }); // cardio counts as a lift log in the funnel
     // E24: into Apple Health / Health Connect when connected (ends now; the entry is today's).
     if (s.cardio) void writeHealthCardio({ id: s.id, exerciseId: s.exerciseId, minutes: s.cardio.min });
   };

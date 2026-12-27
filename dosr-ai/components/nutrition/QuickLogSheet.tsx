@@ -37,6 +37,7 @@ import { FoodLine, type LineFood } from './FoodLine';
 import { RowAlternates, type Alt } from './RowAlternates';
 import { useWinFeedback } from '../winFeedback';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
+import { useLogOpened } from '../../lib/analytics';
 import { aiFail, fromPlanned, logSized, photoToText } from '../../lib/nutritionAi';
 import { useFoodAiAsk } from '../../lib/foodAiConsent';
 import { FoodAiConsent } from './FoodAiConsent';
@@ -155,6 +156,7 @@ export function QuickLogSheet({
   /** Opened inside a flow that must not be left (onboarding's first log, E3): no links to other screens. */
   inFlow?: boolean;
 }) {
+  useLogOpened('food');
   const k = useKit();
   const win = useWinFeedback();
   const n = useNutrition(date || undefined);

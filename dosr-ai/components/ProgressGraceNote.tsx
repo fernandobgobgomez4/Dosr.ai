@@ -14,7 +14,7 @@ import { usePersistentState } from '../lib/storage';
 import { scopedKey } from '../lib/localUserId';
 import { graceActive, graceDaysLeft, useGraceMark } from '../lib/progressGrace';
 import { useGymBusy } from '../lib/gymSession';
-import { isTourEventsActive } from '../lib/tourEvents';
+import { isTouring } from '../lib/tourFlags';
 import { useUpdateCardUp } from './UpdateNudge';
 import { useLiteSheetOpen } from '../lib/liteSheetOpen';
 import { useSheetComing } from '../lib/sheetComing';
@@ -84,7 +84,7 @@ export function ProgressGraceNote() {
   useEffect(() => {
     if (!due || covered || open) return;
     const t = setTimeout(() => {
-      if (isTourEventsActive()) { setRetry((n) => n + 1); return; }
+      if (isTouring()) { setRetry((n) => n + 1); return; }
       const e = ent.current;
       if (e.isPro && !e.trial) return;
       setSeen(true);

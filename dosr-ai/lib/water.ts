@@ -26,6 +26,7 @@ import { rescheduleWaterNudges } from './waterNudges';
 import { selGymLive, useGymSelector } from './gymSession';
 import { removeHealthWater, writeHealthWater } from './health';
 import { autoGoal } from './waterGoal';
+import { trackLogAdded } from './analytics';
 
 // Water's colour follows the part-colour rule (lib/theme.ts partColors, 11-10): Cyan, or Violet for a
 // Cyan-accent user. Call waterColor() / waterTint(a) at render time; there is no fixed WATER constant.
@@ -334,6 +335,7 @@ export function useWater() {
       });
       // E24: plain water goes to Apple Health / Health Connect when connected (coffee and tea don't).
       if (!kind || kind === 'water') void writeHealthWater(stored, oz);
+      trackLogAdded('water'); // that a drink was logged, never how much
       return stored;
     },
     [writeEntries],
