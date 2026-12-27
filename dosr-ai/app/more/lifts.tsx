@@ -74,7 +74,7 @@ export default function TrackedLiftsScreen() {
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 8.5, color: colors.mutedHi, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: 0.5 }}>EXAMPLE</Text>
           </View>
         </View>
-        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>{muscle} · {vals.length} sessions · 6 weeks</Text>
+        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>6 weeks · {muscle}</Text>
       </View>
       <Sparkline values={vals} width={64} height={26} color={liftC} />
       <View style={{ alignItems: 'flex-end', minWidth: 58 }}>
@@ -190,30 +190,31 @@ export default function TrackedLiftsScreen() {
                   key={s.exerciseId}
                   onPress={() => router.push({ pathname: '/more/lift', params: { id: s.exerciseId } })}
                   accessibilityRole="button"
-                  accessibilityLabel={`${e?.l ?? s.exerciseId}, best ${v(s.best)}${vUnit === unit ? ` ${unit}` : vUnit}${s.stalling ? ', stalling' : ''}`}
+                  accessibilityLabel={`${e?.l ?? s.exerciseId}, best ${v(s.best)}${vUnit === unit ? ` ${unit}` : vUnit}${s.stalling ? ', stalling' : ''}, ${agoLabel(s.lastDate)}`}
                   style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 64 }}
                 >
                   <View style={{ flex: 1, gap: SPACE.xs, minWidth: 0 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }}>
-                      <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ flexShrink: 1, fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.white, letterSpacing: -0.2 }}>
-                        {e?.l ?? s.exerciseId}
-                      </Text>
-                      {s.stalling && (
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', borderRadius: 5, paddingVertical: 2, paddingLeft: 4, paddingRight: SPACE.xs }}>
-                          <View style={{ flexDirection: 'row', gap: 2 }}>
-                            <View style={{ width: 2, height: 6, borderRadius: 0.5, backgroundColor: '#d4d4d8' }} />
-                            <View style={{ width: 2, height: 6, borderRadius: 0.5, backgroundColor: '#d4d4d8' }} />
-                          </View>
-                          {/* own geometry: the STALLING badge beside the lift name */}
-                          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 8.5, color: '#d4d4d8', fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: 0.5 }}>STALLING</Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={1} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
-                      {e?.muscle ?? 'Custom'} · {s.points.length} {s.points.length === 1 ? 'session' : 'sessions'} · {agoLabel(s.lastDate)}
+                    {/* Nothing here is cut short: a long name or a large text size takes another line. */}
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={3} style={{ fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.2 }}>
+                      {e?.l ?? s.exerciseId}
+                    </Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
+                      {agoLabel(s.lastDate)} · {e?.muscle ?? 'Custom'}
                     </Text>
                   </View>
-                  <Sparkline values={s.points.map((p) => p.best)} width={64} height={26} stalling={s.stalling} color={liftC} />
+                  <View style={{ alignItems: 'center', gap: SPACE.xs }}>
+                    <Sparkline values={s.points.map((p) => p.best)} width={64} height={26} stalling={s.stalling} color={liftC} />
+                    {s.stalling && (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderHi, borderRadius: RADIUS.sm, paddingVertical: 2, paddingHorizontal: SPACE.xs }}>
+                        <View style={{ flexDirection: 'row', gap: 2 }}>
+                          <View style={{ width: 2, height: 6, borderRadius: 0.5, backgroundColor: colors.text }} />
+                          <View style={{ width: 2, height: 6, borderRadius: 0.5, backgroundColor: colors.text }} />
+                        </View>
+                        {/* own geometry: the STALLING badge under its flat line */}
+                        <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: 8.5, color: colors.text, fontWeight: '800', fontFamily: fonts.extrabold, letterSpacing: 0.5 }}>STALLING</Text>
+                      </View>
+                    )}
+                  </View>
                   <View style={{ alignItems: 'flex-end', minWidth: 58 }}>
                     <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.md, fontWeight: '800', fontFamily: fonts.mono, color: colors.white, letterSpacing: -0.4 }}>
                       {v(s.best)}

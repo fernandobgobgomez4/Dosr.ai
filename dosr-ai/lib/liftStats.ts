@@ -56,7 +56,7 @@ export type LiftSummary = {
   first: number;
   last: number;
   delta: number; // last - first
-  stalling: boolean; // last of the latest four doesn't beat the three before it
+  stalling: boolean; // four sessions or more, and none of the latest three set a new best (`effort`)
   lastDate: string;
   firstDate: string;
 };
@@ -64,6 +64,14 @@ export type LiftSummary = {
 /** A session's value on a lift's chart: its top weight (kg), or its most reps. */
 export const sessionValue = (sets: LiftSet[], metric: LiftMetric): number =>
   metric === 'reps' ? Math.max(0, ...sets.map((s) => s.reps || 0)) : sessionTopWeight(sets);
+
+/**
+ * What a session has to beat for the lift to still be moving: est. 1RM, so more reps at one weight counts, or most
+ * reps for a 'reps' lift (its est. 1RM is always 0). Not rounded like `estimate1RM`: 5 kg for 10, 11, then 12 reps
+ * all round to the same kilo, and that lifter is not stalling.
+ */
+const effort = (sets: LiftSet[], metric: LiftMetric): number =>
+  metric === 'reps' ? sessionValue(sets, metric) : Math.max(0, ...sets.map((s) => (s.weight || 0) * (s.reps > 1 ? 1 + s.reps / 30 : s.reps === 1 ? 1 : 0)));
 
 /** A summary's value in the unit it's shown in: weight converted, reps as they are. */
 export const shownValue = (s: Pick<LiftSummary, 'metric'>, v: number, toDisplay: (kg: number) => number): number =>
@@ -107,7 +115,7 @@ export function summarise(sessions: LiftSession[]): Map<string, LiftSummary> {
       return p;
     });
     const bests = points.map((p) => p.best);
-    const recent = bests.slice(-4);
+    const efforts = list.map((s) => effort(s.sets, metric));
     out.set(id, {
       exerciseId: id,
       metric,
@@ -117,7 +125,7 @@ export function summarise(sessions: LiftSession[]): Map<string, LiftSummary> {
       first: bests[0],
       last: bests[bests.length - 1],
       delta: bests[bests.length - 1] - bests[0],
-      stalling: recent.length === 4 && recent[3] <= Math.max(...recent.slice(0, 3)),
+      stalling: efforts.length >= 4 && Math.max(...efforts.slice(-3)) <= Math.max(...efforts.slice(0, -3)),
       lastDate: list[list.length - 1].date,
       firstDate: list[0].date,
     });
