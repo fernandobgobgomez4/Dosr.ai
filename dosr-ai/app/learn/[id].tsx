@@ -125,7 +125,7 @@ export default function LessonScreen() {
   const total = cards.length + 1; // + the end screen
 
   return (
-    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // colors.bg paints Light (Backdrop draws nothing there); on Dark Premium the fixed
     // Obsidian backdrop sits over it, outside the ScrollView, so it never scrolls with the cards.
     // The top bar and bottom controls sit beside the ScrollView, not over it, so nothing scrolls under them.
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

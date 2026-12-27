@@ -216,7 +216,7 @@ function NutritionTodayInner() {
   return (
     // Insets from context, not <SafeAreaView>: that one measures after its first frame, so a
     // freshly pushed screen drew without the notch gap and jumped (Today -> Plan, Alex 1.0.5).
-    // k.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // k.bg paints Light (Backdrop draws nothing there); on Dark Premium the fixed
     // Obsidian backdrop sits over it, outside the ScrollView, so it never scrolls with it.
     <View style={{ flex: 1, backgroundColor: k.bg }}>
     <Backdrop />

@@ -28,7 +28,6 @@ import { Icon } from '../../components/Icon';
 import { ENTITLEMENT_ID, useRevenueCat } from '../../lib/RevenueCatContext';
 import { usePanda } from '../../components/Panda';
 import { useOnAccent } from '../../components/nutrition/kit';
-import { CARD_DEPTH } from '../../lib/depth';
 import { Toggle } from '../../components/Toggle';
 import { label12 } from '../../components/ReminderAsk';
 import { TimePickerField } from '../../components/TimePickerField';
@@ -188,7 +187,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
+    // colors.bg paints Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the ScrollView.
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
@@ -241,7 +240,7 @@ export default function SettingsScreen() {
         {INVITES_ENABLED && <InviteCard delay={30} />}
 
         {/* Every accent, always in view (Fernando 12-26: "visually see the accents"). */}
-        <View style={{ flexDirection: 'row', paddingHorizontal: SPACE.xs, backgroundColor: colors.card, ...CARD_DEPTH, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.lg }}>
+        <View style={{ flexDirection: 'row', paddingHorizontal: SPACE.xs, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderHi, borderRadius: RADIUS.lg }}>
           {(PICKABLE_ACCENTS as readonly AccentKey[]).map((k) => (
             <AccentDot key={k} bare accentKey={k} sel={accentKey === k} onPick={pickAccent} />
           ))}
@@ -261,7 +260,10 @@ export default function SettingsScreen() {
               }}
             />
             <SettingTile icon="contrast" label="Look" pro={entitlementsKnown && !isPro} value={themeKey === 'dark' ? 'Dark' : THEMES[themeKey].name} onPress={() => pickTheme(PICKABLE_THEMES[(PICKABLE_THEMES.indexOf(themeKey) + 1) % PICKABLE_THEMES.length])} />
+          </TileRow>
+          <TileRow>
             <SettingTile icon="activity" label="Level" value={LEVELS.find((l) => l.id === gymPlan.level)?.l ?? 'Pick one'} open={panel === 'level'} onPress={() => toggle('level')} />
+            <SettingTile icon="bell" label="Reminders" value={reminderEnabled ? label12(reminderTime) : bpReminder ? 'Sundays' : 'Off'} on={reminderEnabled || bpReminder} open={panel === 'reminders'} onPress={() => toggle('reminders')} />
           </TileRow>
           {panel === 'level' && (
             <Group>
@@ -284,11 +286,6 @@ export default function SettingsScreen() {
             </Group>
           )}
 
-          <TileRow>
-            <SettingTile wide icon="bell" label="Reminders" value={reminderEnabled ? label12(reminderTime) : bpReminder ? 'Sundays' : 'Off'} on={reminderEnabled || bpReminder} open={panel === 'reminders'} onPress={() => toggle('reminders')} />
-            {/* Apple Health / Health Connect (E24): only on a phone that has it. */}
-            {healthOk && <SettingTile icon="heart" label={HEALTH_NAME} value={health.connected ? 'On' : 'Off'} on={health.connected} open={panel === 'health'} onPress={() => toggle('health')} />}
-          </TileRow>
           {panel === 'reminders' && (
             <Group>
               <SettingRow title="Daily reminder">
@@ -311,6 +308,18 @@ export default function SettingsScreen() {
               </SettingRow>
             </Group>
           )}
+          <TileRow>
+            {/* Apple Health / Health Connect (E24): only on a phone that has it. */}
+            {healthOk && <SettingTile icon="heart" label={HEALTH_NAME} value={health.connected ? 'On' : 'Off'} on={health.connected} open={panel === 'health'} onPress={() => toggle('health')} />}
+            <SettingTile
+              icon="face"
+              art={quiet ? require('../../assets/mascot/peek-sleep.png') : require('../../assets/mascot/peek-neutral.png')}
+              label="Quiet Kuma"
+              value={quiet ? 'On' : 'Off'}
+              on={quiet}
+              onPress={() => panda?.setCalm(!quiet)}
+            />
+          </TileRow>
           {healthOk && panel === 'health' && (
             <Group>
               <SettingRow title={HEALTH_NAME} sub={health.connected && Platform.OS === 'ios' ? 'Change access in Health › Sharing › Apps' : 'Sends workouts and water. Reads weight and steps.'}>
@@ -336,14 +345,6 @@ export default function SettingsScreen() {
           )}
 
           <TileRow>
-            <SettingTile
-              icon="face"
-              art={quiet ? require('../../assets/mascot/peek-sleep.png') : require('../../assets/mascot/peek-neutral.png')}
-              label="Quiet Kuma"
-              value={quiet ? 'On' : 'Off'}
-              on={quiet}
-              onPress={() => panda?.setCalm(!quiet)}
-            />
             <SettingTile icon="sound" label="Sounds" value={sounds ? 'On' : 'Off'} on={sounds} onPress={() => panda?.setSounds(!sounds)} />
             <SettingTile
               icon="vibrate"

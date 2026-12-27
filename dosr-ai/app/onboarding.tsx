@@ -1901,7 +1901,7 @@ export default function Onboarding() {
   const question = chrome && step !== 'building';
 
   return (
-    // colors.bg paints Midnight / Light (Backdrop draws nothing there). On Dark Premium the intro is one
+    // colors.bg paints Light (Backdrop draws nothing there). On Dark Premium the intro is one
     // of the big moments, so it gets Iris (the full mark as dark glass); every other step is Obsidian.
     // One Backdrop, outside the ScrollView, so it never scrolls or remounts per step.
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

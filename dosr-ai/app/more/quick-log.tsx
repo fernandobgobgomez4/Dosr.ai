@@ -14,7 +14,7 @@ export default function QuickLogScreen() {
   const k = useKit();
   const params = useLocalSearchParams<{ date?: string; meal?: string }>();
   return (
-    // k.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop shows behind the sheet.
+    // k.bg paints Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop shows behind the sheet.
     <View style={{ flex: 1, backgroundColor: k.bg }}>
       <Backdrop />
       <QuickLogSheet date={params.date || undefined} meal={params.meal || undefined} onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))} />

@@ -3,7 +3,7 @@
 //   <Backdrop kind="iris" /> the full DOSR-AI mark as dark glass, for the big moments only
 // Sits absolutely behind the screen's content (put it first, inside a screen whose own
 // backgroundColor is transparent). Static: one SVG, no animation, so it never repaints on scroll.
-// Dark Premium only: Midnight keeps its true OLED black, Light its flat background.
+// Dark, and Midnight in its own true black with sharper edges (Fernando 12-26). Light keeps its flat background.
 import React, { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Polygon, Polyline, Rect, Stop } from 'react-native-svg';
@@ -17,8 +17,9 @@ const ANGLES = [0, 60, 120, 180, 240, 300];
 // The phone-shaped canvas both designs were drawn on; xMaxYMin slice pins the top-right on any screen.
 const VIEW = '0 0 440 956';
 
-function Obsidian({ accent }: { accent: string }) {
-  const { facets, edgeOpacity } = BACKDROP.obsidian;
+function Obsidian({ accent, midnight }: { accent: string; midnight: boolean }) {
+  const { facets, edgeOpacity, inkEdge } = midnight ? BACKDROP.midnight : BACKDROP.obsidian;
+  const base = midnight ? BACKDROP.midnight.base : BACKDROP.base;
   return (
     <>
       <Defs>
@@ -35,12 +36,12 @@ function Obsidian({ accent }: { accent: string }) {
           <Stop offset="1" stopColor={facets[2][1]} />
         </LinearGradient>
       </Defs>
-      <Rect width="440" height="956" fill={BACKDROP.base} />
+      <Rect width="440" height="956" fill={base} />
       <Polygon points="520,-120 120,330 470,200" fill="url(#obF1)" />
       <Polygon points="520,-120 470,200 560,520" fill="url(#obF2)" />
       <Polygon points="520,-120 -80,60 120,330" fill="url(#obF3)" />
       <Polyline points="120,330 470,200" fill="none" stroke={accent} strokeOpacity={edgeOpacity} strokeWidth={1.4} />
-      <Polyline points="-80,60 520,-120" fill="none" stroke={DARK_PALETTE.ink} strokeOpacity={0.05} strokeWidth={1} />
+      <Polyline points="-80,60 520,-120" fill="none" stroke={DARK_PALETTE.ink} strokeOpacity={inkEdge} strokeWidth={1} />
     </>
   );
 }
@@ -90,11 +91,13 @@ function Iris({ accent, low }: { accent: string; low?: boolean }) {
 /** low: Iris centred low (behind the lower half), for screens with their own logo up top. */
 function BackdropImpl({ kind = 'obsidian', low }: { kind?: BackdropKind; low?: boolean }) {
   const { accent, themeKey } = useNeutralTheme(); // the edge is chrome: the user's accent (E20)
-  if (themeKey !== 'dark') return null;
+  const midnight = themeKey === 'midnight';
+  // The big logo stays Dark's own; Midnight keeps plain black behind it.
+  if (themeKey !== 'dark' && !(midnight && kind === 'obsidian')) return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Svg width="100%" height="100%" viewBox={VIEW} preserveAspectRatio="xMaxYMin slice">
-        {kind === 'iris' ? <Iris accent={accent.base} low={low} /> : <Obsidian accent={accent.base} />}
+        {kind === 'iris' ? <Iris accent={accent.base} low={low} /> : <Obsidian accent={accent.base} midnight={midnight} />}
       </Svg>
     </View>
   );

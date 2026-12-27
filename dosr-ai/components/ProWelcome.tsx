@@ -255,7 +255,7 @@ function ProWelcomeScreens({ visible, onClose }: { visible: boolean; onClose: ()
 
   return (
     <Modal visible={visible} animationType="none" onRequestClose={close}>
-      {/* colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the
+      {/* colors.bg paints Light (Backdrop draws nothing there); on Dark Premium the
           Obsidian backdrop sits over it, outside the ScrollView. ProUnlock's shade still covers
           everything until its iris opens onto this. */}
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Math.max(insets.top, 20) + 6, paddingBottom: insets.bottom }}>

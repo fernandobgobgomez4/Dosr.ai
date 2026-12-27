@@ -19,7 +19,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MOTION } from '../../lib/motion';
 import { QuadAway, quadKey } from './quadMotion';
-import { KumaHead, kumaRoom, useKumaLean } from './KumaLean';
+import { KUMA_IN_MS, KumaHead, kumaRoom, useKumaLean } from './KumaLean';
 import { sprung } from '../../lib/motionAnims';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -114,6 +114,9 @@ export function onPartColor(color: string): string {
 
 // The lit card: raised, a touch bigger, its tilt halved, with a pill tag above it (lab To8kv2LXAML2kUFnW1gkEh).
 const LIT_RAISE = 10;
+/** Held down: whole points (at its own size), so its text stays sharp. */
+const PRESS_DIP = 2;
+const PRESS_SHADE = 0.18;
 const LIT_SCALE = 1.12;
 // Own geometry: the tag is a fixed-height pill so the tour hole can wrap it exactly.
 const TAG_H = 20;
@@ -424,6 +427,13 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
     transform: [{ translateX: shine.value * w * 1.3 }, { rotate: '20deg' }],
   }));
 
+  // Held: it dips and darkens; the press itself scales nothing and makes nothing see-through. The app's usual shrink + dim makes
+  // iOS redraw the whole card as a picture, and it looked pixelated under his finger (12-26).
+  const press = useSharedValue(0);
+  const pressTo = (v: number) => { press.value = withTiming(v, { duration: v ? 80 : 120, easing: Easing.out(Easing.quad) }); };
+  const dip = useAnimatedStyle(() => ({ transform: [{ translateY: calm ? 0 : PRESS_DIP * press.value }] }), [calm]);
+  const pressShade = useAnimatedStyle(() => ({ opacity: PRESS_SHADE * press.value }));
+
   // Own geometry (ladder B exception): the card's corners, rank, label and count scale with the card's width.
   const radius = Math.max(8, Math.round(w * 0.12));
   const rankSize = Math.round(w * 0.19);
@@ -446,6 +456,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
     <Animated.View ref={selfRef} collapsable={false} style={[{ width: w, height: h, zIndex: burst || playing ? 3 : lit ? 2 : 1 }, flat ? null : outer]}>
       <Tap
         disabled={still}
+        {...(flat ? null : { feel: 'none' as const, onPressIn: () => pressTo(1), onPressOut: () => pressTo(0) })}
         onPress={() => {
           haptic('light');
           place.current(part.onTap);
@@ -463,6 +474,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
         }
         style={{ width: w, height: h }}
       >
+        <Animated.View style={[StyleSheet.absoluteFill, dip]}>
         {/* Face down: plain, its colour creeping into the edge once in play. */}
         <Animated.View
           style={[
@@ -538,6 +550,17 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color: colors.white }]}>{part.label} ✓</Text>
           </View></>}
         </Animated.View>
+        {flat ? null : (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              { borderRadius: radius, backgroundColor: '#000' }, // on-fill: a shade, darker in every theme
+              pressShade,
+            ]}
+          />
+        )}
+        </Animated.View>
       </Tap>
       {part.live && !done && (
         <View pointerEvents="none" style={{ position: 'absolute', top: -8, right: -6, zIndex: 5, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, paddingVertical: SPACE.xs, paddingHorizontal: SPACE.sm, borderRadius: RADIUS.sm, backgroundColor: partFill(color) }}>
@@ -594,7 +617,7 @@ type TodayHandProps = {
   big?: boolean;
   /** Home hands this in to re-measure the tour's 'home:lit' hole on scroll and per step. */
   litMeasure?: React.MutableRefObject<(() => void) | null>;
-  /** Kuma, leaning out from behind this card (12-26). `happy`: he just saw you log. */
+  /** Kuma, standing by this card (12-26). `happy`: he just saw you log. */
   kuma?: { key: HandKey; happy: boolean; happyN: number; /** A welcome gift waits: his label says so. */ gift: boolean; onPress: (rect: CardRect) => void } | null;
 };
 
@@ -668,7 +691,7 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
   const lean = useKumaLean(kumaIn && kumaMet, kuma?.happyN ?? 0);
   useEffect(() => {
     if (kumaCell === kumaAt) return;
-    const t = setTimeout(() => setKumaCell(kumaAt), 200);
+    const t = setTimeout(() => setKumaCell(kumaAt), KUMA_IN_MS + 20);
     return () => clearTimeout(t);
   }, [kumaAt, kumaCell]);
   const litIndex = lit ? cards.findIndex((p) => p.key === lit.key) : -1;
@@ -788,7 +811,7 @@ export function TodayHand({ parts: partsNow, day, active = null, pulse = null, s
                 {his && <KumaHead {...spot} on={kumaOut} gift={kuma.gift} happy={kuma.happy} onPress={() => rowRef.current?.measureInWindow((x, y, rw) => {
                   const cx = x + (rw - (2 * w + gap)) / 2 + (i % 2) * (w + gap);
                   const cy = y + padTop + Math.floor(i / 2) * (h + rowGap);
-                  kuma.onPress({ x: side > 0 ? cx + w - 8 : cx - 48, y: cy + h * 0.09, w: 56, h: h * 0.6, grid, c: i % 2, r: Math.floor(i / 2), top: y + padTop });
+                  kuma.onPress({ x: side > 0 ? cx + w - 8 : cx - 48, y: cy + h * 0.55, w: 56, h: h * 0.4, grid, c: i % 2, r: Math.floor(i / 2), top: y + padTop });
                 })} />}
                 {cell}
               </View>

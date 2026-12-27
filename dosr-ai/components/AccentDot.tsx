@@ -10,7 +10,7 @@
 // scripts/app-icons.py); only its wrapper moves, on the UI thread, so it
 // stays crisp. Reduce Motion stops the float and keeps the lights.
 import React, { useEffect } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -25,7 +25,7 @@ import Animated, {
 import { Pressable } from './Pressable';
 import { AccentMark } from './AccentIcon';
 import { useTheme } from '../lib/ThemeContext';
-import { ACCENTS, fonts, type AccentKey, SPACE } from '../lib/theme';
+import { ACCENTS, fonts, type AccentKey, RADIUS, SPACE } from '../lib/theme';
 import { useCalmMotion } from '../lib/useCalmMotion';
 
 const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
@@ -98,7 +98,7 @@ export const AccentDot = React.memo(function AccentDot({
   sel: boolean;
   /** Layout scale (the welcome passes its screen scale; Settings uses 1). */
   k?: number;
-  /** No name under it: a small dot marks the chosen one (Settings, all in a row). */
+  /** Settings, all in one row: still and level, no lights and no name; a ring marks the chosen one (12-26, cleaner). */
   bare?: boolean;
   onPick: (key: AccentKey) => void;
 }) {
@@ -112,7 +112,7 @@ export const AccentDot = React.memo(function AccentDot({
   // row is never in step even on first paint.
   const t = useSharedValue(0);
   useEffect(() => {
-    if (reduced) {
+    if (reduced || bare) {
       t.value = 0;
       return;
     }
@@ -127,7 +127,7 @@ export const AccentDot = React.memo(function AccentDot({
         if (done) t.value = withRepeat(withTiming(0, { duration: half, easing: c.easing ?? EASE_IN_OUT }), -1, true);
       });
     }
-  }, [accentKey, c, reduced, t]);
+  }, [accentKey, bare, c, reduced, t]);
 
   // The chosen state fades in and out.
   const on = useSharedValue(sel ? 1 : 0);
@@ -139,6 +139,7 @@ export const AccentDot = React.memo(function AccentDot({
   const stage = 44 * k;
 
   const markStyle = useAnimatedStyle(() => {
+    if (bare) return { transform: [] };
     const y = -c.lift * k * t.value;
     const x = c.sway ? interpolate(t.value, [0, 0.5, 1], [-c.sway * k * 0.45, c.sway * k * 0.3, c.sway * k * 0.55]) : 0;
     const transform: ({ translateY: number } | { translateX: number } | { rotate: string } | { scale: number })[] = [
@@ -164,9 +165,10 @@ export const AccentDot = React.memo(function AccentDot({
       accessibilityRole="button"
       accessibilityLabel={`${a.name} accent`}
       accessibilityState={{ selected: sel }}
-      style={{ flex: 1, alignItems: 'center', gap: 8 * k, paddingTop: SPACE.md * k, paddingBottom: 8 * k, paddingHorizontal: 2, borderRadius: 12 * k }}
+      style={{ flex: 1, alignItems: 'center', gap: 8 * k, paddingTop: (bare ? 8 : SPACE.md) * k, paddingBottom: 8 * k, paddingHorizontal: 2, borderRadius: 12 * k }}
     >
       <View style={{ width: stage, height: stage, alignItems: 'center', justifyContent: 'center' }}>
+        {bare ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: RADIUS.md, borderWidth: 1.5, borderColor: sel ? a.base : 'transparent' }]} /> : <>
         {/* halo behind the chosen mark: a soft disc of the accent, blurred by its own shadow */}
         <Animated.View
           pointerEvents="none"
@@ -198,13 +200,12 @@ export const AccentDot = React.memo(function AccentDot({
             floorStyle,
           ]}
         />
+        </>}
         <Animated.View style={markStyle}>
           <AccentMark accentKey={accentKey} size={d} />
         </Animated.View>
       </View>
-      {bare ? (
-        <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: sel ? colors.ink : 'transparent' }} />
-      ) : (
+      {bare ? null : (
         <Animated.Text
           maxFontSizeMultiplier={1.1}
           numberOfLines={1}

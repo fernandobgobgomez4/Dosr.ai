@@ -97,7 +97,7 @@ export default function ProgressPhotos() {
   const wdelta = cur?.weightKg != null && first?.weightKg != null ? cur.weightKg - first.weightKg : null;
 
   return (
-    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the carousel.
+    // colors.bg paints Light (Backdrop draws nothing there); on Dark Premium the Obsidian backdrop sits over it, outside the carousel.
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>

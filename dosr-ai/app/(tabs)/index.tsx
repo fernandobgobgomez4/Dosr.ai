@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePathname, useRouter, useLocalSearchParams } from 'expo-router';
 import { goTab } from '../../lib/navigation';
 import Animated, { FadeInDown } from 'react-native-reanimated';
+import { Headline } from '../../components/home/Headline';
 import { QuadFade, QuadGhost, quadClose, quadFlush, quadTap } from '../../components/home/QuadCard';
 import { useTheme } from '../../lib/ThemeContext';
 import { useBodyLogs, useLiftSessions, useFoodLogs, useDoses, useStack, useGymSetup, usePrefs } from '../../lib/AppDataContext';
@@ -1004,7 +1005,7 @@ export default function HomeScreen() {
     // A one-tap button gets "Other" beside it: the way to the card's sheet for anything else.
     if (nextUp !== plain) ghost = { label: 'Other', onPress: () => playFrom(k) };
   }
-  // ── Kuma, behind the card (12-26, his pick) ──────────────────────────────
+  // ── Kuma, standing by a card (12-26, his pick) ──────────────────────────────
   // He holds the card Next up is about, and the headline is him talking about it: one voice on Home, one line,
   // always something real. A tap on the line opens that card; a tap on him opens his own.
   const panda = usePanda();
@@ -1022,7 +1023,7 @@ export default function HomeScreen() {
     setKumaLeans(leans);
     return () => setKumaLeans(false);
   }, [leans]);
-  // Where he leans out, his reactions run here: the corner that used to time them is away.
+  // Where he stands by a card, his reactions run here: the corner that used to time them is away.
   const reacting = panda?.playing ?? null;
   const reactDone = panda?.done;
   useEffect(() => {
@@ -1132,7 +1133,7 @@ export default function HomeScreen() {
 
   const heroLine = kumaLine ?? (firstLogMoment ? "Let's get your first log in." : line);
   return (
-    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // colors.bg paints Light (Backdrop draws nothing there); on Dark Premium the fixed
     // Obsidian backdrop sits over it, outside the ScrollView, so it never scrolls or re-renders with it.
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <Backdrop />
@@ -1182,16 +1183,7 @@ export default function HomeScreen() {
           <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={kicker}>
             {dayName} · {greeting.toLowerCase()}
           </Text>
-          <Pressable feel="none" accessible={!!lineTap} disabled={!lineTap} onPress={lineTap} accessibilityRole={lineTap ? 'button' : undefined} hitSlop={{ top: 10, bottom: 10 }}>
-          <Text maxFontSizeMultiplier={TEXT_SCALE_CAP}
-            // One line, whatever card he's at, so the Hand never moves.
-            {...(kumaLine && !kumaSays ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.75 } : null)}
-            accessibilityRole={lineTap ? undefined : 'header'}
-            style={{ paddingRight: leans && playing && reacting ? 112 /* own geometry: Kuma stands there while he reacts */ : 0, fontSize: leans && playing && reacting ? SIZE.lg : heroLine.length > 24 ? SIZE.xl : SIZE.xxl, lineHeight: leans && playing && reacting ? 21 : 33, fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.66, marginTop: SPACE.xs }}
-          >
-            {heroLine}
-          </Text>
-          </Pressable>
+          <Headline text={heroLine} onPress={lineTap} aside={leans && playing && reacting ? 112 /* own geometry: Kuma stands there while he reacts */ : 0} />
           {/* "Set how often" rides on Next up's link (E8; the guide's step 2 in week 1): asked once, never twice. */}
         </Animated.View>
         </QuadFade>

@@ -496,7 +496,7 @@ export function DetailView({
   );
 
   return (
-    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // colors.bg paints Light (Backdrop draws nothing there); on Dark Premium the fixed
     // Obsidian backdrop sits over it, outside the scroller, so it never scrolls or re-renders with it.
     <LearnProgressContext.Provider value={learn}>
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -2495,7 +2495,7 @@ export default function LibraryScreen() {
   );
 
   return (
-    // colors.bg paints Midnight / Light (Backdrop draws nothing there); on Dark Premium the fixed
+    // colors.bg paints Light (Backdrop draws nothing there); on Dark Premium the fixed
     // Obsidian backdrop sits over it, outside the scroller, so it never scrolls or re-renders with it.
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <View
