@@ -2024,7 +2024,7 @@ export default function Onboarding() {
               style={s.homeLink}
             >
               <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[s.homeLinkText, { color: colors.mutedHi }]}>
-                I already have an account · <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>Sign in</Text>
+                I already have an account · <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ color: colors.em }}>{'Sign\u00a0in'}</Text>
               </Text>
             </Pressable>
           )}
@@ -2496,5 +2496,5 @@ const s = StyleSheet.create({
   lessonText: { flex: 1, fontSize: SIZE.sm, fontFamily: fonts.regular },
   // A quiet text link under the button, 44pt tall so it's an honest tap target.
   homeLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  homeLinkText: { fontSize: SIZE.sm, fontFamily: fonts.bold },
+  homeLinkText: { fontSize: SIZE.sm, fontFamily: fonts.bold, textAlign: 'center' },
 });
