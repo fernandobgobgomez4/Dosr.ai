@@ -114,7 +114,7 @@ export function onPartColor(color: string): string {
 
 // The lit card: raised, a touch bigger, its tilt halved, with a pill tag above it (lab To8kv2LXAML2kUFnW1gkEh).
 const LIT_RAISE = 10;
-/** Held down: whole points, so its text stays sharp. */
+/** Held down: whole points (at its own size), so its text stays sharp. */
 const PRESS_DIP = 2;
 const PRESS_SHADE = 0.18;
 const LIT_SCALE = 1.12;
@@ -427,7 +427,7 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
     transform: [{ translateX: shine.value * w * 1.3 }, { rotate: '20deg' }],
   }));
 
-  // Held: it dips and darkens, and nothing in it is scaled or see-through. The app's usual shrink + dim makes
+  // Held: it dips and darkens; the press itself scales nothing and makes nothing see-through. The app's usual shrink + dim makes
   // iOS redraw the whole card as a picture, and it looked pixelated under his finger (12-26).
   const press = useSharedValue(0);
   const pressTo = (v: number) => { press.value = withTiming(v, { duration: v ? 80 : 120, easing: Easing.out(Easing.quad) }); };
@@ -550,7 +550,16 @@ function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, c
             <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={[styles.label, { fontSize: labelSize, color: colors.white }]}>{part.label} ✓</Text>
           </View></>}
         </Animated.View>
-        {flat ? null : <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: '#000' }, pressShade]} />}
+        {flat ? null : (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              { borderRadius: radius, backgroundColor: '#000' }, // on-fill: a shade, darker in every theme
+              pressShade,
+            ]}
+          />
+        )}
         </Animated.View>
       </Tap>
       {part.live && !done && (
