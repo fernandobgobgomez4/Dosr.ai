@@ -61,17 +61,17 @@ async function builds(platform) {
   }));
 }
 async function otas() {
-  const l = await eas('update:list', '--branch', 'production', '--limit', '15');
+  const l = await eas('update:list', '--branch', 'production', '--limit', '30');
   return l && (l.currentPage ?? []).map((u) => ({ group: u.group, platforms: u.platforms, runtime: u.runtimeVersion, rollback: !!u.isRollBackToEmbedded, message: u.message.replace(/^"|" \(.*$/g, '') }));
 }
 /** true / false, or null when git can't tell (a commit that isn't on this PC). */
 const has = (commit, inside) => new Promise((res) => execFile('git', ['merge-base', '--is-ancestor', commit, inside], { cwd: REPO, windowsHide: true }, (e) => res(!e ? true : e.code === 1 ? false : null)));
 
-/** What a phone on this build runs. Pure, so live.check.mjs can test it. update = the newest one for this build's runtime. */
-export function running(build, updates, update) {
+/** What a phone on this build runs. oldest = when the oldest listed update was made: a full list only proves "none" if it reaches back past the build. Pure, so live.check.mjs can test it. update = the newest one for this build's runtime. */
+export function running(build, updates, update, oldest = null) {
   if (!build) return { commit: null, sure: false, text: 'not checked' };
   if (!updates) return { commit: build.commit, sure: false, text: 'not checked' };
-  if (!update) return { commit: build.commit, sure: true, text: 'none in the last 15 updates' };
+  if (!update) return { commit: build.commit, sure: updates.length < 30 || (!!oldest && oldest < build.started), text: 'none since that build was made' };
   if (update.rollback) return { commit: build.commit, sure: true, text: 'rolled back to the build itself' };
   if (!update.commit || !update.created) return { commit: build.commit, sure: false, text: `not checked (there is one: "${update.message}")` };
   if (update.created < build.started) return { commit: build.commit, sure: true, text: 'none newer than the build' };
@@ -86,6 +86,7 @@ async function facts() {
   if ((await git('fetch', '-q', 'origin')) === null) console.log('Could not reach GitHub: the git facts below may be old.\n');
   const [store, ios, android, ota] = await Promise.all([stores(), builds('ios'), builds('android'), otas()]);
   const f = { store, list: { ios, android }, phones: {} };
+  const oldest = ota?.length ? (await eas('update:view', ota.at(-1).group))?.[0]?.createdAt ?? null : null;
   await Promise.all(['ios', 'android'].map(async (p) => {
     const build = liveBuild(f.list[p], store[p]);
     let update = build && ota?.find((o) => o.platforms.includes(p) && o.runtime === build.runtime);
@@ -93,7 +94,7 @@ async function facts() {
       const d = (await eas('update:view', update.group))?.find?.((x) => x.platform === p);
       update = { ...update, commit: d?.gitCommitHash ?? null, created: d?.createdAt ?? null };
     }
-    f.phones[p] = { build, ...running(build, ota, update) };
+    f.phones[p] = { build, ...running(build, ota, update, oldest) };
   }));
   if (!store.ios || !store.android || !ios || !android || !ota) process.exitCode = 2;
   return f;
@@ -133,15 +134,15 @@ async function one(ref) {
   console.log(`${ref} = ${await git('log', '-1', '--format=%h %ad %s', '--date=short', commit)}`);
   console.log(`  Pushed:  ${(await git('branch', '-r', '--contains', commit)) ? 'yes' : 'NO, only on this PC'}`);
   if (ahead) console.log(`  ALSO: ${ahead} newer commits on this PC are not pushed; the lines below are about the pushed one.`);
-  console.log(`  Merged into integration: ${(await has(commit, TRUNK)) ? 'yes' : 'NO'}`);
+  console.log(`  Merged into integration: ${{ true: 'yes', false: 'NO', null: 'not checked' }[await has(commit, TRUNK)]}`);
   for (const p of ['ios', 'android']) {
     const { build, commit: live, sure } = f.phones[p];
     const on = live ? await has(commit, live) : null;
     // The build has it and nothing newer is known: say so only when we know what runs on top.
     const phone = !build || !sure || on === null ? 'on phones: not checked' : on ? 'LIVE on phones' : 'not on phones';
-    let first = null;
-    for (const b of [...(f.list[p] ?? [])].reverse()) if (await has(commit, b.commit)) { first = b; break; }
-    console.log(`  ${NAMES[p]}: ${first ? `in store build ${first.version} (${first.build})` : f.list[p] ? 'in no store build' : 'builds not checked'}; ${phone}`);
+    let first = null, unsure = false;
+    for (const b of [...(f.list[p] ?? [])].reverse()) { const h = await has(commit, b.commit); if (h === null) unsure = true; if (h) { first = b; break; } }
+    console.log(`  ${NAMES[p]}: ${first ? `in store build ${first.version} (${first.build})` : f.list[p] && !unsure ? 'in no store build' : 'builds not checked'}; ${phone}`);
   }
   console.log('  (A squash merge makes a new commit, so check the merge commit if a branch looks unmerged.)');
 }

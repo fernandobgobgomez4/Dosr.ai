@@ -33,7 +33,7 @@ It can't see App Store Connect or Play Console, so "in review" comes from Fernan
 | Surface | What to know |
 |---|---|
 | Merge freeze | While any build is in App Store or Play review, **nothing merges to `integration` unless Fernando says so.** The vault's Work-Log says what is in review. |
-| Android | Uploads land in *internal testing* unless you pick production: check the track every release. |
+| Android | Waits on Fernando's word before its next submit (12-26). Uploads land in *internal testing* unless you pick production: check the track every release. |
 | Migrations | Checked on the live database 12-27: **0040, 0041 and 0042 have run, 0043 has not.** Fernando runs SQL by hand, and every one needs his yes. |
 | Edge functions | **Never ship by OTA.** `supabase functions deploy <name> --project-ref jkyqoatqlfdmfvhnebfj`, with his yes. |
 | Analytics | PostHog project 741722, Sentry live. |
