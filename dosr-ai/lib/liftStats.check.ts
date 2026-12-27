@@ -22,6 +22,10 @@ stalls('three sessions only: never', false, [100, 5], [100, 5], [100, 5]);
 stalls('bodyweight, more reps: no', false, [0, 8], [0, 8], [0, 9], [0, 10]);
 stalls('bodyweight, one repeat of the best: no', false, [0, 8], [0, 9], [0, 10], [0, 10]);
 stalls('bodyweight, no new best in three: yes', true, [0, 10], [0, 10], [0, 9], [0, 10]);
+stalls('weighted once, then bodyweight with more reps: no', false, [5, 5], [0, 8], [0, 9], [0, 10], [0, 12]);
+stalls('weighted once, then bodyweight going nowhere: yes', true, [5, 5], [0, 10], [0, 10], [0, 9], [0, 10]);
+stalls('bodyweight, then weight added: no', false, [0, 10], [0, 11], [0, 12], [5, 5]);
+stalls('80 kg re-saved as 80.01 after a unit switch: still yes', true, [80, 5], [80, 5], [80, 5], [80, 5], [80.01, 5]);
 ok('bodyweight is measured in reps', lift([0, 8]).metric === 'reps');
 
 console.log(failed ? `${failed} FAILED` : 'liftStats.check: all passed');

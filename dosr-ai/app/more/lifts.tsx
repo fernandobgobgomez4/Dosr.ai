@@ -194,11 +194,11 @@ export default function TrackedLiftsScreen() {
                   style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: RADIUS.md, paddingVertical: SPACE.md, paddingHorizontal: SPACE.md, flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 64 }}
                 >
                   <View style={{ flex: 1, gap: SPACE.xs, minWidth: 0 }}>
-                    {/* Nothing here is cut short: a long name or a large text size takes another line. */}
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={3} style={{ fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.2 }}>
+                    {/* Nothing here is cut short: a long name or a large text size takes the lines it needs. */}
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.sm, fontWeight: '800', fontFamily: fonts.extrabold, color: colors.ink, letterSpacing: -0.2 }}>
                       {e?.l ?? s.exerciseId}
                     </Text>
-                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} numberOfLines={2} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_CAP} style={{ fontSize: SIZE.xs, color: colors.mutedHi, fontFamily: fonts.mono, fontWeight: '500' }}>
                       {agoLabel(s.lastDate)} · {e?.muscle ?? 'Custom'}
                     </Text>
                   </View>
