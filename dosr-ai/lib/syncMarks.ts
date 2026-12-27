@@ -227,6 +227,9 @@ export function createSyncMarks(store: MarksStore) {
   /** Changed here and not sent yet. Only counts once this account has synced on this phone: on a new
    *  phone the account's saved value still wins over whatever setup just wrote. */
   const docWaiting = (o: string, name: string) => mine(o) && ready && edits.docsSynced.includes(name) && edits.docs.includes(name);
+  /** The cloud has nothing saved for this value and this phone does: is it owed? Yes if it was changed here, or
+   *  has never synced. No once it has: another phone may have cleared it. */
+  const docOwed = (o: string, name: string) => mine(o) && ready && (!edits.docsSynced.includes(name) || edits.docs.includes(name));
   /** The value now comes from the cloud (or a new day): not a change made here. */
   function adoptDoc(o: string, name: string, value: unknown) {
     if (!mine(o) || !ready) return;
@@ -247,7 +250,7 @@ export function createSyncMarks(store: MarksStore) {
     });
   }
 
-  return { open, close, track, merge, missingThere, deletesFor, deletesTold, sending, pushed, knownIds, trackDoc, docWaiting, adoptDoc, docsPulled, docPushed };
+  return { open, close, track, merge, missingThere, deletesFor, deletesTold, sending, pushed, knownIds, trackDoc, docWaiting, docOwed, adoptDoc, docsPulled, docPushed };
 }
 
 /** Recorded deletes remembered per list, so an Undo long after can still clear its record. */

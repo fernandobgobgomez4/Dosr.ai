@@ -164,6 +164,17 @@ export function updatePersistentValue<T>(key: string, fn: (prev: T) => T, initia
   queueWrite(storageKey, next);
 }
 
+/** The newest value of a loaded key, also one no render has shown yet. `shown` when the key isn't loaded. */
+export function newestValue<T>(key: string, shown: T): T {
+  return valueCache.has(PREFIX + key) ? (valueCache.get(PREFIX + key) as T) : shown;
+}
+/** False when `shown` (a value from a render) has already been replaced: a newer render is on its way. */
+export function isNewestValue(key: string, shown: unknown): boolean {
+  const now = newestValue(key, shown);
+  // Two mounted copies of a key nothing was saved under each hold their own empty value.
+  return now === shown || JSON.stringify(now) === JSON.stringify(shown);
+}
+
 /**
  * Read a persisted key once, outside any component: the shared cache if a mounted instance (or an
  * earlier read) has it, else one AsyncStorage read. The value is cached, so a hook mounting later

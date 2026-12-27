@@ -31,7 +31,7 @@ import { pullStacks, pushStacks, stackPlanColumns } from './stacksSync';
 import { touchedIds } from './syncMarks';
 import { syncMarks as marks } from './syncMarksStore';
 import { noteDeletes, recordedDeletes } from './syncDeletes';
-import { runPush } from './pushLane';
+import { hasSignIn, readSignedIn, runPush } from './pushLane';
 import { pullDoseLogs, pushDoseLogs } from './doseLogsSync';
 import { prevList } from './syncRows';
 import { bumpPush, noteSettled, syncPending, noteSync, resetSyncHealth, retryNow, syncGen, useSyncRetry } from './syncHealth';
@@ -86,7 +86,7 @@ import {
 } from './nutritionSync';
 import { keepLocalFields, merge3By, merge3Record, merge3Set, pick3, type Merge3Opts } from './merge3';
 import { createWaterSync, type WaterSyncDeps } from './waterSync';
-import { flushPersistentWrites, usePersistentState } from './storage';
+import { flushPersistentWrites, isNewestValue, usePersistentState } from './storage';
 import { scopedKey } from './localUserId';
 import { DEFAULT_PLAN as DEFAULT_NUTRITION_PLAN, NUTRITION_PLAN_KEY, type NutritionPlan } from './nutritionPlan';
 import {
@@ -154,6 +154,11 @@ export const useSession = () => useContext(SessionContext);
 const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
 
 const SETTING_FIELDS = ['unitSystem', 'mascotChatter', 'homeSections', 'accent', 'theme'];
+// Lists saved on the phone under another name than sync's.
+const STORED_AS: Record<string, string> = { weights: 'weights_v2', liftSessions: 'liftSessions_v2', restPeriods: 'siteRestPeriods' };
+/** Effects run a moment after their render. A pull can land in between, and the rows it brought must not be
+ *  measured against the older ones on screen: they would all look like changes made here (D11). */
+const newest = (owner: string, name: string, shown: unknown) => isNewestValue(scopedKey(STORED_AS[name] ?? name, owner), shown);
 const PROFILE_FIELDS = ['username', 'userName', 'nickname', 'bio', 'profilePic', 'usernameLastChanged'];
 
 // 2 s (was 0.6 s, perf 11-14): a burst of taps is one upload, not one per tap.
@@ -237,7 +242,7 @@ function usePushList<T>(userId: string | null, { tag, list, rows, keyOf, ready, 
         marks.pushed(userId, list, rows, h.keyOf, h.inCloud); // changed and changed back: nothing is waiting
         return;
       }
-      runPush(tag, async (gen) => {
+      runPush(tag, (gen) => {
         const base = prevList<T>(snapshot.current);
         const here = new Set(rows.map(h.keyOf));
         const prev = base && [...base.filter((x) => !unsure.has(h.keyOf(x))), ...[...unsure].filter(([id]) => !here.has(id)).map(([, x]) => x)];
@@ -245,10 +250,12 @@ function usePushList<T>(userId: string | null, { tag, list, rows, keyOf, ready, 
         for (const x of [...(prev ?? []), ...rows]) if (ids.has(h.keyOf(x))) unsure.set(h.keyOf(x), x);
         // On disk before it's sent, so a kill in between still knows what may have landed.
         marks.sending(userId, list, [...ids]);
-        await flushPersistentWrites();
-        if (gen !== syncGen()) return false;
-        if (!(await tellDeletes(userId, list, rows, h.keyOf, gen, h.reusesIds, h.inCloud)) || gen !== syncGen()) return false;
-        return h.send(userId, rows, prev);
+        return async () => {
+          await flushPersistentWrites();
+          if (gen !== syncGen()) return false;
+          if (!(await tellDeletes(userId, list, rows, h.keyOf, gen, h.reusesIds, h.inCloud)) || gen !== syncGen()) return false;
+          return h.send(userId, rows, prev);
+        };
       }, () => {
         unsure.clear();
         snapshot.current = current;
@@ -447,31 +454,33 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const waterDayRef = useRef<string | null>(null);
   useEffect(() => {
     if (!dataHydrated || !dataOwner) return;
-    marks.track(dataOwner, 'doses', doses, idOf);
-    marks.track(dataOwner, 'protocols', protocols, idOf);
-    marks.track(dataOwner, 'customCompounds', customCompounds, idOf);
-    marks.track(dataOwner, 'symptomEntries', symptomEntries, idOf);
-    marks.track(dataOwner, 'customSymptoms', customSymptoms, idOf);
-    marks.track(dataOwner, 'weights', weights, dateOf);
-    marks.track(dataOwner, 'liftSessions', liftSessions, idOf);
-    marks.track(dataOwner, 'customExercises', customExercises, idOf);
-    marks.track(dataOwner, 'progressPhotos', progressPhotos, idOf);
-    marks.track(dataOwner, 'bloodworkDraws', bloodworkDraws, idOf);
-    marks.track(dataOwner, 'siteLogs', siteLogs, idOf);
-    marks.track(dataOwner, 'nutritionLogs', nutritionLogs, idOf);
-    marks.track(dataOwner, 'nutritionCustomFoods', nutritionCustomFoods, idOf);
-    marks.track(dataOwner, 'foodFavorites', foodFavorites, wordOf);
-    marks.track(dataOwner, 'restPeriods', Object.entries(restPeriods), entryOf);
+    const look = <T,>(list: string, rows: T[], keyOf: (x: T) => string) => newest(dataOwner, list, rows) && marks.track(dataOwner, list, rows, keyOf);
+    look('doses', doses, idOf);
+    look('protocols', protocols, idOf);
+    look('customCompounds', customCompounds, idOf);
+    look('symptomEntries', symptomEntries, idOf);
+    look('customSymptoms', customSymptoms, idOf);
+    look('weights', weights, dateOf);
+    look('liftSessions', liftSessions, idOf);
+    look('customExercises', customExercises, idOf);
+    look('progressPhotos', progressPhotos, idOf);
+    look('bloodworkDraws', bloodworkDraws, idOf);
+    look('siteLogs', siteLogs, idOf);
+    look('nutritionLogs', nutritionLogs, idOf);
+    look('nutritionCustomFoods', nutritionCustomFoods, idOf);
+    look('foodFavorites', foodFavorites, wordOf);
+    if (newest(dataOwner, 'restPeriods', restPeriods)) marks.track(dataOwner, 'restPeriods', Object.entries(restPeriods), entryOf);
   }, [dataHydrated, dataOwner, marksFor, doses, protocols, customCompounds, symptomEntries, customSymptoms, weights, liftSessions, customExercises,
     progressPhotos, bloodworkDraws, siteLogs, nutritionLogs, nutritionCustomFoods, foodFavorites, restPeriods]);
   useEffect(() => {
     if (!dataHydrated || !dataOwner) return;
     const values = { username, userName, nickname, bio, profilePic, usernameLastChanged, demographics, nutritionGoals, unitSystem, mascotChatter, homeSections };
-    for (const [name, v] of Object.entries(values)) marks.trackDoc(dataOwner, name, v);
+    for (const [name, v] of Object.entries(values)) if (newest(dataOwner, name, v)) marks.trackDoc(dataOwner, name, v);
     if (themeHydrated) {
-      marks.trackDoc(dataOwner, 'accent', accentKey);
-      marks.trackDoc(dataOwner, 'theme', themeKey);
+      if (isNewestValue('accent', accentKey)) marks.trackDoc(dataOwner, 'accent', accentKey);
+      if (isNewestValue('theme', themeKey)) marks.trackDoc(dataOwner, 'theme', themeKey);
     }
+    if (!newest(dataOwner, 'waterDate', waterDate) || !newest(dataOwner, 'water', water)) return;
     // The count starts over at midnight: that isn't someone changing it.
     const newDay = waterDayRef.current !== null && waterDayRef.current !== `${dataOwner}|${waterDate}`;
     waterDayRef.current = `${dataOwner}|${waterDate}`;
@@ -510,7 +519,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (profileReadRef.current) return; // back in the app: only a read that never worked runs again
     let active = true;
     (async () => {
-      const p = await pullProfile(userId);
+      const p = (await hasSignIn()) ? await pullProfile(userId) : undefined;
       if (!active) return;
       if (p) {
         // Only overwrite local fields the cloud actually populated, and none this phone changed since it
@@ -520,10 +529,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
             set(cloud);
             marks.adoptDoc(userId, name, cloud);
           }
-          return cloud || local;
+          return cloud || (marks.docOwed(userId, name) ? cloud : local);
         };
         // Seed the echo-guard with the cloud's own values: an unchanged profile isn't sent back, and a
-        // field kept from this phone is.
+        // field kept from this phone is, also when the cloud has none (D11).
         snapshotRef.current = JSON.stringify({
           username: field('username', p.username, username, setUsername),
           userName: field('userName', p.fullName, userName, setUserName),
@@ -562,9 +571,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         usernameLastChanged,
       });
       if (current === snapshotRef.current) return; // unchanged since last sync
-      runPush('profile', async () => {
+      runPush('profile', () => {
         snapshotRef.current = ''; // unknown until it's confirmed: the write can land and its answer be lost
-        return pushProfile(userId, { username, fullName: userName, nickname, bio, avatarUrl: profilePic, usernameLastChanged });
+        return () => pushProfile(userId, { username, fullName: userName, nickname, bio, avatarUrl: profilePic, usernameLastChanged });
       }, () => {
         snapshotRef.current = current;
         const sent = { username, userName, nickname, bio, profilePic, usernameLastChanged };
@@ -681,10 +690,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // Refresh only: skip a list with something still unsent, and drop the answer if the list changed
       // while the request was out (a push may have landed in between, so the answer is older than it).
       if (again && o.snapshot.current !== JSON.stringify(o.rows)) return;
-      const cloud = await o.pull(userId);
+      const cloud = await readSignedIn(() => o.pull(userId));
       if (!active || !cloud) return;
       const missing = marks.missingThere(userId, o.list, cloud, o.keyOf);
-      const deletedThere = missing.length ? await recordedDeletes(userId, o.list, missing) : undefined;
+      const deletedThere = missing.length ? await readSignedIn(() => recordedDeletes(userId, o.list, missing)) : undefined;
       if (deletedThere === null) return; // couldn't ask: decide nothing, as if the pull had failed
       const allPending = await syncPending(o.tag);
       if (!active || (again && latestListsRef.current[o.list] !== o.rows)) return;
@@ -726,7 +735,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // also keeps *SyncReady false and blocks the push below from replacing the cloud copy.
       if (!SOCIAL_ENABLED) return;
       if (once('posts')) return;
-      const cloud = await pullPosts(userId);
+      const cloud = await readSignedIn(() => pullPosts(userId));
       if (!active || !cloud) return;
       const merged = mergeById(posts, cloud);
       if (changed(posts, merged)) setPosts(merged);
@@ -741,7 +750,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // also keeps *SyncReady false and blocks the push below from replacing the cloud copy.
       if (!SOCIAL_ENABLED) return;
       if (once('postComments')) return;
-      const cloud = await pullPostComments(userId);
+      const cloud = await readSignedIn(() => pullPostComments(userId));
       if (!active || !cloud) return;
       const merged = mergePostComments(postComments, cloud);
       if (changed(postComments, merged)) setPostComments(merged);
@@ -780,9 +789,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const again = refresh && pulledRef.current.has('restPeriods');
       if (again && restPeriodsSnapshotRef.current !== JSON.stringify(restPeriods)) return;
-      const cloud = await pullRestPeriods(userId);
+      const cloud = await readSignedIn(() => pullRestPeriods(userId));
       if (!active || !cloud) return;
-      const deletedThere = await recordedDeletes(userId, 'restPeriods', marks.missingThere(userId, 'restPeriods', Object.entries(cloud), entryOf));
+      const deletedThere = await readSignedIn(() => recordedDeletes(userId, 'restPeriods', marks.missingThere(userId, 'restPeriods', Object.entries(cloud), entryOf)));
       if (!active || !deletedThere || (again && latestListsRef.current.restPeriods !== restPeriods)) return;
       let snap = '';
       let toSend = false;
@@ -813,10 +822,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     });
     (async () => {
       if (once('nutritionPrefs')) return;
-      const cloud = await pullNutritionPrefs(userId);
+      const cloud = await readSignedIn(() => pullNutritionPrefs(userId));
       if (!active || !cloud) return;
-      const deletedThere = await recordedDeletes(userId, 'foodFavorites', marks.missingThere(userId, 'foodFavorites', cloud.favorites, wordOf));
+      // One saved list, not a row each: a phone with an older copy can write back one that was deleted. Adding
+      // it again clears its record first, so one still on record is gone (D11).
+      const deletedThere = await readSignedIn(() => recordedDeletes(userId, 'foodFavorites', [...cloud.favorites, ...marks.missingThere(userId, 'foodFavorites', cloud.favorites, wordOf)]));
       if (!active || !deletedThere) return;
+      const cloudFavs = cloud.favorites.filter((f) => !deletedThere.has(f));
       if (cloud.goals) take('nutritionGoals', cloud.goals, setNutritionGoals);
       // Water is a TODAY-only counter: adopt the cloud value only when the cloud
       // row was written on this same local day (another device, same day).
@@ -833,12 +845,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         marks.adoptDoc(userId, 'water', cloud.water);
       }
       // Favorites are a set: every one from either side, except one taken off here and not sent yet.
-      let mergedFavs = cloud.favorites;
+      let mergedFavs = cloudFavs;
       let favsToSend = false;
       setFoodFavorites((base) => {
-        const m = marks.merge(userId, 'foodFavorites', base, cloud.favorites, { key: wordOf, deletedThere });
+        const m = marks.merge(userId, 'foodFavorites', base, cloudFavs, { key: wordOf, deletedThere });
         mergedFavs = m.merged;
-        favsToSend = m.toSend;
+        favsToSend = m.toSend || cloudFavs.length !== cloud.favorites.length;
         return changed(base, m.merged) ? m.merged : base;
       });
       // Push local up if the cloud row is missing pieces or this phone's favorites differ.
@@ -858,7 +870,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     })();
     (async () => {
       if (once('demographics')) return;
-      const res = await pullDemographics(userId);
+      const res = await readSignedIn(() => pullDemographics(userId));
       if (!active || !res) return;
       if (res.demographics) take('demographics', res.demographics, setDemographics); // the cloud's, unless changed here since
       const localOnly = !res.demographics && demographics != null;
@@ -872,7 +884,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     })();
     (async () => {
       if (once('settings')) return;
-      const res = await pullSettings(userId);
+      const res = await readSignedIn(() => pullSettings(userId));
       if (!active || !res) return;
       for (let i = 0; i < 40 && !themeHydratedRef.current; i++) await new Promise((r) => setTimeout(r, 50));
       if (!active) return;
@@ -893,13 +905,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
       // Snapshot the cloud's values (this phone's where it has none), so an unchanged settings bundle
       // doesn't echo a push and one kept from this phone does; '' (no cloud row yet) forces local up.
+      const orMine = <T,>(name: string, cloud: T | null | undefined, local: T) => cloud ?? (marks.docWaiting(userId, name) ? null : local);
       settingsSnapshotRef.current = c
         ? JSON.stringify({
-            unitSystem: c.unitSystem ?? unitSystem,
-            mascotChatter: typeof c.mascotChatter === 'boolean' ? c.mascotChatter : mascotChatter,
-            homeSections: c.homeSections ?? homeSections,
-            accent: c.accent ?? accentKey,
-            theme: c.theme ?? themeKey,
+            unitSystem: orMine('unitSystem', c.unitSystem, unitSystem),
+            mascotChatter: orMine('mascotChatter', c.mascotChatter, mascotChatter),
+            homeSections: orMine('homeSections', c.homeSections, homeSections),
+            accent: orMine('accent', c.accent, accentKey),
+            theme: orMine('theme', c.theme, themeKey),
           })
         : '';
       marks.docsPulled(userId, SETTING_FIELDS);
@@ -909,7 +922,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     })();
     (async () => {
       if (once('gymPlan')) return;
-      const res = await pullGymPlan(userId);
+      const res = await readSignedIn(() => pullGymPlan(userId));
       if (!active || !res) return;
       // The newer plan wins (a phone edited offline keeps its edit).
       const cloud = revivePlan(res.plan);
@@ -935,7 +948,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // also keeps *SyncReady false and blocks the push below from replacing the cloud copy.
       if (!SOCIAL_ENABLED) return;
       if (once('socialFriends')) return;
-      const res = await pullSocialFriends(userId);
+      const res = await readSignedIn(() => pullSocialFriends(userId));
       if (!active || !res) return;
       const merged = new Set<string>([...socialFriends, ...res.friends]);
       setSocialFriends(merged);
@@ -950,7 +963,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // also keeps *SyncReady false and blocks the push below from replacing the cloud copy.
       if (!SOCIAL_ENABLED) return;
       if (once('threads')) return;
-      const cloud = await pullThreads(userId);
+      const cloud = await readSignedIn(() => pullThreads(userId));
       if (!active || !cloud) return;
       const merged = mergeRecordById(socialThreads, cloud);
       if (changed(socialThreads, merged)) setSocialThreads(merged);
@@ -1036,12 +1049,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       const current = JSON.stringify(restPeriods);
       if (current === restPeriodsSnapshotRef.current) return;
-      runPush('restPeriods', async (gen) => {
+      runPush('restPeriods', (gen) => {
         restPeriodsSnapshotRef.current = ''; // unknown until it's confirmed: the write can land and its answer be lost
         const entries = Object.entries(restPeriods);
         marks.sending(userId, 'restPeriods', entries.map(entryOf));
-        if (!(await tellDeletes(userId, 'restPeriods', entries, entryOf, gen, true)) || gen !== syncGen()) return false;
-        return pushRestPeriods(userId, restPeriods);
+        return async () => (await tellDeletes(userId, 'restPeriods', entries, entryOf, gen, true)) && gen === syncGen() && pushRestPeriods(userId, restPeriods);
       }, () => {
         restPeriodsSnapshotRef.current = current;
         marks.pushed(userId, 'restPeriods', Object.entries(restPeriods), entryOf);
@@ -1061,11 +1073,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         favorites: foodFavorites,
       });
       if (current === nutritionPrefsSnapshotRef.current) return;
-      runPush('nutritionPrefs', async (gen) => {
+      runPush('nutritionPrefs', (gen) => {
         nutritionPrefsSnapshotRef.current = ''; // unknown until it's confirmed: the write can land and its answer be lost
         marks.sending(userId, 'foodFavorites', foodFavorites);
-        if (!(await tellDeletes(userId, 'foodFavorites', foodFavorites, wordOf, gen, true)) || gen !== syncGen()) return false;
-        return pushNutritionPrefs(userId, { goals: nutritionGoals, water, waterDate, favorites: foodFavorites });
+        return async () => (await tellDeletes(userId, 'foodFavorites', foodFavorites, wordOf, gen, true)) && gen === syncGen() && pushNutritionPrefs(userId, { goals: nutritionGoals, water, waterDate, favorites: foodFavorites });
       }, () => {
         nutritionPrefsSnapshotRef.current = current;
         marks.docPushed(userId, 'nutritionGoals', nutritionGoals);
@@ -1135,7 +1146,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (!userId || !hydrated || !v2Hydrated) return;
     let active = true;
     (async () => {
-      const cloud = await pullNutritionV2(userId);
+      const cloud = await readSignedIn(() => pullNutritionV2(userId));
       if (!active || !cloud) return;
       const local = v2Latest.current;
       const base = nutritionV2Base ?? undefined;
@@ -1189,7 +1200,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         nutritionV2BaseRef.current = b;
         setNutritionV2Base(b);
       },
-      pull: pullNutritionV2,
+      pull: (id, signal) => readSignedIn(() => pullNutritionV2(id, signal)),
       push: pushNutritionV2,
       setDay: setWaterDayV2,
       setHistory: setWaterHistoryV2,
@@ -1231,7 +1242,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (!userId || !hydrated || !kitchenHydrated) return;
     let active = true;
     (async () => {
-      const res = await pullKitchen(userId);
+      const res = await readSignedIn(() => pullKitchen(userId));
       if (!active || !res) return;
       const cloud = res.kitchen;
       const local = kitchenLatest.current;
@@ -1266,9 +1277,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       const current = JSON.stringify(kitchen);
       if (current === kitchenSnapshotRef.current) return;
-      runPush('kitchen', async () => {
+      runPush('kitchen', () => {
         kitchenSnapshotRef.current = ''; // unknown until it's confirmed: the write can land and its answer be lost
-        return pushKitchen(userId, kitchen);
+        return () => pushKitchen(userId, kitchen);
       }, () => {
         kitchenSnapshotRef.current = current;
         setKitchenBase(kitchen);
@@ -1285,9 +1296,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       const current = JSON.stringify(demographics);
       if (current === demographicsSnapshotRef.current) return;
-      runPush('demographics', async () => {
+      runPush('demographics', () => {
         demographicsSnapshotRef.current = ''; // unknown until it's confirmed: the write can land and its answer be lost
-        return pushDemographics(userId, demographics);
+        return () => pushDemographics(userId, demographics);
       }, () => {
         demographicsSnapshotRef.current = current;
         marks.docPushed(userId, 'demographics', demographics);
@@ -1312,9 +1323,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         for (const [name, v] of Object.entries(sent)) marks.docPushed(userId, name, v);
       };
       if (current === settingsSnapshotRef.current) return settle(); // changed and changed back: nothing is waiting
-      runPush('settings', async () => {
+      runPush('settings', () => {
         settingsSnapshotRef.current = ''; // unknown until it's confirmed: the write can land and its answer be lost
-        return pushSettings(userId, sent);
+        return () => pushSettings(userId, sent);
       }, () => {
         settingsSnapshotRef.current = current;
         settle();
@@ -1339,9 +1350,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const t = setTimeout(() => {
       const current = JSON.stringify(gymPlan);
       if (current === gymPlanSnapshotRef.current) return;
-      runPush('gymPlan', async () => {
+      runPush('gymPlan', () => {
         gymPlanSnapshotRef.current = ''; // unknown until it's confirmed: the write can land and its answer be lost
-        return pushGymPlan(userId, gymPlan);
+        return () => pushGymPlan(userId, gymPlan);
       }, () => {
         gymPlanSnapshotRef.current = current;
       });

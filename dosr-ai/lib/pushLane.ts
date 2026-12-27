@@ -5,6 +5,7 @@
 // A push that never answers gives up its place after CAP_MS and counts as failed, but it may still land. Until
 // it answers, nothing is settled (the rows stay marked as unsure), and when it does everything unsure is sent
 // again, so the newest state always lands last. A relaunch keeps the marks (lib/syncMarks.ts).
+import { supabase } from './supabase';
 import { bumpPush, noteSync, syncGen } from './syncHealth';
 
 const CAP_MS = 90_000;
@@ -13,9 +14,24 @@ const PHOTO_CAP_MS = 15 * 60_000;
 type Lane = { gen: number; busy: object | null; again: boolean; late: number };
 const lanes = new Map<string, Lane>();
 
-/** Send now, or once the push that's out is done. `settle` runs only when `send` was confirmed, for the same
- *  account, with nothing older still able to land. */
-export function runPush(tag: string, send: (gen: number) => Promise<boolean>, settle: () => void) {
+/** Is there a sign-in to send with? Without one the server gives no error: it shows no rows, and says a delete
+ *  worked without doing it. Neither is an answer about this account (D11). */
+export async function hasSignIn(): Promise<boolean> {
+  const { data } = await supabase.auth.getSession();
+  return !!data.session;
+}
+/** A read of the account's own data; null, like a failed one, when there's no sign-in. */
+export const readSignedIn = async <T>(read: () => Promise<T>): Promise<T | null> => ((await hasSignIn()) ? read() : null);
+// Counts as offline, so it tries again.
+async function mustSignIn() {
+  if (!(await hasSignIn())) throw new TypeError('network: no sign-in to send with');
+}
+
+/** Send now, or once the push that's out is done. `start` runs at once and marks what's about to be sent as
+ *  unsure; what it returns does the sending. Marking can't wait for the sign-in check: that can take seconds, and
+ *  a change put back meanwhile would look like nothing happened (D11). `settle` runs only when the send was
+ *  confirmed, for the same account, with nothing older still able to land. */
+export function runPush(tag: string, start: (gen: number) => () => Promise<boolean>, settle: () => void) {
   const gen = syncGen();
   let lane = lanes.get(tag);
   if (!lane || lane.gen !== gen) lanes.set(tag, (lane = { gen, busy: null, again: false, late: 0 }));
@@ -53,5 +69,6 @@ export function runPush(tag: string, send: (gen: number) => Promise<boolean>, se
     if (ok && !clean && !l.late) l.again = true;
     next();
   };
-  send(gen).then(end, (e) => end(false, e));
+  const send = start(gen);
+  mustSignIn().then(() => gen === syncGen() && send()).then(end, (e) => end(false, e));
 }
