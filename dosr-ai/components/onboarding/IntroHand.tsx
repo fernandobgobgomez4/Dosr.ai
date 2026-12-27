@@ -27,6 +27,8 @@ let seen = false;
 /** The 2x2's own sizes (TodayHand `grid`): a card, and the gap between two. */
 const CARD_W = 132;
 const CARD_H = 198;
+/** "Dose. Lift. Eat. Drink." on one line, at the normal text size (the longer of the two lines). */
+const TITLE_W = 272;
 
 /** Do the two rows of cards fit under the words with the buttons in place, with room for Kuma beside them?
  *  Worked out before the first frame, so nothing moves once it's drawn. The numbers are the intro's own
@@ -36,10 +38,10 @@ export function useIntroGrid(): boolean {
   const { width, height } = useSafeAreaFrame();
   const insets = useSafeAreaInsets();
   const f = Math.min(Math.max(fontScale, 1), TEXT_SCALE_CAP);
-  const lines = f > 1.1 ? 2 : 1;
+  const lines = TITLE_W * f > width - 2 * SPACE.xl ? 2 : 1;
   const words = SPACE.md + 2 * SPACE.sm + 34 * f * lines + 22 * f * lines + SPACE.xl;
   const cards = SPACE.lg + 2 * CARD_H + SPACE.lg + 2 * SPACE.sm;
-  const foot = 2 * SPACE.sm + 54 + 44 + (f > 1.1 ? 20 : 0);
+  const foot = 2 * SPACE.sm + 54 + 44 + (lines > 1 ? 20 : 0);
   return kumaRoom(width, CARD_W, SPACE.lg) && height - insets.top - insets.bottom - 56 - foot >= words + cards;
 }
 
