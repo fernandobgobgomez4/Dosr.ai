@@ -233,7 +233,7 @@ export function fromCard(key: HandKey, then: () => void) {
 
 function HandCard({ part, color, w, h, tilt, index, royal, royalWave, focused, calm, playing, dimmed, pulseN, onPlayRect, litTag, quiet, still, intro, silent, tagEdge, flat, litLook, dealt, big = 1 }: CardProps) {
   // The welcome screen's cards are a picture, and its title says the same words full size: their letters keep to the card.
-  const textCap = intro ? 1 : TEXT_SCALE_CAP;
+  const textCap = intro && !still ? 1 : TEXT_SCALE_CAP; // `play` is the welcome screen's alone: other intro cards hold real answers
   /** Every size below is the resting card's own, times `big`: the flying copy is drawn larger, so growing hardly stretches it. */
   const u = (n: number) => n * big;
   const w0 = w / big;
