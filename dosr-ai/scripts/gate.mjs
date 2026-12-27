@@ -88,7 +88,7 @@ for (const f of CHECKS) {
 const RULES = [
   { id: 'raw-textinput', block: true, re: /<TextInput\b/, why: 'every field goes through AppTextInput (components/Input.tsx)', skip: /components\/Input\.tsx$/ },
   // Pure black/white: wrong on Paper, so a new one blocks (D5); fills use colors.onAccent, shadows are exempt.
-  { id: 'hex-colour', block: true, re: /['"`]#(?!(?:000|fff|000000|ffffff)['"`])[0-9a-fA-F]{3,8}['"`]/i, why: 'colours come from lib/theme.ts C (no new greys)', skip: /lib\/theme(\.check)?\.ts$|targets\/|\.json$/ },
+  { id: 'hex-colour', block: true, re: /['"`]#(?!(?:000|fff|000000|ffffff)['"`])[0-9a-fA-F]{3,8}['"`]/i, why: 'colours come from lib/theme.ts C (no new greys)', skip: /lib\/theme(\.check)?\.ts$|targets\/|scripts\/sync-rig\/|\.json$/ },
   // D5 batch 1 (12-17): white/black written out is wrong on Paper. On a fill, use colors.onAccent, or mark it `// on-fill`.
   { id: 'black-white', block: true, re: /['"`]#(?:000|fff|000000|ffffff)['"`]/i, test: (m) => !/onAccent|inkOn|shadow|\/\/ on-fill/i.test(m.input), why: 'use colors.ink / colors.bg, or colors.onAccent on a fill (a real fill-only literal ends `// on-fill`)', skip: /lib\/theme(\.check)?\.ts$|targets\/|\.json$/ },
   { id: 'colors-white', block: true, re: /\bcolors\.white\b/, why: 'colors.white is the old name: colors.ink for text, colors.onAccent for text on a fill (D5)' },

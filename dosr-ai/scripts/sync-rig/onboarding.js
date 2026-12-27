@@ -1,0 +1,20 @@
+// The plan from onboarding meets an account that already has data, on good, slow and no network.
+const {phone,wait,is,reset,cloud,done}=require('./lab');
+const draft={v:4,name:'Sam',dose:'yes',days:[1,3,5],daysPick:null,sex:'male',age:'30',height:'70',weight:'180',dayType:'sitting',direction:'both',safeGoal:null,goalWeight:'',band:null,stack:['A'],freqs:{A:'Daily'},step:'name',defaulted:{},skipping:false};
+const names=p=>p.d.protocols.map(x=>x.name+'#'+x.items.map(i=>i.compound).join('+')).sort().join(' ');
+const cs=(u)=>(cloud().t.stacks||[]).filter(r=>r.user_id===u).map(r=>(r.stack_name??r.name)+'#'+(r.compound_name)).sort().join(' ');
+(async()=>{
+ const old=async()=>{const O=phone();await O.start('old');O.d.setProtocols([{id:5,name:'Stack 1',items:[{compound:'OLD',dose:'x',freq:'Daily'}]}]);O.d.setNutritionGoals(g=>({...g,cal:1111}));O.d.setDemographics({sex:'male',age:50,heightCm:180,weightKg:80,activity:'moderate',goal:'maintain'});await O.sync();await O.kill();};
+ const toDone=async(p)=>{ await wait(100); for(let i=0;i<12&&!p.atDone;i++){ const b=p.props.Btn; if(process.env.V)console.log('btn',b&&JSON.stringify(b.label??b.title??b.children)); if(b?.onPress&&!b.disabled) b.onPress(); await wait(150); if(p.d.protocols.length||Object.keys(p.disk).some(k=>/setupStack/.test(k))) p.atDone=1; } };
+ const signedOut=async()=>{const p=phone({'dosr_onboardingDraft:_none':JSON.stringify(draft),'dosr_onboardingRun:_none':JSON.stringify({at:Date.now(),days:'1,3,5',card:'food',done:true})});p.screen='app/onboarding.tsx';await p.start('');await toDone(p);return p};
+ const claim=async(p,uid)=>{ await wait(450); p.props.Btn.onPress(); await wait(150); if(process.env.V)console.log(Object.keys(p.props).join()); p.props.SavePlanSheet.onAccount(); p.entered=0; await p.auth(uid); };
+ reset(true); let p=await signedOut(); is('signed out: plan saved on the phone',names(p),'Stack 1#A');
+ await claim(p,'new1'); await wait(300); is('brand-new account: one stack, on both',[names(p),cs('new1'),!!p.entered],['Stack 1#A','Stack 1#A',true]); await p.kill();
+ reset(true); await old(); p=await signedOut(); await claim(p,'old'); await wait(300); is('older account, new phone: keeps its own, no second Stack 1',[names(p),cs('old'),p.d.nutritionGoals.cal,p.d.demographics.age,!!p.entered],['Stack 1#OLD','Stack 1#OLD',1111,50,true]); await p.kill();
+ reset(true); await old(); p=await signedOut(); p.net.mode='slow'; p.net.ms=1000; await claim(p,'old'); await wait(200); is('slow: still waiting',p.entered,0); await wait(400); is('slow, after the wait: they carry on, stack held',[!!p.entered,names(p)],[true,'']); await wait(2600); p.net.mode='ok'; await wait(500); is("slow: the account's own arrives, no second Stack 1, its goals kept",[names(p),cs('old'),p.d.nutritionGoals.cal,p.d.demographics.age,Object.keys(p.disk).filter(k=>/setupStack/.test(k)&&p.disk[k]!=='null').length],['Stack 1#OLD','Stack 1#OLD',1111,50,0]); await p.kill();
+ reset(true); p=await signedOut(); p.net.mode='off'; await claim(p,'new2'); await wait(600); is('no network: they carry on',[!!p.entered,names(p)],[true,'']); await p.kill(); p.screen=null; await p.start('new2'); is('no network, relaunched: still held, not dropped',Object.keys(p.disk).filter(k=>/setupStack/.test(k)&&p.disk[k]!=='null').length,1); p.net.mode='ok'; await p.fore(); await p.sync(); await p.sync(); is('network back: the stack goes in',[names(p),cs('new2')],['Stack 1#A','Stack 1#A']); await p.kill();
+ reset(true); p=await signedOut(); p.net.failTable='demographics'; await claim(p,'new3'); await wait(700); is('only body stats failed: stack still goes in',names(p),'Stack 1#A'); p.net.failTable=null; await p.kill();
+ // already signed in when Your plan is reached
+ reset(true); await old(); p=phone({'dosr_onboardingDraft:old':JSON.stringify(draft)}); p.screen='app/onboarding.tsx'; p.net.mode='slow'; p.net.ms=2500; await p.start('old'); await toDone(p); is('signed in, slow: plan reached, stack held',names(p),''); await wait(8000); p.net.mode='ok'; await wait(600); is('signed in, slow: no second Stack 1',[names(p),cs('old')],['Stack 1#OLD','Stack 1#OLD']); await p.kill();
+ done();
+})();

@@ -1,0 +1,22 @@
+// A write reaches the cloud but its answer never comes back.
+const {phone,wait,settled,is,reset,cloud,done}=require('./lab');
+const dose=(id,c='A')=>({id,peptide:c,dose:'x',time:'08:00',date:'2026-12-20'});
+const st=(id,name,items=[{compound:'A',dose:'x',freq:'Daily'}])=>({id,name,items});
+const ids=p=>p.d.doses.map(d=>d.id+d.peptide).sort().join(' '); const cd=()=>(cloud().t.dose_logs||[]).map(r=>r.local_id+r.peptide).sort().join(' ');
+const names=p=>p.d.protocols.map(x=>x.name+':'+x.items.map(i=>i.compound).join('+')).sort().join(' ');
+const days=p=>p.d.weights.map(w=>w.date.slice(-2)+'='+w.kg).sort().join(' ');
+(async()=>{ reset(true); const A=phone(); await A.start('u'); A.d.setDoses([dose(1)]); A.d.setProtocols([st(1,'S1'),st(2,'S2',[{compound:'A',dose:'x',freq:'Daily'},{compound:'B',dose:'x',freq:'Daily'}])]); A.d.setWeights([{date:'2026-12-01',kg:1},{date:'2026-12-02',kg:2}]); A.d.setFoodFavorites(['f1','f2']); await A.sync(); const B=phone(); await B.start('u'); await B.sync();
+ A.net.mode='lost'; A.d.setDoses(d=>[...d,dose(2)]); await settled(); is('setup: landed, answer lost',cd(),'1A 2A'); A.d.setDoses(d=>d.filter(x=>x.id!==2)); await A.kill(); await A.start(); A.net.mode='ok'; await A.sync(); await A.sync(); is('a. added, lost answer, deleted, killed',[ids(A),cd()],['1A','1A']);
+ A.net.mode='lost'; A.d.setDoses(d=>[...d,dose(3)]); await settled(); A.d.setDoses(d=>d.filter(x=>x.id!==3)); A.net.mode='ok'; await settled(); await A.fore(); await A.sync(); is('b. same, app left open',[ids(A),cd()],['1A','1A']);
+ A.net.mode='lost'; A.d.setDoses(d=>d.map(x=>({...x,peptide:'Z'}))); await settled(); A.d.setDoses(d=>d.map(x=>({...x,peptide:'A'}))); A.net.mode='ok'; await settled(); await A.fore(); await A.sync(); is('c. edited, lost answer, put back',[ids(A),cd()],['1A','1A']);
+ A.net.mode='lost'; A.d.setNickname('v2'); await settled(); A.d.setNickname('v1'); A.net.mode='ok'; await settled(); is('c. same for a single value',cloud().t.profiles.map(r=>r.nickname),['v1']);
+ A.net.mode='lost'; A.d.setDoses([]); await settled(); A.d.setDoses([dose(1)]); A.net.mode='ok'; await settled(); is('delete landed unanswered, then Undo: back in the cloud',cd(),'1A');
+ await A.fore(); await A.sync(); await B.fore(); await B.sync(); is('both agree',[ids(B),ids(A)],['1A','1A']);
+ B.d.setWeights(w=>w.filter(x=>!/01$/.test(x.date)).map(x=>({...x,kg:9}))); await B.sync(); A.d.setWeights(w=>[...w,{date:'2026-12-03',kg:3}]); await A.sync(); await A.fore(); await A.sync(); await B.fore(); await B.sync(); is('A, behind, adds a weigh-in: B\'s delete and edit stand',[days(A),days(B)],['02=9 03=3','02=9 03=3']);
+ B.d.removeProtocol(1); await B.sync(); A.d.addProtocol(st(3,'S3')); await A.sync(); await A.fore(); await A.sync(); await B.fore(); await B.sync(); is('same for stacks',[names(A),names(B)],['S2:A+B S3:A','S2:A+B S3:A']);
+ A.d.updateProtocol(2,{items:[]}); await A.sync(); await B.fore(); await B.sync(); await A.fore(); await A.sync(); is('a stack emptied on A does not come back from B',[names(A),names(B)],['S2: S3:A','S3:A']);
+ A.d.updateProtocol(2,{items:[{compound:'C',dose:'x',freq:'Daily'}]}); await A.sync(); await B.fore(); await B.sync(); is('refilled: B gets it again',names(B),'S2:C S3:A');
+ A.d.setFoodFavorites(f=>f.filter(x=>x!=='f1')); await A.sync(); await B.kill(); await B.start(); await B.sync(); await A.kill(); await A.start(); is('favourite removed on A stays removed',[A.d.foodFavorites,B.d.foodFavorites],[['f2'],['f2']]);
+ B.d.setFoodFavorites(f=>[...f,'f1']); await B.sync(); await A.kill(); await A.start(); is('and can be added again',[...A.d.foodFavorites].sort(),['f1','f2']);
+ const n=cloud().log.length; await wait(1500); is('nothing keeps sending when idle',cloud().log.length-n,0);
+ await A.kill(); await B.kill(); done(); })();
