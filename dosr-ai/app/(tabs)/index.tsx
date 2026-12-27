@@ -1151,11 +1151,10 @@ export default function HomeScreen() {
           kumaScrolled(); // he tucks away while it scrolls (C175 A)
         }}
         scrollEventThrottle={48}
-        // C166 B + C175 A (12-20): the list runs to 24 px above the tab bar (E3's 80 px lane left a dead
-        // strip), and ends with Kuma's lane of room, so the last control (Log water) always scrolls clear
-        // of him; while it scrolls he tucks away (lib/kumaTuck). Same rule as every tab.
-        style={{ marginBottom: SPACE.xl }}
-        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: KUMA_LANE, gap: SPACE.md /* sections 12 apart (C184, L2) */ }}
+        // The list runs right down to the tab bar, like every tab (Fernando 12-26: a 24 px gap here cut the cards
+        // off above a black strip). It ends with Kuma's lane of room, so the last control always scrolls clear of
+        // him and of the Dial; while it scrolls he tucks away (C175 A, lib/kumaTuck).
+        contentContainerStyle={{ paddingHorizontal: SPACE.lg, paddingTop: SPACE.lg, paddingBottom: KUMA_LANE + SPACE.xl, gap: SPACE.md /* sections 12 apart (C184, L2) */ }}
         showsVerticalScrollIndicator={false}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
