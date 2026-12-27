@@ -384,11 +384,9 @@ export function MascotCorner() {
   const [hintDay, setHintDay, hintDayHydrated] = usePersistentState<string>(scopedKey('coachHintDay', userId), '');
   const [profile, , profileHydrated] = useProfile();
   const firstWeek = weekDay(profile?.openedAt ?? null) !== null;
-  // One mascot on screen, ever (TOUR_SPEC_V2 §2.1): while the tour runs the
-  // card's jar is the mascot — the corner hides, EXCEPT on the corner-mascot
-  // step, where the corner is the hole's subject and the card jar hides.
+  // One mascot on screen, ever.
   // On Home he leans out from behind the card to log next (components/home/KumaLean); the corner is his spot on
-  // the other pages, on a phone too narrow for the lean, and for the tour's step about him.
+  // the other pages, on a phone too narrow for the lean.
   const leans = onHome && kumaLeans;
   const hidden = leans ||
     HIDDEN_ROUTES.includes(pathname) || CORNER_HIDDEN.includes(pathname) || hiddenByView || keyboard;
@@ -525,6 +523,7 @@ export function MascotCorner() {
     if (bubble) dismissBubble();
     // The welcome gift, one time: he says it and puts the fit on, no sheet.
     if (gift) {
+      tour.pause('kuma');
       welcome();
       panda?.dress();
       say(GIFT_LINE, { urgent: true, pose: 'proud', duration: 4500 });

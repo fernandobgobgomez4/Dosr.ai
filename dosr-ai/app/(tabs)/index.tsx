@@ -31,7 +31,7 @@ import { Backdrop } from '../../components/Backdrop';
 import { KUMA_LANE, reactionSteps, usePanda } from '../../components/Panda';
 import { kumaScrolled } from '../../lib/kumaTuck';
 import { registerTourRemeasureHandler } from '../../lib/tourTargets';
-import { useTouring } from '../../lib/tourFlags';
+import { useTourHeld, useTouring } from '../../lib/tourFlags';
 import { useTour } from '../../components/TourOverlay';
 import { useRevenueCat } from '../../lib/RevenueCatContext';
 import { setSheetComing, useSheetComing } from '../../lib/sheetComing';
@@ -1070,10 +1070,12 @@ export default function HomeScreen() {
   const homeClear =
     profileReady && pathname === '/' && !paywallVisible && !sheetComing && !proAfterVerify && !gymToday.live && !showLog && !playing && !kumaRect &&
     !bpOpen && !feelFor && !showStreakDetail;
-  const { autoStart: tourAutoStart, pause: tourPause, paused: tourPaused, step: tourStep } = tour;
+  const updateUp = useUpdateCardUp(); // the store-update sheet slides up on launch too
+  const { autoStart: tourAutoStart, pause: tourPause, paused: tourPaused, runs: tourRuns } = tour;
   const hasLit = lit != null;
   const celebrating = useCelebrationUp();
-  const tourClear = homeClear && !celebrating;
+  const sheetUp = useTourHeld(); // one that keeps its own open state (how often, save your progress, Kuma's)
+  const tourClear = homeClear && !celebrating && !sheetUp && !updateUp;
   // The one Pro offer their first log earned goes first (below); the tour carries on after it.
   const offerDue = proFirstLogSince > 0 && firstLogDone;
   useEffect(() => {
@@ -1090,9 +1092,10 @@ export default function HomeScreen() {
     else if (tourClear) tourSeen.current = true;
     else if (tourSeen.current) tourPause(tourDid);
   }, [touring, tourClear, tourDid, tourPause]);
+  // "Retake tutorial" shows the Hand first. Coming back to the tour never moves the page under a finger.
   useEffect(() => {
-    if (tourStep === 1) scrollRef.current?.scrollTo({ y: 0, animated: true });
-  }, [tourStep]);
+    if (tourRuns) scrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, [tourRuns]);
 
   // The Pro sheet after their first log (queue #49 B, his 12-03 pick). The dose and the first
   // meal / workout open it themselves at their own beat (useFirstDosePaywall, MilestoneMoments).
@@ -1104,7 +1107,6 @@ export default function HomeScreen() {
     [proFirstLogSince, doses, allFood, liftSessions, water.entries, water.history],
   );
   const gymBusy = useGymBusy(); // a workout or its summary still up (rule 12)
-  const updateUp = useUpdateCardUp(); // the store-update sheet slides up on launch too
   useEffect(() => {
     if (!proFirstLogSince || !homeClear || gymBusy || updateUp || touring || !entitlementsKnown) return;
     const placement = proFirstLogged ? 'after_first_log' : Date.now() - proFirstLogSince > FIRST_LOG_WAIT_MS ? 'no_log_48h' : null;

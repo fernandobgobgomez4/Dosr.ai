@@ -85,9 +85,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="library" options={{ title: 'Library' }} />
         <Tabs.Screen name="progress" options={{ title: 'Progress' }} />
       </Tabs>
-      {/* Visible during the tour too (defect 7) — step 11's gate is a tap on
-          this corner. The tour overlay composites above it (root layout), and
-          Mascot's per-instance gradient id keeps two mascots safe (defect 8). */}
+      {/* There during the tour too: its last note points at him. Its overlay sits above (root layout). */}
       {focused && <MascotCorner />}
     </View>
   );

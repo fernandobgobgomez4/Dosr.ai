@@ -61,7 +61,7 @@ export function kumaHold(on: boolean) {
 
 export function kumaScrolled() {
   if (held) return;
-  // The tour points at him (step 11) and re-measures while Home scrolls: he stays put while it runs.
+  // The tour points at him and re-measures while Home scrolls: he stays put while it runs.
   if (isTouring()) return;
   if (!tucked) {
     setTucked(true);

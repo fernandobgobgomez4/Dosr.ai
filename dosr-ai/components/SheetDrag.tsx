@@ -16,6 +16,7 @@ import { View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'reac
 import { Gesture, GestureDetector, GestureHandlerRootView, type GestureType } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { SPACE } from '../lib/theme';
+import { useHoldsTour } from '../lib/tourFlags';
 import { useKeepFocusVisible } from './SheetKeyboard';
 
 const CLOSE_PX = 110;
@@ -181,6 +182,7 @@ export function useSheetDrag(
 
 /** Gestures inside a React Native <Modal> need their own root on Android. */
 export function SheetRoot({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  useHoldsTour();
   return <GestureHandlerRootView style={[{ flex: 1 }, style]}>{children}</GestureHandlerRootView>;
 }
 

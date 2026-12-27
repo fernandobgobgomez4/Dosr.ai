@@ -9,7 +9,7 @@
 // The place in it is kept per account ('tourStep'), so quitting halfway carries on there. 'tourDone' ends it
 // for good; Settings' "Retake tutorial" runs it again.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, AppState, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from './Pressable';
@@ -42,6 +42,8 @@ type TourValue = {
   paused: boolean;
   /** Settings' "Retake tutorial". */
   start: () => void;
+  /** How many times that was tapped this run. */
+  runs: number;
   /** Home is clear: start it (once per account) or carry on. `logged` = a log is already in, so the note about
    *  logging is left out. */
   autoStart: (logged?: boolean) => void;
@@ -62,6 +64,7 @@ export function useTour(): TourValue {
 export function TourProvider({ children }: { children: React.ReactNode }) {
   const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [runs, setRuns] = useState(0);
   const { userId, hydrated: userHydrated } = useLocalUserId();
   const [tourDone, setTourDone, doneHydrated] = usePersistentState<boolean>(scopedKey('tourDone', userId), false);
   const [resumeStep, setResumeStep, resumeHydrated] = usePersistentState<number>(scopedKey('tourStep', userId), 0);
@@ -113,10 +116,12 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       active,
       step,
       paused,
+      runs,
       start: () => {
         track('tour_started', { from: 'settings' });
         setPaused(false);
         setStep(1);
+        setRuns((n) => n + 1);
         goTab('/');
       },
       autoStart: (logged) => {
@@ -143,7 +148,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         end();
       },
     }),
-    [active, step, paused, next, end, userHydrated, doneHydrated, resumeHydrated, tourDone, resumeStep, setResumeStep],
+    [active, step, paused, runs, next, end, userHydrated, doneHydrated, resumeHydrated, tourDone, resumeStep, setResumeStep],
   );
 
   return <TourContext.Provider value={value}>{children}</TourContext.Provider>;
@@ -175,14 +180,28 @@ function Note({ step, onNext, onSkip }: { step: number; onNext: () => void; onSk
     AccessibilityInfo.announceForAccessibility(body);
     let t: ReturnType<typeof setTimeout> | null = null;
     let live = true;
+    let reading = true;
+    const wait = () => {
+      if (t) clearTimeout(t);
+      t = setTimeout(() => idle.current('idle'), IDLE_MS);
+    };
     // With a screen reader on it stays until it's answered: reading the page takes longer.
     void AccessibilityInfo.isScreenReaderEnabled()
       .catch(() => false)
       .then((reader) => {
-        if (live && !reader) t = setTimeout(() => idle.current('idle'), IDLE_MS);
+        if (!live || reader) return;
+        reading = false;
+        if (AppState.currentState !== 'background') wait();
       });
+    // Away from the app isn't ignoring it: the wait starts over when they're back.
+    const app = AppState.addEventListener('change', (s) => {
+      if (reading) return;
+      if (s === 'active') wait();
+      else if (s === 'background' && t) clearTimeout(t);
+    });
     return () => {
       live = false;
+      app.remove();
       if (t) clearTimeout(t);
     };
   }, [body]);

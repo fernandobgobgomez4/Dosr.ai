@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useDoses, useFoodLogs, useLiftSessions, usePrefs } from './AppDataContext';
 import { setLoggedBefore, trackLogAdded } from './analytics';
 import { scopedKey, useLocalUserId } from './localUserId';
+import { useSession } from './SessionContext';
 import { usePersistentState } from './storage';
 import { EMPTY_WATER_DAY, WATER_KEYS, type WaterDay, type WaterHistory } from './water';
 
@@ -11,6 +12,8 @@ import { EMPTY_WATER_DAY, WATER_KEYS, type WaterDay, type WaterHistory } from '.
 // counts when it was made on this phone after launch settled. Logs pulled down from the
 // account (sign-in, coming back to the app) are history, not the user logging.
 const SETTLE_MS = 4000;
+/** An account made this recently is new. */
+const NEW_MS = 24 * 3600 * 1000;
 const madeAt = (id: string | number) => Number(/\d{13}/.exec(String(id))?.[0] ?? 0);
 
 /** Mounted once in the root layout, inside AppDataProvider. Renders nothing. */
@@ -22,7 +25,10 @@ export function LogEvents() {
   const { userId, hydrated: userHydrated } = useLocalUserId();
   const [water, , waterHydrated] = usePersistentState<WaterDay>(scopedKey(WATER_KEYS.day, userId), EMPTY_WATER_DAY);
   const [waterDays, , daysHydrated] = usePersistentState<WaterHistory>(scopedKey(WATER_KEYS.history, userId), {});
-  const [flag, setFlag, flagHydrated] = usePersistentState<boolean>(scopedKey('everLogged', userId), false);
+  // true = has logged; false = was seen here brand new with nothing logged; null = can't tell.
+  const [flag, setFlag, flagHydrated] = usePersistentState<boolean | null>(scopedKey('everLogged', userId), null);
+  const { session } = useSession();
+  const created = session?.user?.id === userId ? Date.parse(session?.user?.created_at ?? '') : NaN;
   const readyAt = useRef(0);
   const sent = useRef(new Set<string>());
   useEffect(() => {
@@ -51,8 +57,11 @@ export function LogEvents() {
   const any = doses.length + liftSessions.length + nutritionLogs.length + water.entries.length > 0 || Object.values(waterDays).some((oz) => oz > 0);
   useEffect(() => {
     if (!known) return setLoggedBefore(null);
-    setLoggedBefore(flag || any);
-    if (any && !flag) setFlag(true);
-  }, [known, any, flag, userId, setFlag]);
+    // Nothing on this phone isn't nothing ever: on a new phone the account's logs are still on their way
+    // down. So only an account that's new (or no account yet) counts as never logged, and that's kept.
+    const logged = any ? true : flag ?? (!userId || Math.abs(Date.now() - created) < NEW_MS ? false : null);
+    setLoggedBefore(logged);
+    if (logged !== flag) setFlag(logged);
+  }, [known, any, flag, userId, created, setFlag]);
   return null;
 }
